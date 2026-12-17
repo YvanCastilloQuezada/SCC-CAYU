@@ -1,0 +1,17 @@
+[project]
+name = "scc-cayu-deployment"
+version = "0.1.0"
+description = "Deployment and governance boundary for Cayu 0.28.0"
+requires-python = ">=3.11"
+dependencies = [
+  "cayu==0.28.0",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "ruff>=0.15,<0.16",
+]
+
+[tool.uv]
+package = false
