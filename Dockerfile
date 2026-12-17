@@ -1,5 +1,4 @@
-# Initial runtime image for the official generated Cayu application.
-# The generated storage path is authoritative; do not assume a data directory.
+# Runtime image for official Cayu 0.28.0 generated application.
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -18,9 +17,9 @@ RUN pip install --no-cache-dir uv \
 COPY cayu-app/ ./
 COPY deploy/entrypoint.sh /usr/local/bin/cayu-entrypoint
 RUN chmod 0755 /usr/local/bin/cayu-entrypoint \
-    && mkdir -p /var/lib/cayu \
-    && useradd --system --uid 10001 --home-dir /var/lib/cayu cayu \
-    && chown -R cayu:cayu /var/lib/cayu /opt/cayu
+    && mkdir -p /opt/cayu/data \
+    && useradd --system --uid 10001 --home-dir /opt/cayu cayu \
+    && chown -R cayu:cayu /opt/cayu
 
 USER 10001:10001
 EXPOSE 8000
