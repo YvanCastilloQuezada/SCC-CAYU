@@ -11,7 +11,7 @@ fi
 
 cd "$APP"
 echo "===== CAYU VERSION ====="
-VERSION="$(uv run cayu version)"
+VERSION="$(uv run --no-sync cayu version)"
 printf '%s\n' "$VERSION"
 if [[ "$VERSION" != *"0.28.0"* ]]; then
   echo "ERROR: expected Cayu 0.28.0; refusing validation on another version."
@@ -21,11 +21,11 @@ fi
 echo "===== LOCK CONSISTENCY ====="
 uv lock --check
 echo "===== PROJECT INSPECTION ====="
-uv run cayu inspect --json
+uv run --no-sync cayu inspect --json
 echo "===== PROJECT CHECK ====="
-uv run cayu check --fail-on warning --json
+uv run --no-sync cayu check --fail-on warning --json
 echo "===== UNIT TESTS ====="
-uv run pytest -q
+uv run --no-sync pytest -q
 echo "===== CAYU EVALUATIONS ====="
-uv run cayu eval run
+uv run --no-sync cayu eval run
 echo "===== VALIDATION COMPLETE ====="
