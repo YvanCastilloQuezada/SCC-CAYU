@@ -5,21 +5,27 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP="$ROOT/cayu-app"
 
 if [[ ! -d "$APP" ]]; then
-  echo "Missing generated app. Run scripts/bootstrap.sh first."
+  echo "Missing generated application. Run scripts/bootstrap.sh first."
   exit 2
 fi
 
 cd "$APP"
-echo "===== VERSION ====="
-uv run cayu version
+echo "===== CAYU VERSION ====="
+VERSION="$(uv run cayu version)"
+printf '%s\n' "$VERSION"
+if [[ "$VERSION" != *"0.28.0"* ]]; then
+  echo "ERROR: expected Cayu 0.28.0; refusing validation on another version."
+  exit 3
+fi
+
 echo "===== LOCK CONSISTENCY ====="
 uv lock --check
-echo "===== INSPECT ====="
+echo "===== PROJECT INSPECTION ====="
 uv run cayu inspect --json
-echo "===== CHECK ====="
+echo "===== PROJECT CHECK ====="
 uv run cayu check --fail-on warning --json
-echo "===== PYTEST ====="
+echo "===== UNIT TESTS ====="
 uv run pytest -q
-echo "===== EVALUATIONS ====="
+echo "===== CAYU EVALUATIONS ====="
 uv run cayu eval run
 echo "===== VALIDATION COMPLETE ====="
