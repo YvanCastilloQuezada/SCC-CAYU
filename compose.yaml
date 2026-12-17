@@ -11,7 +11,6 @@ services:
     environment:
       CAYU_BIND_HOST: 0.0.0.0
       CAYU_BIND_PORT: 8000
-      CAYU_DATA_DIR: /var/lib/cayu
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
@@ -24,12 +23,6 @@ services:
     cap_drop:
       - ALL
     init: true
-    healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 45s
 
 volumes:
   cayu_data:
