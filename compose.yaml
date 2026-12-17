@@ -8,13 +8,11 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    environment:
-      CAYU_BIND_HOST: 0.0.0.0
-      CAYU_BIND_PORT: 8000
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
-      - cayu_data:/var/lib/cayu
+      - cayu_data:/opt/cayu/data
     read_only: true
     tmpfs:
       - /tmp:size=64m,noexec,nosuid,nodev
