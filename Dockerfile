@@ -1,13 +1,13 @@
-# Runtime image for the generated Cayu application.
+# Initial runtime image for the official generated Cayu application.
+# The generated storage path is authoritative; do not assume a data directory.
 FROM python:3.14-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1 \
-    CAYU_DATA_DIR=/var/lib/cayu
+    PIP_NO_CACHE_DIR=1
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates curl \
+    && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /opt/cayu
