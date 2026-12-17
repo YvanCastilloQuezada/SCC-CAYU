@@ -5,7 +5,8 @@ cd /opt/cayu
 
 case "${1:-serve}" in
   serve)
-    exec uv run --no-sync cayu serve
+    shift
+    exec uv run --no-sync cayu serve "$@"
     ;;
   app-check)
     exec uv run --no-sync cayu check --fail-on warning --json
