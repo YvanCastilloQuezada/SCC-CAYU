@@ -28,7 +28,7 @@ cd SCC-CAYU
 bash scripts/bootstrap.sh
 ```
 
-Configure a provider in `app/configuration/settings.py` or via the environment according to the generated Cayu project. Set the appropriate provider key in `.env` (never commit it).
+Configure a provider in `cayu-app/configuration/settings.py` using the generated Cayu 0.28.0 settings interface. The initial provider-neutral scaffold does not perform live inference. Set only the provider variables actually read by the generated code in `.env` (never commit it).
 
 Run local validation:
 
@@ -54,7 +54,7 @@ docker compose run --rm cayu app-check
 docker compose up -d
 ```
 
-The container listens on loopback by default. Configure provider credentials in `.env`; do not bake them into images. Persistent state is stored in the named volume `cayu_data`. Docker coding execution is a separate, no-network sandbox; see the security docs before mounting any repository into it.
+The container listens on host loopback by default and requires `CAYU_OPERATOR_USERNAME` and `CAYU_OPERATOR_PASSWORD` for the generated operator BasicAuth. Configure the model provider separately; do not bake credentials into images. The named volume `cayu_data` persists the generated agent preset's `data/cayu.db`. Docker coding execution is a separate, no-network sandbox; see the security docs before mounting any repository into it.
 
 ## Initial acceptance
 
