@@ -77,3 +77,20 @@ PYTHONPATH=src python -m pytest -q
 - `policy_ref` and `tools_ref` are references only; SCC/CAYU adapters must resolve them in trusted services.
 - Prompt tests are structural safeguards, not proof that an LLM will obey the prompt.
 - Jurisdictional standards are not hardcoded. SCC must supply verified sources with jurisdiction, edition, date and provenance.
+
+## Creation of new specialized agents
+
+The Director may identify a capability gap and propose a new specialist. The owner or Product Owner may also request one. This is a governed definition lifecycle, not unrestricted agent spawning.
+
+A specialist definition records its stable ID, discipline, narrow specialization, purpose, project scope, competencies, responsibilities, deliverables, acceptance criteria, exclusions and knowledge-source references. New definitions are stored as `PROPOSED`; they are not automatically active, assigned or executable.
+
+Activation requires an independently validated SCC approval reference scoped to the same project. The SCC adapter must authenticate the human approver and validate the referenced decision; this package's store is not an identity provider and must not be exposed as a public approval endpoint. Director-originated proposals do not self-approve. A new definition grants no model, tool, data, network, budget or external-action permissions.
+
+The implementation is in `src/opc_agents/dynamic_agents.py`:
+- `AgentDefinition`: versioned specialist contract.
+- `AgentDefinitionFactory`: creates proposals while rejecting duplicate base catalog IDs.
+- `SQLiteAgentDefinitionStore`: stores proposal state and append-only decision events.
+- `approve(...)`: records the SCC decision reference after trusted SCC authorization.
+- `list_project(..., approved_only=True)`: returns approved project-scoped definitions.
+
+A specialist should be created only when the existing catalog cannot cover a stable, distinct responsibility. If the need is temporary or task-specific, use an existing agent with a contextual overlay instead. Avoid proliferating near-duplicate roles.
