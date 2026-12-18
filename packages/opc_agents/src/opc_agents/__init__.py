@@ -28,3 +28,17 @@ __all__ += [
     "blueprint_to_dict", "ReviewDecision", "BlueprintReview", "record_blueprint_review",
     "verify_blueprint_review", "blueprint_review_to_dict",
 ]
+
+from .feasibility import (
+    FeasibilityGate, FeasibilityStatus, FeasibilityFinding, DimensionAssessment,
+    FeasibilityAlternative, SensitivityCase, FinancialIndicator, FeasibilityInput,
+    FeasibilityDossier, FeasibilityValidationError, build_feasibility_dossier,
+    verify_feasibility_dossier, feasibility_to_dict,
+)
+
+__all__ += [
+    "FeasibilityGate", "FeasibilityStatus", "FeasibilityFinding", "DimensionAssessment",
+    "FeasibilityAlternative", "SensitivityCase", "FinancialIndicator", "FeasibilityInput",
+    "FeasibilityDossier", "FeasibilityValidationError", "build_feasibility_dossier",
+    "verify_feasibility_dossier", "feasibility_to_dict",
+]
