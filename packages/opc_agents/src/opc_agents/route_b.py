@@ -352,8 +352,12 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         raise RouteBValidationError("B1 is read-only and cannot contain changes or execution authorizations")
     if data.stage == 5 and not changes:
         raise RouteBValidationError("B5 requires at least one explicitly registered change")
+    if data.stage != 5 and changes:
+        raise RouteBValidationError("change execution records are only valid in B5")
     if data.stage == 6 and data.changes:
         raise RouteBValidationError("B6 validates changes; it does not execute new changes")
+    if data.stage == 6 and data.acceptance_criteria == ():
+        raise RouteBValidationError("B6 requires explicit validation acceptance criteria")
     validated_change_ids = _strings(data.validated_change_ids, "validated_change_ids")
     if data.stage == 6:
         if data.previous_dossier is None or not data.previous_dossier.changes:
@@ -484,11 +488,36 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
                 return False
             if set(finding.get("evidence_ids", ())) - set(evidence_by_id):
                 return False
+        required_change_fields = {
+            "change_id", "description", "component_ref", "baseline_version",
+            "resulting_version", "owner_ref", "affected_assets",
+            "test_evidence_refs", "rollback_ref", "external_effect",
+        }
+        change_ids: set[str] = set()
         for change in dossier.changes:
-            if not isinstance(change, dict):
+            if not isinstance(change, dict) or set(change) != required_change_fields:
                 return False
-            if not change.get("affected_assets") or not change.get("test_evidence_refs") or not change.get("rollback_ref"):
+            for field in (
+                "change_id", "description", "component_ref", "baseline_version",
+                "resulting_version", "owner_ref", "rollback_ref",
+            ):
+                if not isinstance(change[field], str) or not change[field].strip():
+                    return False
+            if change["change_id"] in change_ids:
                 return False
+            change_ids.add(change["change_id"])
+            if not isinstance(change["external_effect"], bool):
+                return False
+            if not _strings(change["affected_assets"], "change.affected_assets", required=True):
+                return False
+            if not _strings(change["test_evidence_refs"], "change.test_evidence_refs", required=True):
+                return False
+        if (stage == 5) != bool(dossier.changes):
+            return False
+        if stage == 6 and not dossier.acceptance_criteria:
+            return False
+        if stage != 6 and dossier.validated_change_ids:
+            return False
         if dossier.read_only_diagnosis is not (stage == 1):
             return False
         if dossier.funding_authorized is not False or dossier.external_actions_authorized is not False:
@@ -525,8 +554,29 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             return False
         if stage != 3 and dossier.selected_strategy and dossier.selected_strategy not in {x.value for x in InterventionStrategy}:
             return False
-        if any(item.get("external_effect") for item in dossier.changes) and not dossier.human_authorization_refs:
+        if any(item["external_effect"] for item in dossier.changes) and not dossier.human_authorization_refs:
             return False
+        if not _strings(dossier.human_authorization_refs, "human_authorization_refs"):
+            return False
+        if stage == 1 and dossier.human_authorization_refs:
+            return False
+        if not _strings(dossier.risks, "risks") or not _strings(dossier.dependencies, "dependencies"):
+            return False
+        if not _strings(dossier.unresolved_questions, "unresolved_questions"):
+            return False
+        if not _strings(dossier.acceptance_criteria, "acceptance_criteria"):
+            return False
+        if not dossier.acceptance_criteria:
+            return False
+        if not isinstance(dossier.findings, list):
+            return False
+        for finding in dossier.findings:
+            if not isinstance(finding, dict):
+                return False
+            if finding.get("severity") not in {"CRITICAL", "HIGH", "MEDIUM", "LOW", "INFO"}:
+                return False
+            if finding.get("confidence") not in {"HIGH", "MEDIUM", "LOW", "UNKNOWN"}:
+                return False
         return isinstance(expected, str) and expected == _digest(body)
     except (TypeError, ValueError, AttributeError, KeyError):
         return False
