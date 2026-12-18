@@ -42,11 +42,12 @@ def stage_input(stage, previous=None, review=None, **overrides):
             "v2.4.1", "v2.4.2-rc1", "agent:implementation",
             ("src/auth", "tests/auth"), ("artifact://test:auth-regression:001",),
             "rollback:release-v2.4.1", False),)
-        values["evidence"] = tuple(
-            replace(item, verification_status="VERIFIED",
-                    source_ref="artifact://test:auth-regression:001")
-            if item.evidence_id == "E-5-1" else item
-            for item in evidence
+        values["evidence"] = evidence + (
+            RouteBEvidence(
+                "E-5-TEST", "Executed authentication regression test",
+                "artifact://test:auth-regression:001",
+                "2026-12-18T10:05:00+00:00", "pytest execution record", "VERIFIED",
+            ),
         )
     if stage in {6, 7}:
         values["acceptance_criteria"] = ("Operational acceptance owner assigned",)
@@ -190,7 +191,7 @@ def test_b5_rejects_unverified_change_test_evidence():
     data = stage_input(5)
     evidence = tuple(
         replace(item, source_ref="artifact://other-evidence")
-        if item.evidence_id == "E-5-1" else item
+        if item.evidence_id == "E-5-TEST" else item
         for item in data.evidence)
     dossier = build_route_b_dossier(replace(data, evidence=evidence))
     assert dossier.status == "CONDITIONAL"
@@ -206,3 +207,10 @@ def test_deliverable_evidence_reference_must_exist_in_evidence_register():
     refs["repository_inventory"] = ("artifact://missing/repository-inventory",)
     with pytest.raises(RouteBValidationError, match="not present in the evidence register"):
         build_route_b_dossier(replace(data, deliverable_evidence_refs=refs))
+
+
+def test_duplicate_evidence_source_is_rejected():
+    data = stage_input(1)
+    duplicate = replace(data.evidence[1], source_ref=data.evidence[0].source_ref)
+    with pytest.raises(RouteBValidationError, match="duplicate evidence source_ref"):
+        build_route_b_dossier(replace(data, evidence=(data.evidence[0], duplicate, *data.evidence[2:])))
