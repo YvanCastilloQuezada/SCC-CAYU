@@ -13,9 +13,9 @@ from opc_agents.preliminary_study import (
 def valid_input():
     evidence = (
         PreliminaryEvidence("EV-1", "Encuesta exploratoria a usuarios", "file://research/interviews.csv",
-                           "2026-12-10", "PRIMARY", "VERIFIED"),
+                           "2026-12-10", "PRIMARY", "VERIFIED", (), "scc-evidence:EV-1", "scc-reviewer:research", "source inspection and interview record"),
         PreliminaryEvidence("EV-2", "Alternativas existentes identificadas", "https://example.org/alternatives",
-                           "2026-12-11", "SECONDARY", "VERIFIED"),
+                           "2026-12-11", "SECONDARY", "VERIFIED", (), "scc-evidence:EV-2", "scc-reviewer:research", "source and publication date review"),
     )
     findings = (
         PreliminaryFinding("F-1", "¿Existe un problema reconocible?", FindingStatus.SUPPORTED,
@@ -137,3 +137,30 @@ def test_review_rejects_tampered_dossier():
             altered, review_id="REV-3", decision=Stage1Decision.APPROVED,
             reviewer_ref="scc-user:owner", reviewed_digest_sha256=altered.digest_sha256,
         )
+
+
+
+def test_verified_evidence_requires_scc_verification_attestation():
+    data = valid_input()
+    evidence = (replace(data.evidence[0], verification_record_ref="", verified_by="", verification_method=""),
+                data.evidence[1])
+    with pytest.raises(PreliminaryStudyValidationError, match="requires verification_record_ref"):
+        build_preliminary_study(replace(data, evidence=evidence))
+
+
+def test_partially_supported_finding_requires_evidence_reference():
+    data = valid_input()
+    findings = (replace(data.findings[0], status=FindingStatus.PARTIALLY_SUPPORTED, evidence_ids=()),
+                data.findings[1])
+    with pytest.raises(PreliminaryStudyValidationError, match="partially supported finding requires evidence"):
+        build_preliminary_study(replace(data, findings=findings))
+
+
+def test_dossier_gate_invariants_are_checked_even_with_recomputed_digest():
+    from opc_agents.preliminary_study import _digest
+    dossier = build_preliminary_study(valid_input())
+    altered = replace(dossier, funding_authorized=True, digest_sha256="")
+    body = altered.__dict__.copy()
+    body.pop("digest_sha256")
+    altered = replace(altered, digest_sha256=_digest(body))
+    assert verify_preliminary_study(altered) is False
