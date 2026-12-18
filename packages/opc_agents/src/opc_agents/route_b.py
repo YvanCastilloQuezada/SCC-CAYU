@@ -255,7 +255,6 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         status = _required(item.verification_status, f"{eid}.verification_status").upper()
         if status not in {"VERIFIED", "DECLARED_UNVERIFIED", "NOT_VERIFIABLE"}:
             raise RouteBValidationError(f"{eid}.verification_status is invalid")
-        datetime.fromisoformat(_required(item.observed_at, f"{eid}.observed_at"))
         evidence.append({
             "evidence_id": eid, "claim": _required(item.claim, f"{eid}.claim"),
             "source_ref": _required(item.source_ref, f"{eid}.source_ref"),
@@ -324,12 +323,6 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         raise RouteBValidationError("B1 is read-only and cannot contain changes or execution authorizations")
     if data.stage == 5 and not changes:
         raise RouteBValidationError("B5 requires at least one explicitly registered change")
-    if data.stage == 5 and (not evidence or any(
-        item["verification_status"] != "VERIFIED" for item in evidence
-    )):
-        conditions_marker = True
-    else:
-        conditions_marker = False
     if data.stage == 6 and data.changes:
         raise RouteBValidationError("B6 validates changes; it does not execute new changes")
     if data.stage == 7 and not data.acceptance_criteria:
@@ -342,13 +335,17 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
     unresolved = _strings(data.unresolved_questions, "unresolved_questions")
     acceptance = _strings(data.acceptance_criteria, "acceptance_criteria")
     evidence_status_unverified = any(x["verification_status"] != "VERIFIED" for x in evidence)
+    changes_evidence_unverified = any(
+        ref not in {item["source_ref"] for item in evidence if item["verification_status"] == "VERIFIED"}
+        for change in changes for ref in change["test_evidence_refs"]
+    )
     conditions = []
     if unresolved:
         conditions.append("Unresolved questions remain")
     if evidence_status_unverified:
         conditions.append("Evidence contains unverified or unverifiable records")
-    if conditions_marker:
-        conditions.append("B5 requires verified execution and test evidence for all changes")
+    if data.stage == 5 and changes_evidence_unverified:
+        conditions.append("B5 test evidence must resolve to VERIFIED evidence records")
     if any(x["severity"] == "CRITICAL" for x in findings) and data.stage in {1, 2, 3, 4, 6, 7}:
         conditions.append("Critical findings require explicit resolution or risk decision")
     if data.stage in {1, 2, 3, 4, 6, 7} and not evidence:
