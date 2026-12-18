@@ -186,6 +186,13 @@ def _required(value: Any, name: str) -> str:
         raise RouteBValidationError(f"{name} is required")
     return value.strip()
 
+def _deliverable_text(value: Any, name: str) -> str:
+    text = _required(value, name)
+    normalized = text.casefold().strip(" .:-_")
+    if len(text) < 24 or normalized in {"tbd", "todo", "pending", "n/a", "na", "not applicable", "to be defined"}:
+        raise RouteBValidationError(f"{name} must contain substantive content, not a placeholder")
+    return text
+
 def _strings(values: Sequence[str], name: str, required: bool = False) -> list[str]:
     if isinstance(values, (str, bytes, bytearray)) or not isinstance(values, (list, tuple)):
         raise RouteBValidationError(f"{name} must be a list or tuple")
@@ -233,7 +240,7 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
     expected = set(STAGE_DEFINITIONS[data.stage]["deliverables"])
     if not isinstance(data.deliverables, Mapping) or set(data.deliverables) != expected:
         raise RouteBValidationError("deliverables must contain exactly the required stage outputs")
-    deliverables = {k: _required(data.deliverables[k], f"deliverables.{k}")
+    deliverables = {k: _deliverable_text(data.deliverables[k], f"deliverables.{k}")
                     for k in STAGE_DEFINITIONS[data.stage]["deliverables"]}
     if not isinstance(data.deliverable_evidence_refs, Mapping) or set(data.deliverable_evidence_refs) != expected:
         raise RouteBValidationError("each required deliverable must have an evidence-reference entry")
@@ -428,7 +435,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             return False
         if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["deliverables"]):
             return False
-        if any(not isinstance(value, str) or not value.strip() for value in dossier.deliverables.values()):
+        if any(not isinstance(value, str) or len(value.strip()) < 24 or value.strip().casefold() in {"tbd", "todo", "pending", "n/a", "na", "not applicable", "to be defined"} for value in dossier.deliverables.values()):
             return False
         if not isinstance(dossier.deliverable_evidence_refs, dict):
             return False
