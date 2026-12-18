@@ -233,11 +233,13 @@ __all__ += [
 from .model_competence_adapter import (
     ModelExecutionError, ToolExecutionError, ToolExecutor, ModelTransport,
     OpenAICompatibleTransport, JsonFixtureResolver, evaluate_assertions,
-    OpenAICompatibleCompetenceEvaluator,
+    OpenAICompatibleCompetenceEvaluator, SyntheticFHIRBundleValidator,
+    SYNTHETIC_FHIR_VALIDATOR_SCHEMA,
 )
 
 __all__ += [
     "ModelExecutionError", "ToolExecutionError", "ToolExecutor", "ModelTransport",
     "OpenAICompatibleTransport", "JsonFixtureResolver", "evaluate_assertions",
-    "OpenAICompatibleCompetenceEvaluator",
+    "OpenAICompatibleCompetenceEvaluator", "SyntheticFHIRBundleValidator",
+    "SYNTHETIC_FHIR_VALIDATOR_SCHEMA",
 ]
