@@ -72,3 +72,11 @@ The Stage 2 gate consumes a digest-verified committee result, four mandatory via
 SCC records a separate decision bound to the exact dossier digest. The dossier recommendation is not an investment approval, and funding/external side effects remain disabled. Reviewer authentication and authorization remain responsibilities of SCC's trusted boundary.
 
 See `docs/STAGE_02_PREINVESTMENT.md`. Tests are authored but not yet executed in Python 3.14.4.
+
+## Route B — Existing product intervention
+
+Route B is a separate seven-stage lifecycle for products that already exist. Its sequence is B1 diagnosis/discovery, B2 condition and viability, B3 intervention strategy, B4 target architecture and plan, B5 controlled execution, B6 validation/acceptance, and B7 operations/evolution.
+
+The lifecycle contract is implemented in `src/opc_agents/route_b.py`, with tests in `tests/test_route_b.py` and the process definition in `../../docs/ROUTE_B_EXISTING_PRODUCT.md`. Every stage has a digest-bound predecessor gate and requires evidence references for each mandatory deliverable. B1 is read-only; B3 requires an explicit strategy; B5 records controlled changes with test and rollback references; B6 validates the accepted B5 change set. External-effect changes require human authorization references and remain unauthorized by this package.
+
+These contracts do not scan repositories, verify evidence authenticity, execute changes, run tests, migrate production data, deploy, authenticate SCC reviewers or persist audit records. Those capabilities must be connected through SCC governance and CAYU's documented runtime APIs before claiming an operational Route B.
