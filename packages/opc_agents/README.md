@@ -98,3 +98,10 @@ The gate requires an injected `PrincipalResolver`. The resolver is the security 
 `authorize_transition` checks the authenticated transition principal, project grant, decision status, route, stage, request and exact dossier digest. It is a persistence/authorization primitive; lifecycle builders are not yet wired to call it automatically. The SCC API/service layer must invoke it immediately before committing a stage transition. Database file permissions, backups and external tamper-evident replication remain deployment responsibilities; SQLite triggers are not protection against an administrator who can alter the database schema or file.
 
 Nine focused tests are authored for identity rejection, project scope, exact-digest binding, rejected decisions, idempotent retries, append-only SQL guards and route-stage bounds. They have not yet been executed in the target runtime.
+
+
+### Persisted lifecycle transition gate
+
+The Governance Gate now includes `commit_transition` and `list_transitions`. A transition is written to a separate append-only SQLite table only after `authorize_transition` validates an APPROVED decision bound to the exact project, request, route, stage and dossier digest. The transition record retains the approval-record digest, actor, timestamp and its own SHA-256 digest. Transition idempotency keys prevent duplicate commits; the audit reader recomputes transition digests and fails closed on detected alteration.
+
+This is still a package-level service, not an HTTP endpoint or automatic hook inside every lifecycle operation. The SCC application service must call it within its authoritative transition workflow. It must not mark a stage as advanced before this call succeeds. The SQLite transaction is committed explicitly; tests now cover durable decision writes, tamper detection, transition persistence, idempotency, rejected approvals and append-only transition storage. Tests are authored and remain unexecuted in the target environment.
