@@ -37,6 +37,8 @@ def stage_input(stage, previous=None, review=None, **overrides):
             "v2.4.1", "v2.4.2-rc1", "agent:implementation",
             ("src/auth", "tests/auth"), ("test:auth-regression:001",),
             "rollback:release-v2.4.1", False),)
+        values["evidence"] = tuple(replace(item, verification_status="VERIFIED")
+                                   for item in evidence)
     if stage in {6, 7}:
         values["acceptance_criteria"] = ("Operational acceptance owner assigned",)
     values.update(overrides)
@@ -138,3 +140,26 @@ def test_unverified_evidence_keeps_stage_conditional():
     with pytest.raises(RouteBValidationError, match="only READY_FOR_SCC_REVIEW"):
         record_route_b_review(dossier, review_id="REV", decision=RouteBDecision.ACCEPTED,
             reviewer_ref="scc:reviewer", reviewed_digest_sha256=dossier.digest_sha256)
+
+
+def test_b5_requires_verified_evidence_not_only_test_reference_strings():
+    data = stage_input(5)
+    evidence = tuple(replace(item, verification_status="DECLARED_UNVERIFIED")
+                     for item in data.evidence)
+    dossier = build_route_b_dossier(replace(data, evidence=evidence))
+    assert dossier.status == "CONDITIONAL"
+    with pytest.raises(RouteBValidationError, match="only READY_FOR_SCC_REVIEW"):
+        record_route_b_review(dossier, review_id="REV-B5-UNVERIFIED",
+            decision=RouteBDecision.ACCEPTED, reviewer_ref="scc:reviewer",
+            reviewed_digest_sha256=dossier.digest_sha256)
+
+
+def test_b1_rejects_execution_authorization_refs():
+    with pytest.raises(RouteBValidationError, match="read-only"):
+        build_route_b_dossier(stage_input(1, human_authorization_refs=("approval:1",)))
+
+
+def test_route_b_verifier_rejects_forged_status_and_structure():
+    dossier = build_route_b_dossier(stage_input(1))
+    assert not verify_route_b_dossier(replace(dossier, status="READY_FOR_SCC_REVIEW",
+        unresolved_questions=["Unresolved"])) 
