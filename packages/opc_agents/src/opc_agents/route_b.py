@@ -228,6 +228,8 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         or data.previous_dossier.product_id != product
     ):
         raise RouteBValidationError("previous dossier belongs to a different project/request/product")
+    if stage > 3 and data.previous_dossier.strategy == InterventionStrategy.CLOSE.value:
+        raise RouteBValidationError("CLOSE is terminal: no execution, validation or operations stage may follow")
     required = set(STAGES[stage]["required"])
     if not isinstance(data.deliverables, Mapping) or set(data.deliverables) != required:
         missing = sorted(required - set(data.deliverables)) if isinstance(data.deliverables, Mapping) else sorted(required)
@@ -265,6 +267,19 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
             "verification_status": status,
             "limitations": _strings(item.limitations, f"{eid}.limitations"),
         })
+    # Route B evidence must be referentially closed: every declared evidence
+    # id must exist, and every referenced id must be present in the typed register.
+    referenced_evidence = {
+        ref
+        for refs in evidence_map.values()
+        for ref in refs
+    }
+    known_evidence = {item["evidence_id"] for item in evidence}
+    if referenced_evidence - known_evidence:
+        raise RouteBValidationError(
+            "deliverable evidence references unknown evidence IDs: "
+            + ", ".join(sorted(referenced_evidence - known_evidence))
+        )
     unresolved = _strings(data.unresolved_questions, "unresolved_questions")
     risks = _strings(data.risks, "risks")
     dependencies = _strings(data.dependencies, "dependencies")
