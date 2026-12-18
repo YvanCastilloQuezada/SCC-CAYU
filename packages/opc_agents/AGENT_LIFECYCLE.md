@@ -183,3 +183,21 @@ review authority, SCC approval and activation remain explicitly deferred to the 
 governance phase. Competence test cases are definitions only; executing them against
 models/runtime and measuring actual competency is a separate validation runner still
 to be implemented.
+
+
+### Canonical proposal gate
+
+`AgentProposalWorkflow` is the canonical creation path for new specialist proposals:
+
+1. `draft()` binds a complete technical specification to the intake and the exact
+   canonical digest of the proposed agent definition. It does not create a definition
+   record in the OPC specialist catalog.
+2. `review()` records technical findings against the specification digest.
+3. `submit()` accepts only a `TECHNICALLY_READY` specification, verifies that the
+   definition has not changed since review, creates the immutable `PROPOSED` definition
+   and links it to the intake.
+
+This gate separates technical readiness from SCC governance approval. The older
+low-level `AgentCreationWorkflow.design_specialist()` remains a compatibility API;
+new integrations should use `AgentProposalWorkflow` so an unreviewed specification
+cannot enter the proposed catalog through the canonical path.
