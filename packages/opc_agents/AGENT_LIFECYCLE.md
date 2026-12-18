@@ -224,3 +224,26 @@ unmatched interfaces require explicit integration design rather than assumed com
 Tests have been authored for coverage gaps, project isolation, overlapping
 responsibilities, unknown dependencies, dependency cycles and interface binding.
 They have not been executed in the target environment.
+
+
+## Stage 3 — Competence evaluation and evidence
+
+`CompetenceEvaluationRunner` executes the competence cases declared in an
+agent's technical specification through an injected `CompetenceEvaluator` adapter.
+Each run is bound to the project, agent/specification version and digest, model ID/version,
+runtime name/version and SHA-256 digest of the runtime configuration.
+
+Every case must return a typed observation with an explicit boolean outcome, rationale,
+output reference and evidence reference. The report records per-case results and measured
+metrics, then persists the complete report in an append-only SQLite store. A run is PASS
+only when every declared case returns passed=true; any failed case makes the report FAIL.
+Missing, malformed or untyped observations abort the run rather than being treated as
+success.
+
+The runner deliberately does not call Ollama, llama.cpp, ik_llama.cpp or CAYU directly.
+A real evaluator adapter must execute the test fixture against the selected runtime,
+capture outputs and evidence, and return verified references. Tests use a fake evaluator
+to validate orchestration and persistence; they do not prove model competence or local
+runtime integration. The runner does not independently judge whether a free-text pass
+criterion is satisfied: that judgment belongs to the evaluator adapter and must be
+supported by its evidence and evaluation method.
