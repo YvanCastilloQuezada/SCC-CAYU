@@ -278,3 +278,14 @@ Use the exact model identifier exposed by the local server. Supply a real SHA-25
 - If a backend omits token usage, recorded token counts are zero and must be treated as unavailable, not zero-cost inference.
 - Use synthetic fixtures and read-only tools initially; do not place production credentials or real user data in fixtures.
 - No model has been run from this repository integration. Tests use fake transports and fake tool executors; they validate orchestration, not actual Gemma/ik_llama.cpp performance.
+ 
+### Built-in synthetic tool profile
+The package includes one deliberately narrow, read-only tool named fhir_validator.
+It checks only that a supplied JSON object has resourceType=Bundle, type=collection,
+and an entry array. This is a synthetic fixture tool, not an HL7 FHIR R4 validator,
+not a certification engine and not suitable for clinical or production data.
+The CLI enables it only when --enable-synthetic-fhir-tool is explicitly supplied.
+Its function schema and executor are bound to the agent's declared tool requirement.
+Other real tools require their own reviewed ToolExecutor adapters, schemas, project
+scope checks and evidence capture. No local shell, general filesystem, network,
+deployment or arbitrary application connector is enabled by this package.
