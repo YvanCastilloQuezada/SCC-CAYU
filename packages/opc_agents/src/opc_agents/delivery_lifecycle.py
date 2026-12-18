@@ -215,7 +215,7 @@ def _verify_previous(stage: int, dossier: Any, review: Any) -> tuple[int, str]:
 def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossier:
     if not isinstance(data, StageDeliveryInput):
         raise TypeError("data must be StageDeliveryInput")
-    if isinstance(data.stage, bool) or data.stage not in STAGE_DEFINITIONS:
+    if isinstance(data.stage, bool) or not isinstance(data.stage, int) or data.stage not in STAGE_DEFINITIONS:
         raise StageDeliveryValidationError("stage must be an integer from 5 through 10")
     stage = data.stage
     definition = STAGE_DEFINITIONS[stage]
@@ -298,14 +298,27 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
     try:
         body = asdict(dossier)
         expected = body.pop("digest_sha256", None)
-        if dossier.contract != CONTRACT or dossier.stage not in STAGE_DEFINITIONS:
+        if (dossier.contract != CONTRACT or isinstance(dossier.stage, bool)
+                or not isinstance(dossier.stage, int) or dossier.stage not in STAGE_DEFINITIONS):
             return False
         definition = STAGE_DEFINITIONS[dossier.stage]
+        expected_status = (
+            DeliveryStatus.CONDITIONAL.value
+            if dossier.unresolved_questions or not dossier.evidence_refs
+            else DeliveryStatus.READY_FOR_SCC_REVIEW.value
+        )
+        expected_conditions = []
+        if dossier.unresolved_questions:
+            expected_conditions.append("Unresolved questions remain: " + "; ".join(dossier.unresolved_questions))
+        if not dossier.evidence_refs:
+            expected_conditions.append("No stage-level evidence references were supplied")
         return (
             dossier.stage_name == definition["name"]
             and dossier.title == definition["title"]
             and dossier.previous_stage == dossier.stage - 1
             and set(dossier.deliverables) == set(definition["required_deliverables"])
+            and dossier.status == expected_status
+            and dossier.decision_conditions == expected_conditions
             and dossier.human_decision_required is True
             and dossier.funding_authorized is False
             and dossier.external_actions_authorized is False
@@ -354,12 +367,25 @@ def verify_stage_delivery_review(review: StageDeliveryReview, dossier: StageDeli
     try:
         body = asdict(review)
         expected = body.pop("digest_sha256", None)
+        valid_decisions = {item.value for item in DeliveryReviewDecision}
+        valid_conditions = (
+            review.decision == DeliveryReviewDecision.ACCEPTED_WITH_CONDITIONS.value
+            and bool(review.conditions)
+        ) or (
+            review.decision != DeliveryReviewDecision.ACCEPTED_WITH_CONDITIONS.value
+            and not review.conditions
+        )
+        rejection_has_reason = (
+            review.decision != DeliveryReviewDecision.REJECTED.value or bool(review.comments)
+        )
         return (
             review.contract == REVIEW_CONTRACT
             and review.project_id == dossier.project_id
             and review.request_id == dossier.request_id
             and review.stage == dossier.stage
             and review.dossier_digest_sha256 == dossier.digest_sha256
+            and review.decision in valid_decisions
+            and valid_conditions and rejection_has_reason
             and isinstance(review.reviewer_ref, str) and bool(review.reviewer_ref.strip())
             and review.funding_authorized is False
             and review.external_actions_authorized is False
