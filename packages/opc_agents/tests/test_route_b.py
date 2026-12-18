@@ -63,6 +63,14 @@ def approve(dossier):
         decision=RouteBDecision.ACCEPTED, reviewer_ref=f"scc:reviewer-b{dossier.stage}",
         reviewed_digest_sha256=dossier.digest_sha256)
 
+
+def accepted_predecessor(target_stage):
+    previous = review = None
+    for stage in range(1, target_stage):
+        previous = build_route_b_dossier(stage_input(stage, previous, review))
+        review = approve(previous)
+    return previous, review
+
 def test_route_b_seven_stages_are_sequential_and_digest_bound():
     previous = review = None
     for stage in range(1, 8):
@@ -98,26 +106,29 @@ def test_finding_cannot_reference_unknown_evidence():
         build_route_b_dossier(data)
 
 def test_b3_requires_explicit_intervention_strategy():
-    data = stage_input(3, selected_strategy="")
+    previous, review = accepted_predecessor(3)
+    data = stage_input(3, previous, review, selected_strategy="")
     with pytest.raises(RouteBValidationError, match="valid selected intervention strategy"):
         build_route_b_dossier(data)
 
 def test_b5_requires_registered_change_and_test_evidence():
-    data = stage_input(5, changes=())
+    previous, review = accepted_predecessor(5)
+    data = stage_input(5, previous, review, changes=())
     with pytest.raises(RouteBValidationError, match="at least one"):
         build_route_b_dossier(data)
     bad_change = RouteBChange("CHG", "Fix", "auth", "v1", "v2", "agent",
         ("src/auth",), (), "rollback:1")
     with pytest.raises(RouteBValidationError, match="test evidence"):
-        build_route_b_dossier(stage_input(5, changes=(bad_change,)))
+        build_route_b_dossier(stage_input(5, previous, review, changes=(bad_change,)))
 
 def test_external_effect_requires_authorization_reference():
     change = RouteBChange("CHG-EXT", "Production migration", "db", "v1", "v2",
         "agent", ("database",), ("test:migration",), "rollback:db", True)
+    previous, review = accepted_predecessor(5)
     with pytest.raises(RouteBValidationError, match="authorization references"):
-        build_route_b_dossier(stage_input(5, changes=(change,)))
+        build_route_b_dossier(stage_input(5, previous, review, changes=(change,)))
     dossier = build_route_b_dossier(stage_input(
-        5, changes=(change,), human_authorization_refs=("scc-approval:external-1",)))
+        5, previous, review, changes=(change,), human_authorization_refs=("scc-approval:external-1",)))
     assert dossier.external_actions_authorized is False
 
 def test_conditional_review_does_not_unlock_next_stage():
