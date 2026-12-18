@@ -39,10 +39,11 @@ def test_stage3_ready_requires_all_prerequisites_and_human_acceptance():
     assert verify_product_blueprint(bp)
 
 def test_stage3_cannot_override_stage2_pivot_recommendation():
+    data = sample_input()
     v = ViabilityAssessment(GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "PIVOT", approved_stage2()[0].digest_sha256)
-    with pytest.raises(BlueprintValidationError, match="viability differs from approved Stage 2"):
-        build_product_blueprint(sample_input(viability=v))
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "PIVOT", data.preinvestment_dossier.digest_sha256)
+    with pytest.raises(BlueprintValidationError, match="recommendation differs from approved Stage 2"):
+        build_product_blueprint(replace(data, viability=v))
 
 def test_stage3_cannot_override_stage2_no_go_recommendation():
     data = sample_input()
@@ -157,12 +158,13 @@ def test_scc_acceptance_rejects_stale_blueprint_digest():
 
 
 def test_scc_cannot_accept_blueprint_that_did_not_pass_entry_gates():
+    data = sample_input()
     v = ViabilityAssessment(
         GateStatus.CONDITIONAL, GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, "GO", approved_stage2()[0].digest_sha256,
+        GateStatus.VALIDATED, "GO", data.preinvestment_dossier.digest_sha256,
     )
-    with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
-        build_product_blueprint(sample_input(viability=v))
+    with pytest.raises(BlueprintValidationError, match="viability differs from approved Stage 2"):
+        build_product_blueprint(replace(data, viability=v))
 
 
 def test_conditional_scc_acceptance_requires_conditions():
