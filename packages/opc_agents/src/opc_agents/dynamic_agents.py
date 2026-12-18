@@ -69,7 +69,7 @@ class AgentDefinition:
             raise AgentDefinitionError("agent_id must use opc.specialist.<slug>")
         if self.request_origin not in {"OWNER", "PO", "DIRECTOR"}:
             raise AgentDefinitionError("request_origin must be OWNER, PO or DIRECTOR")
-        if not re.fullmatch(r"\d+\.\d+\.\d+", self.version):
+        if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", self.version):
             raise AgentDefinitionError("version must be semantic X.Y.Z")
         for name in ("competencies", "responsibilities", "deliverables",
                      "acceptance_criteria", "exclusions"):
