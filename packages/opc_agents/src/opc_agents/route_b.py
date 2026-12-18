@@ -422,6 +422,20 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             return False
         if dossier.status not in {x.value for x in RouteBStatus}:
             return False
+        if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["deliverables"]):
+            return False
+        if any(not isinstance(value, str) or not value.strip() for value in dossier.deliverables.values()):
+            return False
+        if not isinstance(dossier.deliverable_evidence_refs, dict) or set(dossier.deliverable_evidence_refs) != set(definition["deliverables"]):
+            return False
+        if any(not _strings(refs, f"evidence.{key}", required=True)
+               for key, refs in dossier.deliverable_evidence_refs.items()):
+            return False
+        evidence_sources = {item["source_ref"] for item in dossier.evidence if item.get("verification_status") == "VERIFIED"}
+        evidence_ids = {item["evidence_id"] for item in dossier.evidence if item.get("verification_status") == "VERIFIED"}
+        if any(set(refs) - evidence_sources - evidence_ids
+               for refs in dossier.deliverable_evidence_refs.values()):
+            return False
         if stage == 1 and dossier.changes:
             return False
         if stage == 5 and not dossier.changes:
