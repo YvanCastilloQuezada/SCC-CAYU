@@ -13,7 +13,7 @@ Cada expediente contiene:
 - Preguntas pendientes y referencias de evidencia.
 - Digest SHA-256, decisión humana requerida y bloqueos de autorización.
 
-La falta de evidencia referenciada o la existencia de preguntas sin resolver produce `CONDITIONAL`. Solo `READY_FOR_SCC_REVIEW` puede ser aceptado. La aceptación SCC debe quedar ligada al digest exacto.
+Cada hito debe incluir al menos una referencia de evidencia; un hito sin evidencia invalida el expediente. La falta de evidencia a nivel de etapa o la existencia de preguntas sin resolver produce `CONDITIONAL`. Solo `READY_FOR_SCC_REVIEW` puede recibir una decisión de aceptación, y únicamente `ACCEPTED` habilita la etapa siguiente. `ACCEPTED_WITH_CONDITIONS` no desbloquea la secuencia. La aceptación SCC debe quedar ligada al digest exacto.
 
 **Límites de seguridad:** `reviewer_ref` es una referencia declarada, no una identidad autenticada. SCC debe autenticar y autorizar al revisor, almacenar de forma durable el expediente y la revisión, y conservar la evidencia. Los digests no son firmas digitales ni almacenamiento inmutable. Ninguna etapa autoriza fondos, contratos, compras, despliegues, publicación ni acciones externas.
 
@@ -47,7 +47,7 @@ Entregables obligatorios:
 - Documentación técnica.
 - Candidato de versión.
 
-El contrato registra los resultados y sus referencias. No ejecuta compilaciones, pruebas, análisis de seguridad ni inspecciones del repositorio; estos deben ser ejecutados por CAYU y verificados por los controles de SCC.
+El contrato registra los resultados y sus referencias. Cada hito requiere evidencia referenciada y cada entregable debe describirse explícitamente. No ejecuta compilaciones, pruebas, análisis de seguridad ni inspecciones del repositorio; estos deben ser ejecutados por CAYU y verificados por los controles de SCC.
 
 ## Etapa 7 — Ejecución e implementación
 
