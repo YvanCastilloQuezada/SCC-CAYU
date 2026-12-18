@@ -61,3 +61,15 @@ Ejecutar desde `packages/opc_agents`:
     PYTHONPATH=src python -m pytest -q
 
 Las pruebas están escritas, pero no se han ejecutado en el entorno Python 3.14.4. La etapa todavía debe conectarse como gate obligatorio de entrada a etapa 3 y al flujo de aprobación de SCC.
+
+
+## Mandatory entry gate from Stage 1
+
+Stage 2 cannot be constructed from a committee result alone. It requires:
+- the valid Stage 1 preliminary-study dossier;
+- the valid SCC review bound to that exact dossier digest;
+- matching project and request identifiers;
+- Stage 1 status `READY_FOR_SCC_REVIEW` and gate `RECOMMEND_STAGE_2`;
+- the exact review decision `APPROVED` (conditional approval does not advance the lifecycle).
+
+The Stage 2 dossier retains both Stage 1 dossier and review digests for traceability. This package validates contract integrity; SCC must still authenticate the reviewer and persist the authoritative review record.
