@@ -36,6 +36,9 @@ def stage_input(stage, previous=None, review=None, **overrides):
         values["selected_strategy"] = InterventionStrategy.MODERNIZE.value
     if stage == 6:
         values["changes"] = ()
+        values["validated_change_ids"] = tuple(
+            item["change_id"] for item in (previous.changes if previous else ())
+        )
     if stage == 5:
         values["changes"] = (RouteBChange(
             "CHG-001", "Refactor authentication boundary", "component:auth",
@@ -214,3 +217,12 @@ def test_duplicate_evidence_source_is_rejected():
     duplicate = replace(data.evidence[1], source_ref=data.evidence[0].source_ref)
     with pytest.raises(RouteBValidationError, match="duplicate evidence source_ref"):
         build_route_b_dossier(replace(data, evidence=(data.evidence[0], duplicate, *data.evidence[2:])))
+
+
+def test_b6_must_name_every_b5_change_as_validated():
+    previous = review = None
+    for stage in range(1, 6):
+        previous = build_route_b_dossier(stage_input(stage, previous, review))
+        review = approve(previous)
+    with pytest.raises(RouteBValidationError, match="every B5 change"):
+        build_route_b_dossier(stage_input(6, previous, review, validated_change_ids=()))
