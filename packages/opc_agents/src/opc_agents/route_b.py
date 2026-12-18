@@ -417,13 +417,27 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             return False
         if stage == 5 and not dossier.changes:
             return False
-        conditions = bool(dossier.unresolved_questions) or any(
-            item.get("verification_status") != "VERIFIED" for item in dossier.evidence
-        ) or (stage in {1, 2, 3, 4, 6, 7} and not dossier.evidence)
-        conditions = conditions or (stage == 5 and any(not item.get("test_evidence_refs") for item in dossier.changes))
+        unverified_evidence = {
+            item["source_ref"] for item in dossier.evidence
+            if item.get("verification_status") != "VERIFIED"
+        }
+        evidence_sources = {item["source_ref"] for item in dossier.evidence}
+        changes_unverified = any(
+            not set(item.get("test_evidence_refs", ())).issubset(evidence_sources - unverified_evidence)
+            for item in dossier.changes
+        )
+        conditions = bool(dossier.unresolved_questions) or bool(unverified_evidence) or (
+            stage in {1, 2, 3, 4, 6, 7} and not dossier.evidence
+        ) or (stage == 5 and changes_unverified)
         if dossier.status == RouteBStatus.READY_FOR_SCC_REVIEW.value and conditions:
             return False
         if dossier.status == RouteBStatus.CONDITIONAL.value and not conditions:
+            return False
+        if stage == 3 and dossier.selected_strategy not in {x.value for x in InterventionStrategy}:
+            return False
+        if stage != 3 and dossier.selected_strategy and dossier.selected_strategy not in {x.value for x in InterventionStrategy}:
+            return False
+        if any(item.get("external_effect") for item in dossier.changes) and not dossier.human_authorization_refs:
             return False
         return isinstance(expected, str) and expected == _digest(body)
     except (TypeError, ValueError, AttributeError):
