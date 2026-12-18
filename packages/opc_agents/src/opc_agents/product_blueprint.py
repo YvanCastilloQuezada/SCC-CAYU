@@ -185,10 +185,25 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
         components.append({"component_id": cid, "responsibility": _required(comp.responsibility, cid),
             "interfaces": _strings(comp.interfaces, f"{cid}.interfaces"),
             "dependencies": _strings(comp.dependencies, f"{cid}.dependencies")})
+    dependency_map = {comp["component_id"]: set(comp["dependencies"]) for comp in components}
     for comp in components:
-        unknown = set(comp["dependencies"]) - component_ids
+        unknown = dependency_map[comp["component_id"]] - component_ids
         if unknown:
             raise BlueprintValidationError(f"{comp['component_id']} has unknown dependencies: {sorted(unknown)}")
+
+    visiting, visited = set(), set()
+    def visit(component_id: str) -> None:
+        if component_id in visiting:
+            raise BlueprintValidationError(f"architecture dependency cycle detected at {component_id}")
+        if component_id in visited:
+            return
+        visiting.add(component_id)
+        for dependency in dependency_map[component_id]:
+            visit(dependency)
+        visiting.remove(component_id)
+        visited.add(component_id)
+    for component_id in dependency_map:
+        visit(component_id)
 
     body = {"contract": CONTRACT, "project_id": data.project_id.strip(), "request_id": data.request_id.strip(),
         "stage": 3, "stage_name": "product_preliminary_design", "status": status.value,
