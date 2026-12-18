@@ -238,8 +238,11 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
     deliverable_evidence = {k: _strings(data.deliverable_evidence_refs[k], f"evidence.{k}", required=True)
                             for k in STAGE_DEFINITIONS[data.stage]["deliverables"]}
 
+    if not isinstance(data.evidence, (list, tuple)):
+        raise RouteBValidationError("evidence must be a list or tuple")
     evidence: list[dict[str, Any]] = []
     evidence_ids: set[str] = set()
+    evidence_source_refs: set[str] = set()
     for item in data.evidence:
         if not isinstance(item, RouteBEvidence):
             raise RouteBValidationError("evidence entries must be RouteBEvidence")
@@ -247,6 +250,10 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         if eid in evidence_ids:
             raise RouteBValidationError(f"duplicate evidence_id: {eid}")
         evidence_ids.add(eid)
+        source_ref = _required(item.source_ref, f"{eid}.source_ref")
+        if source_ref in evidence_source_refs:
+            raise RouteBValidationError(f"duplicate evidence source_ref: {source_ref}")
+        evidence_source_refs.add(source_ref)
         observed_at = _required(item.observed_at, f"{eid}.observed_at")
         try:
             datetime.fromisoformat(observed_at)
@@ -257,7 +264,7 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
             raise RouteBValidationError(f"{eid}.verification_status is invalid")
         evidence.append({
             "evidence_id": eid, "claim": _required(item.claim, f"{eid}.claim"),
-            "source_ref": _required(item.source_ref, f"{eid}.source_ref"),
+            "source_ref": source_ref,
             "observed_at": observed_at, "method": _required(item.method, f"{eid}.method"),
             "verification_status": status, "limitations": _strings(item.limitations, f"{eid}.limitations"),
         })
@@ -344,8 +351,12 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
     unresolved = _strings(data.unresolved_questions, "unresolved_questions")
     acceptance = _strings(data.acceptance_criteria, "acceptance_criteria")
     evidence_status_unverified = any(x["verification_status"] != "VERIFIED" for x in evidence)
+    verified_evidence_refs = {
+        ref for item in evidence if item["verification_status"] == "VERIFIED"
+        for ref in (item["source_ref"], item["evidence_id"])
+    }
     changes_evidence_unverified = any(
-        ref not in {item["source_ref"] for item in evidence if item["verification_status"] == "VERIFIED"}
+        ref not in verified_evidence_refs
         for change in changes for ref in change["test_evidence_refs"]
     )
     conditions = []
