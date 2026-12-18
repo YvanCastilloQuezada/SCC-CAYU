@@ -77,7 +77,7 @@ def test_malformed_model_fields_are_normalized_not_split_into_characters():
     result = OpportunityCommittee(malformed, max_rounds=1).run(
         project_id="P-2", request_id="R-2", idea="SaaS BIM para arquitectura"
     )
-    assert result.recommendation == "GO"
+    assert result.recommendation == "PIVOT"
     assert result.assumptions == []
     assert result.risks == []
     assert result.unresolved_questions == []
@@ -85,3 +85,19 @@ def test_malformed_model_fields_are_normalized_not_split_into_characters():
         assert all(isinstance(item, dict) for item in opinion["evidence"])
         assert all(isinstance(item, str) for item in opinion["assumptions"])
         assert all(isinstance(item, str) for item in opinion["risks"])
+
+
+def test_committee_downgrades_go_when_evidence_is_missing():
+    def invoker(*, agent_id, task):
+        if agent_id == "sdlc.red_team":
+            return {"summary": "No challenge", "unresolved_questions": [], "new_risks": [], "material_changes": []}
+        if agent_id == "sdlc.committee_moderator":
+            return {"recommendation": "GO", "executive_summary": "Insufficient basis",
+                    "evidence": [], "assumptions": [], "risks": [], "unresolved_questions": []}
+        return {"position": "CONDITIONAL", "summary": "Review", "evidence": [],
+                "assumptions": [], "risks": [], "questions": []}
+
+    result = OpportunityCommittee(invoker, max_rounds=1).run(
+        project_id="P-3", request_id="R-3", idea="Nueva plataforma de software"
+    )
+    assert result.recommendation == "PIVOT"
