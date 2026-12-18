@@ -4,6 +4,10 @@ from dataclasses import replace
 import pytest
 
 from opc_agents.committee import CommitteeResult
+from opc_agents.preliminary_study import (
+    FindingStatus, PreliminaryEvidence, PreliminaryFinding, PreliminaryStudyInput,
+    Stage1Decision, build_preliminary_study, record_preliminary_study_review,
+)
 from opc_agents.preinvestment import (
     AssessmentStatus, DimensionAssessment, EvidenceRecord, PreinvestmentInput,
     PreinvestmentValidationError, ReviewDecision, build_preinvestment_dossier,
@@ -26,6 +30,34 @@ def committee_result(recommendation="GO", questions=None, evidence=None):
     return CommitteeResult(**body,digest_sha256=digest)
 
 
+def approved_stage1(project_id="PRJ-2", request_id="REQ-2"):
+    evidence = (
+        PreliminaryEvidence("EV-1", "User interviews", "file://interviews.csv", "2026-12-10",
+            "PRIMARY", "VERIFIED", (), "scc-evidence:EV-1", "scc-reviewer:research", "source inspection"),
+        PreliminaryEvidence("EV-2", "Alternatives review", "https://example.org/alternatives", "2026-12-11",
+            "SECONDARY", "VERIFIED", (), "scc-evidence:EV-2", "scc-reviewer:research", "source review"),
+    )
+    findings = (
+        PreliminaryFinding("F-1", "Problem exists", FindingStatus.SUPPORTED,
+            "Interviews document recurring friction.", ("EV-1",)),
+        PreliminaryFinding("F-2", "Alternatives exist", FindingStatus.SUPPORTED,
+            "Substitute solutions were identified.", ("EV-2",)),
+    )
+    dossier = build_preliminary_study(PreliminaryStudyInput(
+        project_id=project_id, request_id=request_id, originating_idea="Build a project collaboration product",
+        problem_statement="Teams lose time coordinating project information.",
+        context_summary="Exploratory study.", target_users=("Small practices",),
+        current_alternatives=("Spreadsheets", "Existing platforms"), hypotheses=("Problem is recurring",),
+        findings=findings, evidence=evidence, constraints=(), preliminary_risks=(),
+        critical_unknowns=(), recommended_next_steps=("Quantify demand",),
+    ))
+    review = record_preliminary_study_review(
+        dossier, review_id="REV-STAGE1", decision=Stage1Decision.APPROVED,
+        reviewer_ref="scc-reviewer:stage1", reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    return dossier, review
+
+
 def sample_input(**overrides):
     evidence=(
         EvidenceRecord("E-COM","Customer interviews indicate a problem","PRIMARY","interview:01","2026-12-01","VERIFIED"),
@@ -42,6 +74,7 @@ def sample_input(**overrides):
         target_customer="Small architecture practices",proposed_value="Reduce coordination overhead",
         committee_result=committee_result(),assessments=assessments,evidence=evidence,
         alternatives=("Build product","Use existing platform"),critical_unknowns=(),proposed_pivot="",
+        preliminary_study_dossier=approved_stage1()[0], preliminary_study_review=approved_stage1()[1],
     )
     values.update(overrides)
     return PreinvestmentInput(**values)
@@ -160,3 +193,29 @@ def test_rejection_requires_reason():
             dossier,review_id="REV-5",decision=ReviewDecision.REJECTED,
             reviewer_ref="scc-reviewer:01",reviewed_digest_sha256=dossier.digest_sha256,
         )
+
+
+
+def test_stage2_requires_stage1_dossier_and_scc_approval():
+    values = sample_input()
+    with pytest.raises(PreinvestmentValidationError, match="Stage 1 preliminary-study dossier"):
+        build_preinvestment_dossier(replace(values, preliminary_study_dossier=None))
+    with pytest.raises(PreinvestmentValidationError, match="exact SCC APPROVED"):
+        build_preinvestment_dossier(replace(
+            values,
+            preliminary_study_review=record_preliminary_study_review(
+                values.preliminary_study_dossier, review_id="REV-CHANGES",
+                decision=Stage1Decision.CHANGES_REQUESTED,
+                reviewer_ref="scc-reviewer:stage1",
+                reviewed_digest_sha256=values.preliminary_study_dossier.digest_sha256,
+            ),
+        ))
+
+
+def test_stage2_rejects_stage1_from_another_project():
+    wrong_dossier, wrong_review = approved_stage1("OTHER-PROJECT", "REQ-2")
+    with pytest.raises(PreinvestmentValidationError, match="Stage 1 project/request mismatch"):
+        build_preinvestment_dossier(sample_input(
+            preliminary_study_dossier=wrong_dossier,
+            preliminary_study_review=wrong_review,
+        ))
