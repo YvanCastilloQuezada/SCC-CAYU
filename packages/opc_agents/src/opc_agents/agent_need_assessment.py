@@ -120,6 +120,14 @@ class AgentNeedAnalyzer:
         if not intake.required_integrations:
             missing.append("required_integrations")
 
+        # A team is justified only when at least two candidates contribute distinct terms.
+        unique_contributors = []
+        for candidate in top:
+            other_terms = set().union(*(set(other.matched_terms) for other in top if other != candidate)) if len(top) > 1 else set()
+            if set(candidate.matched_terms) - other_terms:
+                unique_contributors.append(candidate)
+        combined_coverage = len(covered) / len(required)
+
         # Avoid overclaiming: lexical overlap can identify candidates, not prove competence.
         if missing:
             recommendation = "REQUEST_CLARIFICATION"
@@ -129,7 +137,7 @@ class AgentNeedAnalyzer:
             recommendation = "CREATE_SPECIALIST"
             rationale = ("No se encontraron coincidencias léxicas en el catálogo ni en los agentes del proyecto.",
                          "La creación sigue siendo una propuesta que requiere diseño y revisión.")
-        elif len(top) > 1 and len(uncovered) <= max(1, int(len(required) * 0.25)):
+        elif len(unique_contributors) >= 2 and combined_coverage >= 0.75 and len(uncovered) <= max(1, int(len(required) * 0.25)):
             recommendation = "COMPOSE_TEAM"
             rationale = ("Varios roles presentan cobertura léxica complementaria.",
                          "La composición debe validarse por responsabilidades y entregables no solapados.")
