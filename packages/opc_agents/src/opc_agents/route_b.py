@@ -186,6 +186,16 @@ def _required(value: Any, name: str) -> str:
         raise RouteBValidationError(f"{name} is required")
     return value.strip()
 
+def _valid_iso_datetime(value: str, field: str) -> str:
+    normalized = _required(value, field)
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except (TypeError, ValueError) as exc:
+        raise RouteBValidationError(f"{field} must be an ISO-8601 datetime with timezone") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise RouteBValidationError(f"{field} must include an explicit timezone")
+    return normalized
+
 def _deliverable_text(value: Any, name: str) -> str:
     text = _required(value, name)
     normalized = text.casefold().strip(" .:-_")
@@ -263,11 +273,7 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         if source_ref in evidence_source_refs:
             raise RouteBValidationError(f"duplicate evidence source_ref: {source_ref}")
         evidence_source_refs.add(source_ref)
-        observed_at = _required(item.observed_at, f"{eid}.observed_at")
-        try:
-            datetime.fromisoformat(observed_at)
-        except ValueError as exc:
-            raise RouteBValidationError(f"{eid}.observed_at must be an ISO datetime") from exc
+        observed_at = _valid_iso_datetime(item.observed_at, f"{eid}.observed_at")
         status = _required(item.verification_status, f"{eid}.verification_status").upper()
         if status not in {"VERIFIED", "DECLARED_UNVERIFIED", "NOT_VERIFIABLE"}:
             raise RouteBValidationError(f"{eid}.verification_status is invalid")
@@ -423,7 +429,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
         ):
             if not isinstance(value, str) or not value.strip():
                 return False
-        datetime.fromisoformat(dossier.created_at)
+        _valid_iso_datetime(dossier.created_at, "created_at")
         if len(dossier.previous_dossier_digest_sha256) != 64 or any(
             char not in "0123456789abcdef" for char in dossier.previous_dossier_digest_sha256
         ):
@@ -465,7 +471,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
                 return False
             if source_ref in evidence_by_source or evidence_id in evidence_by_id:
                 return False
-            datetime.fromisoformat(item["observed_at"])
+            _valid_iso_datetime(item["observed_at"], "evidence.observed_at")
             evidence_by_source[source_ref] = item
             evidence_by_id[evidence_id] = item
         for refs in dossier.deliverable_evidence_refs.values():
@@ -567,7 +573,7 @@ def verify_route_b_review(review: RouteBReview, dossier: RouteBDossier) -> bool:
         expected = body.pop("digest_sha256", None)
         if review.contract != REVIEW_CONTRACT:
             return False
-        datetime.fromisoformat(review.reviewed_at)
+        _valid_iso_datetime(review.reviewed_at, "review.reviewed_at")
         if not isinstance(review.review_id, str) or not review.review_id.strip():
             return False
         if (review.project_id, review.request_id, review.product_id, review.stage) != (
