@@ -277,7 +277,7 @@ class AgentDefinitionFactory:
         previous = self.store.get(definition.agent_id, previous_version)
         if previous.definition.project_id != definition.project_id:
             raise AgentDefinitionError("revision cannot change project scope")
-        if not re.fullmatch(r"(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)", previous_version):
+        if not re.fullmatch(r"(0|[1-9]\d*)\\.(0|[1-9]\d*)\\.(0|[1-9]\d*)", previous_version):
             raise AgentDefinitionError("previous_version must use strict semantic X.Y.Z")
         if definition.version == previous_version:
             raise AgentDefinitionError("revision must use a new semantic version")
