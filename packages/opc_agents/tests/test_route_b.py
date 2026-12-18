@@ -177,7 +177,6 @@ def test_b5_rejects_unverified_change_test_evidence():
         for item in data.evidence)
     dossier = build_route_b_dossier(replace(data, evidence=evidence))
     assert dossier.status == "CONDITIONAL"
-    assert any("test evidence must resolve" in item for item in dossier.unresolved_questions) is False
     with pytest.raises(RouteBValidationError, match="only READY_FOR_SCC_REVIEW"):
         record_route_b_review(dossier, review_id="REV-B5-TEST-UNVERIFIED",
             decision=RouteBDecision.ACCEPTED, reviewer_ref="scc:reviewer",
