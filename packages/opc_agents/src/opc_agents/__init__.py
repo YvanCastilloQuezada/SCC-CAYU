@@ -33,12 +33,16 @@ from .feasibility import (
     FeasibilityGate, FeasibilityStatus, FeasibilityFinding, DimensionAssessment,
     FeasibilityAlternative, SensitivityCase, FinancialIndicator, FeasibilityInput,
     FeasibilityDossier, FeasibilityValidationError, build_feasibility_dossier,
-    verify_feasibility_dossier, feasibility_to_dict,
+    verify_feasibility_dossier, feasibility_to_dict, FeasibilityReviewDecision,
+    FeasibilityReview, record_feasibility_review, verify_feasibility_review,
+    feasibility_review_to_dict,
 )
 
 __all__ += [
     "FeasibilityGate", "FeasibilityStatus", "FeasibilityFinding", "DimensionAssessment",
     "FeasibilityAlternative", "SensitivityCase", "FinancialIndicator", "FeasibilityInput",
     "FeasibilityDossier", "FeasibilityValidationError", "build_feasibility_dossier",
-    "verify_feasibility_dossier", "feasibility_to_dict",
+    "verify_feasibility_dossier", "feasibility_to_dict", "FeasibilityReviewDecision",
+    "FeasibilityReview", "record_feasibility_review", "verify_feasibility_review",
+    "feasibility_review_to_dict",
 ]
