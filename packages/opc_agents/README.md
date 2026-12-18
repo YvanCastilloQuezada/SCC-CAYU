@@ -12,6 +12,9 @@ A catalog entry is not a deployed or authorized runtime agent. The deterministic
 
 ## Committee behavior
 
+The initial analyst set excludes the Red Team and moderator control roles. A GO now requires successful independent analysis from all five core disciplines, completion of every Red Team round and a right of reply from every participant, in addition to structured evidence and no unresolved questions. Failure of the Red Team or incomplete replies downgrades GO to PIVOT. These are execution-completeness gates, not proof that model claims are true.
+
+
 `OpportunityCommittee` performs independent specialist analysis, up to two adversarial rounds, a right of reply for each participant, and moderator synthesis. Output includes individual opinions, disagreements, evidence claims, assumptions, risks, unresolved questions, recommendation (GO/NO_GO/PIVOT), timestamp and SHA-256 digest. Model fields are normalized at the boundary: malformed strings/mappings are not treated as arrays, and evidence records must be objects. A GO recommendation is downgraded to PIVOT when structured evidence is absent or unresolved questions remain.
 
 The digest detects changes only if the expected digest is retained independently; it does not make storage immutable. Evidence returned by models is a claim until its source is independently checked. The committee may recommend NO_GO and cannot approve investment or commit funds.
@@ -33,6 +36,14 @@ PYTHONPATH=src python -m pytest -q
 ## Integration limitation
 
 The repository's architecture explicitly requires using CAYU's generated 0.28.0 public interfaces and forbids importing private modules or accessing its database. The exact generated app extension point has not yet been inspected in this branch. Therefore these are executable orchestration components and tested-by-design seams, not a claim that the installed CAYU app already auto-enqueues them. Runtime registration is the next integration task once the generated `cayu-app/` source is available for inspection.
+
+## Stage 1 — Preliminary study
+
+The Stage 1 contract is implemented in `preliminary_study.py`. It turns the Stage 0 idea into an early discovery dossier: problem statement, context, target users, current alternatives, hypotheses, findings, evidence register, constraints, preliminary risks, critical unknowns and recommended next steps.
+
+Findings must reference existing evidence when marked SUPPORTED. PARTIALLY_SUPPORTED and UNKNOWN findings, unverified evidence or critical unknowns keep the dossier CONDITIONAL. An UNSUPPORTED finding blocks the stage. Only a complete dossier can be submitted for SCC review and may recommend entry to Stage 2. This is not market validation, legal certification, feasibility or investment approval. Funding remains disabled. The SCC review is digest-bound; reviewer authentication remains outside this package.
+
+See `docs/STAGE_01_PRELIMINARY_STUDY.md`. Tests are authored and have not yet been executed in the target environment.
 
 ## Stage 3 — Product preliminary design
 
