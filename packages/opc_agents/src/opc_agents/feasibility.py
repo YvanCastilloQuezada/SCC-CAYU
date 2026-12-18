@@ -9,6 +9,11 @@ import hashlib
 import json
 import math
 
+from .product_blueprint import (
+    ProductBlueprint, BlueprintReview, ReviewDecision,
+    verify_product_blueprint, verify_blueprint_review,
+)
+
 CONTRACT = "scc.feasibility.stage4.v1"
 DIMENSIONS = ("commercial", "technical", "legal", "financial", "operational")
 
@@ -78,7 +83,8 @@ class FinancialIndicator:
 class FeasibilityInput:
     project_id: str
     request_id: str
-    blueprint_digest_sha256: str
+    blueprint: ProductBlueprint
+    stage3_review: BlueprintReview
     selected_alternative_id: str
     alternatives: tuple[FeasibilityAlternative, ...]
     assessments: Mapping[str, DimensionAssessment]
@@ -152,9 +158,15 @@ def build_feasibility_dossier(data: FeasibilityInput) -> FeasibilityDossier:
         raise TypeError("data must be FeasibilityInput")
     project_id = _required(data.project_id, "project_id")
     request_id = _required(data.request_id, "request_id")
-    blueprint_digest = _required(data.blueprint_digest_sha256, "blueprint_digest_sha256")
-    if len(blueprint_digest) != 64 or any(c not in "0123456789abcdef" for c in blueprint_digest.lower()):
-        raise FeasibilityValidationError("blueprint_digest_sha256 must be a SHA-256 hex digest")
+    if not verify_product_blueprint(data.blueprint):
+        raise FeasibilityValidationError("a valid Stage 3 blueprint is required")
+    if not verify_blueprint_review(data.stage3_review, data.blueprint):
+        raise FeasibilityValidationError("a valid SCC review for this Stage 3 blueprint is required")
+    if data.stage3_review.decision != ReviewDecision.ACCEPTED.value:
+        raise FeasibilityValidationError("Stage 3 must be explicitly accepted by SCC before Stage 4")
+    if data.blueprint.project_id != project_id or data.blueprint.request_id != request_id:
+        raise FeasibilityValidationError("Stage 3 blueprint project/request identifiers do not match")
+    blueprint_digest = data.blueprint.digest_sha256
 
     alternatives_in = _sequence(data.alternatives, "alternatives")
     if not alternatives_in:
@@ -318,3 +330,98 @@ def feasibility_to_dict(dossier: FeasibilityDossier) -> dict[str, Any]:
     if not isinstance(dossier, FeasibilityDossier):
         raise TypeError("dossier must be FeasibilityDossier")
     return asdict(dossier)
+
+
+class FeasibilityReviewDecision(str, Enum):
+    ACCEPTED = "ACCEPTED"
+    ACCEPTED_WITH_CONDITIONS = "ACCEPTED_WITH_CONDITIONS"
+    CHANGES_REQUESTED = "CHANGES_REQUESTED"
+    REJECTED = "REJECTED"
+
+
+@dataclass(frozen=True)
+class FeasibilityReview:
+    contract: str
+    review_id: str
+    project_id: str
+    request_id: str
+    feasibility_digest_sha256: str
+    decision: str
+    reviewer_ref: str
+    comments: list[str]
+    conditions: list[str]
+    reviewed_at: str
+    funding_authorized: bool
+    digest_sha256: str
+
+
+REVIEW_CONTRACT = "scc.feasibility.review.v1"
+
+
+def record_feasibility_review(
+    dossier: FeasibilityDossier,
+    *,
+    review_id: str,
+    decision: FeasibilityReviewDecision,
+    reviewer_ref: str,
+    reviewed_digest_sha256: str,
+    comments: Sequence[str] = (),
+    conditions: Sequence[str] = (),
+) -> FeasibilityReview:
+    """Record SCC's explicit decision, bound to this exact feasibility dossier."""
+    if not verify_feasibility_dossier(dossier):
+        raise FeasibilityValidationError("feasibility dossier digest is invalid")
+    if not isinstance(decision, FeasibilityReviewDecision):
+        raise FeasibilityValidationError("decision must use FeasibilityReviewDecision")
+    if _required(reviewed_digest_sha256, "reviewed_digest_sha256") != dossier.digest_sha256:
+        raise FeasibilityValidationError("review is not bound to the current feasibility dossier")
+    if decision in {FeasibilityReviewDecision.ACCEPTED, FeasibilityReviewDecision.ACCEPTED_WITH_CONDITIONS}:
+        if dossier.status != FeasibilityStatus.FEASIBLE_FOR_SCC_REVIEW.value:
+            raise FeasibilityValidationError("only FEASIBLE_FOR_SCC_REVIEW can be accepted")
+    normalized_comments = _strings(comments, "comments")
+    normalized_conditions = _strings(conditions, "conditions")
+    if decision == FeasibilityReviewDecision.ACCEPTED_WITH_CONDITIONS and not normalized_conditions:
+        raise FeasibilityValidationError("conditional acceptance requires conditions")
+    if decision != FeasibilityReviewDecision.ACCEPTED_WITH_CONDITIONS and normalized_conditions:
+        raise FeasibilityValidationError("conditions are only valid for conditional acceptance")
+    if decision == FeasibilityReviewDecision.REJECTED and not normalized_comments:
+        raise FeasibilityValidationError("rejection requires a reason")
+    body = {
+        "contract": REVIEW_CONTRACT,
+        "review_id": _required(review_id, "review_id"),
+        "project_id": dossier.project_id,
+        "request_id": dossier.request_id,
+        "feasibility_digest_sha256": dossier.digest_sha256,
+        "decision": decision.value,
+        "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
+        "comments": normalized_comments,
+        "conditions": normalized_conditions,
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "funding_authorized": False,
+    }
+    return FeasibilityReview(**body, digest_sha256=_digest(body))
+
+
+def verify_feasibility_review(review: FeasibilityReview, dossier: FeasibilityDossier) -> bool:
+    if not isinstance(review, FeasibilityReview) or not verify_feasibility_dossier(dossier):
+        return False
+    try:
+        body = asdict(review)
+        expected = body.pop("digest_sha256", None)
+        return (
+            review.contract == REVIEW_CONTRACT
+            and review.project_id == dossier.project_id
+            and review.request_id == dossier.request_id
+            and review.feasibility_digest_sha256 == dossier.digest_sha256
+            and review.funding_authorized is False
+            and isinstance(expected, str)
+            and expected == _digest(body)
+        )
+    except (TypeError, ValueError):
+        return False
+
+
+def feasibility_review_to_dict(review: FeasibilityReview) -> dict[str, Any]:
+    if not isinstance(review, FeasibilityReview):
+        raise TypeError("review must be FeasibilityReview")
+    return asdict(review)
