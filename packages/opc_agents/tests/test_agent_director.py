@@ -152,22 +152,15 @@ def test_director_can_propose_a_new_specialist_without_activating_it(tmp_path):
     assert "opc.specialist.prison-security-systems" not in director.registry.ids()
 
 
-def test_director_rejects_duplicate_base_catalog_role(tmp_path):
-    from opc_agents.dynamic_agents import (
-        AgentDefinition, AgentDefinitionFactory, SQLiteAgentDefinitionStore,
-    )
+def test_director_rejects_non_specialist_catalog_identifier(tmp_path):
+    from opc_agents.dynamic_agents import AgentDefinition, AgentDefinitionError
 
     director = AgentDirector()
-    definition = AgentDefinition(
-        agent_id="domain.health", name="Duplicate health role",
-        discipline="Health", specialization="Health", purpose="Duplicate",
-        project_id="P", competencies=("x",), responsibilities=("x",),
-        deliverables=("x",), acceptance_criteria=("x",), exclusions=("x",),
-        knowledge_sources=(), requested_by="director:opc", request_origin="DIRECTOR",
-    )
-    factory = AgentDefinitionFactory(
-        SQLiteAgentDefinitionStore(tmp_path / "specialists.sqlite3"),
-        known_agent_ids=director.registry.ids(),
-    )
-    with pytest.raises(AgentDirectorError, match="already exists"):
-        director.create_specialist(factory, definition)
+    with pytest.raises(AgentDefinitionError, match="opc.specialist"):
+        AgentDefinition(
+            agent_id="domain.health", name="Duplicate health role",
+            discipline="Health", specialization="Health", purpose="Duplicate",
+            project_id="P", competencies=("x",), responsibilities=("x",),
+            deliverables=("x",), acceptance_criteria=("x",), exclusions=("x",),
+            knowledge_sources=(), requested_by="director:opc", request_origin="DIRECTOR",
+        )
