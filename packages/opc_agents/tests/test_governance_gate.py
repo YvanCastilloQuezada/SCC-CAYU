@@ -123,3 +123,35 @@ def test_ledger_rejects_update_and_delete(tmp_path, principals):
 def test_route_stage_bounds_are_enforced(store, route, stage):
     with pytest.raises(GovernanceError, match="stage|route"):
         record(store, route=route, stage=stage)
+
+
+
+def test_decision_survives_store_reconstruction(tmp_path, principals):
+    database = tmp_path / "persistent-ledger.sqlite3"
+    first_store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    original = record(first_store)
+    second_store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    loaded = second_store.authorize_transition(
+        credential="human-approve", decision_id=original.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    assert loaded == original
+
+
+def test_transition_rejects_tampered_persisted_record_digest(tmp_path, principals):
+    database = tmp_path / "tampered-ledger.sqlite3"
+    store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    decision = record(store)
+    with sqlite3.connect(database) as db:
+        db.execute("DROP TRIGGER governance_decisions_no_update")
+        db.execute(
+            "UPDATE governance_decisions SET rationale=? WHERE decision_id=?",
+            ("altered after approval", decision.decision_id),
+        )
+    with pytest.raises(GovernanceError, match="record digest is invalid"):
+        store.authorize_transition(
+            credential="human-approve", decision_id=decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+            dossier_digest_sha256="a" * 64,
+        )
