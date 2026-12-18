@@ -145,3 +145,14 @@ __all__ += [
     "ContextOverlay", "PromptManifest", "AgentAssignment", "PromptTestResult",
     "DirectorDecision",
 ]
+
+
+from .dynamic_agents import (
+    AgentDefinition, AgentDefinitionError, AgentDefinitionRecord,
+    AgentDefinitionFactory, SQLiteAgentDefinitionStore,
+)
+
+__all__ += [
+    "AgentDefinition", "AgentDefinitionError", "AgentDefinitionRecord",
+    "AgentDefinitionFactory", "SQLiteAgentDefinitionStore",
+]
