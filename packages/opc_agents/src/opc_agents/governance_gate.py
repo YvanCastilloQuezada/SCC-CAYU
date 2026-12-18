@@ -178,6 +178,7 @@ class SQLiteGovernanceStore:
                     created_at,record_digest_sha256
                 ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, values)
+            db.execute("COMMIT")
         return DecisionRecord(**body, record_digest_sha256=record_digest)
 
     def authorize_transition(
@@ -199,6 +200,22 @@ class SQLiteGovernanceStore:
         if row is None:
             raise GovernanceError("governance decision does not exist")
         record = DecisionRecord(**dict(row))
+        record_body = {
+            "decision_id": record.decision_id,
+            "idempotency_key": record.idempotency_key,
+            "project_id": record.project_id,
+            "request_id": record.request_id,
+            "route": record.route,
+            "stage": record.stage,
+            "dossier_digest_sha256": record.dossier_digest_sha256,
+            "decision": record.decision,
+            "rationale": record.rationale,
+            "actor_id": record.actor_id,
+            "actor_type": record.actor_type,
+            "created_at": record.created_at,
+        }
+        if _digest(record_body) != record.record_digest_sha256:
+            raise GovernanceError("stored governance record digest is invalid")
         expected = (project_id, request_id, route, stage, dossier_digest_sha256)
         actual = (record.project_id, record.request_id, record.route, record.stage,
                   record.dossier_digest_sha256)
