@@ -77,3 +77,21 @@ Never report a stage as passed unless its evidence exists. Provider smoke tests 
 ## Scope exclusions
 
 This first iteration does not add an SCC API, a second agent framework, a custom model router, a custom memory store, a custom task engine, or a privileged host executor. Those would duplicate or bypass Cayu before its native capabilities have been demonstrated.
+
+## Arquitectura (CAYU / SCC)
+
+- **CAYU 0.28.0** = motor operativo.
+- **SCC** = gobierno (autorizacion, correlacion, verificacion, liquidacion).
+
+Ver docs/adr/ADR-0001-cayu-motor-scc-gobierno.md y
+docs/adr/ADR-0002-e2e-acceptance.md.
+
+### Como correr los checks
+
+    cd cayu-app
+    uv run --no-sync cayu inspect --json
+    uv run --no-sync cayu check --fail-on warning --json
+    uv run --no-sync pytest
+    uv run --no-sync cayu eval run
+    uv run --no-sync cayu serve --dev
+    # abrir http://127.0.0.1:8000/cayu/
