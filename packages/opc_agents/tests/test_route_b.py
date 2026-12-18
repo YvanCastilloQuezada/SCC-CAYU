@@ -226,3 +226,11 @@ def test_b6_must_name_every_b5_change_as_validated():
         review = approve(previous)
     with pytest.raises(RouteBValidationError, match="every B5 change"):
         build_route_b_dossier(stage_input(6, previous, review, validated_change_ids=()))
+
+
+def test_placeholder_route_b_deliverable_is_rejected():
+    data = stage_input(1)
+    deliverables = dict(data.deliverables)
+    deliverables["repository_inventory"] = "TBD"
+    with pytest.raises(RouteBValidationError, match="substantive content"):
+        build_route_b_dossier(replace(data, deliverables=deliverables))
