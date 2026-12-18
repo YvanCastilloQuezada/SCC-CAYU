@@ -67,6 +67,11 @@ class AgentNeedAnalyzer:
                 raise AgentNeedAssessmentError("project_definitions must contain AgentDefinitionRecord")
             if record.definition.project_id != intake.project_id:
                 raise AgentNeedAssessmentError("cross-project definitions must not enter an assessment")
+            canonical = json.dumps(record.definition.canonical_payload(), ensure_ascii=False,
+                                   sort_keys=True, separators=(",", ":"))
+            expected_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            if expected_digest != record.definition_digest:
+                raise AgentNeedAssessmentError("dynamic definition digest mismatch")
 
         required = set()
         for group in (intake.required_knowledge, intake.required_integrations,
@@ -94,6 +99,8 @@ class AgentNeedAnalyzer:
                                                matched, round(len(matched) / len(required), 4)))
 
         for record in records:
+            if record.status not in {"PROPOSED", "APPROVED"}:
+                continue
             definition = record.definition
             evidence = set()
             for item in (definition.name, definition.discipline, definition.specialization,
