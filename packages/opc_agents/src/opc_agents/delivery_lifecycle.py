@@ -107,6 +107,7 @@ class StageDeliveryInput:
     previous_dossier: Any
     previous_review: Any
     deliverables: Mapping[str, str]
+    deliverable_evidence_refs: Mapping[str, Sequence[str]]
     milestones: tuple[DeliveryMilestone, ...]
     risks: tuple[str, ...]
     dependencies: tuple[str, ...]
@@ -126,6 +127,7 @@ class StageDeliveryDossier:
     previous_stage: int
     previous_dossier_digest_sha256: str
     deliverables: dict[str, str]
+    deliverable_evidence_refs: dict[str, list[str]]
     milestones: list[dict[str, Any]]
     risks: list[str]
     dependencies: list[str]
@@ -241,6 +243,19 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
         key: _required(data.deliverables[key], f"deliverables.{key}")
         for key in definition["required_deliverables"]
     }
+    if not isinstance(data.deliverable_evidence_refs, Mapping):
+        raise StageDeliveryValidationError("deliverable_evidence_refs must be a mapping")
+    evidence_keys = set(data.deliverable_evidence_refs)
+    if evidence_keys != expected:
+        raise StageDeliveryValidationError(
+            "deliverable_evidence_refs must contain exactly one entry per required deliverable"
+        )
+    deliverable_evidence = {
+        key: _strings(data.deliverable_evidence_refs[key], f"deliverable_evidence_refs.{key}")
+        for key in definition["required_deliverables"]
+    }
+    if any(not refs for refs in deliverable_evidence.values()):
+        raise StageDeliveryValidationError("every deliverable requires at least one evidence reference")
 
     if isinstance(data.milestones, (str, bytes, bytearray)) or not isinstance(data.milestones, (list, tuple)):
         raise StageDeliveryValidationError("milestones must be a list or tuple")
@@ -289,7 +304,8 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
         "stage": stage, "stage_name": definition["name"], "title": definition["title"],
         "status": status, "previous_stage": previous_stage,
         "previous_dossier_digest_sha256": previous_digest,
-        "deliverables": deliverables, "milestones": milestones, "risks": risks,
+        "deliverables": deliverables, "deliverable_evidence_refs": deliverable_evidence,
+        "milestones": milestones, "risks": risks,
         "dependencies": dependencies, "acceptance_criteria": acceptance,
         "evidence_refs": evidence, "unresolved_questions": unresolved,
         "decision_conditions": conditions, "human_decision_required": True,
@@ -321,6 +337,10 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
         if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["required_deliverables"]):
             return False
         if any(not isinstance(value, str) or not value.strip() for value in dossier.deliverables.values()):
+            return False
+        if not isinstance(dossier.deliverable_evidence_refs, dict) or set(dossier.deliverable_evidence_refs) != set(definition["required_deliverables"]):
+            return False
+        if any(not _strings(refs, f"deliverable_evidence_refs.{key}") for key, refs in dossier.deliverable_evidence_refs.items()):
             return False
         if not isinstance(dossier.milestones, list) or not dossier.milestones:
             return False
