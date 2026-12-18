@@ -162,6 +162,10 @@ def build_preliminary_study(data: PreliminaryStudyInput) -> PreliminaryStudyDoss
     unknowns = _strings(data.critical_unknowns, "critical_unknowns")
     next_steps = _strings(data.recommended_next_steps, "recommended_next_steps", required=True)
 
+    if isinstance(data.evidence, (str, bytes, bytearray)) or not isinstance(data.evidence, (tuple, list)):
+        raise PreliminaryStudyValidationError("evidence must be a list or tuple")
+    if isinstance(data.findings, (str, bytes, bytearray)) or not isinstance(data.findings, (tuple, list)):
+        raise PreliminaryStudyValidationError("findings must be a list or tuple")
     evidence: list[dict[str, Any]] = []
     evidence_ids: set[str] = set()
     for i, item in enumerate(data.evidence):
