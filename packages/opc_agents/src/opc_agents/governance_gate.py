@@ -185,7 +185,7 @@ class SQLiteGovernanceStore:
         }
         record_digest = _digest(body)
         values = (*body.values(), record_digest)
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute(
                 "SELECT * FROM governance_decisions WHERE idempotency_key=?",
@@ -220,9 +220,19 @@ class SQLiteGovernanceStore:
             raise GovernanceError("an authenticated human principal is required")
         if "scc.governance.transition" not in principal.roles:
             raise GovernanceError("principal lacks scc.governance.transition")
+        project_id = _required(project_id, "project_id")
+        request_id = _required(request_id, "request_id")
+        route = _required(route, "route").upper()
+        if route not in {"A", "B"}:
+            raise GovernanceError("route must be A or B")
+        if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= (10 if route == "A" else 7):
+            raise GovernanceError("stage is outside the selected lifecycle route")
+        dossier_digest_sha256 = _required(dossier_digest_sha256, "dossier_digest_sha256")
+        if len(dossier_digest_sha256) != 64 or any(c not in "0123456789abcdef" for c in dossier_digest_sha256):
+            raise GovernanceError("dossier_digest_sha256 must be a lowercase SHA-256 digest")
         if project_id not in principal.project_ids:
             raise GovernanceError("principal has no grant for this project")
-        with self._connect() as db:
+        with self._connection() as db:
             row = db.execute(
                 "SELECT * FROM governance_decisions WHERE decision_id=?",
                 (_required(decision_id, "decision_id"),),
@@ -261,14 +271,35 @@ class SQLiteGovernanceStore:
             raise GovernanceError("an authenticated human principal is required")
         if not ({"scc.governance.audit", "scc.governance.approve"} & principal.roles):
             raise GovernanceError("principal lacks governance audit access")
+        project_id = _required(project_id, "project_id")
         if project_id not in principal.project_ids:
             raise GovernanceError("principal has no grant for this project")
-        with self._connect() as db:
+        with self._connection() as db:
             rows = db.execute(
                 "SELECT * FROM governance_decisions WHERE project_id=? ORDER BY created_at, decision_id",
                 (project_id,),
             ).fetchall()
-        return tuple(DecisionRecord(**dict(row)) for row in rows)
+        records = []
+        for row in rows:
+            record = DecisionRecord(**dict(row))
+            body = {
+                "decision_id": record.decision_id,
+                "idempotency_key": record.idempotency_key,
+                "project_id": record.project_id,
+                "request_id": record.request_id,
+                "route": record.route,
+                "stage": record.stage,
+                "dossier_digest_sha256": record.dossier_digest_sha256,
+                "decision": record.decision,
+                "rationale": record.rationale,
+                "actor_id": record.actor_id,
+                "actor_type": record.actor_type,
+                "created_at": record.created_at,
+            }
+            if _digest(body) != record.record_digest_sha256:
+                raise GovernanceError("stored governance record digest is invalid")
+            records.append(record)
+        return tuple(records)
 
 
     def commit_transition(
@@ -284,6 +315,9 @@ class SQLiteGovernanceStore:
             raise GovernanceError("principal lacks scc.governance.transition")
         transition_id = _required(transition_id, "transition_id")
         idempotency_key = _required(idempotency_key, "idempotency_key")
+        project_id = _required(project_id, "project_id")
+        request_id = _required(request_id, "request_id")
+        route = _required(route, "route").upper()
         approval = self.authorize_transition(
             credential=credential, decision_id=decision_id, project_id=project_id,
             request_id=request_id, route=route, stage=stage,
@@ -313,7 +347,16 @@ class SQLiteGovernanceStore:
                 )
                 if not all(existing[key] == body[key] for key in stable_fields):
                     raise GovernanceError("transition idempotency key was reused with different content")
-                return dict(existing)
+                existing_item = dict(existing)
+                existing_body = {key: existing_item[key] for key in (
+                    "transition_id", "idempotency_key", "decision_id", "project_id",
+                    "request_id", "route", "stage", "dossier_digest_sha256",
+                    "approval_record_digest_sha256", "actor_id", "created_at",
+                )}
+                if _digest(existing_body) != existing_item["transition_digest_sha256"]:
+                    raise GovernanceError("stored lifecycle transition digest is invalid")
+                db.execute("COMMIT")
+                return existing_item
             db.execute("""
                 INSERT INTO lifecycle_transitions (
                     transition_id,idempotency_key,decision_id,project_id,request_id,
