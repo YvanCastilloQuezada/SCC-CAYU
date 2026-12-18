@@ -52,3 +52,12 @@ The Stage 4 contract evaluates five mandatory dimensions: commercial, technical,
 A FAILED dimension or CRITICAL finding yields NOT_FEASIBLE. CONDITIONAL or NOT_ASSESSED dimensions prevent a feasible baseline. Only five VALIDATED dimensions without CRITICAL findings yield FEASIBLE_FOR_SCC_REVIEW. This is a dossier status, not SCC investment approval. The contract does not verify external evidence or calculate/validate financial models; financial indicators must be supported by reproducible analysis. SCC review is required, and funding is never authorized by this package.
 
 See `docs/STAGE_04_FEASIBILITY.md`. Tests are authored but not yet executed in the target environment.
+
+
+## Stage 2 — Pre-investment
+
+The Stage 2 gate consumes a digest-verified committee result, four mandatory viability assessments (commercial, technical, legal and financial), and a traceable evidence register. Evidence distinguishes PRIMARY, SECONDARY, ESTIMATE and ASSUMPTION records, with explicit verification states and source limitations. A validated dimension must reference existing evidence. Unverified evidence, unresolved critical unknowns, conditional assessments or committee questions prevent GO and force PIVOT; a failed dimension or committee NO_GO blocks the opportunity.
+
+SCC records a separate decision bound to the exact dossier digest. The dossier recommendation is not an investment approval, and funding/external side effects remain disabled. Reviewer authentication and authorization remain responsibilities of SCC's trusted boundary.
+
+See `docs/STAGE_02_PREINVESTMENT.md`. Tests are authored but not yet executed in Python 3.14.4.
