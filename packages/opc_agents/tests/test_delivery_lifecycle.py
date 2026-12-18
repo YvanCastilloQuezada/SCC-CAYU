@@ -108,7 +108,7 @@ def test_each_stage_requires_its_exact_deliverable_set():
 def test_stage5_rejects_unapproved_stage4():
     previous, review = approved_stage4()
     conditional = replace(review, decision="ACCEPTED_WITH_CONDITIONS")
-    with pytest.raises(StageDeliveryValidationError, match="explicitly ACCEPTED"):
+    with pytest.raises(StageDeliveryValidationError, match="Stage 4 dossier or SCC review is invalid"):
         build_stage_delivery_dossier(stage_input(5, previous, conditional))
 
 def test_stage6_cannot_skip_stage5():
