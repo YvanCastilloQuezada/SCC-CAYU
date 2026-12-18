@@ -43,3 +43,12 @@ Entry gates consume the pre-investment committee dossier plus commercial, techni
 SCC approval is a separate `scc.product_blueprint.review.v1` record bound to the exact blueprint digest. It supports acceptance, conditional acceptance, changes requested and rejection. The trusted SCC authorization boundary must supply reviewer_ref; this package does not authenticate reviewers. Neither blueprint nor review authorizes funding. Evidence references remain unverified until checked at source.
 
 See `docs/STAGE_03_PRODUCT_BLUEPRINT.md`. Expanded tests are authored but not yet executed in the target environment.
+
+
+## Stage 4 — Feasibility
+
+The Stage 4 contract evaluates five mandatory dimensions: commercial, technical, legal, financial and operational. It compares explicit alternatives, records costs and durations, captures dimension methods/findings/assumptions/risks/mitigations, and supports sensitivity cases and financial indicators. Its output is linked to the exact Stage 3 blueprint digest.
+
+A FAILED dimension or CRITICAL finding yields NOT_FEASIBLE. CONDITIONAL or NOT_ASSESSED dimensions prevent a feasible baseline. Only five VALIDATED dimensions without CRITICAL findings yield FEASIBLE_FOR_SCC_REVIEW. This is a dossier status, not SCC investment approval. The contract does not verify external evidence or calculate/validate financial models; financial indicators must be supported by reproducible analysis. Funding is never authorized by this package.
+
+See `docs/STAGE_04_FEASIBILITY.md`. Tests are authored but not yet executed in the target environment.
