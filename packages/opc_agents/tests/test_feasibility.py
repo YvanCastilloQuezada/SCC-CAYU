@@ -145,9 +145,11 @@ def test_digest_detects_dossier_tampering():
 
 def test_stage4_requires_scc_accepted_stage3_blueprint():
     blueprint, review = approved_blueprint()
-    stale = replace(blueprint, product_name="Changed")
+    alternate_blueprint, _ = approved_blueprint()
     with pytest.raises(FeasibilityValidationError, match="valid SCC review"):
-        build_feasibility_dossier(sample_input(blueprint=stale))
+        build_feasibility_dossier(sample_input(
+            blueprint=alternate_blueprint, stage3_review=review
+        ))
 
 
 def test_stage4_rejects_conditional_stage3_acceptance():
@@ -158,7 +160,9 @@ def test_stage4_rejects_conditional_stage3_acceptance():
         conditions=("Resolve security review",),
     )
     with pytest.raises(FeasibilityValidationError, match="explicitly accepted"):
-        build_feasibility_dossier(sample_input(stage3_review=conditional_review))
+        build_feasibility_dossier(sample_input(
+            blueprint=blueprint, stage3_review=conditional_review
+        ))
 
 
 def test_malformed_collection_shape_is_rejected():
