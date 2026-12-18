@@ -83,3 +83,8 @@ This first iteration does not add an SCC API, a second agent framework, a custom
 The OPC package contains the first four Route A stage contracts (preliminary study, pre-investment, product blueprint, and feasibility) plus sequential delivery contracts for stages 5-10. Stages 5-10 require the immediately preceding dossier and its SCC review to be valid and explicitly ACCEPTED. See `docs/ROUTE_A_STAGES_05_10.md`.
 
 These contracts are governance records, not execution engines. They do not authenticate reviewers, verify external evidence, execute development or deployment, authorize spending, or perform commercial actions. Tests authored for the new stages must be run in the target Python 3.14.4 environment before claiming validation.
+
+
+## Route B — existing product intervention
+
+The OPC agent package defines Route B as a separate seven-stage governance lifecycle for diagnosing and intervening in existing products. It is distinct from Route A (new product creation). Route B contracts are documented in `docs/ROUTE_B_EXISTING_PRODUCT.md` and implemented in `packages/opc_agents/src/opc_agents/route_b.py`. The contracts require evidence mapped to every deliverable, sequential SCC acceptance, and keep funding/external actions disabled. They do not scan repositories or execute changes; runtime orchestration remains a CAYU integration task.
