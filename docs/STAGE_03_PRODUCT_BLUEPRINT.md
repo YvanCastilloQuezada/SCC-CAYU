@@ -1,38 +1,51 @@
-# Stage 3 — Product preliminary design (Anteproyecto de producto)
+# Etapa 3 — Anteproyecto de producto
 
-## Position in the lifecycle
+## Propósito y límites
 
-The agreed Qwen/Juweng lifecycle is: 0 idea, 1 preliminary studies, 2 pre-investment, 3 product preliminary design, 4 feasibility, 5 business plan, 6 development, 7 execution, 8 launch, 9 operation, 10 optimization.
+La etapa transforma una oportunidad que superó la preinversión en una definición de producto delimitada y revisable. No sustituye la factibilidad (etapa 4), el plan de negocio (etapa 5), ni autoriza desarrollo, compras, contratos, publicación o gasto.
 
-Stage 3 converts an opportunity that has passed the pre-investment decision into a bounded, reviewable product concept. It does not replace Stage 4 feasibility or Stage 5 business planning.
+El expediente define problema, propuesta de valor, segmentos de usuarios, alcance y exclusiones, requisitos verificables, arquitectura conceptual, recorridos principales, restricciones, supuestos, riesgos, preguntas pendientes y referencias de evidencia.
 
-## Purpose
+## Puertas de entrada
 
-Define the product scope and explicit exclusions; value proposition and target user segments; problem statement and desired outcomes; prioritized requirements with acceptance criteria; conceptual architecture, responsibilities, interfaces and dependencies; key user journeys; constraints, assumptions, risks and unresolved questions; and traceable references to evidence and the pre-investment committee dossier.
+Se requiere:
+- Identificadores de proyecto y solicitud.
+- Expediente de comité de preinversión referenciado.
+- Dictámenes separados comercial, técnico, legal y financiero.
+- Recomendación del comité GO, PIVOT o NO_GO.
 
-## Entry conditions
+GO y las cuatro viabilidades VALIDATED permiten READY_FOR_SCC_REVIEW. PIVOT produce REVISION_REQUIRED; NO_GO produce BLOCKED. Cualquier viabilidad CONDITIONAL, FAILED o NOT_ASSESSED impide READY_FOR_SCC_REVIEW.
 
-The stage consumes the SCC pre-investment committee dossier and four independent viability assessments: commercial, technical, legal and financial.
+El código valida estructura y estados declarados; no demuestra autenticidad, independencia ni suficiencia de dictámenes o evidencias externas.
 
-The committee recommendation must be GO to be eligible for a reviewable baseline. PIVOT produces REVISION_REQUIRED; NO_GO produces BLOCKED. Any viability status other than VALIDATED prevents READY_FOR_SCC_REVIEW. The code enforces these structural gates; it does not verify that external evidence is authentic or sufficient.
+## Controles de integridad y trazabilidad
 
-## Deliverable
+El contrato valida tipos de colecciones y registros anidados; identificadores únicos; requisitos con prioridad, tipo, justificación y criterios de aceptación; relaciones opcionales requisito → segmento de usuario y requisito → referencia de evidencia; relaciones componente → requisitos; dependencias existentes y ausencia de ciclos; ausencia de elementos simultáneamente dentro y fuera del alcance; referencias cruzadas válidas; y digest SHA-256 sobre serialización JSON canónica.
 
-A versioned scc.product_blueprint.stage3.v1 JSON-compatible dossier containing identifiers, stage/status, problem and value proposition, target users, scope/exclusions, requirements and acceptance criteria, conceptual components/interfaces/dependencies, journeys, constraints, assumptions, risks, open questions, viability assessments, committee dossier and evidence references, decision conditions, human acceptance flag and SHA-256 digest.
+Las referencias de evidencia son localizadores declarados, no verificación de contenido. El digest detecta cambios solo si el valor esperado se conserva externamente; no equivale a firma digital ni almacenamiento inmutable.
 
-## Exit and authority
+## Aprobación SCC separada
 
-READY_FOR_SCC_REVIEW means only that the input contract and prerequisite statuses satisfy this package's checks. SCC must still review and accept the deliverable. It does not authorize funding, procurement, contract signature, publication or implementation. funding_authorized is always false.
+La construcción nunca autoaprueba el anteproyecto. El contrato `scc.product_blueprint.review.v1` registra una decisión SCC independiente: ACCEPTED, ACCEPTED_WITH_CONDITIONS, CHANGES_REQUESTED o REJECTED.
 
-The digest is a tamper-evidence check only when its expected value is retained independently. It is not immutable storage or a digital signature.
+La revisión queda ligada al digest exacto del anteproyecto, proyecto y solicitud. La aceptación requiere READY_FOR_SCC_REVIEW. La aceptación condicionada exige condiciones explícitas y el rechazo exige motivo.
 
-## Code and validation
+`reviewer_ref` debe ser suministrado por el límite de autorización confiable de SCC. Este paquete no autentica usuarios ni concede permisos. La revisión tampoco autoriza fondos: `funding_authorized` permanece false.
 
-Implementation: packages/opc_agents/src/opc_agents/product_blueprint.py
-Tests: packages/opc_agents/tests/test_product_blueprint.py
+## Contratos y código
 
-Run from packages/opc_agents:
+- `build_product_blueprint()`: construye el anteproyecto.
+- `verify_product_blueprint()`: verifica su digest.
+- `record_blueprint_review()`: registra la decisión SCC.
+- `verify_blueprint_review()`: verifica integridad y vínculo al digest.
+- `blueprint_to_dict()` y `blueprint_review_to_dict()`: serialización.
+
+Implementación: `packages/opc_agents/src/opc_agents/product_blueprint.py`
+
+Pruebas: `packages/opc_agents/tests/test_product_blueprint.py`
+
+Desde `packages/opc_agents`:
 
     PYTHONPATH=src python -m pytest -q
 
-The test suite has been authored but must be executed in the target Python 3.14.4 environment before integration.
+Las pruebas están escritas, pero deben ejecutarse en el entorno objetivo Python 3.14.4 antes de integrar con CAYU.
