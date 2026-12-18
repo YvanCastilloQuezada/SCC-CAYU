@@ -258,13 +258,16 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
         criteria = _strings(item.acceptance_criteria, f"{milestone_id}.acceptance_criteria")
         if not criteria:
             raise StageDeliveryValidationError(f"{milestone_id} requires acceptance criteria")
+        milestone_evidence = _strings(item.evidence_refs, f"{milestone_id}.evidence_refs")
+        if not milestone_evidence:
+            raise StageDeliveryValidationError(f"{milestone_id} requires at least one evidence reference")
         milestones.append({
             "milestone_id": milestone_id,
             "name": _required(item.name, f"{milestone_id}.name"),
             "owner_ref": _required(item.owner_ref, f"{milestone_id}.owner_ref"),
             "due_date": _valid_iso_date(item.due_date, f"{milestone_id}.due_date"),
             "acceptance_criteria": criteria,
-            "evidence_refs": _strings(item.evidence_refs, f"{milestone_id}.evidence_refs"),
+            "evidence_refs": milestone_evidence,
         })
 
     risks = _strings(data.risks, "risks")
@@ -344,13 +347,15 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
         if not dossier.acceptance_criteria or not dossier.evidence_refs:
             return False
         expected_status = (
-            DeliveryStatus.CONDITIONAL.value if dossier.unresolved_questions
+            DeliveryStatus.CONDITIONAL.value
+            if dossier.unresolved_questions or not dossier.evidence_refs
             else DeliveryStatus.READY_FOR_SCC_REVIEW.value
         )
-        expected_conditions = (
-            ["Unresolved questions remain: " + "; ".join(dossier.unresolved_questions)]
-            if dossier.unresolved_questions else []
-        )
+        expected_conditions = []
+        if dossier.unresolved_questions:
+            expected_conditions.append("Unresolved questions remain: " + "; ".join(dossier.unresolved_questions))
+        if not dossier.evidence_refs:
+            expected_conditions.append("No stage-level evidence references were supplied")
         return (
             dossier.stage_name == definition["name"]
             and dossier.title == definition["title"]
