@@ -195,11 +195,11 @@ class AgentTechnicalSpecification:
                       "professional_identity", "discipline", "specialization",
                       "purpose", "scope", "version"):
             object.__setattr__(self, field, _required(getattr(self, field), field))
-        if not re.fullmatch(r"opc\\.specialist\\.[a-z0-9]+(?:[._-][a-z0-9]+)*", self.agent_id):
+        if not re.fullmatch(r"opc\.specialist\.[a-z0-9]+(?:[._-][a-z0-9]+)*", self.agent_id):
             raise AgentSpecificationError("agent_id must use opc.specialist.<slug>")
-        if not re.fullmatch(r"(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)", self.agent_version):
+        if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", self.agent_version):
             raise AgentSpecificationError("agent_version must use canonical MAJOR.MINOR.PATCH")
-        if not re.fullmatch(r"(0|[1-9]\\d*)\\.(0|[1-9]\\d*)\\.(0|[1-9]\\d*)", self.version):
+        if not re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", self.version):
             raise AgentSpecificationError("specification version must use canonical MAJOR.MINOR.PATCH")
         for field in ("knowledge", "methods", "tools", "integrations", "inputs", "outputs",
                       "quality_metrics", "competence_tests"):
@@ -410,8 +410,8 @@ class SQLiteAgentSpecificationStore:
         if decision == "ACCEPT" and required_changes:
             raise AgentSpecificationError("accepted review cannot contain required_changes")
         record = self.get(agent_id, agent_version, specification_version)
-        if record.status == "TECHNICALLY_READY":
-            raise AgentSpecificationError("technically ready specification is already reviewed")
+        if record.status != "DRAFT":
+            raise AgentSpecificationError("only DRAFT specifications can be reviewed; create a new version after revision")
         now = datetime.now(timezone.utc).isoformat()
         review_id = "asr-" + hashlib.sha256(
             f"{agent_id}|{agent_version}|{specification_version}|{reviewer}|{now}".encode()
