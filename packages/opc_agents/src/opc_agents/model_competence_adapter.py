@@ -191,9 +191,20 @@ class OpenAICompatibleCompetenceEvaluator:
             raise ModelExecutionError("fixture tools must be a list of names")
         if allowed_tools and self.tool_executor is None:
             raise ModelExecutionError("fixture requires tools but no ToolExecutor is configured")
+        declared_tools = {item.name for item in specification.tools}
+        undeclared = set(allowed_tools) - declared_tools
+        if undeclared:
+            raise ModelExecutionError(
+                "fixture requests tools outside the agent technical specification: "
+                + ", ".join(sorted(undeclared))
+            )
         unknown = set(allowed_tools) - set(self.tool_schemas)
         if unknown:
             raise ModelExecutionError("fixture requests tools without registered schemas: " + ", ".join(sorted(unknown)))
+        for name in allowed_tools:
+            schema_name = ((self.tool_schemas[name].get("function") or {}).get("name"))
+            if schema_name != name:
+                raise ModelExecutionError(f"tool schema key/name mismatch: {name}")
         tool_definitions = [self.tool_schemas[name] for name in allowed_tools]
         messages = list(fixture["messages"])
         started = monotonic()
