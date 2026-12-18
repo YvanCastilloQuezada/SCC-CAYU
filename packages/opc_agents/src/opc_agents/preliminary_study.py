@@ -11,6 +11,7 @@ from enum import Enum
 from typing import Any, Mapping, Sequence
 import hashlib
 import json
+import re
 
 CONTRACT = "scc.preliminary_study.stage1.v1"
 REVIEW_CONTRACT = "scc.preliminary_study.review.v1"
@@ -45,6 +46,9 @@ class PreliminaryEvidence:
     evidence_type: str
     verification_status: str
     limitations: tuple[str, ...] = ()
+    verification_record_ref: str = ""
+    verified_by: str = ""
+    verification_method: str = ""
 
 
 @dataclass(frozen=True)
@@ -184,15 +188,27 @@ def build_preliminary_study(data: PreliminaryStudyInput) -> PreliminaryStudyDoss
         if kind == "ASSUMPTION" and verification == "VERIFIED":
             raise PreliminaryStudyValidationError("an assumption cannot be VERIFIED")
         source_date = _required(item.source_date, f"{eid}.source_date")
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", source_date):
+            raise PreliminaryStudyValidationError(f"{eid}.source_date must be ISO YYYY-MM-DD")
         try:
             date.fromisoformat(source_date)
         except ValueError as exc:
-            raise PreliminaryStudyValidationError(f"{eid}.source_date must be ISO YYYY-MM-DD") from exc
+            raise PreliminaryStudyValidationError(f"{eid}.source_date must be a real calendar date") from exc
+        verification_record_ref = item.verification_record_ref.strip() if isinstance(item.verification_record_ref, str) else ""
+        verified_by = item.verified_by.strip() if isinstance(item.verified_by, str) else ""
+        verification_method = item.verification_method.strip() if isinstance(item.verification_method, str) else ""
+        if verification == "VERIFIED" and not all((verification_record_ref, verified_by, verification_method)):
+            raise PreliminaryStudyValidationError(
+                f"{eid} VERIFIED evidence requires verification_record_ref, verified_by and verification_method"
+            )
         evidence.append({
             "evidence_id": eid, "claim": _required(item.claim, f"{eid}.claim"),
             "source_ref": _required(item.source_ref, f"{eid}.source_ref"),
             "source_date": source_date, "evidence_type": kind,
             "verification_status": verification,
+            "verification_record_ref": verification_record_ref,
+            "verified_by": verified_by,
+            "verification_method": verification_method,
             "limitations": _strings(item.limitations, f"{eid}.limitations"),
         })
 
@@ -212,8 +228,8 @@ def build_preliminary_study(data: PreliminaryStudyInput) -> PreliminaryStudyDoss
         refs = _strings(item.evidence_ids, f"{fid}.evidence_ids")
         if set(refs) - evidence_ids:
             raise PreliminaryStudyValidationError(f"{fid} references unknown evidence")
-        if item.status == FindingStatus.SUPPORTED and not refs:
-            raise PreliminaryStudyValidationError(f"{fid} SUPPORTED requires evidence references")
+        if item.status in {FindingStatus.SUPPORTED, FindingStatus.PARTIALLY_SUPPORTED} and not refs:
+            raise PreliminaryStudyValidationError(f"{fid} supported or partially supported finding requires evidence references")
         if item.status in {FindingStatus.PARTIALLY_SUPPORTED, FindingStatus.UNKNOWN}:
             conditions.append(f"{fid} remains partially supported or unknown")
         if item.status == FindingStatus.UNSUPPORTED:
@@ -261,7 +277,21 @@ def verify_preliminary_study(dossier: PreliminaryStudyDossier) -> bool:
     try:
         body = asdict(dossier)
         expected = body.pop("digest_sha256", None)
-        return dossier.contract == CONTRACT and expected == _digest(body)
+        valid_status_gate = {
+            StudyStatus.READY_FOR_SCC_REVIEW.value: "RECOMMEND_STAGE_2",
+            StudyStatus.CONDITIONAL.value: "PIVOT_OR_COMPLETE_STUDY",
+            StudyStatus.BLOCKED.value: "REVISE_OR_STOP",
+        }
+        return (
+            dossier.contract == CONTRACT
+            and dossier.stage == 1
+            and dossier.stage_name == "preliminary_study"
+            and dossier.status in valid_status_gate
+            and dossier.gate_recommendation == valid_status_gate[dossier.status]
+            and dossier.human_decision_required is True
+            and dossier.funding_authorized is False
+            and expected == _digest(body)
+        )
     except (TypeError, ValueError):
         return False
 
@@ -313,6 +343,8 @@ def verify_preliminary_study_review(
             and review.request_id == dossier.request_id
             and review.dossier_digest_sha256 == dossier.digest_sha256
             and review.funding_authorized is False
+            and review.decision in {item.value for item in Stage1Decision}
+            and bool(review.reviewer_ref.strip())
             and expected == _digest(body)
         )
     except (TypeError, ValueError):
