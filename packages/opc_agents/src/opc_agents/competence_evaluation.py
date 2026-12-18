@@ -101,6 +101,7 @@ class CompetenceEvaluationReport:
     runtime_version: str
     runtime_config_digest: str
     results: tuple[CompetenceTestResult, ...]
+    aggregate_metrics: tuple[tuple[str, str], ...]
     status: str
     executed_at: str
     digest: str
@@ -176,7 +177,10 @@ class SQLiteCompetenceReportStore:
             item["test_id"], item["passed"], item["rationale"], item["output_ref"],
             item["evidence_ref"], tuple(tuple(pair) for pair in item["measured_metrics"])
         ) for item in payload.pop("results"))
-        report = CompetenceEvaluationReport(**payload, results=results, digest=row["digest"])
+        aggregate_metrics = tuple(tuple(pair) for pair in payload.pop("aggregate_metrics"))
+        report = CompetenceEvaluationReport(
+            **payload, results=results, aggregate_metrics=aggregate_metrics, digest=row["digest"]
+        )
         if _digest(report.canonical_payload()) != row["digest"]:
             raise CompetenceEvaluationError("stored competence report digest mismatch")
         return report
@@ -208,6 +212,30 @@ class CompetenceEvaluationRunner:
         if len(results) != len(specification.competence_tests):
             raise CompetenceEvaluationError("not every declared competence test produced a result")
         status = "PASS" if all(item.passed for item in results) else "FAIL"
+        total = len(results)
+        latencies = [
+            float(dict(item.measured_metrics)["latency_ms"])
+            for item in results if "latency_ms" in dict(item.measured_metrics)
+        ]
+        prompt_tokens = sum(
+            int(dict(item.measured_metrics)["prompt_tokens"])
+            for item in results if dict(item.measured_metrics).get("prompt_tokens", "").isdigit()
+        )
+        completion_tokens = sum(
+            int(dict(item.measured_metrics)["completion_tokens"])
+            for item in results if dict(item.measured_metrics).get("completion_tokens", "").isdigit()
+        )
+        aggregate_metrics = (
+            ("tests_total", str(total)),
+            ("tests_passed", str(sum(item.passed for item in results))),
+            ("tests_failed", str(sum(not item.passed for item in results))),
+            ("pass_rate_percent", f"{(sum(item.passed for item in results) / total * 100):.2f}"),
+            ("latency_total_ms", f"{sum(latencies):.3f}"),
+            ("latency_average_ms", f"{(sum(latencies) / len(latencies)):.3f}" if latencies else "unavailable"),
+            ("prompt_tokens_total", str(prompt_tokens)),
+            ("completion_tokens_total", str(completion_tokens)),
+            ("tokens_total", str(prompt_tokens + completion_tokens)),
+        )
         executed_at = datetime.now(timezone.utc).isoformat()
         payload = {
             "run_id": profile.run_id, "agent_id": specification.agent_id,
@@ -218,13 +246,15 @@ class CompetenceEvaluationRunner:
             "model_version": profile.model_version, "runtime_name": profile.runtime_name,
             "runtime_version": profile.runtime_version,
             "runtime_config_digest": profile.runtime_config_digest,
-            "results": [asdict(item) for item in results], "status": status,
+            "results": [asdict(item) for item in results],
+            "aggregate_metrics": aggregate_metrics, "status": status,
             "executed_at": executed_at,
         }
         report = CompetenceEvaluationReport(
             profile.run_id, specification.agent_id, specification.agent_version,
             specification.version, payload["specification_digest"], specification.project_id,
             profile.model_id, profile.model_version, profile.runtime_name, profile.runtime_version,
-            profile.runtime_config_digest, tuple(results), status, executed_at, _digest(payload),
+            profile.runtime_config_digest, tuple(results), aggregate_metrics, status,
+            executed_at, _digest(payload),
         )
         return self.store.save(report)
