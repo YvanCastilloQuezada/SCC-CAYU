@@ -87,3 +87,14 @@ These contracts do not scan repositories, verify evidence authenticity, execute 
 Route A stages 5–10 require every deliverable and milestone evidence reference to resolve in the stage evidence register. Deliverables must contain substantive content, not placeholders. Lifecycle timestamps are timezone-aware.
 
 Route B stages B1–B7 use a separate product-intervention chain. Evidence IDs and source references must be unique and resolvable; timestamps include an explicit timezone; B5 test references must resolve to verified evidence; B6 must enumerate every B5 change through `validated_change_ids`. These are structural controls only: SCC must authenticate reviewers and independently verify evidence provenance, while CAYU performs authorized execution.
+
+
+## SCC Governance Gate — persistent decision ledger
+
+`governance_gate.py` introduces an SCC-owned SQLite decision ledger and a fail-closed transition authorization query. It persists project/request/route/stage scope, the exact dossier SHA-256, the human decision, rationale, actor reference, timestamp and a record digest. SQLite triggers reject ordinary UPDATE and DELETE statements; idempotency keys prevent duplicate decision writes and reject key reuse with different decision content.
+
+The gate requires an injected `PrincipalResolver`. The resolver is the security boundary: it must validate the actual SCC session/token and return authoritative principal type, roles and project grants. This package does not implement login, token issuance, session revocation, MFA or identity federation. Never construct a Principal from untrusted request-body fields. Agent principals are rejected for human approvals.
+
+`authorize_transition` checks the authenticated transition principal, project grant, decision status, route, stage, request and exact dossier digest. It is a persistence/authorization primitive; lifecycle builders are not yet wired to call it automatically. The SCC API/service layer must invoke it immediately before committing a stage transition. Database file permissions, backups and external tamper-evident replication remain deployment responsibilities; SQLite triggers are not protection against an administrator who can alter the database schema or file.
+
+Nine focused tests are authored for identity rejection, project scope, exact-digest binding, rejected decisions, idempotent retries, append-only SQL guards and route-stage bounds. They have not yet been executed in the target runtime.
