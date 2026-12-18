@@ -152,3 +152,22 @@ def test_tool_call_not_allowlisted_by_fixture_is_rejected(tmp_path):
     spec = spec_with_fixture("tools.json")
     with pytest.raises(Exception, match="not allowlisted"):
         evaluator.evaluate(specification=spec, test_case=spec.competence_tests[0], profile=profile())
+
+
+def test_synthetic_fhir_tool_checks_only_declared_minimal_profile():
+    from opc_agents.model_competence_adapter import SyntheticFHIRBundleValidator
+    tool = SyntheticFHIRBundleValidator()
+    valid = tool.execute(
+        tool_name="fhir_validator",
+        arguments={"resource": {"resourceType": "Bundle", "type": "collection", "entry": []}},
+        project_id="P-100",
+    )
+    assert valid["status"] == "VALID"
+    assert "Not full HL7 FHIR R4" in valid["scope_notice"]
+    invalid = tool.execute(
+        tool_name="fhir_validator",
+        arguments={"resource": {"resourceType": "Patient"}},
+        project_id="P-100",
+    )
+    assert invalid["status"] == "INVALID"
+    assert invalid["issues"]
