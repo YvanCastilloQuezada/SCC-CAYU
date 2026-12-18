@@ -132,3 +132,18 @@ def test_deliverable_evidence_references_must_exist_in_typed_register():
     refs["architecture_as_is"] = ("EV-DOES-NOT-EXIST",)
     with pytest.raises(RouteBValidationError, match="unknown evidence IDs"):
         build_route_b_dossier(replace(data, deliverable_evidence_refs=refs))
+
+
+def test_close_strategy_requires_unconditional_scc_acceptance():
+    d1 = build_route_b_dossier(stage_input(1))
+    r1 = record_route_b_review(d1, review_id="CC1", decision=RouteBDecision.ACCEPTED,
+        reviewer_ref="scc:r", reviewed_digest_sha256=d1.digest_sha256)
+    d2 = build_route_b_dossier(stage_input(2, d1, r1))
+    r2 = record_route_b_review(d2, review_id="CC2", decision=RouteBDecision.ACCEPTED,
+        reviewer_ref="scc:r", reviewed_digest_sha256=d2.digest_sha256)
+    d3 = build_route_b_dossier(stage_input(3, d2, r2, strategy=InterventionStrategy.CLOSE.value))
+    with pytest.raises(RouteBValidationError, match="unconditional SCC acceptance"):
+        record_route_b_review(
+            d3, review_id="CC3", decision=RouteBDecision.ACCEPTED_WITH_CONDITIONS,
+            reviewer_ref="scc:r", reviewed_digest_sha256=d3.digest_sha256,
+            conditions=("Archive records",))
