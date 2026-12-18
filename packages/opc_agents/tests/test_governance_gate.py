@@ -155,3 +155,53 @@ def test_transition_rejects_tampered_persisted_record_digest(tmp_path, principal
             project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
             dossier_digest_sha256="a" * 64,
         )
+
+
+
+def test_transition_is_persisted_only_after_matching_approval(store):
+    decision = record(store)
+    transition = store.commit_transition(
+        credential="human-approve", transition_id="TR-001",
+        idempotency_key="transition-idem-001", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    assert transition["decision_id"] == decision.decision_id
+    assert store.list_transitions(credential="human-approve", project_id="PRJ-001") == (transition,)
+
+
+def test_transition_is_idempotent(store):
+    decision = record(store)
+    args = dict(
+        credential="human-approve", transition_id="TR-IDEM",
+        idempotency_key="transition-idem", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    assert store.commit_transition(**args) == store.commit_transition(**args)
+
+
+def test_transition_cannot_be_persisted_from_rejected_decision(store):
+    decision = record(store, decision="REJECTED")
+    with pytest.raises(GovernanceError, match="only an APPROVED"):
+        store.commit_transition(
+            credential="human-approve", transition_id="TR-REJECTED",
+            idempotency_key="transition-rejected", decision_id=decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+            dossier_digest_sha256="a" * 64,
+        )
+
+
+def test_transition_ledger_is_append_only(store):
+    decision = record(store)
+    store.commit_transition(
+        credential="human-approve", transition_id="TR-IMMUTABLE",
+        idempotency_key="transition-immutable", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    with store._connection() as db:
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            db.execute("UPDATE lifecycle_transitions SET stage=2")
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            db.execute("DELETE FROM lifecycle_transitions")
