@@ -123,3 +123,12 @@ __all__ += [
     "GovernanceError", "Principal", "PrincipalResolver", "DecisionRecord",
     "SQLiteGovernanceStore",
 ]
+
+
+from .lifecycle_service import (
+    LifecycleContract, LifecycleGovernanceService, LifecycleServiceError,
+)
+
+__all__ += [
+    "LifecycleContract", "LifecycleGovernanceService", "LifecycleServiceError",
+]
