@@ -95,3 +95,21 @@ def test_revision_requires_higher_version_and_preserves_previous(tmp_path):
     assert store.get(original.definition.agent_id, "1.0.0").definition_digest == original.definition_digest
     with pytest.raises(AgentDefinitionError, match="increase monotonically"):
         factory.create_revision("1.1.0", specialist(version="1.0.5"))
+
+
+def test_definition_rejects_noncanonical_semver():
+    with pytest.raises(AgentDefinitionError, match="semantic X.Y.Z"):
+        specialist(version="01.2.3")
+
+
+def test_repeating_intake_definition_link_is_idempotent(tmp_path):
+    intakes = SQLiteAgentIntakeStore(tmp_path / "intakes.db")
+    definitions = SQLiteAgentDefinitionStore(tmp_path / "definitions.db")
+    workflow = AgentCreationWorkflow(intakes, AgentDefinitionFactory(definitions))
+    workflow.formulate(intake())
+    first = workflow.design_specialist("INTAKE-001", specialist())
+    second = workflow.design_specialist("INTAKE-001", specialist())
+    assert first.definition_digest == second.definition_digest
+    assert intakes.linked_definitions("INTAKE-001") == (
+        ("opc.specialist.fhir-interoperability", "1.0.0"),
+    )
