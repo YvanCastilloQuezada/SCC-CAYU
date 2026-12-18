@@ -102,11 +102,11 @@ def test_tool_execution_requires_fixture_allowlist(tmp_path):
     root = tmp_path / "fixtures"
     write_fixture(root, "tools.json", {
         "messages": [{"role": "user", "content": "Look up item"}],
-        "tools": ["FHIR validator"],
+        "tools": ["fhir_validator"],
         "assertions": [{"type": "contains", "value": "done"}],
     })
     call = {"id": "call-1", "type": "function", "function": {
-        "name": "FHIR validator", "arguments": '{"resource_id":"A-1"}'
+        "name": "fhir_validator", "arguments": '{"resource_id":"A-1"}'
     }}
     class ToolingTransport:
         def __init__(self): self.count = 0
@@ -121,14 +121,14 @@ def test_tool_execution_requires_fixture_allowlist(tmp_path):
                     "usage": {"prompt_tokens": 4, "completion_tokens": 1, "total_tokens": 5}}
     class Tools:
         def execute(self, *, tool_name, arguments, project_id):
-            assert tool_name == "FHIR validator"
+            assert tool_name == "fhir_validator"
             assert project_id == "P-100"
             return {"status": "done"}
-    schema = {"type": "function", "function": {"name": "FHIR validator",
+    schema = {"type": "function", "function": {"name": "fhir_validator",
               "description": "Lookup item", "parameters": {"type": "object", "properties": {}}}}
     evaluator = OpenAICompatibleCompetenceEvaluator(
         ToolingTransport(), JsonFixtureResolver(root), tmp_path / "evidence",
-        tool_executor=Tools(), tool_schemas={"FHIR validator": schema},
+        tool_executor=Tools(), tool_schemas={"fhir_validator": schema},
     )
     spec = spec_with_fixture("tools.json")
     result = evaluator.evaluate(specification=spec, test_case=spec.competence_tests[0], profile=profile())
