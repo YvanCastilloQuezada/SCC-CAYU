@@ -328,7 +328,9 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
             raise RouteBValidationError(f"duplicate change_id: {cid}")
         change_ids.add(cid)
         affected_assets = _strings(item.affected_assets, f"{cid}.affected_assets", required=True)
-        test_evidence_refs = _strings(item.test_evidence_refs, f"{cid}.test_evidence_refs", required=True)
+        test_evidence_refs = _strings(item.test_evidence_refs, f"{cid}.test_evidence_refs")
+        if not test_evidence_refs:
+            raise RouteBValidationError(f"{cid} requires test evidence references")
         rollback_ref = _required(item.rollback_ref, f"{cid}.rollback_ref")
         if not isinstance(item.external_effect, bool):
             raise RouteBValidationError(f"{cid}.external_effect must be boolean")
