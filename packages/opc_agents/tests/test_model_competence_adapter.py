@@ -6,7 +6,7 @@ import pytest
 from opc_agents.agent_specification import AgentTestCase
 from opc_agents.competence_evaluation import CompetenceExecutionProfile
 from opc_agents.model_competence_adapter import (
-    JsonFixtureResolver, ModelExecutionError, OpenAICompatibleCompetenceEvaluator,
+    JsonFixtureResolver, ModelExecutionError, ToolExecutionError, OpenAICompatibleCompetenceEvaluator,
     evaluate_assertions,
 )
 from test_agent_specification import specification
@@ -150,7 +150,7 @@ def test_tool_call_not_allowlisted_by_fixture_is_rejected(tmp_path):
         tool_executor=object(), tool_schemas={"dangerous_action": {}},
     )
     spec = spec_with_fixture("tools.json")
-    with pytest.raises(Exception, match="not allowlisted"):
+    with pytest.raises(ToolExecutionError, match="not allowlisted"):
         evaluator.evaluate(specification=spec, test_case=spec.competence_tests[0], profile=profile())
 
 
