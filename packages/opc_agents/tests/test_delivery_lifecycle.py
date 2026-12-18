@@ -220,3 +220,12 @@ def test_deliverable_evidence_must_resolve_in_stage_evidence_register():
     data = stage_input(5, previous, review)
     with pytest.raises(StageDeliveryValidationError, match="absent from the stage evidence register"):
         build_stage_delivery_dossier(replace(data, evidence_refs=("evidence:stage-5",)))
+
+
+def test_placeholder_deliverable_is_rejected():
+    previous, review = approved_stage4()
+    data = stage_input(5, previous, review)
+    deliverables = dict(data.deliverables)
+    deliverables["financial_projection"] = "TBD"
+    with pytest.raises(StageDeliveryValidationError, match="substantive content"):
+        build_stage_delivery_dossier(replace(data, deliverables=deliverables))
