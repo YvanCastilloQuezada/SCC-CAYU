@@ -1,0 +1,118 @@
+# Agent lifecycle — OPC / SCC / CAYU
+
+## Purpose and authority
+
+There is one OPC-wide Agent Director. It serves multiple projects, but every intake,
+definition, prompt manifest, assignment and lifecycle record is scoped to exactly one
+project. No project may discover or reuse another project's private context, knowledge,
+configuration or assignments.
+
+- **SCC is authoritative:** authenticates humans, records decisions, defines project
+  grants and policies, approves agent definitions and lifecycle changes, and audits them.
+- **Agent Director proposes and coordinates:** identifies capability gaps, drafts the
+  specialist intake and definition, selects project-scoped profiles and compiles prompts.
+- **CAYU is the only execution runtime:** registers and runs an activated agent version
+  only after receiving an SCC-authorized execution envelope. It does not approve roles.
+- **Human owner / authorized Product Owner:** may request and review specialist needs;
+  reserved legal, financial, security and external-effect decisions remain subject to
+  SCC policy and human authority.
+
+## Stage 0 — Initial formulation (mandatory)
+
+Before designing a specialist, create an AgentIntake. It must state:
+
+1. **Problem statement:** what concrete problem, bottleneck, risk or capability gap must
+   be solved. "We need an AI agent" is not an adequate problem statement.
+2. **Expected outcome:** observable result and who consumes it.
+3. **Knowledge required:** disciplines, methods, standards, domain knowledge and
+   authoritative sources the agent must understand. Sources need jurisdiction, version,
+   date and verification status before they can be treated as authoritative.
+4. **Integrations required:** systems, APIs, repositories, data stores, tools or other
+   agents with which it must interact. Listing an integration is not permission to use it.
+5. **Data domains:** information classes and project data the role needs; SCC policy
+   determines whether access is permitted.
+6. **Constraints and exclusions:** boundaries, prohibited decisions, assumptions,
+   privacy/security constraints and work explicitly outside the role.
+7. **Success metrics:** measurable acceptance signals, not subjective statements such
+   as "work well" or "be intelligent".
+
+The Director may draft this intake, but cannot approve its own proposal. An incomplete
+intake returns for clarification; it must not silently invent missing project facts.
+
+## Lifecycle states and transitions
+
+| State | Meaning | Who/what can cause it |
+|---|---|---|
+| DRAFT | Intake being formulated | Owner, PO or Director |
+| PROPOSED | Definition version submitted for review | Director / Agent Factory |
+| APPROVED | Exact definition digest approved by SCC | Authenticated SCC decision |
+| ACTIVE | Eligible for assignment; not automatically running | SCC authorization, then CAYU registration |
+| SUSPENDED | No new assignments; in-flight work follows SCC stop/containment policy | SCC authorized decision |
+| RETIRED | Permanently unavailable for new assignments | SCC authorized decision |
+| REJECTED | Proposal denied; retained for audit | SCC authorized decision |
+
+A new version is a new immutable definition record, normally proposed as a semantic
+version increment. Updating an agent never edits an approved version. The new version
+must repeat review and approval; the previous version remains available for audit and
+rollback decisions. Retiring a version does not delete its evidence.
+
+Allowed operational transitions:
+- APPROVED -> ACTIVE
+- ACTIVE -> SUSPENDED
+- SUSPENDED -> ACTIVE (new explicit SCC authorization)
+- APPROVED / ACTIVE / SUSPENDED -> RETIRED
+
+RETIRED is terminal. Reactivation requires a new version and a new approval, not a
+state reversal. Rejection is terminal for that proposed version.
+
+## Required SCC decision binding
+
+Every approval, activation, suspension and retirement decision must be validated by the
+trusted SCC adapter before any local state mutation. The authorization must bind the
+decision reference, authenticated actor, action, project ID, agent ID, semantic version,
+definition SHA-256 and applicable project grant. The adapter must fail closed for
+missing, revoked, expired, mismatched or insufficiently privileged decisions.
+
+The package's SCCDecisionPort is an explicit integration contract. It is not itself an
+SCC connector or identity provider. A production implementation must call SCC's real
+authenticated service/API and verify the decision there. Passing arbitrary strings as
+actor or decision references is not authentication.
+
+## Activation and CAYU registration
+
+Activation means the version becomes eligible for assignment; it does not start a worker.
+Before CAYU registration, SCC must resolve a separate execution policy for the specific
+project, task and agent version. That policy defines model/provider allowlist, tool
+allowlist, data scopes, network boundaries, resource budget, time limits, approval
+requirements and external-effect restrictions. The agent definition and prompt cannot
+grant any of these capabilities.
+
+CAYU must reject unknown, suspended, retired, wrong-project or wrong-version assignments.
+Suspension must prevent new assignments and issue a governed stop/containment instruction
+for in-flight work; exact worker cancellation semantics require the CAYU 0.28.0 public
+runtime adapter and must not be simulated by changing only the catalog state.
+
+## Implemented package components and known integration gap
+
+- dynamic_agents.py: immutable, versioned definition payloads and proposal/approval
+  records. Its raw store is persistence, not authentication.
+- agent_lifecycle.py: initial intake contract, append-only operational lifecycle
+  journal, digest verification and an SCCDecisionPort that is called before approval
+  mutation and before activation/suspension/retirement.
+- AgentDirector: proposes specialist definitions and enforces project context
+  boundaries in its own prompt compilation flow.
+
+**Not yet an end-to-end SCC integration:** the connected SCC repository's current README
+still describes SCC as authority over agents, tasks and memory, whereas the agreed
+SCC/CAYU boundary assigns execution to CAYU. No verified SCC HTTP/API contract for agent
+lifecycle decisions was available in the inspected repository paths. Therefore no fake
+HTTP client, guessed endpoint or fabricated authentication mechanism is included.
+The next integration step is to implement SCCDecisionPort against the actual SCC
+identity, project authorization and decision service, then wire its persisted events to
+the SCC audit/project state. After that, implement CAYU 0.28.0 public registration,
+assignment rejection and worker suspension semantics.
+
+The SQLite journal is append-only against ordinary SQL UPDATE/DELETE, but an administrator
+with filesystem/database-schema control can alter it. Production deployment needs
+restricted filesystem permissions, backups and independent tamper-evident audit storage.
+SHA-256 is integrity evidence, not a digital signature.
