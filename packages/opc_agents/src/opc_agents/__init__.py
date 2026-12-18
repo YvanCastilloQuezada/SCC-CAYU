@@ -215,3 +215,16 @@ __all__ += [
     "AgentTeamDesignError", "AgentTeamInterface", "AgentTeamMember",
     "AgentTeamProposal", "AgentTeamDesigner",
 ]
+
+
+from .competence_evaluation import (
+    CompetenceEvaluationError, CompetenceExecutionProfile, CompetenceObservation,
+    CompetenceEvaluator, CompetenceTestResult, CompetenceEvaluationReport,
+    SQLiteCompetenceReportStore, CompetenceEvaluationRunner,
+)
+
+__all__ += [
+    "CompetenceEvaluationError", "CompetenceExecutionProfile", "CompetenceObservation",
+    "CompetenceEvaluator", "CompetenceTestResult", "CompetenceEvaluationReport",
+    "SQLiteCompetenceReportStore", "CompetenceEvaluationRunner",
+]
