@@ -140,3 +140,37 @@ def test_tampering_is_detected():
     previous, review = approved_stage4()
     dossier = build_stage_delivery_dossier(stage_input(5, previous, review))
     assert not verify_stage_delivery_dossier(replace(dossier, title="Tampered"))
+
+def test_milestone_requires_evidence_reference():
+    previous, review = approved_stage4()
+    milestone = DeliveryMilestone(
+        "M-5-NO-EVIDENCE", "Unsubstantiated milestone", "scc:owner",
+        "2027-03-31", ("Acceptance criterion",), ())
+    with pytest.raises(StageDeliveryValidationError, match="requires at least one evidence reference"):
+        build_stage_delivery_dossier(
+            stage_input(5, previous, review, milestones=(milestone,)))
+
+
+def test_conditional_acceptance_does_not_unlock_next_stage():
+    previous, previous_review = approved_stage4()
+    stage5 = build_stage_delivery_dossier(stage_input(5, previous, previous_review))
+    conditional_review = record_stage_delivery_review(
+        stage5, review_id="REV-5-CONDITIONAL",
+        decision=DeliveryReviewDecision.ACCEPTED_WITH_CONDITIONS,
+        reviewer_ref="scc:reviewer-5",
+        reviewed_digest_sha256=stage5.digest_sha256,
+        conditions=("Validate unit economics before development",))
+    assert verify_stage_delivery_review(conditional_review, stage5)
+    with pytest.raises(StageDeliveryValidationError, match="explicitly ACCEPTED"):
+        build_stage_delivery_dossier(stage_input(6, stage5, conditional_review))
+
+
+def test_stage6_rejects_previous_stage_from_another_project():
+    previous, previous_review = approved_stage4()
+    stage5 = build_stage_delivery_dossier(stage_input(5, previous, previous_review))
+    review5 = record_stage_delivery_review(
+        stage5, review_id="REV-5", decision=DeliveryReviewDecision.ACCEPTED,
+        reviewer_ref="scc:reviewer-5", reviewed_digest_sha256=stage5.digest_sha256)
+    with pytest.raises(StageDeliveryValidationError, match="different project or request"):
+        build_stage_delivery_dossier(
+            stage_input(6, stage5, review5, project_id="PRJ-OTHER"))
