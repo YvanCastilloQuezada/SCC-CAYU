@@ -63,6 +63,10 @@ def stage_input(stage, previous, previous_review, **overrides):
         stage=stage, project_id="PRJ-001", request_id="REQ-001",
         previous_dossier=previous, previous_review=previous_review,
         deliverables=deliverables,
+        deliverable_evidence_refs={
+            key: (f"evidence:{key}:stage-{stage}",)
+            for key in STAGE_DEFINITIONS[stage]["required_deliverables"]
+        },
         milestones=(DeliveryMilestone(
             f"M-{stage}-1", f"Milestone stage {stage}", "scc:owner",
             "2027-03-31", ("Deliverable reviewed",), (f"evidence:stage-{stage}",)),),
@@ -174,3 +178,21 @@ def test_stage6_rejects_previous_stage_from_another_project():
     with pytest.raises(StageDeliveryValidationError, match="different project or request"):
         build_stage_delivery_dossier(
             stage_input(6, stage5, review5, project_id="PRJ-OTHER"))
+
+
+def test_every_required_deliverable_requires_its_own_evidence_reference():
+    previous, review = approved_stage4()
+    data = stage_input(5, previous, review)
+    evidence = dict(data.deliverable_evidence_refs)
+    evidence["financial_projection"] = ()
+    with pytest.raises(StageDeliveryValidationError, match="every deliverable requires"):
+        build_stage_delivery_dossier(replace(data, deliverable_evidence_refs=evidence))
+
+
+def test_deliverable_evidence_map_must_match_exact_required_outputs():
+    previous, review = approved_stage4()
+    data = stage_input(5, previous, review)
+    evidence = dict(data.deliverable_evidence_refs)
+    evidence.pop("financial_projection")
+    with pytest.raises(StageDeliveryValidationError, match="exactly one entry per required deliverable"):
+        build_stage_delivery_dossier(replace(data, deliverable_evidence_refs=evidence))
