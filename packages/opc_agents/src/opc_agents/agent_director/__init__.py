@@ -13,6 +13,7 @@ import re
 from typing import Any, Iterable, Mapping
 
 from ..registry import AgentRegistry
+from ..dynamic_agents import AgentDefinition, AgentDefinitionFactory, AgentDefinitionRecord
 
 
 class AgentDirectorError(ValueError):
@@ -161,6 +162,15 @@ class AgentDirector:
 
     def __init__(self, registry: AgentRegistry | None = None) -> None:
         self.registry = registry or AgentRegistry()
+
+    def create_specialist(self, factory: AgentDefinitionFactory,
+                          definition: AgentDefinition) -> AgentDefinitionRecord:
+        """Propose a new specialist; SCC approval is required before activation."""
+        if definition.agent_id in self.registry.ids():
+            raise AgentDirectorError("agent already exists in the base OPC catalog")
+        if definition.request_origin == "DIRECTOR" and not definition.requested_by.startswith("director:"):
+            raise AgentDirectorError("DIRECTOR proposals must identify the OPC Director")
+        return factory.create_specialist(definition)
 
     def profile(self, agent_id: str) -> AgentProfile:
         if agent_id not in self.registry.ids():
