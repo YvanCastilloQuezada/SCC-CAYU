@@ -2,7 +2,8 @@ from dataclasses import replace
 
 import pytest
 
-from opc_agents.agent_lifecycle import AgentIntake
+from opc_agents.agent_lifecycle import AgentIntake, SQLiteAgentIntakeStore
+from opc_agents.dynamic_agents import AgentDefinitionFactory, SQLiteAgentDefinitionStore
 from opc_agents.dynamic_agents import AgentDefinition
 from opc_agents.agent_specification import (
     AgentSpecificationDesigner, AgentSpecificationError, AgentTestCase,
@@ -148,3 +149,43 @@ def test_tool_requirement_is_not_an_authorization_grant():
     spec = specification()
     assert spec.tools[0].name == "FHIR validator"
     assert not hasattr(spec.tools[0], "permissions")
+
+
+def test_canonical_workflow_requires_technical_review_before_proposal(tmp_path):
+    intake, definition = fixture_pair()
+    intake_store = SQLiteAgentIntakeStore(tmp_path / "intakes.db")
+    intake_store.create(intake)
+    definition_store = SQLiteAgentDefinitionStore(tmp_path / "definitions.db")
+    spec_store = SQLiteAgentSpecificationStore(tmp_path / "specifications.db")
+    from opc_agents.agent_specification import AgentProposalWorkflow
+    workflow = AgentProposalWorkflow(
+        intake_store, AgentDefinitionFactory(definition_store), spec_store
+    )
+    spec = specification()
+    spec_store.save(spec)
+    with pytest.raises(AgentSpecificationError, match="must be reviewed ACCEPT"):
+        workflow.submit(definition, "1.0.0")
+    workflow.review(definition.agent_id, definition.version, "1.0.0",
+                    reviewer="technical-reviewer", decision="ACCEPT",
+                    findings=("All required specification sections reviewed.",))
+    proposed = workflow.submit(definition, "1.0.0")
+    assert proposed.status == "PROPOSED"
+    assert intake_store.linked_definitions(intake.intake_id) == (
+        (definition.agent_id, definition.version),
+    )
+
+
+def test_proposal_rejected_if_definition_changes_after_review(tmp_path):
+    intake, definition = fixture_pair()
+    intake_store = SQLiteAgentIntakeStore(tmp_path / "intakes.db")
+    intake_store.create(intake)
+    definition_store = SQLiteAgentDefinitionStore(tmp_path / "definitions.db")
+    spec_store = SQLiteAgentSpecificationStore(tmp_path / "specifications.db")
+    from opc_agents.agent_specification import AgentProposalWorkflow
+    workflow = AgentProposalWorkflow(intake_store, AgentDefinitionFactory(definition_store), spec_store)
+    spec_store.save(specification())
+    workflow.review(definition.agent_id, definition.version, "1.0.0",
+                    reviewer="reviewer", decision="ACCEPT")
+    changed = replace(definition, purpose="Changed after review")
+    with pytest.raises(AgentSpecificationError, match="changed after"):
+        workflow.submit(changed, "1.0.0")
