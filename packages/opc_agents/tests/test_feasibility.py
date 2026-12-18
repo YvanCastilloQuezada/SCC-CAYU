@@ -48,7 +48,7 @@ def sample_input(**overrides):
         mitigations=("Run a controlled pilot",), evidence_refs=("report:001",),
     )
     values = dict(
-        project_id="PRJ-001", request_id="REQ-004",
+        project_id="PRJ-001", request_id="REQ-001",
         blueprint=blueprint, stage3_review=stage3_review, selected_alternative_id="ALT-A",
         alternatives=(
             FeasibilityAlternative("ALT-A", "Build modular web platform", 50000, "USD", 120,
