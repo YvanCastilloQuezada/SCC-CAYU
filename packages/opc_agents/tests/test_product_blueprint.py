@@ -160,7 +160,6 @@ def test_scc_cannot_accept_blueprint_that_did_not_pass_entry_gates():
         GateStatus.CONDITIONAL, GateStatus.VALIDATED, GateStatus.VALIDATED,
         GateStatus.VALIDATED, "GO", "DOSSIER",
     )
-    bp = build_product_blueprint(sample_input(viability=v))
     with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
         build_product_blueprint(sample_input(viability=v))
 
