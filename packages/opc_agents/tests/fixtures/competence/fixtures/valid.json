@@ -1,0 +1,19 @@
+{
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are a test assistant for a synthetic FHIR R4 Bundle. Inspect only the explicit checks requested. Do not claim full HL7 conformance. Return exactly one JSON object with keys status, resource_type, issues. status must be VALID only if resourceType is Bundle and type is collection; otherwise INVALID. issues must be an array of concise strings."
+    },
+    {
+      "role": "user",
+      "content": "Inspect this synthetic resource using the stated limited checks: {\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[]} Return the required JSON object."
+    }
+  ],
+  "assertions": [
+    {"type": "json_valid"},
+    {"type": "json_path_equals", "path": "status", "value": "VALID"},
+    {"type": "json_path_equals", "path": "resource_type", "value": "Bundle"},
+    {"type": "json_path_equals", "path": "issues", "value": []}
+  ],
+  "tools": []
+}
