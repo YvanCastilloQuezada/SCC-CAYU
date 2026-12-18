@@ -12,7 +12,8 @@ import hashlib
 import json
 from pathlib import Path
 import sqlite3
-from typing import Callable, Iterable, Protocol
+from contextlib import contextmanager
+from typing import Iterator, Protocol
 
 
 class GovernanceError(ValueError):
@@ -71,15 +72,19 @@ class SQLiteGovernanceStore:
             Path(self.database).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connection(self) -> Iterator[sqlite3.Connection]:
         connection = sqlite3.connect(self.database, timeout=10, isolation_level=None)
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 10000")
-        return connection
+        try:
+            yield connection
+        finally:
+            connection.close()
 
     def _initialize(self) -> None:
-        with self._connect() as db:
+        with self._connection() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS governance_decisions (
                     decision_id TEXT PRIMARY KEY,
@@ -157,7 +162,12 @@ class SQLiteGovernanceStore:
                 (idempotency_key,),
             ).fetchone()
             if existing:
-                same = all(existing[key] == value for key, value in body.items())
+                stable_fields = (
+                    "decision_id", "idempotency_key", "project_id", "request_id",
+                    "route", "stage", "dossier_digest_sha256", "decision",
+                    "rationale", "actor_id", "actor_type",
+                )
+                same = all(existing[key] == body[key] for key in stable_fields)
                 if not same:
                     raise GovernanceError("idempotency key was already used for a different decision")
                 return DecisionRecord(**dict(existing))
