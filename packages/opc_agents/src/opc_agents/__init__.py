@@ -98,3 +98,17 @@ __all__ += [
     "build_stage7_implementation", "build_stage8_launch",
     "build_stage9_operations", "build_stage10_evolution",
 ]
+
+from .route_b import (
+    RouteBStatus, RouteBDecision, InterventionStrategy, RouteBEvidence,
+    RouteBFinding, RouteBChange, RouteBInput, RouteBDossier, RouteBReview,
+    RouteBValidationError, build_route_b_dossier, verify_route_b_dossier,
+    record_route_b_review, verify_route_b_review,
+)
+
+__all__ += [
+    "RouteBStatus", "RouteBDecision", "InterventionStrategy", "RouteBEvidence",
+    "RouteBFinding", "RouteBChange", "RouteBInput", "RouteBDossier", "RouteBReview",
+    "RouteBValidationError", "build_route_b_dossier", "verify_route_b_dossier",
+    "record_route_b_review", "verify_route_b_review",
+]
