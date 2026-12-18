@@ -59,7 +59,7 @@ def test_malformed_model_fields_are_normalized_not_split_into_characters():
             return {
                 "recommendation": "GO",
                 "executive_summary": "Test",
-                "evidence": ["not-an-object", {"source": "valid-shape"}],
+                "evidence": ["not-an-object"],
                 "assumptions": "should-not-be-split",
                 "risks": {"unexpected": "mapping"},
                 "unresolved_questions": None,
