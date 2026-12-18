@@ -276,5 +276,7 @@ def test_change_execution_records_are_rejected_outside_b5():
         "v1", "v2", "agent:implementation", ("src/api",),
         ("artifact://test:api:001",), "rollback:v1", False,
     )
+    b1 = build_route_b_dossier(stage_input(1))
+    review = approve(b1)
     with pytest.raises(RouteBValidationError, match="only valid in B5"):
-        build_route_b_dossier(stage_input(2, changes=(change,)))
+        build_route_b_dossier(stage_input(2, b1, review, changes=(change,)))
