@@ -3,7 +3,8 @@ from dataclasses import replace
 from opc_agents.product_blueprint import (
     ArchitectureComponent, BlueprintInput, BlueprintStatus, GateStatus,
     ProductRequirement, ProductUser, ViabilityAssessment,
-    BlueprintValidationError, build_product_blueprint, verify_product_blueprint,
+    BlueprintValidationError, ReviewDecision, build_product_blueprint, verify_product_blueprint,
+    record_blueprint_review, verify_blueprint_review,
 )
 
 def sample_input(**overrides):
@@ -84,3 +85,99 @@ def test_architecture_dependency_cycles_are_rejected():
     )
     with pytest.raises(BlueprintValidationError, match="cycle"):
         build_product_blueprint(sample_input(architecture=arch))
+
+
+def test_malformed_collection_shapes_are_rejected_cleanly():
+    with pytest.raises(BlueprintValidationError, match="list or tuple"):
+        build_product_blueprint(sample_input(target_users="not-a-user-list"))
+    with pytest.raises(BlueprintValidationError, match="list or tuple"):
+        build_product_blueprint(sample_input(requirements="not-a-requirement-list"))
+
+
+def test_invalid_nested_record_type_is_rejected():
+    with pytest.raises(BlueprintValidationError, match="ProductUser"):
+        build_product_blueprint(sample_input(target_users=("not-a-user",)))
+
+
+def test_requirement_user_and_evidence_traceability_is_serialized():
+    req = ProductRequirement(
+        "REQ-F-001", "Create workspace", "MUST", "Core workflow",
+        ("Workspace is created",), source_user_segments=("Small architecture firms",),
+        evidence_refs=("interview:004",),
+    )
+    bp = build_product_blueprint(sample_input(requirements=(req,)))
+    assert bp.requirements[0]["source_user_segments"] == ["Small architecture firms"]
+    assert bp.requirements[0]["evidence_refs"] == ["interview:004"]
+
+
+def test_unknown_requirement_user_segment_is_rejected():
+    req = ProductRequirement(
+        "REQ-F-001", "Create workspace", "MUST", "Core workflow",
+        ("Workspace is created",), source_user_segments=("Unknown segment",),
+    )
+    with pytest.raises(BlueprintValidationError, match="unknown user segments"):
+        build_product_blueprint(sample_input(requirements=(req,)))
+
+
+def test_architecture_requirement_traceability_rejects_unknown_ids():
+    arch = (ArchitectureComponent("web", "UI", (), (), ("REQ-MISSING",)),)
+    with pytest.raises(BlueprintValidationError, match="unknown requirements"):
+        build_product_blueprint(sample_input(architecture=arch))
+
+
+def test_scope_cannot_overlap():
+    with pytest.raises(BlueprintValidationError, match="both in and out"):
+        build_product_blueprint(sample_input(
+            in_scope=("Project workspace",), out_of_scope=("Project workspace",)
+        ))
+
+
+def test_scc_acceptance_is_separate_and_bound_to_exact_blueprint_digest():
+    bp = build_product_blueprint(sample_input())
+    review = record_blueprint_review(
+        bp, review_id="REV-001", decision=ReviewDecision.ACCEPTED,
+        reviewer_ref="scc-user:123", reviewed_digest_sha256=bp.digest_sha256,
+    )
+    assert review.funding_authorized is False
+    assert verify_blueprint_review(review, bp)
+    assert not verify_blueprint_review(review, replace(bp, product_name="Changed"))
+
+
+def test_scc_acceptance_rejects_stale_blueprint_digest():
+    bp = build_product_blueprint(sample_input())
+    with pytest.raises(BlueprintValidationError, match="not bound"):
+        record_blueprint_review(
+            bp, review_id="REV-002", decision=ReviewDecision.ACCEPTED,
+            reviewer_ref="scc-user:123", reviewed_digest_sha256="stale",
+        )
+
+
+def test_scc_cannot_accept_blueprint_that_did_not_pass_entry_gates():
+    v = ViabilityAssessment(
+        GateStatus.CONDITIONAL, GateStatus.VALIDATED, GateStatus.VALIDATED,
+        GateStatus.VALIDATED, "GO", "DOSSIER",
+    )
+    bp = build_product_blueprint(sample_input(viability=v))
+    with pytest.raises(BlueprintValidationError, match="only a READY"):
+        record_blueprint_review(
+            bp, review_id="REV-003", decision=ReviewDecision.ACCEPTED,
+            reviewer_ref="scc-user:123", reviewed_digest_sha256=bp.digest_sha256,
+        )
+
+
+def test_conditional_scc_acceptance_requires_conditions():
+    bp = build_product_blueprint(sample_input())
+    with pytest.raises(BlueprintValidationError, match="requires at least one condition"):
+        record_blueprint_review(
+            bp, review_id="REV-004", decision=ReviewDecision.ACCEPTED_WITH_CONDITIONS,
+            reviewer_ref="scc-user:123", reviewed_digest_sha256=bp.digest_sha256,
+        )
+
+
+def test_rejection_requires_reason():
+    bp = build_product_blueprint(sample_input())
+    with pytest.raises(BlueprintValidationError, match="requires a reason"):
+        record_blueprint_review(
+            bp, review_id="REV-005", decision=ReviewDecision.REJECTED,
+            reviewer_ref="scc-user:123", reviewed_digest_sha256=bp.digest_sha256,
+        )
