@@ -116,6 +116,36 @@ class SQLiteGovernanceStore:
                 CREATE INDEX IF NOT EXISTS idx_governance_scope
                 ON governance_decisions(project_id, request_id, route, stage, created_at)
             """)
+            db.execute("""
+                CREATE TABLE IF NOT EXISTS lifecycle_transitions (
+                    transition_id TEXT PRIMARY KEY,
+                    idempotency_key TEXT NOT NULL UNIQUE,
+                    decision_id TEXT NOT NULL REFERENCES governance_decisions(decision_id),
+                    project_id TEXT NOT NULL,
+                    request_id TEXT NOT NULL,
+                    route TEXT NOT NULL CHECK(route IN ('A', 'B')),
+                    stage INTEGER NOT NULL,
+                    dossier_digest_sha256 TEXT NOT NULL CHECK(length(dossier_digest_sha256)=64),
+                    approval_record_digest_sha256 TEXT NOT NULL CHECK(length(approval_record_digest_sha256)=64),
+                    actor_id TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    transition_digest_sha256 TEXT NOT NULL CHECK(length(transition_digest_sha256)=64)
+                )
+            """)
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS lifecycle_transitions_no_update
+                BEFORE UPDATE ON lifecycle_transitions
+                BEGIN SELECT RAISE(ABORT, 'lifecycle transition ledger is append-only'); END
+            """)
+            db.execute("""
+                CREATE TRIGGER IF NOT EXISTS lifecycle_transitions_no_delete
+                BEFORE DELETE ON lifecycle_transitions
+                BEGIN SELECT RAISE(ABORT, 'lifecycle transition ledger is append-only'); END
+            """)
+            db.execute("""
+                CREATE INDEX IF NOT EXISTS idx_lifecycle_transition_scope
+                ON lifecycle_transitions(project_id, request_id, route, stage, created_at)
+            """)
 
     def record_decision(
         self, *, credential: str, decision_id: str, idempotency_key: str,
@@ -239,3 +269,83 @@ class SQLiteGovernanceStore:
                 (project_id,),
             ).fetchall()
         return tuple(DecisionRecord(**dict(row)) for row in rows)
+
+
+    def commit_transition(
+        self, *, credential: str, transition_id: str, idempotency_key: str,
+        decision_id: str, project_id: str, request_id: str, route: str,
+        stage: int, dossier_digest_sha256: str,
+    ) -> dict:
+        """Persist a lifecycle transition only after an exact approved decision."""
+        principal = self._resolve(_required(credential, "credential"))
+        if principal is None or principal.principal_type != "HUMAN":
+            raise GovernanceError("an authenticated human principal is required")
+        if "scc.governance.transition" not in principal.roles:
+            raise GovernanceError("principal lacks scc.governance.transition")
+        transition_id = _required(transition_id, "transition_id")
+        idempotency_key = _required(idempotency_key, "idempotency_key")
+        approval = self.authorize_transition(
+            credential=credential, decision_id=decision_id, project_id=project_id,
+            request_id=request_id, route=route, stage=stage,
+            dossier_digest_sha256=dossier_digest_sha256,
+        )
+        created_at = datetime.now(timezone.utc).isoformat()
+        body = {
+            "transition_id": transition_id, "idempotency_key": idempotency_key,
+            "decision_id": approval.decision_id, "project_id": project_id,
+            "request_id": request_id, "route": route, "stage": stage,
+            "dossier_digest_sha256": dossier_digest_sha256,
+            "approval_record_digest_sha256": approval.record_digest_sha256,
+            "actor_id": principal.principal_id, "created_at": created_at,
+        }
+        transition_digest = _digest(body)
+        with self._connection() as db:
+            db.execute("BEGIN IMMEDIATE")
+            existing = db.execute(
+                "SELECT * FROM lifecycle_transitions WHERE idempotency_key=?",
+                (idempotency_key,),
+            ).fetchone()
+            if existing:
+                stable_fields = (
+                    "transition_id", "idempotency_key", "decision_id", "project_id",
+                    "request_id", "route", "stage", "dossier_digest_sha256",
+                    "approval_record_digest_sha256", "actor_id",
+                )
+                if not all(existing[key] == body[key] for key in stable_fields):
+                    raise GovernanceError("transition idempotency key was reused with different content")
+                return dict(existing)
+            db.execute("""
+                INSERT INTO lifecycle_transitions (
+                    transition_id,idempotency_key,decision_id,project_id,request_id,
+                    route,stage,dossier_digest_sha256,approval_record_digest_sha256,
+                    actor_id,created_at,transition_digest_sha256
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+            """, (*body.values(), transition_digest))
+            db.execute("COMMIT")
+        return {**body, "transition_digest_sha256": transition_digest}
+
+    def list_transitions(self, *, credential: str, project_id: str) -> tuple[dict, ...]:
+        principal = self._resolve(_required(credential, "credential"))
+        if principal is None or principal.principal_type != "HUMAN":
+            raise GovernanceError("an authenticated human principal is required")
+        if not ({"scc.governance.audit", "scc.governance.transition"} & principal.roles):
+            raise GovernanceError("principal lacks lifecycle audit access")
+        if project_id not in principal.project_ids:
+            raise GovernanceError("principal has no grant for this project")
+        with self._connection() as db:
+            rows = db.execute(
+                "SELECT * FROM lifecycle_transitions WHERE project_id=? ORDER BY created_at, transition_id",
+                (project_id,),
+            ).fetchall()
+        result = []
+        for row in rows:
+            item = dict(row)
+            body = {key: item[key] for key in (
+                "transition_id", "idempotency_key", "decision_id", "project_id",
+                "request_id", "route", "stage", "dossier_digest_sha256",
+                "approval_record_digest_sha256", "actor_id", "created_at",
+            )}
+            if _digest(body) != item["transition_digest_sha256"]:
+                raise GovernanceError("stored lifecycle transition digest is invalid")
+            result.append(item)
+        return tuple(result)
