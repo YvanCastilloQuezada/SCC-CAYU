@@ -187,3 +187,18 @@ from .agent_need_assessment import (
 __all__ += [
     "AgentCandidate", "AgentNeedAssessment", "AgentNeedAssessmentError", "AgentNeedAnalyzer",
 ]
+
+
+from .agent_specification import (
+    AgentSpecificationError, KnowledgeSource, KnowledgeRequirement,
+    MethodRequirement, ToolRequirement, IntegrationRequirement, DataContract,
+    QualityMetric, AgentTestCase, AgentTechnicalSpecification, SpecificationRecord,
+    SpecificationReview, AgentSpecificationDesigner, SQLiteAgentSpecificationStore,
+)
+
+__all__ += [
+    "AgentSpecificationError", "KnowledgeSource", "KnowledgeRequirement",
+    "MethodRequirement", "ToolRequirement", "IntegrationRequirement", "DataContract",
+    "QualityMetric", "AgentTestCase", "AgentTechnicalSpecification", "SpecificationRecord",
+    "SpecificationReview", "AgentSpecificationDesigner", "SQLiteAgentSpecificationStore",
+]
