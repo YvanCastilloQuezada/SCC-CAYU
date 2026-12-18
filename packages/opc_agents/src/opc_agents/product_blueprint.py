@@ -8,6 +8,11 @@ from typing import Any, Mapping, Sequence
 import hashlib
 import json
 
+from .preinvestment import (
+    PreinvestmentDossier, PreinvestmentReview,
+    verify_preinvestment_dossier, verify_preinvestment_review,
+)
+
 CONTRACT = "scc.product_blueprint.stage3.v1"
 REVIEW_CONTRACT = "scc.product_blueprint.review.v1"
 
@@ -87,6 +92,8 @@ class BlueprintInput:
     assumptions: tuple[str, ...]
     risks: tuple[str, ...]
     open_questions: tuple[str, ...]
+    preinvestment_dossier: PreinvestmentDossier
+    preinvestment_review: PreinvestmentReview
     viability: ViabilityAssessment
     evidence_refs: tuple[str, ...] = ()
 
@@ -187,8 +194,26 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
     if not isinstance(data.viability, ViabilityAssessment):
         raise BlueprintValidationError("viability assessment is required")
 
+    if not verify_preinvestment_dossier(data.preinvestment_dossier):
+        raise BlueprintValidationError("a valid Stage 2 pre-investment dossier is required")
+    if not verify_preinvestment_review(data.preinvestment_review, data.preinvestment_dossier):
+        raise BlueprintValidationError("a valid SCC review for the Stage 2 dossier is required")
+    if data.preinvestment_review.decision != "APPROVED":
+        raise BlueprintValidationError("Stage 2 must be explicitly APPROVED by SCC before Stage 3")
+    if data.preinvestment_dossier.status != "READY_FOR_SCC_DECISION":
+        raise BlueprintValidationError("Stage 2 dossier is not ready for SCC approval")
+    if data.preinvestment_dossier.project_id != identifiers["project_id"] or data.preinvestment_dossier.request_id != identifiers["request_id"]:
+        raise BlueprintValidationError("Stage 2 project/request identifiers do not match")
     assessment = data.viability
     recommendation = _required(assessment.committee_recommendation, "committee_recommendation").upper()
+    if recommendation != data.preinvestment_dossier.committee_recommendation:
+        raise BlueprintValidationError("Stage 3 committee recommendation differs from approved Stage 2")
+    if _required(assessment.committee_dossier_ref, "committee_dossier_ref") != data.preinvestment_dossier.digest_sha256:
+        raise BlueprintValidationError("Stage 3 must reference the exact approved Stage 2 dossier digest")
+    for dimension in ("commercial", "technical", "legal", "financial"):
+        expected_status = GateStatus(data.preinvestment_dossier.assessments[dimension]["status"])
+        if getattr(assessment, dimension) != expected_status:
+            raise BlueprintValidationError(f"{dimension} viability differs from approved Stage 2 assessment")
     if recommendation not in {"GO", "PIVOT", "NO_GO"}:
         raise BlueprintValidationError("committee recommendation must be GO, PIVOT or NO_GO")
     dossier_ref = _required(assessment.committee_dossier_ref, "committee_dossier_ref")
