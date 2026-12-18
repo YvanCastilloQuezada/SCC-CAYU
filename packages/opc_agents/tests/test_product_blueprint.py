@@ -40,19 +40,19 @@ def test_stage3_ready_requires_all_prerequisites_and_human_acceptance():
 
 def test_stage3_cannot_override_stage2_pivot_recommendation():
     v = ViabilityAssessment(GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "PIVOT", "forged")
-    with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "PIVOT", approved_stage2()[0].digest_sha256)
+    with pytest.raises(BlueprintValidationError, match="viability differs from approved Stage 2"):
         build_product_blueprint(sample_input(viability=v))
 
 def test_stage3_cannot_override_stage2_no_go_recommendation():
     v = ViabilityAssessment(GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "NO_GO", "forged")
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "NO_GO", approved_stage2()[0].digest_sha256)
     with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
         build_product_blueprint(sample_input(viability=v))
 
 def test_stage3_cannot_override_stage2_viability_status():
     v = ViabilityAssessment(GateStatus.CONDITIONAL, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "GO", "forged")
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "GO", approved_stage2()[0].digest_sha256)
     with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
         build_product_blueprint(sample_input(viability=v))
 
@@ -158,7 +158,7 @@ def test_scc_acceptance_rejects_stale_blueprint_digest():
 def test_scc_cannot_accept_blueprint_that_did_not_pass_entry_gates():
     v = ViabilityAssessment(
         GateStatus.CONDITIONAL, GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, "GO", "DOSSIER",
+        GateStatus.VALIDATED, "GO", approved_stage2()[0].digest_sha256,
     )
     with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
         build_product_blueprint(sample_input(viability=v))
