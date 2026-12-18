@@ -267,7 +267,7 @@ The adapter records model output, fixture reference, expected behavior, pass cri
 Only TECHNICALLY_READY specifications can be run by the CLI. Example:
 
     cd packages/opc_agents
-    PYTHONPATH=src python -m opc_agents.competence_cli --spec-db var/agent_specs.sqlite3 --agent-id opc.specialist.fhir-validation --agent-version 1.0.0 --spec-version 1.0.0 --fixture-root tests/fixtures/competence --evidence-root var/competence-evidence --report-db var/competence-reports.sqlite3 --base-url http://127.0.0.1:11800/v1 --model gemma4-coder --model-version local-build --runtime ik_llama.cpp --runtime-version build-129 --runtime-config-digest SHA256_DIGEST --project-id PROJECT_ID --run-id eval-001
+    PYTHONPATH=src python -m opc_agents.competence_cli --spec-db var/agent_specs.sqlite3 --agent-id opc.specialist.fhir-validation --agent-version 1.0.0 --spec-version 1.0.0 --fixture-root tests/fixtures/competence --evidence-root var/competence-evidence --report-db var/competence-reports.sqlite3 --base-url http://127.0.0.1:11800/v1 --model gemma4-coder --model-version local-build --runtime ik_llama.cpp --runtime-version build-129 --runtime-config-digest SHA256_DIGEST --project-id PROJECT_ID --run-id eval-001 --enable-synthetic-fhir-tool
 
 Use the exact model identifier exposed by the local server. Supply a real SHA-256 digest of the effective runtime configuration. Tool execution is available through the Python adapter API when a ToolExecutor and schemas are injected; the CLI currently runs model-only fixtures.
 
@@ -289,3 +289,12 @@ Its function schema and executor are bound to the agent's declared tool requirem
 Other real tools require their own reviewed ToolExecutor adapters, schemas, project
 scope checks and evidence capture. No local shell, general filesystem, network,
 deployment or arbitrary application connector is enabled by this package.
+
+
+### Aggregate quality and performance metrics
+The report now computes total test count, passed/failed count, pass rate, cumulative and
+average latency, and cumulative prompt/completion/total token counts. Per-case evidence
+retains individual metrics and assertion failures. Metrics absent from the backend usage
+payload remain unavailable in the evidence; they must not be interpreted as actual zero
+consumption. Declared free-text QualityMetric targets are not automatically graded unless
+a corresponding deterministic assertion or separately reviewed evaluator is implemented.
