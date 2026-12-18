@@ -204,3 +204,14 @@ __all__ += [
     "SpecificationReview", "AgentSpecificationDesigner", "SQLiteAgentSpecificationStore",
     "AgentProposalWorkflow",
 ]
+
+
+from .agent_team import (
+    AgentTeamDesignError, AgentTeamInterface, AgentTeamMember,
+    AgentTeamProposal, AgentTeamDesigner,
+)
+
+__all__ += [
+    "AgentTeamDesignError", "AgentTeamInterface", "AgentTeamMember",
+    "AgentTeamProposal", "AgentTeamDesigner",
+]
