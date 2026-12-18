@@ -112,3 +112,14 @@ __all__ += [
     "RouteBValidationError", "build_route_b_dossier", "verify_route_b_dossier",
     "record_route_b_review", "verify_route_b_review",
 ]
+
+
+from .governance_gate import (
+    GovernanceError, Principal, PrincipalResolver, DecisionRecord,
+    SQLiteGovernanceStore,
+)
+
+__all__ += [
+    "GovernanceError", "Principal", "PrincipalResolver", "DecisionRecord",
+    "SQLiteGovernanceStore",
+]
