@@ -191,7 +191,10 @@ class OpenAICompatibleCompetenceEvaluator:
             raise ModelExecutionError("fixture tools must be a list of names")
         if allowed_tools and self.tool_executor is None:
             raise ModelExecutionError("fixture requires tools but no ToolExecutor is configured")
-        declared_tools = {item.name for item in specification.tools}
+        declared_tools = {
+            re.sub(r"[^a-z0-9]+", "_", item.name.casefold()).strip("_")
+            for item in specification.tools
+        }
         undeclared = set(allowed_tools) - declared_tools
         if undeclared:
             raise ModelExecutionError(
