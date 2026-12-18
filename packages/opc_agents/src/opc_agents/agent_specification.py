@@ -413,7 +413,7 @@ class SQLiteAgentSpecificationStore:
             raise AgentSpecificationError("accepted review cannot contain required_changes")
         record = self.get(agent_id, agent_version, specification_version)
         if record.status != "DRAFT":
-            raise AgentSpecificationError("only DRAFT specifications can be reviewed; create a new version after revision")
+            raise AgentSpecificationError("specification was already reviewed; only DRAFT specifications can be reviewed, create a new version after revision")
         now = datetime.now(timezone.utc).isoformat()
         review_id = "asr-" + hashlib.sha256(
             f"{agent_id}|{agent_version}|{specification_version}|{reviewer}|{now}".encode()
