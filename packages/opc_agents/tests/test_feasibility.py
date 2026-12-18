@@ -1,6 +1,7 @@
 import pytest
 from dataclasses import replace
 
+from lifecycle_fixtures import approved_stage2
 from opc_agents.product_blueprint import (
     ArchitectureComponent, BlueprintInput, GateStatus, ProductRequirement, ProductUser,
     ViabilityAssessment, ReviewDecision, build_product_blueprint, record_blueprint_review,
@@ -15,6 +16,7 @@ from opc_agents.feasibility import (
 
 
 def approved_blueprint():
+    stage2_dossier, stage2_review = approved_stage2()
     blueprint = build_product_blueprint(BlueprintInput(
         project_id="PRJ-001", request_id="REQ-004", product_name="Product",
         problem_statement="Defined problem", value_proposition="Defined value",
@@ -24,9 +26,10 @@ def approved_blueprint():
         architecture=(ArchitectureComponent("app", "Application", (), ()),),
         key_user_journeys=("User completes core workflow",), constraints=(),
         assumptions=(), risks=(), open_questions=(),
+        preinvestment_dossier=stage2_dossier, preinvestment_review=stage2_review,
         viability=ViabilityAssessment(
             GateStatus.VALIDATED, GateStatus.VALIDATED, GateStatus.VALIDATED,
-            GateStatus.VALIDATED, "GO", "DOSSIER-1",
+            GateStatus.VALIDATED, "GO", stage2_dossier.digest_sha256,
         ),
     ))
     review = record_blueprint_review(
