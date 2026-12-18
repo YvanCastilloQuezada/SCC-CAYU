@@ -1,11 +1,35 @@
-# OPC Agent Catalog — SCC/CAYU
+# OPC Agent Catalog and Committee — SCC/CAYU
 
-Defines 16 organizational roles, 23 software lifecycle roles and 22 domain specialists.
+Defines 16 organizational roles, 23 software lifecycle roles and 22 dynamic domain specialists. It also provides a bounded multi-agent committee and CAYU integration seams.
 
-OPC defines organization and responsibilities. SCC governs business objectives, projects, financial budgets, risks, approvals and acceptance. CAYU 0.28.0 executes agents, tasks, workers, model providers, tools, memory and recovery.
+## Responsibility boundaries
 
-A catalog entry is not a deployed, authorized or tested runtime agent. The keyword selector is a deterministic routing baseline, not a validated semantic classifier. SCC must authorize business actions and attach project limits before dispatch. CAYU executes the task. The owner retains final investment and critical decisions.
+- OPC defines organizational structure, positions and responsibilities.
+- SCC governs business objectives, project portfolio, financial budgets, risks, approvals, oversight and acceptance.
+- CAYU 0.28.0 owns runtime execution: agents, models/providers, tasks, workers, tools, memory, sessions and recovery.
 
-Validate from this directory with: PYTHONPATH=src python -m pytest -q
+A catalog entry is not a deployed or authorized runtime agent. The deterministic keyword selector is a routing baseline, not a validated semantic classifier.
 
-Not yet implemented: registration in CAYU, writes to SCC Model Registry, live model inference, debate persistence, or permission grants. These require inspecting the exact CAYU 0.28.0 interfaces first.
+## Committee behavior
+
+`OpportunityCommittee` performs independent specialist analysis, up to two adversarial rounds, a right of reply for each participant, and moderator synthesis. Output includes individual opinions, disagreements, evidence claims, assumptions, risks, unresolved questions, recommendation (GO/NO_GO/PIVOT), timestamp and SHA-256 digest.
+
+The digest detects changes only if the expected digest is retained independently; it does not make storage immutable. Evidence returned by models is a claim until its source is independently checked. The committee may recommend NO_GO and cannot approve investment or commit funds.
+
+## When CAYU should invoke it
+
+`should_invoke_committee` triggers only for an explicit committee request, investment/idea evaluation intents, pre-investment lifecycle gates, or immediately before development budget commitment. Ordinary conversation does not trigger the committee.
+
+`maybe_enqueue_committee(event, enqueue_task)` is the integration seam for CAYU's native task queue. `handle_committee_task(payload, invoke_agent)` is the handler seam for CAYU's native agent invocation facility. CAYU must inject these callables through its documented public extension point.
+
+## Validation
+
+From this directory:
+
+```bash
+PYTHONPATH=src python -m pytest -q
+```
+
+## Integration limitation
+
+The repository's architecture explicitly requires using CAYU's generated 0.28.0 public interfaces and forbids importing private modules or accessing its database. The exact generated app extension point has not yet been inspected in this branch. Therefore these are executable orchestration components and tested-by-design seams, not a claim that the installed CAYU app already auto-enqueues them. Runtime registration is the next integration task once the generated `cayu-app/` source is available for inspection.
