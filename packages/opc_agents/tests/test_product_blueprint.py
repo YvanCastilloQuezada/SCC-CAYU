@@ -70,3 +70,17 @@ def test_digest_detects_tampering():
     bp = build_product_blueprint(sample_input())
     assert verify_product_blueprint(bp)
     assert not verify_product_blueprint(replace(bp, product_name="Tampered"))
+
+def test_non_functional_requirements_are_explicitly_typed():
+    req = ProductRequirement("NFR-001", "API availability", "MUST", "Reliability",
+        ("Monthly availability target is documented",), "NON_FUNCTIONAL")
+    bp = build_product_blueprint(sample_input(requirements=(req,)))
+    assert bp.requirements[0]["requirement_type"] == "NON_FUNCTIONAL"
+
+def test_architecture_dependency_cycles_are_rejected():
+    arch = (
+        ArchitectureComponent("web", "UI", (), ("api",)),
+        ArchitectureComponent("api", "Services", (), ("web",)),
+    )
+    with pytest.raises(BlueprintValidationError, match="cycle"):
+        build_product_blueprint(sample_input(architecture=arch))
