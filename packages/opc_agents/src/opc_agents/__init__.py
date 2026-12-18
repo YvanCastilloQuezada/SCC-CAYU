@@ -17,12 +17,14 @@ from .product_blueprint import (
     BlueprintInput, ProductBlueprint, ProductUser, ProductRequirement,
     ArchitectureComponent, ViabilityAssessment, GateStatus, BlueprintStatus,
     BlueprintValidationError, build_product_blueprint, verify_product_blueprint,
-    blueprint_to_dict,
+    blueprint_to_dict, ReviewDecision, BlueprintReview, record_blueprint_review,
+    verify_blueprint_review, blueprint_review_to_dict,
 )
 
 __all__ += [
     "BlueprintInput", "ProductBlueprint", "ProductUser", "ProductRequirement",
     "ArchitectureComponent", "ViabilityAssessment", "GateStatus", "BlueprintStatus",
     "BlueprintValidationError", "build_product_blueprint", "verify_product_blueprint",
-    "blueprint_to_dict",
+    "blueprint_to_dict", "ReviewDecision", "BlueprintReview", "record_blueprint_review",
+    "verify_blueprint_review", "blueprint_review_to_dict",
 ]
