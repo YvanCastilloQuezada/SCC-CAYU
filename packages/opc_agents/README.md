@@ -120,3 +120,14 @@ This is still a package-level service, not an HTTP endpoint or automatic hook in
 The review contract and the Governance Gate decision are deliberately separate records. A review object is not proof of reviewer identity; the injected `PrincipalResolver` remains responsible for authenticating the human principal. This service does not authorize funding, purchases, publication, deployments or other external effects and does not invoke CAYU workers.
 
 Tests in `tests/test_lifecycle_service.py` exercise the orchestration with injected contract verifiers and a real SQLite governance store. They are authored but have not been executed in the target runtime. The service is package-level; it is not yet wired into a live SCC HTTP/API request path or a durable project-state repository.
+
+
+## Central OPC Agent Director
+
+One OPC-wide Director serves concurrent projects through project-isolated contexts. It reuses the existing organizational, software lifecycle and dynamic specialist catalog; it does not create duplicate specialist agents or a second execution runtime.
+
+The implementation is in `src/opc_agents/agent_director/`. It defines immutable project context, catalog-derived agent profiles, contextual overlays, prompt manifests, assignments, structural prompt test results and director decisions. Prompt compilation composes immutable role identity, project context, specialized directives, task requirements and governance/security controls. Manifests are versioned and SHA-256 content-addressed.
+
+The Director cannot grant permissions, select unauthorized tools, approve work or perform external side effects. SCC remains authoritative for policy and approvals; CAYU remains the only execution runtime. Project-specific context is carried in each manifest and assignment and must not be shared through mutable global prompt state.
+
+See `AGENT_DIRECTOR.md` for usage and limitations. Tests are in `tests/test_agent_director.py`.
