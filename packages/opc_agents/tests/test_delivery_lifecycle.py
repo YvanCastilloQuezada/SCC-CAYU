@@ -196,3 +196,16 @@ def test_deliverable_evidence_map_must_match_exact_required_outputs():
     evidence.pop("financial_projection")
     with pytest.raises(StageDeliveryValidationError, match="exactly one entry per required deliverable"):
         build_stage_delivery_dossier(replace(data, deliverable_evidence_refs=evidence))
+
+def test_missing_stage_level_evidence_keeps_dossier_conditional():
+    previous, review = approved_stage4()
+    dossier = build_stage_delivery_dossier(
+        stage_input(5, previous, review, evidence_refs=()))
+    assert dossier.status == "CONDITIONAL"
+    assert verify_stage_delivery_dossier(dossier)
+    with pytest.raises(StageDeliveryValidationError, match="only READY_FOR_SCC_REVIEW"):
+        record_stage_delivery_review(
+            dossier, review_id="REV-NO-STAGE-EVIDENCE",
+            decision=DeliveryReviewDecision.ACCEPTED,
+            reviewer_ref="scc:reviewer",
+            reviewed_digest_sha256=dossier.digest_sha256)
