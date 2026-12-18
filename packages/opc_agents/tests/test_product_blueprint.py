@@ -55,7 +55,7 @@ def test_stage3_cannot_override_stage2_no_go_recommendation():
 def test_stage3_cannot_override_stage2_viability_status():
     v = ViabilityAssessment(GateStatus.CONDITIONAL, GateStatus.VALIDATED,
         GateStatus.VALIDATED, GateStatus.VALIDATED, "GO", approved_stage2()[0].digest_sha256)
-    with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
+    with pytest.raises(BlueprintValidationError, match="viability differs from approved Stage 2 assessment"):
         build_product_blueprint(sample_input(viability=v))
 
 def test_requirement_requires_acceptance_criteria():
