@@ -101,3 +101,34 @@ def test_committee_downgrades_go_when_evidence_is_missing():
         project_id="P-3", request_id="R-3", idea="Nueva plataforma de software"
     )
     assert result.recommendation == "PIVOT"
+
+
+
+def test_go_is_downgraded_when_red_team_fails():
+    def invoker(*, agent_id, task):
+        if agent_id == "sdlc.red_team":
+            raise RuntimeError("red team unavailable")
+        if agent_id == "sdlc.committee_moderator":
+            return {"recommendation": "GO", "executive_summary": "Go",
+                    "evidence": [{"claim": "Evidence", "source_ref": "ref"}],
+                    "assumptions": [], "risks": [], "unresolved_questions": []}
+        return {"position": "SUPPORT", "summary": "Independent analysis",
+                "evidence": [{"claim": "Evidence", "source_ref": "ref"}],
+                "assumptions": [], "risks": [], "questions": []}
+
+    result = OpportunityCommittee(invoker, max_rounds=1).run(
+        project_id="P-4", request_id="R-4", idea="SaaS de gestión"
+    )
+    assert result.recommendation == "PIVOT"
+    assert result.round_summaries[0]["red_team_completed"] is False
+
+
+def test_red_team_is_not_counted_as_initial_analyst():
+    invoker = FakeInvoker()
+    OpportunityCommittee(invoker, max_rounds=1).run(
+        project_id="P-5", request_id="R-5", idea="SaaS BIM"
+    )
+    initial_agents = [agent for agent, phase in invoker.calls if phase == "initial"]
+    assert "sdlc.red_team" not in initial_agents
+    assert "sdlc.committee_moderator" not in initial_agents
+    assert len([agent for agent in initial_agents if agent.startswith("sdlc.")]) >= 5
