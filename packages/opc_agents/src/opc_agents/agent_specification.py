@@ -170,6 +170,7 @@ class AgentTechnicalSpecification:
     agent_version: str
     project_id: str
     intake_id: str
+    agent_definition_digest: str
     professional_identity: str
     discipline: str
     specialization: str
@@ -192,7 +193,7 @@ class AgentTechnicalSpecification:
 
     def __post_init__(self):
         for field in ("agent_id", "agent_version", "project_id", "intake_id",
-                      "professional_identity", "discipline", "specialization",
+                      "agent_definition_digest", "professional_identity", "discipline", "specialization",
                       "purpose", "scope", "version"):
             object.__setattr__(self, field, _required(getattr(self, field), field))
         if not re.fullmatch(r"opc\.specialist\.[a-z0-9]+(?:[._-][a-z0-9]+)*", self.agent_id):
@@ -282,6 +283,7 @@ class AgentSpecificationDesigner:
         return AgentTechnicalSpecification(
             agent_id=definition.agent_id, agent_version=definition.version,
             project_id=definition.project_id, intake_id=intake.intake_id,
+            agent_definition_digest=_sha(definition.canonical_payload()),
             professional_identity=definition.name, discipline=definition.discipline,
             specialization=definition.specialization, purpose=definition.purpose,
             scope=scope or "Project-scoped responsibilities defined by this specification.",
@@ -418,16 +420,18 @@ class SQLiteAgentSpecificationStore:
         ).hexdigest()[:20]
         new_status = "TECHNICALLY_READY" if decision == "ACCEPT" else "REVISION_REQUIRED"
         with self._connect() as db:
+            changed = db.execute(
+                """UPDATE agent_specifications SET status=?,updated_at=?
+                WHERE agent_id=? AND agent_version=? AND specification_version=? AND status='DRAFT'""",
+                (new_status, now, agent_id, agent_version, specification_version),
+            ).rowcount
+            if changed != 1:
+                raise AgentSpecificationError("specification review state changed concurrently")
             db.execute(
                 """INSERT INTO agent_specification_reviews VALUES (?,?,?,?,?,?,?,?,?,?)""",
                 (review_id, agent_id, agent_version, specification_version, decision,
                  reviewer, json.dumps(findings, ensure_ascii=False),
                  json.dumps(required_changes, ensure_ascii=False), now, record.digest),
-            )
-            db.execute(
-                """UPDATE agent_specifications SET status=?,updated_at=?
-                WHERE agent_id=? AND agent_version=? AND specification_version=? AND status='DRAFT'""",
-                (new_status, now, agent_id, agent_version, specification_version),
             )
         return SpecificationReview(review_id, agent_id, agent_version, specification_version,
                                     decision, reviewer, findings, required_changes, now, record.digest)
@@ -446,3 +450,37 @@ class SQLiteAgentSpecificationStore:
             tuple(json.loads(row["required_changes_json"])),
             row["reviewed_at"], row["reviewed_digest"],
         ) for row in rows)
+
+
+class AgentProposalWorkflow:
+    """Canonical path: technical design -> review -> PROPOSED definition record."""
+
+    def __init__(self, intake_store, definition_factory, specification_store):
+        self.intakes = intake_store
+        self.factory = definition_factory
+        self.specifications = specification_store
+        self.designer = AgentSpecificationDesigner()
+
+    def draft(self, intake_id: str, definition, **specification_inputs) -> SpecificationRecord:
+        intake_record = self.intakes.get(intake_id)
+        if intake_record.status != "READY_FOR_DESIGN":
+            raise AgentSpecificationError("intake must be READY_FOR_DESIGN")
+        if definition.agent_id in getattr(self.factory, "known_agent_ids", set()):
+            raise AgentSpecificationError("base catalog roles cannot be re-created as specialists")
+        spec = self.designer.design(definition, intake_record.intake, **specification_inputs)
+        return self.specifications.save(spec)
+
+    def review(self, agent_id: str, agent_version: str, specification_version: str, **review):
+        return self.specifications.review(agent_id, agent_version, specification_version, **review)
+
+    def submit(self, definition, specification_version: str):
+        record = self.specifications.get(definition.agent_id, definition.version, specification_version)
+        if record.status != "TECHNICALLY_READY":
+            raise AgentSpecificationError("technical specification must be reviewed ACCEPT before proposal")
+        if record.specification.agent_definition_digest != _sha(definition.canonical_payload()):
+            raise AgentSpecificationError("definition changed after technical specification review")
+        if record.specification.project_id != definition.project_id:
+            raise AgentSpecificationError("definition project does not match reviewed specification")
+        proposed = self.factory.create_specialist(definition)
+        self.intakes.link_definition(record.specification.intake_id, proposed)
+        return proposed
