@@ -33,3 +33,11 @@ PYTHONPATH=src python -m pytest -q
 ## Integration limitation
 
 The repository's architecture explicitly requires using CAYU's generated 0.28.0 public interfaces and forbids importing private modules or accessing its database. The exact generated app extension point has not yet been inspected in this branch. Therefore these are executable orchestration components and tested-by-design seams, not a claim that the installed CAYU app already auto-enqueues them. Runtime registration is the next integration task once the generated `cayu-app/` source is available for inspection.
+
+## Stage 3 — Product preliminary design
+
+The Stage 3 contract is implemented in `product_blueprint.py`. It builds a versioned product anteproject containing problem, value proposition, target users, scope/exclusions, requirements and acceptance criteria, conceptual architecture, user journeys, constraints, assumptions, risks, open questions and traceable evidence references.
+
+Entry gates consume the pre-investment committee dossier plus commercial, technical, legal and financial viability statuses. GO with all four statuses VALIDATED yields READY_FOR_SCC_REVIEW; PIVOT yields REVISION_REQUIRED; NO_GO yields BLOCKED. Conditional or unassessed viability also prevents a ready baseline. SCC acceptance remains mandatory and the contract never authorizes funding.
+
+See `docs/STAGE_03_PRODUCT_BLUEPRINT.md`. Tests are authored but not yet executed in the target environment.
