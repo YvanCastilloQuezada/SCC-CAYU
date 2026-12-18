@@ -105,3 +105,18 @@ Nine focused tests are authored for identity rejection, project scope, exact-dig
 The Governance Gate now includes `commit_transition` and `list_transitions`. A transition is written to a separate append-only SQLite table only after `authorize_transition` validates an APPROVED decision bound to the exact project, request, route, stage and dossier digest. The transition record retains the approval-record digest, actor, timestamp and its own SHA-256 digest. Transition idempotency keys prevent duplicate commits; the audit reader recomputes transition digests and fails closed on detected alteration.
 
 This is still a package-level service, not an HTTP endpoint or automatic hook inside every lifecycle operation. The SCC application service must call it within its authoritative transition workflow. It must not mark a stage as advanced before this call succeeds. The SQLite transaction is committed explicitly; tests now cover durable decision writes, tamper detection, transition persistence, idempotency, rejected approvals and append-only transition storage. Tests are authored and remain unexecuted in the target environment.
+
+
+### Central lifecycle governance service
+
+`lifecycle_service.py` composes the existing Route A (stages 1–10) and Route B (stages B1–B7) dossier/review verifiers with `SQLiteGovernanceStore.commit_transition`. Its `LifecycleGovernanceService.advance(...)` operation:
+
+1. Resolves the route and stage to the existing contract verifier.
+2. Rejects an invalid dossier or a review that does not verify against that exact dossier.
+3. Requires an acceptance decision appropriate to that route/stage (APPROVED for A1/A2; ACCEPTED for A3/A4/A5–A10 and B1–B7; conditional acceptance is retained as a distinct accepted decision).
+4. Extracts the dossier's project, request and digest and asks the Governance Gate to verify the separate human SCC APPROVED decision for that exact scope.
+5. Persists the transition through the append-only transition ledger. If authorization or persistence fails, the service does not report a successful transition.
+
+The review contract and the Governance Gate decision are deliberately separate records. A review object is not proof of reviewer identity; the injected `PrincipalResolver` remains responsible for authenticating the human principal. This service does not authorize funding, purchases, publication, deployments or other external effects and does not invoke CAYU workers.
+
+Tests in `tests/test_lifecycle_service.py` exercise the orchestration with injected contract verifiers and a real SQLite governance store. They are authored but have not been executed in the target runtime. The service is package-level; it is not yet wired into a live SCC HTTP/API request path or a durable project-state repository.
