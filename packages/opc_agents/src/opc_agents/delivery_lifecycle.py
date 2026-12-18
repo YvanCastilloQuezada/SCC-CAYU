@@ -166,6 +166,13 @@ def _required(value: Any, name: str) -> str:
         raise StageDeliveryValidationError(f"{name} is required")
     return value.strip()
 
+def _deliverable_text(value: Any, name: str) -> str:
+    text = _required(value, name)
+    normalized = text.casefold().strip(" .:-_")
+    if len(text) < 24 or normalized in {"tbd", "todo", "pending", "n/a", "na", "not applicable", "to be defined"}:
+        raise StageDeliveryValidationError(f"{name} must contain substantive content, not a placeholder")
+    return text
+
 def _strings(values: Sequence[str], name: str) -> list[str]:
     if isinstance(values, (str, bytes, bytearray)) or not isinstance(values, (list, tuple)):
         raise StageDeliveryValidationError(f"{name} must be a list or tuple")
@@ -240,7 +247,7 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
             f"deliverables must contain exactly the required keys; missing={sorted(missing)}, extra={sorted(extra)}"
         )
     deliverables = {
-        key: _required(data.deliverables[key], f"deliverables.{key}")
+        key: _deliverable_text(data.deliverables[key], f"deliverables.{key}")
         for key in definition["required_deliverables"]
     }
     if not isinstance(data.deliverable_evidence_refs, Mapping):
@@ -349,7 +356,7 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
         datetime.fromisoformat(dossier.created_at)
         if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["required_deliverables"]):
             return False
-        if any(not isinstance(value, str) or not value.strip() for value in dossier.deliverables.values()):
+        if any(not isinstance(value, str) or len(value.strip()) < 24 or value.strip().casefold() in {"tbd", "todo", "pending", "n/a", "na", "not applicable", "to be defined"} for value in dossier.deliverables.values()):
             return False
         if not isinstance(dossier.deliverable_evidence_refs, dict) or set(dossier.deliverable_evidence_refs) != set(definition["required_deliverables"]):
             return False
