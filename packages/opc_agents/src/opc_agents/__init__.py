@@ -228,3 +228,16 @@ __all__ += [
     "CompetenceEvaluator", "CompetenceTestResult", "CompetenceEvaluationReport",
     "SQLiteCompetenceReportStore", "CompetenceEvaluationRunner",
 ]
+
+
+from .model_competence_adapter import (
+    ModelExecutionError, ToolExecutionError, ToolExecutor, ModelTransport,
+    OpenAICompatibleTransport, JsonFixtureResolver, evaluate_assertions,
+    OpenAICompatibleCompetenceEvaluator,
+)
+
+__all__ += [
+    "ModelExecutionError", "ToolExecutionError", "ToolExecutor", "ModelTransport",
+    "OpenAICompatibleTransport", "JsonFixtureResolver", "evaluate_assertions",
+    "OpenAICompatibleCompetenceEvaluator",
+]
