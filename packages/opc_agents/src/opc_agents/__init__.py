@@ -132,3 +132,16 @@ from .lifecycle_service import (
 __all__ += [
     "LifecycleContract", "LifecycleGovernanceService", "LifecycleServiceError",
 ]
+
+
+from .agent_director import (
+    AgentDirector, AgentDirectorError, ProjectContext, AgentProfile,
+    ContextOverlay, PromptManifest, AgentAssignment, PromptTestResult,
+    DirectorDecision,
+)
+
+__all__ += [
+    "AgentDirector", "AgentDirectorError", "ProjectContext", "AgentProfile",
+    "ContextOverlay", "PromptManifest", "AgentAssignment", "PromptTestResult",
+    "DirectorDecision",
+]
