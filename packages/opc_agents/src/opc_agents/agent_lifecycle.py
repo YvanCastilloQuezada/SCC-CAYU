@@ -247,3 +247,149 @@ class SCCAgentLifecycleService:
             version=version, state="APPROVED", definition_digest=approved.definition_digest,
             decision_ref=decision_ref, actor_ref=actor_ref, rationale=rationale,
             allowed_from={None})
+
+
+@dataclass(frozen=True)
+class AgentIntakeRecord:
+    intake: AgentIntake
+    intake_digest: str
+    status: str
+    created_at: str
+
+
+class SQLiteAgentIntakeStore:
+    """Persists the initial problem formulation independently from agent definitions."""
+
+    def __init__(self, database: str | Path):
+        self.database = str(database)
+        Path(self.database).parent.mkdir(parents=True, exist_ok=True)
+        with self._db() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS agent_intakes (
+                    intake_id TEXT PRIMARY KEY,
+                    project_id TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    intake_digest TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status IN ('DRAFT','READY_FOR_DESIGN','CLOSED')),
+                    created_at TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS agent_intake_links (
+                    intake_id TEXT NOT NULL,
+                    agent_id TEXT NOT NULL,
+                    version TEXT NOT NULL,
+                    linked_at TEXT NOT NULL,
+                    PRIMARY KEY(intake_id, agent_id, version),
+                    FOREIGN KEY(intake_id) REFERENCES agent_intakes(intake_id)
+                );
+                CREATE TRIGGER IF NOT EXISTS agent_intakes_no_delete
+                BEFORE DELETE ON agent_intakes BEGIN
+                    SELECT RAISE(ABORT, 'agent intakes are retained for audit');
+                END;
+                CREATE TRIGGER IF NOT EXISTS agent_intake_links_no_update
+                BEFORE UPDATE ON agent_intake_links BEGIN
+                    SELECT RAISE(ABORT, 'intake links are append-only');
+                END;
+                CREATE TRIGGER IF NOT EXISTS agent_intake_links_no_delete
+                BEFORE DELETE ON agent_intake_links BEGIN
+                    SELECT RAISE(ABORT, 'intake links are append-only');
+                END;
+            """)
+
+    @contextmanager
+    def _db(self):
+        db = sqlite3.connect(self.database)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys=ON")
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
+
+    def create(self, intake: AgentIntake, *, ready_for_design: bool = True) -> AgentIntakeRecord:
+        payload = {
+            key: (list(value) if isinstance(value, tuple) else value)
+            for key, value in intake.__dict__.items()
+        }
+        digest = _hash(payload)
+        now = _now()
+        status = "READY_FOR_DESIGN" if ready_for_design else "DRAFT"
+        with self._db() as db:
+            existing = db.execute("SELECT intake_digest FROM agent_intakes WHERE intake_id=?",
+                                  (intake.intake_id,)).fetchone()
+            if existing:
+                if existing["intake_digest"] != digest:
+                    raise AgentLifecycleError("intake_id already exists with different content")
+                return self.get(intake.intake_id)
+            db.execute("INSERT INTO agent_intakes VALUES (?,?,?,?,?,?)",
+                       (intake.intake_id, intake.project_id,
+                        json.dumps(payload, ensure_ascii=False, sort_keys=True),
+                        digest, status, now))
+        return self.get(intake.intake_id)
+
+    def get(self, intake_id: str) -> AgentIntakeRecord:
+        with self._db() as db:
+            row = db.execute("SELECT * FROM agent_intakes WHERE intake_id=?",
+                             (intake_id,)).fetchone()
+        if row is None:
+            raise AgentLifecycleError("agent intake not found")
+        payload = json.loads(row["payload_json"])
+        for key in ("required_knowledge", "required_integrations", "data_domains",
+                    "constraints", "out_of_scope", "success_metrics"):
+            payload[key] = tuple(payload[key])
+        intake = AgentIntake(**payload)
+        if _hash({key: (list(value) if isinstance(value, tuple) else value)
+                  for key, value in intake.__dict__.items()}) != row["intake_digest"]:
+            raise AgentLifecycleError("agent intake digest mismatch")
+        return AgentIntakeRecord(intake, row["intake_digest"], row["status"], row["created_at"])
+
+    def link_definition(self, intake_id: str, definition_record) -> None:
+        intake_record = self.get(intake_id)
+        definition = definition_record.definition
+        if intake_record.status != "READY_FOR_DESIGN":
+            raise AgentLifecycleError("intake must be READY_FOR_DESIGN before agent design")
+        if intake_record.intake.project_id != definition.project_id:
+            raise AgentLifecycleError("intake and agent definition project mismatch")
+        if intake_record.intake.request_origin != definition.request_origin:
+            raise AgentLifecycleError("intake and definition request origin mismatch")
+        if intake_record.intake.requested_by != definition.requested_by:
+            raise AgentLifecycleError("intake and definition requester mismatch")
+        with self._db() as db:
+            db.execute("INSERT INTO agent_intake_links VALUES (?,?,?,?)",
+                       (intake_id, definition.agent_id, definition.version, _now()))
+
+    def linked_definitions(self, intake_id: str) -> tuple[tuple[str, str], ...]:
+        self.get(intake_id)
+        with self._db() as db:
+            rows = db.execute("SELECT agent_id,version FROM agent_intake_links "
+                              "WHERE intake_id=? ORDER BY agent_id,version",
+                              (intake_id,)).fetchall()
+        return tuple((row["agent_id"], row["version"]) for row in rows)
+
+
+class AgentCreationWorkflow:
+    """Creation-stage workflow. Identity and authorization are deliberately deferred."""
+
+    def __init__(self, intake_store: SQLiteAgentIntakeStore, definition_factory):
+        self.intakes = intake_store
+        self.factory = definition_factory
+
+    def formulate(self, intake: AgentIntake) -> AgentIntakeRecord:
+        return self.intakes.create(intake)
+
+    def design_specialist(self, intake_id: str, definition):
+        intake = self.intakes.get(intake_id)
+        if intake.status != "READY_FOR_DESIGN":
+            raise AgentLifecycleError("intake is not ready for specialist design")
+        if intake.intake.project_id != definition.project_id:
+            raise AgentLifecycleError("cross-project design is not permitted")
+        if intake.intake.requested_by != definition.requested_by:
+            raise AgentLifecycleError("requester must match the originating intake")
+        if intake.intake.request_origin != definition.request_origin:
+            raise AgentLifecycleError("request origin must match the originating intake")
+        proposed = self.factory.create_specialist(definition)
+        self.intakes.link_definition(intake_id, proposed)
+        return proposed
