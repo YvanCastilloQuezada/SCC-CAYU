@@ -12,3 +12,17 @@ __all__ = [
     "should_invoke_committee", "build_committee_request",
     "maybe_enqueue_committee", "handle_committee_task",
 ]
+
+from .product_blueprint import (
+    BlueprintInput, ProductBlueprint, ProductUser, ProductRequirement,
+    ArchitectureComponent, ViabilityAssessment, GateStatus, BlueprintStatus,
+    BlueprintValidationError, build_product_blueprint, verify_product_blueprint,
+    blueprint_to_dict,
+)
+
+__all__ += [
+    "BlueprintInput", "ProductBlueprint", "ProductUser", "ProductRequirement",
+    "ArchitectureComponent", "ViabilityAssessment", "GateStatus", "BlueprintStatus",
+    "BlueprintValidationError", "build_product_blueprint", "verify_product_blueprint",
+    "blueprint_to_dict",
+]
