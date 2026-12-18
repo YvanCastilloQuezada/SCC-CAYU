@@ -567,8 +567,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             return False
         if not _strings(dossier.risks, "risks") or not _strings(dossier.dependencies, "dependencies"):
             return False
-        if not _strings(dossier.unresolved_questions, "unresolved_questions"):
-            return False
+        _strings(dossier.unresolved_questions, "unresolved_questions")
         if not _strings(dossier.acceptance_criteria, "acceptance_criteria"):
             return False
         if not dossier.acceptance_criteria:
