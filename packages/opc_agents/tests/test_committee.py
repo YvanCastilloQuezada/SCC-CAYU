@@ -162,10 +162,10 @@ def test_red_team_unresolved_questions_cannot_be_overridden_by_moderator_go():
 
 def test_empty_right_of_reply_does_not_satisfy_committee_quorum():
     def invoker(*, agent_id, task):
+        if task.get("phase") == "cross_examination_reply":
+            return {"position": "SUPPORT", "summary": "",
+                    "evidence": [], "assumptions": [], "risks": [], "questions": []}
         if agent_id == "sdlc.red_team":
-            if task.get("phase") == "cross_examination_reply":
-                return {"position": "SUPPORT", "summary": "",
-                        "evidence": [], "assumptions": [], "risks": [], "questions": []}
             return {"summary": "Challenge completed", "unresolved_questions": [],
                     "new_risks": [], "material_changes": []}
         if agent_id == "sdlc.committee_moderator":
