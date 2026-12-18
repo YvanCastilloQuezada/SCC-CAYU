@@ -156,3 +156,13 @@ __all__ += [
     "AgentDefinition", "AgentDefinitionError", "AgentDefinitionRecord",
     "AgentDefinitionFactory", "SQLiteAgentDefinitionStore",
 ]
+
+from .agent_lifecycle import (
+    AgentIntake, AgentLifecycleError, AgentLifecycleRecord,
+    SCCDecisionPort, SQLiteAgentLifecycleLedger, SCCAgentLifecycleService,
+)
+
+__all__ += [
+    "AgentIntake", "AgentLifecycleError", "AgentLifecycleRecord",
+    "SCCDecisionPort", "SQLiteAgentLifecycleLedger", "SCCAgentLifecycleService",
+]
