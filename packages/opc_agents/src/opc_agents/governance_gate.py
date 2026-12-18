@@ -345,8 +345,6 @@ class SQLiteGovernanceStore:
                     "request_id", "route", "stage", "dossier_digest_sha256",
                     "approval_record_digest_sha256", "actor_id",
                 )
-                if not all(existing[key] == body[key] for key in stable_fields):
-                    raise GovernanceError("transition idempotency key was reused with different content")
                 existing_item = dict(existing)
                 existing_body = {key: existing_item[key] for key in (
                     "transition_id", "idempotency_key", "decision_id", "project_id",
@@ -355,6 +353,8 @@ class SQLiteGovernanceStore:
                 )}
                 if _digest(existing_body) != existing_item["transition_digest_sha256"]:
                     raise GovernanceError("stored lifecycle transition digest is invalid")
+                if not all(existing[key] == body[key] for key in stable_fields):
+                    raise GovernanceError("transition idempotency key was reused with different content")
                 db.execute("COMMIT")
                 return existing_item
             db.execute("""
