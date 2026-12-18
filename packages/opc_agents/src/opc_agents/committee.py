@@ -60,6 +60,20 @@ def _canonical_digest(payload: Mapping[str, Any]) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def _string_list(value: Any) -> list[str]:
+    """Normalize an untrusted model field without iterating strings or mappings."""
+    if not isinstance(value, list):
+        return []
+    return [str(item).strip() for item in value if isinstance(item, (str, int, float)) and str(item).strip()]
+
+
+def _object_list(value: Any) -> list[dict[str, Any]]:
+    """Keep only object-shaped evidence records from model output."""
+    if not isinstance(value, list):
+        return []
+    return [dict(item) for item in value if isinstance(item, Mapping)]
+
+
 def _validate_opinion(agent_id: str, raw: Mapping[str, Any]) -> AgentOpinion:
     if not isinstance(raw, Mapping):
         raise CommitteeExecutionError(f"{agent_id} returned a non-object opinion")
@@ -79,12 +93,12 @@ def _validate_opinion(agent_id: str, raw: Mapping[str, Any]) -> AgentOpinion:
         agent_id=agent_id,
         position=position,
         summary=str(raw.get("summary", "")).strip(),
-        evidence=list(raw.get("evidence", [])) if isinstance(raw.get("evidence", []), list) else [],
-        assumptions=[str(x) for x in raw.get("assumptions", [])],
-        risks=[str(x) for x in raw.get("risks", [])],
-        questions=[str(x) for x in raw.get("questions", [])],
+        evidence=_object_list(raw.get("evidence")),
+        assumptions=_string_list(raw.get("assumptions")),
+        risks=_string_list(raw.get("risks")),
+        questions=_string_list(raw.get("questions")),
         confidence=confidence,
-        dissent_from=[str(x) for x in raw.get("dissent_from", [])],
+        dissent_from=_string_list(raw.get("dissent_from")),
     )
 
 
@@ -187,9 +201,9 @@ class OpportunityCommittee:
             round_summaries.append({
                 "round": round_number,
                 "summary": str(review.get("summary", "")),
-                "unresolved_questions": list(review.get("unresolved_questions", [])),
-                "new_risks": list(review.get("new_risks", [])),
-                "material_changes": list(review.get("material_changes", [])),
+                "unresolved_questions": _string_list(review.get("unresolved_questions")),
+                "new_risks": _string_list(review.get("new_risks")),
+                "material_changes": _string_list(review.get("material_changes")),
             })
 
         synthesis_task = {
@@ -235,10 +249,10 @@ class OpportunityCommittee:
             "executive_summary": str(synthesis.get("executive_summary", "")),
             "opinions": [asdict(x) for x in opinions],
             "round_summaries": round_summaries,
-            "evidence": list(synthesis.get("evidence", [])),
-            "assumptions": list(synthesis.get("assumptions", [])),
-            "risks": list(synthesis.get("risks", [])),
-            "unresolved_questions": list(synthesis.get("unresolved_questions", [])),
+            "evidence": _object_list(synthesis.get("evidence")),
+            "assumptions": _string_list(synthesis.get("assumptions")),
+            "risks": _string_list(synthesis.get("risks")),
+            "unresolved_questions": _string_list(synthesis.get("unresolved_questions")),
             "human_decision_required": True,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
