@@ -234,3 +234,12 @@ def test_placeholder_route_b_deliverable_is_rejected():
     deliverables["repository_inventory"] = "TBD"
     with pytest.raises(RouteBValidationError, match="substantive content"):
         build_route_b_dossier(replace(data, deliverables=deliverables))
+
+
+def test_external_effect_flag_must_be_a_real_boolean():
+    change = RouteBChange("CHG-BOOL", "Production operation", "db", "v1", "v2",
+        "agent", ("database",), ("artifact://test:auth-regression:001",),
+        "rollback:db", "false")
+    with pytest.raises(RouteBValidationError, match="must be boolean"):
+        build_route_b_dossier(stage_input(
+            5, changes=(change,), human_authorization_refs=("scc-approval:1",)))
