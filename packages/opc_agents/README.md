@@ -135,3 +135,17 @@ See `AGENT_DIRECTOR.md` for usage and limitations. Tests are in `tests/test_agen
 
 ### Governed specialist creation
 The central Agent Director can propose a new highly specialized role when the catalog has a genuine capability gap; the owner or Product Owner can request one. Definitions remain `PROPOSED` until an independently authenticated, project-scoped SCC human decision is validated. A proposal never starts an agent or grants permissions, tools, models, budgets or external-action authority. See `AGENT_DIRECTOR.md` and `src/opc_agents/dynamic_agents.py`.
+
+
+## Agent lifecycle and initial formulation
+
+See [AGENT_LIFECYCLE.md](AGENT_LIFECYCLE.md). A specialist request begins with a mandatory
+problem/outcome formulation: problem statement, expected outcome, required knowledge,
+integrations, data domains, constraints, exclusions and measurable success metrics.
+The package exposes this as AgentIntake.
+
+The operational lifecycle journal and SCCDecisionPort are implemented in
+agent_lifecycle.py. The adapter is an explicit contract and must be backed by SCC's
+real authenticated decision service before production use. No real SCC API adapter or
+CAYU 0.28.0 worker registration is claimed yet. The focused tests in
+tests/test_agent_lifecycle.py are authored but have not been executed.
