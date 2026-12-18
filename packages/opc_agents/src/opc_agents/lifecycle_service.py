@@ -1,0 +1,156 @@
+"""Central SCC lifecycle orchestration across Route A and Route B.
+
+This service composes the existing dossier/review verifiers with the persistent
+Governance Gate. It does not execute CAYU tasks or authorize external side effects.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable, Mapping
+
+from .delivery_lifecycle import (
+    verify_stage_delivery_dossier, verify_stage_delivery_review,
+)
+from .feasibility import verify_feasibility_dossier, verify_feasibility_review
+from .governance_gate import GovernanceError, SQLiteGovernanceStore
+from .preinvestment import verify_preinvestment_dossier, verify_preinvestment_review
+from .preliminary_study import verify_preliminary_study, verify_preliminary_study_review
+from .product_blueprint import verify_product_blueprint, verify_blueprint_review
+from .route_b import verify_route_b_dossier, verify_route_b_review
+
+
+class LifecycleServiceError(ValueError):
+    """Raised when a lifecycle dossier/review cannot advance."""
+
+
+@dataclass(frozen=True)
+class LifecycleContract:
+    verify_dossier: Callable[[Any], bool]
+    verify_review: Callable[[Any, Any], bool]
+    accepted_decisions: frozenset[str]
+    digest_field: str = "digest_sha256"
+
+
+def _route_a_contracts() -> dict[int, LifecycleContract]:
+    return {
+        1: LifecycleContract(
+            verify_preliminary_study, verify_preliminary_study_review,
+            frozenset({"APPROVED", "APPROVED_WITH_CONDITIONS"}),
+        ),
+        2: LifecycleContract(
+            verify_preinvestment_dossier, verify_preinvestment_review,
+            frozenset({"APPROVED", "APPROVED_WITH_CONDITIONS"}),
+        ),
+        3: LifecycleContract(
+            verify_product_blueprint, verify_blueprint_review,
+            frozenset({"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}),
+        ),
+        4: LifecycleContract(
+            verify_feasibility_dossier, verify_feasibility_review,
+            frozenset({"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}),
+            digest_field="digest_sha256",
+        ),
+        **{
+            stage: LifecycleContract(
+                verify_stage_delivery_dossier, verify_stage_delivery_review,
+                frozenset({"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}),
+            )
+            for stage in range(5, 11)
+        },
+    }
+
+
+def _route_b_contracts() -> dict[int, LifecycleContract]:
+    return {
+        stage: LifecycleContract(
+            verify_route_b_dossier, verify_route_b_review,
+            frozenset({"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}),
+        )
+        for stage in range(1, 8)
+    }
+
+
+class LifecycleGovernanceService:
+    """Validate a stage dossier and review, then persist SCC-authorized transition.
+
+    The governance credential is resolved by the injected store's trusted
+    PrincipalResolver. Review objects are integrity contracts, not authentication.
+    """
+
+    def __init__(
+        self,
+        governance_store: SQLiteGovernanceStore,
+        *,
+        route_a_contracts: Mapping[int, LifecycleContract] | None = None,
+        route_b_contracts: Mapping[int, LifecycleContract] | None = None,
+    ) -> None:
+        if not isinstance(governance_store, SQLiteGovernanceStore):
+            raise TypeError("governance_store must be SQLiteGovernanceStore")
+        self.governance_store = governance_store
+        self.route_a_contracts = dict(route_a_contracts or _route_a_contracts())
+        self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())
+        if set(self.route_a_contracts) != set(range(1, 11)):
+            raise ValueError("Route A must define contracts for stages 1 through 10")
+        if set(self.route_b_contracts) != set(range(1, 8)):
+            raise ValueError("Route B must define contracts for stages 1 through 7")
+
+    @staticmethod
+    def _field(value: Any, name: str) -> Any:
+        try:
+            return getattr(value, name)
+        except AttributeError as exc:
+            raise LifecycleServiceError(f"lifecycle object is missing {name}") from exc
+
+    def advance(
+        self,
+        *,
+        credential: str,
+        route: str,
+        dossier: Any,
+        review: Any,
+        decision_id: str,
+        transition_id: str,
+        idempotency_key: str,
+    ) -> dict[str, Any]:
+        """Persist a transition only after both contract and governance checks."""
+        normalized_route = route.strip().upper() if isinstance(route, str) else ""
+        contracts = {"A": self.route_a_contracts, "B": self.route_b_contracts}
+        if normalized_route not in contracts:
+            raise LifecycleServiceError("route must be A or B")
+
+        stage = self._field(dossier, "stage")
+        if isinstance(stage, bool) or not isinstance(stage, int):
+            raise LifecycleServiceError("dossier stage must be an integer")
+        contract = contracts[normalized_route].get(stage)
+        if contract is None:
+            raise LifecycleServiceError("stage is outside the selected lifecycle route")
+
+        if not contract.verify_dossier(dossier):
+            raise LifecycleServiceError("stage dossier failed its contract verifier")
+        if not contract.verify_review(review, dossier):
+            raise LifecycleServiceError("stage review failed verification or does not match dossier")
+
+        decision = self._field(review, "decision")
+        if decision not in contract.accepted_decisions:
+            raise LifecycleServiceError("stage review is not an acceptance decision")
+
+        project_id = self._field(dossier, "project_id")
+        request_id = self._field(dossier, "request_id")
+        digest = self._field(dossier, contract.digest_field)
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise LifecycleServiceError("dossier digest is missing or malformed")
+
+        try:
+            return self.governance_store.commit_transition(
+                credential=credential,
+                transition_id=transition_id,
+                idempotency_key=idempotency_key,
+                decision_id=decision_id,
+                project_id=project_id,
+                request_id=request_id,
+                route=normalized_route,
+                stage=stage,
+                dossier_digest_sha256=digest,
+            )
+        except GovernanceError:
+            raise
