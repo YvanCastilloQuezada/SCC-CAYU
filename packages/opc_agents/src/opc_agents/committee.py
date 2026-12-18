@@ -160,6 +160,7 @@ class OpportunityCommittee:
             debate_input = {
                 **task,
                 "round": round_number,
+                "phase": "red_team_challenge",
                 "opinions": [asdict(x) for x in opinions],
                 "instruction": (
                     "Actúa como Red Team independiente. Señala contradicciones, "
