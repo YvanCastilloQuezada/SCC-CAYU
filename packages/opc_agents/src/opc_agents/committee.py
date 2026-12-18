@@ -31,6 +31,7 @@ class AgentOpinion:
     questions: list[str] = field(default_factory=list)
     confidence: float | None = None
     dissent_from: list[str] = field(default_factory=list)
+    execution_status: str = "COMPLETED"
 
 
 @dataclass(frozen=True)
@@ -99,6 +100,7 @@ def _validate_opinion(agent_id: str, raw: Mapping[str, Any]) -> AgentOpinion:
         questions=_string_list(raw.get("questions")),
         confidence=confidence,
         dissent_from=_string_list(raw.get("dissent_from")),
+        execution_status="COMPLETED",
     )
 
 
@@ -122,7 +124,9 @@ class OpportunityCommittee:
             raise ValueError("project_id, request_id and idea are required")
         context = dict(context or {})
         specialists = select_specialists(idea, max_specialists=self.max_specialists)
-        participants = list(dict.fromkeys(BASE_REVIEW_AGENTS[:-1] + specialists))
+        # Red Team and moderator are control roles, not initial analysts.
+        core_roles = BASE_REVIEW_AGENTS[:5]
+        participants = list(dict.fromkeys(core_roles + specialists))
         task = {
             "contract": "scc.cayu.committee.agent_task.v1",
             "project_id": project_id,
@@ -148,6 +152,7 @@ class OpportunityCommittee:
                     position="INSUFFICIENT_EVIDENCE",
                     summary=f"Agent execution failed: {type(exc).__name__}",
                     risks=["No se obtuvo una evaluación verificable de este rol."],
+                    execution_status="FAILED",
                 ))
 
         round_summaries = []
@@ -163,10 +168,15 @@ class OpportunityCommittee:
                     "new_risks y material_changes."
                 ),
             }
+            red_team_completed = False
             try:
                 review = self.invoke_agent(agent_id="sdlc.red_team", task=debate_input)
                 if not isinstance(review, Mapping):
                     raise TypeError("Red Team response must be an object")
+                # A structurally valid but empty challenge is not a completed review.
+                if not str(review.get("summary", "")).strip():
+                    raise ValueError("Red Team summary is empty")
+                red_team_completed = True
             except Exception as exc:
                 review = {
                     "summary": f"Red Team no disponible: {type(exc).__name__}",
@@ -178,6 +188,7 @@ class OpportunityCommittee:
             # Each specialist gets a right of reply. Their revised opinion is
             # retained in the dossier; no agent can silently overwrite another.
             revised = []
+            replies_completed = 0
             for opinion in opinions:
                 reply_task = {
                     **task,
@@ -195,6 +206,7 @@ class OpportunityCommittee:
                 try:
                     reply = self.invoke_agent(agent_id=opinion.agent_id, task=reply_task)
                     revised.append(_validate_opinion(opinion.agent_id, reply))
+                    replies_completed += 1
                 except Exception:
                     revised.append(opinion)
             opinions = revised
@@ -204,6 +216,9 @@ class OpportunityCommittee:
                 "unresolved_questions": _string_list(review.get("unresolved_questions")),
                 "new_risks": _string_list(review.get("new_risks")),
                 "material_changes": _string_list(review.get("material_changes")),
+                "red_team_completed": red_team_completed,
+                "replies_completed": replies_completed,
+                "replies_required": len(opinions),
             })
 
         synthesis_task = {
@@ -244,7 +259,21 @@ class OpportunityCommittee:
         # GO is funding-facing: require structured evidence and no unresolved questions.
         synthesis_evidence = _object_list(synthesis.get("evidence"))
         synthesis_questions = _string_list(synthesis.get("unresolved_questions"))
-        if recommendation == "GO" and (not synthesis_evidence or synthesis_questions):
+        # A GO requires the five core disciplines to have completed independent
+        # analysis, every Red Team round to have completed, and a full right of reply.
+        core_opinions = {op.agent_id: op for op in opinions if op.agent_id in core_roles}
+        core_quorum = (
+            len(core_opinions) == len(core_roles)
+            and all(op.execution_status == "COMPLETED" for op in core_opinions.values())
+        )
+        adversarial_complete = all(
+            item["red_team_completed"]
+            and item["replies_completed"] == item["replies_required"]
+            for item in round_summaries
+        )
+        if recommendation == "GO" and (
+            not synthesis_evidence or synthesis_questions or not core_quorum or not adversarial_complete
+        ):
             recommendation = "PIVOT"
 
         body = {
