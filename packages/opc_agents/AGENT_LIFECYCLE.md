@@ -149,3 +149,37 @@ SHA-256 is integrity evidence, not a digital signature.
   permissions, and does not perform SCC identity or approval.
 - Semantic versions now reject leading-zero/non-canonical MAJOR.MINOR.PATCH values.
 - Intake-to-definition links tolerate idempotent retries.
+
+
+## Stage 1 — Technical agent specification and review
+
+The creation workflow now includes `AgentSpecificationDesigner` and
+`SQLiteAgentSpecificationStore`. A specification is bound to one agent ID/version,
+one project and one intake. Its SHA-256 digest covers the complete canonical payload.
+
+The technical specification has ten required areas:
+
+1. Professional identity, discipline, specialization, purpose and scope.
+2. Knowledge domains with required depth and source metadata: jurisdiction, version,
+   publication date, provenance, verification state and applicability.
+3. Methods with procedure and expected evidence.
+4. Tool requirements with intended operations, data scope and fallback; these are
+   requirements only and never grant access.
+5. Integrations with direction, interface contract and failure behavior.
+6. Input/output data contracts with schema references, validation rules and sensitivity.
+7. Responsibilities, exclusions and explicit responsibility boundaries.
+8. Verifiable acceptance criteria.
+9. Quality metrics with definition, target, measurement method and evaluation window.
+10. Competence test cases with fixtures, expected behavior and pass criteria.
+
+Specification versions are immutable. A technical reviewer can record ACCEPT or
+REVISION_REQUIRED, findings and actionable changes against the exact specification
+digest. ACCEPT moves the specification to TECHNICALLY_READY; it is not SCC approval
+and does not activate an agent. REVISION_REQUIRED requires a new, higher specification
+version; the reviewed version and its review record remain intact.
+
+The review actor is currently an audit label, not an authenticated identity. Authentication,
+review authority, SCC approval and activation remain explicitly deferred to the later
+governance phase. Competence test cases are definitions only; executing them against
+models/runtime and measuring actual competency is a separate validation runner still
+to be implemented.
