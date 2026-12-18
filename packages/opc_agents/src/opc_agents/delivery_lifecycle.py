@@ -186,6 +186,16 @@ def _digest(payload: Mapping[str, Any]) -> str:
                      separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
+def _valid_iso_datetime(value: str, field: str) -> str:
+    normalized = _required(value, field)
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except (TypeError, ValueError) as exc:
+        raise StageDeliveryValidationError(f"{field} must be an ISO-8601 datetime with timezone") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise StageDeliveryValidationError(f"{field} must include an explicit timezone")
+    return normalized
+
 def _valid_iso_date(value: str, field: str) -> str:
     normalized = _required(value, field)
     try:
@@ -353,7 +363,7 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
             char not in "0123456789abcdef" for char in dossier.previous_dossier_digest_sha256
         ):
             return False
-        datetime.fromisoformat(dossier.created_at)
+        _valid_iso_datetime(dossier.created_at, "created_at")
         if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["required_deliverables"]):
             return False
         if any(not isinstance(value, str) or len(value.strip()) < 24 or value.strip().casefold() in {"tbd", "todo", "pending", "n/a", "na", "not applicable", "to be defined"} for value in dossier.deliverables.values()):
@@ -463,7 +473,7 @@ def verify_stage_delivery_review(review: StageDeliveryReview, dossier: StageDeli
             else not conditions
         )
         rejection_has_reason = review.decision != DeliveryReviewDecision.REJECTED.value or bool(comments)
-        datetime.fromisoformat(review.reviewed_at)
+        _valid_iso_datetime(review.reviewed_at, "review.reviewed_at")
         return (
             review.contract == REVIEW_CONTRACT
             and isinstance(review.review_id, str) and bool(review.review_id.strip())
