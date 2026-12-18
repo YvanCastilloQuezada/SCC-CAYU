@@ -72,7 +72,11 @@ def stage_input(stage, previous, previous_review, **overrides):
             "2027-03-31", ("Deliverable reviewed",), (f"evidence:stage-{stage}",)),),
         risks=("Schedule risk monitored",), dependencies=("Approved predecessor",),
         acceptance_criteria=("All mandatory outputs reviewed against evidence",),
-        evidence_refs=(f"evidence:stage-{stage}",), unresolved_questions=(),
+        evidence_refs=tuple(
+            [f"evidence:{key}:stage-{stage}"
+             for key in STAGE_DEFINITIONS[stage]["required_deliverables"]]
+            + [f"evidence:stage-{stage}"]
+        ), unresolved_questions=(),
     )
     values.update(overrides)
     return StageDeliveryInput(**values)
@@ -209,3 +213,10 @@ def test_missing_stage_level_evidence_keeps_dossier_conditional():
             decision=DeliveryReviewDecision.ACCEPTED,
             reviewer_ref="scc:reviewer",
             reviewed_digest_sha256=dossier.digest_sha256)
+
+
+def test_deliverable_evidence_must_resolve_in_stage_evidence_register():
+    previous, review = approved_stage4()
+    data = stage_input(5, previous, review)
+    with pytest.raises(StageDeliveryValidationError, match="absent from the stage evidence register"):
+        build_stage_delivery_dossier(replace(data, evidence_refs=("evidence:stage-5",)))
