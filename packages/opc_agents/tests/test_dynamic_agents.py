@@ -64,10 +64,9 @@ def test_wrong_project_cannot_approve_agent(tmp_path):
 
 def test_existing_catalog_agent_cannot_be_duplicated(tmp_path):
     store = SQLiteAgentDefinitionStore(tmp_path / "agents.sqlite3")
-    factory = AgentDefinitionFactory(store, known_agent_ids={"domain.health"})
-    duplicate = AgentDefinition(
-        **{**definition().__dict__, "agent_id": "domain.health"}
-    )
+    factory = AgentDefinitionFactory(
+        store, known_agent_ids={"opc.specialist.hospital-infection-control"})
+    duplicate = definition()
     with pytest.raises(AgentDefinitionError, match="already exists"):
         factory.create_specialist(duplicate)
 
