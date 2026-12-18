@@ -29,8 +29,8 @@ def committee_result(recommendation="GO", questions=None, evidence=None):
 def sample_input(**overrides):
     evidence=(
         EvidenceRecord("E-COM","Customer interviews indicate a problem","PRIMARY","interview:01","2026-12-01","VERIFIED"),
-        EvidenceRecord("E-TECH","Prototype validates core workflow","PRIMARY","prototype:01","2026-12-02","VERIFIED"),
-        EvidenceRecord("E-LEGAL","Initial legal review completed","SECONDARY","legal-memo:01","2026-12-03","VERIFIED"),
+        EvidenceRecord("E-TEC","Prototype validates core workflow","PRIMARY","prototype:01","2026-12-02","VERIFIED"),
+        EvidenceRecord("E-LEG","Initial legal review completed","SECONDARY","legal-memo:01","2026-12-03","VERIFIED"),
         EvidenceRecord("E-FIN","Cost model reviewed","ESTIMATE","cost-model:01","2026-12-04","VERIFIED"),
     )
     assessments={name:DimensionAssessment(
