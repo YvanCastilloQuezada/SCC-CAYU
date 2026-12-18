@@ -1,0 +1,162 @@
+import hashlib
+import json
+from dataclasses import replace
+import pytest
+
+from opc_agents.committee import CommitteeResult
+from opc_agents.preinvestment import (
+    AssessmentStatus, DimensionAssessment, EvidenceRecord, PreinvestmentInput,
+    PreinvestmentValidationError, ReviewDecision, build_preinvestment_dossier,
+    record_preinvestment_review, verify_preinvestment_dossier,
+    verify_preinvestment_review,
+)
+
+
+def committee_result(recommendation="GO", questions=None, evidence=None):
+    body = dict(
+        contract="scc.cayu.committee_result.v1", request_id="REQ-2", project_id="PRJ-2",
+        recommendation=recommendation, executive_summary="Committee synthesis",
+        opinions=[{"agent_id":"sdlc.cto","position":"SUPPORT","summary":"Feasible"}],
+        round_summaries=[{"round":1,"summary":"Red team review"}],
+        evidence=evidence if evidence is not None else [{"claim":"Pilot interviews support demand","source_ref":"interview:01"}],
+        assumptions=[], risks=[], unresolved_questions=questions or [],
+        human_decision_required=True, created_at="2026-12-18T00:00:00+00:00",
+    )
+    digest=hashlib.sha256(json.dumps(body,ensure_ascii=False,sort_keys=True,separators=(",",":")).encode()).hexdigest()
+    return CommitteeResult(**body,digest_sha256=digest)
+
+
+def sample_input(**overrides):
+    evidence=(
+        EvidenceRecord("E-COM","Customer interviews indicate a problem","PRIMARY","interview:01","2026-12-01","VERIFIED"),
+        EvidenceRecord("E-TECH","Prototype validates core workflow","PRIMARY","prototype:01","2026-12-02","VERIFIED"),
+        EvidenceRecord("E-LEGAL","Initial legal review completed","SECONDARY","legal-memo:01","2026-12-03","VERIFIED"),
+        EvidenceRecord("E-FIN","Cost model reviewed","ESTIMATE","cost-model:01","2026-12-04","VERIFIED"),
+    )
+    assessments={name:DimensionAssessment(
+        AssessmentStatus.VALIDATED,"Documented review",(f"{name} finding",),(),(),(f"E-{name[:3].upper()}",)
+    ) for name in ("commercial","technical","legal","financial")}
+    values=dict(
+        project_id="PRJ-2",request_id="REQ-2",idea="Build a project collaboration product",
+        problem_definition="Teams lose time coordinating project information",
+        target_customer="Small architecture practices",proposed_value="Reduce coordination overhead",
+        committee_result=committee_result(),assessments=assessments,evidence=evidence,
+        alternatives=("Build product","Use existing platform"),critical_unknowns=(),proposed_pivot="",
+    )
+    values.update(overrides)
+    return PreinvestmentInput(**values)
+
+
+def test_valid_preinvestment_dossier_is_ready_for_scc_decision():
+    dossier=build_preinvestment_dossier(sample_input())
+    assert dossier.stage==2
+    assert dossier.status=="READY_FOR_SCC_DECISION"
+    assert dossier.gate_recommendation=="GO"
+    assert dossier.funding_authorized is False
+    assert verify_preinvestment_dossier(dossier)
+
+
+def test_committee_digest_tampering_is_rejected():
+    bad=replace(committee_result(),executive_summary="tampered")
+    with pytest.raises(PreinvestmentValidationError,match="valid committee"):
+        build_preinvestment_dossier(sample_input(committee_result=bad))
+
+
+def test_committee_project_request_mismatch_is_rejected():
+    with pytest.raises(PreinvestmentValidationError,match="mismatch"):
+        build_preinvestment_dossier(sample_input(committee_result=replace(committee_result(),project_id="OTHER")))
+
+
+def test_exact_four_assessment_dimensions_required():
+    assessments=dict(sample_input().assessments)
+    del assessments["legal"]
+    with pytest.raises(PreinvestmentValidationError,match="exactly"):
+        build_preinvestment_dossier(sample_input(assessments=assessments))
+
+
+def test_validated_dimension_requires_evidence():
+    assessments=dict(sample_input().assessments)
+    assessments["commercial"]=replace(assessments["commercial"],evidence_ids=())
+    with pytest.raises(PreinvestmentValidationError,match="requires evidence"):
+        build_preinvestment_dossier(sample_input(assessments=assessments))
+
+
+def test_unknown_evidence_reference_rejected():
+    assessments=dict(sample_input().assessments)
+    assessments["commercial"]=replace(assessments["commercial"],evidence_ids=("MISSING",))
+    with pytest.raises(PreinvestmentValidationError,match="unknown evidence"):
+        build_preinvestment_dossier(sample_input(assessments=assessments))
+
+
+def test_unverified_evidence_forces_conditional_gate():
+    evidence=list(sample_input().evidence)
+    evidence[0]=replace(evidence[0],verification_status="DECLARED_UNVERIFIED")
+    dossier=build_preinvestment_dossier(sample_input(evidence=tuple(evidence)))
+    assert dossier.status=="CONDITIONAL"
+    assert dossier.gate_recommendation=="PIVOT"
+
+
+def test_assumption_cannot_be_marked_verified():
+    evidence=list(sample_input().evidence)
+    evidence[0]=replace(evidence[0],evidence_type="ASSUMPTION")
+    with pytest.raises(PreinvestmentValidationError,match="assumption cannot"):
+        build_preinvestment_dossier(sample_input(evidence=tuple(evidence)))
+
+
+def test_critical_unknowns_force_pivot():
+    dossier=build_preinvestment_dossier(sample_input(critical_unknowns=("Willingness to pay is untested",)))
+    assert dossier.gate_recommendation=="PIVOT"
+
+
+def test_committee_pivot_cannot_be_upgraded_to_go():
+    dossier=build_preinvestment_dossier(sample_input(committee_result=committee_result("PIVOT")))
+    assert dossier.gate_recommendation=="PIVOT"
+
+
+def test_committee_no_go_blocks_stage():
+    dossier=build_preinvestment_dossier(sample_input(committee_result=committee_result("NO_GO")))
+    assert dossier.status=="NOT_VIABLE"
+    assert dossier.gate_recommendation=="NO_GO"
+
+
+def test_committee_go_with_unresolved_questions_forces_pivot():
+    dossier=build_preinvestment_dossier(sample_input(committee_result=committee_result("GO",["Need validate pricing"])))
+    assert dossier.gate_recommendation=="PIVOT"
+
+
+def test_scc_approval_bound_to_exact_stage2_digest():
+    dossier=build_preinvestment_dossier(sample_input())
+    review=record_preinvestment_review(
+        dossier,review_id="REV-2",decision=ReviewDecision.APPROVED,
+        reviewer_ref="scc-reviewer:01",reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    assert verify_preinvestment_review(review,dossier)
+    assert review.funding_authorized is False
+    assert not verify_preinvestment_review(review,replace(dossier,idea="Changed"))
+
+
+def test_scc_cannot_approve_pivot_dossier():
+    dossier=build_preinvestment_dossier(sample_input(critical_unknowns=("Unresolved market risk",)))
+    with pytest.raises(PreinvestmentValidationError,match="only READY"):
+        record_preinvestment_review(
+            dossier,review_id="REV-3",decision=ReviewDecision.APPROVED,
+            reviewer_ref="scc-reviewer:01",reviewed_digest_sha256=dossier.digest_sha256,
+        )
+
+
+def test_conditional_approval_requires_conditions():
+    dossier=build_preinvestment_dossier(sample_input())
+    with pytest.raises(PreinvestmentValidationError,match="requires conditions"):
+        record_preinvestment_review(
+            dossier,review_id="REV-4",decision=ReviewDecision.APPROVED_WITH_CONDITIONS,
+            reviewer_ref="scc-reviewer:01",reviewed_digest_sha256=dossier.digest_sha256,
+        )
+
+
+def test_rejection_requires_reason():
+    dossier=build_preinvestment_dossier(sample_input())
+    with pytest.raises(PreinvestmentValidationError,match="requires a reason"):
+        record_preinvestment_review(
+            dossier,review_id="REV-5",decision=ReviewDecision.REJECTED,
+            reviewer_ref="scc-reviewer:01",reviewed_digest_sha256=dossier.digest_sha256,
+        )
