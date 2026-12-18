@@ -144,7 +144,7 @@ def test_conditional_review_does_not_unlock_next_stage():
 def test_cannot_skip_stage_or_switch_product():
     b1 = build_route_b_dossier(stage_input(1))
     review = approve(b1)
-    with pytest.raises(RouteBValidationError, match="requires B1"):
+    with pytest.raises(RouteBValidationError, match="requires B2"):
         build_route_b_dossier(stage_input(3, b1, review))
     with pytest.raises(RouteBValidationError, match="identity mismatch"):
         build_route_b_dossier(stage_input(2, b1, review, product_id="OTHER-PRODUCT"))
@@ -167,7 +167,8 @@ def test_unverified_evidence_keeps_stage_conditional():
 
 
 def test_b5_requires_verified_evidence_not_only_test_reference_strings():
-    data = stage_input(5)
+    previous, review = accepted_predecessor(5)
+    data = stage_input(5, previous, review)
     evidence = tuple(replace(item, verification_status="DECLARED_UNVERIFIED")
                      for item in data.evidence)
     dossier = build_route_b_dossier(replace(data, evidence=evidence))
@@ -202,7 +203,8 @@ def test_b6_requires_a_previously_accepted_b5_change_set():
 
 
 def test_b5_rejects_unverified_change_test_evidence():
-    data = stage_input(5)
+    previous, review = accepted_predecessor(5)
+    data = stage_input(5, previous, review)
     evidence = tuple(
         replace(item, source_ref="artifact://other-evidence")
         if item.evidence_id == "E-5-TEST" else item
@@ -251,9 +253,11 @@ def test_external_effect_flag_must_be_a_real_boolean():
     change = RouteBChange("CHG-BOOL", "Production operation", "db", "v1", "v2",
         "agent", ("database",), ("artifact://test:auth-regression:001",),
         "rollback:db", "false")
+    previous, review = accepted_predecessor(5)
     with pytest.raises(RouteBValidationError, match="must be boolean"):
         build_route_b_dossier(stage_input(
-            5, changes=(change,), human_authorization_refs=("scc-approval:1",)))
+            5, previous, review, changes=(change,),
+            human_authorization_refs=("scc-approval:1",)))
 
 
 def test_evidence_timestamp_must_include_timezone():
@@ -268,7 +272,8 @@ def test_route_b_verifier_rejects_non_boolean_external_effect_even_with_valid_di
     import hashlib
     import json
 
-    b5 = build_route_b_dossier(stage_input(5))
+    previous, review = accepted_predecessor(5)
+    b5 = build_route_b_dossier(stage_input(5, previous, review))
     changes = [dict(item) for item in b5.changes]
     changes[0]["external_effect"] = "false"
     forged = replace(b5, changes=changes, digest_sha256="")
