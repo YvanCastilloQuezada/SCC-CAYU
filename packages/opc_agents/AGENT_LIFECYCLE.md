@@ -247,3 +247,34 @@ to validate orchestration and persistence; they do not prove model competence or
 runtime integration. The runner does not independently judge whether a free-text pass
 criterion is satisfied: that judgment belongs to the evaluator adapter and must be
 supported by its evidence and evaluation method.
+
+## Stage 4 — Executable model and tool competence tests
+
+The evaluator is now backed by OpenAICompatibleCompetenceEvaluator and OpenAICompatibleTransport. The transport calls /v1/chat/completions using Python's standard library; no new package dependency is required. It can target local OpenAI-compatible servers such as llama.cpp, ik_llama.cpp or Ollama, provided the endpoint and model identifier are supported.
+
+### Fixture contract
+
+Each AgentTestCase.input_fixture_ref resolves under a configured fixture root to a JSON file with a messages array, an assertions array and an optional tools allowlist. Supported deterministic assertions are contains, not_contains, regex, json_valid, json_path_equals, max_chars and min_chars. A fixture with no deterministic assertions cannot pass. Natural-language pass criteria are retained as evidence but are not falsely claimed as machine-verified.
+
+### Tool execution boundary
+
+A fixture must allowlist each tool. Each tool must also exist in the agent technical specification, have a registered OpenAI function schema, and be executed by an injected ToolExecutor. A model response cannot grant itself tools. The executor receives the project ID and must enforce operation/data-scope policy. Tool-call rounds are bounded. Arbitrary shell, filesystem, network and deployment tools are not enabled.
+
+### Execution and evidence
+
+The adapter records model output, fixture reference, expected behavior, pass criteria, assertion failures, tool calls/results, model/runtime versions, runtime configuration digest, latency, prompt/completion/total tokens, finish reason and assertion counts. Evidence is written beneath the configured evidence root; report references are relative paths. Fixture traversal outside the root is rejected.
+
+Only TECHNICALLY_READY specifications can be run by the CLI. Example:
+
+    cd packages/opc_agents
+    PYTHONPATH=src python -m opc_agents.competence_cli --spec-db var/agent_specs.sqlite3 --agent-id opc.specialist.fhir-validation --agent-version 1.0.0 --spec-version 1.0.0 --fixture-root tests/fixtures/competence --evidence-root var/competence-evidence --report-db var/competence-reports.sqlite3 --base-url http://127.0.0.1:11800/v1 --model gemma4-coder --model-version local-build --runtime ik_llama.cpp --runtime-version build-129 --runtime-config-digest SHA256_DIGEST --project-id PROJECT_ID --run-id eval-001
+
+Use the exact model identifier exposed by the local server. Supply a real SHA-256 digest of the effective runtime configuration. Tool execution is available through the Python adapter API when a ToolExecutor and schemas are injected; the CLI currently runs model-only fixtures.
+
+### Interpretation and limitations
+
+- PASS means every deterministic fixture assertion passed; it does not certify broad professional competence.
+- Model self-judging is not used. Qualitative criteria, factual correctness, safety and professional judgments require an independent domain-specific evaluator or human review.
+- If a backend omits token usage, recorded token counts are zero and must be treated as unavailable, not zero-cost inference.
+- Use synthetic fixtures and read-only tools initially; do not place production credentials or real user data in fixtures.
+- No model has been run from this repository integration. Tests use fake transports and fake tool executors; they validate orchestration, not actual Gemma/ik_llama.cpp performance.
