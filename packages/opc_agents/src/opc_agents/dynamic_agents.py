@@ -268,3 +268,19 @@ class AgentDefinitionFactory:
             raise AgentDefinitionError("agent already exists in the base OPC catalog")
         # Creation never activates a role or grants model, tools, permissions or runtime access.
         return self.store.propose(definition)
+
+    def create_revision(self, previous_version: str,
+                        definition: AgentDefinition) -> AgentDefinitionRecord:
+        """Create a new immutable version; never edit the previous approved/proposed record."""
+        if definition.agent_id in self.known_agent_ids:
+            raise AgentDefinitionError("agent already exists in the base OPC catalog")
+        previous = self.store.get(definition.agent_id, previous_version)
+        if previous.definition.project_id != definition.project_id:
+            raise AgentDefinitionError("revision cannot change project scope")
+        if definition.version == previous_version:
+            raise AgentDefinitionError("revision must use a new semantic version")
+        old = tuple(int(part) for part in previous_version.split("."))
+        new = tuple(int(part) for part in definition.version.split("."))
+        if new <= old:
+            raise AgentDefinitionError("revision version must increase monotonically")
+        return self.store.propose(definition)
