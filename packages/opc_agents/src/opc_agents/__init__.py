@@ -98,3 +98,24 @@ __all__ += [
     "build_stage7_implementation", "build_stage8_launch",
     "build_stage9_operations", "build_stage10_evolution",
 ]
+
+
+from .route_b import (
+    STAGES as ROUTE_B_STAGES, RouteBStatus, RouteBDecision,
+    InterventionStrategy, RouteBEvidence, RouteBMilestone, RouteBInput,
+    RouteBDossier, RouteBReview, RouteBValidationError,
+    build_route_b_dossier, verify_route_b_dossier, record_route_b_review,
+    verify_route_b_review, build_route_b1_diagnosis, build_route_b2_assessment,
+    build_route_b3_strategy, build_route_b4_architecture,
+    build_route_b5_execution, build_route_b6_acceptance, build_route_b7_operations,
+)
+
+__all__ += [
+    "ROUTE_B_STAGES", "RouteBStatus", "RouteBDecision", "InterventionStrategy",
+    "RouteBEvidence", "RouteBMilestone", "RouteBInput", "RouteBDossier",
+    "RouteBReview", "RouteBValidationError", "build_route_b_dossier",
+    "verify_route_b_dossier", "record_route_b_review", "verify_route_b_review",
+    "build_route_b1_diagnosis", "build_route_b2_assessment", "build_route_b3_strategy",
+    "build_route_b4_architecture", "build_route_b5_execution",
+    "build_route_b6_acceptance", "build_route_b7_operations",
+]
