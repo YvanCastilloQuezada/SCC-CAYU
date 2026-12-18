@@ -120,6 +120,7 @@ class RouteBInput:
     findings: tuple[RouteBFinding, ...] = ()
     evidence: tuple[RouteBEvidence, ...] = ()
     changes: tuple[RouteBChange, ...] = ()
+    validated_change_ids: tuple[str, ...] = ()
     risks: tuple[str, ...] = ()
     dependencies: tuple[str, ...] = ()
     unresolved_questions: tuple[str, ...] = ()
@@ -145,6 +146,7 @@ class RouteBDossier:
     findings: list[dict[str, Any]]
     evidence: list[dict[str, Any]]
     changes: list[dict[str, Any]]
+    validated_change_ids: list[str]
     risks: list[str]
     dependencies: list[str]
     unresolved_questions: list[str]
@@ -340,8 +342,15 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         raise RouteBValidationError("B5 requires at least one explicitly registered change")
     if data.stage == 6 and data.changes:
         raise RouteBValidationError("B6 validates changes; it does not execute new changes")
-    if data.stage == 6 and (data.previous_dossier is None or not data.previous_dossier.changes):
-        raise RouteBValidationError("B6 requires a non-empty B5 change set to validate")
+    validated_change_ids = _strings(data.validated_change_ids, "validated_change_ids")
+    if data.stage == 6:
+        if data.previous_dossier is None or not data.previous_dossier.changes:
+            raise RouteBValidationError("B6 requires a non-empty B5 change set to validate")
+        expected_change_ids = {item["change_id"] for item in data.previous_dossier.changes}
+        if set(validated_change_ids) != expected_change_ids:
+            raise RouteBValidationError("B6 must explicitly validate every B5 change exactly once")
+    elif validated_change_ids:
+        raise RouteBValidationError("validated_change_ids is only valid in B6")
     if data.stage == 7 and not data.acceptance_criteria:
         raise RouteBValidationError("B7 requires operational acceptance criteria")
     if any(item["external_effect"] for item in changes) and not data.human_authorization_refs:
@@ -380,7 +389,7 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         "previous_stage": previous_stage, "previous_dossier_digest_sha256": previous_digest,
         "deliverables": deliverables, "deliverable_evidence_refs": deliverable_evidence,
         "findings": findings, "evidence": evidence, "changes": changes,
-        "risks": risks, "dependencies": dependencies, "unresolved_questions": unresolved,
+        "validated_change_ids": validated_change_ids, "risks": risks, "dependencies": dependencies, "unresolved_questions": unresolved,
         "acceptance_criteria": acceptance, "selected_strategy": strategy,
         "human_authorization_refs": _strings(data.human_authorization_refs, "human_authorization_refs"),
         "read_only_diagnosis": data.stage == 1, "funding_authorized": False,
@@ -429,6 +438,12 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             if not _strings(refs, f"evidence.{key}", required=True):
                 return False
         if not isinstance(dossier.evidence, list) or not isinstance(dossier.findings, list) or not isinstance(dossier.changes, list):
+            return False
+        if not _strings(dossier.validated_change_ids, "validated_change_ids"):
+            return False
+        if stage == 6 and not dossier.validated_change_ids:
+            return False
+        if stage != 6 and dossier.validated_change_ids:
             return False
         evidence_by_source: dict[str, dict[str, Any]] = {}
         evidence_by_id: dict[str, dict[str, Any]] = {}
