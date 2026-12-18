@@ -132,3 +132,52 @@ def test_red_team_is_not_counted_as_initial_analyst():
     assert "sdlc.red_team" not in initial_agents
     assert "sdlc.committee_moderator" not in initial_agents
     assert len([agent for agent in initial_agents if agent.startswith("sdlc.")]) >= 5
+
+
+
+def test_red_team_unresolved_questions_cannot_be_overridden_by_moderator_go():
+    def invoker(*, agent_id, task):
+        if agent_id == "sdlc.red_team":
+            if task.get("phase") == "cross_examination_reply":
+                return {"position": "SUPPORT", "summary": "Reviewed challenge",
+                        "evidence": [], "assumptions": [], "risks": [], "questions": []}
+            return {"summary": "Critical assumption remains unverified",
+                    "unresolved_questions": ["Is there independently verified demand?"],
+                    "new_risks": ["Demand evidence is absent"], "material_changes": []}
+        if agent_id == "sdlc.committee_moderator":
+            return {"recommendation": "GO", "executive_summary": "Moderator recommends GO",
+                    "evidence": [{"claim": "Evidence", "source_ref": "ref"}],
+                    "assumptions": [], "risks": [], "unresolved_questions": []}
+        return {"position": "SUPPORT", "summary": "Independent analysis",
+                "evidence": [{"claim": "Evidence", "source_ref": "ref"}],
+                "assumptions": [], "risks": [], "questions": []}
+
+    result = OpportunityCommittee(invoker, max_rounds=1).run(
+        project_id="P-6", request_id="R-6", idea="SaaS de gestión"
+    )
+    assert result.recommendation == "PIVOT"
+    assert "Is there independently verified demand?" in result.unresolved_questions
+    assert "Demand evidence is absent" in result.risks
+
+
+def test_empty_right_of_reply_does_not_satisfy_committee_quorum():
+    def invoker(*, agent_id, task):
+        if agent_id == "sdlc.red_team":
+            if task.get("phase") == "cross_examination_reply":
+                return {"position": "SUPPORT", "summary": "",
+                        "evidence": [], "assumptions": [], "risks": [], "questions": []}
+            return {"summary": "Challenge completed", "unresolved_questions": [],
+                    "new_risks": [], "material_changes": []}
+        if agent_id == "sdlc.committee_moderator":
+            return {"recommendation": "GO", "executive_summary": "GO",
+                    "evidence": [{"claim": "Evidence", "source_ref": "ref"}],
+                    "assumptions": [], "risks": [], "unresolved_questions": []}
+        return {"position": "SUPPORT", "summary": "Independent analysis",
+                "evidence": [{"claim": "Evidence", "source_ref": "ref"}],
+                "assumptions": [], "risks": [], "questions": []}
+
+    result = OpportunityCommittee(invoker, max_rounds=1).run(
+        project_id="P-7", request_id="R-7", idea="SaaS de gestión"
+    )
+    assert result.recommendation == "PIVOT"
+    assert result.round_summaries[0]["replies_completed"] < result.round_summaries[0]["replies_required"]
