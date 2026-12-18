@@ -63,7 +63,7 @@ def test_committee_digest_tampering_is_rejected():
 
 
 def test_committee_project_request_mismatch_is_rejected():
-    with pytest.raises(PreinvestmentValidationError,match="mismatch"):
+    with pytest.raises(PreinvestmentValidationError,match="valid committee"):
         build_preinvestment_dossier(sample_input(committee_result=replace(committee_result(),project_id="OTHER")))
 
 
