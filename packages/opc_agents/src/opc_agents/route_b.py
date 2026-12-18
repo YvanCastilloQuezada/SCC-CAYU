@@ -241,6 +241,10 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
     evidence_map = {k: _strings(data.deliverable_evidence_refs[k], f"deliverable_evidence_refs.{k}") for k in STAGES[stage]["required"]}
     if any(not refs for refs in evidence_map.values()):
         raise RouteBValidationError("every Route B deliverable requires at least one evidence reference")
+    if stage in {5, 6, 7} and not isinstance(data.previous_dossier, RouteBDossier):
+        raise RouteBValidationError("execution, acceptance and operations require an approved strategy dossier")
+    if stage == 5 and data.previous_dossier.strategy == InterventionStrategy.CLOSE.value:
+        raise RouteBValidationError("CLOSE is terminal and cannot authorize execution")
     evidence_ids: set[str] = set()
     evidence: list[dict[str, Any]] = []
     for index, item in enumerate(data.evidence):
