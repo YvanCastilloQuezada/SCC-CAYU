@@ -143,7 +143,7 @@ class OpportunityCommittee:
                 "round": round_number,
                 "opinions": [asdict(x) for x in opinions],
                 "instruction": (
-                    "Actúa como revisor adversarial. Identifica contradicciones, "
+                    "Actúa como Red Team independiente. Señala contradicciones, "
                     "supuestos sin evidencia, riesgos omitidos y pruebas necesarias. "
                     "No inventes datos. Devuelve JSON con summary, unresolved_questions, "
                     "new_risks y material_changes."
@@ -151,10 +151,39 @@ class OpportunityCommittee:
             }
             try:
                 review = self.invoke_agent(agent_id="sdlc.red_team", task=debate_input)
+                if not isinstance(review, Mapping):
+                    raise TypeError("Red Team response must be an object")
             except Exception as exc:
-                review = {"summary": f"Red Team no disponible: {type(exc).__name__}",
-                          "unresolved_questions": ["Revisión adversarial no completada."],
-                          "new_risks": ["La revisión independiente no pudo ejecutarse."]}
+                review = {
+                    "summary": f"Red Team no disponible: {type(exc).__name__}",
+                    "unresolved_questions": ["Revisión adversarial no completada."],
+                    "new_risks": ["La revisión independiente no pudo ejecutarse."],
+                    "material_changes": [],
+                }
+
+            # Each specialist gets a right of reply. Their revised opinion is
+            # retained in the dossier; no agent can silently overwrite another.
+            revised = []
+            for opinion in opinions:
+                reply_task = {
+                    **task,
+                    "phase": "cross_examination_reply",
+                    "round": round_number,
+                    "own_previous_opinion": asdict(opinion),
+                    "red_team_challenge": dict(review),
+                    "other_opinions": [asdict(x) for x in opinions if x.agent_id != opinion.agent_id],
+                    "instruction": (
+                        "Responde a las objeciones del Red Team. Corrige tu postura si la evidencia "
+                        "lo exige; conserva explícitamente los desacuerdos. No inventes fuentes. "
+                        "Devuelve el mismo objeto JSON de opinión."
+                    ),
+                }
+                try:
+                    reply = self.invoke_agent(agent_id=opinion.agent_id, task=reply_task)
+                    revised.append(_validate_opinion(opinion.agent_id, reply))
+                except Exception:
+                    revised.append(opinion)
+            opinions = revised
             round_summaries.append({
                 "round": round_number,
                 "summary": str(review.get("summary", "")),
