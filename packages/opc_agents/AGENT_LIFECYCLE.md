@@ -132,3 +132,20 @@ The SQLite journal is append-only against ordinary SQL UPDATE/DELETE, but an adm
 with filesystem/database-schema control can alter it. Production deployment needs
 restricted filesystem permissions, backups and independent tamper-evident audit storage.
 SHA-256 is integrity evidence, not a digital signature.
+
+
+## Agent need assessment — creation-stage screening
+
+- Added `AgentNeedAnalyzer` to compare an intake against the base OPC catalog and
+  dynamic definitions belonging to the same project only.
+- The screening returns one of `REUSE_EXISTING`, `COMPOSE_TEAM`,
+  `CREATE_SPECIALIST` or `REQUEST_CLARIFICATION`, with matched terms,
+  uncovered terms, overlap warnings, missing information and a SHA-256 assessment digest.
+- A team recommendation requires complementary lexical evidence; one strong role is
+  preferred for reuse before proposing a new specialist.
+- The analyzer is deliberately explainable and conservative. Lexical overlap is not
+  semantic competency validation; candidates and recommendations require human review.
+- The analyzer never creates definitions, assigns runtime workers, grants tools or
+  permissions, and does not perform SCC identity or approval.
+- Semantic versions now reject leading-zero/non-canonical MAJOR.MINOR.PATCH values.
+- Intake-to-definition links tolerate idempotent retries.
