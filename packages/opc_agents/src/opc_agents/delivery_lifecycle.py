@@ -292,6 +292,19 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
         raise StageDeliveryValidationError("at least one stage-level acceptance criterion is required")
     evidence = _strings(data.evidence_refs, "evidence_refs")
     unresolved = _strings(data.unresolved_questions, "unresolved_questions")
+    referenced_evidence = set(evidence)
+    for deliverable, refs in deliverable_evidence.items():
+        missing_refs = set(refs) - referenced_evidence
+        if missing_refs:
+            raise StageDeliveryValidationError(
+                f"deliverable {deliverable} references evidence absent from the stage evidence register"
+            )
+    for milestone in milestones:
+        missing_refs = set(milestone["evidence_refs"]) - referenced_evidence
+        if missing_refs:
+            raise StageDeliveryValidationError(
+                f"milestone {milestone['milestone_id']} references evidence absent from the stage evidence register"
+            )
     conditions: list[str] = []
     if unresolved:
         conditions.append("Unresolved questions remain: " + "; ".join(unresolved))
@@ -365,6 +378,11 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
         for field in ("risks", "dependencies", "acceptance_criteria", "evidence_refs", "unresolved_questions"):
             _strings(getattr(dossier, field), field)
         if not dossier.acceptance_criteria or not dossier.evidence_refs:
+            return False
+        evidence_register = set(dossier.evidence_refs)
+        if any(set(refs) - evidence_register for refs in dossier.deliverable_evidence_refs.values()):
+            return False
+        if any(set(item["evidence_refs"]) - evidence_register for item in dossier.milestones):
             return False
         expected_status = (
             DeliveryStatus.CONDITIONAL.value
