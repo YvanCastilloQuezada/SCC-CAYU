@@ -17,7 +17,7 @@ OPC defines organizational structure, positions and responsibilities. SCC govern
 5. Moderator synthesis: GO, NO_GO or PIVOT, with evidence claims, assumptions, risks and unresolved questions.
 6. SCC records the dossier and applies its own decision gate. The human owner retains investment and critical decisions.
 
-The committee can recommend NO_GO. It cannot authorize funds, publish externally, sign contracts or perform irreversible actions. Model-provided evidence remains unverified until independently checked. SHA-256 digest is a tamper-evidence aid only when the expected digest is retained independently; it is not immutable storage.
+The committee can recommend NO_GO. A GO recommendation is downgraded to PIVOT when the moderator supplies no structured evidence or leaves unresolved questions. This is a minimum structural gate, not proof that the evidence is true or sufficient. It cannot authorize funds, publish externally, sign contracts or perform irreversible actions. Model-provided evidence remains unverified until independently checked. SHA-256 digest is a tamper-evidence aid only when the expected digest is retained independently; it is not immutable storage.
 
 ## Automatic invocation policy
 
