@@ -231,15 +231,19 @@ class SCCAgentLifecycleService:
         return self._transition(**scope, action="AGENT_RETIRE", target="RETIRED",
                                  allowed_from={"APPROVED", "ACTIVE", "SUSPENDED"})
 
-    def register_approval(self, *, project_id: str, agent_id: str, version: str,
-                          decision_ref: str, actor_ref: str, rationale: str):
-        record = self.definitions.get(agent_id, version)
-        if record.definition.project_id != project_id or record.status != "APPROVED":
-            raise AgentLifecycleError("definition is not approved in this project")
+    def approve(self, *, project_id: str, agent_id: str, version: str,
+                decision_ref: str, actor_ref: str, rationale: str):
+        # Authorize BEFORE mutating the definition store. The SCC decision must be
+        # bound to this exact immutable definition digest and project scope.
+        proposed = self.definitions.get(agent_id, version)
+        if proposed.definition.project_id != project_id or proposed.status != "PROPOSED":
+            raise AgentLifecycleError("definition is not a project-scoped proposal")
         self.scc.assert_authorized(decision_ref=decision_ref, action="AGENT_APPROVE",
             project_id=project_id, agent_id=agent_id, version=version,
-            definition_digest=record.definition_digest, actor_ref=actor_ref)
+            definition_digest=proposed.definition_digest, actor_ref=actor_ref)
+        approved = self.definitions.approve(agent_id, version, approver=actor_ref,
+            approval_ref=decision_ref, project_id=project_id)
         return self.ledger.append(project_id=project_id, agent_id=agent_id,
-            version=version, state="APPROVED", definition_digest=record.definition_digest,
+            version=version, state="APPROVED", definition_digest=approved.definition_digest,
             decision_ref=decision_ref, actor_ref=actor_ref, rationale=rationale,
             allowed_from={None})
