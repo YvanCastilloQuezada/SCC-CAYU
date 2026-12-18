@@ -6,6 +6,7 @@ by SCC/CAYU policy and are never granted by this module.
 """
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 import hashlib
@@ -134,10 +135,18 @@ class SQLiteAgentDefinitionStore:
                 END;
             """)
 
+    @contextmanager
     def _connect(self):
         db = sqlite3.connect(self.database)
         db.row_factory = sqlite3.Row
-        return db
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
 
     def propose(self, definition: AgentDefinition) -> AgentDefinitionRecord:
         payload = definition.canonical_payload()
