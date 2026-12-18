@@ -46,3 +46,19 @@ __all__ += [
     "FeasibilityReview", "record_feasibility_review", "verify_feasibility_review",
     "feasibility_review_to_dict",
 ]
+
+from .preinvestment import (
+    AssessmentStatus, PreinvestmentStatus, SCCDecision, ReviewDecision as PreinvestmentReviewDecision,
+    EvidenceRecord, DimensionAssessment as PreinvestmentDimensionAssessment,
+    PreinvestmentInput, PreinvestmentDossier, PreinvestmentReview,
+    PreinvestmentValidationError, committee_digest_is_valid, build_preinvestment_dossier,
+    verify_preinvestment_dossier, record_preinvestment_review, verify_preinvestment_review,
+)
+
+__all__ += [
+    "AssessmentStatus", "PreinvestmentStatus", "SCCDecision", "PreinvestmentReviewDecision",
+    "EvidenceRecord", "PreinvestmentDimensionAssessment", "PreinvestmentInput",
+    "PreinvestmentDossier", "PreinvestmentReview", "PreinvestmentValidationError",
+    "committee_digest_is_valid", "build_preinvestment_dossier",
+    "verify_preinvestment_dossier", "record_preinvestment_review", "verify_preinvestment_review",
+]
