@@ -384,74 +384,101 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
     try:
         body = asdict(dossier)
         expected = body.pop("digest_sha256", None)
-        if dossier.contract != CONTRACT or dossier.stage not in STAGE_DEFINITIONS:
-            return False
         stage = dossier.stage
-        if isinstance(stage, bool) or not isinstance(stage, int) or stage not in STAGE_DEFINITIONS:
+        if dossier.contract != CONTRACT or isinstance(stage, bool) or not isinstance(stage, int):
+            return False
+        if stage not in STAGE_DEFINITIONS:
             return False
         definition = STAGE_DEFINITIONS[stage]
-        if not all(isinstance(v, str) and v.strip() for v in (
+        for value in (
             dossier.project_id, dossier.request_id, dossier.product_id,
             dossier.product_version, dossier.stage_name, dossier.title,
             dossier.previous_dossier_digest_sha256, dossier.created_at,
-        )):
-            return False
+        ):
+            if not isinstance(value, str) or not value.strip():
+                return False
         datetime.fromisoformat(dossier.created_at)
         if len(dossier.previous_dossier_digest_sha256) != 64 or any(
-            c not in "0123456789abcdef" for c in dossier.previous_dossier_digest_sha256
+            char not in "0123456789abcdef" for char in dossier.previous_dossier_digest_sha256
         ):
             return False
-        if dossier.stage_name != definition["name"] or dossier.title != definition["title"]:
-            return False
-        if dossier.previous_stage != stage - 1:
+        if (dossier.stage_name, dossier.title, dossier.previous_stage) != (
+            definition["name"], definition["title"], stage - 1
+        ):
             return False
         if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["deliverables"]):
             return False
-        if any(not isinstance(v, str) or not v.strip() for v in dossier.deliverables.values()):
+        if any(not isinstance(value, str) or not value.strip() for value in dossier.deliverables.values()):
             return False
-        if not isinstance(dossier.deliverable_evidence_refs, dict) or set(dossier.deliverable_evidence_refs) != set(definition["deliverables"]):
+        if not isinstance(dossier.deliverable_evidence_refs, dict):
             return False
-        if any(not _strings(refs, f"evidence.{key}", required=True)
-               for key, refs in dossier.deliverable_evidence_refs.items()):
+        if set(dossier.deliverable_evidence_refs) != set(definition["deliverables"]):
             return False
+        for key, refs in dossier.deliverable_evidence_refs.items():
+            if not _strings(refs, f"evidence.{key}", required=True):
+                return False
+        if not isinstance(dossier.evidence, list) or not isinstance(dossier.findings, list) or not isinstance(dossier.changes, list):
+            return False
+        evidence_by_source: dict[str, dict[str, Any]] = {}
+        evidence_by_id: dict[str, dict[str, Any]] = {}
+        for item in dossier.evidence:
+            if not isinstance(item, dict):
+                return False
+            source_ref = item.get("source_ref")
+            evidence_id = item.get("evidence_id")
+            status = item.get("verification_status")
+            if not all(isinstance(v, str) and v.strip() for v in (source_ref, evidence_id)):
+                return False
+            if status not in {"VERIFIED", "DECLARED_UNVERIFIED", "NOT_VERIFIABLE"}:
+                return False
+            if source_ref in evidence_by_source or evidence_id in evidence_by_id:
+                return False
+            datetime.fromisoformat(item["observed_at"])
+            evidence_by_source[source_ref] = item
+            evidence_by_id[evidence_id] = item
+        for refs in dossier.deliverable_evidence_refs.values():
+            for ref in refs:
+                evidence = evidence_by_source.get(ref) or evidence_by_id.get(ref)
+                if evidence is None or evidence["verification_status"] != "VERIFIED":
+                    return False
+        for finding in dossier.findings:
+            if not isinstance(finding, dict):
+                return False
+            if set(finding.get("evidence_ids", ())) - set(evidence_by_id):
+                return False
+        for change in dossier.changes:
+            if not isinstance(change, dict):
+                return False
+            if not change.get("affected_assets") or not change.get("test_evidence_refs") or not change.get("rollback_ref"):
+                return False
         if dossier.read_only_diagnosis is not (stage == 1):
             return False
         if dossier.funding_authorized is not False or dossier.external_actions_authorized is not False:
             return False
         if dossier.human_decision_required is not True:
             return False
-        if dossier.status not in {x.value for x in RouteBStatus}:
-            return False
-        if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["deliverables"]):
-            return False
-        if any(not isinstance(value, str) or not value.strip() for value in dossier.deliverables.values()):
-            return False
-        if not isinstance(dossier.deliverable_evidence_refs, dict) or set(dossier.deliverable_evidence_refs) != set(definition["deliverables"]):
-            return False
-        if any(not _strings(refs, f"evidence.{key}", required=True)
-               for key, refs in dossier.deliverable_evidence_refs.items()):
-            return False
-        evidence_sources = {item["source_ref"] for item in dossier.evidence if item.get("verification_status") == "VERIFIED"}
-        evidence_ids = {item["evidence_id"] for item in dossier.evidence if item.get("verification_status") == "VERIFIED"}
-        if any(set(refs) - evidence_sources - evidence_ids
-               for refs in dossier.deliverable_evidence_refs.values()):
+        if dossier.status not in {item.value for item in RouteBStatus}:
             return False
         if stage == 1 and dossier.changes:
             return False
         if stage == 5 and not dossier.changes:
             return False
-        unverified_evidence = {
-            item["source_ref"] for item in dossier.evidence
-            if item.get("verification_status") != "VERIFIED"
+        unverified = any(item["verification_status"] != "VERIFIED" for item in dossier.evidence)
+        test_refs = {
+            ref for item in dossier.evidence if item["verification_status"] == "VERIFIED"
+            for ref in (item["source_ref"], item["evidence_id"])
         }
-        evidence_sources = {item["source_ref"] for item in dossier.evidence}
         changes_unverified = any(
-            not set(item.get("test_evidence_refs", ())).issubset(evidence_sources - unverified_evidence)
+            not set(item["test_evidence_refs"]).issubset(test_refs)
             for item in dossier.changes
         )
-        conditions = bool(dossier.unresolved_questions) or bool(unverified_evidence) or (
-            stage in {1, 2, 3, 4, 6, 7} and not dossier.evidence
-        ) or (stage == 5 and changes_unverified)
+        conditions = (
+            bool(dossier.unresolved_questions) or unverified
+            or (stage in {1, 2, 3, 4, 6, 7} and not dossier.evidence)
+            or (stage == 5 and changes_unverified)
+            or (stage in {1, 2, 3, 4, 6, 7}
+                and any(x["severity"] == "CRITICAL" for x in dossier.findings))
+        )
         if dossier.status == RouteBStatus.READY_FOR_SCC_REVIEW.value and conditions:
             return False
         if dossier.status == RouteBStatus.CONDITIONAL.value and not conditions:
@@ -463,7 +490,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
         if any(item.get("external_effect") for item in dossier.changes) and not dossier.human_authorization_refs:
             return False
         return isinstance(expected, str) and expected == _digest(body)
-    except (TypeError, ValueError, AttributeError):
+    except (TypeError, ValueError, AttributeError, KeyError):
         return False
 
 def record_route_b_review(
