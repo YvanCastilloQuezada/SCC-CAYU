@@ -41,3 +41,47 @@ def test_committee_rejects_unbounded_debate():
     except ValueError:
         return
     raise AssertionError("max_rounds above two must be rejected")
+
+
+
+def test_malformed_model_fields_are_normalized_not_split_into_characters():
+    invoker = FakeInvoker()
+
+    def malformed(*, agent_id, task):
+        if agent_id == "sdlc.red_team":
+            return {
+                "summary": "Malformed arrays",
+                "unresolved_questions": "not-a-list",
+                "new_risks": {"not": "a list"},
+                "material_changes": None,
+            }
+        if agent_id == "sdlc.committee_moderator":
+            return {
+                "recommendation": "GO",
+                "executive_summary": "Test",
+                "evidence": ["not-an-object", {"source": "valid-shape"}],
+                "assumptions": "should-not-be-split",
+                "risks": {"unexpected": "mapping"},
+                "unresolved_questions": None,
+            }
+        return {
+            "position": "CONDITIONAL",
+            "summary": "Malformed agent arrays",
+            "evidence": ["not-an-object", {"source": "valid-shape"}],
+            "assumptions": "abc",
+            "risks": {"unexpected": "mapping"},
+            "questions": None,
+            "dissent_from": "other-agent",
+        }
+
+    result = OpportunityCommittee(malformed, max_rounds=1).run(
+        project_id="P-2", request_id="R-2", idea="SaaS BIM para arquitectura"
+    )
+    assert result.recommendation == "GO"
+    assert result.assumptions == []
+    assert result.risks == []
+    assert result.unresolved_questions == []
+    for opinion in result.opinions:
+        assert all(isinstance(item, dict) for item in opinion["evidence"])
+        assert all(isinstance(item, str) for item in opinion["assumptions"])
+        assert all(isinstance(item, str) for item in opinion["risks"])
