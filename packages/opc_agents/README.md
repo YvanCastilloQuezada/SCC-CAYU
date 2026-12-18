@@ -38,6 +38,8 @@ The repository's architecture explicitly requires using CAYU's generated 0.28.0 
 
 The Stage 3 contract is implemented in `product_blueprint.py`. It builds a versioned product anteproject containing problem, value proposition, target users, scope/exclusions, requirements and acceptance criteria, conceptual architecture, user journeys, constraints, assumptions, risks, open questions and traceable evidence references.
 
-Entry gates consume the pre-investment committee dossier plus commercial, technical, legal and financial viability statuses. GO with all four statuses VALIDATED yields READY_FOR_SCC_REVIEW; PIVOT yields REVISION_REQUIRED; NO_GO yields BLOCKED. Conditional or unassessed viability also prevents a ready baseline. SCC acceptance remains mandatory and the contract never authorizes funding.
+Entry gates consume the pre-investment committee dossier plus commercial, technical, legal and financial viability statuses. GO with all four statuses VALIDATED yields READY_FOR_SCC_REVIEW; PIVOT yields REVISION_REQUIRED; NO_GO yields BLOCKED. Conditional, failed or unassessed viability prevents a ready baseline. Validation also enforces collection shapes, unique identifiers, scope consistency, requirement-to-user/evidence traceability, component-to-requirement traceability, valid dependencies and an acyclic conceptual architecture.
 
-See `docs/STAGE_03_PRODUCT_BLUEPRINT.md`. Tests are authored but not yet executed in the target environment.
+SCC approval is a separate `scc.product_blueprint.review.v1` record bound to the exact blueprint digest. It supports acceptance, conditional acceptance, changes requested and rejection. The trusted SCC authorization boundary must supply reviewer_ref; this package does not authenticate reviewers. Neither blueprint nor review authorizes funding. Evidence references remain unverified until checked at source.
+
+See `docs/STAGE_03_PRODUCT_BLUEPRINT.md`. Expanded tests are authored but not yet executed in the target environment.
