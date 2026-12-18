@@ -7,7 +7,6 @@ from enum import Enum
 from typing import Any, Mapping, Sequence
 import hashlib
 import json
-import re
 
 CONTRACT = "scc.product_blueprint.stage3.v1"
 REVIEW_CONTRACT = "scc.product_blueprint.review.v1"
