@@ -360,8 +360,14 @@ class SQLiteAgentIntakeStore:
         if intake_record.intake.requested_by != definition.requested_by:
             raise AgentLifecycleError("intake and definition requester mismatch")
         with self._db() as db:
-            db.execute("INSERT INTO agent_intake_links VALUES (?,?,?,?)",
+            db.execute("INSERT OR IGNORE INTO agent_intake_links VALUES (?,?,?,?)",
                        (intake_id, definition.agent_id, definition.version, _now()))
+            linked = db.execute(
+                "SELECT 1 FROM agent_intake_links WHERE intake_id=? AND agent_id=? AND version=?",
+                (intake_id, definition.agent_id, definition.version),
+            ).fetchone()
+            if linked is None:
+                raise AgentLifecycleError("failed to persist intake-to-definition link")
 
     def linked_definitions(self, intake_id: str) -> tuple[tuple[str, str], ...]:
         self.get(intake_id)
