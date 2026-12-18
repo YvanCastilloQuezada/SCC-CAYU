@@ -68,13 +68,14 @@ def sample_input(**overrides):
     assessments={name:DimensionAssessment(
         AssessmentStatus.VALIDATED,"Documented review",(f"{name} finding",),(),(),(f"E-{name[:3].upper()}",)
     ) for name in ("commercial","technical","legal","financial")}
+    stage1, stage1_review = approved_stage1()
     values=dict(
         project_id="PRJ-2",request_id="REQ-2",idea="Build a project collaboration product",
         problem_definition="Teams lose time coordinating project information",
         target_customer="Small architecture practices",proposed_value="Reduce coordination overhead",
         committee_result=committee_result(),assessments=assessments,evidence=evidence,
         alternatives=("Build product","Use existing platform"),critical_unknowns=(),proposed_pivot="",
-        preliminary_study_dossier=approved_stage1()[0], preliminary_study_review=approved_stage1()[1],
+        preliminary_study_dossier=stage1, preliminary_study_review=stage1_review,
     )
     values.update(overrides)
     return PreinvestmentInput(**values)
