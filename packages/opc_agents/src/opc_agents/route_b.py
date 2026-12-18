@@ -329,6 +329,13 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         raise RouteBValidationError("B7 requires operational acceptance criteria")
     if any(item["external_effect"] for item in changes) and not data.human_authorization_refs:
         raise RouteBValidationError("external-effect changes require explicit authorization references")
+    change_assets = {asset for item in changes for asset in item["affected_assets"]}
+    if data.stage == 6 and not changes:
+        # B6 must validate the completed B5 change set, supplied in the predecessor dossier.
+        if data.previous_dossier is None or not data.previous_dossier.changes:
+            raise RouteBValidationError("B6 requires a non-empty B5 change set to validate")
+    if data.stage == 7 and not data.previous_dossier.changes and not data.previous_dossier.deliverables:
+        raise RouteBValidationError("B7 requires an accepted B6 validation record")
 
     risks = _strings(data.risks, "risks")
     dependencies = _strings(data.dependencies, "dependencies")
