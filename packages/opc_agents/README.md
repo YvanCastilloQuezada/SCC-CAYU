@@ -80,3 +80,10 @@ Route B is a separate seven-stage lifecycle for products that already exist. Its
 The lifecycle contract is implemented in `src/opc_agents/route_b.py`, with tests in `tests/test_route_b.py` and the process definition in `../../docs/ROUTE_B_EXISTING_PRODUCT.md`. Every stage has a digest-bound predecessor gate and requires evidence references for each mandatory deliverable. B1 is read-only; B3 requires an explicit strategy; B5 records controlled changes with test and rollback references; B6 validates the accepted B5 change set. External-effect changes require human authorization references and remain unauthorized by this package.
 
 These contracts do not scan repositories, verify evidence authenticity, execute changes, run tests, migrate production data, deploy, authenticate SCC reviewers or persist audit records. Those capabilities must be connected through SCC governance and CAYU's documented runtime APIs before claiming an operational Route B.
+
+
+### Lifecycle hardening gates
+
+Route A stages 5–10 require every deliverable and milestone evidence reference to resolve in the stage evidence register. Deliverables must contain substantive content, not placeholders. Lifecycle timestamps are timezone-aware.
+
+Route B stages B1–B7 use a separate product-intervention chain. Evidence IDs and source references must be unique and resolvable; timestamps include an explicit timezone; B5 test references must resolve to verified evidence; B6 must enumerate every B5 change through `validated_change_ids`. These are structural controls only: SCC must authenticate reviewers and independently verify evidence provenance, while CAYU performs authorized execution.
