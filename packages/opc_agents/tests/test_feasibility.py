@@ -18,7 +18,7 @@ from opc_agents.feasibility import (
 def approved_blueprint():
     stage2_dossier, stage2_review = approved_stage2()
     blueprint = build_product_blueprint(BlueprintInput(
-        project_id="PRJ-001", request_id="REQ-004", product_name="Product",
+        project_id="PRJ-001", request_id="REQ-001", product_name="Product",
         problem_statement="Defined problem", value_proposition="Defined value",
         target_users=(ProductUser("SME", "Problem", "Outcome"),),
         in_scope=("Core workflow",), out_of_scope=("Native engine",),
