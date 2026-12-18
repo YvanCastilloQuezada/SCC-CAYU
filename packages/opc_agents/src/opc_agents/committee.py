@@ -214,6 +214,15 @@ class OpportunityCommittee:
                 "risks": ["Síntesis del comité no completada."],
                 "unresolved_questions": ["Repetir el comité después de corregir la ejecución."],
             }
+        if not isinstance(synthesis, Mapping):
+            synthesis = {
+                "recommendation": "PIVOT",
+                "executive_summary": "El moderador devolvió una respuesta no estructurada. Requiere revisión humana.",
+                "evidence": [],
+                "assumptions": [],
+                "risks": ["Formato de síntesis inválido."],
+                "unresolved_questions": ["Repetir el comité con salida JSON válida."],
+            }
         recommendation = str(synthesis.get("recommendation", "PIVOT")).upper()
         if recommendation not in {"GO", "NO_GO", "PIVOT"}:
             recommendation = "PIVOT"
