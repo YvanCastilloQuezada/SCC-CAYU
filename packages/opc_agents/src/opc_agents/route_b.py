@@ -288,6 +288,14 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
             "evidence_ids": refs, "component_ref": item.component_ref.strip(),
         })
 
+    evidence_sources = {item["source_ref"] for item in evidence}
+    evidence_ids_set = {item["evidence_id"] for item in evidence}
+    for deliverable, refs in deliverable_evidence.items():
+        if set(refs) - evidence_sources - evidence_ids_set:
+            raise RouteBValidationError(
+                f"deliverable {deliverable} references evidence that is not present in the evidence register"
+            )
+
     changes: list[dict[str, Any]] = []
     change_ids: set[str] = set()
     for item in data.changes:
