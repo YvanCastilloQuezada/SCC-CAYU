@@ -194,8 +194,9 @@ def _verify_previous(stage: int, dossier: Any, review: Any) -> tuple[int, str]:
             raise StageDeliveryValidationError("Stage 5 requires the Stage 4 feasibility dossier and SCC review")
         if not verify_feasibility_dossier(dossier) or not verify_feasibility_review(review, dossier):
             raise StageDeliveryValidationError("Stage 4 dossier or SCC review is invalid")
-        if dossier.stage != 4 or review.decision != FeasibilityReviewDecision.ACCEPTED.value:
-            raise StageDeliveryValidationError("Stage 4 must be explicitly ACCEPTED by SCC before Stage 5")
+        if (dossier.stage != 4 or dossier.status != "FEASIBLE_FOR_SCC_REVIEW"
+                or review.decision != FeasibilityReviewDecision.ACCEPTED.value):
+            raise StageDeliveryValidationError("Stage 4 must be FEASIBLE_FOR_SCC_REVIEW and explicitly ACCEPTED by SCC before Stage 5")
         if dossier.project_id != review.project_id or dossier.request_id != review.request_id:
             raise StageDeliveryValidationError("Stage 4 project/request identifiers do not match")
         return 4, dossier.digest_sha256
@@ -206,6 +207,8 @@ def _verify_previous(stage: int, dossier: Any, review: Any) -> tuple[int, str]:
         raise StageDeliveryValidationError(f"Stage {expected_previous} dossier or SCC review is invalid")
     if dossier.stage != expected_previous or review.stage != expected_previous:
         raise StageDeliveryValidationError(f"Stage {stage} requires Stage {expected_previous}, not another stage")
+    if dossier.status != DeliveryStatus.READY_FOR_SCC_REVIEW.value:
+        raise StageDeliveryValidationError(f"Stage {expected_previous} dossier is not READY_FOR_SCC_REVIEW")
     if review.decision != DeliveryReviewDecision.ACCEPTED.value:
         raise StageDeliveryValidationError(f"Stage {expected_previous} must be explicitly ACCEPTED by SCC")
     if dossier.project_id != review.project_id or dossier.request_id != review.request_id:
@@ -293,6 +296,7 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
     return StageDeliveryDossier(**body, digest_sha256=_digest(body))
 
 def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
+    """Validate the full structural contract; SCC must separately verify evidence."""
     if not isinstance(dossier, StageDeliveryDossier):
         return False
     try:
@@ -302,21 +306,55 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
                 or not isinstance(dossier.stage, int) or dossier.stage not in STAGE_DEFINITIONS):
             return False
         definition = STAGE_DEFINITIONS[dossier.stage]
+        for value in (dossier.project_id, dossier.request_id, dossier.stage_name,
+                      dossier.title, dossier.previous_dossier_digest_sha256, dossier.created_at):
+            if not isinstance(value, str) or not value.strip():
+                return False
+        if len(dossier.previous_dossier_digest_sha256) != 64 or any(
+            char not in "0123456789abcdef" for char in dossier.previous_dossier_digest_sha256
+        ):
+            return False
+        datetime.fromisoformat(dossier.created_at)
+        if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["required_deliverables"]):
+            return False
+        if any(not isinstance(value, str) or not value.strip() for value in dossier.deliverables.values()):
+            return False
+        if not isinstance(dossier.milestones, list) or not dossier.milestones:
+            return False
+        milestone_ids: set[str] = set()
+        for item in dossier.milestones:
+            if not isinstance(item, dict) or set(item) != {
+                "milestone_id", "name", "owner_ref", "due_date",
+                "acceptance_criteria", "evidence_refs",
+            }:
+                return False
+            for field in ("milestone_id", "name", "owner_ref"):
+                if not isinstance(item[field], str) or not item[field].strip():
+                    return False
+            if item["milestone_id"] in milestone_ids:
+                return False
+            milestone_ids.add(item["milestone_id"])
+            _valid_iso_date(item["due_date"], "milestone.due_date")
+            if not _strings(item["acceptance_criteria"], "milestone.acceptance_criteria"):
+                return False
+            if not _strings(item["evidence_refs"], "milestone.evidence_refs"):
+                return False
+        for field in ("risks", "dependencies", "acceptance_criteria", "evidence_refs", "unresolved_questions"):
+            _strings(getattr(dossier, field), field)
+        if not dossier.acceptance_criteria or not dossier.evidence_refs:
+            return False
         expected_status = (
-            DeliveryStatus.CONDITIONAL.value
-            if dossier.unresolved_questions or not dossier.evidence_refs
+            DeliveryStatus.CONDITIONAL.value if dossier.unresolved_questions
             else DeliveryStatus.READY_FOR_SCC_REVIEW.value
         )
-        expected_conditions = []
-        if dossier.unresolved_questions:
-            expected_conditions.append("Unresolved questions remain: " + "; ".join(dossier.unresolved_questions))
-        if not dossier.evidence_refs:
-            expected_conditions.append("No stage-level evidence references were supplied")
+        expected_conditions = (
+            ["Unresolved questions remain: " + "; ".join(dossier.unresolved_questions)]
+            if dossier.unresolved_questions else []
+        )
         return (
             dossier.stage_name == definition["name"]
             and dossier.title == definition["title"]
             and dossier.previous_stage == dossier.stage - 1
-            and set(dossier.deliverables) == set(definition["required_deliverables"])
             and dossier.status == expected_status
             and dossier.decision_conditions == expected_conditions
             and dossier.human_decision_required is True
@@ -324,7 +362,7 @@ def verify_stage_delivery_dossier(dossier: StageDeliveryDossier) -> bool:
             and dossier.external_actions_authorized is False
             and isinstance(expected, str) and expected == _digest(body)
         )
-    except (TypeError, ValueError, AttributeError):
+    except (TypeError, ValueError, AttributeError, KeyError):
         return False
 
 def record_stage_delivery_review(
@@ -368,18 +406,17 @@ def verify_stage_delivery_review(review: StageDeliveryReview, dossier: StageDeli
         body = asdict(review)
         expected = body.pop("digest_sha256", None)
         valid_decisions = {item.value for item in DeliveryReviewDecision}
+        comments = _strings(review.comments, "review.comments")
+        conditions = _strings(review.conditions, "review.conditions")
         valid_conditions = (
-            review.decision == DeliveryReviewDecision.ACCEPTED_WITH_CONDITIONS.value
-            and bool(review.conditions)
-        ) or (
-            review.decision != DeliveryReviewDecision.ACCEPTED_WITH_CONDITIONS.value
-            and not review.conditions
+            bool(conditions) if review.decision == DeliveryReviewDecision.ACCEPTED_WITH_CONDITIONS.value
+            else not conditions
         )
-        rejection_has_reason = (
-            review.decision != DeliveryReviewDecision.REJECTED.value or bool(review.comments)
-        )
+        rejection_has_reason = review.decision != DeliveryReviewDecision.REJECTED.value or bool(comments)
+        datetime.fromisoformat(review.reviewed_at)
         return (
             review.contract == REVIEW_CONTRACT
+            and isinstance(review.review_id, str) and bool(review.review_id.strip())
             and review.project_id == dossier.project_id
             and review.request_id == dossier.request_id
             and review.stage == dossier.stage
@@ -391,7 +428,7 @@ def verify_stage_delivery_review(review: StageDeliveryReview, dossier: StageDeli
             and review.external_actions_authorized is False
             and isinstance(expected, str) and expected == _digest(body)
         )
-    except (TypeError, ValueError, AttributeError):
+    except (TypeError, ValueError, AttributeError, KeyError):
         return False
 
 def build_stage5_business_plan(data: StageDeliveryInput) -> StageDeliveryDossier:
