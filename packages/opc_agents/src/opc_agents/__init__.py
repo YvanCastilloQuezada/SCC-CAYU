@@ -77,3 +77,24 @@ __all__ += [
     "build_preliminary_study", "verify_preliminary_study",
     "record_preliminary_study_review", "verify_preliminary_study_review",
 ]
+
+from .delivery_lifecycle import (
+    STAGE_DEFINITIONS, DeliveryStatus, DeliveryReviewDecision, DeliveryMilestone,
+    StageDeliveryInput, StageDeliveryDossier, StageDeliveryReview,
+    StageDeliveryValidationError, build_stage_delivery_dossier,
+    verify_stage_delivery_dossier, record_stage_delivery_review,
+    verify_stage_delivery_review, build_stage5_business_plan,
+    build_stage6_development, build_stage7_implementation,
+    build_stage8_launch, build_stage9_operations, build_stage10_evolution,
+)
+
+__all__ += [
+    "STAGE_DEFINITIONS", "DeliveryStatus", "DeliveryReviewDecision",
+    "DeliveryMilestone", "StageDeliveryInput", "StageDeliveryDossier",
+    "StageDeliveryReview", "StageDeliveryValidationError",
+    "build_stage_delivery_dossier", "verify_stage_delivery_dossier",
+    "record_stage_delivery_review", "verify_stage_delivery_review",
+    "build_stage5_business_plan", "build_stage6_development",
+    "build_stage7_implementation", "build_stage8_launch",
+    "build_stage9_operations", "build_stage10_evolution",
+]
