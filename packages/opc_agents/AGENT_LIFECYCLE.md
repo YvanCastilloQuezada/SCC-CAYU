@@ -17,7 +17,7 @@ configuration or assignments.
   reserved legal, financial, security and external-effect decisions remain subject to
   SCC policy and human authority.
 
-## Stage 0 — Initial formulation (mandatory)
+## Stage 0 — Initial formulation (mandatory and in current scope)
 
 Before designing a specialist, create an AgentIntake. It must state:
 
@@ -39,6 +39,13 @@ Before designing a specialist, create an AgentIntake. It must state:
 The Director may draft this intake, but cannot approve its own proposal. An incomplete
 intake returns for clarification; it must not silently invent missing project facts.
 
+The creation-stage implementation now persists this formulation in SQLite through
+SQLiteAgentIntakeStore, calculates an integrity digest, and links each proposed definition
+version to its originating intake. AgentCreationWorkflow.formulate() records the intake;
+design_specialist() only permits a proposal when project, requester and request origin
+match the intake. Identity authentication and final SCC approval are deliberately deferred
+until the later governance/integration stage.
+
 ## Lifecycle states and transitions
 
 | State | Meaning | Who/what can cause it |
@@ -52,7 +59,9 @@ intake returns for clarification; it must not silently invent missing project fa
 | REJECTED | Proposal denied; retained for audit | SCC authorized decision |
 
 A new version is a new immutable definition record, normally proposed as a semantic
-version increment. Updating an agent never edits an approved version. The new version
+version increment. AgentDefinitionFactory.create_revision() requires an existing version,
+the same project scope and a strictly increasing semantic version. The new version remains
+PROPOSED and must be reviewed separately. Updating an agent never edits an approved version. The new version
 must repeat review and approval; the previous version remains available for audit and
 rollback decisions. Retiring a version does not delete its evidence.
 
@@ -101,6 +110,13 @@ runtime adapter and must not be simulated by changing only the catalog state.
   mutation and before activation/suspension/retirement.
 - AgentDirector: proposes specialist definitions and enforces project context
   boundaries in its own prompt compilation flow.
+
+**Current phase boundary:** the present work is the agent creation and definition stage.
+Identity, authentication, approval authority and SCC service integration are deferred by
+design to the later governance stage; no identity provider is being implemented here.
+The initial formulation and design workflow are locally persisted and linked, but the
+operational activation and CAYU runtime integration are not part of this creation-stage
+completion.
 
 **Not yet an end-to-end SCC integration:** the connected SCC repository's current README
 still describes SCC as authority over agents, tasks and memory, whereas the agreed
