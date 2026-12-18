@@ -250,3 +250,31 @@ def test_evidence_timestamp_must_include_timezone():
     evidence = (replace(data.evidence[0], observed_at="2026-12-18T10:00:00"), *data.evidence[1:])
     with pytest.raises(RouteBValidationError, match="explicit timezone"):
         build_route_b_dossier(replace(data, evidence=evidence))
+
+
+
+def test_route_b_verifier_rejects_non_boolean_external_effect_even_with_valid_digest():
+    import hashlib
+    import json
+
+    b5 = build_route_b_dossier(stage_input(5))
+    changes = [dict(item) for item in b5.changes]
+    changes[0]["external_effect"] = "false"
+    forged = replace(b5, changes=changes, digest_sha256="")
+    body = forged.__dict__.copy()
+    body.pop("digest_sha256")
+    digest = hashlib.sha256(json.dumps(
+        body, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False
+    ).encode("utf-8")).hexdigest()
+    forged = replace(forged, digest_sha256=digest)
+    assert not verify_route_b_dossier(forged)
+
+
+def test_change_execution_records_are_rejected_outside_b5():
+    change = RouteBChange(
+        "CHG-OUTSIDE-B5", "Modify an existing component", "component:api",
+        "v1", "v2", "agent:implementation", ("src/api",),
+        ("artifact://test:api:001",), "rollback:v1", False,
+    )
+    with pytest.raises(RouteBValidationError, match="only valid in B5"):
+        build_route_b_dossier(stage_input(2, changes=(change,)))
