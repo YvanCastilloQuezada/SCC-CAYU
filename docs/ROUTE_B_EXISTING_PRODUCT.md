@@ -139,3 +139,11 @@ Debe registrar la versión aceptada, configuración de referencia, dependencias,
 ## Alcance de la implementación
 
 Este documento define el proceso objetivo de Ruta B. No declara que sus contratos de software, persistencia, workers, herramientas de diagnóstico o integración CAYU ya estén implementados. La implementación debe añadirse en un módulo independiente (route_b.py) y pruebas propias, sin alterar los contratos de Ruta A.
+
+
+## Additional verifier invariants
+
+- Change execution records are permitted only in B5; B1 remains read-only and B2–B4/B6–B7 cannot smuggle execution records into their dossiers.
+- The dossier verifier independently checks the exact change-record schema, non-empty identifiers and rollback reference, unique change IDs, list-valued affected assets/test references, and a real boolean `external_effect`.
+- B6 requires explicit acceptance criteria. Its builder binds the complete `validated_change_ids` set to the immediately preceding B5 dossier; the standalone dossier verifier can validate structure and digest, but cannot independently prove predecessor-set equality without loading that predecessor.
+- B5 test-evidence references must resolve to records marked `VERIFIED`; a digest alone does not establish that the underlying test actually ran.
