@@ -131,3 +131,7 @@ The implementation is in `src/opc_agents/agent_director/`. It defines immutable 
 The Director cannot grant permissions, select unauthorized tools, approve work or perform external side effects. SCC remains authoritative for policy and approvals; CAYU remains the only execution runtime. Project-specific context is carried in each manifest and assignment and must not be shared through mutable global prompt state.
 
 See `AGENT_DIRECTOR.md` for usage and limitations. Tests are in `tests/test_agent_director.py`.
+
+
+### Governed specialist creation
+The central Agent Director can propose a new highly specialized role when the catalog has a genuine capability gap; the owner or Product Owner can request one. Definitions remain `PROPOSED` until an independently authenticated, project-scoped SCC human decision is validated. A proposal never starts an agent or grants permissions, tools, models, budgets or external-action authority. See `AGENT_DIRECTOR.md` and `src/opc_agents/dynamic_agents.py`.
