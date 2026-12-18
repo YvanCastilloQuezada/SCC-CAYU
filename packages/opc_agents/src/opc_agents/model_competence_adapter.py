@@ -257,9 +257,13 @@ class OpenAICompatibleCompetenceEvaluator:
                 messages=messages, model=profile.model_id, tools=tool_definitions or None
             )
             more = current.get("usage") or {}
-            prompt_tokens += int(more.get("prompt_tokens", 0) or 0)
-            completion_tokens += int(more.get("completion_tokens", 0) or 0)
-            total_tokens += int(more.get("total_tokens", 0) or 0)
+            more_prompt = int(more.get("prompt_tokens", 0) or 0)
+            more_completion = int(more.get("completion_tokens", 0) or 0)
+            prompt_tokens += more_prompt
+            completion_tokens += more_completion
+            # Some OpenAI-compatible servers omit total_tokens even when they
+            # provide prompt/completion counts. Preserve the measurable total.
+            total_tokens += int(more.get("total_tokens") or (more_prompt + more_completion))
         else:
             raise ModelExecutionError("tool-call iteration limit exceeded")
         latency_ms = (monotonic() - started) * 1000
