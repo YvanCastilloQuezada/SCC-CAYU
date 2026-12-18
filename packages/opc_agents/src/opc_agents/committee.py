@@ -227,6 +227,7 @@ class OpportunityCommittee:
 
         synthesis_task = {
             **task,
+            "phase": "synthesis",
             "opinions": [asdict(x) for x in opinions],
             "round_summaries": round_summaries,
             "instruction": (
