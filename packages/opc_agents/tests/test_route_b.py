@@ -35,10 +35,14 @@ def stage_input(stage, previous=None, review=None, **overrides):
         values["changes"] = (RouteBChange(
             "CHG-001", "Refactor authentication boundary", "component:auth",
             "v2.4.1", "v2.4.2-rc1", "agent:implementation",
-            ("src/auth", "tests/auth"), ("test:auth-regression:001",),
+            ("src/auth", "tests/auth"), ("artifact://test:auth-regression:001",),
             "rollback:release-v2.4.1", False),)
-        values["evidence"] = tuple(replace(item, verification_status="VERIFIED")
-                                   for item in evidence)
+        values["evidence"] = tuple(
+            replace(item, verification_status="VERIFIED",
+                    source_ref="artifact://test:auth-regression:001")
+            if item.evidence_id == "E-5-1" else item
+            for item in evidence
+        )
     if stage in {6, 7}:
         values["acceptance_criteria"] = ("Operational acceptance owner assigned",)
     values.update(overrides)
@@ -163,3 +167,18 @@ def test_route_b_verifier_rejects_forged_status_and_structure():
     dossier = build_route_b_dossier(stage_input(1))
     assert not verify_route_b_dossier(replace(dossier, status="READY_FOR_SCC_REVIEW",
         unresolved_questions=["Unresolved"])) 
+
+
+def test_b5_rejects_unverified_change_test_evidence():
+    data = stage_input(5)
+    evidence = tuple(
+        replace(item, source_ref="artifact://other-evidence")
+        if item.evidence_id == "E-5-1" else item
+        for item in data.evidence)
+    dossier = build_route_b_dossier(replace(data, evidence=evidence))
+    assert dossier.status == "CONDITIONAL"
+    assert any("test evidence must resolve" in item for item in dossier.unresolved_questions) is False
+    with pytest.raises(RouteBValidationError, match="only READY_FOR_SCC_REVIEW"):
+        record_route_b_review(dossier, review_id="REV-B5-TEST-UNVERIFIED",
+            decision=RouteBDecision.ACCEPTED, reviewer_ref="scc:reviewer",
+            reviewed_digest_sha256=dossier.digest_sha256)
