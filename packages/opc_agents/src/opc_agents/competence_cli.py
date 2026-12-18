@@ -75,6 +75,7 @@ def main(argv=None) -> int:
         "run_id": report.run_id, "agent_id": report.agent_id, "status": report.status,
         "tests_total": len(report.results), "tests_passed": sum(item.passed for item in report.results),
         "tests_failed": sum(not item.passed for item in report.results),
+        "aggregate_metrics": dict(report.aggregate_metrics),
         "report_digest": report.digest,
     }, ensure_ascii=False, indent=2))
     return 0 if report.status == "PASS" else 2
