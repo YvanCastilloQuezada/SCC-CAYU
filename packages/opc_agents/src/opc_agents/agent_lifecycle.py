@@ -55,6 +55,8 @@ class AgentIntake:
         for field in ("intake_id", "project_id", "requested_by", "request_origin",
                       "problem_statement", "expected_outcome"):
             object.__setattr__(self, field, _required(getattr(self, field), field))
+        if self.request_origin not in {"OWNER", "PO", "DIRECTOR"}:
+            raise AgentLifecycleError("request_origin must be OWNER, PO or DIRECTOR")
         for field in ("required_knowledge", "required_integrations", "data_domains",
                       "constraints", "out_of_scope", "success_metrics"):
             values = getattr(self, field)
