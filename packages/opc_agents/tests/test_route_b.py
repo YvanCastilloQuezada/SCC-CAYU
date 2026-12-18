@@ -158,3 +158,41 @@ def test_stage_b5_cannot_execute_without_approved_intervention_strategy():
         reviewer_ref="scc:r", reviewed_digest_sha256=d2.digest_sha256)
     with pytest.raises(RouteBValidationError, match="Stage 3"):
         build_route_b_dossier(stage_input(5, d2, r2))
+
+
+def test_stage_b6_requires_typed_test_and_user_acceptance_evidence():
+    previous, review = None, None
+    for stage in range(1, 6):
+        d = build_route_b_dossier(stage_input(
+            stage, previous, review,
+            strategy=InterventionStrategy.RECOVER.value if stage == 3 else ""))
+        review = record_route_b_review(
+            d, review_id=f"V{stage}", decision=RouteBDecision.ACCEPTED,
+            reviewer_ref="scc:r", reviewed_digest_sha256=d.digest_sha256)
+        previous = d
+    data = stage_input(6, previous, review)
+    with pytest.raises(RouteBValidationError, match="requires evidence of type"):
+        build_route_b_dossier(data)
+    typed = (
+        RouteBEvidence("TEST-REG", "Regression executed", "test://regression",
+            "TEST_RESULT", "VERIFIED", "2026-12-18"),
+        RouteBEvidence("TEST-SEC", "Security checks executed", "test://security",
+            "TEST_RESULT", "VERIFIED", "2026-12-18"),
+        RouteBEvidence("TEST-DATA", "Data integrity checked", "test://data",
+            "TEST_RESULT", "VERIFIED", "2026-12-18"),
+        RouteBEvidence("TEST-PERF", "Performance tested", "test://performance",
+            "TEST_RESULT", "VERIFIED", "2026-12-18"),
+        RouteBEvidence("UAT-1", "User acceptance recorded", "uat://session",
+            "USER_INTERVIEW", "VERIFIED", "2026-12-18"),
+    )
+    evidence_map = dict(data.deliverable_evidence_refs)
+    evidence_map.update({
+        "regression_results": ("TEST-REG",),
+        "security_validation": ("TEST-SEC",),
+        "data_integrity_validation": ("TEST-DATA",),
+        "performance_validation": ("TEST-PERF",),
+        "user_acceptance_results": ("UAT-1",),
+    })
+    accepted = build_route_b_dossier(replace(
+        data, evidence=typed, deliverable_evidence_refs=evidence_map))
+    assert accepted.status == RouteBStatus.READY_FOR_SCC_REVIEW.value
