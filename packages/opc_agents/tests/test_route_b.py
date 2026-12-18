@@ -19,7 +19,10 @@ def stage_input(stage, previous=None, review=None, **overrides):
             "repository inspection", "VERIFIED")
         for i, key in enumerate(STAGE_DEFINITIONS[stage]["deliverables"], 1)
     )
-    refs = {key: (f"evidence:{stage}:{key}",) for key in STAGE_DEFINITIONS[stage]["deliverables"]}
+    refs = {
+        key: (f"artifact://{stage}/{key}",)
+        for key in STAGE_DEFINITIONS[stage]["deliverables"]
+    }
     values = dict(
         stage=stage, project_id="PRJ-B", request_id="REQ-B", product_id="PROD-EXISTING-01",
         product_version="v2.4.1", previous_dossier=previous, previous_review=review,
@@ -195,3 +198,11 @@ def test_b5_rejects_unverified_change_test_evidence():
         record_route_b_review(dossier, review_id="REV-B5-TEST-UNVERIFIED",
             decision=RouteBDecision.ACCEPTED, reviewer_ref="scc:reviewer",
             reviewed_digest_sha256=dossier.digest_sha256)
+
+
+def test_deliverable_evidence_reference_must_exist_in_evidence_register():
+    data = stage_input(1)
+    refs = dict(data.deliverable_evidence_refs)
+    refs["repository_inventory"] = ("artifact://missing/repository-inventory",)
+    with pytest.raises(RouteBValidationError, match="not present in the evidence register"):
+        build_route_b_dossier(replace(data, deliverable_evidence_refs=refs))
