@@ -72,3 +72,10 @@ The Stage 2 gate consumes a digest-verified committee result, four mandatory via
 SCC records a separate decision bound to the exact dossier digest. The dossier recommendation is not an investment approval, and funding/external side effects remain disabled. Reviewer authentication and authorization remain responsibilities of SCC's trusted boundary.
 
 See `docs/STAGE_02_PREINVESTMENT.md`. Tests are authored but not yet executed in Python 3.14.4.
+
+
+## Route B — existing product intervention
+
+Route B is independent from Route A and covers B1 diagnosis/discovery, B2 state/viability assessment, B3 intervention strategy, B4 target architecture/plan, B5 controlled execution, B6 validation/acceptance and B7 operations/evolution. Implementation: `route_b.py`. Each stage has mandatory deliverables, evidence references per deliverable, milestones, a digest-bound SCC review and a sequential gate. Only ACCEPTED unlocks the next stage; conditional acceptance does not. B3 strategy is explicit and carried forward. Evidence remains unverified until SCC checks the source. The contracts do not authenticate reviewers, persist dossiers, inspect repositories or execute changes through CAYU.
+
+See `docs/ROUTE_B_EXISTING_PRODUCT.md`. Tests are authored but have not yet been executed in the target environment.
