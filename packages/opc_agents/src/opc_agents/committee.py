@@ -206,7 +206,10 @@ class OpportunityCommittee:
                 }
                 try:
                     reply = self.invoke_agent(agent_id=opinion.agent_id, task=reply_task)
-                    revised.append(_validate_opinion(opinion.agent_id, reply))
+                    validated_reply = _validate_opinion(opinion.agent_id, reply)
+                    if not validated_reply.summary:
+                        raise ValueError("right-of-reply summary is empty")
+                    revised.append(validated_reply)
                     replies_completed += 1
                 except Exception:
                     revised.append(opinion)
@@ -260,6 +263,22 @@ class OpportunityCommittee:
         # GO is funding-facing: require structured evidence and no unresolved questions.
         synthesis_evidence = _object_list(synthesis.get("evidence"))
         synthesis_questions = _string_list(synthesis.get("unresolved_questions"))
+        # Red Team findings are independent control evidence. The moderator
+        # cannot erase unresolved adversarial questions from the final gate.
+        red_team_questions = [
+            question
+            for item in round_summaries
+            for question in item["unresolved_questions"]
+        ]
+        red_team_risks = [
+            risk
+            for item in round_summaries
+            for risk in item["new_risks"]
+        ]
+        synthesis_questions = list(dict.fromkeys(synthesis_questions + red_team_questions))
+        synthesis_risks = list(dict.fromkeys(
+            _string_list(synthesis.get("risks")) + red_team_risks
+        ))
         # A GO requires the five core disciplines to have completed independent
         # analysis, every Red Team round to have completed, and a full right of reply.
         core_opinions = {op.agent_id: op for op in opinions if op.agent_id in core_roles}
@@ -287,7 +306,7 @@ class OpportunityCommittee:
             "round_summaries": round_summaries,
             "evidence": synthesis_evidence,
             "assumptions": _string_list(synthesis.get("assumptions")),
-            "risks": _string_list(synthesis.get("risks")),
+            "risks": synthesis_risks,
             "unresolved_questions": synthesis_questions,
             "human_decision_required": True,
             "created_at": datetime.now(timezone.utc).isoformat(),
