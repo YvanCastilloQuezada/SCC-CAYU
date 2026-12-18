@@ -290,6 +290,7 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
         criteria = _strings(item.acceptance_criteria, f"{milestone_id}.acceptance_criteria")
         if not criteria:
             raise StageDeliveryValidationError(f"{milestone_id} requires acceptance criteria")
+        due_date = _valid_iso_date(item.due_date, f"{milestone_id}.due_date")
         milestone_evidence = _strings(item.evidence_refs, f"{milestone_id}.evidence_refs")
         if not milestone_evidence:
             raise StageDeliveryValidationError(f"{milestone_id} requires at least one evidence reference")
@@ -297,7 +298,7 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
             "milestone_id": milestone_id,
             "name": _required(item.name, f"{milestone_id}.name"),
             "owner_ref": _required(item.owner_ref, f"{milestone_id}.owner_ref"),
-            "due_date": _valid_iso_date(item.due_date, f"{milestone_id}.due_date"),
+            "due_date": due_date,
             "acceptance_criteria": criteria,
             "evidence_refs": milestone_evidence,
         })
