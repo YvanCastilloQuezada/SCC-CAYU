@@ -194,6 +194,7 @@ from .agent_specification import (
     MethodRequirement, ToolRequirement, IntegrationRequirement, DataContract,
     QualityMetric, AgentTestCase, AgentTechnicalSpecification, SpecificationRecord,
     SpecificationReview, AgentSpecificationDesigner, SQLiteAgentSpecificationStore,
+    AgentProposalWorkflow,
 )
 
 __all__ += [
@@ -201,4 +202,5 @@ __all__ += [
     "MethodRequirement", "ToolRequirement", "IntegrationRequirement", "DataContract",
     "QualityMetric", "AgentTestCase", "AgentTechnicalSpecification", "SpecificationRecord",
     "SpecificationReview", "AgentSpecificationDesigner", "SQLiteAgentSpecificationStore",
+    "AgentProposalWorkflow",
 ]
