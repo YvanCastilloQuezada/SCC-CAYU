@@ -1,0 +1,140 @@
+import pytest
+from dataclasses import replace
+
+from opc_agents.route_b import (
+    STAGE_DEFINITIONS, RouteBEvidence, RouteBFinding, RouteBChange, RouteBInput,
+    RouteBValidationError, RouteBDecision, InterventionStrategy,
+    build_route_b_dossier, verify_route_b_dossier,
+    record_route_b_review, verify_route_b_review,
+)
+
+def stage_input(stage, previous=None, review=None, **overrides):
+    deliverables = {
+        key: f"Documented {key} with scope, owner and measurable outcome"
+        for key in STAGE_DEFINITIONS[stage]["deliverables"]
+    }
+    evidence = tuple(
+        RouteBEvidence(f"E-{stage}-{i}", f"Evidence for {key}",
+            f"artifact://{stage}/{key}", "2026-12-18T10:00:00+00:00",
+            "repository inspection", "VERIFIED")
+        for i, key in enumerate(STAGE_DEFINITIONS[stage]["deliverables"], 1)
+    )
+    refs = {key: (f"evidence:{stage}:{key}",) for key in STAGE_DEFINITIONS[stage]["deliverables"]}
+    values = dict(
+        stage=stage, project_id="PRJ-B", request_id="REQ-B", product_id="PROD-EXISTING-01",
+        product_version="v2.4.1", previous_dossier=previous, previous_review=review,
+        deliverables=deliverables, deliverable_evidence_refs=refs, evidence=evidence,
+        findings=(), changes=(), risks=("Operational continuity risk assessed",),
+        dependencies=("Existing repository and deployment inventory",),
+        unresolved_questions=(), acceptance_criteria=("Output checked against source evidence",),
+        selected_strategy="", human_authorization_refs=(),
+    )
+    if stage == 3:
+        values["selected_strategy"] = InterventionStrategy.MODERNIZE.value
+    if stage == 5:
+        values["changes"] = (RouteBChange(
+            "CHG-001", "Refactor authentication boundary", "component:auth",
+            "v2.4.1", "v2.4.2-rc1", "agent:implementation",
+            ("src/auth", "tests/auth"), ("test:auth-regression:001",),
+            "rollback:release-v2.4.1", False),)
+    if stage in {6, 7}:
+        values["acceptance_criteria"] = ("Operational acceptance owner assigned",)
+    values.update(overrides)
+    return RouteBInput(**values)
+
+def approve(dossier):
+    return record_route_b_review(
+        dossier, review_id=f"REV-B{dossier.stage}",
+        decision=RouteBDecision.ACCEPTED, reviewer_ref=f"scc:reviewer-b{dossier.stage}",
+        reviewed_digest_sha256=dossier.digest_sha256)
+
+def test_route_b_seven_stages_are_sequential_and_digest_bound():
+    previous = review = None
+    for stage in range(1, 8):
+        dossier = build_route_b_dossier(stage_input(stage, previous, review))
+        assert dossier.stage == stage
+        assert dossier.read_only_diagnosis is (stage == 1)
+        assert dossier.funding_authorized is False
+        assert dossier.external_actions_authorized is False
+        assert verify_route_b_dossier(dossier)
+        review = approve(dossier)
+        assert verify_route_b_review(review, dossier)
+        previous = dossier
+
+def test_b1_is_read_only():
+    data = stage_input(1, changes=(RouteBChange(
+        "CHG-1", "Modify code", "auth", "v1", "v2", "agent",
+        ("src",), ("test:1",), "rollback:1"),))
+    with pytest.raises(RouteBValidationError, match="read-only"):
+        build_route_b_dossier(data)
+
+def test_each_deliverable_requires_evidence_reference():
+    data = stage_input(1)
+    refs = dict(data.deliverable_evidence_refs)
+    refs["repository_inventory"] = ()
+    with pytest.raises(RouteBValidationError, match="cannot be empty"):
+        build_route_b_dossier(replace(data, deliverable_evidence_refs=refs))
+
+def test_finding_cannot_reference_unknown_evidence():
+    data = stage_input(1, findings=(RouteBFinding(
+        "F-1", "Unknown", "Evidence missing", "HIGH", "HIGH", "High impact",
+        ("E-NOT-THERE",)),))
+    with pytest.raises(RouteBValidationError, match="unknown evidence"):
+        build_route_b_dossier(data)
+
+def test_b3_requires_explicit_intervention_strategy():
+    data = stage_input(3, selected_strategy="")
+    with pytest.raises(RouteBValidationError, match="valid selected intervention strategy"):
+        build_route_b_dossier(data)
+
+def test_b5_requires_registered_change_and_test_evidence():
+    data = stage_input(5, changes=())
+    with pytest.raises(RouteBValidationError, match="at least one"):
+        build_route_b_dossier(data)
+    bad_change = RouteBChange("CHG", "Fix", "auth", "v1", "v2", "agent",
+        ("src/auth",), (), "rollback:1")
+    with pytest.raises(RouteBValidationError, match="test evidence"):
+        build_route_b_dossier(stage_input(5, changes=(bad_change,)))
+
+def test_external_effect_requires_authorization_reference():
+    change = RouteBChange("CHG-EXT", "Production migration", "db", "v1", "v2",
+        "agent", ("database",), ("test:migration",), "rollback:db", True)
+    with pytest.raises(RouteBValidationError, match="authorization references"):
+        build_route_b_dossier(stage_input(5, changes=(change,)))
+    dossier = build_route_b_dossier(stage_input(
+        5, changes=(change,), human_authorization_refs=("scc-approval:external-1",)))
+    assert dossier.external_actions_authorized is False
+
+def test_conditional_review_does_not_unlock_next_stage():
+    b1 = build_route_b_dossier(stage_input(1))
+    conditional = record_route_b_review(
+        b1, review_id="REV-B1-COND",
+        decision=RouteBDecision.ACCEPTED_WITH_CONDITIONS,
+        reviewer_ref="scc:reviewer", reviewed_digest_sha256=b1.digest_sha256,
+        conditions=("Complete production data inventory",))
+    with pytest.raises(RouteBValidationError, match="exact SCC ACCEPTED"):
+        build_route_b_dossier(stage_input(2, b1, conditional))
+
+def test_cannot_skip_stage_or_switch_product():
+    b1 = build_route_b_dossier(stage_input(1))
+    review = approve(b1)
+    with pytest.raises(RouteBValidationError, match="requires B1"):
+        build_route_b_dossier(stage_input(3, b1, review))
+    with pytest.raises(RouteBValidationError, match="identity mismatch"):
+        build_route_b_dossier(stage_input(2, b1, review, product_id="OTHER-PRODUCT"))
+
+def test_dossier_and_review_tampering_is_detected():
+    b1 = build_route_b_dossier(stage_input(1))
+    review = approve(b1)
+    assert not verify_route_b_dossier(replace(b1, product_version="tampered"))
+    assert not verify_route_b_review(replace(review, reviewer_ref="spoofed"), b1)
+
+def test_unverified_evidence_keeps_stage_conditional():
+    data = stage_input(1)
+    evidence = tuple(replace(item, verification_status="DECLARED_UNVERIFIED")
+                     for item in data.evidence)
+    dossier = build_route_b_dossier(replace(data, evidence=evidence))
+    assert dossier.status == "CONDITIONAL"
+    with pytest.raises(RouteBValidationError, match="only READY_FOR_SCC_REVIEW"):
+        record_route_b_review(dossier, review_id="REV", decision=RouteBDecision.ACCEPTED,
+            reviewer_ref="scc:reviewer", reviewed_digest_sha256=dossier.digest_sha256)
