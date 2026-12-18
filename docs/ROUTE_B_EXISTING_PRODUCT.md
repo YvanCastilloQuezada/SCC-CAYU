@@ -116,7 +116,7 @@ La validación compara el resultado con la línea base y los criterios B4:
 
 Un resultado sin prueba ejecutada y evidencia no se marca como aprobado. Las pruebas no aplicables requieren justificación y aceptación SCC. Los defectos críticos, datos no reconciliados o regresiones bloqueantes impiden la aceptación.
 
-Salida: informe de validación, defectos residuales, riesgos aceptados, evidencias, decisión de aceptación o retorno controlado a B5. B6 debe identificar explícitamente todos los IDs de cambio registrados en B5; no puede omitir cambios ni introducir cambios nuevos en la etapa de validación.
+Salida: informe de validación, defectos residuales, riesgos aceptados, evidencias, decisión de aceptación o retorno controlado a B5. B6 debe identificar explícitamente todos los IDs de cambio registrados en B5 mediante `validated_change_ids`; no puede omitir cambios ni introducir cambios nuevos en la etapa de validación.
 
 ## B7 — Operación y evolución
 
@@ -127,7 +127,7 @@ Debe registrar la versión aceptada, configuración de referencia, dependencias,
 ## Controles transversales
 
 - Trazabilidad: B1 -> B2 -> B3 -> B4 -> B5 -> B6 -> B7; cada etapa conserva el digest del expediente anterior.
-- Evidencia: referencias por hallazgo, componente, cambio y criterio de aceptación. Cada referencia de entregable debe resolver a un registro de evidencia único; las fuentes duplicadas se rechazan. B5 exige que las pruebas de cada cambio resuelvan a evidencia marcada como verificada. El digest no verifica la autenticidad del origen.
+- Evidencia: referencias por hallazgo, componente, cambio y criterio de aceptación. Las fechas de observación, creación y revisión deben incluir zona horaria explícita. Cada referencia de entregable debe resolver a un registro de evidencia único; las fuentes duplicadas se rechazan. B5 exige que las pruebas de cada cambio resuelvan a evidencia marcada como verificada. El digest no verifica la autenticidad del origen.
 - Calidad del expediente: los entregables no pueden ser vacíos ni marcadores de posición como TBD/TODO; las etapas incompletas permanecen condicionales y no pueden aceptarse.
 - No destrucción: no borrar ni sobrescribir repositorios, datos, respaldos o entornos productivos durante diagnóstico.
 - Seguridad: secretos solo como identificadores/referencias; nunca incluir credenciales en expedientes o logs.
