@@ -12,7 +12,7 @@ A catalog entry is not a deployed or authorized runtime agent. The deterministic
 
 ## Committee behavior
 
-`OpportunityCommittee` performs independent specialist analysis, up to two adversarial rounds, a right of reply for each participant, and moderator synthesis. Output includes individual opinions, disagreements, evidence claims, assumptions, risks, unresolved questions, recommendation (GO/NO_GO/PIVOT), timestamp and SHA-256 digest.
+`OpportunityCommittee` performs independent specialist analysis, up to two adversarial rounds, a right of reply for each participant, and moderator synthesis. Output includes individual opinions, disagreements, evidence claims, assumptions, risks, unresolved questions, recommendation (GO/NO_GO/PIVOT), timestamp and SHA-256 digest. Model fields are normalized at the boundary: malformed strings/mappings are not treated as arrays, and evidence records must be objects. A GO recommendation is downgraded to PIVOT when structured evidence is absent or unresolved questions remain.
 
 The digest detects changes only if the expected digest is retained independently; it does not make storage immutable. Evidence returned by models is a claim until its source is independently checked. The committee may recommend NO_GO and cannot approve investment or commit funds.
 
