@@ -1,5 +1,6 @@
 import pytest
 from dataclasses import replace
+from lifecycle_fixtures import approved_stage2
 from opc_agents.product_blueprint import (
     ArchitectureComponent, BlueprintInput, BlueprintStatus, GateStatus,
     ProductRequirement, ProductUser, ViabilityAssessment,
@@ -8,6 +9,7 @@ from opc_agents.product_blueprint import (
 )
 
 def sample_input(**overrides):
+    stage2_dossier, stage2_review = approved_stage2()
     values = dict(
         project_id="PRJ-001", request_id="REQ-001", product_name="SaaS BIM",
         problem_statement="Small practices lack coordinated BIM workflows.",
@@ -21,8 +23,9 @@ def sample_input(**overrides):
         key_user_journeys=("Create project and invite collaborators",),
         constraints=("Initial release is web-based",), assumptions=("Users have internet access",),
         risks=("Adoption requires onboarding",), open_questions=(),
+        preinvestment_dossier=stage2_dossier, preinvestment_review=stage2_review,
         viability=ViabilityAssessment(GateStatus.VALIDATED, GateStatus.VALIDATED,
-            GateStatus.VALIDATED, GateStatus.VALIDATED, "GO", "SCC-DOSSIER-001"),
+            GateStatus.VALIDATED, GateStatus.VALIDATED, "GO", stage2_dossier.digest_sha256),
         evidence_refs=("market-study:001", "technical-spike:002"))
     values.update(overrides)
     return BlueprintInput(**values)
@@ -35,23 +38,23 @@ def test_stage3_ready_requires_all_prerequisites_and_human_acceptance():
     assert bp.funding_authorized is False
     assert verify_product_blueprint(bp)
 
-def test_pivot_requires_revision():
+def test_stage3_cannot_override_stage2_pivot_recommendation():
     v = ViabilityAssessment(GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "PIVOT", "DOSSIER")
-    assert build_product_blueprint(sample_input(viability=v)).status == BlueprintStatus.REVISION_REQUIRED.value
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "PIVOT", "forged")
+    with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
+        build_product_blueprint(sample_input(viability=v))
 
-def test_no_go_blocks_blueprint():
+def test_stage3_cannot_override_stage2_no_go_recommendation():
     v = ViabilityAssessment(GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "NO_GO", "DOSSIER")
-    bp = build_product_blueprint(sample_input(viability=v))
-    assert bp.status == BlueprintStatus.BLOCKED.value
-    assert bp.funding_authorized is False
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "NO_GO", "forged")
+    with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
+        build_product_blueprint(sample_input(viability=v))
 
-def test_conditional_viability_prevents_ready_status():
+def test_stage3_cannot_override_stage2_viability_status():
     v = ViabilityAssessment(GateStatus.CONDITIONAL, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "GO", "DOSSIER")
-    bp = build_product_blueprint(sample_input(viability=v))
-    assert bp.status == BlueprintStatus.REVISION_REQUIRED.value
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "GO", "forged")
+    with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
+        build_product_blueprint(sample_input(viability=v))
 
 def test_requirement_requires_acceptance_criteria():
     req = ProductRequirement("REQ-X", "Feature", "MUST", "Reason", ())
@@ -158,11 +161,8 @@ def test_scc_cannot_accept_blueprint_that_did_not_pass_entry_gates():
         GateStatus.VALIDATED, "GO", "DOSSIER",
     )
     bp = build_product_blueprint(sample_input(viability=v))
-    with pytest.raises(BlueprintValidationError, match="only a READY"):
-        record_blueprint_review(
-            bp, review_id="REV-003", decision=ReviewDecision.ACCEPTED,
-            reviewer_ref="scc-user:123", reviewed_digest_sha256=bp.digest_sha256,
-        )
+    with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
+        build_product_blueprint(sample_input(viability=v))
 
 
 def test_conditional_scc_acceptance_requires_conditions():
