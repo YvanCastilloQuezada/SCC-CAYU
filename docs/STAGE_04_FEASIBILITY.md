@@ -6,7 +6,7 @@ La etapa 4 evalúa si el anteproyecto de producto (etapa 3) puede ejecutarse baj
 
 ## Entrada y trazabilidad
 
-El expediente requiere los identificadores de proyecto y solicitud, y el SHA-256 del anteproyecto de etapa 3. Ese digest vincula la factibilidad con una versión concreta del producto; no demuestra por sí mismo que el anteproyecto o sus fuentes sean auténticos.
+El expediente requiere el objeto íntegro del anteproyecto de etapa 3 y su revisión SCC verificable. La revisión de etapa 3 debe ser ACCEPTED (no basta ACCEPTED_WITH_CONDITIONS). El constructor comprueba ambos digests, la decisión y la coincidencia de proyecto/solicitud; así se impide evaluar factibilidad contra una versión modificada o aún no aceptada del producto. El digest vincula la factibilidad con esa versión, pero no demuestra autenticidad de las fuentes.
 
 Se comparan una o más alternativas. Cada alternativa registra descripción, costo estimado, moneda, duración, ventajas y desventajas. Una alternativa debe identificarse expresamente como seleccionada.
 
@@ -31,7 +31,7 @@ El expediente admite indicadores financieros con valor, unidad e interpretación
 - CONDITIONAL, NOT_ASSESSED o cualquier otra condición pendiente: CONDITIONAL.
 - Las cinco dimensiones VALIDATED y sin hallazgos CRITICAL: FEASIBLE_FOR_SCC_REVIEW.
 
-FEASIBLE_FOR_SCC_REVIEW no equivale a aprobación de inversión. SCC debe evaluar el expediente y decidir el siguiente gate. El contrato mantiene `human_decision_required=true` y `funding_authorized=false`.
+FEASIBLE_FOR_SCC_REVIEW no equivale a aprobación de inversión. SCC debe evaluar el expediente y decidir el siguiente gate. El contrato `scc.feasibility.review.v1` registra ACCEPTED, ACCEPTED_WITH_CONDITIONS, CHANGES_REQUESTED o REJECTED, vinculado al digest exacto. La aceptación exige FEASIBLE_FOR_SCC_REVIEW; la aceptación condicionada exige condiciones y el rechazo exige motivo. El contrato mantiene `human_decision_required=true` y `funding_authorized=false`.
 
 ## Límites
 
@@ -43,6 +43,7 @@ El código valida estructura, consistencia interna, referencias declaradas y dig
 - Pruebas: `packages/opc_agents/tests/test_feasibility.py`
 - Constructor: `build_feasibility_dossier()`
 - Verificación: `verify_feasibility_dossier()`
+- Revisión SCC: `record_feasibility_review()` y `verify_feasibility_review()`
 
 Desde `packages/opc_agents`:
 
