@@ -10,9 +10,11 @@ El expediente define problema, propuesta de valor, segmentos de usuarios, alcanc
 
 Se requiere:
 - Identificadores de proyecto y solicitud.
-- Expediente de comité de preinversión referenciado.
-- Dictámenes separados comercial, técnico, legal y financiero.
-- Recomendación del comité GO, PIVOT o NO_GO.
+- Expediente íntegro de etapa 2 con digest válido.
+- Revisión SCC de etapa 2 verificable y decisión APPROVED.
+- Recomendación GO y cuatro dictámenes de viabilidad que coincidan exactamente con el expediente aprobado.
+
+El constructor rechaza estados de viabilidad o recomendaciones que contradigan la etapa 2, referencias a otro digest, revisiones obsoletas o aprobaciones condicionadas. No es posible saltarse el gate suministrando valores manuales.
 
 GO y las cuatro viabilidades VALIDATED permiten READY_FOR_SCC_REVIEW. PIVOT produce REVISION_REQUIRED; NO_GO produce BLOCKED. Cualquier viabilidad CONDITIONAL, FAILED o NOT_ASSESSED impide READY_FOR_SCC_REVIEW.
 
