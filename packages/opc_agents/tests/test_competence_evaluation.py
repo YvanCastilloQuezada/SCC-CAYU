@@ -36,6 +36,8 @@ def test_runner_executes_all_declared_cases_and_persists_evidence(tmp_path):
     store = SQLiteCompetenceReportStore(tmp_path / "competence.db")
     report = CompetenceEvaluationRunner(evaluator, store).run(spec, profile())
     assert report.status == "PASS"
+    assert dict(report.aggregate_metrics)["pass_rate_percent"] == "100.00"
+    assert dict(report.aggregate_metrics)["tests_total"] == "1"
     assert len(report.results) == len(spec.competence_tests)
     assert report.results[0].evidence_ref == "evidence/test-run.json"
     restored = store.get("run-001")
