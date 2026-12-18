@@ -1,12 +1,17 @@
-"""Stage 3 — Product preliminary design (anteproyecto de producto)."""
+"""Stage 3 product blueprint and SCC review contracts."""
 from __future__ import annotations
+
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
 from enum import Enum
 from typing import Any, Mapping, Sequence
-import hashlib, json
+import hashlib
+import json
+import re
 
 CONTRACT = "scc.product_blueprint.stage3.v1"
+REVIEW_CONTRACT = "scc.product_blueprint.review.v1"
+
 
 class GateStatus(str, Enum):
     VALIDATED = "VALIDATED"
@@ -14,10 +19,19 @@ class GateStatus(str, Enum):
     FAILED = "FAILED"
     NOT_ASSESSED = "NOT_ASSESSED"
 
+
 class BlueprintStatus(str, Enum):
     READY_FOR_SCC_REVIEW = "READY_FOR_SCC_REVIEW"
     REVISION_REQUIRED = "REVISION_REQUIRED"
     BLOCKED = "BLOCKED"
+
+
+class ReviewDecision(str, Enum):
+    ACCEPTED = "ACCEPTED"
+    ACCEPTED_WITH_CONDITIONS = "ACCEPTED_WITH_CONDITIONS"
+    CHANGES_REQUESTED = "CHANGES_REQUESTED"
+    REJECTED = "REJECTED"
+
 
 @dataclass(frozen=True)
 class ViabilityAssessment:
@@ -28,11 +42,13 @@ class ViabilityAssessment:
     committee_recommendation: str
     committee_dossier_ref: str
 
+
 @dataclass(frozen=True)
 class ProductUser:
     segment: str
     problem: str
     desired_outcome: str
+
 
 @dataclass(frozen=True)
 class ProductRequirement:
@@ -42,6 +58,9 @@ class ProductRequirement:
     rationale: str
     acceptance_criteria: tuple[str, ...]
     requirement_type: str = "FUNCTIONAL"
+    source_user_segments: tuple[str, ...] = ()
+    evidence_refs: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True)
 class ArchitectureComponent:
@@ -49,6 +68,8 @@ class ArchitectureComponent:
     responsibility: str
     interfaces: tuple[str, ...] = ()
     dependencies: tuple[str, ...] = ()
+    requirement_ids: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True)
 class BlueprintInput:
@@ -69,6 +90,7 @@ class BlueprintInput:
     open_questions: tuple[str, ...]
     viability: ViabilityAssessment
     evidence_refs: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True)
 class ProductBlueprint:
@@ -98,49 +120,89 @@ class ProductBlueprint:
     created_at: str
     digest_sha256: str
 
+
+@dataclass(frozen=True)
+class BlueprintReview:
+    contract: str
+    review_id: str
+    project_id: str
+    request_id: str
+    blueprint_digest_sha256: str
+    decision: str
+    reviewer_ref: str
+    comments: list[str]
+    conditions: list[str]
+    reviewed_at: str
+    funding_authorized: bool
+    digest_sha256: str
+
+
 class BlueprintValidationError(ValueError):
-    pass
+    """Raised when a Stage 3 contract violates its structural invariants."""
+
 
 def _required(value: str, name: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise BlueprintValidationError(f"{name} is required")
     return value.strip()
 
+
+def _sequence(values: Any, name: str) -> Sequence[Any]:
+    if isinstance(values, (str, bytes, bytearray)) or not isinstance(values, (list, tuple)):
+        raise BlueprintValidationError(f"{name} must be a list or tuple")
+    return values
+
+
 def _strings(values: Sequence[str], name: str) -> list[str]:
-    if isinstance(values, (str, bytes)) or not isinstance(values, Sequence):
-        raise BlueprintValidationError(f"{name} must be a sequence of strings")
-    result = []
-    for item in values:
-        if not isinstance(item, str) or not item.strip():
-            raise BlueprintValidationError(f"{name} contains an empty or non-string item")
-        result.append(item.strip())
+    result = [_required(item, f"{name}[{index}]") for index, item in enumerate(_sequence(values, name))]
+    if len(result) != len(set(result)):
+        raise BlueprintValidationError(f"{name} contains duplicate values")
     return result
 
+
 def _digest(payload: Mapping[str, Any]) -> str:
-    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    raw = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def _unique_ids(items: list[dict[str, Any]], key: str, label: str) -> set[str]:
+    values = [item[key] for item in items]
+    if len(values) != len(set(values)):
+        raise BlueprintValidationError(f"duplicate {label}")
+    return set(values)
+
 
 def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
     if not isinstance(data, BlueprintInput):
         raise TypeError("data must be BlueprintInput")
-    for name in ("project_id", "request_id", "product_name", "problem_statement", "value_proposition"):
-        _required(getattr(data, name), name)
-    if not data.target_users or not data.requirements or not data.architecture:
+
+    identifiers = {
+        name: _required(getattr(data, name), name)
+        for name in ("project_id", "request_id", "product_name", "problem_statement", "value_proposition")
+    }
+    users_in = _sequence(data.target_users, "target_users")
+    requirements_in = _sequence(data.requirements, "requirements")
+    architecture_in = _sequence(data.architecture, "architecture")
+    if not users_in or not requirements_in or not architecture_in:
         raise BlueprintValidationError("target_users, requirements and architecture cannot be empty")
-    assessment = data.viability
-    if not isinstance(assessment, ViabilityAssessment):
+    if not isinstance(data.viability, ViabilityAssessment):
         raise BlueprintValidationError("viability assessment is required")
-    recommendation = str(assessment.committee_recommendation).upper()
+
+    assessment = data.viability
+    recommendation = _required(assessment.committee_recommendation, "committee_recommendation").upper()
     if recommendation not in {"GO", "PIVOT", "NO_GO"}:
         raise BlueprintValidationError("committee recommendation must be GO, PIVOT or NO_GO")
     dossier_ref = _required(assessment.committee_dossier_ref, "committee_dossier_ref")
-    conditions = []
+    conditions: list[str] = []
+    viability: dict[str, str] = {}
     for name in ("commercial", "technical", "legal", "financial"):
-        status = getattr(assessment, name)
-        if not isinstance(status, GateStatus):
+        gate = getattr(assessment, name)
+        if not isinstance(gate, GateStatus):
             raise BlueprintValidationError(f"{name} viability must use GateStatus")
-        if status != GateStatus.VALIDATED:
-            conditions.append(f"{name.upper()} viability is {status.value}")
+        viability[name] = gate.value
+        if gate != GateStatus.VALIDATED:
+            conditions.append(f"{name.upper()} viability is {gate.value}")
+
     if recommendation == "NO_GO":
         status = BlueprintStatus.BLOCKED
         conditions.append("Preinvestment committee recommendation is NO_GO")
@@ -152,16 +214,22 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
     else:
         status = BlueprintStatus.READY_FOR_SCC_REVIEW
 
-    users = [{"segment": _required(x.segment, "user.segment"),
-              "problem": _required(x.problem, "user.problem"),
-              "desired_outcome": _required(x.desired_outcome, "user.desired_outcome")}
-             for x in data.target_users]
-    requirements, req_ids = [], set()
-    for req in data.requirements:
+    users: list[dict[str, str]] = []
+    for index, user in enumerate(users_in):
+        if not isinstance(user, ProductUser):
+            raise BlueprintValidationError(f"target_users[{index}] must be ProductUser")
+        users.append({
+            "segment": _required(user.segment, f"target_users[{index}].segment"),
+            "problem": _required(user.problem, f"target_users[{index}].problem"),
+            "desired_outcome": _required(user.desired_outcome, f"target_users[{index}].desired_outcome"),
+        })
+    user_segments = _unique_ids(users, "segment", "target user segments")
+
+    requirements: list[dict[str, Any]] = []
+    for index, req in enumerate(requirements_in):
+        if not isinstance(req, ProductRequirement):
+            raise BlueprintValidationError(f"requirements[{index}] must be ProductRequirement")
         rid = _required(req.requirement_id, "requirement_id")
-        if rid in req_ids:
-            raise BlueprintValidationError(f"duplicate requirement_id: {rid}")
-        req_ids.add(rid)
         priority = _required(req.priority, f"{rid}.priority").upper()
         if priority not in {"MUST", "SHOULD", "COULD", "WONT"}:
             raise BlueprintValidationError(f"{rid}.priority must be MUST/SHOULD/COULD/WONT")
@@ -171,68 +239,183 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
         criteria = _strings(req.acceptance_criteria, f"{rid}.acceptance_criteria")
         if not criteria:
             raise BlueprintValidationError(f"{rid} requires acceptance criteria")
-        requirements.append({"requirement_id": rid, "description": _required(req.description, rid),
-            "priority": priority, "requirement_type": req_type,
+        source_segments = _strings(req.source_user_segments, f"{rid}.source_user_segments")
+        unknown_segments = set(source_segments) - user_segments
+        if unknown_segments:
+            raise BlueprintValidationError(f"{rid} references unknown user segments: {sorted(unknown_segments)}")
+        req_evidence = _strings(req.evidence_refs, f"{rid}.evidence_refs")
+        requirements.append({
+            "requirement_id": rid,
+            "description": _required(req.description, f"{rid}.description"),
+            "priority": priority,
+            "requirement_type": req_type,
             "rationale": _required(req.rationale, f"{rid}.rationale"),
-            "acceptance_criteria": criteria})
+            "acceptance_criteria": criteria,
+            "source_user_segments": source_segments,
+            "evidence_refs": req_evidence,
+        })
+    requirement_ids = _unique_ids(requirements, "requirement_id", "requirement_id")
 
-    components, component_ids = [], set()
-    for comp in data.architecture:
-        cid = _required(comp.component_id, "component_id")
-        if cid in component_ids:
-            raise BlueprintValidationError(f"duplicate architecture component: {cid}")
-        component_ids.add(cid)
-        components.append({"component_id": cid, "responsibility": _required(comp.responsibility, cid),
-            "interfaces": _strings(comp.interfaces, f"{cid}.interfaces"),
-            "dependencies": _strings(comp.dependencies, f"{cid}.dependencies")})
-    dependency_map = {comp["component_id"]: set(comp["dependencies"]) for comp in components}
-    for comp in components:
-        unknown = dependency_map[comp["component_id"]] - component_ids
-        if unknown:
-            raise BlueprintValidationError(f"{comp['component_id']} has unknown dependencies: {sorted(unknown)}")
+    components: list[dict[str, Any]] = []
+    for index, comp in enumerate(architecture_in):
+        if not isinstance(comp, ArchitectureComponent):
+            raise BlueprintValidationError(f"architecture[{index}] must be ArchitectureComponent")
+        components.append({
+            "component_id": _required(comp.component_id, "component_id"),
+            "responsibility": _required(comp.responsibility, f"{comp.component_id}.responsibility"),
+            "interfaces": _strings(comp.interfaces, f"{comp.component_id}.interfaces"),
+            "dependencies": _strings(comp.dependencies, f"{comp.component_id}.dependencies"),
+            "requirement_ids": _strings(comp.requirement_ids, f"{comp.component_id}.requirement_ids"),
+        })
+    component_ids = _unique_ids(components, "component_id", "architecture component")
+    dependency_map = {item["component_id"]: set(item["dependencies"]) for item in components}
+    for component in components:
+        cid = component["component_id"]
+        unknown_deps = dependency_map[cid] - component_ids
+        if unknown_deps:
+            raise BlueprintValidationError(f"{cid} has unknown dependencies: {sorted(unknown_deps)}")
+        unknown_reqs = set(component["requirement_ids"]) - requirement_ids
+        if unknown_reqs:
+            raise BlueprintValidationError(f"{cid} traces unknown requirements: {sorted(unknown_reqs)}")
 
-    visiting, visited = set(), set()
+    visiting: set[str] = set()
+    visited: set[str] = set()
+
     def visit(component_id: str) -> None:
         if component_id in visiting:
             raise BlueprintValidationError(f"architecture dependency cycle detected at {component_id}")
         if component_id in visited:
             return
         visiting.add(component_id)
-        for dependency in dependency_map[component_id]:
+        for dependency in sorted(dependency_map[component_id]):
             visit(dependency)
         visiting.remove(component_id)
         visited.add(component_id)
-    for component_id in dependency_map:
+
+    for component_id in sorted(dependency_map):
         visit(component_id)
 
-    body = {"contract": CONTRACT, "project_id": data.project_id.strip(), "request_id": data.request_id.strip(),
-        "stage": 3, "stage_name": "product_preliminary_design", "status": status.value,
-        "product_name": data.product_name.strip(), "problem_statement": data.problem_statement.strip(),
-        "value_proposition": data.value_proposition.strip(), "target_users": users,
-        "scope": {"in_scope": _strings(data.in_scope, "in_scope"),
-                  "out_of_scope": _strings(data.out_of_scope, "out_of_scope")},
-        "requirements": requirements, "conceptual_architecture": components,
+    in_scope = _strings(data.in_scope, "in_scope")
+    out_scope = _strings(data.out_of_scope, "out_of_scope")
+    overlap = set(in_scope) & set(out_scope)
+    if overlap:
+        raise BlueprintValidationError(f"scope items cannot be both in and out of scope: {sorted(overlap)}")
+
+    body = {
+        "contract": CONTRACT,
+        **identifiers,
+        "stage": 3,
+        "stage_name": "product_preliminary_design",
+        "status": status.value,
+        "target_users": users,
+        "scope": {"in_scope": in_scope, "out_of_scope": out_scope},
+        "requirements": requirements,
+        "conceptual_architecture": components,
         "key_user_journeys": _strings(data.key_user_journeys, "key_user_journeys"),
         "constraints": _strings(data.constraints, "constraints"),
         "assumptions": _strings(data.assumptions, "assumptions"),
         "risks": _strings(data.risks, "risks"),
         "open_questions": _strings(data.open_questions, "open_questions"),
-        "viability": {"commercial": assessment.commercial.value, "technical": assessment.technical.value,
-            "legal": assessment.legal.value, "financial": assessment.financial.value,
-            "committee_recommendation": recommendation, "committee_dossier_ref": dossier_ref},
+        "viability": {
+            **viability,
+            "committee_recommendation": recommendation,
+            "committee_dossier_ref": dossier_ref,
+        },
         "evidence_refs": _strings(data.evidence_refs, "evidence_refs"),
-        "decision_conditions": conditions, "human_acceptance_required": True,
-        "funding_authorized": False, "created_at": datetime.now(timezone.utc).isoformat()}
+        "decision_conditions": conditions,
+        "human_acceptance_required": True,
+        "funding_authorized": False,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
     return ProductBlueprint(**body, digest_sha256=_digest(body))
+
 
 def verify_product_blueprint(blueprint: ProductBlueprint) -> bool:
     if not isinstance(blueprint, ProductBlueprint):
         return False
-    body = asdict(blueprint)
-    expected = body.pop("digest_sha256", None)
-    return isinstance(expected, str) and expected == _digest(body)
+    try:
+        body = asdict(blueprint)
+        expected = body.pop("digest_sha256", None)
+        return isinstance(expected, str) and expected == _digest(body)
+    except (TypeError, ValueError):
+        return False
+
+
+def record_blueprint_review(
+    blueprint: ProductBlueprint,
+    *,
+    review_id: str,
+    decision: ReviewDecision,
+    reviewer_ref: str,
+    comments: Sequence[str] = (),
+    conditions: Sequence[str] = (),
+    reviewed_digest_sha256: str,
+) -> BlueprintReview:
+    """Create an SCC review record bound to the exact blueprint digest.
+
+    reviewer_ref is an identity reference supplied by SCC's trusted authorization
+    boundary; this package does not authenticate the reviewer or grant permissions.
+    """
+    if not verify_product_blueprint(blueprint):
+        raise BlueprintValidationError("blueprint digest is invalid")
+    if not isinstance(decision, ReviewDecision):
+        raise BlueprintValidationError("decision must use ReviewDecision")
+    if _required(reviewed_digest_sha256, "reviewed_digest_sha256") != blueprint.digest_sha256:
+        raise BlueprintValidationError("review is not bound to the current blueprint version")
+    if decision in {ReviewDecision.ACCEPTED, ReviewDecision.ACCEPTED_WITH_CONDITIONS}:
+        if blueprint.status != BlueprintStatus.READY_FOR_SCC_REVIEW.value:
+            raise BlueprintValidationError("only a READY_FOR_SCC_REVIEW blueprint can be accepted")
+    normalized_comments = _strings(comments, "comments")
+    normalized_conditions = _strings(conditions, "conditions")
+    if decision == ReviewDecision.ACCEPTED_WITH_CONDITIONS and not normalized_conditions:
+        raise BlueprintValidationError("conditional acceptance requires at least one condition")
+    if decision != ReviewDecision.ACCEPTED_WITH_CONDITIONS and normalized_conditions:
+        raise BlueprintValidationError("conditions are only valid for ACCEPTED_WITH_CONDITIONS")
+    if decision == ReviewDecision.REJECTED and not normalized_comments:
+        raise BlueprintValidationError("rejection requires a reason in comments")
+
+    body = {
+        "contract": REVIEW_CONTRACT,
+        "review_id": _required(review_id, "review_id"),
+        "project_id": blueprint.project_id,
+        "request_id": blueprint.request_id,
+        "blueprint_digest_sha256": blueprint.digest_sha256,
+        "decision": decision.value,
+        "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
+        "comments": normalized_comments,
+        "conditions": normalized_conditions,
+        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "funding_authorized": False,
+    }
+    return BlueprintReview(**body, digest_sha256=_digest(body))
+
+
+def verify_blueprint_review(review: BlueprintReview, blueprint: ProductBlueprint) -> bool:
+    if not isinstance(review, BlueprintReview) or not verify_product_blueprint(blueprint):
+        return False
+    try:
+        body = asdict(review)
+        expected = body.pop("digest_sha256", None)
+        return (
+            review.contract == REVIEW_CONTRACT
+            and review.project_id == blueprint.project_id
+            and review.request_id == blueprint.request_id
+            and review.blueprint_digest_sha256 == blueprint.digest_sha256
+            and review.funding_authorized is False
+            and isinstance(expected, str)
+            and expected == _digest(body)
+        )
+    except (TypeError, ValueError):
+        return False
+
 
 def blueprint_to_dict(blueprint: ProductBlueprint) -> dict[str, Any]:
     if not isinstance(blueprint, ProductBlueprint):
         raise TypeError("blueprint must be ProductBlueprint")
     return asdict(blueprint)
+
+
+def blueprint_review_to_dict(review: BlueprintReview) -> dict[str, Any]:
+    if not isinstance(review, BlueprintReview):
+        raise TypeError("review must be BlueprintReview")
+    return asdict(review)
