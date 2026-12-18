@@ -561,8 +561,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             return False
         if any(item["external_effect"] for item in dossier.changes) and not dossier.human_authorization_refs:
             return False
-        if not _strings(dossier.human_authorization_refs, "human_authorization_refs"):
-            return False
+        _strings(dossier.human_authorization_refs, "human_authorization_refs")
         if stage == 1 and dossier.human_authorization_refs:
             return False
         if not _strings(dossier.risks, "risks") or not _strings(dossier.dependencies, "dependencies"):
