@@ -1,0 +1,208 @@
+"""Bounded, evidence-oriented committee orchestration.
+
+The module is runtime-neutral on purpose: CAYU must inject its native agent
+invocation callable. This avoids importing private Cayu modules or guessing
+an undocumented 0.28.0 API.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from datetime import datetime, timezone
+from typing import Any, Callable, Mapping, Protocol, Sequence
+import hashlib
+import json
+
+from .cayu_bridge import BASE_REVIEW_AGENTS
+from .selection import select_specialists
+
+
+class AgentInvoker(Protocol):
+    def __call__(self, *, agent_id: str, task: Mapping[str, Any]) -> Mapping[str, Any]: ...
+
+
+@dataclass(frozen=True)
+class AgentOpinion:
+    agent_id: str
+    position: str
+    summary: str
+    evidence: list[dict[str, Any]] = field(default_factory=list)
+    assumptions: list[str] = field(default_factory=list)
+    risks: list[str] = field(default_factory=list)
+    questions: list[str] = field(default_factory=list)
+    confidence: float | None = None
+    dissent_from: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class CommitteeResult:
+    contract: str
+    request_id: str
+    project_id: str
+    recommendation: str
+    executive_summary: str
+    opinions: list[dict[str, Any]]
+    round_summaries: list[dict[str, Any]]
+    evidence: list[dict[str, Any]]
+    assumptions: list[str]
+    risks: list[str]
+    unresolved_questions: list[str]
+    human_decision_required: bool
+    created_at: str
+    digest_sha256: str
+
+
+class CommitteeExecutionError(RuntimeError):
+    pass
+
+
+def _canonical_digest(payload: Mapping[str, Any]) -> str:
+    encoded = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _validate_opinion(agent_id: str, raw: Mapping[str, Any]) -> AgentOpinion:
+    if not isinstance(raw, Mapping):
+        raise CommitteeExecutionError(f"{agent_id} returned a non-object opinion")
+    position = str(raw.get("position", "INSUFFICIENT_EVIDENCE")).upper()
+    allowed = {"SUPPORT", "CONDITIONAL", "OPPOSE", "INSUFFICIENT_EVIDENCE"}
+    if position not in allowed:
+        position = "INSUFFICIENT_EVIDENCE"
+    confidence = raw.get("confidence")
+    if confidence is not None:
+        try:
+            confidence = float(confidence)
+        except (TypeError, ValueError):
+            confidence = None
+        if confidence is not None and not 0.0 <= confidence <= 1.0:
+            confidence = None
+    return AgentOpinion(
+        agent_id=agent_id,
+        position=position,
+        summary=str(raw.get("summary", "")).strip(),
+        evidence=list(raw.get("evidence", [])) if isinstance(raw.get("evidence", []), list) else [],
+        assumptions=[str(x) for x in raw.get("assumptions", [])],
+        risks=[str(x) for x in raw.get("risks", [])],
+        questions=[str(x) for x in raw.get("questions", [])],
+        confidence=confidence,
+        dissent_from=[str(x) for x in raw.get("dissent_from", [])],
+    )
+
+
+class OpportunityCommittee:
+    """Runs independent analysis, cross-examination and final synthesis."""
+
+    def __init__(self, invoke_agent: AgentInvoker, max_rounds: int = 2, max_specialists: int = 6):
+        if not callable(invoke_agent):
+            raise TypeError("invoke_agent must be a callable supplied by CAYU")
+        if not 1 <= max_rounds <= 2:
+            raise ValueError("max_rounds must be between 1 and 2")
+        if not 0 <= max_specialists <= 12:
+            raise ValueError("max_specialists must be between 0 and 12")
+        self.invoke_agent = invoke_agent
+        self.max_rounds = max_rounds
+        self.max_specialists = max_specialists
+
+    def run(self, *, project_id: str, request_id: str, idea: str,
+            context: Mapping[str, Any] | None = None) -> CommitteeResult:
+        if not all(isinstance(v, str) and v.strip() for v in (project_id, request_id, idea)):
+            raise ValueError("project_id, request_id and idea are required")
+        context = dict(context or {})
+        specialists = select_specialists(idea, max_specialists=self.max_specialists)
+        participants = list(dict.fromkeys(BASE_REVIEW_AGENTS[:-1] + specialists))
+        task = {
+            "contract": "scc.cayu.committee.agent_task.v1",
+            "project_id": project_id,
+            "request_id": request_id,
+            "idea": idea,
+            "context": context,
+            "instructions": {
+                "evidence_required": True,
+                "separate_evidence_estimates_assumptions": True,
+                "may_recommend_no_go": True,
+                "do_not_invent_market_data": True,
+                "return_json_object": True,
+            },
+        }
+
+        opinions: list[AgentOpinion] = []
+        for agent_id in participants:
+            try:
+                opinions.append(_validate_opinion(agent_id, self.invoke_agent(agent_id=agent_id, task=task)))
+            except Exception as exc:
+                opinions.append(AgentOpinion(
+                    agent_id=agent_id,
+                    position="INSUFFICIENT_EVIDENCE",
+                    summary=f"Agent execution failed: {type(exc).__name__}",
+                    risks=["No se obtuvo una evaluación verificable de este rol."],
+                ))
+
+        round_summaries = []
+        for round_number in range(1, self.max_rounds + 1):
+            debate_input = {
+                **task,
+                "round": round_number,
+                "opinions": [asdict(x) for x in opinions],
+                "instruction": (
+                    "Actúa como revisor adversarial. Identifica contradicciones, "
+                    "supuestos sin evidencia, riesgos omitidos y pruebas necesarias. "
+                    "No inventes datos. Devuelve JSON con summary, unresolved_questions, "
+                    "new_risks y material_changes."
+                ),
+            }
+            try:
+                review = self.invoke_agent(agent_id="sdlc.red_team", task=debate_input)
+            except Exception as exc:
+                review = {"summary": f"Red Team no disponible: {type(exc).__name__}",
+                          "unresolved_questions": ["Revisión adversarial no completada."],
+                          "new_risks": ["La revisión independiente no pudo ejecutarse."]}
+            round_summaries.append({
+                "round": round_number,
+                "summary": str(review.get("summary", "")),
+                "unresolved_questions": list(review.get("unresolved_questions", [])),
+                "new_risks": list(review.get("new_risks", [])),
+                "material_changes": list(review.get("material_changes", [])),
+            })
+
+        synthesis_task = {
+            **task,
+            "opinions": [asdict(x) for x in opinions],
+            "round_summaries": round_summaries,
+            "instruction": (
+                "Eres el moderador independiente. Sintetiza sin ocultar desacuerdos. "
+                "Recomienda GO, NO_GO o PIVOT. Si faltan evidencias críticas, no recomiendes "
+                "GO. No eres autoridad de inversión. Devuelve JSON con recommendation, "
+                "executive_summary, evidence, assumptions, risks y unresolved_questions."
+            ),
+        }
+        try:
+            synthesis = self.invoke_agent(agent_id="sdlc.committee_moderator", task=synthesis_task)
+        except Exception as exc:
+            synthesis = {
+                "recommendation": "PIVOT",
+                "executive_summary": f"No se pudo completar la síntesis: {type(exc).__name__}. Requiere revisión humana.",
+                "evidence": [],
+                "assumptions": [],
+                "risks": ["Síntesis del comité no completada."],
+                "unresolved_questions": ["Repetir el comité después de corregir la ejecución."],
+            }
+        recommendation = str(synthesis.get("recommendation", "PIVOT")).upper()
+        if recommendation not in {"GO", "NO_GO", "PIVOT"}:
+            recommendation = "PIVOT"
+
+        body = {
+            "contract": "scc.cayu.committee_result.v1",
+            "request_id": request_id,
+            "project_id": project_id,
+            "recommendation": recommendation,
+            "executive_summary": str(synthesis.get("executive_summary", "")),
+            "opinions": [asdict(x) for x in opinions],
+            "round_summaries": round_summaries,
+            "evidence": list(synthesis.get("evidence", [])),
+            "assumptions": list(synthesis.get("assumptions", [])),
+            "risks": list(synthesis.get("risks", [])),
+            "unresolved_questions": list(synthesis.get("unresolved_questions", [])),
+            "human_decision_required": True,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        }
+        digest = _canonical_digest(body)
+        return CommitteeResult(**body, digest_sha256=digest)
