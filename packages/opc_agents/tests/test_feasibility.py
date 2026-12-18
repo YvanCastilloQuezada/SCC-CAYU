@@ -1,15 +1,43 @@
 import pytest
 from dataclasses import replace
 
+from opc_agents.product_blueprint import (
+    ArchitectureComponent, BlueprintInput, GateStatus, ProductRequirement, ProductUser,
+    ViabilityAssessment, ReviewDecision, build_product_blueprint, record_blueprint_review,
+)
 from opc_agents.feasibility import (
     DimensionAssessment, FeasibilityAlternative, FeasibilityFinding,
     FeasibilityGate, FeasibilityInput, FeasibilityStatus, SensitivityCase,
     FinancialIndicator, FeasibilityValidationError, build_feasibility_dossier,
-    verify_feasibility_dossier,
+    verify_feasibility_dossier, FeasibilityReviewDecision, record_feasibility_review,
+    verify_feasibility_review,
 )
 
 
+def approved_blueprint():
+    blueprint = build_product_blueprint(BlueprintInput(
+        project_id="PRJ-001", request_id="REQ-004", product_name="Product",
+        problem_statement="Defined problem", value_proposition="Defined value",
+        target_users=(ProductUser("SME", "Problem", "Outcome"),),
+        in_scope=("Core workflow",), out_of_scope=("Native engine",),
+        requirements=(ProductRequirement("REQ-1", "Core", "MUST", "Essential", ("Works",)),),
+        architecture=(ArchitectureComponent("app", "Application", (), ()),),
+        key_user_journeys=("User completes core workflow",), constraints=(),
+        assumptions=(), risks=(), open_questions=(),
+        viability=ViabilityAssessment(
+            GateStatus.VALIDATED, GateStatus.VALIDATED, GateStatus.VALIDATED,
+            GateStatus.VALIDATED, "GO", "DOSSIER-1",
+        ),
+    ))
+    review = record_blueprint_review(
+        blueprint, review_id="REV-STAGE3", decision=ReviewDecision.ACCEPTED,
+        reviewer_ref="scc-reviewer:stage3", reviewed_digest_sha256=blueprint.digest_sha256,
+    )
+    return blueprint, review
+
+
 def sample_input(**overrides):
+    blueprint, stage3_review = approved_blueprint()
     assessment = DimensionAssessment(
         FeasibilityGate.VALIDATED, "Document review and prototype test",
         (FeasibilityFinding("F-001", "Prototype supports core workflow", "LOW", ("test:001",)),),
@@ -18,7 +46,7 @@ def sample_input(**overrides):
     )
     values = dict(
         project_id="PRJ-001", request_id="REQ-004",
-        blueprint_digest_sha256="a" * 64, selected_alternative_id="ALT-A",
+        blueprint=blueprint, stage3_review=stage3_review, selected_alternative_id="ALT-A",
         alternatives=(
             FeasibilityAlternative("ALT-A", "Build modular web platform", 50000, "USD", 120,
                 ("Extensible",), ("Higher initial cost",)),
@@ -112,9 +140,22 @@ def test_digest_detects_dossier_tampering():
     assert not verify_feasibility_dossier(replace(dossier, selected_alternative_id="ALT-B"))
 
 
-def test_blueprint_reference_must_be_sha256_hex():
-    with pytest.raises(FeasibilityValidationError, match="SHA-256"):
-        build_feasibility_dossier(sample_input(blueprint_digest_sha256="not-a-digest"))
+def test_stage4_requires_scc_accepted_stage3_blueprint():
+    blueprint, review = approved_blueprint()
+    stale = replace(blueprint, product_name="Changed")
+    with pytest.raises(FeasibilityValidationError, match="valid SCC review"):
+        build_feasibility_dossier(sample_input(blueprint=stale))
+
+
+def test_stage4_rejects_conditional_stage3_acceptance():
+    blueprint = approved_blueprint()[0]
+    conditional_review = record_blueprint_review(
+        blueprint, review_id="REV-COND", decision=ReviewDecision.ACCEPTED_WITH_CONDITIONS,
+        reviewer_ref="scc-reviewer:stage3", reviewed_digest_sha256=blueprint.digest_sha256,
+        conditions=("Resolve security review",),
+    )
+    with pytest.raises(FeasibilityValidationError, match="explicitly accepted"):
+        build_feasibility_dossier(sample_input(stage3_review=conditional_review))
 
 
 def test_malformed_collection_shape_is_rejected():
@@ -127,3 +168,35 @@ def test_assessment_record_type_is_checked():
     assessments["legal"] = {"status": "VALIDATED"}
     with pytest.raises(FeasibilityValidationError, match="DimensionAssessment"):
         build_feasibility_dossier(sample_input(assessments=assessments))
+
+
+
+def test_scc_feasibility_review_is_bound_to_exact_dossier():
+    dossier = build_feasibility_dossier(sample_input())
+    review = record_feasibility_review(
+        dossier, review_id="REV-F-001", decision=FeasibilityReviewDecision.ACCEPTED,
+        reviewer_ref="scc-reviewer:stage4", reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    assert review.funding_authorized is False
+    assert verify_feasibility_review(review, dossier)
+
+
+def test_scc_cannot_accept_conditional_feasibility():
+    assessments = dict(sample_input().assessments)
+    assessments["financial"] = replace(assessments["financial"], status=FeasibilityGate.CONDITIONAL)
+    dossier = build_feasibility_dossier(sample_input(assessments=assessments))
+    with pytest.raises(FeasibilityValidationError, match="only FEASIBLE"):
+        record_feasibility_review(
+            dossier, review_id="REV-F-002", decision=FeasibilityReviewDecision.ACCEPTED,
+            reviewer_ref="scc-reviewer:stage4", reviewed_digest_sha256=dossier.digest_sha256,
+        )
+
+
+def test_conditional_feasibility_acceptance_requires_conditions():
+    dossier = build_feasibility_dossier(sample_input())
+    with pytest.raises(FeasibilityValidationError, match="requires conditions"):
+        record_feasibility_review(
+            dossier, review_id="REV-F-003",
+            decision=FeasibilityReviewDecision.ACCEPTED_WITH_CONDITIONS,
+            reviewer_ref="scc-reviewer:stage4", reviewed_digest_sha256=dossier.digest_sha256,
+        )
