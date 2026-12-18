@@ -205,3 +205,49 @@ def test_transition_ledger_is_append_only(store):
             db.execute("UPDATE lifecycle_transitions SET stage=2")
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             db.execute("DELETE FROM lifecycle_transitions")
+
+
+
+def test_route_matching_is_case_normalized(store):
+    decision = record(store, route="a")
+    authorized = store.authorize_transition(
+        credential="human-approve", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="a", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    assert authorized.route == "A"
+
+
+def test_decision_audit_detects_tampered_record(tmp_path, principals):
+    database = tmp_path / "tampered-audit.sqlite3"
+    store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    decision = record(store)
+    with sqlite3.connect(database) as db:
+        db.execute("DROP TRIGGER governance_decisions_no_update")
+        db.execute(
+            "UPDATE governance_decisions SET rationale=? WHERE decision_id=?",
+            ("tampered", decision.decision_id),
+        )
+    with pytest.raises(GovernanceError, match="record digest is invalid"):
+        store.list_decisions(credential="human-approve", project_id="PRJ-001")
+
+
+def test_transition_idempotent_retry_detects_tampered_existing_record(tmp_path, principals):
+    database = tmp_path / "tampered-transition-retry.sqlite3"
+    store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    decision = record(store)
+    args = dict(
+        credential="human-approve", transition_id="TR-TAMPER",
+        idempotency_key="transition-tamper", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    store.commit_transition(**args)
+    with sqlite3.connect(database) as db:
+        db.execute("DROP TRIGGER lifecycle_transitions_no_update")
+        db.execute(
+            "UPDATE lifecycle_transitions SET actor_id=? WHERE transition_id=?",
+            ("tampered-actor", "TR-TAMPER"),
+        )
+    with pytest.raises(GovernanceError, match="transition digest is invalid"):
+        store.commit_transition(**args)
