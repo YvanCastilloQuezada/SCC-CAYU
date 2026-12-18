@@ -201,3 +201,26 @@ This gate separates technical readiness from SCC governance approval. The older
 low-level `AgentCreationWorkflow.design_specialist()` remains a compatibility API;
 new integrations should use `AgentProposalWorkflow` so an unreviewed specification
 cannot enter the proposed catalog through the canonical path.
+
+
+## Stage 2 — Complementary team design (proposal only)
+
+`AgentTeamDesigner` composes two or more technically specified specialists for
+one intake and one project. It requires an explicit coverage map for every required
+knowledge domain, integration and data domain; rejects cross-project specifications,
+duplicate role IDs, responsibility overlap, dependencies outside the team and cyclic
+dependency graphs; and records matching output/input contracts as inter-agent interfaces.
+
+The proposal binds each member to its agent version, specification version and
+specification digest. It also records the decomposition rationale, intake coverage,
+interfaces, team acceptance criteria, risks and a canonical SHA-256 digest.
+
+This is a design artifact only. It does not create or approve specialist definitions,
+assign agents, grant permissions, enqueue CAYU tasks or start workers. Coverage is
+explicitly asserted by the designer input and is not automatically inferred from
+keyword similarity. Interface matching is exact on contract name and schema reference;
+unmatched interfaces require explicit integration design rather than assumed compatibility.
+
+Tests have been authored for coverage gaps, project isolation, overlapping
+responsibilities, unknown dependencies, dependency cycles and interface binding.
+They have not been executed in the target environment.
