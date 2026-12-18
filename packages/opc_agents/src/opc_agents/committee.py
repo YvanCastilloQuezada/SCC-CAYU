@@ -241,6 +241,12 @@ class OpportunityCommittee:
         if recommendation not in {"GO", "NO_GO", "PIVOT"}:
             recommendation = "PIVOT"
 
+        # GO is funding-facing: require structured evidence and no unresolved questions.
+        synthesis_evidence = _object_list(synthesis.get("evidence"))
+        synthesis_questions = _string_list(synthesis.get("unresolved_questions"))
+        if recommendation == "GO" and (not synthesis_evidence or synthesis_questions):
+            recommendation = "PIVOT"
+
         body = {
             "contract": "scc.cayu.committee_result.v1",
             "request_id": request_id,
@@ -249,10 +255,10 @@ class OpportunityCommittee:
             "executive_summary": str(synthesis.get("executive_summary", "")),
             "opinions": [asdict(x) for x in opinions],
             "round_summaries": round_summaries,
-            "evidence": _object_list(synthesis.get("evidence")),
+            "evidence": synthesis_evidence,
             "assumptions": _string_list(synthesis.get("assumptions")),
             "risks": _string_list(synthesis.get("risks")),
-            "unresolved_questions": _string_list(synthesis.get("unresolved_questions")),
+            "unresolved_questions": synthesis_questions,
             "human_decision_required": True,
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
