@@ -227,9 +227,6 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         key: _required(getattr(data, key), key)
         for key in ("project_id", "request_id", "product_id", "product_version")
     }
-    if data.stage == 1 and not any(mark in data.product_id.lower() for mark in ("existing", "legacy", "product")):
-        # Product IDs are opaque. This deliberately does not infer identity from their spelling.
-        pass
     previous_stage, previous_digest = _verify_predecessor(data)
     expected = set(STAGE_DEFINITIONS[data.stage]["deliverables"])
     if not isinstance(data.deliverables, Mapping) or set(data.deliverables) != expected:
@@ -250,6 +247,11 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         if eid in evidence_ids:
             raise RouteBValidationError(f"duplicate evidence_id: {eid}")
         evidence_ids.add(eid)
+        observed_at = _required(item.observed_at, f"{eid}.observed_at")
+        try:
+            datetime.fromisoformat(observed_at)
+        except ValueError as exc:
+            raise RouteBValidationError(f"{eid}.observed_at must be an ISO datetime") from exc
         status = _required(item.verification_status, f"{eid}.verification_status").upper()
         if status not in {"VERIFIED", "DECLARED_UNVERIFIED", "NOT_VERIFIABLE"}:
             raise RouteBValidationError(f"{eid}.verification_status is invalid")
@@ -257,7 +259,7 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         evidence.append({
             "evidence_id": eid, "claim": _required(item.claim, f"{eid}.claim"),
             "source_ref": _required(item.source_ref, f"{eid}.source_ref"),
-            "observed_at": item.observed_at, "method": _required(item.method, f"{eid}.method"),
+            "observed_at": observed_at, "method": _required(item.method, f"{eid}.method"),
             "verification_status": status, "limitations": _strings(item.limitations, f"{eid}.limitations"),
         })
 
@@ -318,10 +320,16 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
             raise RouteBValidationError("B3 requires a valid selected intervention strategy")
     elif strategy and strategy not in {item.value for item in InterventionStrategy}:
         raise RouteBValidationError("selected_strategy is invalid")
-    if data.stage == 1 and data.changes:
-        raise RouteBValidationError("B1 is read-only and cannot contain changes")
+    if data.stage == 1 and (data.changes or data.human_authorization_refs):
+        raise RouteBValidationError("B1 is read-only and cannot contain changes or execution authorizations")
     if data.stage == 5 and not changes:
         raise RouteBValidationError("B5 requires at least one explicitly registered change")
+    if data.stage == 5 and (not evidence or any(
+        item["verification_status"] != "VERIFIED" for item in evidence
+    )):
+        conditions_marker = True
+    else:
+        conditions_marker = False
     if data.stage == 6 and data.changes:
         raise RouteBValidationError("B6 validates changes; it does not execute new changes")
     if data.stage == 7 and not data.acceptance_criteria:
@@ -339,6 +347,8 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         conditions.append("Unresolved questions remain")
     if evidence_status_unverified:
         conditions.append("Evidence contains unverified or unverifiable records")
+    if conditions_marker:
+        conditions.append("B5 requires verified execution and test evidence for all changes")
     if any(x["severity"] == "CRITICAL" for x in findings) and data.stage in {1, 2, 3, 4, 6, 7}:
         conditions.append("Critical findings require explicit resolution or risk decision")
     if data.stage in {1, 2, 3, 4, 6, 7} and not evidence:
@@ -371,14 +381,29 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
         if dossier.contract != CONTRACT or dossier.stage not in STAGE_DEFINITIONS:
             return False
         stage = dossier.stage
+        if isinstance(stage, bool) or not isinstance(stage, int) or stage not in STAGE_DEFINITIONS:
+            return False
         definition = STAGE_DEFINITIONS[stage]
+        if not all(isinstance(v, str) and v.strip() for v in (
+            dossier.project_id, dossier.request_id, dossier.product_id,
+            dossier.product_version, dossier.stage_name, dossier.title,
+            dossier.previous_dossier_digest_sha256, dossier.created_at,
+        )):
+            return False
+        datetime.fromisoformat(dossier.created_at)
+        if len(dossier.previous_dossier_digest_sha256) != 64 or any(
+            c not in "0123456789abcdef" for c in dossier.previous_dossier_digest_sha256
+        ):
+            return False
         if dossier.stage_name != definition["name"] or dossier.title != definition["title"]:
             return False
         if dossier.previous_stage != stage - 1:
             return False
-        if set(dossier.deliverables) != set(definition["deliverables"]):
+        if not isinstance(dossier.deliverables, dict) or set(dossier.deliverables) != set(definition["deliverables"]):
             return False
-        if set(dossier.deliverable_evidence_refs) != set(definition["deliverables"]):
+        if any(not isinstance(v, str) or not v.strip() for v in dossier.deliverables.values()):
+            return False
+        if not isinstance(dossier.deliverable_evidence_refs, dict) or set(dossier.deliverable_evidence_refs) != set(definition["deliverables"]):
             return False
         if any(not _strings(refs, f"evidence.{key}", required=True)
                for key, refs in dossier.deliverable_evidence_refs.items()):
@@ -389,9 +414,19 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             return False
         if dossier.human_decision_required is not True:
             return False
-        if not dossier.product_id or not dossier.product_version:
-            return False
         if dossier.status not in {x.value for x in RouteBStatus}:
+            return False
+        if stage == 1 and dossier.changes:
+            return False
+        if stage == 5 and not dossier.changes:
+            return False
+        conditions = bool(dossier.unresolved_questions) or any(
+            item.get("verification_status") != "VERIFIED" for item in dossier.evidence
+        ) or (stage in {1, 2, 3, 4, 6, 7} and not dossier.evidence)
+        conditions = conditions or (stage == 5 and any(not item.get("test_evidence_refs") for item in dossier.changes))
+        if dossier.status == RouteBStatus.READY_FOR_SCC_REVIEW.value and conditions:
+            return False
+        if dossier.status == RouteBStatus.CONDITIONAL.value and not conditions:
             return False
         return isinstance(expected, str) and expected == _digest(body)
     except (TypeError, ValueError, AttributeError):
@@ -438,6 +473,9 @@ def verify_route_b_review(review: RouteBReview, dossier: RouteBDossier) -> bool:
         body = asdict(review)
         expected = body.pop("digest_sha256", None)
         if review.contract != REVIEW_CONTRACT:
+            return False
+        datetime.fromisoformat(review.reviewed_at)
+        if not isinstance(review.review_id, str) or not review.review_id.strip():
             return False
         if (review.project_id, review.request_id, review.product_id, review.stage) != (
             dossier.project_id, dossier.request_id, dossier.product_id, dossier.stage
