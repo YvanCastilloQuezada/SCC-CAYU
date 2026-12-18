@@ -301,7 +301,7 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
             "description": _required(item.description, f"{fid}.description"),
             "severity": severity, "confidence": confidence,
             "impact": _required(item.impact, f"{fid}.impact"),
-            "evidence_ids": refs, "component_ref": item.component_ref.strip(),
+            "evidence_ids": refs, "component_ref": _required(item.component_ref, f"{fid}.component_ref") if item.component_ref else "",
         })
 
     evidence_sources = {item["source_ref"] for item in evidence}
@@ -321,20 +321,19 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         if cid in change_ids:
             raise RouteBValidationError(f"duplicate change_id: {cid}")
         change_ids.add(cid)
-        if not _strings(item.affected_assets, f"{cid}.affected_assets", required=True):
-            raise RouteBValidationError("change must identify affected assets")
-        if not _strings(item.test_evidence_refs, f"{cid}.test_evidence_refs", required=True):
-            raise RouteBValidationError("change must include executed test evidence references")
-        if not _required(item.rollback_ref, f"{cid}.rollback_ref"):
-            raise RouteBValidationError("change requires rollback reference")
+        affected_assets = _strings(item.affected_assets, f"{cid}.affected_assets", required=True)
+        test_evidence_refs = _strings(item.test_evidence_refs, f"{cid}.test_evidence_refs", required=True)
+        rollback_ref = _required(item.rollback_ref, f"{cid}.rollback_ref")
+        if not isinstance(item.external_effect, bool):
+            raise RouteBValidationError(f"{cid}.external_effect must be boolean")
         changes.append({
             "change_id": cid, "description": _required(item.description, f"{cid}.description"),
             "component_ref": _required(item.component_ref, f"{cid}.component_ref"),
             "baseline_version": _required(item.baseline_version, f"{cid}.baseline_version"),
             "resulting_version": _required(item.resulting_version, f"{cid}.resulting_version"),
             "owner_ref": _required(item.owner_ref, f"{cid}.owner_ref"),
-            "affected_assets": list(item.affected_assets), "test_evidence_refs": list(item.test_evidence_refs),
-            "rollback_ref": item.rollback_ref, "external_effect": bool(item.external_effect),
+            "affected_assets": affected_assets, "test_evidence_refs": test_evidence_refs,
+            "rollback_ref": rollback_ref, "external_effect": item.external_effect,
         })
 
     strategy = data.selected_strategy.strip().upper()
