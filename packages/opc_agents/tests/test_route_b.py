@@ -31,6 +31,8 @@ def stage_input(stage, previous=None, review=None, **overrides):
     )
     if stage == 3:
         values["selected_strategy"] = InterventionStrategy.MODERNIZE.value
+    if stage == 6:
+        values["changes"] = ()
     if stage == 5:
         values["changes"] = (RouteBChange(
             "CHG-001", "Refactor authentication boundary", "component:auth",
@@ -167,6 +169,18 @@ def test_route_b_verifier_rejects_forged_status_and_structure():
     dossier = build_route_b_dossier(stage_input(1))
     assert not verify_route_b_dossier(replace(dossier, status="READY_FOR_SCC_REVIEW",
         unresolved_questions=["Unresolved"])) 
+
+
+def test_b6_requires_a_previously_accepted_b5_change_set():
+    b1 = build_route_b_dossier(stage_input(1))
+    r1 = approve(b1)
+    previous = b1
+    review = r1
+    for stage in (2, 3, 4):
+        previous = build_route_b_dossier(stage_input(stage, previous, review))
+        review = approve(previous)
+    with pytest.raises(RouteBValidationError, match="B5"):
+        build_route_b_dossier(stage_input(6, previous, review))
 
 
 def test_b5_rejects_unverified_change_test_evidence():
