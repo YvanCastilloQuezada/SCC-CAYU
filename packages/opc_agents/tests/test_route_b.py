@@ -243,3 +243,10 @@ def test_external_effect_flag_must_be_a_real_boolean():
     with pytest.raises(RouteBValidationError, match="must be boolean"):
         build_route_b_dossier(stage_input(
             5, changes=(change,), human_authorization_refs=("scc-approval:1",)))
+
+
+def test_evidence_timestamp_must_include_timezone():
+    data = stage_input(1)
+    evidence = (replace(data.evidence[0], observed_at="2026-12-18T10:00:00"), *data.evidence[1:])
+    with pytest.raises(RouteBValidationError, match="explicit timezone"):
+        build_route_b_dossier(replace(data, evidence=evidence))
