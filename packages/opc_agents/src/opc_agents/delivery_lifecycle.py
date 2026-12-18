@@ -220,6 +220,8 @@ def _verify_previous(stage: int, dossier: Any, review: Any) -> tuple[int, str]:
             raise StageDeliveryValidationError("Stage 4 project/request identifiers do not match")
         return 4, dossier.digest_sha256
 
+    if stage > 5 and isinstance(dossier, FeasibilityDossier):
+        raise StageDeliveryValidationError(f"Stage {stage} requires Stage {expected_previous}, not Stage 4")
     if not isinstance(dossier, StageDeliveryDossier) or not isinstance(review, StageDeliveryReview):
         raise StageDeliveryValidationError(f"Stage {stage} requires the previous stage dossier and SCC review")
     if not verify_stage_delivery_dossier(dossier) or not verify_stage_delivery_review(review, dossier):
