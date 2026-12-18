@@ -4,7 +4,7 @@ Este documento describe los contratos de entrega secuencial. Estas etapas perten
 
 ## Regla común de gobierno
 
-Cada etapa requiere el expediente íntegro y la revisión SCC de la etapa inmediatamente anterior. El constructor valida el digest, el proyecto, la solicitud, el número de etapa y la decisión. La decisión de entrada debe ser exactamente `ACCEPTED`; una aceptación condicionada no habilita la siguiente etapa.
+Cada etapa requiere el expediente íntegro y la revisión SCC de la etapa inmediatamente anterior. El constructor valida el digest, el proyecto, la solicitud, el número de etapa y la decisión. La decisión de entrada debe ser exactamente `ACCEPTED`; una aceptación condicionada no habilita la siguiente etapa. Cada entregable obligatorio debe tener su propia referencia de evidencia; además, cada hito debe incluir al menos una referencia de evidencia.
 
 Cada expediente contiene:
 - Entregables obligatorios específicos de la etapa.
