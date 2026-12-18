@@ -21,6 +21,7 @@ from .competence_evaluation import (
 )
 from .model_competence_adapter import (
     JsonFixtureResolver, OpenAICompatibleCompetenceEvaluator, OpenAICompatibleTransport,
+    SyntheticFHIRBundleValidator, SYNTHETIC_FHIR_VALIDATOR_SCHEMA,
 )
 
 
@@ -42,6 +43,8 @@ def main(argv=None) -> int:
     parser.add_argument("--project-id", required=True)
     parser.add_argument("--run-id", required=True)
     parser.add_argument("--timeout-seconds", type=float, default=180.0)
+    parser.add_argument("--enable-synthetic-fhir-tool", action="store_true",
+                        help="Enable the read-only minimal synthetic Bundle checker; not full FHIR conformance.")
     args = parser.parse_args(argv)
 
     store = SQLiteAgentSpecificationStore(args.spec_db)
@@ -54,8 +57,12 @@ def main(argv=None) -> int:
         args.base_url, api_key=os.environ.get("OPC_MODEL_API_KEY", "local-runtime-no-secret"),
         timeout_seconds=args.timeout_seconds,
     )
+    tool_executor = SyntheticFHIRBundleValidator() if args.enable_synthetic_fhir_tool else None
+    tool_schemas = ({"fhir_validator": SYNTHETIC_FHIR_VALIDATOR_SCHEMA}
+                    if args.enable_synthetic_fhir_tool else {})
     evaluator = OpenAICompatibleCompetenceEvaluator(
         transport, JsonFixtureResolver(args.fixture_root), args.evidence_root,
+        tool_executor=tool_executor, tool_schemas=tool_schemas,
     )
     profile = CompetenceExecutionProfile(
         args.run_id, args.model, args.model_version, args.runtime, args.runtime_version,
