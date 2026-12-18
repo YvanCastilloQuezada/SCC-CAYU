@@ -45,10 +45,11 @@ def test_stage3_cannot_override_stage2_pivot_recommendation():
         build_product_blueprint(sample_input(viability=v))
 
 def test_stage3_cannot_override_stage2_no_go_recommendation():
+    data = sample_input()
     v = ViabilityAssessment(GateStatus.VALIDATED, GateStatus.VALIDATED,
-        GateStatus.VALIDATED, GateStatus.VALIDATED, "NO_GO", approved_stage2()[0].digest_sha256)
+        GateStatus.VALIDATED, GateStatus.VALIDATED, "NO_GO", data.preinvestment_dossier.digest_sha256)
     with pytest.raises(BlueprintValidationError, match="differs from approved Stage 2"):
-        build_product_blueprint(sample_input(viability=v))
+        build_product_blueprint(replace(data, viability=v))
 
 def test_stage3_cannot_override_stage2_viability_status():
     v = ViabilityAssessment(GateStatus.CONDITIONAL, GateStatus.VALIDATED,
