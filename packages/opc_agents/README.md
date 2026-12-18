@@ -149,3 +149,20 @@ agent_lifecycle.py. The adapter is an explicit contract and must be backed by SC
 real authenticated decision service before production use. No real SCC API adapter or
 CAYU 0.28.0 worker registration is claimed yet. The focused tests in
 tests/test_agent_lifecycle.py are authored but have not been executed.
+
+
+### Creation-stage workflow (identity deferred)
+
+The creation phase now starts with a persisted AgentIntake before a specialist definition
+can be proposed. AgentCreationWorkflow.formulate() records the problem, expected outcome,
+knowledge, integrations, data domains, constraints, exclusions and measurable success
+criteria. design_specialist() links the proposal to that intake and enforces matching
+project, requester and request origin.
+
+AgentDefinitionFactory.create_revision() creates a new immutable semantic version and
+rejects non-increasing versions or project-scope changes. Previous versions remain intact;
+a revision is a new PROPOSED definition and is not automatically approved or activated.
+
+Identity/authentication and final SCC approval integration are intentionally deferred to
+the later governance stage, as requested. Current creation-stage tests are authored in
+tests/test_agent_creation_workflow.py and have not yet been executed.
