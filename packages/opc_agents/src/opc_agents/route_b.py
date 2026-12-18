@@ -287,6 +287,21 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
     unresolved = _strings(data.unresolved_questions, "unresolved_questions")
     risks = _strings(data.risks, "risks")
     dependencies = _strings(data.dependencies, "dependencies")
+    if stage == 6:
+        required_validation_evidence = {
+            "regression_results": "TEST_RESULT",
+            "security_validation": "TEST_RESULT",
+            "data_integrity_validation": "TEST_RESULT",
+            "performance_validation": "TEST_RESULT",
+            "user_acceptance_results": "USER_INTERVIEW",
+        }
+        by_id = {item["evidence_id"]: item for item in evidence}
+        for deliverable, required_type in required_validation_evidence.items():
+            refs = evidence_map[deliverable]
+            if not any(by_id[ref]["evidence_type"] == required_type for ref in refs):
+                raise RouteBValidationError(
+                    f"{deliverable} requires evidence of type {required_type}"
+                )
     conditions: list[str] = []
     if unresolved:
         conditions.append("Unresolved questions remain: " + "; ".join(unresolved))
