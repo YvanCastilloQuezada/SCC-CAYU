@@ -9,6 +9,10 @@ import hashlib
 import json
 
 from .committee import CommitteeResult
+from .preliminary_study import (
+    PreliminaryStudyDossier, PreliminaryStudyReview, Stage1Decision,
+    verify_preliminary_study, verify_preliminary_study_review,
+)
 
 
 CONTRACT = "scc.preinvestment.stage2.v1"
@@ -77,6 +81,8 @@ class PreinvestmentInput:
     alternatives: tuple[str, ...]
     critical_unknowns: tuple[str, ...]
     proposed_pivot: str = ""
+    preliminary_study_dossier: PreliminaryStudyDossier | None = None
+    preliminary_study_review: PreliminaryStudyReview | None = None
 
 
 @dataclass(frozen=True)
@@ -89,6 +95,8 @@ class PreinvestmentDossier:
     status: str
     committee_digest_sha256: str
     committee_recommendation: str
+    preliminary_study_digest_sha256: str
+    preliminary_study_review_digest_sha256: str
     idea: str
     problem_definition: str
     target_customer: str
@@ -177,6 +185,20 @@ def build_preinvestment_dossier(data: PreinvestmentInput) -> PreinvestmentDossie
     problem = _required(data.problem_definition, "problem_definition")
     customer = _required(data.target_customer, "target_customer")
     value = _required(data.proposed_value, "proposed_value")
+
+    # Stage 2 must consume the exact Stage 1 dossier accepted by SCC.
+    stage1 = data.preliminary_study_dossier
+    stage1_review = data.preliminary_study_review
+    if not isinstance(stage1, PreliminaryStudyDossier) or not verify_preliminary_study(stage1):
+        raise PreinvestmentValidationError("valid Stage 1 preliminary-study dossier is required")
+    if not isinstance(stage1_review, PreliminaryStudyReview) or not verify_preliminary_study_review(stage1_review, stage1):
+        raise PreinvestmentValidationError("valid SCC Stage 1 review bound to the dossier is required")
+    if stage1.project_id != project_id or stage1.request_id != request_id:
+        raise PreinvestmentValidationError("Stage 1 project/request mismatch")
+    if stage1.status != "READY_FOR_SCC_REVIEW" or stage1.gate_recommendation != "RECOMMEND_STAGE_2":
+        raise PreinvestmentValidationError("Stage 1 is not eligible to advance to Stage 2")
+    if stage1_review.decision != Stage1Decision.APPROVED.value:
+        raise PreinvestmentValidationError("Stage 1 requires exact SCC APPROVED decision")
 
     committee = data.committee_result
     if not committee_digest_is_valid(committee):
@@ -274,6 +296,8 @@ def build_preinvestment_dossier(data: PreinvestmentInput) -> PreinvestmentDossie
         "stage": 2, "stage_name": "preinvestment", "status": status.value,
         "committee_digest_sha256": committee.digest_sha256,
         "committee_recommendation": committee.recommendation,
+        "preliminary_study_digest_sha256": stage1.digest_sha256,
+        "preliminary_study_review_digest_sha256": stage1_review.digest_sha256,
         "idea": idea, "problem_definition": problem, "target_customer": customer,
         "proposed_value": value, "assessments": assessments, "evidence": evidence,
         "alternatives": alternatives, "critical_unknowns": unknowns,
