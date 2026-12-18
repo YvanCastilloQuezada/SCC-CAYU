@@ -409,6 +409,9 @@ def record_route_b_review(
         raise RouteBValidationError("conditions require ACCEPTED_WITH_CONDITIONS")
     if decision == RouteBDecision.REJECTED and not normalized_comments:
         raise RouteBValidationError("rejection requires a reason")
+    if dossier.stage == 3 and dossier.strategy == InterventionStrategy.CLOSE.value:
+        if decision != RouteBDecision.ACCEPTED:
+            raise RouteBValidationError("CLOSE requires explicit unconditional SCC acceptance of the closure decision")
     body = {
         "contract": REVIEW_CONTRACT, "review_id": _required(review_id, "review_id"),
         "project_id": dossier.project_id, "request_id": dossier.request_id,
