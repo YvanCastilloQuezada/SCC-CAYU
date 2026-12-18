@@ -439,7 +439,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
         for refs in dossier.deliverable_evidence_refs.values():
             for ref in refs:
                 evidence = evidence_by_source.get(ref) or evidence_by_id.get(ref)
-                if evidence is None or evidence["verification_status"] != "VERIFIED":
+                if evidence is None:
                     return False
         for finding in dossier.findings:
             if not isinstance(finding, dict):
@@ -476,7 +476,7 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
             bool(dossier.unresolved_questions) or unverified
             or (stage in {1, 2, 3, 4, 6, 7} and not dossier.evidence)
             or (stage == 5 and changes_unverified)
-            or (stage in {1, 2, 3, 4, 6, 7}
+            or (stage in {1, 2, 3, 4, 5, 6, 7}
                 and any(x["severity"] == "CRITICAL" for x in dossier.findings))
         )
         if dossier.status == RouteBStatus.READY_FOR_SCC_REVIEW.value and conditions:
