@@ -457,11 +457,14 @@ def verify_route_b_dossier(dossier: RouteBDossier) -> bool:
                 return False
         if not isinstance(dossier.evidence, list) or not isinstance(dossier.findings, list) or not isinstance(dossier.changes, list):
             return False
-        if not _strings(dossier.validated_change_ids, "validated_change_ids"):
+        if not isinstance(dossier.validated_change_ids, list):
             return False
-        if stage == 6 and not dossier.validated_change_ids:
+        normalized_change_ids = _strings(dossier.validated_change_ids, "validated_change_ids", required=False)
+        if normalized_change_ids != dossier.validated_change_ids:
             return False
-        if stage != 6 and dossier.validated_change_ids:
+        if stage == 6 and not normalized_change_ids:
+            return False
+        if stage != 6 and normalized_change_ids:
             return False
         evidence_by_source: dict[str, dict[str, Any]] = {}
         evidence_by_id: dict[str, dict[str, Any]] = {}
