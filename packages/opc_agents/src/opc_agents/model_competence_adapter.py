@@ -299,3 +299,51 @@ class OpenAICompatibleCompetenceEvaluator:
         return CompetenceObservation(
             passed, rationale, relative, relative, metrics
         )
+
+
+
+class SyntheticFHIRBundleValidator:
+    """Read-only validator for a deliberately narrow synthetic Bundle test profile.
+
+    This is not an HL7 FHIR R4 conformance validator and must not be used for
+    production certification or clinical data.
+    """
+
+    def execute(self, *, tool_name: str, arguments: dict, project_id: str) -> dict:
+        if tool_name != "fhir_validator":
+            raise ToolExecutionError("unsupported built-in tool")
+        if not project_id:
+            raise ToolExecutionError("project_id is required")
+        resource = arguments.get("resource")
+        if not isinstance(resource, dict):
+            return {"status": "INVALID", "issues": ["resource must be a JSON object"]}
+        checks = {
+            "resourceType_is_Bundle": resource.get("resourceType") == "Bundle",
+            "type_is_collection": resource.get("type") == "collection",
+            "entry_is_array": isinstance(resource.get("entry", []), list),
+        }
+        issues = [name for name, passed in checks.items() if not passed]
+        return {
+            "status": "VALID" if not issues else "INVALID",
+            "checks": checks,
+            "issues": issues,
+            "validation_profile": "synthetic-bundle-minimal-v1",
+            "scope_notice": "Not full HL7 FHIR R4 conformance validation.",
+        }
+
+
+SYNTHETIC_FHIR_VALIDATOR_SCHEMA = {
+    "type": "function",
+    "function": {
+        "name": "fhir_validator",
+        "description": "Run minimal structural checks on a synthetic FHIR Bundle. Not full FHIR conformance.",
+        "parameters": {
+            "type": "object",
+            "properties": {
+                "resource": {"type": "object", "description": "Synthetic FHIR Bundle JSON object"}
+            },
+            "required": ["resource"],
+            "additionalProperties": False,
+        },
+    },
+}
