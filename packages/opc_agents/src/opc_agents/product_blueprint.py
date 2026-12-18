@@ -41,6 +41,7 @@ class ProductRequirement:
     priority: str
     rationale: str
     acceptance_criteria: tuple[str, ...]
+    requirement_type: str = "FUNCTIONAL"
 
 @dataclass(frozen=True)
 class ArchitectureComponent:
@@ -164,11 +165,15 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
         priority = _required(req.priority, f"{rid}.priority").upper()
         if priority not in {"MUST", "SHOULD", "COULD", "WONT"}:
             raise BlueprintValidationError(f"{rid}.priority must be MUST/SHOULD/COULD/WONT")
+        req_type = _required(req.requirement_type, f"{rid}.requirement_type").upper()
+        if req_type not in {"FUNCTIONAL", "NON_FUNCTIONAL"}:
+            raise BlueprintValidationError(f"{rid}.requirement_type must be FUNCTIONAL or NON_FUNCTIONAL")
         criteria = _strings(req.acceptance_criteria, f"{rid}.acceptance_criteria")
         if not criteria:
             raise BlueprintValidationError(f"{rid} requires acceptance criteria")
         requirements.append({"requirement_id": rid, "description": _required(req.description, rid),
-            "priority": priority, "rationale": _required(req.rationale, f"{rid}.rationale"),
+            "priority": priority, "requirement_type": req_type,
+            "rationale": _required(req.rationale, f"{rid}.rationale"),
             "acceptance_criteria": criteria})
 
     components, component_ids = [], set()
