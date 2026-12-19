@@ -7,7 +7,10 @@ the person each test signs in as.
 from __future__ import annotations
 
 import re
+import hashlib
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.testclient import TestClient
@@ -143,3 +146,93 @@ def test_the_web_app_is_served_at_the_root_with_only_its_built_files() -> None:
         assert deep.status_code == 200 and deep.text == page.text
         # The API's own paths are never the page.
         assert client.get("/app/no-such-route").status_code == 404
+
+
+def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact(monkeypatch):
+    import base64
+
+    content = b'{"contract":"scc.opportunity.evaluation.v1"}'
+    content_digest = hashlib.sha256(content).hexdigest()
+    receipt = {
+        "receipt_contract": "scc.opportunity.dossier.receipt.v1",
+        "task_id": "scc-opportunity-intent-1",
+        "artifact_id": "art-1",
+        "artifact_store_id": "local-artifact-store",
+        "content_digest_sha256": content_digest,
+        "dossier_digest_sha256": "d" * 64,
+        "delivery_status": "PUBLISHED",
+    }
+    task = SimpleNamespace(
+        id="scc-opportunity-intent-1",
+        type="scc.opportunity.evaluate",
+        status=SimpleNamespace(value="completed"),
+        input={
+            "dispatch_intent_ref": "intent-1",
+            "authorization_ref": "auth-1",
+            "request_digest": "a" * 64,
+        },
+        metadata={
+            "scc_dispatch_intent_id": "intent-1",
+            "scc_authorization_id": "auth-1",
+            "scc_request_digest": "a" * 64,
+        },
+        result={"status": "READY_FOR_SCC_REVIEW", "receipt": receipt},
+        created_at=datetime.now(timezone.utc),
+        started_at=None,
+        completed_at=datetime.now(timezone.utc),
+    )
+
+    class TaskStore:
+        async def load_task(self, task_id):
+            return task if task_id == task.id else None
+
+    class ArtifactStore:
+        id = "local-artifact-store"
+
+        async def read_bytes(self, artifact_id, *, max_bytes):
+            assert artifact_id == "art-1"
+            assert max_bytes == 524288
+            metadata = SimpleNamespace(
+                id="art-1",
+                filename="opportunity-dossier.json",
+                content_type="application/json",
+                size_bytes=len(content),
+                metadata={"dossier_digest_sha256": "d" * 64},
+            )
+            return SimpleNamespace(
+                truncated=False, metadata=metadata, content=content
+            )
+
+    app = _app()
+    app.task_store = TaskStore()
+    artifact_store = ArtifactStore()
+    monkeypatch.setattr(
+        app,
+        "get_environment",
+        lambda _name: SimpleNamespace(
+            environment=SimpleNamespace(artifact_store=artifact_store)
+        ),
+    )
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "machine-secret")
+
+    with _client(app, auth=_signed_in("admin")) as client:
+        path = "/app/internal/scc/opportunity-evaluations/scc-opportunity-intent-1"
+        denied = client.get(path, headers={"Authorization": "Bearer wrong"})
+        assert denied.status_code == 401
+
+        inspected = client.get(
+            path, headers={"Authorization": "Bearer machine-secret"}
+        )
+        assert inspected.status_code == 200, inspected.text
+        assert inspected.json()["result"]["receipt"] == receipt
+        assert inspected.json()["id"] == task.id
+
+        artifact_path = path + "/artifacts/art-1"
+        artifact = client.get(
+            artifact_path, headers={"Authorization": "Bearer machine-secret"}
+        )
+        assert artifact.status_code == 200, artifact.text
+        body = artifact.json()
+        assert body["artifact_id"] == "art-1"
+        assert body["content_digest_sha256"] == content_digest
+        assert base64.b64decode(body["content_base64"]) == content
