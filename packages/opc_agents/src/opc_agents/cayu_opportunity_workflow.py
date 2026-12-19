@@ -8,11 +8,11 @@ from __future__ import annotations
 import json
 from typing import Any, AsyncIterator, Mapping
 
+from cayu.budgets import RunLimits
 from cayu.workflows import WorkflowBase, WorkflowSpec, StepRunOptions, step, parallel
 
 from .opportunity_contract import build_opportunity_dossier
 from .opportunity_artifacts import persist_opportunity_dossier
-from .model_usage import _aggregate_usage, _canonical_digest
 
 OPINION_AGENTS = {
     "strategic": "opc.strategy",
@@ -94,6 +94,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
     def __init__(
         self, app, *, request: Mapping[str, Any], artifact_store: Any,
         environment_name: str = "local", spec=None, journal_factory=None,
+        authorization_adapter: Any | None = None,
     ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
         if artifact_store is None:
@@ -108,29 +109,39 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             not isinstance(self.task_id, str) or not self.task_id.strip()
         ):
             raise ValueError("task_id must be a nonblank string when supplied")
+        self.authorization_adapter = authorization_adapter
+
+    def _verify_scc_authorization(self, request: Mapping[str, Any]):
+        if self.authorization_adapter is None:
+            raise RuntimeError(
+                "SCC authorization adapter is required; opportunity execution is blocked"
+            )
+        return self.authorization_adapter.verify(request)
 
     async def run(self, session_id: str) -> AsyncIterator[Any]:
         request = self.request
-        required = ("project_id", "plan_id", "scc_task_id", "request_id", "authorization_ref", "idea")
+        required = ("project_id", "request_id", "authorization_ref", "idea")
         if any(not isinstance(request.get(key), str) or not request[key].strip() for key in required):
             raise ValueError("project_id, request_id, authorization_ref and idea are required")
+        # SCC remains the sole authority. Verify before opening any model step.
+        verified_authorization = self._verify_scc_authorization(request)
+        # Five model-backed steps share the SCC task token ceiling. Each child
+        # session receives a fifth of the authorized total, with session scope
+        # so recovery cannot reset that child's accumulated usage.
+        per_step_token_limit = verified_authorization.limits["max_tokens"] // 5
+        if per_step_token_limit < 1:
+            raise RuntimeError("SCC max_tokens is too small for the five-phase workflow")
         ctx = self.context(session_id)
-        project_id, plan_id, scc_task_id, request_id, authorization_ref, idea = (
-            request[key] for key in required
-        )
+        project_id, request_id, authorization_ref, idea = (request[key] for key in required)
         yield await ctx.start({
             "contract": "scc.opportunity.evaluation.v1",
             "project_id": project_id,
-            "plan_id": plan_id,
-            "scc_task_id": scc_task_id,
             "request_id": request_id,
             "phase": 1,
         })
 
         common = {
             "project_id": project_id,
-            "plan_id": plan_id,
-            "scc_task_id": scc_task_id,
             "request_id": request_id,
             "idea": idea,
             "context": dict(request.get("context") or {}),
@@ -140,8 +151,16 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         # child session: CAYU binds a task to one session, while every workflow
         # step has its own durable child session. WorkflowJournal owns replay.
         options = StepRunOptions(
-            labels={"workflow": "opportunity-evaluation", "phase": "1-independent"},
-            metadata={"contract": "scc.opportunity.evaluation.v1"},
+            labels={"workflow": "opportunity-evaluation", "phase": "task-bound" if self.task_worker_id else "1-independent"},
+            metadata={
+                "contract": "scc.opportunity.evaluation.v1",
+                "scc_policy_version": verified_authorization.policy_version,
+                "scc_authorization_id": verified_authorization.authorization_id,
+            },
+            limits=RunLimits(
+                max_total_tokens=per_step_token_limit,
+                scope="session",
+            ),
         )
 
         # Phase 1: three independent agents, three distinct CAYU step sessions.
@@ -172,6 +191,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 2: Red Team challenges the original records; it cannot edit them.
+        self._verify_scc_authorization(request)
         red_result = await step(
             ctx, agent="sdlc.red_team", step_id="red-team-challenge",
             prompt=_json({
@@ -195,6 +215,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 3: Integrator receives originals plus challenge and produces a new record.
+        self._verify_scc_authorization(request)
         integration_result = await step(
             ctx, agent="sdlc.committee_moderator", step_id="opportunity-integrator",
             prompt=_json({
@@ -221,9 +242,10 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 4: deterministic verification; model output is never its own verifier.
+        self._verify_scc_authorization(request)
         dossier = build_opportunity_dossier(
-            project_id=project_id, plan_id=plan_id, scc_task_id=scc_task_id,
-            request_id=request_id, authorization_ref=authorization_ref, idea=idea,
+            project_id=project_id, request_id=request_id,
+            authorization_ref=authorization_ref, idea=idea,
             opinions_raw=opinions, red_team_raw=red_team,
             integrator_raw=integrator, session_refs=session_refs,
         )
@@ -237,24 +259,15 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 5: publish the exact verified dossier before announcing readiness.
+        self._verify_scc_authorization(request)
         artifact_ref = await persist_opportunity_dossier(
             self.artifact_store, dossier, environment_name=self.environment_name,
         )
-        usage = _aggregate_usage({
-            "strategic": parallel_result.results[0],
-            "technical": parallel_result.results[1],
-            "financial": parallel_result.results[2],
-            "red_team": red_result,
-            "integrator": integration_result,
-        })
-        usage_digest_sha256 = _canonical_digest(usage)
         # The event is a delivery receipt, not a second copy of the dossier.
         # SCC retrieves the immutable artifact and verifies its digest independently.
         receipt = {
             "receipt_contract": "scc.opportunity.dossier.receipt.v1",
             "project_id": project_id,
-            "plan_id": plan_id,
-            "scc_task_id": scc_task_id,
             "request_id": request_id,
             "authorization_ref": authorization_ref,
             "workflow_session_id": session_id,
@@ -268,8 +281,6 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "human_decision_required": True,
             "funding_authorized": False,
             "external_side_effects_allowed": False,
-            "usage": usage,
-            "usage_digest_sha256": usage_digest_sha256,
         }
         task_id = request.get("task_id")
         if isinstance(task_id, str) and task_id.strip():
@@ -286,19 +297,9 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
-            "plan_id": plan_id,
-            "scc_task_id": scc_task_id,
             "request_id": request_id,
-            "authorization_ref": authorization_ref,
-            "workflow_session_id": session_id,
             "dossier_digest": dossier["digest_sha256"],
             "artifact_id": artifact_ref["artifact_id"],
-            "content_digest": artifact_ref["content_digest_sha256"],
             "artifact_readback_verified": artifact_ref["readback_verified"],
-            "receipt": receipt,
-            "usage": usage,
-            "usage_digest_sha256": usage_digest_sha256,
             "human_decision_required": True,
-            "funding_authorized": False,
-            "external_side_effects_allowed": False,
         })

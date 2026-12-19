@@ -18,7 +18,6 @@ from cayu.tasks import TaskStepStore, TaskStore
 
 from agents.registration import register_agents
 from agents.opportunity_gpu_registration import register_opportunity_gpu_agents
-from configuration.access import build_scc_ipc_resource_access_policy
 from configuration.providers import (
     configured_provider,
     validate_run_configuration as validate_run_configuration,
@@ -28,8 +27,10 @@ from configuration.storage import build_stores
 from environments.local import build_local_environment, register_local_workspace
 from knowledge.retrieval import build_knowledge_scope
 from operations.completion import register_verified_work
-from operations.opportunity_tasks import register_opportunity_task_type
+from operations.opportunity_tasks import register_opportunity_evaluation_task_type
 from policies.context import build_tool_result_projection_policy
+
+
 
 
 def build_app(
@@ -74,7 +75,6 @@ def build_app(
             task_store=stores.task_store,
             knowledge_store=stores.knowledge_store,
             knowledge_access_scope=knowledge_scope,
-            resource_access_policy=build_scc_ipc_resource_access_policy(),
             knowledge_review_namespace=runtime.knowledge_review_namespace,
             request_footprint=runtime.request_footprint,
             enable_logging=runtime.enable_logging,
@@ -113,6 +113,6 @@ def build_app(
             provider_override=provider,
         )
         register_opportunity_gpu_agents(app)
-        register_opportunity_task_type(app)
         register_verified_work(app)
+        register_opportunity_evaluation_task_type(app)
     return app
