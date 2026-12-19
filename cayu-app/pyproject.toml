@@ -10,6 +10,9 @@ dependencies = [
 # The test tools are in [dependency-groups].dev, which `uv sync` and `uv run`
 # install by default. This empty extra keeps `uv sync --extra dev` working for
 # tools that still run it.
+[project.scripts]
+cayu-opportunity-worker = "operations.opportunity_worker:main"
+
 [project.optional-dependencies]
 dev = []
 
@@ -21,7 +24,7 @@ factory = "app:build_app"
 eval_target = "evals.agent:build_eval"
 
 [tool.cayu.workers]
-opportunity = "operations.workers:run_opportunity_worker"
+opportunity = "operations.opportunity_worker:run_opportunity_worker"
 
 [tool.cayu.worker_processes]
 opportunity = 1
