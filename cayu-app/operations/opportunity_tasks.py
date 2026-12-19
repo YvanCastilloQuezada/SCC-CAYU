@@ -1,8 +1,10 @@
 """Native CAYU task contract and scoped enqueue adapter for SCC opportunity work.
 
-The IPC boundary authenticates the SCC process. CAYU then applies its native
-ScopedCayuAccess policy to the project label. SCC remains the authorization
-authority; this module validates the bound request and creates the durable task.
+The local IPC gateway admits the configured Unix UID; it does not identify an
+individual process or verify SCC authorization receipts. SCC must authenticate
+its caller and verify the authorization receipt before submission. CAYU then
+applies its native ScopedCayuAccess policy to the project label and creates the
+durable task.
 """
 from __future__ import annotations
 
