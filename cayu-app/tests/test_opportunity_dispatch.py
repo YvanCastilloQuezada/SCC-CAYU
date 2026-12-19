@@ -143,6 +143,26 @@ def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
     asyncio.run(exercise())
 
 
+def test_dispatch_bridge_recovers_after_scc_reserved_identity_before_task_creation():
+    async def exercise():
+        app = FakeApp()
+        client = FakeDispatchClient(state="SUBMITTED")
+        request = valid_request()
+        task_id = "scc-opportunity-intent-1"
+        client.intent.update(
+            request_digest=request["request_digest"],
+            runtime_name="cayu",
+            runtime_execution_id=task_id,
+        )
+        task = await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="bridge-recovery"
+        )
+        assert task.id == task_id
+        assert len(app.created) == 1
+        assert client.calls == [("get", "intent-1")]
+    asyncio.run(exercise())
+
+
 def test_dispatch_bridge_rejects_changed_payload_before_claiming():
     async def exercise():
         app = FakeApp()
