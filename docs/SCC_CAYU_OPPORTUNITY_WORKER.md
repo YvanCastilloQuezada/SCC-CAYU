@@ -5,7 +5,7 @@
 - SCC is the sole authority for project identity, authorization, budgets, approvals, lifecycle transitions and acceptance.
 - CAYU owns durable task execution, worker leases, the five-phase workflow, child sessions and artifact publication.
 - CAYU does not approve investment, funding, contracts, purchases, deployments, publication or other external side effects.
-- The authorization_ref is a reference supplied by SCC. CAYU validates its presence and binds it to the task; it does not cryptographically validate the SCC receipt. SCC must authenticate the initiating principal and verify the receipt before calling the local gateway.
+- The authorization_ref is a reference supplied by SCC. CAYU binds it to the durable task and operation digest. SCC independently resolves and verifies the reference against its durable ExecutionGovernanceStore before dispatch.
 
 ## Local IPC gateway
 
@@ -50,6 +50,41 @@ uv run --no-sync cayu worker opportunity
 The IPC server and worker must use the same CAYU_DATABASE_URL or the same local data/cayu.db database. The worker is intentionally single-process and claims only the opportunity task type. It uses a 300-second lease, one active opportunity at a time, a one-hour handler timeout, and abandoned-task reconciliation after 120 seconds.
 
 The worker captures EventType.WORKFLOW_COMPLETED and calls complete_managed_task under the claim generation it received. A failed handler is terminalized by CAYU's worker loop. The workflow session ID is stable for a task, allowing CAYU's workflow journal to replay completed child sessions after a restart.
+
+## Dual-GPU inference and five-agent assignment
+
+The composition root registers two independent OpenAI-compatible providers and all five agents. It does not combine VRAM or create a multi-GPU model.
+
+| Agent | Provider | Local endpoint | Model |
+|---|---|---|---|
+| `opc.strategy` | `opc_gpu3060` | `127.0.0.1:11810/v1` | Gemma 4 12B |
+| `sdlc.financial_feasibility` | `opc_gpu3060` | `127.0.0.1:11810/v1` | Gemma 4 12B |
+| `sdlc.committee_moderator` | `opc_gpu3060` | `127.0.0.1:11810/v1` | Gemma 4 12B |
+| `sdlc.technical_feasibility` | `opc_gpu_a400` | `127.0.0.1:11811/v1` | Gemma 4 E2B |
+| `sdlc.red_team` | `opc_gpu_a400` | `127.0.0.1:11811/v1` | Gemma 4 E2B |
+
+The three independent assessments are submitted concurrently by CAYU. Two target the RTX 3060 endpoint and one targets the RTX A400 endpoint. The 3060 server may queue its two requests according to its own `--parallel` setting; CAYU does not override the server's GPU scheduling. Red Team then runs on the A400 and the Integrator on the 3060.
+
+Required CAYU environment:
+
+~~~bash
+export SCC_OPC_GPU3060_BASE_URL="http://127.0.0.1:11810/v1"
+export SCC_OPC_GPU3060_MODEL="<exact id returned by 11810/v1/models>"
+export SCC_OPC_GPU_A400_BASE_URL="http://127.0.0.1:11811/v1"
+export SCC_OPC_GPU_A400_MODEL="<exact id returned by 11811/v1/models>"
+~~~
+
+The model identifier must exactly match the `id` returned by that endpoint's OpenAI-compatible `GET /v1/models`. Do not assume the GGUF filesystem path is the API model id. The worker performs this live preflight for both endpoints before it starts claiming opportunity tasks. If either server is unavailable or a model id is wrong, the worker refuses to start rather than consuming a queued task.
+
+Each model server retains its own independent context, KV cache, VRAM allocation and generation limit. The observed 2,048-token generation cap is per inference request, not the total SCC workflow token budget. SCC reserves the total workflow budget across all five steps.
+
+## Reproducible SCC-to-CAYU demonstration
+
+The SCC repository contains `examples/run_dual_gpu_opportunity.py`. It creates a separate demo SQLite database, creates a one-task project plan, asks the human owner to type `AUTORIZO`, records an exact-scope SCC authorization, submits through the native IPC gateway, waits for the five-agent workflow, reads and verifies the artifact, and reconciles measured token usage.
+
+The script does not self-approve. It does not modify the production SCC database unless that database is explicitly supplied (the default is a new demo database path). It requires the CAYU IPC server and worker to be running, both GPU endpoints to pass the model preflight, and the SCC/CAYU repositories to be checked out at their corresponding integration branches.
+
+The SCC approval is bound to project, published plan, task, principal, request content, allowed action, expiry and token ceiling. CAYU completion is not acceptance or permission for external side effects.
 
 Do not propagate the parent task ID/worker lease through StepRunOptions to the five agent steps. Each step owns a distinct child session; CAYU binds a task to one session. The worker holds the task lease while awaiting the workflow.
 
