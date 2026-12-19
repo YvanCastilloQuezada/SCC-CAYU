@@ -1,6 +1,7 @@
 """Native CAYU worker for SCC-governed opportunity evaluations."""
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -122,3 +123,22 @@ async def run_opportunity_worker(
         poll_interval_s=poll_interval_s,
         lease_seconds=300,
     )
+
+
+async def _main() -> None:
+    from app import build_app
+
+    app = build_app()
+    try:
+        await run_opportunity_worker(app)
+    finally:
+        await app.aclose()
+
+
+def main() -> None:
+    """Console entrypoint for a separately supervised OPC worker process."""
+    asyncio.run(_main())
+
+
+if __name__ == "__main__":
+    main()
