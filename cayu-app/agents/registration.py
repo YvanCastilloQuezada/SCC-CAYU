@@ -123,7 +123,10 @@ def register_agents(
         tool_exposure_policy=build_tool_exposure_policy(
             tuple(tool.spec.name for tool in starter_tools)
         ),
-        tool_policy=build_tool_policy(tuple(starter_external_tool_names)),
+        tool_policy=build_tool_policy(
+            tuple(starter_external_tool_names),
+            tool_names=tuple(tool.spec.name for tool in starter_tools),
+        ),
     )
     # <cayu:generated-registrations>
     # </cayu:generated-registrations>

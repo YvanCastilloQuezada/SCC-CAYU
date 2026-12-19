@@ -42,6 +42,8 @@ jobs:
   cayu-app:
     name: cayu-app (tests + check + OPC ArtifactStore)
     runs-on: ubuntu-latest
+    env:
+      CAYU_MEMORY_EVIDENCE_KEY: "ci-only-memory-evidence-key-not-for-production-32bytes"
     steps:
       - uses: actions/checkout@v4
 
@@ -65,9 +67,8 @@ jobs:
         working-directory: cayu-app
         run: uv pip install --python .venv/bin/python pytest
 
-      - name: cayu check (informational)
+      - name: cayu check (gating)
         if: hashFiles('cayu-app/pyproject.toml') != ''
-        continue-on-error: true
         working-directory: cayu-app
         run: uv run --no-sync python -m cayu check --fail-on warning --json
 
