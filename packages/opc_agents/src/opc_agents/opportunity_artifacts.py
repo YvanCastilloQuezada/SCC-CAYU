@@ -35,7 +35,7 @@ async def persist_opportunity_dossier(
     ).encode("utf-8")
     content_digest = hashlib.sha256(content).hexdigest()
     identity = f"{dossier['project_id']}:{dossier['request_id']}".encode("utf-8")
-    artifact_id = "scc-opportunity-" + hashlib.sha256(identity).hexdigest()
+    artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
     metadata = await artifact_store.put_bytes(
         content,
