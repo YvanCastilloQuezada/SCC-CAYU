@@ -94,7 +94,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
 
     def __init__(
         self, app, *, request: Mapping[str, Any], artifact_store: Any,
-        environment_name: str = "scc-governance", spec=None, journal_factory=None,
+        environment_name: str = "local", spec=None, journal_factory=None,
         task_worker_id: str | None = None,
         task_lease_expires_at: datetime | None = None,
         authorization_adapter: Any | None = None,
@@ -169,9 +169,6 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 max_total_tokens=per_step_token_limit,
                 scope="session",
             ),
-            task_id=self.task_id,
-            task_worker_id=self.task_worker_id,
-            task_lease_expires_at=self.task_lease_expires_at,
         )
 
         # Phase 1: three independent agents, three distinct CAYU step sessions.
