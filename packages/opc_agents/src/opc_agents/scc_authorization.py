@@ -26,6 +26,7 @@ class VerifiedSCCAuthorization:
     task_id: str
     request_digest: str
     decision: str
+    policy_version: str
     expires_at: str
     limits: dict[str, Any]
 
@@ -139,9 +140,18 @@ class SCCAuthorizationAdapter:
         if expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc):
             raise SCCAuthorizationError("SCC authorization has expired")
 
+        policy_version = record.get("policy_version")
+        if not isinstance(policy_version, str) or not policy_version.strip():
+            raise SCCAuthorizationError("SCC authorization policy_version is missing")
+
         limits = record.get("limits")
         if not isinstance(limits, dict):
             raise SCCAuthorizationError("SCC authorization limits must be an object")
+        max_tokens = limits.get("max_tokens")
+        if isinstance(max_tokens, bool) or not isinstance(max_tokens, int) or max_tokens <= 0:
+            raise SCCAuthorizationError(
+                "SCC authorization must include a positive max_tokens execution limit"
+            )
 
         return VerifiedSCCAuthorization(
             authorization_id=authorization_ref,
@@ -150,6 +160,7 @@ class SCCAuthorizationAdapter:
             task_id=expected["task_id"],
             request_digest=expected["request_digest"],
             decision="ALLOW",
+            policy_version=policy_version,
             expires_at=expires_at,
             limits=dict(limits),
         )
