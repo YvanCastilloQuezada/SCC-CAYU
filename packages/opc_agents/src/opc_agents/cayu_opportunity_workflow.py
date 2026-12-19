@@ -14,6 +14,7 @@ from cayu.workflows import WorkflowBase, WorkflowSpec, StepRunOptions, step, par
 
 from .opportunity_contract import build_opportunity_dossier
 from .opportunity_artifacts import persist_opportunity_dossier
+from .opportunity_usage import measured_model_usage
 
 OPINION_AGENTS = {
     "strategic": "opc.strategy",
@@ -79,7 +80,7 @@ def _output(result: Any, step_id: str) -> Mapping[str, Any]:
 
 
 
-async def _measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dict[str, Any]:
+async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dict[str, Any]:
     """Read durable CAYU usage totals for each of the five model sessions."""
     required = {"strategic", "technical", "financial", "red_team", "integrator"}
     if set(session_refs) != required:
@@ -374,7 +375,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 "receipt": receipt,
             },
         )
-        usage = await _measured_model_usage(self.app, session_refs)
+        usage = await measured_model_usage(self.app, session_refs)
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
