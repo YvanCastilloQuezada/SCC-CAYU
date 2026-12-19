@@ -88,7 +88,10 @@ def build_app(
     )
     # If a step below raises, the stores opened above close before the error
     # propagates, since no app exists yet to close them.
-    with close_on_failure(stores.configured, stores.task_step_store):
+    owned_task_step_store = (
+        stores.task_step_store if stores.task_step_store_owned else None
+    )
+    with close_on_failure(stores.configured, owned_task_step_store):
         runtime = build_runtime_options()
         app = CayuApp(
             config=runtime.config,
@@ -108,7 +111,7 @@ def build_app(
             owned_resources=(
                 *owned_resources,
                 *(() if stores.configured is None else (stores.configured,)),
-                *(() if stores.task_step_store is None else (stores.task_step_store,)),
+                *(() if owned_task_step_store is None else (owned_task_step_store,)),
                 *runtime.event_sinks,
             ),
         )
