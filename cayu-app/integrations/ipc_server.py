@@ -269,6 +269,7 @@ async def dispatch_request(
                 or result.get("operation_id") != operation_id
                 or result.get("task_id") != scc_task_id
                 or result.get("actor_id") != actor_id
+                or result.get("payload_digest") != scc.get("payload_digest")
                 or receipt.get("receipt_contract") != "scc.opportunity.dossier.receipt.v1"
                 or receipt.get("project_id") != project_id
                 or receipt.get("scc_task_id") != scc_task_id
