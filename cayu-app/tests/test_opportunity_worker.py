@@ -133,3 +133,91 @@ def test_runtime_preflight_rejects_missing_agents():
         else:
             raise AssertionError("Missing agents must block worker startup")
         preflight.assert_not_called()
+
+
+def test_worker_preserves_single_concurrency_and_abandoned_task_recovery():
+    from operations.opportunity_worker import run_opportunity_worker
+
+    app = SimpleNamespace(
+        task_store=object(),
+        list_agents=lambda: [
+            "opc.strategy",
+            "sdlc.technical_feasibility",
+            "sdlc.financial_feasibility",
+            "sdlc.red_team",
+            "sdlc.committee_moderator",
+        ],
+    )
+    stop = object()
+
+    async def exercise():
+        with patch(
+            "operations.opportunity_worker.preflight_opportunity_gpu_targets"
+        ), patch(
+            "operations.opportunity_worker.build_opportunity_authorization_adapter",
+            return_value=FakeAuthorizationAdapter(),
+        ), patch(
+            "operations.opportunity_worker.opportunity_task_handler",
+            return_value=object(),
+        ), patch(
+            "operations.opportunity_worker.run_task_worker",
+            new_callable=AsyncMock,
+            return_value=4,
+        ) as run:
+            result = await run_opportunity_worker(app, stop)
+            assert result == 4
+            kwargs = run.await_args.kwargs
+            assert kwargs["concurrency"] == 1
+            assert kwargs["lease_seconds"] == 300
+            assert kwargs["execution_timeout_s"] == 3600
+            assert kwargs["reconcile_abandoned_after_s"] == 120
+            assert kwargs["restart_abandoned"] is True
+            assert kwargs["max_abandoned_restarts"] == 2
+            assert kwargs["stop"] is stop
+
+    asyncio.run(exercise())
+
+
+def test_authorization_denial_prevents_workflow_and_task_completion():
+    from opc_agents.scc_authorization import SCCAuthorizationError
+
+    task = SimpleNamespace(
+        id="cayu-task-1",
+        type=OPPORTUNITY_EVALUATION_TASK,
+        input={
+            "project_id": "project-1",
+            "plan_id": "plan-1",
+            "scc_task_id": "scc-task-1",
+            "request_id": "request-1",
+            "authorization_ref": "auth-1",
+            "dispatch_intent_ref": "intent-1",
+            "request_digest": "a" * 64,
+            "idea": "Evaluate an opportunity",
+        },
+        lease_expires_at=datetime(2099, 1, 1, tzinfo=timezone.utc),
+    )
+    adapter = SimpleNamespace(
+        verify=lambda request: (_ for _ in ()).throw(
+            SCCAuthorizationError("authorization denied")
+        )
+    )
+    app = SimpleNamespace(task_store=object())
+    handler = opportunity_task_handler(app, authorization_adapter=adapter)
+
+    async def exercise():
+        with patch(
+            "operations.opportunity_worker.OpportunityEvaluationWorkflow"
+        ) as workflow, patch(
+            "operations.opportunity_worker.complete_managed_task",
+            new_callable=AsyncMock,
+        ) as complete:
+            try:
+                await handler(app, task, "worker-1")
+            except SCCAuthorizationError:
+                pass
+            else:
+                raise AssertionError("SCC denial must block workflow execution")
+            workflow.assert_not_called()
+            complete.assert_not_awaited()
+
+    asyncio.run(exercise())
