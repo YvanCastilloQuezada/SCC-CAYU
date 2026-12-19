@@ -223,16 +223,35 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         artifact_ref = await persist_opportunity_dossier(
             self.artifact_store, dossier, environment_name=self.environment_name,
         )
+        # The event is a delivery receipt, not a second copy of the dossier.
+        # SCC retrieves the immutable artifact and verifies its digest independently.
+        receipt = {
+            "receipt_contract": "scc.opportunity.dossier.receipt.v1",
+            "project_id": project_id,
+            "request_id": request_id,
+            "authorization_ref": authorization_ref,
+            "workflow_session_id": session_id,
+            "artifact_store_id": artifact_ref["store_id"],
+            "artifact_id": artifact_ref["artifact_id"],
+            "dossier_digest_sha256": artifact_ref["dossier_digest_sha256"],
+            "content_digest_sha256": artifact_ref["content_digest_sha256"],
+            "readback_verified": artifact_ref["readback_verified"],
+            "verification_status": "VERIFIED",
+            "delivery_status": "PUBLISHED",
+            "human_decision_required": True,
+            "funding_authorized": False,
+            "external_side_effects_allowed": False,
+        }
+        task_id = request.get("task_id")
+        if isinstance(task_id, str) and task_id.strip():
+            receipt["task_id"] = task_id
+
         yield await ctx.emit_custom_event(
             "scc.opportunity.dossier.ready_for_governance",
             payload={
-                "phase": 5, "name": "scc_governance_handoff",
-                "dossier": dossier,
-                "artifact": artifact_ref,
-                "dossier_digest": dossier["digest_sha256"],
-                "human_decision_required": True,
-                "funding_authorized": False,
-                "external_side_effects_allowed": False,
+                "phase": 5,
+                "name": "scc_governance_handoff",
+                "receipt": receipt,
             },
         )
         yield await ctx.completed({
