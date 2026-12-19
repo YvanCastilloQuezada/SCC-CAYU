@@ -34,6 +34,7 @@ class SCCIPCResourceAccessPolicy(ResourceAccessPolicy):
         task_scope = SessionAccessScope(
             read=(project_rule,),
             create=(project_rule,),
+            execute=(project_rule,),
             protected_label_keys=("project_id",),
         )
         return ResourceAccessDecision(
