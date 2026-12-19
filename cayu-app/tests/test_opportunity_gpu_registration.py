@@ -83,6 +83,13 @@ def test_opportunity_gpu_registration_registers_all_five_agents_across_two_provi
 
     assert set(app.list_providers()) == {GPU3060_PROVIDER, GPU_A400_PROVIDER}
     assert set(app.list_agents()) == set(ROLE_TARGETS)
+    assert ROLE_TARGETS == {
+        "opc.strategy": GPU3060_PROVIDER,
+        "sdlc.financial_feasibility": GPU3060_PROVIDER,
+        "sdlc.technical_feasibility": GPU_A400_PROVIDER,
+        "sdlc.red_team": GPU_A400_PROVIDER,
+        "sdlc.committee_moderator": GPU3060_PROVIDER,
+    }
     assert result["gpu3060"] == GPU3060_BASE_URL
     assert result["gpu_a400"] == GPU_A400_BASE_URL
     assert result["agents"].split(",") == list(ROLE_TARGETS)
