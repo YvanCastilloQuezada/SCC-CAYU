@@ -80,6 +80,10 @@ def _required_string(value: Any, field: str) -> str:
     return value.strip()
 
 
+def _normalized_text(value: Any) -> Any:
+    return value.strip() if isinstance(value, str) else value
+
+
 def _iso(value: datetime | None) -> str | None:
     return value.isoformat() if value is not None else None
 
@@ -268,8 +272,8 @@ async def dispatch_request(
                 or receipt.get("receipt_contract") != "scc.opportunity.dossier.receipt.v1"
                 or receipt.get("project_id") != project_id
                 or receipt.get("scc_task_id") != scc_task_id
-                or receipt.get("request_id") != request_data.get("request_id")
-                or receipt.get("authorization_ref") != request_data.get("authorization_ref")
+                or receipt.get("request_id") != _normalized_text(request_data.get("request_id"))
+                or receipt.get("authorization_ref") != _normalized_text(request_data.get("authorization_ref"))
                 or receipt.get("task_id") != runtime_execution_id
                 or receipt.get("artifact_id") != artifact_id
                 or receipt.get("readback_verified") is not True
@@ -302,9 +306,9 @@ async def dispatch_request(
                 readback.metadata.id != artifact_id
                 or metadata.get("contract") != "scc.opportunity.evaluation.v1"
                 or metadata.get("project_id") != project_id
-                or metadata.get("plan_id") != request_data.get("plan_id")
+                or metadata.get("plan_id") != _normalized_text(request_data.get("plan_id"))
                 or metadata.get("scc_task_id") != scc_task_id
-                or metadata.get("request_id") != request_data.get("request_id")
+                or metadata.get("request_id") != _normalized_text(request_data.get("request_id"))
                 or metadata.get("dossier_digest_sha256") != receipt.get("dossier_digest_sha256")
                 or metadata.get("content_digest_sha256") != receipt.get("content_digest_sha256")
                 or metadata.get("verification_status") != "VERIFIED"
