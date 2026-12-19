@@ -18,6 +18,7 @@ from cayu.tasks import TaskStepStore, TaskStore
 
 from agents.registration import register_agents
 from agents.opportunity_gpu_registration import register_opportunity_gpu_agents
+from configuration.access import build_scc_ipc_resource_access_policy
 from configuration.providers import (
     configured_provider,
     validate_run_configuration as validate_run_configuration,
@@ -73,6 +74,7 @@ def build_app(
             task_store=stores.task_store,
             knowledge_store=stores.knowledge_store,
             knowledge_access_scope=knowledge_scope,
+            resource_access_policy=build_scc_ipc_resource_access_policy(),
             knowledge_review_namespace=runtime.knowledge_review_namespace,
             request_footprint=runtime.request_footprint,
             enable_logging=runtime.enable_logging,

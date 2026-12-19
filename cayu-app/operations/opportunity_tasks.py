@@ -1,52 +1,162 @@
-"""Native CAYU task contract and enqueue adapter for SCC-authorized evaluations.
+"""Native CAYU task contract and scoped enqueue adapter for SCC opportunity work.
 
-This module does not authenticate SCC or decide whether an opportunity may be
-evaluated. Its caller must be an SCC-authenticated boundary and supply the
-already-authorized request, including authorization_ref.
+The IPC boundary authenticates the SCC process. CAYU then applies its native
+ScopedCayuAccess policy to the project label. SCC remains the authorization
+authority; this module validates the bound request and creates the durable task.
 """
 from __future__ import annotations
 
 import hashlib
+import json
+import re
 from collections.abc import Mapping
 from typing import Any
 
 from cayu import CayuApp
+from cayu.resource_access import ScopedCayuAccess
 from cayu.tasks import Task, TaskCreate, TaskTypeSpec
 
 OPPORTUNITY_TASK_TYPE = "scc.opportunity.evaluate"
+OPPORTUNITY_ACTION = "opportunity.evaluate"
 OPPORTUNITY_TASK_MAX_RESTARTS = 2
+
+_REQUEST_FIELDS = (
+    "project_id",
+    "plan_id",
+    "scc_task_id",
+    "request_id",
+    "authorization_ref",
+    "idea",
+)
+_SCC_FIELDS = (
+    "operation_id",
+    "project_id",
+    "task_id",
+    "actor_id",
+    "action",
+    "payload_digest",
+)
+_HEX_DIGEST = re.compile(r"^[0-9a-f]{64}$")
 
 OPPORTUNITY_INPUT_SCHEMA: dict[str, Any] = {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "additionalProperties": False,
-    "required": [
-        "project_id",
-        "plan_id",
-        "scc_task_id",
-        "request_id",
-        "authorization_ref",
-        "idea",
-        "context",
-    ],
+    "required": ["scc", "request"],
     "properties": {
-        "project_id": {"type": "string", "minLength": 1, "maxLength": 256},
-        "plan_id": {"type": "string", "minLength": 1, "maxLength": 256},
-        "scc_task_id": {"type": "string", "minLength": 1, "maxLength": 256},
-        "request_id": {"type": "string", "minLength": 1, "maxLength": 256},
-        "authorization_ref": {"type": "string", "minLength": 1, "maxLength": 512},
-        "idea": {"type": "string", "minLength": 1, "maxLength": 20000},
-        "context": {"type": "object", "additionalProperties": True},
+        "scc": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": list(_SCC_FIELDS),
+            "properties": {
+                "operation_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "project_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "task_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "actor_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "action": {"const": OPPORTUNITY_ACTION},
+                "payload_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            },
+        },
+        "request": {
+            "type": "object",
+            "additionalProperties": False,
+            "required": [*_REQUEST_FIELDS, "context"],
+            "properties": {
+                "project_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "plan_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "scc_task_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "request_id": {"type": "string", "minLength": 1, "maxLength": 256},
+                "authorization_ref": {"type": "string", "minLength": 1, "maxLength": 512},
+                "idea": {"type": "string", "minLength": 1, "maxLength": 20000},
+                "context": {"type": "object", "additionalProperties": True},
+            },
+        },
     },
 }
 
 
 class OpportunityTaskConflict(RuntimeError):
-    """An SCC task identity was reused with a different request payload."""
+    """An SCC operation identity was reused with different request content."""
+
+
+def normalize_opportunity_request(value: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(value, Mapping):
+        raise TypeError("opportunity request must be an object")
+    allowed = set(_REQUEST_FIELDS) | {"context"}
+    unexpected = set(value) - allowed
+    missing = (set(_REQUEST_FIELDS) | {"context"}) - set(value)
+    if unexpected:
+        raise ValueError(f"unexpected opportunity request fields: {sorted(unexpected)}")
+    if missing:
+        raise ValueError(f"missing opportunity request fields: {sorted(missing)}")
+    normalized: dict[str, Any] = {}
+    for field in _REQUEST_FIELDS:
+        item = value[field]
+        if not isinstance(item, str) or not item.strip():
+            raise ValueError(f"{field} must be a non-empty string")
+        normalized[field] = item.strip()
+    context = value["context"]
+    if not isinstance(context, Mapping):
+        raise ValueError("context must be an object")
+    normalized["context"] = dict(context)
+    return normalized
+
+
+def canonical_request_digest(request: Mapping[str, Any]) -> str:
+    """Match SCC's opportunity_request_digest canonical JSON contract."""
+    normalized = normalize_opportunity_request(request)
+    digest_payload = {
+        "project_id": normalized["project_id"],
+        "plan_id": normalized["plan_id"],
+        "scc_task_id": normalized["scc_task_id"],
+        "request_id": normalized["request_id"],
+        "idea": normalized["idea"],
+        "context": normalized["context"],
+    }
+    encoded = json.dumps(
+        digest_payload,
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def normalize_scc_submission(payload: Mapping[str, Any]) -> dict[str, Any]:
+    if not isinstance(payload, Mapping):
+        raise TypeError("SCC submission must be an object")
+    allowed = set(_SCC_FIELDS) | {"payload"}
+    missing = allowed - set(payload)
+    unexpected = set(payload) - allowed
+    if missing:
+        raise ValueError(f"missing SCC submission fields: {sorted(missing)}")
+    if unexpected:
+        raise ValueError(f"unexpected SCC submission fields: {sorted(unexpected)}")
+
+    scc: dict[str, Any] = {}
+    for field in _SCC_FIELDS:
+        value = payload[field]
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"{field} must be a non-empty string")
+        scc[field] = value.strip()
+    if scc["action"] != OPPORTUNITY_ACTION:
+        raise ValueError("unsupported SCC action")
+    if not _HEX_DIGEST.fullmatch(scc["payload_digest"]):
+        raise ValueError("payload_digest must be a lowercase SHA-256 digest")
+
+    request = normalize_opportunity_request(payload["payload"])
+    if scc["project_id"] != request["project_id"]:
+        raise ValueError("SCC project_id does not match opportunity request")
+    if scc["task_id"] != request["scc_task_id"]:
+        raise ValueError("SCC task_id does not match opportunity request")
+    if canonical_request_digest(request) != scc["payload_digest"]:
+        raise ValueError("payload_digest does not match canonical opportunity request")
+    return {"scc": scc, "request": request}
 
 
 def register_opportunity_task_type(app: CayuApp) -> TaskTypeSpec:
-    """Register the public input contract; this does not enqueue or execute work."""
+    """Register the strict task input contract; no work is enqueued here."""
     return app.register_task_type(
         TaskTypeSpec(
             name=OPPORTUNITY_TASK_TYPE,
@@ -60,81 +170,53 @@ def register_opportunity_task_type(app: CayuApp) -> TaskTypeSpec:
     )
 
 
-def _normalize_authorized_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
-    if not isinstance(payload, Mapping):
-        raise TypeError("SCC opportunity request must be a mapping")
-    required = (
-        "project_id",
-        "plan_id",
-        "scc_task_id",
-        "request_id",
-        "authorization_ref",
-        "idea",
-    )
-    allowed = set(required) | {"context"}
-    unexpected = set(payload) - allowed
-    missing = set(required) - set(payload)
-    if unexpected:
-        raise ValueError(f"unexpected SCC opportunity fields: {sorted(unexpected)}")
-    if missing:
-        raise ValueError(f"missing SCC opportunity fields: {sorted(missing)}")
-    normalized: dict[str, Any] = {}
-    for field in required:
-        value = payload[field]
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError(f"{field} must be a non-empty string")
-        normalized[field] = value.strip()
-    context = payload.get("context", {})
-    if not isinstance(context, Mapping):
-        raise ValueError("context must be an object")
-    normalized["context"] = dict(context)
-    return normalized
-
-
 async def enqueue_scc_authorized_opportunity_evaluation(
-    app: CayuApp, payload: Mapping[str, Any]
+    access: ScopedCayuAccess, payload: Mapping[str, Any]
 ) -> Task:
-    """Create or return the one durable CAYU task for an SCC task identity.
+    """Create one durable CAYU task using the caller's project-scoped CAYU access.
 
-    The caller is responsible for authenticating SCC and verifying its
-    authorization before invoking this adapter. Repeated identical submissions
-    are idempotent; reuse of the same SCC task identity with changed content is
-    rejected.
+    The IPC server derives the scoped subject from authenticated Unix peer
+    credentials plus the request's project_id. No direct TaskStore access occurs
+    at this boundary.
     """
-    if app.task_store is None:
-        raise RuntimeError("CAYU task_store is required for opportunity evaluation")
-    normalized = _normalize_authorized_payload(payload)
-    identity = (
-        f"{normalized['project_id']}:{normalized['plan_id']}:"
-        f"{normalized['scc_task_id']}"
-    ).encode("utf-8")
+    envelope = normalize_scc_submission(payload)
+    scc = envelope["scc"]
+    request_payload = envelope["request"]
+    expected_subject = f"scc-service:{scc['project_id']}"
+    if access.subject != expected_subject:
+        raise PermissionError("CAYU access subject does not match SCC project scope")
+
+    identity = f"{scc['project_id']}:{scc['operation_id']}".encode("utf-8")
     task_id = "scc-opportunity-" + hashlib.sha256(identity).hexdigest()[:32]
 
-    existing = await app.task_store.load_task(task_id)
+    existing = await access.tasks.load(task_id)
     if existing is not None:
-        if existing.type != OPPORTUNITY_TASK_TYPE or existing.input != normalized:
+        if existing.type != OPPORTUNITY_TASK_TYPE or existing.input != envelope:
             raise OpportunityTaskConflict(
-                "SCC task identity already exists with a different opportunity payload"
+                "SCC operation identity already exists with different task content"
             )
         return existing
 
-    request = TaskCreate(
+    create = TaskCreate(
         task_id=task_id,
         type=OPPORTUNITY_TASK_TYPE,
-        title=f"Opportunity evaluation {normalized['scc_task_id']}"[:256],
-        description=normalized["idea"][:4000],
-        input=normalized,
-        event_id=normalized["request_id"],
+        title=f"Opportunity evaluation {scc['task_id']}"[:256],
+        description=request_payload["idea"][:4000],
+        input=envelope,
+        event_id=scc["operation_id"],
         restartable=True,
         max_restarts=OPPORTUNITY_TASK_MAX_RESTARTS,
     )
     try:
-        return await app.create_task(request)
+        return await access.tasks.create(
+            create,
+            labels={"project_id": scc["project_id"]},
+        )
     except Exception:
-        # A concurrent identical submission may have won the deterministic ID.
-        existing = await app.task_store.load_task(task_id)
+        # A concurrent identical submit may have won the deterministic task ID.
+        existing = await access.tasks.load(task_id)
         if existing is not None and (
-            existing.type == OPPORTUNITY_TASK_TYPE and existing.input == normalized
+            existing.type == OPPORTUNITY_TASK_TYPE and existing.input == envelope
         ):
             return existing
         raise

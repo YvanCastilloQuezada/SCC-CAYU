@@ -7,22 +7,25 @@ import pytest
 
 from cayu import CayuApp, EventType
 from cayu.artifacts import LocalArtifactStore
+from cayu.resource_access import ResourceAccessDenied
 from cayu.sessions import InMemorySessionStore
 from cayu.tasks import InMemoryTaskStore, TaskStatus
 
 from agents.opportunity_gpu_registration import register_opportunity_gpu_agents
+from configuration.access import build_scc_ipc_resource_access_policy
 from environments.local import build_local_environment
 from operations import workers
 from operations.opportunity_tasks import (
     OPPORTUNITY_INPUT_SCHEMA,
     OPPORTUNITY_TASK_TYPE,
     OpportunityTaskConflict,
+    canonical_request_digest,
     enqueue_scc_authorized_opportunity_evaluation,
     register_opportunity_task_type,
 )
 
 
-def _payload() -> dict[str, object]:
+def _request_payload() -> dict[str, object]:
     return {
         "project_id": "PROJECT-1",
         "plan_id": "PLAN-1",
@@ -34,10 +37,24 @@ def _payload() -> dict[str, object]:
     }
 
 
+def _submission() -> dict[str, object]:
+    request = _request_payload()
+    return {
+        "operation_id": "OPERATION-1",
+        "project_id": request["project_id"],
+        "task_id": request["scc_task_id"],
+        "actor_id": "scc-actor-1",
+        "action": "opportunity.evaluate",
+        "payload_digest": canonical_request_digest(request),
+        "payload": request,
+    }
+
+
 def _app(tmp_path) -> CayuApp:
     app = CayuApp(
         session_store=InMemorySessionStore(),
         task_store=InMemoryTaskStore(),
+        resource_access_policy=build_scc_ipc_resource_access_policy(),
         enable_logging=False,
     )
     register_opportunity_task_type(app)
@@ -51,27 +68,54 @@ def _app(tmp_path) -> CayuApp:
     return app
 
 
+async def _project_access(app: CayuApp, project_id: str):
+    return await app.access(f"scc-service:{project_id}")
+
+
 def test_registers_strict_native_opportunity_task_type(tmp_path):
     app = _app(tmp_path)
     spec = app.get_task_type(OPPORTUNITY_TASK_TYPE)
     assert spec.input_schema == OPPORTUNITY_INPUT_SCHEMA
-    assert set(spec.input_schema["required"]) == {
-        "project_id", "plan_id", "scc_task_id", "request_id",
-        "authorization_ref", "idea", "context",
-    }
+    assert set(spec.input_schema["required"]) == {"scc", "request"}
 
 
 def test_enqueue_is_idempotent_and_rejects_identity_reuse(tmp_path):
     async def scenario():
         app = _app(tmp_path)
-        first = await enqueue_scc_authorized_opportunity_evaluation(app, _payload())
-        second = await enqueue_scc_authorized_opportunity_evaluation(app, _payload())
+        access = await _project_access(app, "PROJECT-1")
+        first = await enqueue_scc_authorized_opportunity_evaluation(access, _submission())
+        second = await enqueue_scc_authorized_opportunity_evaluation(access, _submission())
         assert first.id == second.id
         assert first.type == OPPORTUNITY_TASK_TYPE
+        assert first.input["scc"]["operation_id"] == "OPERATION-1"
 
-        changed = {**_payload(), "idea": "Contenido diferente"}
+        changed = _submission()
+        changed["payload"] = {**_request_payload(), "idea": "Contenido diferente"}
+        with pytest.raises(ValueError):
+            await enqueue_scc_authorized_opportunity_evaluation(access, changed)
+
+        same_identity_new_digest = _submission()
+        same_identity_new_digest["payload"] = {
+            **_request_payload(),
+            "idea": "Contenido diferente",
+        }
+        same_identity_new_digest["payload_digest"] = canonical_request_digest(
+            same_identity_new_digest["payload"]
+        )
         with pytest.raises(OpportunityTaskConflict):
-            await enqueue_scc_authorized_opportunity_evaluation(app, changed)
+            await enqueue_scc_authorized_opportunity_evaluation(access, same_identity_new_digest)
+
+    asyncio.run(scenario())
+
+
+def test_cayu_scoped_access_is_project_isolated(tmp_path):
+    async def scenario():
+        app = _app(tmp_path)
+        access_one = await _project_access(app, "PROJECT-1")
+        task = await enqueue_scc_authorized_opportunity_evaluation(access_one, _submission())
+        access_two = await _project_access(app, "PROJECT-2")
+        with pytest.raises(ResourceAccessDenied):
+            await access_two.tasks.load(task.id)
 
     asyncio.run(scenario())
 
@@ -79,8 +123,9 @@ def test_enqueue_is_idempotent_and_rejects_identity_reuse(tmp_path):
 def test_worker_runs_workflow_and_completes_task_under_worker_lease(tmp_path, monkeypatch):
     async def scenario():
         app = _app(tmp_path)
-        payload = _payload()
-        task = await enqueue_scc_authorized_opportunity_evaluation(app, payload)
+        submission = _submission()
+        access = await _project_access(app, "PROJECT-1")
+        task = await enqueue_scc_authorized_opportunity_evaluation(access, submission)
 
         monkeypatch.setenv("SCC_OPC_GPU3060_BASE_URL", "http://127.0.0.1:11810/v1")
         monkeypatch.setenv("SCC_OPC_GPU3060_MODEL", "test-gemma-12b")
@@ -102,10 +147,10 @@ def test_worker_runs_workflow_and_completes_task_under_worker_lease(tmp_path, mo
                     type=EventType.WORKFLOW_COMPLETED,
                     payload={
                         "status": "READY_FOR_SCC_REVIEW",
-                        "project_id": payload["project_id"],
-                        "plan_id": payload["plan_id"],
-                        "scc_task_id": payload["scc_task_id"],
-                        "request_id": payload["request_id"],
+                        "project_id": submission["project_id"],
+                        "plan_id": submission["payload"]["plan_id"],
+                        "scc_task_id": submission["task_id"],
+                        "request_id": submission["payload"]["request_id"],
                         "artifact_id": "art-test",
                         "human_decision_required": True,
                     },
@@ -126,5 +171,7 @@ def test_worker_runs_workflow_and_completes_task_under_worker_lease(tmp_path, mo
         assert observed["session_id"] == f"opportunity-workflow-{task.id}"
         assert observed["environment_name"] == "local"
         assert observed["artifact_store"] is app.get_environment("local").environment.artifact_store
+        assert stored.result["operation_id"] == "OPERATION-1"
+        assert stored.result["payload_digest"] == submission["payload_digest"]
 
     asyncio.run(scenario())

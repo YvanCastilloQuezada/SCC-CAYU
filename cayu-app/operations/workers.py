@@ -11,8 +11,11 @@ from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
 from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 
 from operations.opportunity_tasks import (
+    OPPORTUNITY_ACTION,
     OPPORTUNITY_TASK_MAX_RESTARTS,
     OPPORTUNITY_TASK_TYPE,
+    canonical_request_digest,
+    normalize_opportunity_request,
 )
 
 _REQUIRED_AGENTS = frozenset(
@@ -50,7 +53,21 @@ async def handle_opportunity_evaluation_task(
     if artifact_store is None:
         raise RuntimeError("registered CAYU environment 'local' has no ArtifactStore")
 
-    request = dict(task.input)
+    envelope = task.input
+    if not isinstance(envelope, Mapping):
+        raise RuntimeError("opportunity task input is not an object")
+    scc = envelope.get("scc")
+    if not isinstance(scc, Mapping):
+        raise RuntimeError("opportunity task has no SCC identity envelope")
+    request = normalize_opportunity_request(envelope.get("request", {}))
+    if scc.get("action") != OPPORTUNITY_ACTION:
+        raise RuntimeError("opportunity task action does not match its worker")
+    if scc.get("project_id") != request["project_id"]:
+        raise RuntimeError("SCC project identity does not match opportunity request")
+    if scc.get("task_id") != request["scc_task_id"]:
+        raise RuntimeError("SCC task identity does not match opportunity request")
+    if canonical_request_digest(request) != scc.get("payload_digest"):
+        raise RuntimeError("opportunity task payload digest verification failed")
     request["task_id"] = task.id
     workflow_session_id = f"opportunity-workflow-{task.id}"
     workflow = OpportunityEvaluationWorkflow(
@@ -72,6 +89,13 @@ async def handle_opportunity_evaluation_task(
 
     # The worker owns the task lease. Child workflow sessions deliberately do
     # not receive this task_id/lease because CAYU binds a task to one session.
+    completion.update(
+        {
+            "operation_id": scc["operation_id"],
+            "actor_id": scc["actor_id"],
+            "payload_digest": scc["payload_digest"],
+        }
+    )
     await complete_managed_task(app.task_store, task, claimed_by, completion)
 
 
