@@ -62,7 +62,7 @@ In a second terminal, use the same repository, environment and CAYU database:
 
 ~~~bash
 cd /path/to/SCC-CAYU/cayu-app
-uv run --no-sync python -m operations.opportunity_worker
+uv run --no-sync cayu worker opportunity
 ~~~
 
 The single worker checks that all five agents are registered and both GPU endpoints return the configured exact model IDs before it claims a task. It processes one opportunity at a time, uses a 300-second lease, a one-hour handler timeout and abandoned-task reconciliation after 120 seconds, with at most two restarts.
