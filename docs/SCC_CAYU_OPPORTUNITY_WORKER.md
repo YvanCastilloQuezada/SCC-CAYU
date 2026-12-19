@@ -41,11 +41,11 @@ Operational guarantees retained from the previous worker:
 - Completes the task through `complete_managed_task()` only after `workflow.completed`.
 - Persists authorization, intent, runtime, project, plan, SCC task, digest and policy-version correlation in the CAYU result.
 
-The worker is not started implicitly by `build_app()` or the HTTP server. Run it as a separately supervised process:
+The worker is not started implicitly by `build_app()` or the HTTP server. It is registered as the named native CAYU worker `opportunity` in `[tool.cayu.workers]`, with one process in `[tool.cayu.worker_processes]`. Start it through CAYU's worker CLI so CAYU owns application construction, signal handling and bounded cooperative shutdown:
 
 ~~~bash
 cd SCC-CAYU/cayu-app
-uv run --no-sync python -m operations.opportunity_worker
+uv run --no-sync cayu worker opportunity
 ~~~
 
 The CAYU server and worker must use the same durable CAYU database and artifact store.
