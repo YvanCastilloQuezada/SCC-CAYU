@@ -91,3 +91,19 @@ CAYU applies the SCC token ceiling through native per-step `RunLimits` with sess
 ## Validation boundary
 
 GitHub Actions unit/contract tests do not prove live Gemma inference, GPU throughput, production credentials, recovery under a real process kill or the complete SCC-to-CAYU transaction. Those require a controlled end-to-end run with both local model servers and the SCC API available.
+
+
+## SCC readback contract
+
+The same machine credential protects two read-only routes used after dispatch:
+
+- `GET /app/internal/scc/opportunity-evaluations/{cayu_task_id}`
+  - Returns the durable task identity, status, immutable input, SCC metadata and result.
+- `GET /app/internal/scc/opportunity-evaluations/{cayu_task_id}/artifacts/{artifact_id}`
+  - Reads only the artifact named by the task's published receipt.
+  - Checks the CAYU task ID, project, plan, SCC task, request, authorization, dispatch intent, digest, ArtifactStore ID, filename, content type and SHA-256 before returning bytes.
+  - The response is bounded to 512 KiB and carries the exact artifact bytes as base64.
+
+The completed task result exposes the receipt and measured usage as top-level result fields. Usage is read from CAYU's durable session accounting for all five model sessions. If any session has missing or unmeasured model usage, the workflow blocks the SCC handoff before publishing the dossier. It never substitutes zero for unknown usage.
+
+SCC's readback transport decodes the artifact bytes and independently verifies their content digest. The complete reconciliation and budget settlement remain SCC responsibilities; these HTTP routes do not settle a reservation or accept the dossier.
