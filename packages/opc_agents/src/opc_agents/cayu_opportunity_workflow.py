@@ -151,7 +151,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         # child session: CAYU binds a task to one session, while every workflow
         # step has its own durable child session. WorkflowJournal owns replay.
         options = StepRunOptions(
-            labels={"workflow": "opportunity-evaluation", "phase": "task-bound" if self.task_worker_id else "1-independent"},
+            labels={"workflow": "opportunity-evaluation", "phase": "1-independent"},
             metadata={
                 "contract": "scc.opportunity.evaluation.v1",
                 "scc_policy_version": verified_authorization.policy_version,
@@ -186,7 +186,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 raise RuntimeError(f"opinion-{role}: missing source session reference")
             session_refs[role] = session_ref
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={"phase": 1, "name": "independent_assessments", "roles": list(opinions)},
         )
 
@@ -210,7 +210,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         if not session_refs["red_team"]:
             raise RuntimeError("Red Team session reference missing")
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={"phase": 2, "name": "adversarial_review"},
         )
 
@@ -237,20 +237,26 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         if not session_refs["integrator"]:
             raise RuntimeError("integrator session reference missing")
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={"phase": 3, "name": "integrator_synthesis"},
         )
 
         # Phase 4: deterministic verification; model output is never its own verifier.
         self._verify_scc_authorization(request)
         dossier = build_opportunity_dossier(
-            project_id=project_id, request_id=request_id,
-            authorization_ref=authorization_ref, idea=idea,
-            opinions_raw=opinions, red_team_raw=red_team,
-            integrator_raw=integrator, session_refs=session_refs,
+            project_id=project_id,
+            plan_id=request.get("plan_id", ""),
+            scc_task_id=request.get("scc_task_id", ""),
+            request_id=request_id,
+            authorization_ref=authorization_ref,
+            idea=idea,
+            opinions_raw=opinions,
+            red_team_raw=red_team,
+            integrator_raw=integrator,
+            session_refs=session_refs,
         )
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={
                 "phase": 4, "name": "contract_verification",
                 "verification_status": "VERIFIED",
@@ -287,7 +293,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             receipt["task_id"] = task_id
 
         yield await ctx.emit_custom_event(
-            "scc.opportunity.dossier.ready_for_governance",
+            "custom.scc.opportunity.dossier.ready_for_governance",
             payload={
                 "phase": 5,
                 "name": "scc_governance_handoff",

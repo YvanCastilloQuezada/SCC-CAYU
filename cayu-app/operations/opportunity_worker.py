@@ -2,6 +2,8 @@
 from __future__ import annotations
 
 import asyncio
+import sys
+import traceback
 import os
 from collections.abc import Awaitable, Callable
 from typing import Any
@@ -75,9 +77,18 @@ def opportunity_task_handler(
         )
 
         completed_payload: dict[str, Any] | None = None
-        async for event in workflow.execute(workflow_session_id):
-            if getattr(event, "type", None) == "workflow.completed":
-                completed_payload = dict(getattr(event, "payload", {}) or {})
+        try:
+            async for event in workflow.execute(workflow_session_id):
+                event_type = getattr(event, "type", None)
+                if event_type:
+                    print(f"[WORKER] event: {event_type}", file=sys.stderr, flush=True)
+                if event_type == "workflow.completed":
+                    completed_payload = dict(getattr(event, "payload", {}) or {})
+        except Exception as exc:
+            print(f"[WORKER] workflow.execute FAILED: {type(exc).__name__}: {exc}",
+                  file=sys.stderr, flush=True)
+            traceback.print_exc(file=sys.stderr)
+            raise
         if completed_payload is None:
             raise RuntimeError("OPC opportunity workflow ended without workflow.completed")
 
