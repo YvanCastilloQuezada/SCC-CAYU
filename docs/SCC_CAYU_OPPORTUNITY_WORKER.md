@@ -45,7 +45,7 @@ The worker is not started implicitly by `build_app()` or the HTTP server. Run it
 
 ~~~bash
 cd SCC-CAYU/cayu-app
-uv run --no-sync cayu-opportunity-worker
+uv run --no-sync python -m operations.opportunity_worker
 ~~~
 
 The CAYU server and worker must use the same durable CAYU database and artifact store.
