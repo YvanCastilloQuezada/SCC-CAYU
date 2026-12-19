@@ -96,6 +96,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         environment_name: str = "scc-governance", spec=None, journal_factory=None,
         task_worker_id: str | None = None,
         task_lease_expires_at: datetime | None = None,
+        authorization_adapter: Any | None = None,
     ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
         if artifact_store is None:
@@ -118,12 +119,22 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             raise ValueError("task-bound workflow requires task_id")
         self.task_worker_id = task_worker_id
         self.task_lease_expires_at = task_lease_expires_at
+        self.authorization_adapter = authorization_adapter
+
+    def _verify_scc_authorization(self, request: Mapping[str, Any]) -> None:
+        if self.authorization_adapter is None:
+            raise RuntimeError(
+                "SCC authorization adapter is required; opportunity execution is blocked"
+            )
+        self.authorization_adapter.verify(request)
 
     async def run(self, session_id: str) -> AsyncIterator[Any]:
         request = self.request
         required = ("project_id", "request_id", "authorization_ref", "idea")
         if any(not isinstance(request.get(key), str) or not request[key].strip() for key in required):
             raise ValueError("project_id, request_id, authorization_ref and idea are required")
+        # SCC remains the sole authority. Verify before opening any model step.
+        self._verify_scc_authorization(request)
         ctx = self.context(session_id)
         project_id, request_id, authorization_ref, idea = (request[key] for key in required)
         yield await ctx.start({
@@ -176,6 +187,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 2: Red Team challenges the original records; it cannot edit them.
+        self._verify_scc_authorization(request)
         red_result = await step(
             ctx, agent="sdlc.red_team", step_id="red-team-challenge",
             prompt=_json({
@@ -199,6 +211,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 3: Integrator receives originals plus challenge and produces a new record.
+        self._verify_scc_authorization(request)
         integration_result = await step(
             ctx, agent="sdlc.committee_moderator", step_id="opportunity-integrator",
             prompt=_json({
@@ -225,6 +238,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 4: deterministic verification; model output is never its own verifier.
+        self._verify_scc_authorization(request)
         dossier = build_opportunity_dossier(
             project_id=project_id, request_id=request_id,
             authorization_ref=authorization_ref, idea=idea,
@@ -241,6 +255,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
 
         # Phase 5: publish the exact verified dossier before announcing readiness.
+        self._verify_scc_authorization(request)
         artifact_ref = await persist_opportunity_dossier(
             self.artifact_store, dossier, environment_name=self.environment_name,
         )
