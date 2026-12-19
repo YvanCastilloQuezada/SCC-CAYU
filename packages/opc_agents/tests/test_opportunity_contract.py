@@ -137,7 +137,8 @@ def test_wrong_red_team_agent_identity_is_rejected():
     }
     with pytest.raises(OpportunityContractError):
         build_opportunity_dossier(
-            project_id="P", request_id="R", authorization_ref="AUTH", idea="Idea",
+            project_id="P", plan_id="PLAN", scc_task_id="SCC-TASK",
+            request_id="R", authorization_ref="AUTH", idea="Idea",
             opinions_raw=opinions,
             red_team_raw={"agent_id": "opc.audit", "summary": "No", "objections": [],
                           "unresolved_questions": [], "risks": [], "affected_opinions": []},
