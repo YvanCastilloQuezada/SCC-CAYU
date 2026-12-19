@@ -130,6 +130,8 @@ class SCCDispatchClient:
         self,
         intent_id: str,
         *,
+        worker_id: str,
+        fencing_token: int,
         runtime_name: str,
         runtime_execution_id: str,
         status: str,
@@ -138,6 +140,8 @@ class SCCDispatchClient:
             "POST",
             f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/runtime-submission",
             {
+                "worker_id": worker_id,
+                "fencing_token": fencing_token,
                 "runtime_name": runtime_name,
                 "runtime_execution_id": runtime_execution_id,
                 "status": status,
