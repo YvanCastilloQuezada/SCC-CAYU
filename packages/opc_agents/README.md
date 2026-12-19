@@ -166,3 +166,24 @@ a revision is a new PROPOSED definition and is not automatically approved or act
 Identity/authentication and final SCC approval integration are intentionally deferred to
 the later governance stage, as requested. Current creation-stage tests are authored in
 tests/test_agent_creation_workflow.py and have not yet been executed.
+
+
+## Five-phase opportunity evaluation
+
+A separate, narrower opportunity-evaluation workflow is now defined in
+`src/opc_agents/opportunity_contract.py` and
+`src/opc_agents/cayu_opportunity_workflow.py`. It uses five participating agents:
+strategic (`opc.strategy`), technical (`sdlc.technical_feasibility`),
+economic-financial (`sdlc.financial_feasibility`), Red Team (`sdlc.red_team`)
+and integrator (`sdlc.committee_moderator`).
+
+The phases are: (1) three parallel independent assessments, (2) adversarial Red Team
+review, (3) integrator synthesis, (4) deterministic digest and contract verification,
+and (5) handoff of the verified dossier to SCC for a human governance decision.
+The dedicated workflow does not replace the broader OpportunityCommittee.
+
+The CAYU adapter uses public workflow APIs and requires an SCC-authorized request plus
+an existing workflow session. It is not yet wired into the generated app composition
+root, VerifiedTaskHandler, completion verifier/resolver, SCC API receiver or production
+worker. The dossier contract tests are authored but have not yet been executed locally.
+See `docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md`.
