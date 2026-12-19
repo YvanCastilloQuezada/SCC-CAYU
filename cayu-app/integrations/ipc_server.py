@@ -320,6 +320,8 @@ async def dispatch_request(
                     "operation_id": operation_id,
                     "task_id": scc_task_id,
                     "actor_id": actor_id,
+                    "action": scc["action"],
+                    "payload_digest": scc["payload_digest"],
                     "artifact_id": artifact_id,
                     "artifact_store_id": artifact_store.id,
                     "filename": readback.metadata.filename,
