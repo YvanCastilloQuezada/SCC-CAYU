@@ -116,7 +116,7 @@ def test_worker_runs_workflow_and_completes_task_under_worker_lease(tmp_path, mo
             app,
             asyncio.Event(),
             max_tasks=1,
-            recover_abandoned=False,
+            recover_abandoned=True,
         )
         stored = await app.task_store.load_task(task.id)
         assert handled == 1

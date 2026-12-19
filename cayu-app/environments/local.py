@@ -2,10 +2,13 @@
 
 from pathlib import Path
 
+from cayu import CayuApp
 from cayu.artifacts import ArtifactStore, LocalArtifactStore
 from cayu.environments import Environment, EnvironmentSpec
 from cayu.runtime import ExecutionProfileBehaviorIdentity
+from cayu.runners import LocalRunner
 from cayu.storage import KnowledgeAccessScope, KnowledgeStore
+from cayu.workspaces import LocalWorkspace
 
 _PROJECT_ROOT = Path(__file__).parents[1]
 _LOCAL_ENVIRONMENT_IDENTITY = ExecutionProfileBehaviorIdentity(
@@ -46,10 +49,6 @@ def build_local_environment(
         knowledge_access_scope=knowledge_scope,
     )
 
-
-from cayu import CayuApp
-from cayu.runners import LocalRunner
-from cayu.workspaces import LocalWorkspace
 
 _LOCAL_WORKSPACE_ENVIRONMENT_IDENTITY = ExecutionProfileBehaviorIdentity(
     name="cayu-app.standard.local_workspace_environment",
