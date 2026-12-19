@@ -5,6 +5,7 @@ requires-python = ">=3.11"
 dependencies = [
     "cayu[otel,postgres,server]==0.28.0",
     "scc-opc-agents==1.0.0",
+    "scc-governance==0.1.0",
 ]
 
 # The test tools are in [dependency-groups].dev, which `uv sync` and `uv run`
@@ -58,6 +59,7 @@ pythonpath = ["."]
 
 [tool.uv.sources]
 scc-opc-agents = { path = "../packages/opc_agents", editable = true }
+scc-governance = { path = "../packages/scc_governance", editable = true }
 
 [tool.uv]
 cache-dir = ".cayu/uv-cache"
