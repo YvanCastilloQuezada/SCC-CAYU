@@ -1,0 +1,155 @@
+"""Read-only, fail-closed client for SCC's canonical execution authorization API.
+
+CAYU never creates, renews, revokes, or stores SCC authorizations. It fetches
+one authorization from SCC and verifies its exact scope before model execution.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, Mapping
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlsplit
+from urllib.request import Request, urlopen
+
+
+class SCCAuthorizationError(RuntimeError):
+    """Raised when SCC authorization is absent, invalid, or unreachable."""
+
+
+@dataclass(frozen=True, slots=True)
+class VerifiedSCCAuthorization:
+    authorization_id: str
+    project_id: str
+    plan_id: str
+    task_id: str
+    request_digest: str
+    decision: str
+    expires_at: str
+    limits: dict[str, Any]
+
+
+class SCCAuthorizationAdapter:
+    """Verify a task against SCC's read-only authorization record."""
+
+    def __init__(
+        self,
+        *,
+        base_url: str,
+        bearer_token: str,
+        timeout_seconds: float = 5.0,
+        allow_insecure_internal_http: bool = False,
+    ) -> None:
+        if not isinstance(base_url, str) or not base_url.strip():
+            raise ValueError("SCC base_url is required")
+        if not isinstance(bearer_token, str) or not bearer_token.strip():
+            raise ValueError("SCC bearer_token is required")
+        if timeout_seconds <= 0:
+            raise ValueError("timeout_seconds must be positive")
+        parsed = urlsplit(base_url.rstrip("/"))
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("SCC base_url must be an absolute HTTP(S) URL")
+        loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        if parsed.scheme == "http" and not (
+            loopback or allow_insecure_internal_http
+        ):
+            raise ValueError(
+                "Plain HTTP to non-loopback SCC endpoints requires explicit internal-network opt-in"
+            )
+        self._base_url = base_url.rstrip("/")
+        self._bearer_token = bearer_token
+        self._timeout_seconds = float(timeout_seconds)
+
+    @staticmethod
+    def _required_text(request: Mapping[str, Any], field: str) -> str:
+        value = request.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise SCCAuthorizationError(f"Missing required authorization field: {field}")
+        return value.strip()
+
+    def verify(self, request: Mapping[str, Any]) -> VerifiedSCCAuthorization:
+        if not isinstance(request, Mapping):
+            raise SCCAuthorizationError("CAYU task input must be an object")
+
+        authorization_ref = self._required_text(request, "authorization_ref")
+        expected = {
+            "project_id": self._required_text(request, "project_id"),
+            "plan_id": self._required_text(request, "plan_id"),
+            "task_id": self._required_text(request, "scc_task_id"),
+            "request_digest": self._required_text(request, "request_digest"),
+        }
+        url = (
+            f"{self._base_url}/v1/execution-authorizations/"
+            f"{quote(authorization_ref, safe='')}"
+        )
+        http_request = Request(
+            url,
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self._bearer_token}",
+            },
+            method="GET",
+        )
+        try:
+            with urlopen(http_request, timeout=self._timeout_seconds) as response:
+                status = getattr(response, "status", 200)
+                raw = response.read()
+        except HTTPError as exc:
+            raise SCCAuthorizationError(
+                f"SCC authorization lookup failed with HTTP {exc.code}"
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise SCCAuthorizationError(
+                "SCC authorization service is unavailable; execution is blocked"
+            ) from exc
+
+        if status != 200:
+            raise SCCAuthorizationError(
+                f"SCC authorization lookup returned HTTP {status}"
+            )
+        try:
+            record = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SCCAuthorizationError("SCC returned an invalid authorization document") from exc
+        if not isinstance(record, dict):
+            raise SCCAuthorizationError("SCC authorization document must be an object")
+
+        if record.get("authorization_id") != authorization_ref:
+            raise SCCAuthorizationError("SCC authorization identifier mismatch")
+        for field, expected_value in expected.items():
+            if record.get(field) != expected_value:
+                raise SCCAuthorizationError(
+                    f"SCC authorization scope mismatch: {field}"
+                )
+        if record.get("decision") != "ALLOW":
+            raise SCCAuthorizationError("SCC authorization decision is not ALLOW")
+        if record.get("revoked_at") is not None:
+            raise SCCAuthorizationError("SCC authorization has been revoked")
+
+        expires_at = record.get("expires_at")
+        if not isinstance(expires_at, str) or not expires_at.strip():
+            raise SCCAuthorizationError("SCC authorization has no valid expiry")
+        try:
+            expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+        except ValueError as exc:
+            raise SCCAuthorizationError("SCC authorization expiry is invalid") from exc
+        if expiry.tzinfo is None:
+            raise SCCAuthorizationError("SCC authorization expiry must include a timezone")
+        if expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            raise SCCAuthorizationError("SCC authorization has expired")
+
+        limits = record.get("limits")
+        if not isinstance(limits, dict):
+            raise SCCAuthorizationError("SCC authorization limits must be an object")
+
+        return VerifiedSCCAuthorization(
+            authorization_id=authorization_ref,
+            project_id=expected["project_id"],
+            plan_id=expected["plan_id"],
+            task_id=expected["task_id"],
+            request_digest=expected["request_digest"],
+            decision="ALLOW",
+            expires_at=expires_at,
+            limits=dict(limits),
+        )
