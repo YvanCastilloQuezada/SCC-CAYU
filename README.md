@@ -6,8 +6,8 @@ This repository starts a clean implementation. It does not copy the former SCC e
 
 ## Architectural boundary
 
-- **CAYU** owns agents, model providers, tasks, sessions, tools, workers, knowledge, memory, approvals, recovery, evaluations, and execution.
-- **SCC** (future integration) owns business/project governance: portfolio, lifecycle stages, budgets, decisions, approvals, acceptance, and oversight.
+- **CAYU** owns agents, model providers, tasks, sessions, tools, workers, knowledge, memory, recovery, evaluations, and execution.
+- **SCC** owns business/project governance: portfolio, lifecycle stages, budgets, decisions, approvals, acceptance, and oversight. The native local integration uses a Unix IPC gateway; CAYU does not replace SCC's authority.
 - SCC must not reimplement CAYU runtime capabilities or access Cayu's internal database directly.
 - CAYU remains operable if SCC is unavailable. SCC retains governance records if CAYU is unavailable.
 
@@ -28,7 +28,7 @@ cd SCC-CAYU
 bash scripts/bootstrap.sh
 ```
 
-Configure a provider in `cayu-app/configuration/settings.py` using the generated Cayu 0.28.0 settings interface. The initial provider-neutral scaffold does not perform live inference. Set only the provider variables actually read by the generated code in `.env` (never commit it).
+For the five-agent SCC opportunity workflow, configure the two local inference endpoints and exact model IDs as documented in [Dual-GPU Opportunity Runbook](docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md). The worker checks both `/v1/models` endpoints before it claims a task. Do not put credentials or local environment files in Git.
 
 Run local validation:
 
@@ -43,6 +43,22 @@ uv run cayu serve --dev
 ```
 
 The development server is for trusted local use only. Do not expose it to a network. For an authenticated deployment, configure the operator credentials and run `cayu serve` without `--dev`.
+
+## SCC native opportunity execution
+
+The current integration uses CAYU 0.28.0 native task/worker and ArtifactStore capabilities behind a local Unix socket. It does not add a second task engine or governance database.
+
+- [Opportunity worker and authority boundary](docs/SCC_CAYU_OPPORTUNITY_WORKER.md)
+- [Dual-GPU five-agent runbook](docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md)
+- Task type: `scc.opportunity.evaluate`
+- Five agents: Strategy, Technical Feasibility, Financial Feasibility, Red Team and Integrator.
+- RTX 3060 / Gemma 4 12B: Strategy, Financial Feasibility and Integrator.
+- RTX A400 / Gemma 4 E2B: Technical Feasibility and Red Team.
+- IPC health verifies both live model IDs; the worker repeats the preflight before task claims.
+
+SCC remains responsible for authorization, token budget, dispatch, evidence verification, reconciliation and final acceptance. CAYU cannot approve funding or external side effects. The dossier remains pending SCC human review.
+
+The current GitHub Actions workflow passes the OPC-agent and CAYU-app jobs, including IPC and dual-GPU preflight contract tests. This does not prove live inference or throughput on a deployment host; a local end-to-end run is still required.
 
 ## Docker
 
