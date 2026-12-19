@@ -11,6 +11,17 @@ from agents.opportunity_gpu_registration import (
     register_opportunity_gpu_agents,
 )
 
+GPU3060_BASE_URL = "http://127.0.0.1:11810/v1"
+GPU3060_MODEL = (
+    "/home/arki/ARE-AI-MODEL-LAB-C5.1-GIT/models/GEMMA-Q6/"
+    "GEMMA-12B-AGENTIC-V2-Q6/gemma4-v2-Q6_K.gguf"
+)
+GPU_A400_BASE_URL = "http://127.0.0.1:11811/v1"
+GPU_A400_MODEL = (
+    "/home/arki/ARE-AI-MODEL-LAB-C5.1-GIT/models/GEMMA-Q6/"
+    "GEMMA-E2B-Q6/google_gemma-4-E2B-it-Q6_K.gguf"
+)
+
 
 def _clear_targets(monkeypatch) -> None:
     for name in (
@@ -24,6 +35,13 @@ def _clear_targets(monkeypatch) -> None:
         monkeypatch.delenv(name, raising=False)
 
 
+def _configure_targets(monkeypatch) -> None:
+    monkeypatch.setenv("SCC_OPC_GPU3060_BASE_URL", GPU3060_BASE_URL)
+    monkeypatch.setenv("SCC_OPC_GPU3060_MODEL", GPU3060_MODEL)
+    monkeypatch.setenv("SCC_OPC_GPU_A400_BASE_URL", GPU_A400_BASE_URL)
+    monkeypatch.setenv("SCC_OPC_GPU_A400_MODEL", GPU_A400_MODEL)
+
+
 def test_opportunity_gpu_registration_is_optional_when_unconfigured(monkeypatch) -> None:
     _clear_targets(monkeypatch)
     app = CayuApp(enable_logging=False)
@@ -34,8 +52,8 @@ def test_opportunity_gpu_registration_is_optional_when_unconfigured(monkeypatch)
 
 def test_opportunity_gpu_registration_refuses_partial_configuration(monkeypatch) -> None:
     _clear_targets(monkeypatch)
-    monkeypatch.setenv("SCC_OPC_GPU3060_BASE_URL", "http://127.0.0.1:11800/v1")
-    monkeypatch.setenv("SCC_OPC_GPU3060_MODEL", "gemma-local")
+    monkeypatch.setenv("SCC_OPC_GPU3060_BASE_URL", GPU3060_BASE_URL)
+    monkeypatch.setenv("SCC_OPC_GPU3060_MODEL", GPU3060_MODEL)
     app = CayuApp(enable_logging=False)
     with pytest.raises(RuntimeError, match="both OPC GPU targets"):
         register_opportunity_gpu_agents(app)
@@ -43,10 +61,10 @@ def test_opportunity_gpu_registration_refuses_partial_configuration(monkeypatch)
 
 def test_opportunity_gpu_registration_restricts_plain_http_to_loopback(monkeypatch) -> None:
     _clear_targets(monkeypatch)
-    monkeypatch.setenv("SCC_OPC_GPU3060_BASE_URL", "http://127.0.0.1:11800/v1")
-    monkeypatch.setenv("SCC_OPC_GPU3060_MODEL", "gemma-3060")
-    monkeypatch.setenv("SCC_OPC_GPU_A400_BASE_URL", "http://192.0.2.10:11801/v1")
-    monkeypatch.setenv("SCC_OPC_GPU_A400_MODEL", "gemma-a400")
+    monkeypatch.setenv("SCC_OPC_GPU3060_BASE_URL", GPU3060_BASE_URL)
+    monkeypatch.setenv("SCC_OPC_GPU3060_MODEL", GPU3060_MODEL)
+    monkeypatch.setenv("SCC_OPC_GPU_A400_BASE_URL", "http://192.0.2.10:11811/v1")
+    monkeypatch.setenv("SCC_OPC_GPU_A400_MODEL", GPU_A400_MODEL)
     app = CayuApp(enable_logging=False)
     with pytest.raises(RuntimeError, match="plain HTTP is restricted to loopback"):
         register_opportunity_gpu_agents(app)
@@ -54,16 +72,13 @@ def test_opportunity_gpu_registration_restricts_plain_http_to_loopback(monkeypat
 
 def test_opportunity_gpu_registration_registers_all_five_agents_across_two_providers(monkeypatch) -> None:
     _clear_targets(monkeypatch)
-    monkeypatch.setenv("SCC_OPC_GPU3060_BASE_URL", "http://127.0.0.1:11800/v1")
-    monkeypatch.setenv("SCC_OPC_GPU3060_MODEL", "gemma-3060")
-    monkeypatch.setenv("SCC_OPC_GPU_A400_BASE_URL", "http://127.0.0.1:11801/v1")
-    monkeypatch.setenv("SCC_OPC_GPU_A400_MODEL", "gemma-a400")
+    _configure_targets(monkeypatch)
 
     app = CayuApp(enable_logging=False)
     result = register_opportunity_gpu_agents(app)
 
     assert set(app.list_providers()) == {GPU3060_PROVIDER, GPU_A400_PROVIDER}
     assert set(app.list_agents()) == set(ROLE_TARGETS)
-    assert result["gpu3060"] == "http://127.0.0.1:11800/v1"
-    assert result["gpu_a400"] == "http://127.0.0.1:11801/v1"
+    assert result["gpu3060"] == GPU3060_BASE_URL
+    assert result["gpu_a400"] == GPU_A400_BASE_URL
     assert result["agents"].split(",") == list(ROLE_TARGETS)
