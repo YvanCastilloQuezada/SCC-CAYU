@@ -163,6 +163,11 @@ def test_worker_runs_workflow_and_completes_task_under_worker_lease(tmp_path, mo
         monkeypatch.setenv("SCC_OPC_GPU_A400_BASE_URL", "http://127.0.0.1:11811/v1")
         monkeypatch.setenv("SCC_OPC_GPU_A400_MODEL", "test-gemma-e2b")
         register_opportunity_gpu_agents(app)
+        monkeypatch.setattr(
+            workers,
+            "preflight_opportunity_gpu_targets",
+            lambda: {"gpu3060": "test-gemma-12b", "gpu_a400": "test-gemma-e2b"},
+        )
 
         observed: dict[str, object] = {}
 
