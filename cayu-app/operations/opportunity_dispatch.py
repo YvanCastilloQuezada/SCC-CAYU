@@ -150,7 +150,7 @@ async def submit_opportunity_evaluation(
         )
 
     state = intent.get("state")
-    if state == "PREPARED":
+    if state in {"PREPARED", "CLAIMED"}:
         claimed = await scc_dispatch_client.claim_intent(
             intent_id, worker_id=worker_id, lease_seconds=lease_seconds
         )
