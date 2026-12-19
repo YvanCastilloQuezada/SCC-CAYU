@@ -43,7 +43,7 @@ Start the opportunity worker as a separately supervised process from
 `cayu-app` after configuring the SCC API credentials:
 
 ```bash
-uv run cayu-opportunity-worker
+uv run --no-sync python -m operations.opportunity_worker
 ```
 
 The worker listens only for `scc.opportunity.evaluate` using CAYU's native
