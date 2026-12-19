@@ -9,6 +9,7 @@ import json
 from datetime import datetime
 from typing import Any, AsyncIterator, Mapping
 
+from cayu.budgets import RunLimits
 from cayu.workflows import WorkflowBase, WorkflowSpec, StepRunOptions, step, parallel
 
 from .opportunity_contract import build_opportunity_dossier
@@ -121,12 +122,12 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         self.task_lease_expires_at = task_lease_expires_at
         self.authorization_adapter = authorization_adapter
 
-    def _verify_scc_authorization(self, request: Mapping[str, Any]) -> None:
+    def _verify_scc_authorization(self, request: Mapping[str, Any]):
         if self.authorization_adapter is None:
             raise RuntimeError(
                 "SCC authorization adapter is required; opportunity execution is blocked"
             )
-        self.authorization_adapter.verify(request)
+        return self.authorization_adapter.verify(request)
 
     async def run(self, session_id: str) -> AsyncIterator[Any]:
         request = self.request
@@ -134,7 +135,13 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         if any(not isinstance(request.get(key), str) or not request[key].strip() for key in required):
             raise ValueError("project_id, request_id, authorization_ref and idea are required")
         # SCC remains the sole authority. Verify before opening any model step.
-        self._verify_scc_authorization(request)
+        verified_authorization = self._verify_scc_authorization(request)
+        # Five model-backed steps share the SCC task token ceiling. Each child
+        # session receives a fifth of the authorized total, with session scope
+        # so recovery cannot reset that child's accumulated usage.
+        per_step_token_limit = verified_authorization.limits["max_tokens"] // 5
+        if per_step_token_limit < 1:
+            raise RuntimeError("SCC max_tokens is too small for the five-phase workflow")
         ctx = self.context(session_id)
         project_id, request_id, authorization_ref, idea = (request[key] for key in required)
         yield await ctx.start({
@@ -153,7 +160,15 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         }
         options = StepRunOptions(
             labels={"workflow": "opportunity-evaluation", "phase": "task-bound" if self.task_worker_id else "1-independent"},
-            metadata={"contract": "scc.opportunity.evaluation.v1"},
+            metadata={
+                "contract": "scc.opportunity.evaluation.v1",
+                "scc_policy_version": verified_authorization.policy_version,
+                "scc_authorization_id": verified_authorization.authorization_id,
+            },
+            limits=RunLimits(
+                max_total_tokens=per_step_token_limit,
+                scope="session",
+            ),
             task_id=self.task_id,
             task_worker_id=self.task_worker_id,
             task_lease_expires_at=self.task_lease_expires_at,
