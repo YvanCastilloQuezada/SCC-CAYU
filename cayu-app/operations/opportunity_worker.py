@@ -1,0 +1,201 @@
+"""Single native CAYU worker for SCC-governed opportunity evaluations.
+
+SCC owns authorization and dispatch intent state. CAYU owns durable task
+execution, leases, recovery, GPU preflight and workflow orchestration.
+"""
+from __future__ import annotations
+
+import asyncio
+import os
+import socket
+from collections.abc import Awaitable, Callable, Mapping
+from typing import Any
+
+from cayu import CayuApp
+from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
+
+from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
+from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizationError
+
+from agents.opportunity_gpu_registration import preflight_opportunity_gpu_targets
+from operations.opportunity_tasks import (
+    OPPORTUNITY_EVALUATION_TASK,
+    OPPORTUNITY_TASK_MAX_RESTARTS,
+)
+
+WORKFLOW_SESSION_PREFIX = "scc-opportunity-workflow-"
+WORKER_ID_SUFFIX = "scc-opportunity"
+LEASE_SECONDS = 300
+POLL_INTERVAL_SECONDS = 1.0
+EXECUTION_TIMEOUT_SECONDS = 3600
+ABANDONED_RECOVERY_SECONDS = 120
+ENVIRONMENT_NAME = "local"
+
+_REQUIRED_AGENTS = frozenset({
+    "opc.strategy",
+    "sdlc.technical_feasibility",
+    "sdlc.financial_feasibility",
+    "sdlc.red_team",
+    "sdlc.committee_moderator",
+})
+
+
+def build_opportunity_authorization_adapter() -> SCCAuthorizationAdapter:
+    """Build the trusted read-only SCC client from process configuration."""
+    return SCCAuthorizationAdapter(
+        base_url=os.environ.get("SCC_API_BASE_URL", "").strip(),
+        bearer_token=os.environ.get("SCC_API_BEARER_TOKEN", "").strip(),
+        timeout_seconds=float(os.environ.get("SCC_API_TIMEOUT_SECONDS", "5")),
+        allow_insecure_internal_http=(
+            os.environ.get("SCC_API_ALLOW_INTERNAL_HTTP", "").strip().lower() == "true"
+        ),
+    )
+
+
+def require_opportunity_runtime(app: CayuApp) -> None:
+    """Fail before claiming tasks if agents or either configured GPU target is absent."""
+    missing = _REQUIRED_AGENTS - set(app.list_agents())
+    if missing:
+        raise RuntimeError(
+            "opportunity worker cannot execute; missing registered agents: "
+            + ", ".join(sorted(missing))
+        )
+    preflight_opportunity_gpu_targets()
+
+
+def opportunity_task_handler(
+    app: CayuApp,
+    *,
+    authorization_adapter: SCCAuthorizationAdapter,
+    environment_name: str = ENVIRONMENT_NAME,
+) -> Callable[[CayuApp, Task, str], Awaitable[None]]:
+    """Create a handler bound to a trusted SCC client, never task-supplied URLs."""
+
+    async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+        if task.type != OPPORTUNITY_EVALUATION_TASK:
+            raise ValueError(f"unsupported opportunity task type: {task.type}")
+        if task.lease_expires_at is None:
+            raise RuntimeError("CAYU task worker supplied no active lease expiry")
+        if current_app.task_store is None:
+            raise RuntimeError("CAYU task store is unavailable")
+        if not isinstance(task.input, Mapping):
+            raise RuntimeError("CAYU opportunity task input must be an object")
+
+        request = dict(task.input)
+        request["task_id"] = task.id
+        try:
+            verified = authorization_adapter.verify(request)
+        except SCCAuthorizationError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(
+                "SCC authorization verification failed; execution blocked"
+            ) from exc
+
+        registered_environment = current_app.get_environment(environment_name)
+        artifact_store = registered_environment.environment.artifact_store
+        if artifact_store is None:
+            raise RuntimeError(
+                f"CAYU environment {environment_name!r} has no ArtifactStore"
+            )
+
+        workflow_session_id = f"{WORKFLOW_SESSION_PREFIX}{task.id}"
+        workflow = OpportunityEvaluationWorkflow(
+            current_app,
+            request=request,
+            artifact_store=artifact_store,
+            environment_name=environment_name,
+            task_worker_id=worker_id,
+            task_lease_expires_at=task.lease_expires_at,
+            authorization_adapter=authorization_adapter,
+        )
+
+        completion: dict[str, Any] | None = None
+        async for event in workflow.execute(workflow_session_id):
+            if getattr(event, "type", None) == "workflow.completed":
+                payload = getattr(event, "payload", None)
+                if not isinstance(payload, Mapping):
+                    raise RuntimeError(
+                        "completed opportunity workflow returned no result object"
+                    )
+                completion = dict(payload)
+
+        if completion is None:
+            raise RuntimeError(
+                "opportunity workflow ended without workflow.completed"
+            )
+
+        durable_result = {
+            "workflow_session_id": workflow_session_id,
+            "workflow": "scc-opportunity-evaluation-five-phase",
+            "workflow_status": "COMPLETED",
+            "authorization_id": verified.authorization_id,
+            "dispatch_intent_id": verified.dispatch_intent_id,
+            "runtime_execution_id": verified.runtime_execution_id,
+            "project_id": verified.project_id,
+            "plan_id": verified.plan_id,
+            "scc_task_id": verified.task_id,
+            "request_digest": verified.request_digest,
+            "policy_version": verified.policy_version,
+            "result": completion,
+        }
+        await complete_managed_task(
+            current_app.task_store, task, worker_id, durable_result
+        )
+
+    return handle
+
+
+async def run_opportunity_worker(
+    app: CayuApp,
+    stop,
+    *,
+    max_tasks: int | None = None,
+    recover_abandoned: bool = True,
+) -> int:
+    """Run the sole native CAYU worker for SCC-governed opportunity tasks."""
+    if app.task_store is None:
+        raise RuntimeError("CAYU task store is not configured")
+
+    # Retain the previous worker's preflight before any task can be claimed.
+    require_opportunity_runtime(app)
+    adapter = build_opportunity_authorization_adapter()
+    handler = opportunity_task_handler(
+        app, authorization_adapter=adapter, environment_name=ENVIRONMENT_NAME
+    )
+    options: dict[str, Any] = {
+        "worker_id": f"{socket.gethostname()}-{os.getpid()}-{WORKER_ID_SUFFIX}",
+        "query": TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+        "lease_seconds": LEASE_SECONDS,
+        "poll_interval_s": POLL_INTERVAL_SECONDS,
+        "concurrency": 1,
+        "execution_timeout_s": EXECUTION_TIMEOUT_SECONDS,
+        "stop": stop,
+        "max_tasks": max_tasks,
+    }
+    if recover_abandoned:
+        options.update(
+            reconcile_abandoned_after_s=ABANDONED_RECOVERY_SECONDS,
+            restart_abandoned=True,
+            max_abandoned_restarts=OPPORTUNITY_TASK_MAX_RESTARTS,
+        )
+    return await run_task_worker(app, app.task_store, handler, **options)
+
+
+async def _main() -> None:
+    from app import build_app
+
+    app = build_app()
+    try:
+        await run_opportunity_worker(app, stop=None)
+    finally:
+        await app.aclose()
+
+
+def main() -> None:
+    """Standalone supervised-process entrypoint."""
+    asyncio.run(_main())
+
+
+if __name__ == "__main__":
+    main()
