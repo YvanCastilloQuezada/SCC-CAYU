@@ -11,6 +11,7 @@ from typing import Any, AsyncIterator, Mapping
 from cayu.workflows import WorkflowBase, WorkflowSpec, StepRunOptions, step, parallel
 
 from .opportunity_contract import build_opportunity_dossier
+from .opportunity_artifacts import persist_opportunity_dossier
 
 OPINION_AGENTS = {
     "strategic": "opc.strategy",
@@ -89,8 +90,15 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         },
     )
 
-    def __init__(self, app, *, request: Mapping[str, Any], spec=None, journal_factory=None):
+    def __init__(
+        self, app, *, request: Mapping[str, Any], artifact_store: Any,
+        environment_name: str = "scc-governance", spec=None, journal_factory=None,
+    ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
+        if artifact_store is None:
+            raise ValueError("artifact_store is required for durable SCC handoff")
+        self.artifact_store = artifact_store
+        self.environment_name = environment_name
         if not isinstance(request, Mapping):
             raise TypeError("request must be an SCC-authorized mapping")
         self.request = dict(request)
@@ -211,12 +219,16 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             },
         )
 
-        # Phase 5: durable workflow event handed to SCC; this is not SCC approval.
+        # Phase 5: publish the exact verified dossier before announcing readiness.
+        artifact_ref = await persist_opportunity_dossier(
+            self.artifact_store, dossier, environment_name=self.environment_name,
+        )
         yield await ctx.emit_custom_event(
             "scc.opportunity.dossier.ready_for_governance",
             payload={
                 "phase": 5, "name": "scc_governance_handoff",
                 "dossier": dossier,
+                "artifact": artifact_ref,
                 "dossier_digest": dossier["digest_sha256"],
                 "human_decision_required": True,
                 "funding_authorized": False,
@@ -228,5 +240,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "project_id": project_id,
             "request_id": request_id,
             "dossier_digest": dossier["digest_sha256"],
+            "artifact_id": artifact_ref["artifact_id"],
+            "artifact_readback_verified": artifact_ref["readback_verified"],
             "human_decision_required": True,
         })
