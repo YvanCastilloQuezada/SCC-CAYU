@@ -138,6 +138,15 @@ async def dispatch_request(
             return _failure("INTERNAL_ERROR")
 
     if operation == "inspect_task":
+        expected_fields = {
+            "runtime_execution_id",
+            "project_id",
+            "operation_id",
+            "task_id",
+            "actor_id",
+        }
+        if set(payload) != expected_fields:
+            return _failure("INVALID_PAYLOAD")
         try:
             runtime_execution_id = _required_string(
                 payload.get("runtime_execution_id"), "runtime_execution_id"
