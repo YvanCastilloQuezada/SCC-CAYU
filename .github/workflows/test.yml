@@ -67,9 +67,9 @@ jobs:
 
       - name: cayu check (informational)
         if: hashFiles('cayu-app/pyproject.toml') != ''
+        continue-on-error: true
         working-directory: cayu-app
-        run: |
-          uv run --no-sync python -m cayu check --fail-on warning --json 2>&1 | tail -20 || true
+        run: uv run --no-sync python -m cayu check --fail-on warning --json
 
       - name: pytest
         if: hashFiles('cayu-app/pyproject.toml') != ''
