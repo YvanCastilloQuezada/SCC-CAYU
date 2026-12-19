@@ -24,40 +24,12 @@ from configuration.providers import (
 )
 from configuration.runtime import build_runtime_options
 from configuration.storage import build_stores
-from environments.local import build_local_environment
+from environments.local import build_local_environment, register_local_workspace
 from knowledge.retrieval import build_knowledge_scope
 from operations.completion import register_verified_work
 from operations.opportunity_tasks import register_opportunity_task_type
 from policies.context import build_tool_result_projection_policy
 
-
-
-# --- E2E: LocalWorkspace + LocalRunner + WriteFileTool ---
-from pathlib import Path as _Path
-from cayu.environments import Environment as _Environment, EnvironmentSpec as _EnvironmentSpec
-from cayu.runners import LocalRunner as _LocalRunner
-from cayu.workspaces import LocalWorkspace as _LocalWorkspace
-
-def _register_local_workspace(
-    app,
-    *,
-    artifact_store=None,
-    knowledge_store=None,
-    knowledge_scope=None,
-):
-    _root = _Path(__file__).parent / "workspace"
-    _root.mkdir(exist_ok=True)
-    app.register_environment(
-        _Environment(
-            _EnvironmentSpec(name="local-dev", metadata={"kind": "local"}),
-            workspace=_LocalWorkspace(_root, workspace_id="cayu-app-ws"),
-            runner=_LocalRunner(_root),
-            artifact_store=artifact_store,
-            knowledge_store=knowledge_store,
-            knowledge_access_scope=knowledge_scope,
-        ),
-        default=True,
-    )
 
 def build_app(
     *,
@@ -126,7 +98,7 @@ def build_app(
         )
         if environment is not None:
             app.register_environment(environment, default=True)
-        _register_local_workspace(
+        register_local_workspace(
             app,
             artifact_store=(
                 None if environment is None else environment.artifact_store

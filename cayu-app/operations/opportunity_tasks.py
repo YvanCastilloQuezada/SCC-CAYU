@@ -121,7 +121,7 @@ async def enqueue_scc_authorized_opportunity_evaluation(
     request = TaskCreate(
         task_id=task_id,
         type=OPPORTUNITY_TASK_TYPE,
-        title=f"Opportunity evaluation {normalized['scc_task_id']}",
+        title=f"Opportunity evaluation {normalized['scc_task_id']}"[:256],
         description=normalized["idea"][:4000],
         input=normalized,
         event_id=normalized["request_id"],

@@ -57,7 +57,7 @@ async def handle_opportunity_evaluation_task(
         app,
         request=request,
         artifact_store=artifact_store,
-        environment_name=registered_environment.spec.name,
+        environment_name="local",
     )
 
     completion: dict[str, Any] | None = None
