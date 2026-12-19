@@ -43,11 +43,20 @@ a distinct child session, while CAYU binds one task to one session. The workflow
 supports replay. The artifact environment must be a registered environment (the
 generated app registers `local`, not `scc-governance`).
 
-This is not yet a complete production task integration: the generated CAYU app's
-composition root, VerifiedTaskHandler, completion verifier/resolver, SCC API receiver
-and worker process still need to be connected and tested against the exact app scaffold.
-The workflow journal records step progress; SCC must retain the expected dossier digest
-independently. SHA-256 is tamper evidence, not proof of authorship or immutable storage.
+The generated CAYU 0.28.0 app now registers the native task type scc.opportunity.evaluate
+and a dedicated cayu worker opportunity process. The worker owns the task lease,
+uses a stable workflow session ID derived from the CAYU task ID, and settles the task
+through complete_managed_task only after the workflow emits its terminal event.
+Worker-loss recovery is bounded to two restarts and requires the declared single
+worker process. The task input includes project, plan, SCC task, request and
+authorization references.
+
+The remaining production boundary is SCC-to-CAYU ingress: an authenticated SCC service
+must validate its authorization and then call
+enqueue_scc_authorized_opportunity_evaluation. That helper is not an authentication
+mechanism and must not be exposed directly to untrusted HTTP callers. The workflow
+journal records step progress; SCC must retain the expected dossier digest independently.
+SHA-256 is tamper evidence, not proof of authorship or immutable storage.
 
 ## Validation
 

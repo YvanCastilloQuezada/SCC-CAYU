@@ -182,8 +182,13 @@ review, (3) integrator synthesis, (4) deterministic digest and contract verifica
 and (5) handoff of the verified dossier to SCC for a human governance decision.
 The dedicated workflow does not replace the broader OpportunityCommittee.
 
-The CAYU adapter uses public workflow APIs and requires an SCC-authorized request plus
-an existing workflow session. It is not yet wired into the generated app composition
-root, VerifiedTaskHandler, completion verifier/resolver, SCC API receiver or production
-worker. The dossier contract tests are authored but have not yet been executed locally.
-See `docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md`.
+The CAYU 0.28.0 app now registers the native scc.opportunity.evaluate task type
+and a dedicated worker entrypoint. The worker owns the task lease, uses a stable
+workflow session ID for WorkflowJournal replay, and publishes the verified dossier
+through the registered local ArtifactStore environment.
+
+The SCC-side authenticated ingress remains separate. SCC must authenticate the
+request, verify its authorization receipt, and only then call the CAYU enqueue
+adapter. The enqueue function is not an authorization mechanism and must not be
+exposed directly to untrusted HTTP callers. See
+docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md and docs/SCC_CAYU_OPPORTUNITY_WORKER.md.

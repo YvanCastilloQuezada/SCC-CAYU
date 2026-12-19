@@ -40,7 +40,7 @@ jobs:
           PYTHONPATH=src uv run --python 3.14 --no-sync python -m pytest -q
 
   cayu-app:
-    name: cayu-app (18 tests + check)
+    name: cayu-app (tests + check + OPC ArtifactStore)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -76,3 +76,9 @@ jobs:
         working-directory: cayu-app
         run: |
           uv run --no-sync python -m pytest -q 2>&1 | tail -20
+
+      - name: OPC ArtifactStore adapter tests (CAYU 0.28.0)
+        if: hashFiles('cayu-app/pyproject.toml') != ''
+        working-directory: cayu-app
+        run: |
+          uv run --no-sync python -m pytest -q ../packages/opc_agents/tests/test_opportunity_artifacts.py
