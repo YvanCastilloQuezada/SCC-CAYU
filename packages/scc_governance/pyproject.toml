@@ -11,7 +11,7 @@ dependencies = []
 
 [project.optional-dependencies]
 documents = ["pypdf>=5,<7"]
-test = ["pytest>=8"]
+test = ["pytest>=8", "pypdf>=5,<7"]
 
 [tool.setuptools]
 package-dir = {"" = "src"}

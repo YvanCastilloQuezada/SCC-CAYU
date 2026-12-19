@@ -57,6 +57,11 @@ jobs:
         if: hashFiles('cayu-app/pyproject.toml') != ''
         run: uv python install 3.13
 
+      - name: Refresh lock for local governance package
+        if: hashFiles('cayu-app/pyproject.toml') != ''
+        working-directory: cayu-app
+        run: uv lock
+
       - name: Sync deps (uv.lock)
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
@@ -82,3 +87,26 @@ jobs:
         working-directory: cayu-app
         run: |
           uv run --no-sync python -m pytest -q ../packages/opc_agents/tests/test_opportunity_artifacts.py
+
+
+  scc-governance:
+    name: scc_governance (imported SCC core tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.1"
+
+      - name: Install Python 3.14
+        run: uv python install 3.14
+
+      - name: Sync governance test dependencies
+        working-directory: packages/scc_governance
+        run: uv sync --extra test
+
+      - name: Run complete SCC governance test suite
+        working-directory: packages/scc_governance
+        run: uv run --extra test python -m pytest -q
