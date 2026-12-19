@@ -9,6 +9,8 @@ receipt before sending a request.
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
 import errno
 import json
 import os
@@ -34,6 +36,7 @@ MIN_MAX_MESSAGE_BYTES = 1_048_576
 MAX_MAX_MESSAGE_BYTES = 16_777_216
 REQUEST_TIMEOUT_SECONDS = 15.0
 MAX_CONCURRENT_REQUESTS = 16
+MAX_OPPORTUNITY_ARTIFACT_BYTES = 512 * 1024
 _ERROR_CODES = {
     "INVALID_REQUEST",
     "INVALID_PROTOCOL",
@@ -43,6 +46,10 @@ _ERROR_CODES = {
     "TASK_NOT_FOUND",
     "TASK_IDENTITY_CONFLICT",
     "RESULT_TOO_LARGE",
+    "ARTIFACT_NOT_READY",
+    "ARTIFACT_NOT_FOUND",
+    "ARTIFACT_TOO_LARGE",
+    "ARTIFACT_INTEGRITY_FAILURE",
     "INTERNAL_ERROR",
 }
 
@@ -115,7 +122,11 @@ async def dispatch_request(
     if operation == "health":
         if payload:
             return _failure("INVALID_PAYLOAD")
-        return _success({"status": "ok", "task_type": OPPORTUNITY_TASK_TYPE})
+        return _success({
+            "status": "ok",
+            "task_type": OPPORTUNITY_TASK_TYPE,
+            "operations": ["health", "submit_task", "inspect_task", "read_artifact"],
+        })
 
     if operation == "submit_task":
         try:
@@ -183,6 +194,7 @@ async def dispatch_request(
                     "operation_id": operation_id,
                     "task_id": scc_task_id,
                     "actor_id": actor_id,
+                    "scc": dict(scc),
                     "status": task.status.value,
                     "result": task.result,
                     "error": task.error,
@@ -199,6 +211,130 @@ async def dispatch_request(
             )
         except ResourceAccessDenied:
             return _failure("TASK_NOT_FOUND")
+        except (TypeError, ValueError, KeyError):
+            return _failure("INVALID_PAYLOAD")
+        except Exception:
+            return _failure("INTERNAL_ERROR")
+
+    if operation == "read_artifact":
+        expected_fields = {
+            "runtime_execution_id",
+            "project_id",
+            "operation_id",
+            "task_id",
+            "actor_id",
+            "artifact_id",
+        }
+        if set(payload) != expected_fields:
+            return _failure("INVALID_PAYLOAD")
+        try:
+            runtime_execution_id = _required_string(
+                payload.get("runtime_execution_id"), "runtime_execution_id"
+            )
+            project_id = _required_string(payload.get("project_id"), "project_id")
+            operation_id = _required_string(payload.get("operation_id"), "operation_id")
+            scc_task_id = _required_string(payload.get("task_id"), "task_id")
+            actor_id = _required_string(payload.get("actor_id"), "actor_id")
+            artifact_id = _required_string(payload.get("artifact_id"), "artifact_id")
+            access = await app.access(f"scc-service:{project_id}")
+            task = await access.tasks.load(runtime_execution_id)
+            if task is None or task.type != OPPORTUNITY_TASK_TYPE:
+                return _failure("TASK_NOT_FOUND")
+            envelope = task.input
+            scc = envelope.get("scc") if isinstance(envelope, dict) else None
+            request_data = envelope.get("request") if isinstance(envelope, dict) else None
+            if not isinstance(scc, dict) or not isinstance(request_data, dict):
+                return _failure("TASK_NOT_FOUND")
+            if (
+                scc.get("project_id") != project_id
+                or scc.get("operation_id") != operation_id
+                or scc.get("task_id") != scc_task_id
+                or scc.get("actor_id") != actor_id
+                or task.id != runtime_execution_id
+            ):
+                return _failure("TASK_NOT_FOUND")
+            if getattr(task.status, "value", None) != "completed":
+                return _failure("ARTIFACT_NOT_READY")
+            result = task.result if isinstance(task.result, dict) else {}
+            receipt = result.get("receipt")
+            if not isinstance(receipt, dict):
+                return _failure("ARTIFACT_NOT_READY")
+            if (
+                result.get("status") != "READY_FOR_SCC_REVIEW"
+                or result.get("project_id") != project_id
+                or result.get("operation_id") != operation_id
+                or result.get("task_id") != scc_task_id
+                or result.get("actor_id") != actor_id
+                or receipt.get("receipt_contract") != "scc.opportunity.dossier.receipt.v1"
+                or receipt.get("project_id") != project_id
+                or receipt.get("scc_task_id") != scc_task_id
+                or receipt.get("request_id") != request_data.get("request_id")
+                or receipt.get("authorization_ref") != request_data.get("authorization_ref")
+                or receipt.get("task_id") != runtime_execution_id
+                or receipt.get("artifact_id") != artifact_id
+                or receipt.get("readback_verified") is not True
+                or receipt.get("verification_status") != "VERIFIED"
+                or receipt.get("delivery_status") != "PUBLISHED"
+                or receipt.get("human_decision_required") is not True
+                or receipt.get("funding_authorized") is not False
+                or receipt.get("external_side_effects_allowed") is not False
+            ):
+                return _failure("ARTIFACT_NOT_READY")
+
+            environment = app.get_environment("local")
+            artifact_store = getattr(
+                getattr(environment, "environment", environment),
+                "artifact_store",
+                None,
+            )
+            if artifact_store is None or artifact_store.id != receipt.get("artifact_store_id"):
+                return _failure("ARTIFACT_NOT_READY")
+            readback = await artifact_store.read_bytes(
+                artifact_id,
+                max_bytes=MAX_OPPORTUNITY_ARTIFACT_BYTES + 1,
+            )
+            content = readback.content
+            if readback.truncated or len(content) > MAX_OPPORTUNITY_ARTIFACT_BYTES:
+                return _failure("ARTIFACT_TOO_LARGE")
+            actual_content_digest = hashlib.sha256(content).hexdigest()
+            metadata = readback.metadata.metadata
+            if (
+                readback.metadata.id != artifact_id
+                or metadata.get("contract") != "scc.opportunity.evaluation.v1"
+                or metadata.get("project_id") != project_id
+                or metadata.get("plan_id") != request_data.get("plan_id")
+                or metadata.get("scc_task_id") != scc_task_id
+                or metadata.get("request_id") != request_data.get("request_id")
+                or metadata.get("dossier_digest_sha256") != receipt.get("dossier_digest_sha256")
+                or metadata.get("content_digest_sha256") != receipt.get("content_digest_sha256")
+                or metadata.get("verification_status") != "VERIFIED"
+                or metadata.get("human_decision_required") is not True
+                or actual_content_digest != receipt.get("content_digest_sha256")
+                or readback.metadata.content_type != "application/json"
+            ):
+                return _failure("ARTIFACT_INTEGRITY_FAILURE")
+            return _success(
+                {
+                    "runtime_execution_id": runtime_execution_id,
+                    "project_id": project_id,
+                    "operation_id": operation_id,
+                    "task_id": scc_task_id,
+                    "actor_id": actor_id,
+                    "artifact_id": artifact_id,
+                    "artifact_store_id": artifact_store.id,
+                    "filename": readback.metadata.filename,
+                    "content_type": readback.metadata.content_type,
+                    "size_bytes": len(content),
+                    "content_digest_sha256": actual_content_digest,
+                    "dossier_digest_sha256": receipt["dossier_digest_sha256"],
+                    "receipt": receipt,
+                    "content_base64": base64.b64encode(content).decode("ascii"),
+                }
+            )
+        except ResourceAccessDenied:
+            return _failure("TASK_NOT_FOUND")
+        except FileNotFoundError:
+            return _failure("ARTIFACT_NOT_FOUND")
         except (TypeError, ValueError, KeyError):
             return _failure("INVALID_PAYLOAD")
         except Exception:
