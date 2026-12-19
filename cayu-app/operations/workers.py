@@ -14,7 +14,7 @@ from operations.opportunity_tasks import (
     OPPORTUNITY_ACTION,
     OPPORTUNITY_TASK_MAX_RESTARTS,
     OPPORTUNITY_TASK_TYPE,
-    canonical_request_digest,
+    canonical_scc_operation_digest,
     normalize_opportunity_request,
 )
 
@@ -66,7 +66,7 @@ async def handle_opportunity_evaluation_task(
         raise RuntimeError("SCC project identity does not match opportunity request")
     if scc.get("task_id") != request["scc_task_id"]:
         raise RuntimeError("SCC task identity does not match opportunity request")
-    if canonical_request_digest(request) != scc.get("payload_digest"):
+    if canonical_scc_operation_digest(scc, request) != scc.get("payload_digest"):
         raise RuntimeError("opportunity task payload digest verification failed")
     request["task_id"] = task.id
     workflow_session_id = f"opportunity-workflow-{task.id}"
