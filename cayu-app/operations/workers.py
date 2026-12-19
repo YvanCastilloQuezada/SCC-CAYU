@@ -139,4 +139,7 @@ async def _run_opportunity_worker(
 
 async def run_opportunity_worker(app: CayuApp, stop) -> None:
     """CAYU CLI entrypoint for the named opportunity worker."""
+    # Preflight before the worker starts claiming tasks. An offline GPU must
+    # never turn an otherwise valid queued SCC operation into a terminal task.
+    _require_opportunity_agents(app)
     await _run_opportunity_worker(app, stop)
