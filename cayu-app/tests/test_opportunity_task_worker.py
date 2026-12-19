@@ -166,7 +166,7 @@ def test_worker_runs_workflow_and_completes_task_under_worker_lease(tmp_path, mo
         stored = await app.task_store.load_task(task.id)
         assert handled == 1
         assert stored is not None
-        assert stored.status == TaskStatus.COMPLETED
+        assert stored.status == TaskStatus.COMPLETED, f"task.error={stored.error!r}; task.result={stored.result!r}"
         assert observed["request"]["task_id"] == task.id
         assert observed["session_id"] == f"opportunity-workflow-{task.id}"
         assert observed["environment_name"] == "local"
