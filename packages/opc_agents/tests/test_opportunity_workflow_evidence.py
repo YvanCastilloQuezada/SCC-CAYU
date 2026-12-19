@@ -72,7 +72,7 @@ def test_measured_usage_fails_closed_when_one_child_session_has_no_usage():
                 if session_id != "session-red-team"
             }
 
-    result = asyncio.run(_measured_model_usage(
+    result = asyncio.run(measured_model_usage(
         SimpleNamespace(session_store=Store()), refs
     ))
 
