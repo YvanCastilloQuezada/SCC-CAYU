@@ -96,7 +96,7 @@ def normalize_opportunity_request(value: Mapping[str, Any]) -> dict[str, Any]:
         item = value[field]
         if not isinstance(item, str) or not item.strip():
             raise ValueError(f"{field} must be a non-empty string")
-        normalized[field] = item.strip()
+        normalized[field] = item
     context = value["context"]
     if not isinstance(context, Mapping):
         raise ValueError("context must be an object")
@@ -104,16 +104,19 @@ def normalize_opportunity_request(value: Mapping[str, Any]) -> dict[str, Any]:
     return normalized
 
 
-def canonical_request_digest(request: Mapping[str, Any]) -> str:
-    """Match SCC's opportunity_request_digest canonical JSON contract."""
+def canonical_scc_operation_digest(
+    scc: Mapping[str, Any], request: Mapping[str, Any]
+) -> str:
+    """Match SCC SQLiteStore.digest_operation_request exactly."""
+    if not isinstance(scc, Mapping):
+        raise TypeError("SCC identity must be an object")
     normalized = normalize_opportunity_request(request)
     digest_payload = {
-        "project_id": normalized["project_id"],
-        "plan_id": normalized["plan_id"],
-        "scc_task_id": normalized["scc_task_id"],
-        "request_id": normalized["request_id"],
-        "idea": normalized["idea"],
-        "context": normalized["context"],
+        "project_id": scc["project_id"],
+        "task_id": scc["task_id"],
+        "actor_id": scc["actor_id"],
+        "action": scc["action"],
+        "payload": normalized,
     }
     encoded = json.dumps(
         digest_payload,
@@ -141,7 +144,7 @@ def normalize_scc_submission(payload: Mapping[str, Any]) -> dict[str, Any]:
         value = payload[field]
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{field} must be a non-empty string")
-        scc[field] = value.strip()
+        scc[field] = value
     if scc["action"] != OPPORTUNITY_ACTION:
         raise ValueError("unsupported SCC action")
     if not _HEX_DIGEST.fullmatch(scc["payload_digest"]):
@@ -152,8 +155,8 @@ def normalize_scc_submission(payload: Mapping[str, Any]) -> dict[str, Any]:
         raise ValueError("SCC project_id does not match opportunity request")
     if scc["task_id"] != request["scc_task_id"]:
         raise ValueError("SCC task_id does not match opportunity request")
-    if canonical_request_digest(request) != scc["payload_digest"]:
-        raise ValueError("payload_digest does not match canonical opportunity request")
+    if canonical_scc_operation_digest(scc, request) != scc["payload_digest"]:
+        raise ValueError("payload_digest does not match SCC operation request")
     return {"scc": scc, "request": request}
 
 
