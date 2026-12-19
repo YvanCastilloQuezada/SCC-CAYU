@@ -299,7 +299,13 @@ def test_ipc_read_artifact_returns_task_bound_verified_bytes(tmp_path):
     asyncio.run(scenario())
 
 
-def test_unix_socket_server_reuses_supplied_app_instance(tmp_path):
+def test_unix_socket_server_reuses_supplied_app_instance(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        ipc_server,
+        "preflight_opportunity_gpu_targets",
+        lambda: {"gpu3060": "gemma-12b", "gpu_a400": "gemma-e2b"},
+    )
+
     async def scenario():
         app = _app(tmp_path)
         path = tmp_path / "cayu.sock"
