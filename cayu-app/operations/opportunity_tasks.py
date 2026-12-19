@@ -84,7 +84,7 @@ def normalize_opportunity_request(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("opportunity request must be an object")
     allowed = set(_REQUEST_FIELDS) | {"context"}
     unexpected = set(value) - allowed
-    missing = (set(_REQUEST_FIELDS) | {"context"}) - set(value)
+    missing = set(_REQUEST_FIELDS) - set(value)
     if unexpected:
         raise ValueError(f"unexpected opportunity request fields: {sorted(unexpected)}")
     if missing:
@@ -95,7 +95,7 @@ def normalize_opportunity_request(value: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(item, str) or not item.strip():
             raise ValueError(f"{field} must be a non-empty string")
         normalized[field] = item.strip()
-    context = value["context"]
+    context = value.get("context") or {}
     if not isinstance(context, Mapping):
         raise ValueError("context must be an object")
     normalized["context"] = dict(context)
@@ -189,14 +189,6 @@ async def enqueue_scc_authorized_opportunity_evaluation(
     identity = f"{scc['project_id']}:{scc['operation_id']}".encode("utf-8")
     task_id = "scc-opportunity-" + hashlib.sha256(identity).hexdigest()[:32]
 
-    existing = await access.tasks.load(task_id)
-    if existing is not None:
-        if existing.type != OPPORTUNITY_TASK_TYPE or existing.input != envelope:
-            raise OpportunityTaskConflict(
-                "SCC operation identity already exists with different task content"
-            )
-        return existing
-
     create = TaskCreate(
         task_id=task_id,
         type=OPPORTUNITY_TASK_TYPE,
@@ -212,11 +204,15 @@ async def enqueue_scc_authorized_opportunity_evaluation(
             create,
             labels={"project_id": scc["project_id"]},
         )
-    except Exception:
-        # A concurrent identical submit may have won the deterministic task ID.
-        existing = await access.tasks.load(task_id)
-        if existing is not None and (
-            existing.type == OPPORTUNITY_TASK_TYPE and existing.input == envelope
-        ):
+    except Exception as create_error:
+        # ScopedTaskAccess.load intentionally denies both missing and invisible
+        # resources. A successful read therefore proves an idempotent duplicate.
+        try:
+            existing = await access.tasks.load(task_id)
+        except Exception:
+            raise create_error
+        if existing.type == OPPORTUNITY_TASK_TYPE and existing.input == envelope:
             return existing
-        raise
+        raise OpportunityTaskConflict(
+            "SCC operation identity already exists with different task content"
+        ) from create_error
