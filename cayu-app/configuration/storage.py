@@ -41,6 +41,7 @@ class ProjectStores:
     session_store: SessionStore
     task_store: TaskStore | None
     task_step_store: TaskStepStore | None
+    task_step_store_owned: bool
     knowledge_store: KnowledgeStore | None
     # Stores built here and their shared connection pool; close() releases them.
     configured: ApplicationStores | None
@@ -80,6 +81,7 @@ def build_stores(
             session_store,
             task_store,
             task_step_store,
+            False,
             knowledge_store,
             configured=None,
             product_store=product_store,
@@ -112,6 +114,7 @@ def build_stores(
         ),
         task_store=configured.task_store if build_tasks else task_store,
         task_step_store=resolved_task_step_store,
+        task_step_store_owned=build_task_steps,
         knowledge_store=(
             configured.knowledge_store if build_knowledge else knowledge_store
         ),
