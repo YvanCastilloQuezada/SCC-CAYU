@@ -179,6 +179,8 @@ async def submit_opportunity_evaluation(
     # SCC already reports SUBMITTED. If creation later fails, retry the same ID.
     recorded = await scc_dispatch_client.record_runtime_submission(
         intent_id,
+        worker_id=worker_id,
+        fencing_token=fencing_token,
         runtime_name="cayu",
         runtime_execution_id=deterministic_task_id,
         status="QUEUED",
