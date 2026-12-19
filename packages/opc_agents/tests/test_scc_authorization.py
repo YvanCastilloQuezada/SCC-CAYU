@@ -1,0 +1,126 @@
+from __future__ import annotations
+
+import json
+import unittest
+from unittest.mock import Mock, patch
+
+from opc_agents.scc_authorization import (
+    SCCAuthorizationAdapter,
+    SCCAuthorizationError,
+)
+
+
+class SCCAuthorizationAdapterTests(unittest.TestCase):
+    def setUp(self):
+        self.request = {
+            "authorization_ref": "auth-123",
+            "project_id": "project-1",
+            "plan_id": "plan-1",
+            "scc_task_id": "scc-task-1",
+            "request_digest": "a" * 64,
+        }
+        self.record = {
+            "authorization_id": "auth-123",
+            "project_id": "project-1",
+            "plan_id": "plan-1",
+            "task_id": "scc-task-1",
+            "principal_id": "scc-api-service",
+            "decision": "ALLOW",
+            "policy_version": "opc-v1",
+            "limits": {"max_concurrency": 1, "max_tokens": 10000},
+            "request_digest": "a" * 64,
+            "decided_at": "2026-12-19T10:00:00+00:00",
+            "expires_at": "2099-01-01T00:00:00+00:00",
+            "revoked_at": None,
+            "revocation_reason": None,
+        }
+        self.adapter = SCCAuthorizationAdapter(
+            base_url="http://127.0.0.1:8080",
+            bearer_token="internal-test-token",
+        )
+
+    def _response(self, record=None, status=200):
+        response = Mock()
+        response.status = status
+        response.read.return_value = json.dumps(
+            self.record if record is None else record
+        ).encode("utf-8")
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        return response
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_valid_authorization_is_returned_as_verified_snapshot(self, urlopen):
+        urlopen.return_value = self._response()
+        verified = self.adapter.verify(self.request)
+        self.assertEqual(verified.authorization_id, "auth-123")
+        self.assertEqual(verified.project_id, "project-1")
+        self.assertEqual(verified.plan_id, "plan-1")
+        self.assertEqual(verified.task_id, "scc-task-1")
+        self.assertEqual(verified.request_digest, "a" * 64)
+        self.assertEqual(verified.limits["max_tokens"], 10000)
+        call = urlopen.call_args
+        self.assertIn("/v1/execution-authorizations/auth-123", call.args[0].full_url)
+        self.assertEqual(
+            call.args[0].get_header("Authorization"), "Bearer internal-test-token"
+        )
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_scope_mismatch_is_rejected(self, urlopen):
+        record = dict(self.record, project_id="another-project")
+        urlopen.return_value = self._response(record)
+        with self.assertRaisesRegex(SCCAuthorizationError, "scope mismatch"):
+            self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_digest_mismatch_is_rejected(self, urlopen):
+        record = dict(self.record, request_digest="b" * 64)
+        urlopen.return_value = self._response(record)
+        with self.assertRaisesRegex(SCCAuthorizationError, "request_digest"):
+            self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_non_allow_decision_is_rejected(self, urlopen):
+        urlopen.return_value = self._response(dict(self.record, decision="REQUIRES_APPROVAL"))
+        with self.assertRaisesRegex(SCCAuthorizationError, "not ALLOW"):
+            self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_revoked_authorization_is_rejected(self, urlopen):
+        record = dict(self.record, revoked_at="2026-12-19T11:00:00+00:00")
+        urlopen.return_value = self._response(record)
+        with self.assertRaisesRegex(SCCAuthorizationError, "revoked"):
+            self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_expired_authorization_is_rejected(self, urlopen):
+        record = dict(self.record, expires_at="2000-01-01T00:00:00+00:00")
+        urlopen.return_value = self._response(record)
+        with self.assertRaisesRegex(SCCAuthorizationError, "expired"):
+            self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_missing_scc_task_id_is_rejected_before_network_call(self, urlopen):
+        request = dict(self.request)
+        request.pop("scc_task_id")
+        with self.assertRaisesRegex(SCCAuthorizationError, "scc_task_id"):
+            self.adapter.verify(request)
+        urlopen.assert_not_called()
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_scc_unavailable_fails_closed(self, urlopen):
+        from urllib.error import URLError
+        urlopen.side_effect = URLError("connection refused")
+        with self.assertRaisesRegex(SCCAuthorizationError, "execution is blocked"):
+            self.adapter.verify(self.request)
+
+    def test_plain_http_remote_endpoint_requires_explicit_opt_in(self):
+        with self.assertRaisesRegex(ValueError, "explicit internal-network opt-in"):
+            SCCAuthorizationAdapter(
+                base_url="http://scc:8080",
+                bearer_token="internal-test-token",
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()
