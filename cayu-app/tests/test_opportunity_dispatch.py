@@ -40,9 +40,9 @@ class FakeDispatchClient:
         return {"state": "SUBMISSION_STARTED"}
 
     async def record_runtime_submission(
-        self, intent_id, *, runtime_name, runtime_execution_id, status
+        self, intent_id, *, worker_id, fencing_token, runtime_name, runtime_execution_id, status
     ):
-        self.calls.append(("record", intent_id, runtime_name, runtime_execution_id, status))
+        self.calls.append(("record", intent_id, worker_id, fencing_token, runtime_name, runtime_execution_id, status))
         self.intent.update(
             state="SUBMITTED",
             runtime_name=runtime_name,
@@ -107,7 +107,7 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
             ("get", "intent-1"),
             ("claim", "intent-1", "bridge-1", 90),
             ("started", "intent-1", "bridge-1", 4),
-            ("record", "intent-1", "cayu", "scc-opportunity-intent-1", "QUEUED"),
+            ("record", "intent-1", "bridge-1", 4, "cayu", "scc-opportunity-intent-1", "QUEUED"),
         ]
     asyncio.run(exercise())
 
