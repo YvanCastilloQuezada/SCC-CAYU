@@ -7,6 +7,7 @@ the operator maps each endpoint to a device after checking nvidia-smi.
 from __future__ import annotations
 
 import os
+from urllib.parse import urlsplit
 
 from cayu import AgentSpec, CayuApp
 from cayu.providers import ChatCompletionsProvider
@@ -54,13 +55,22 @@ def register_opportunity_gpu_agents(app: CayuApp) -> dict[str, str]:
         raise RuntimeError(
             "Configure both OPC GPU targets completely: each needs BASE_URL and MODEL"
         )
+    for variable, base_url in (
+        ("SCC_OPC_GPU3060_BASE_URL", base_3060),
+        ("SCC_OPC_GPU_A400_BASE_URL", base_a400),
+    ):
+        parsed = urlsplit(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise RuntimeError(f"{variable} must be an absolute HTTP(S) URL")
+        if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+            raise RuntimeError(f"{variable}: plain HTTP is restricted to loopback")
 
     app.register_provider(
         ChatCompletionsProvider(
             name=GPU3060_PROVIDER,
             api_key=os.environ.get("SCC_OPC_GPU3060_API_KEY", "local-runtime-no-secret"),
             base_url=base_3060,
-            allow_http=base_3060.startswith("http://"),
+            allow_http=urlsplit(base_3060).scheme == "http",
         )
     )
     app.register_provider(
@@ -68,7 +78,7 @@ def register_opportunity_gpu_agents(app: CayuApp) -> dict[str, str]:
             name=GPU_A400_PROVIDER,
             api_key=os.environ.get("SCC_OPC_GPU_A400_API_KEY", "local-runtime-no-secret"),
             base_url=base_a400,
-            allow_http=base_a400.startswith("http://"),
+            allow_http=urlsplit(base_a400).scheme == "http",
         )
     )
 
