@@ -80,18 +80,22 @@ class SCCAuthorizationAdapter:
         authorization_ref = self._required_text(request, "authorization_ref")
         dispatch_intent_ref = self._required_text(request, "dispatch_intent_ref")
         cayu_task_id = self._required_text(request, "task_id")
-        computed_digest = opportunity_request_digest(request)
-        supplied_digest = self._required_text(request, "request_digest")
-        if computed_digest != supplied_digest:
-            raise SCCAuthorizationError(
-                "Opportunity request content does not match its authorized SHA-256 digest"
-            )
         expected = {
             "project_id": self._required_text(request, "project_id"),
             "plan_id": self._required_text(request, "plan_id"),
             "task_id": self._required_text(request, "scc_task_id"),
             "request_digest": self._required_text(request, "request_digest"),
         }
+        try:
+            computed_digest = opportunity_request_digest(request)
+        except (TypeError, ValueError) as exc:
+            raise SCCAuthorizationError(
+                f"Invalid authorized opportunity request: {exc}"
+            ) from exc
+        if computed_digest != expected["request_digest"]:
+            raise SCCAuthorizationError(
+                "Opportunity request content does not match its authorized SHA-256 digest"
+            )
         url = (
             f"{self._base_url}/v1/execution-authorizations/"
             f"{quote(authorization_ref, safe='')}"
