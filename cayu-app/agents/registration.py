@@ -9,6 +9,7 @@ from cayu.context import (
 )
 from cayu.evals import ScriptedModelProvider
 from cayu.connections import ModelSlot
+from cayu.tools import EnvironmentScopedToolPolicy, StaticToolExposurePolicy, WriteFileTool
 import warnings
 
 from agents.agent import AGENT
@@ -106,26 +107,55 @@ def register_agents(
     starter_external_tool_names = list(external_effect_tool_names())
     # <cayu:generated-starter-tools>
     # </cayu:generated-starter-tools>
+    starter_agent = _agent_for_provider_override(AGENT, provider_override)
+    primary_slot = _primary_model_slot(app, starter_agent.model)
     app.register_agent(
-        _agent_for_provider_override(AGENT, provider_override),
-        model_slot=_primary_model_slot(app, resolve_configured_agent(AGENT).model),
+        starter_agent,
+        model_slot=primary_slot,
         tools=starter_tools,
         # Model-aware compaction (policies/context.py), with automatic recall
         # (memory/context.py) around it when memory is selected.
         context_policy=build_context_policy(
-            build_compaction_policy(
-                app, _agent_for_provider_override(AGENT, provider_override)
-            )
+            build_compaction_policy(app, starter_agent)
         ),
-        context_overflow_policy=build_context_overflow_policy(
-            app, _agent_for_provider_override(AGENT, provider_override)
-        ),
+        context_overflow_policy=build_context_overflow_policy(app, starter_agent),
         tool_exposure_policy=build_tool_exposure_policy(
             tuple(tool.spec.name for tool in starter_tools)
         ),
-        tool_policy=build_tool_policy(
-            tuple(starter_external_tool_names),
-            tool_names=tuple(tool.spec.name for tool in starter_tools),
+        tool_policy=build_tool_policy(tuple(starter_external_tool_names)),
+    )
+
+    # File mutation is a separate, least-privilege agent. The starter agent does
+    # not receive write_file; this agent can write only inside local-dev's
+    # explicitly registered LocalWorkspace environment.
+    writer_agent = starter_agent.model_copy(
+        update={
+            "name": "cayu.workspace_writer",
+            "system_prompt": (
+                "You are the constrained workspace writer. Create or update files "
+                "only within the current local-dev workspace and only as required "
+                "by the authorized task. Do not access paths outside the workspace "
+                "or perform unrelated external side effects."
+            ),
+            "workflow_tool_names": (),
+            "authoring_state": None,
+        }
+    )
+    writer_tools = (WriteFileTool(),)
+    app.register_agent(
+        writer_agent,
+        model_slot=primary_slot,
+        tools=writer_tools,
+        context_policy=build_context_policy(
+            build_compaction_policy(app, writer_agent)
+        ),
+        context_overflow_policy=build_context_overflow_policy(app, writer_agent),
+        tool_exposure_policy=StaticToolExposurePolicy(
+            profile_id="workspace-writer-local-v1",
+            tools=("write_file",),
+        ),
+        tool_policy=EnvironmentScopedToolPolicy(
+            allow={"write_file": ("local-dev",)}
         ),
     )
     # <cayu:generated-registrations>
