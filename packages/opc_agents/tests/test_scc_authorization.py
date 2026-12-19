@@ -46,7 +46,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
             "project_id": "project-1",
             "plan_id": "plan-1",
             "task_id": "scc-task-1",
-            "request_digest": "a" * 64,
+            "request_digest": self.request["request_digest"],
             "state": "SUBMITTED",
             "fencing_token": 1,
             "attempt_number": 1,
