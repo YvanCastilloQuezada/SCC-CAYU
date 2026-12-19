@@ -35,3 +35,16 @@ Required CAYU process configuration:
 
 The SCC API process must configure `CAYU_SCC_DISPATCH_URL` to the complete
 machine route and the same `CAYU_SCC_DISPATCH_TOKEN`.
+
+
+Start the opportunity worker as a separately supervised process from
+`cayu-app` after configuring the SCC API credentials:
+
+```bash
+uv run cayu-opportunity-worker
+```
+
+The worker listens only for `scc.opportunity.evaluate` using CAYU's native
+`run_task_worker()`. It is not started implicitly by `build_app()` or by the
+HTTP server. Run it under the deployment's process supervisor and monitor its
+exit status and logs.
