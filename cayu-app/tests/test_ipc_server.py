@@ -243,6 +243,7 @@ def test_ipc_read_artifact_returns_task_bound_verified_bytes(tmp_path):
                 "operation_id": submission["operation_id"],
                 "task_id": submission["task_id"],
                 "actor_id": submission["actor_id"],
+                "payload_digest": submission["payload_digest"],
                 "receipt": receipt,
             },
         )
