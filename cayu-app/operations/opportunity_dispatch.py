@@ -42,6 +42,45 @@ def _assert_same_task(task: Task, *, expected_input: dict[str, Any]) -> None:
         )
 
 
+async def _create_or_recover_task(
+    app: CayuApp,
+    *,
+    task_id: str,
+    request_input: dict[str, Any],
+    intent_id: str,
+    authorization_id: str,
+    digest: str,
+) -> Task:
+    existing = await app.task_store.load_task(task_id)
+    if existing is not None:
+        _assert_same_task(existing, expected_input=request_input)
+        return existing
+    try:
+        task = await app.create_task(
+            TaskCreate(
+                task_id=task_id,
+                type=OPPORTUNITY_EVALUATION_TASK,
+                title="SCC-governed OPC opportunity evaluation",
+                description="Execute only the opportunity evaluation authorized by SCC.",
+                event_id=f"scc-dispatch-intent:{intent_id}",
+                input=request_input,
+                metadata={
+                    "scc_dispatch_intent_id": intent_id,
+                    "scc_authorization_id": authorization_id,
+                    "scc_request_digest": digest,
+                },
+            )
+        )
+    except Exception:
+        # A task-store commit may have succeeded before the response was lost.
+        recovered = await app.task_store.load_task(task_id)
+        if recovered is None:
+            raise
+        task = recovered
+    _assert_same_task(task, expected_input=request_input)
+    return task
+
+
 async def submit_opportunity_evaluation(
     app: CayuApp,
     *,
@@ -96,12 +135,19 @@ async def submit_opportunity_evaluation(
         if intent.get("runtime_name") != "cayu" or intent.get("runtime_execution_id") != deterministic_task_id:
             raise SCCDispatchSubmissionError("SCC intent has a different recorded runtime identity")
         existing = await app.task_store.load_task(deterministic_task_id)
-        if existing is None:
+        if existing is not None:
+            _assert_same_task(existing, expected_input=expected_input)
+            return existing
+        if intent.get("state") == "SUCCEEDED":
             raise SCCDispatchSubmissionError(
-                "SCC records a CAYU task identity that cannot be loaded; reconcile before retry"
+                "SCC marks the execution succeeded but its CAYU task is missing"
             )
-        _assert_same_task(existing, expected_input=expected_input)
-        return existing
+        # SUBMITTED reserves the exact runtime identity before the task becomes
+        # visible to workers. A crash here is recovered by creating this same ID.
+        return await _create_or_recover_task(
+            app, task_id=deterministic_task_id, request_input=expected_input,
+            intent_id=intent_id, authorization_id=authorization_id, digest=digest,
+        )
 
     state = intent.get("state")
     if state == "PREPARED":
@@ -128,32 +174,9 @@ async def submit_opportunity_evaluation(
     if started.get("state") != "SUBMISSION_STARTED":
         raise SCCDispatchSubmissionError("SCC did not confirm submission-started state")
 
-    task = await app.task_store.load_task(deterministic_task_id)
-    if task is None:
-        try:
-            task = await app.create_task(
-                TaskCreate(
-                    task_id=deterministic_task_id,
-                    type=OPPORTUNITY_EVALUATION_TASK,
-                    title="SCC-governed OPC opportunity evaluation",
-                    description="Execute only the opportunity evaluation authorized by SCC.",
-                    event_id=f"scc-dispatch-intent:{intent_id}",
-                    input=expected_input,
-                    metadata={
-                        "scc_dispatch_intent_id": intent_id,
-                        "scc_authorization_id": authorization_id,
-                        "scc_request_digest": digest,
-                    },
-                )
-            )
-        except Exception:
-            # The create call may have committed before its response was lost.
-            recovered = await app.task_store.load_task(deterministic_task_id)
-            if recovered is None:
-                raise
-            task = recovered
-
-    _assert_same_task(task, expected_input=expected_input)
+    # Reserve the deterministic identity in SCC BEFORE making the task visible
+    # to CAYU workers. This closes the startup race: workers only see tasks after
+    # SCC already reports SUBMITTED. If creation later fails, retry the same ID.
     recorded = await scc_dispatch_client.record_runtime_submission(
         intent_id,
         runtime_name="cayu",
@@ -166,4 +189,7 @@ async def submit_opportunity_evaluation(
         raise SCCDispatchSubmissionError("SCC did not persist the exact CAYU task identity")
     if recorded.get("state") != "SUBMITTED":
         raise SCCDispatchSubmissionError("SCC did not confirm SUBMITTED state")
-    return task
+    return await _create_or_recover_task(
+        app, task_id=deterministic_task_id, request_input=expected_input,
+        intent_id=intent_id, authorization_id=authorization_id, digest=digest,
+    )
