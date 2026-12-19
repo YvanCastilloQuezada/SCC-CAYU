@@ -18,11 +18,15 @@ from cayu.storage import (
     ApplicationStores,
     KnowledgeAccessScope,
     KnowledgeStore,
+    PostgresTaskStepStore,
+    SQLiteTaskStepStore,
+    application_store_target,
     configured_database_url,
     open_application_stores,
 )
+from cayu.runtime import close_on_failure
 from cayu.sessions import SessionStore
-from cayu.tasks import TaskStore
+from cayu.tasks import TaskStepStore, TaskStore
 
 from configuration.settings import configured_public_authority_alias_codec
 
@@ -36,6 +40,7 @@ LOCAL_DATABASE_PATH = Path(__file__).resolve().parents[1] / "data" / "cayu.db"
 class ProjectStores:
     session_store: SessionStore
     task_store: TaskStore | None
+    task_step_store: TaskStepStore | None
     knowledge_store: KnowledgeStore | None
     # Stores built here and their shared connection pool; close() releases them.
     configured: ApplicationStores | None
@@ -46,6 +51,7 @@ def build_stores(
     *,
     session_store: SessionStore | None = None,
     task_store: TaskStore | None = None,
+    task_step_store: TaskStepStore | None = None,
     knowledge_store: KnowledgeStore | None = None,
     knowledge_scope: KnowledgeAccessScope | None = None,
     product_store: ProductOperationStore | None = None,
@@ -60,17 +66,20 @@ def build_stores(
     if knowledge_scope is None and knowledge_store is not None:
         raise ValueError("knowledge_store requires the knowledge capability")
     build_tasks = task_store is None
+    build_task_steps = task_step_store is None and build_tasks
     build_knowledge = knowledge_scope is not None and knowledge_store is None
     build_product = product_operations and product_store is None
     if (
         session_store is not None
         and not build_tasks
+        and not build_task_steps
         and not build_knowledge
         and not build_product
     ):
         return ProjectStores(
             session_store,
             task_store,
+            task_step_store,
             knowledge_store,
             configured=None,
             product_store=product_store,
@@ -83,11 +92,26 @@ def build_stores(
         product_operations=build_product,
         public_authority_alias_codec=configured_public_authority_alias_codec(),
     )
+    resolved_task_step_store = task_step_store
+    if build_task_steps:
+        target = application_store_target(
+            configured_database_url(),
+            sqlite_path=LOCAL_DATABASE_PATH,
+        )
+        with close_on_failure(configured):
+            if target.backend.value == "sqlite":
+                resolved_task_step_store = SQLiteTaskStepStore(target.sqlite_path)
+            else:
+                resolved_task_step_store = PostgresTaskStepStore(
+                    target.postgres_dsn,
+                    max_size=1,
+                )
     return ProjectStores(
         session_store=(
             session_store if session_store is not None else configured.session_store
         ),
         task_store=configured.task_store if build_tasks else task_store,
+        task_step_store=resolved_task_step_store,
         knowledge_store=(
             configured.knowledge_store if build_knowledge else knowledge_store
         ),
