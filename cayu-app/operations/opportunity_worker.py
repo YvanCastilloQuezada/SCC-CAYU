@@ -5,7 +5,6 @@ execution, leases, recovery, GPU preflight and workflow orchestration.
 """
 from __future__ import annotations
 
-import asyncio
 import os
 import socket
 from collections.abc import Awaitable, Callable, Mapping
@@ -181,21 +180,3 @@ async def run_opportunity_worker(
         )
     return await run_task_worker(app, app.task_store, handler, **options)
 
-
-async def _main() -> None:
-    from app import build_app
-
-    app = build_app()
-    try:
-        await run_opportunity_worker(app, stop=None)
-    finally:
-        await app.aclose()
-
-
-def main() -> None:
-    """Standalone supervised-process entrypoint."""
-    asyncio.run(_main())
-
-
-if __name__ == "__main__":
-    main()
