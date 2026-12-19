@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -19,7 +21,7 @@ from operations.opportunity_tasks import (
     OPPORTUNITY_INPUT_SCHEMA,
     OPPORTUNITY_TASK_TYPE,
     OpportunityTaskConflict,
-    canonical_request_digest,
+    canonical_scc_operation_digest,
     enqueue_scc_authorized_opportunity_evaluation,
     register_opportunity_task_type,
 )
@@ -39,22 +41,43 @@ def _request_payload() -> dict[str, object]:
 
 def _submission() -> dict[str, object]:
     request = _request_payload()
-    return {
+    identity = {
         "operation_id": "OPERATION-1",
         "project_id": request["project_id"],
         "task_id": request["scc_task_id"],
         "actor_id": "scc-actor-1",
         "action": "opportunity.evaluate",
-        "payload_digest": canonical_request_digest(request),
+    }
+    return {
+        **identity,
+        "payload_digest": canonical_scc_operation_digest(identity, request),
         "payload": request,
     }
+
+
+def test_payload_digest_matches_scc_operation_request_contract():
+    submission = _submission()
+    expected_payload = {
+        "project_id": submission["project_id"],
+        "task_id": submission["task_id"],
+        "actor_id": submission["actor_id"],
+        "action": submission["action"],
+        "payload": submission["payload"],
+    }
+    encoded = json.dumps(
+        expected_payload,
+        sort_keys=True,
+        separators=(",", ":"),
+        ensure_ascii=False,
+    ).encode("utf-8")
+    assert submission["payload_digest"] == hashlib.sha256(encoded).hexdigest()
 
 
 def test_opportunity_request_requires_context():
     request = _request_payload()
     del request["context"]
     with pytest.raises(ValueError, match="missing opportunity request fields"):
-        canonical_request_digest(request)
+        canonical_scc_operation_digest(_submission(), request)
 
 
 def _app(tmp_path) -> CayuApp:
@@ -106,8 +129,9 @@ def test_enqueue_is_idempotent_and_rejects_identity_reuse(tmp_path):
             **_request_payload(),
             "idea": "Contenido diferente",
         }
-        same_identity_new_digest["payload_digest"] = canonical_request_digest(
-            same_identity_new_digest["payload"]
+        same_identity_new_digest["payload_digest"] = canonical_scc_operation_digest(
+            same_identity_new_digest,
+            same_identity_new_digest["payload"],
         )
         with pytest.raises(OpportunityTaskConflict):
             await enqueue_scc_authorized_opportunity_evaluation(access, same_identity_new_digest)
