@@ -17,6 +17,7 @@ from cayu.sessions import SessionStore
 from cayu.tasks import TaskStepStore, TaskStore
 
 from agents.registration import register_agents
+from agents.opportunity_gpu_registration import register_opportunity_gpu_agents
 from configuration.providers import (
     configured_provider,
     validate_run_configuration as validate_run_configuration,
@@ -136,5 +137,6 @@ def build_app(
             app,
             provider_override=provider,
         )
+        register_opportunity_gpu_agents(app)
         register_verified_work(app)
     return app
