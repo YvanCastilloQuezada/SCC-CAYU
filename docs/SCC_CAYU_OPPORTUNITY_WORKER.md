@@ -28,7 +28,7 @@ It recomputes the canonical request digest and checks authorization decision, ex
 
 The only worker implementation is `cayu-app/operations/opportunity_worker.py`.
 
-It uses CAYU's native `run_task_worker()` and claims only `scc.opportunity.evaluate`. The old duplicate `operations/workers.py` and the Unix IPC dispatch path are removed.
+It uses CAYU's native `run_task_worker()` and claims only `scc.opportunity.evaluate`. The old duplicate worker implementation and Unix IPC dispatch path are removed. CAYU's required `operations/workers.py` scaffold path remains only as a compatibility shim that re-exports the single implementation.
 
 Operational guarantees retained from the previous worker:
 
