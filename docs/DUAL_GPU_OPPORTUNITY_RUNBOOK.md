@@ -57,7 +57,7 @@ export SCC_OPC_GPU_A400_MODEL="<exact data[].id from 11811/v1/models>"
 uv run --no-sync cayu worker opportunity
 ~~~
 
-The worker preflights both model lists before claiming work. It requires all five registered agents and one local ArtifactStore. It processes one opportunity task at a time, holds a 300-second lease, and allows up to two abandoned-task restarts.
+The IPC `health` operation preflights both model lists and returns the exact IDs in `gpu_models`; SCC checks this before it asks for the human authorization. The worker repeats the same preflight before claiming work. It requires all five registered agents and one local ArtifactStore. It processes one opportunity task at a time, holds a 300-second lease, and allows up to two abandoned-task restarts.
 
 The gateway and worker must use the same CAYU database and artifact store. If `CAYU_DATABASE_URL` is set, it must be identical in both processes. Otherwise both must resolve to the same `cayu-app/data/cayu.db`.
 
