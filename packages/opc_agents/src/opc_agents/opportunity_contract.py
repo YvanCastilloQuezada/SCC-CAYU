@@ -207,4 +207,30 @@ def verify_opportunity_dossier(dossier: Mapping[str, Any]) -> bool:
     _strings(integrator.get("assumptions"), "integrator.assumptions")
     _strings(integrator.get("risks"), "integrator.risks")
     _strings(integrator.get("unresolved_questions"), "integrator.unresolved_questions")
+    expected_opinion_digests = {
+        role: opinions[role]["digest_sha256"] for role in REQUIRED_OPINIONS
+    }
+    if integrator.get("opinion_digests") != expected_opinion_digests:
+        raise OpportunityContractError("integrator opinion references do not match originals")
+    if integrator.get("red_team_digest") != red["digest_sha256"]:
+        raise OpportunityContractError("integrator Red Team reference does not match")
+    if not set(red.get("unresolved_questions", [])).issubset(set(integrator["unresolved_questions"])):
+        raise OpportunityContractError("integrator omitted Red Team unresolved questions")
+    if not set(red.get("risks", [])).issubset(set(integrator["risks"])):
+        raise OpportunityContractError("integrator omitted Red Team risks")
+    if integrator["recommendation"] == "GO" and (
+        not integrator["evidence"] or integrator["unresolved_questions"]
+        or any(opinions[role]["position"] != "SUPPORT" for role in REQUIRED_OPINIONS)
+    ):
+        raise OpportunityContractError("GO violates the deterministic acceptance gate")
+    phases = body.get("phase_status")
+    expected_phases = {
+        "1_independent_assessments": "COMPLETED",
+        "2_adversarial_review": "COMPLETED",
+        "3_integrator_synthesis": "COMPLETED",
+        "4_contract_verification": "VERIFIED",
+        "5_scc_governance_handoff": "PENDING_SCC_DECISION",
+    }
+    if phases != expected_phases:
+        raise OpportunityContractError("five-phase completion state is invalid")
     return True
