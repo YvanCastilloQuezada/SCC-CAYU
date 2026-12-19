@@ -13,6 +13,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
+from .opportunity_digest import opportunity_request_digest
+
 
 class SCCAuthorizationError(RuntimeError):
     """Raised when SCC authorization is absent, invalid, or unreachable."""
@@ -78,6 +80,12 @@ class SCCAuthorizationAdapter:
         authorization_ref = self._required_text(request, "authorization_ref")
         dispatch_intent_ref = self._required_text(request, "dispatch_intent_ref")
         cayu_task_id = self._required_text(request, "task_id")
+        computed_digest = opportunity_request_digest(request)
+        supplied_digest = self._required_text(request, "request_digest")
+        if computed_digest != supplied_digest:
+            raise SCCAuthorizationError(
+                "Opportunity request content does not match its authorized SHA-256 digest"
+            )
         expected = {
             "project_id": self._required_text(request, "project_id"),
             "plan_id": self._required_text(request, "plan_id"),
