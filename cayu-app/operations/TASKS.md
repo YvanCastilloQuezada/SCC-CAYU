@@ -18,8 +18,10 @@ accepts only SCC dispatch payloads and requires
 route and does not accept browser identity as dispatch authority.
 
 The submission function claims the SCC dispatch intent, uses SCC's fencing
-token, marks submission started, reserves the deterministic CAYU task ID in
-SCC, and only then creates the native CAYU task. The task ID is
+token, marks submission started, and records the deterministic CAYU task ID
+with the same worker identity and fencing token. SCC rejects a stale worker
+attempting to record a runtime identity. Only then does the bridge create the
+native CAYU task. The task ID is
 `scc-opportunity-{intent_id}`; recovery verifies the exact task type and input
 and never creates a replacement ID. The worker independently verifies the
 canonical SCC authorization, request digest, submitted intent, and runtime
