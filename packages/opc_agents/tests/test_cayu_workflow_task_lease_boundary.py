@@ -62,11 +62,8 @@ def test_artifact_environment_default_matches_the_registered_local_environment()
         if isinstance(node, ast.FunctionDef)
         and node.name == "__init__"
     )
-    defaults = {
+    keyword_defaults = {
         arg.arg: default
-        for arg, default in zip(
-            init.args.args[-len(init.args.defaults):],
-            init.args.defaults,
-        )
+        for arg, default in zip(init.args.kwonlyargs, init.args.kw_defaults)
     }
-    assert ast.literal_eval(defaults["environment_name"]) == "local"
+    assert ast.literal_eval(keyword_defaults["environment_name"]) == "local"
