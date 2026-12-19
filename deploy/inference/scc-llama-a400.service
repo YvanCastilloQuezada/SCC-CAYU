@@ -1,0 +1,27 @@
+[Unit]
+Description=SCC local inference — Gemma 4 E2B on RTX A400
+Documentation=https://github.com/YvanCastilloQuezada/SCC-CAYU/tree/main/deploy/inference
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=300
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=arki
+Group=arki
+EnvironmentFile=/etc/default/scc-llama
+WorkingDirectory=/home/arki
+ExecStartPre=/usr/bin/test -r ${SCC_LLAMA_A400_MODEL}
+ExecStart=/home/arki/ik_llama.cpp/build-ik-cuda86/bin/llama-server --model ${SCC_LLAMA_A400_MODEL} --host ${SCC_LLAMA_HOST} --port 11811 --device ${SCC_LLAMA_A400_DEVICE} --gpu-layers 99 --ctx-size 49152 --parallel 1 --batch-size 1024 --ubatch-size 512 --attention-max-batch 64 --flash-attn on --jinja --reasoning off --reasoning-effort none --reasoning-budget 0 --reasoning-format none --temp 0.0 --top-p 0.95 --top-k 64 --memory
+Restart=on-failure
+RestartSec=8
+TimeoutStartSec=240
+TimeoutStopSec=45
+KillSignal=SIGINT
+LimitNOFILE=65535
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
