@@ -1,7 +1,10 @@
 """Local Unix-domain socket IPC gateway for SCC -> CAYU task admission.
 
 One process owns one CayuApp instance. Every connection and request reuses that
-instance; the separate CAYU worker process opens the same durable stores.
+instance; the separate CAYU worker process opens the same durable stores. Linux
+SO_PEERCRED admits a configured Unix UID, not a specific process. Any process
+running under that UID can connect; the SCC side must verify its authorization
+receipt before sending a request.
 """
 from __future__ import annotations
 
