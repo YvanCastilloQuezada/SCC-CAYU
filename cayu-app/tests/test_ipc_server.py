@@ -6,6 +6,7 @@ import json
 import os
 
 import pytest
+import integrations.ipc_server as ipc_server
 
 from cayu import CayuApp
 from cayu.artifacts import LocalArtifactStore
@@ -80,7 +81,13 @@ def _request(operation: str, payload: dict[str, object]) -> dict[str, object]:
     }
 
 
-def test_ipc_health_and_protocol_errors(tmp_path):
+def test_ipc_health_and_protocol_errors(tmp_path, monkeypatch):
+    monkeypatch.setattr(
+        ipc_server,
+        "preflight_opportunity_gpu_targets",
+        lambda: {"gpu3060": "gemma-12b", "gpu_a400": "gemma-e2b"},
+    )
+
     async def scenario():
         app = _app(tmp_path)
         health = await dispatch_request(
@@ -88,6 +95,10 @@ def test_ipc_health_and_protocol_errors(tmp_path):
         )
         assert health["ok"] is True
         assert health["result"]["task_type"] == OPPORTUNITY_TASK_TYPE
+        assert health["result"]["gpu_models"] == {
+            "gpu3060": "gemma-12b",
+            "gpu_a400": "gemma-e2b",
+        }
 
         wrong_protocol = await dispatch_request(
             app,
