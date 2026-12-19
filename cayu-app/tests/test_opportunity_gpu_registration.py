@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import io
+import json
+
 import pytest
 
 from cayu import CayuApp
@@ -9,6 +12,7 @@ from agents.opportunity_gpu_registration import (
     GPU_A400_PROVIDER,
     ROLE_TARGETS,
     register_opportunity_gpu_agents,
+    preflight_opportunity_gpu_targets,
 )
 
 GPU3060_BASE_URL = "http://127.0.0.1:11810/v1"
@@ -82,3 +86,40 @@ def test_opportunity_gpu_registration_registers_all_five_agents_across_two_provi
     assert result["gpu3060"] == GPU3060_BASE_URL
     assert result["gpu_a400"] == GPU_A400_BASE_URL
     assert result["agents"].split(",") == list(ROLE_TARGETS)
+
+
+def test_gpu_preflight_requires_both_live_model_ids(monkeypatch) -> None:
+    _clear_targets(monkeypatch)
+    _configure_targets(monkeypatch)
+    model_ids = iter((GPU3060_MODEL, GPU_A400_MODEL))
+
+    def fake_urlopen(request, timeout):
+        assert request.full_url.endswith("/models")
+        assert timeout == 4.0
+        return io.BytesIO(
+            json.dumps({"object": "list", "data": [{"id": next(model_ids)}]}).encode()
+        )
+
+    monkeypatch.setattr(
+        "agents.opportunity_gpu_registration.urlopen", fake_urlopen
+    )
+    assert preflight_opportunity_gpu_targets() == {
+        "gpu3060": GPU3060_MODEL,
+        "gpu_a400": GPU_A400_MODEL,
+    }
+
+
+def test_gpu_preflight_rejects_a_model_id_not_served_by_its_endpoint(monkeypatch) -> None:
+    _clear_targets(monkeypatch)
+    _configure_targets(monkeypatch)
+
+    def fake_urlopen(request, timeout):
+        return io.BytesIO(
+            json.dumps({"object": "list", "data": [{"id": "wrong-model"}]}).encode()
+        )
+
+    monkeypatch.setattr(
+        "agents.opportunity_gpu_registration.urlopen", fake_urlopen
+    )
+    with pytest.raises(RuntimeError, match="does not match /models"):
+        preflight_opportunity_gpu_targets()
