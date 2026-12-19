@@ -6,6 +6,7 @@ workflow session. This module never authenticates SCC users or performs side eff
 from __future__ import annotations
 
 import json
+from datetime import datetime
 from typing import Any, AsyncIterator, Mapping
 
 from cayu.workflows import WorkflowBase, WorkflowSpec, StepRunOptions, step, parallel
@@ -93,6 +94,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
     def __init__(
         self, app, *, request: Mapping[str, Any], artifact_store: Any,
         environment_name: str = "scc-governance", spec=None, journal_factory=None,
+        task_worker_id: str | None = None,
+        task_lease_expires_at: datetime | None = None,
     ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
         if artifact_store is None:
@@ -102,6 +105,19 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         if not isinstance(request, Mapping):
             raise TypeError("request must be an SCC-authorized mapping")
         self.request = dict(request)
+        self.task_id = self.request.get("task_id")
+        if self.task_id is not None and (
+            not isinstance(self.task_id, str) or not self.task_id.strip()
+        ):
+            raise ValueError("task_id must be a nonblank string when supplied")
+        if (task_worker_id is None) != (task_lease_expires_at is None):
+            raise ValueError("task_worker_id and task_lease_expires_at must be supplied together")
+        if task_worker_id is not None and (
+            not isinstance(self.task_id, str) or not self.task_id.strip()
+        ):
+            raise ValueError("task-bound workflow requires task_id")
+        self.task_worker_id = task_worker_id
+        self.task_lease_expires_at = task_lease_expires_at
 
     async def run(self, session_id: str) -> AsyncIterator[Any]:
         request = self.request
@@ -125,8 +141,11 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "discipline_instruction": "Separa hechos, estimaciones y supuestos. No inventes fuentes.",
         }
         options = StepRunOptions(
-            labels={"workflow": "opportunity-evaluation", "phase": "1-independent"},
+            labels={"workflow": "opportunity-evaluation", "phase": "task-bound" if self.task_worker_id else "1-independent"},
             metadata={"contract": "scc.opportunity.evaluation.v1"},
+            task_id=self.task_id,
+            task_worker_id=self.task_worker_id,
+            task_lease_expires_at=self.task_lease_expires_at,
         )
 
         # Phase 1: three independent agents, three distinct CAYU step sessions.
@@ -168,6 +187,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 ),
             }),
             schema=RED_TEAM_SCHEMA,
+            run_options=options,
         )
         red_team = {"agent_id": "sdlc.red_team", **_output(red_result, "red-team-challenge")}
         session_refs["red_team"] = getattr(red_result, "session_id", "")
@@ -190,6 +210,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 ),
             }),
             schema=INTEGRATOR_SCHEMA,
+            run_options=options,
         )
         integrator = {
             "agent_id": "sdlc.committee_moderator",
