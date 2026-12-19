@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
-from opc_agents.cayu_opportunity_workflow import _aggregate_usage
+from opc_agents.model_usage import _aggregate_usage
 
 
 _FIELDS = {
