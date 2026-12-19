@@ -7,3 +7,31 @@
 5. **Explicit seam:** `operations/tasks.py`, `operations/completion.py`.
 6. **Verify:**
    - `uv run --no-sync cayu inspect --json`
+
+
+## SCC-governed opportunity evaluation
+
+The native task type `scc.opportunity.evaluate` is declared at app startup.
+The trusted machine route `POST /app/internal/scc/opportunity-evaluations`
+accepts only SCC dispatch payloads and requires
+`Authorization: Bearer $CAYU_SCC_DISPATCH_TOKEN`. It is not an operator UI
+route and does not accept browser identity as dispatch authority.
+
+The submission function claims the SCC dispatch intent, uses SCC's fencing
+token, marks submission started, reserves the deterministic CAYU task ID in
+SCC, and only then creates the native CAYU task. The task ID is
+`scc-opportunity-{intent_id}`; recovery verifies the exact task type and input
+and never creates a replacement ID. The worker independently verifies the
+canonical SCC authorization, request digest, submitted intent, and runtime
+identity before model execution.
+
+Required CAYU process configuration:
+
+- `CAYU_SCC_DISPATCH_TOKEN`: shared machine-to-machine bearer secret.
+- `SCC_API_BASE_URL`: SCC API base URL.
+- `SCC_API_BEARER_TOKEN`: internal SCC service bearer token.
+- `SCC_API_TIMEOUT_SECONDS`: optional positive request timeout.
+- `SCC_API_ALLOW_INTERNAL_HTTP=true`: explicit opt-in for remote internal HTTP.
+
+The SCC API process must configure `CAYU_SCC_DISPATCH_URL` to the complete
+machine route and the same `CAYU_SCC_DISPATCH_TOKEN`.
