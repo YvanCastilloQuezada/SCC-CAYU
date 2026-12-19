@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-from opc_agents.cayu_opportunity_workflow import _measured_model_usage
+from opc_agents.opportunity_usage import measured_model_usage
 
 
 def _summary(session_id: str, *, base: int = 10):
@@ -38,7 +38,7 @@ def test_measured_usage_reads_all_five_durable_child_sessions():
                 for index, session_id in enumerate(session_ids)
             }
 
-    result = asyncio.run(_measured_model_usage(
+    result = asyncio.run(measured_model_usage(
         SimpleNamespace(session_store=Store()), refs
     ))
 
