@@ -19,6 +19,8 @@ roles (`cayu.server.operator_sign_in`).
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import hmac
 import os
 from typing import Any
@@ -141,6 +143,104 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "task_type": task.type,
             "dispatch_intent_ref": payload["dispatch_intent_ref"],
             "status": "SUBMITTED",
+        }
+
+    def _require_scc_machine_token(request: Request) -> None:
+        expected_token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+        supplied = request.headers.get("authorization", "")
+        if not expected_token or not hmac.compare_digest(
+            supplied, f"Bearer {expected_token}"
+        ):
+            raise HTTPException(status_code=401, detail="unauthorized")
+
+    async def _load_scc_opportunity_task(task_id: str):
+        if app.task_store is None:
+            raise HTTPException(status_code=503, detail="CAYU task store unavailable")
+        task = await app.task_store.load_task(task_id)
+        if task is None or task.type != "scc.opportunity.evaluate":
+            raise HTTPException(status_code=404, detail="opportunity task not found")
+        if not isinstance(task.input, dict) or not isinstance(task.metadata, dict):
+            raise HTTPException(status_code=409, detail="opportunity task record is invalid")
+        intent_id = task.input.get("dispatch_intent_ref")
+        authorization_id = task.input.get("authorization_ref")
+        if (
+            not isinstance(intent_id, str) or not intent_id
+            or not isinstance(authorization_id, str) or not authorization_id
+            or task.metadata.get("scc_dispatch_intent_id") != intent_id
+            or task.metadata.get("scc_authorization_id") != authorization_id
+            or task.metadata.get("scc_request_digest") != task.input.get("request_digest")
+        ):
+            raise HTTPException(status_code=409, detail="opportunity task governance identity mismatch")
+        return task
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}")
+    async def inspect_scc_opportunity(task_id: str, request: Request) -> dict[str, Any]:
+        """Return a bounded machine-only task/result projection for SCC reconciliation."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        result = task.result if isinstance(task.result, dict) else None
+        return {
+            "id": task.id,
+            "task_type": task.type,
+            "status": task.status.value,
+            "input": dict(task.input),
+            "metadata": dict(task.metadata),
+            "result": result,
+            "created_at": task.created_at.isoformat(),
+            "started_at": task.started_at.isoformat() if task.started_at else None,
+            "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        }
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}/artifacts/{artifact_id}")
+    async def read_scc_opportunity_artifact(
+        task_id: str, artifact_id: str, request: Request
+    ) -> dict[str, Any]:
+        """Read back only the exact artifact bound by a completed SCC opportunity receipt."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        result = task.result if isinstance(task.result, dict) else None
+        receipt = result.get("receipt") if isinstance(result, dict) else None
+        if not isinstance(receipt, dict):
+            raise HTTPException(status_code=409, detail="opportunity receipt is not available")
+        if (
+            receipt.get("task_id") != task.id
+            or receipt.get("artifact_id") != artifact_id
+            or receipt.get("artifact_store_id") is None
+            or receipt.get("delivery_status") != "PUBLISHED"
+        ):
+            raise HTTPException(status_code=404, detail="receipt-bound artifact not found")
+
+        environment = app.get_environment("local")
+        artifact_store = environment.environment.artifact_store
+        if artifact_store is None or artifact_store.id != receipt["artifact_store_id"]:
+            raise HTTPException(status_code=503, detail="receipt artifact store unavailable")
+        try:
+            readback = await artifact_store.read_bytes(artifact_id, max_bytes=524288)
+        except Exception:
+            raise HTTPException(status_code=503, detail="artifact readback unavailable") from None
+        if readback.truncated or readback.metadata.id != artifact_id:
+            raise HTTPException(status_code=409, detail="artifact readback is incomplete")
+        content_digest = hashlib.sha256(readback.content).hexdigest()
+        if (
+            readback.metadata.filename != "opportunity-dossier.json"
+            or readback.metadata.content_type != "application/json"
+            or readback.metadata.size_bytes != len(readback.content)
+            or content_digest != receipt.get("content_digest_sha256")
+            or readback.metadata.metadata.get("dossier_digest_sha256")
+                != receipt.get("dossier_digest_sha256")
+        ):
+            raise HTTPException(status_code=409, detail="artifact readback integrity mismatch")
+        return {
+            "runtime_execution_id": task.id,
+            "artifact_id": artifact_id,
+            "artifact_store_id": artifact_store.id,
+            "filename": readback.metadata.filename,
+            "content_type": readback.metadata.content_type,
+            "size_bytes": len(readback.content),
+            "content_digest_sha256": content_digest,
+            "dossier_digest_sha256": receipt.get("dossier_digest_sha256"),
+            "receipt": receipt,
+            "content_base64": base64.b64encode(readback.content).decode("ascii"),
         }
 
     @router.get("/agent")
