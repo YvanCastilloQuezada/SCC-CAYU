@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from app import build_app
+from agents.opportunity_gpu_registration import preflight_opportunity_gpu_targets
 from cayu.resource_access import ResourceAccessDenied
 from operations.opportunity_tasks import (
     OPPORTUNITY_TASK_TYPE,
@@ -50,6 +51,7 @@ _ERROR_CODES = {
     "ARTIFACT_NOT_FOUND",
     "ARTIFACT_TOO_LARGE",
     "ARTIFACT_INTEGRITY_FAILURE",
+    "GPU_PREFLIGHT_FAILED",
     "INTERNAL_ERROR",
 }
 
@@ -126,10 +128,15 @@ async def dispatch_request(
     if operation == "health":
         if payload:
             return _failure("INVALID_PAYLOAD")
+        try:
+            gpu_models = preflight_opportunity_gpu_targets()
+        except RuntimeError:
+            return _failure("GPU_PREFLIGHT_FAILED")
         return _success({
             "status": "ok",
             "task_type": OPPORTUNITY_TASK_TYPE,
             "operations": ["health", "submit_task", "inspect_task", "read_artifact"],
+            "gpu_models": gpu_models,
         })
 
     if operation == "submit_task":
