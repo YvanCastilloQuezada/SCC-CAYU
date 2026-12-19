@@ -2,11 +2,14 @@
 name = "cayu-app"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["cayu[otel,postgres,server]==0.28.0"]
+dependencies = ["cayu[otel,postgres,server]==0.28.0", "scc-opc-agents"]
 
 # The test tools are in [dependency-groups].dev, which `uv sync` and `uv run`
 # install by default. This empty extra keeps `uv sync --extra dev` working for
 # tools that still run it.
+[project.scripts]
+cayu-opportunity-worker = "operations.opportunity_worker:main"
+
 [project.optional-dependencies]
 dev = []
 
@@ -49,6 +52,9 @@ pythonpath = ["."]
 
 [tool.uv]
 cache-dir = ".cayu/uv-cache"
+
+[tool.uv.sources]
+scc-opc-agents = { path = "../packages/opc_agents", editable = true }
 
 [tool.cayu.scaffold]
 convention = 1

@@ -93,6 +93,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "cayu", extra = ["otel", "postgres", "server"] },
+    { name = "scc-opc-agents" },
 ]
 
 [package.dev-dependencies]
@@ -101,11 +102,22 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "cayu", extras = ["otel", "postgres", "server"], specifier = "==0.28.0" }]
+requires-dist = [
+    { name = "cayu", extras = ["otel", "postgres", "server"], specifier = "==0.28.0" },
+    { name = "scc-opc-agents", specifier = "*" },
+]
 provides-extras = ["dev"]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest" }]
+
+[[package]]
+name = "scc-opc-agents"
+version = "1.0.0"
+source = { editable = "../packages/opc_agents" }
+
+[package.metadata]
+requires-dist = []
 
 [[package]]
 name = "certifi"
