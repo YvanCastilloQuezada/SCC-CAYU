@@ -21,6 +21,8 @@ class SCCAuthorizationError(RuntimeError):
 @dataclass(frozen=True, slots=True)
 class VerifiedSCCAuthorization:
     authorization_id: str
+    dispatch_intent_id: str
+    runtime_execution_id: str
     project_id: str
     plan_id: str
     task_id: str
@@ -74,6 +76,8 @@ class SCCAuthorizationAdapter:
             raise SCCAuthorizationError("CAYU task input must be an object")
 
         authorization_ref = self._required_text(request, "authorization_ref")
+        dispatch_intent_ref = self._required_text(request, "dispatch_intent_ref")
+        cayu_task_id = self._required_text(request, "task_id")
         expected = {
             "project_id": self._required_text(request, "project_id"),
             "plan_id": self._required_text(request, "plan_id"),
@@ -153,8 +157,62 @@ class SCCAuthorizationAdapter:
                 "SCC authorization must include a positive max_tokens execution limit"
             )
 
+        intent_url = (
+            f"{self._base_url}/v1/execution-dispatch-intents/"
+            f"{quote(dispatch_intent_ref, safe='')}"
+        )
+        intent_request = Request(
+            intent_url,
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self._bearer_token}",
+            },
+            method="GET",
+        )
+        try:
+            with urlopen(intent_request, timeout=self._timeout_seconds) as response:
+                intent_status = getattr(response, "status", 200)
+                intent_raw = response.read()
+        except HTTPError as exc:
+            raise SCCAuthorizationError(
+                f"SCC dispatch-intent lookup failed with HTTP {exc.code}"
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise SCCAuthorizationError(
+                "SCC dispatch-intent service is unavailable; execution is blocked"
+            ) from exc
+        if intent_status != 200:
+            raise SCCAuthorizationError(
+                f"SCC dispatch-intent lookup returned HTTP {intent_status}"
+            )
+        try:
+            intent = json.loads(intent_raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SCCAuthorizationError("SCC returned an invalid dispatch-intent document") from exc
+        if not isinstance(intent, dict):
+            raise SCCAuthorizationError("SCC dispatch-intent document must be an object")
+        if intent.get("intent_id") != dispatch_intent_ref:
+            raise SCCAuthorizationError("SCC dispatch-intent identifier mismatch")
+        if intent.get("authorization_id") != authorization_ref:
+            raise SCCAuthorizationError("SCC dispatch intent references a different authorization")
+        for field, expected_value in expected.items():
+            if intent.get(field) != expected_value:
+                raise SCCAuthorizationError(
+                    f"SCC dispatch-intent scope mismatch: {field}"
+                )
+        if intent.get("request_digest") != expected["request_digest"]:
+            raise SCCAuthorizationError("SCC dispatch-intent request digest mismatch")
+        if intent.get("state") != "SUBMITTED":
+            raise SCCAuthorizationError("SCC dispatch intent has not been submitted")
+        if intent.get("runtime_name") != "cayu":
+            raise SCCAuthorizationError("SCC dispatch intent targets a different runtime")
+        if intent.get("runtime_execution_id") != cayu_task_id:
+            raise SCCAuthorizationError("SCC runtime task identity does not match the claimed CAYU task")
+
         return VerifiedSCCAuthorization(
             authorization_id=authorization_ref,
+            dispatch_intent_id=dispatch_intent_ref,
+            runtime_execution_id=cayu_task_id,
             project_id=expected["project_id"],
             plan_id=expected["plan_id"],
             task_id=expected["task_id"],
