@@ -58,6 +58,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
         self.assertEqual(verified.plan_id, "plan-1")
         self.assertEqual(verified.task_id, "scc-task-1")
         self.assertEqual(verified.request_digest, "a" * 64)
+        self.assertEqual(verified.policy_version, "opc-v1")
         self.assertEqual(verified.limits["max_tokens"], 10000)
         call = urlopen.call_args
         self.assertIn("/v1/execution-authorizations/auth-123", call.args[0].full_url)
