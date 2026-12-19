@@ -19,9 +19,12 @@ roles (`cayu.server.operator_sign_in`).
 
 from __future__ import annotations
 
+import hmac
+import os
 from typing import Any
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from cayu import CayuApp
 from cayu.server.app_errors import AppErrorRoute
@@ -34,6 +37,11 @@ from integrations.http.generated.knowledge import router as knowledge_router
 from integrations.http.generated.task_runs import operator_tasks
 from integrations.http.overview_metrics import overview_metrics
 from knowledge.retrieval import KNOWLEDGE_NAMESPACE, build_knowledge_scope
+from opc_agents.scc_dispatch import SCCDispatchClient, SCCDispatchAPIError
+from operations.opportunity_dispatch import (
+    SCCDispatchSubmissionError,
+    submit_opportunity_evaluation,
+)
 
 # The agent the web app's Inbox and Overview are about.
 AGENT_NAME = "cayu-app"
@@ -82,6 +90,58 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
                 access=operator_knowledge(scope=scope, namespace=KNOWLEDGE_NAMESPACE),
             )
         )
+
+    @router.post("/internal/scc/opportunity-evaluations")
+    async def submit_scc_opportunity(
+        payload: dict[str, Any],
+        request: Request,
+    ) -> dict[str, str]:
+        """Machine-to-machine SCC dispatch; never exposed through operator identity."""
+        expected_token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+        supplied = request.headers.get("authorization", "")
+        if not expected_token:
+            raise HTTPException(status_code=503, detail="SCC dispatch endpoint is not configured")
+        if not hmac.compare_digest(supplied, f"Bearer {expected_token}"):
+            raise HTTPException(status_code=401, detail="unauthorized")
+
+        allowed = {
+            "project_id", "plan_id", "scc_task_id", "request_id",
+            "authorization_ref", "dispatch_intent_ref", "request_digest",
+            "idea", "context",
+        }
+        if set(payload) != allowed:
+            raise HTTPException(status_code=422, detail="invalid opportunity dispatch payload")
+        try:
+            client = SCCDispatchClient.from_environment()
+        except (TypeError, ValueError):
+            # Invalid service configuration is an availability failure, not a
+            # client payload error. Do not misreport it as HTTP 422.
+            raise HTTPException(
+                status_code=503,
+                detail="SCC dispatch client is not configured correctly",
+            ) from None
+        try:
+            task = await submit_opportunity_evaluation(
+                app,
+                request=payload,
+                scc_dispatch_client=client,
+                worker_id=f"cayu-scc-dispatch:{uuid4().hex}",
+            )
+        except SCCDispatchAPIError:
+            raise HTTPException(
+                status_code=503,
+                detail="SCC dispatch governance is unavailable; reconcile the intent",
+            ) from None
+        except SCCDispatchSubmissionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="invalid opportunity dispatch request") from None
+        return {
+            "task_id": task.id,
+            "task_type": task.type,
+            "dispatch_intent_ref": payload["dispatch_intent_ref"],
+            "status": "SUBMITTED",
+        }
 
     @router.get("/agent")
     async def agent(signed_in: Person = Depends(person)) -> dict[str, str]:
