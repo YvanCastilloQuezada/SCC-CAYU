@@ -257,3 +257,7 @@ __all__ += [
     "OpportunityContractError", "build_opportunity_dossier",
     "verify_opportunity_dossier",
 ]
+
+from .opportunity_artifacts import OpportunityArtifactError, persist_opportunity_dossier
+
+__all__ += ["OpportunityArtifactError", "persist_opportunity_dossier"]
