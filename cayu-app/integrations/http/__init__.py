@@ -113,6 +113,14 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             raise HTTPException(status_code=422, detail="invalid opportunity dispatch payload")
         try:
             client = SCCDispatchClient.from_environment()
+        except (TypeError, ValueError):
+            # Invalid service configuration is an availability failure, not a
+            # client payload error. Do not misreport it as HTTP 422.
+            raise HTTPException(
+                status_code=503,
+                detail="SCC dispatch client is not configured correctly",
+            ) from None
+        try:
             task = await submit_opportunity_evaluation(
                 app,
                 request=payload,
