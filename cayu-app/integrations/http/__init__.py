@@ -207,8 +207,17 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             or receipt.get("artifact_id") != artifact_id
             or receipt.get("artifact_store_id") is None
             or receipt.get("delivery_status") != "PUBLISHED"
+            or receipt.get("project_id") != task.input.get("project_id")
+            or receipt.get("plan_id") != task.input.get("plan_id")
+            or receipt.get("scc_task_id") != task.input.get("scc_task_id")
+            or receipt.get("request_id") != task.input.get("request_id")
+            or receipt.get("authorization_ref") != task.input.get("authorization_ref")
+            or result.get("authorization_id") != task.input.get("authorization_ref")
+            or result.get("dispatch_intent_id") != task.input.get("dispatch_intent_ref")
+            or result.get("request_digest") != task.input.get("request_digest")
+            or result.get("runtime_execution_id") != task.id
         ):
-            raise HTTPException(status_code=404, detail="receipt-bound artifact not found")
+            raise HTTPException(status_code=409, detail="receipt-bound artifact identity mismatch")
 
         environment = app.get_environment("local")
         artifact_store = environment.environment.artifact_store
