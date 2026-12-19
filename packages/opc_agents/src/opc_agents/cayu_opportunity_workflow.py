@@ -78,6 +78,70 @@ def _output(result: Any, step_id: str) -> Mapping[str, Any]:
     raise RuntimeError(f"{step_id}: missing structured output")
 
 
+
+async def _measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dict[str, Any]:
+    """Read durable CAYU usage totals for each of the five model sessions."""
+    required = {"strategic", "technical", "financial", "red_team", "integrator"}
+    if set(session_refs) != required:
+        raise RuntimeError("usage evidence requires exactly five model sessions")
+    store = getattr(app, "session_store", None)
+    if store is None or not callable(getattr(store, "read_session_usage_totals", None)):
+        raise RuntimeError("CAYU session store cannot provide durable usage accounting")
+
+    summaries = await store.read_session_usage_totals(tuple(session_refs.values()))
+    if not isinstance(summaries, Mapping):
+        raise RuntimeError("CAYU usage accounting returned an invalid result")
+
+    fields = (
+        "input_tokens", "output_tokens", "reasoning_tokens",
+        "cached_input_tokens", "total_tokens", "model_calls",
+        "unmeasured_model_calls",
+    )
+    totals = {field: 0 for field in fields}
+    steps: dict[str, dict[str, Any]] = {}
+    all_measured = True
+    for role, session_id in session_refs.items():
+        summary = summaries.get(session_id)
+        if summary is None:
+            model_steps = 0
+            unmeasured = 1
+            metrics = None
+        else:
+            model_steps = summary.model_steps
+            unmeasured = summary.unmeasured_model_attempts
+            metrics = summary.usage
+
+        if type(model_steps) is not int or model_steps < 0:
+            raise RuntimeError(f"invalid CAYU model step count for {role}")
+        if type(unmeasured) is not int or unmeasured < 0:
+            raise RuntimeError(f"invalid CAYU unmeasured attempt count for {role}")
+
+        row = {
+            "input_tokens": 0 if metrics is None else metrics.input_tokens,
+            "output_tokens": 0 if metrics is None else metrics.output_tokens,
+            "reasoning_tokens": 0 if metrics is None else metrics.reasoning_output_tokens,
+            "cached_input_tokens": 0 if metrics is None else metrics.cache.cached_input_tokens,
+            "total_tokens": 0 if metrics is None else metrics.total_tokens,
+            "model_calls": model_steps,
+            "unmeasured_model_calls": unmeasured,
+            "usage_available": metrics is not None and model_steps > 0 and unmeasured == 0,
+        }
+        for field in fields:
+            value = row[field]
+            if type(value) is not int or value < 0:
+                raise RuntimeError(f"invalid CAYU usage counter {role}.{field}")
+            totals[field] += value
+        if not row["usage_available"]:
+            all_measured = False
+        steps[role] = row
+
+    return {
+        "contract": "cayu.model-usage.v1",
+        "measurement_status": "MEASURED" if all_measured else "INCOMPLETE",
+        "steps": steps,
+        **totals,
+    }
+
 class OpportunityEvaluationWorkflow(WorkflowBase):
     """Three parallel independent judges, Red Team, integrator and SCC handoff."""
 
@@ -251,9 +315,15 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
 
         # Phase 4: deterministic verification; model output is never its own verifier.
         self._verify_scc_authorization(request)
+        plan_id = request.get("plan_id")
+        scc_task_id = request.get("scc_task_id")
+        if not isinstance(plan_id, str) or not plan_id.strip():
+            raise RuntimeError("SCC-authorized plan_id is required for dossier publication")
+        if not isinstance(scc_task_id, str) or not scc_task_id.strip():
+            raise RuntimeError("SCC-authorized scc_task_id is required for dossier publication")
         dossier = build_opportunity_dossier(
-            project_id=project_id, request_id=request_id,
-            authorization_ref=authorization_ref, idea=idea,
+            project_id=project_id, plan_id=plan_id, scc_task_id=scc_task_id,
+            request_id=request_id, authorization_ref=authorization_ref, idea=idea,
             opinions_raw=opinions, red_team_raw=red_team,
             integrator_raw=integrator, session_refs=session_refs,
         )
@@ -276,6 +346,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         receipt = {
             "receipt_contract": "scc.opportunity.dossier.receipt.v1",
             "project_id": project_id,
+            "plan_id": plan_id,
+            "scc_task_id": scc_task_id,
             "request_id": request_id,
             "authorization_ref": authorization_ref,
             "workflow_session_id": session_id,
@@ -302,12 +374,20 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 "receipt": receipt,
             },
         )
+        usage = await _measured_model_usage(self.app, session_refs)
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
+            "plan_id": plan_id,
+            "scc_task_id": scc_task_id,
+            "task_id": request.get("task_id"),
             "request_id": request_id,
+            "authorization_ref": authorization_ref,
             "dossier_digest": dossier["digest_sha256"],
             "artifact_id": artifact_ref["artifact_id"],
+            "artifact_store_id": artifact_ref["store_id"],
             "artifact_readback_verified": artifact_ref["readback_verified"],
+            "receipt": receipt,
+            "usage": usage,
             "human_decision_required": True,
         })
