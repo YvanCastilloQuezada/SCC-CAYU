@@ -2,16 +2,18 @@
 
 This preset defines two independent local inference services for the Arki-001 host.
 
-| Service | Model | GPU selector | Port | Context |
+| Service | Model | GPU selector | Port | Context | Generation limit |
 |---|---|---:|---:|---:|
-| `scc-llama-3060` | Gemma 4 12B Agentic Q6_K | `CUDA0` | 11810 | 98,304 |
-| `scc-llama-a400` | Gemma 4 E2B IT Q6_K | `CUDA1` | 11811 | 49,152 |
+| `scc-llama-3060` | Gemma 4 12B Agentic Q6_K | `CUDA0` | 11810 | 98,304 | 2,048 tokens |
+| `scc-llama-a400` | Gemma 4 E2B IT Q6_K | `CUDA1` | 11811 | 49,152 | 2,048 tokens |
 
 The selectors preserve the mapping observed in the running host processes. Do not infer CUDA numbering from the `nvidia-smi` index. Confirm the mapping from the server startup logs and per-process GPU memory after any driver, runtime, or visibility change.
 
 ## Important evidence boundary
 
 The host reported ik_llama.cpp server version `5413 (528fc2ab)`. The 12B and E2B processes were observed running on ports 11810 and 11811 respectively. The E2B GGUF path below is the path recorded in the repository benchmark evidence.
+
+Both services use ik_llama.cpp `--predict 2048`, which sets the default maximum generation budget to 2,048 tokens per inference (subject to any per-request API override). This is a generation limit, not a change to the prompt context window.
 
 The configured context and batch values are an operational preset, not a guarantee of sustained production capacity. In particular, the 12B target leaves little VRAM headroom on a 12 GiB card. The E2B 49,152 context preset is not equivalent to the separate documented 65,536 + MTP benchmark; this service does not enable MTP.
 
