@@ -314,6 +314,12 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             payload={"phase": 3, "name": "integrator_synthesis"},
         )
 
+        # Usage is read from CAYU's durable session accounting before any artifact
+        # is published. Missing or unmeasured usage blocks the governance handoff.
+        usage = await measured_model_usage(self.app, session_refs)
+        if usage.get("measurement_status") != "MEASURED":
+            raise RuntimeError("five-phase opportunity usage is incomplete; SCC handoff blocked")
+
         # Phase 4: deterministic verification; model output is never its own verifier.
         self._verify_scc_authorization(request)
         plan_id = request.get("plan_id")
@@ -364,8 +370,9 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "external_side_effects_allowed": False,
         }
         task_id = request.get("task_id")
-        if isinstance(task_id, str) and task_id.strip():
-            receipt["task_id"] = task_id
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise RuntimeError("CAYU task_id is required for the SCC receipt")
+        receipt["task_id"] = task_id
 
         yield await ctx.emit_custom_event(
             "scc.opportunity.dossier.ready_for_governance",
@@ -375,7 +382,6 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 "receipt": receipt,
             },
         )
-        usage = await measured_model_usage(self.app, session_refs)
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
