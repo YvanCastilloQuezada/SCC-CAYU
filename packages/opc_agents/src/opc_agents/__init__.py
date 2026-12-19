@@ -243,3 +243,17 @@ __all__ += [
     "OpenAICompatibleCompetenceEvaluator", "SyntheticFHIRBundleValidator",
     "SYNTHETIC_FHIR_VALIDATOR_SCHEMA",
 ]
+
+
+from .opportunity_contract import (
+    CONTRACT_ID as OPPORTUNITY_EVALUATION_CONTRACT_ID,
+    REQUIRED_OPINIONS as OPPORTUNITY_REQUIRED_OPINIONS,
+    OpportunityContractError, build_opportunity_dossier,
+    verify_opportunity_dossier,
+)
+
+__all__ += [
+    "OPPORTUNITY_EVALUATION_CONTRACT_ID", "OPPORTUNITY_REQUIRED_OPINIONS",
+    "OpportunityContractError", "build_opportunity_dossier",
+    "verify_opportunity_dossier",
+]
