@@ -10,6 +10,8 @@ from cayu import CayuApp, EventType
 from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
 from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 
+from agents.opportunity_gpu_registration import preflight_opportunity_gpu_targets
+
 from operations.opportunity_tasks import (
     OPPORTUNITY_ACTION,
     OPPORTUNITY_TASK_MAX_RESTARTS,
@@ -36,6 +38,9 @@ def _require_opportunity_agents(app: CayuApp) -> None:
             "opportunity worker cannot execute; missing registered agents: "
             + ", ".join(sorted(missing))
         )
+    # Fail before claiming a durable task if either configured model server
+    # is offline or the configured model id is not actually served there.
+    preflight_opportunity_gpu_targets()
 
 
 async def handle_opportunity_evaluation_task(
