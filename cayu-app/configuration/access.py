@@ -16,7 +16,7 @@ _SUBJECT_PREFIX = "scc-service:"
 
 
 class SCCIPCResourceAccessPolicy(ResourceAccessPolicy):
-    """Grant the authenticated SCC service access only to one project's tasks."""
+    """Grant the admitted SCC IPC principal access only to one project's tasks."""
 
     @property
     def authority(self) -> str:
