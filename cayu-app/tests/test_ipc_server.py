@@ -131,6 +131,14 @@ def test_ipc_submit_and_inspect_bind_project_and_scc_identity(tmp_path):
         assert inspected["result"]["status"] == "pending"
         assert inspected["result"]["operation_id"] == submission["operation_id"]
 
+        extra_field = await dispatch_request(
+            app,
+            _request("inspect_task", {**inspect_payload, "unexpected": True}),
+            peer_uid=os.getuid(),
+            allowed_uid=os.getuid(),
+        )
+        assert extra_field["error_code"] == "INVALID_PAYLOAD"
+
         mismatched = await dispatch_request(
             app,
             _request("inspect_task", {**inspect_payload, "actor_id": "other-actor"}),
