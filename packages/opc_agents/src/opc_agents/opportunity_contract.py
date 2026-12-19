@@ -25,7 +25,13 @@ class OpportunityContractError(ValueError):
 
 
 def canonical_digest(value: Mapping[str, Any]) -> str:
-    encoded = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    try:
+        encoded = json.dumps(
+            value, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise OpportunityContractError("digest input must be finite JSON data") from exc
     return hashlib.sha256(encoded).hexdigest()
 
 
@@ -77,15 +83,19 @@ def _validate_opinion(role: str, raw: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def build_opportunity_dossier(
-    *, project_id: str, request_id: str, authorization_ref: str, idea: str,
+    *, project_id: str, plan_id: str, scc_task_id: str, request_id: str,
+    authorization_ref: str, idea: str,
     opinions_raw: Mapping[str, Mapping[str, Any]],
     red_team_raw: Mapping[str, Any], integrator_raw: Mapping[str, Any],
     session_refs: Mapping[str, str],
 ) -> dict[str, Any]:
     """Build the five-phase dossier after all five agent steps have completed."""
-    for key, value in (("project_id", project_id), ("request_id", request_id),
-                       ("authorization_ref", authorization_ref), ("idea", idea)):
-        _text(value, key)
+    project_id = _text(project_id, "project_id")
+    plan_id = _text(plan_id, "plan_id")
+    scc_task_id = _text(scc_task_id, "scc_task_id")
+    request_id = _text(request_id, "request_id")
+    authorization_ref = _text(authorization_ref, "authorization_ref")
+    idea = _text(idea, "idea")
     if not isinstance(opinions_raw, Mapping) or set(opinions_raw) != set(REQUIRED_OPINIONS):
         raise OpportunityContractError("exactly three independent opinions are required")
     if not isinstance(session_refs, Mapping):
@@ -143,7 +153,8 @@ def build_opportunity_dossier(
     integrator["digest_sha256"] = canonical_digest(integrator)
 
     body = {
-        "contract": CONTRACT_ID, "project_id": project_id, "request_id": request_id,
+        "contract": CONTRACT_ID, "project_id": project_id, "plan_id": plan_id,
+        "scc_task_id": scc_task_id, "request_id": request_id,
         "authorization_ref": authorization_ref, "idea": idea, "opinions": opinions,
         "red_team": red_team, "integrator": integrator,
         "phase_status": {
@@ -173,7 +184,7 @@ def verify_opportunity_dossier(dossier: Mapping[str, Any]) -> bool:
         raise OpportunityContractError("contract or verification status invalid")
     if body.get("human_decision_required") is not True:
         raise OpportunityContractError("human SCC decision must remain mandatory")
-    for key in ("project_id", "request_id", "authorization_ref", "idea"):
+    for key in ("project_id", "plan_id", "scc_task_id", "request_id", "authorization_ref", "idea"):
         _text(body.get(key), key)
     opinions = body.get("opinions")
     if not isinstance(opinions, Mapping) or set(opinions) != set(REQUIRED_OPINIONS):

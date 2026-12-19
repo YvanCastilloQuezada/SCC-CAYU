@@ -19,8 +19,8 @@ async def persist_opportunity_dossier(
 ) -> dict[str, Any]:
     """Publish immutable canonical bytes and verify a complete read-back.
 
-    The artifact identity is stable for project/request. Repeating an identical
-    publication is idempotent; changing content for the same request conflicts.
+    The artifact identity is stable for project/plan/SCC task/request. Repeating
+    an identical publication is idempotent; changing content for that identity conflicts.
     """
     if artifact_store is None:
         raise OpportunityArtifactError("ArtifactStore is required for SCC handoff")
@@ -31,10 +31,14 @@ async def persist_opportunity_dossier(
         raise OpportunityContractError("unexpected opportunity contract")
 
     content = json.dumps(
-        dossier, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+        dossier, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
     ).encode("utf-8")
     content_digest = hashlib.sha256(content).hexdigest()
-    identity = f"{dossier['project_id']}:{dossier['request_id']}".encode("utf-8")
+    identity = (
+        f"{dossier['project_id']}:{dossier['plan_id']}:"
+        f"{dossier['scc_task_id']}:{dossier['request_id']}"
+    ).encode("utf-8")
     artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
     metadata = await artifact_store.put_bytes(
@@ -48,6 +52,8 @@ async def persist_opportunity_dossier(
         metadata={
             "contract": CONTRACT_ID,
             "project_id": dossier["project_id"],
+            "plan_id": dossier["plan_id"],
+            "scc_task_id": dossier["scc_task_id"],
             "request_id": dossier["request_id"],
             "dossier_digest_sha256": dossier["digest_sha256"],
             "content_digest_sha256": content_digest,

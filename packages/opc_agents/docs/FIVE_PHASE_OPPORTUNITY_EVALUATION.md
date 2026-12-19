@@ -31,9 +31,17 @@ The deterministic verifier is code, not a sixth agent.
 ## Runtime boundary
 
 The CAYU adapter expects a pre-authorized request mapping containing `project_id`,
-`request_id`, `authorization_ref` and `idea`, and an existing workflow session.
+`plan_id`, `scc_task_id`, `request_id`, `authorization_ref` and `idea`.
+The worker supplies a stable workflow session ID derived from the CAYU task ID.
 The five agent IDs must be registered in the app. The adapter does not authenticate
 SCC users, register agents, select models, grant tools, or perform external effects.
+
+The task worker, not the child agent sessions, owns the CAYU task lease. Do not pass
+one task ID/worker lease through `StepRunOptions` to all five steps: each step creates
+a distinct child session, while CAYU binds one task to one session. The workflow's
+`WorkflowJournal` in the durable session store records completed child sessions and
+supports replay. The artifact environment must be a registered environment (the
+generated app registers `local`, not `scc-governance`).
 
 This is not yet a complete production task integration: the generated CAYU app's
 composition root, VerifiedTaskHandler, completion verifier/resolver, SCC API receiver

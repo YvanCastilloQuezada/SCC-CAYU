@@ -6,7 +6,6 @@ workflow session. This module never authenticates SCC users or performs side eff
 from __future__ import annotations
 
 import json
-from datetime import datetime
 from typing import Any, AsyncIterator, Mapping
 
 from cayu.workflows import WorkflowBase, WorkflowSpec, StepRunOptions, step, parallel
@@ -93,9 +92,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
 
     def __init__(
         self, app, *, request: Mapping[str, Any], artifact_store: Any,
-        environment_name: str = "scc-governance", spec=None, journal_factory=None,
-        task_worker_id: str | None = None,
-        task_lease_expires_at: datetime | None = None,
+        environment_name: str = "local", spec=None, journal_factory=None,
     ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
         if artifact_store is None:
@@ -110,42 +107,40 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             not isinstance(self.task_id, str) or not self.task_id.strip()
         ):
             raise ValueError("task_id must be a nonblank string when supplied")
-        if (task_worker_id is None) != (task_lease_expires_at is None):
-            raise ValueError("task_worker_id and task_lease_expires_at must be supplied together")
-        if task_worker_id is not None and (
-            not isinstance(self.task_id, str) or not self.task_id.strip()
-        ):
-            raise ValueError("task-bound workflow requires task_id")
-        self.task_worker_id = task_worker_id
-        self.task_lease_expires_at = task_lease_expires_at
 
     async def run(self, session_id: str) -> AsyncIterator[Any]:
         request = self.request
-        required = ("project_id", "request_id", "authorization_ref", "idea")
+        required = ("project_id", "plan_id", "scc_task_id", "request_id", "authorization_ref", "idea")
         if any(not isinstance(request.get(key), str) or not request[key].strip() for key in required):
             raise ValueError("project_id, request_id, authorization_ref and idea are required")
         ctx = self.context(session_id)
-        project_id, request_id, authorization_ref, idea = (request[key] for key in required)
+        project_id, plan_id, scc_task_id, request_id, authorization_ref, idea = (
+            request[key] for key in required
+        )
         yield await ctx.start({
             "contract": "scc.opportunity.evaluation.v1",
             "project_id": project_id,
+            "plan_id": plan_id,
+            "scc_task_id": scc_task_id,
             "request_id": request_id,
             "phase": 1,
         })
 
         common = {
             "project_id": project_id,
+            "plan_id": plan_id,
+            "scc_task_id": scc_task_id,
             "request_id": request_id,
             "idea": idea,
             "context": dict(request.get("context") or {}),
             "discipline_instruction": "Separa hechos, estimaciones y supuestos. No inventes fuentes.",
         }
+        # The worker owns the task lease. Do not attach that same task to each
+        # child session: CAYU binds a task to one session, while every workflow
+        # step has its own durable child session. WorkflowJournal owns replay.
         options = StepRunOptions(
-            labels={"workflow": "opportunity-evaluation", "phase": "task-bound" if self.task_worker_id else "1-independent"},
+            labels={"workflow": "opportunity-evaluation", "phase": "1-independent"},
             metadata={"contract": "scc.opportunity.evaluation.v1"},
-            task_id=self.task_id,
-            task_worker_id=self.task_worker_id,
-            task_lease_expires_at=self.task_lease_expires_at,
         )
 
         # Phase 1: three independent agents, three distinct CAYU step sessions.
@@ -226,8 +221,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
 
         # Phase 4: deterministic verification; model output is never its own verifier.
         dossier = build_opportunity_dossier(
-            project_id=project_id, request_id=request_id,
-            authorization_ref=authorization_ref, idea=idea,
+            project_id=project_id, plan_id=plan_id, scc_task_id=scc_task_id,
+            request_id=request_id, authorization_ref=authorization_ref, idea=idea,
             opinions_raw=opinions, red_team_raw=red_team,
             integrator_raw=integrator, session_refs=session_refs,
         )
@@ -249,6 +244,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         receipt = {
             "receipt_contract": "scc.opportunity.dossier.receipt.v1",
             "project_id": project_id,
+            "plan_id": plan_id,
+            "scc_task_id": scc_task_id,
             "request_id": request_id,
             "authorization_ref": authorization_ref,
             "workflow_session_id": session_id,
@@ -278,9 +275,17 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
+            "plan_id": plan_id,
+            "scc_task_id": scc_task_id,
             "request_id": request_id,
+            "authorization_ref": authorization_ref,
+            "workflow_session_id": session_id,
             "dossier_digest": dossier["digest_sha256"],
             "artifact_id": artifact_ref["artifact_id"],
+            "content_digest": artifact_ref["content_digest_sha256"],
             "artifact_readback_verified": artifact_ref["readback_verified"],
+            "receipt": receipt,
             "human_decision_required": True,
+            "funding_authorized": False,
+            "external_side_effects_allowed": False,
         })

@@ -39,7 +39,8 @@ def sample_dossier():
         "assumptions": [], "risks": [], "unresolved_questions": [],
     }
     return build_opportunity_dossier(
-        project_id="P-1", request_id="R-1", authorization_ref="SCC-AUTH-1",
+        project_id="P-1", plan_id="PLAN-1", scc_task_id="SCC-TASK-1",
+        request_id="R-1", authorization_ref="SCC-AUTH-1",
         idea="Plataforma de gestión", opinions_raw=opinions, red_team_raw=red_team,
         integrator_raw=integrator,
         session_refs={
@@ -58,6 +59,8 @@ def test_builds_verified_five_phase_dossier():
     assert dossier["integrator"]["agent_id"] == "sdlc.committee_moderator"
     assert dossier["phase_status"]["5_scc_governance_handoff"] == "PENDING_SCC_DECISION"
     assert dossier["human_decision_required"] is True
+    assert dossier["plan_id"] == "PLAN-1"
+    assert dossier["scc_task_id"] == "SCC-TASK-1"
 
 
 def test_red_team_questions_and_risks_cannot_be_erased_by_integrator():
@@ -82,7 +85,8 @@ def test_red_team_questions_and_risks_cannot_be_erased_by_integrator():
         "assumptions": [], "risks": [], "unresolved_questions": [],
     }
     dossier = build_opportunity_dossier(
-        project_id="P-2", request_id="R-2", authorization_ref="AUTH-2", idea="Idea",
+        project_id="P-2", plan_id="PLAN-2", scc_task_id="SCC-TASK-2",
+        request_id="R-2", authorization_ref="AUTH-2", idea="Idea",
         opinions_raw=opinions, red_team_raw=red_team, integrator_raw=integrator,
         session_refs={key: f"session-{key}" for key in
                       ("strategic", "technical", "financial", "red_team", "integrator")},
@@ -143,3 +147,8 @@ def test_wrong_red_team_agent_identity_is_rejected():
             session_refs={key: f"session-{key}" for key in
                           ("strategic", "technical", "financial", "red_team", "integrator")},
         )
+
+
+def test_canonical_digest_rejects_non_finite_json_numbers():
+    with pytest.raises(OpportunityContractError, match="finite JSON"):
+        canonical_digest({"invalid": float("nan")})
