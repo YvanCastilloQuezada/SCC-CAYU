@@ -1,6 +1,7 @@
-"""Bearer-authenticated client for SCC's fenced dispatch lifecycle API."""
+"""Bearer-authenticated async client for SCC's fenced dispatch lifecycle API."""
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from typing import Any
@@ -52,7 +53,9 @@ class SCCDispatchClient:
             ),
         )
 
-    def _request(self, method: str, path: str, body: dict[str, Any] | None = None) -> dict[str, Any]:
+    def _request(
+        self, method: str, path: str, body: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
         data = None if body is None else json.dumps(
             body, ensure_ascii=False, separators=(",", ":"), allow_nan=False
         ).encode("utf-8")
@@ -87,40 +90,43 @@ class SCCDispatchClient:
             raise SCCDispatchAPIError("SCC dispatch API response must be an object")
         return result
 
-    def get_intent(self, intent_id: str) -> dict[str, Any]:
-        return self._request(
-            "GET",
-            f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}",
+    async def _async_request(
+        self, method: str, path: str, body: dict[str, Any] | None = None
+    ) -> dict[str, Any]:
+        return await asyncio.to_thread(self._request, method, path, body)
+
+    async def get_intent(self, intent_id: str) -> dict[str, Any]:
+        return await self._async_request(
+            "GET", f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}"
         )
 
-    def claim_intent(
+    async def claim_intent(
         self, intent_id: str, *, worker_id: str, lease_seconds: int
     ) -> dict[str, Any]:
-        return self._request(
-            "POST",
-            f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/claim",
+        return await self._async_request(
+            "POST", f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/claim",
             {"worker_id": worker_id, "lease_seconds": lease_seconds},
         )
 
-    def claim_submission_recovery(
+    async def claim_submission_recovery(
         self, intent_id: str, *, worker_id: str, lease_seconds: int
     ) -> dict[str, Any]:
-        return self._request(
+        return await self._async_request(
             "POST",
             f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/claim-submission-recovery",
             {"worker_id": worker_id, "lease_seconds": lease_seconds},
         )
 
-    def mark_submission_started(
+    async def mark_submission_started(
         self, intent_id: str, *, worker_id: str, fencing_token: int
     ) -> dict[str, Any]:
-        return self._request(
+        return await self._async_request(
             "POST",
             f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/submission-started",
             {"worker_id": worker_id, "fencing_token": fencing_token},
         )
 
-    def record_runtime_submission(
+    async def record_runtime_submission(
         self,
         intent_id: str,
         *,
@@ -128,7 +134,7 @@ class SCCDispatchClient:
         runtime_execution_id: str,
         status: str,
     ) -> dict[str, Any]:
-        return self._request(
+        return await self._async_request(
             "POST",
             f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/runtime-submission",
             {
