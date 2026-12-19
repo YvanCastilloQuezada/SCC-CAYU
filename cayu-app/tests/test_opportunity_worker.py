@@ -41,7 +41,12 @@ class FakeWorkflow:
     async def execute(self, session_id):
         yield SimpleNamespace(
             type="workflow.completed",
-            payload={"status": "READY_FOR_SCC_REVIEW", "dossier_digest": "d" * 64},
+            payload={
+                "status": "READY_FOR_SCC_REVIEW",
+                "dossier_digest": "d" * 64,
+                "receipt": {"receipt_contract": "scc.opportunity.dossier.receipt.v1"},
+                "usage": {"contract": "cayu.model-usage.v1", "measurement_status": "MEASURED"},
+            },
         )
 
 
@@ -91,6 +96,10 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
             complete.assert_awaited_once()
             result = complete.await_args.args[3]
             assert result["workflow_status"] == "COMPLETED"
+            assert result["status"] == "READY_FOR_SCC_REVIEW"
+            assert result["receipt"]["receipt_contract"] == "scc.opportunity.dossier.receipt.v1"
+            assert result["usage"]["measurement_status"] == "MEASURED"
+            assert "result" not in result
             assert result["authorization_id"] == "auth-1"
             assert result["dispatch_intent_id"] == "intent-1"
             assert result["request_digest"] == "a" * 64
