@@ -181,3 +181,21 @@ def test_dispatch_bridge_rejects_changed_payload_before_claiming():
         assert client.calls == []
         assert app.created == []
     asyncio.run(exercise())
+
+
+def test_dispatch_bridge_reclaims_expired_claimed_intent_without_changing_task_identity():
+    async def exercise():
+        app = FakeApp()
+        client = FakeDispatchClient(state="CLAIMED")
+        request = valid_request()
+        client.intent["request_digest"] = request["request_digest"]
+        task = await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="recovery-claimed"
+        )
+        assert task.id == "scc-opportunity-intent-1"
+        assert task.type == OPPORTUNITY_EVALUATION_TASK
+        assert ("claim", "intent-1", "recovery-claimed", 90) in client.calls
+        assert ("recover", "intent-1", "recovery-claimed", 90) not in client.calls
+        assert len(app.created) == 1
+
+    asyncio.run(exercise())
