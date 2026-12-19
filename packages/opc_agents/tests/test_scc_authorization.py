@@ -4,6 +4,7 @@ import json
 import unittest
 from unittest.mock import Mock, patch
 
+from opc_agents.opportunity_digest import opportunity_request_digest
 from opc_agents.scc_authorization import (
     SCCAuthorizationAdapter,
     SCCAuthorizationError,
@@ -19,8 +20,11 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
             "project_id": "project-1",
             "plan_id": "plan-1",
             "scc_task_id": "scc-task-1",
-            "request_digest": "a" * 64,
+            "request_id": "request-1",
+            "idea": "Evaluate a new service",
+            "context": {"sector": "software"},
         }
+        self.request["request_digest"] = opportunity_request_digest(self.request)
         self.record = {
             "authorization_id": "auth-123",
             "project_id": "project-1",
@@ -30,7 +34,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
             "decision": "ALLOW",
             "policy_version": "opc-v1",
             "limits": {"max_concurrency": 1, "max_tokens": 10000},
-            "request_digest": "a" * 64,
+            "request_digest": self.request["request_digest"],
             "decided_at": "2026-12-19T10:00:00+00:00",
             "expires_at": "2099-01-01T00:00:00+00:00",
             "revoked_at": None,
@@ -75,7 +79,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
         self.assertEqual(verified.project_id, "project-1")
         self.assertEqual(verified.plan_id, "plan-1")
         self.assertEqual(verified.task_id, "scc-task-1")
-        self.assertEqual(verified.request_digest, "a" * 64)
+        self.assertEqual(verified.request_digest, self.request["request_digest"])
         self.assertEqual(verified.policy_version, "opc-v1")
         self.assertEqual(verified.limits["max_tokens"], 10000)
         authorization_call, intent_call = urlopen.call_args_list
@@ -116,6 +120,13 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
         urlopen.return_value = self._response(record)
         with self.assertRaisesRegex(SCCAuthorizationError, "request_digest"):
             self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_modified_idea_is_rejected_before_network_call(self, urlopen):
+        request = dict(self.request, idea="Different, unauthorized idea")
+        with self.assertRaisesRegex(SCCAuthorizationError, "does not match its authorized"):
+            self.adapter.verify(request)
+        urlopen.assert_not_called()
 
     @patch("opc_agents.scc_authorization.urlopen")
     def test_non_allow_decision_is_rejected(self, urlopen):
