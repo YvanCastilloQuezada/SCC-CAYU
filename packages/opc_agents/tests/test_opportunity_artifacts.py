@@ -1,3 +1,5 @@
+import asyncio
+
 import pytest
 
 pytest.importorskip("cayu.artifacts")
@@ -5,10 +7,7 @@ pytest.importorskip("cayu.artifacts")
 from cayu.artifacts import LocalArtifactStore
 
 from opc_agents.opportunity_contract import build_opportunity_dossier
-from opc_agents.opportunity_artifacts import (
-    OpportunityArtifactError,
-    persist_opportunity_dossier,
-)
+from opc_agents.opportunity_artifacts import persist_opportunity_dossier
 
 
 def _dossier(*, idea="Plataforma de gestión"):
@@ -51,41 +50,47 @@ def _dossier(*, idea="Plataforma de gestión"):
     )
 
 
-@pytest.mark.asyncio
-async def test_publishes_verified_dossier_and_reads_back_exact_bytes(tmp_path):
-    store = LocalArtifactStore(tmp_path / "artifacts")
-    result = await persist_opportunity_dossier(
-        store, _dossier(), environment_name="scc-governance"
-    )
-    assert result["readback_verified"] is True
-    assert result["scope"] == "environment"
-    assert result["storage_kind"] == "local_disk"
-    page = await store.read_bytes(result["artifact_id"])
-    assert page.metadata.metadata["verification_status"] == "VERIFIED"
-    assert page.metadata.metadata["human_decision_required"] is True
-
-
-@pytest.mark.asyncio
-async def test_identical_retry_is_idempotent(tmp_path):
-    store = LocalArtifactStore(tmp_path / "artifacts")
-    dossier = _dossier()
-    first = await persist_opportunity_dossier(
-        store, dossier, environment_name="scc-governance"
-    )
-    second = await persist_opportunity_dossier(
-        store, dossier, environment_name="scc-governance"
-    )
-    assert first["artifact_id"] == second["artifact_id"]
-    assert first["content_digest_sha256"] == second["content_digest_sha256"]
-
-
-@pytest.mark.asyncio
-async def test_changed_dossier_for_same_request_is_not_overwritten(tmp_path):
-    store = LocalArtifactStore(tmp_path / "artifacts")
-    await persist_opportunity_dossier(
-        store, _dossier(), environment_name="scc-governance"
-    )
-    with pytest.raises(Exception):
-        await persist_opportunity_dossier(
-            store, _dossier(idea="Idea modificada"), environment_name="scc-governance"
+def test_publishes_verified_dossier_and_reads_back_exact_bytes(tmp_path):
+    async def scenario():
+        store = LocalArtifactStore(tmp_path / "artifacts")
+        result = await persist_opportunity_dossier(
+            store, _dossier(), environment_name="scc-governance"
         )
+        assert result["readback_verified"] is True
+        assert result["scope"] == "environment"
+        assert result["storage_kind"] == "local_disk"
+        page = await store.read_bytes(result["artifact_id"])
+        assert page.metadata.metadata["verification_status"] == "VERIFIED"
+        assert page.metadata.metadata["human_decision_required"] is True
+
+    asyncio.run(scenario())
+
+
+def test_identical_retry_is_idempotent(tmp_path):
+    async def scenario():
+        store = LocalArtifactStore(tmp_path / "artifacts")
+        dossier = _dossier()
+        first = await persist_opportunity_dossier(
+            store, dossier, environment_name="scc-governance"
+        )
+        second = await persist_opportunity_dossier(
+            store, dossier, environment_name="scc-governance"
+        )
+        assert first["artifact_id"] == second["artifact_id"]
+        assert first["content_digest_sha256"] == second["content_digest_sha256"]
+
+    asyncio.run(scenario())
+
+
+def test_changed_dossier_for_same_request_is_not_overwritten(tmp_path):
+    async def scenario():
+        store = LocalArtifactStore(tmp_path / "artifacts")
+        await persist_opportunity_dossier(
+            store, _dossier(), environment_name="scc-governance"
+        )
+        with pytest.raises(Exception):
+            await persist_opportunity_dossier(
+                store, _dossier(idea="Idea modificada"), environment_name="scc-governance"
+            )
+
+    asyncio.run(scenario())
