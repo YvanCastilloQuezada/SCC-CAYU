@@ -126,6 +126,7 @@ def opportunity_task_handler(
             )
 
         durable_result = {
+            **completion,
             "workflow_session_id": workflow_session_id,
             "workflow": "scc-opportunity-evaluation-five-phase",
             "workflow_status": "COMPLETED",
@@ -137,7 +138,6 @@ def opportunity_task_handler(
             "scc_task_id": verified.task_id,
             "request_digest": verified.request_digest,
             "policy_version": verified.policy_version,
-            "result": completion,
         }
         await complete_managed_task(
             current_app.task_store, task, worker_id, durable_result
