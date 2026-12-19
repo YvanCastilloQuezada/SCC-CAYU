@@ -74,8 +74,7 @@ jobs:
       - name: pytest
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: |
-          uv run --no-sync python -m pytest -q 2>&1 | tail -20
+        run: uv run --no-sync python -m pytest -q
 
       - name: OPC ArtifactStore adapter tests (CAYU 0.28.0)
         if: hashFiles('cayu-app/pyproject.toml') != ''
