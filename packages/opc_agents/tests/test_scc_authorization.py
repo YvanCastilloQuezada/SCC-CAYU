@@ -78,10 +78,11 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
         self.assertEqual(verified.request_digest, "a" * 64)
         self.assertEqual(verified.policy_version, "opc-v1")
         self.assertEqual(verified.limits["max_tokens"], 10000)
-        call = urlopen.call_args
-        self.assertIn("/v1/execution-authorizations/auth-123", call.args[0].full_url)
+        authorization_call, intent_call = urlopen.call_args_list
+        self.assertIn("/v1/execution-authorizations/auth-123", authorization_call.args[0].full_url)
+        self.assertIn("/v1/execution-dispatch-intents/intent-123", intent_call.args[0].full_url)
         self.assertEqual(
-            call.args[0].get_header("Authorization"), "Bearer internal-test-token"
+            authorization_call.args[0].get_header("Authorization"), "Bearer internal-test-token"
         )
 
     @patch("opc_agents.scc_authorization.urlopen")
