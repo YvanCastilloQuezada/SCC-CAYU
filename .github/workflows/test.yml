@@ -28,6 +28,11 @@ jobs:
         working-directory: packages/opc_agents
         run: uv sync --locked
 
+      - name: Install pytest (not in opc_agents deps)
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
+        working-directory: packages/opc_agents
+        run: uv pip install --python .venv/bin/python pytest
+
       - name: Run tests
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
