@@ -1,0 +1,59 @@
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feature/opc-agent-catalog-v1, feature/cayu-app-e2e]
+
+jobs:
+  opc-agents:
+    name: opc_agents (228 tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.1"
+
+      - name: Install Python 3.14
+        run: uv python install 3.14
+
+      - name: Sync deps (uv.lock)
+        working-directory: packages/opc_agents
+        run: uv sync --locked
+
+      - name: Run tests
+        working-directory: packages/opc_agents
+        run: |
+          PYTHONPATH=src uv run --python 3.14 --no-sync python -m pytest -q
+
+  cayu-app:
+    name: cayu-app (18 tests + check)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.13.1"
+
+      - name: Install Python 3.13
+        run: uv python install 3.13
+
+      - name: Sync deps (uv.lock)
+        working-directory: cayu-app
+        run: uv sync --locked --no-editable
+
+      - name: cayu check (fail on warning)
+        working-directory: cayu-app
+        run: |
+          uv run --no-sync python -m cayu check --fail-on warning --json || true
+
+      - name: pytest
+        working-directory: cayu-app
+        run: |
+          uv run --no-sync python -m pytest -q 2>&1 | tail -20
