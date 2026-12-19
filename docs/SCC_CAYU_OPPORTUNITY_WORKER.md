@@ -12,7 +12,7 @@
 The CAYU-side Unix-domain socket gateway is implemented in integrations/ipc_server.py.
 
 - Protocol: newline-delimited JSON, version 1.
-- Operations: health, submit_task, inspect_task, and read_artifact.
+- Operations: health, submit_task, inspect_task, and read_artifact. Health also verifies both live GPU model IDs and returns them in `gpu_models`; SCC refuses to authorize the demo if either model endpoint is unavailable or mismatched.
 - Authentication: Linux SO_PEERCRED checks the peer UID against CAYU_IPC_ALLOWED_UID.
 - The current implementation requires the allowed UID to equal the CAYU server process UID and creates the socket with mode 0600. Its parent directory must be owned by that UID and must not be group/world writable.
 - This authenticates the local Unix account, not an individual process. Any process running under the same UID can connect. For a production trust boundary, run SCC and CAYU under a dedicated OS service account; do not treat same-UID IPC as per-process authentication.
