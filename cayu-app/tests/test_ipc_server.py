@@ -280,6 +280,8 @@ def test_ipc_read_artifact_returns_task_bound_verified_bytes(tmp_path):
         result = response["result"]
         assert result["content_digest_sha256"] == content_digest
         assert result["dossier_digest_sha256"] == "a" * 64
+        assert result["action"] == submission["action"]
+        assert result["payload_digest"] == submission["payload_digest"]
         assert __import__("base64").b64decode(result["content_base64"]) == content
 
     asyncio.run(scenario())
