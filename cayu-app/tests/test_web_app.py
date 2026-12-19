@@ -201,10 +201,6 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         completed_at=datetime.now(timezone.utc),
     )
 
-    class TaskStore:
-        async def load_task(self, task_id):
-            return task if task_id == task.id else None
-
     class ArtifactStore:
         id = "local-artifact-store"
 
@@ -222,7 +218,13 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
                 truncated=False, metadata=metadata, content=content
             )
 
-    app = _app(task_store=TaskStore())
+    task_store = InMemoryTaskStore()
+
+    async def load_task(task_id):
+        return task if task_id == task.id else None
+
+    monkeypatch.setattr(task_store, "load_task", load_task)
+    app = _app(task_store=task_store)
     artifact_store = ArtifactStore()
     monkeypatch.setattr(
         app,
