@@ -14,6 +14,8 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
     def setUp(self):
         self.request = {
             "authorization_ref": "auth-123",
+            "dispatch_intent_ref": "intent-123",
+            "task_id": "cayu-task-1",
             "project_id": "project-1",
             "plan_id": "plan-1",
             "scc_task_id": "scc-task-1",
@@ -34,6 +36,20 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
             "revoked_at": None,
             "revocation_reason": None,
         }
+        self.intent = {
+            "intent_id": "intent-123",
+            "authorization_id": "auth-123",
+            "project_id": "project-1",
+            "plan_id": "plan-1",
+            "task_id": "scc-task-1",
+            "request_digest": "a" * 64,
+            "state": "SUBMITTED",
+            "fencing_token": 1,
+            "attempt_number": 1,
+            "runtime_name": "cayu",
+            "runtime_execution_id": "cayu-task-1",
+            "updated_at": "2026-12-19T10:00:00+00:00",
+        }
         self.adapter = SCCAuthorizationAdapter(
             base_url="http://127.0.0.1:8080",
             bearer_token="internal-test-token",
@@ -51,9 +67,11 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
 
     @patch("opc_agents.scc_authorization.urlopen")
     def test_valid_authorization_is_returned_as_verified_snapshot(self, urlopen):
-        urlopen.return_value = self._response()
+        urlopen.side_effect = [self._response(), self._response(self.intent)]
         verified = self.adapter.verify(self.request)
         self.assertEqual(verified.authorization_id, "auth-123")
+        self.assertEqual(verified.dispatch_intent_id, "intent-123")
+        self.assertEqual(verified.runtime_execution_id, "cayu-task-1")
         self.assertEqual(verified.project_id, "project-1")
         self.assertEqual(verified.plan_id, "plan-1")
         self.assertEqual(verified.task_id, "scc-task-1")
@@ -65,6 +83,24 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
         self.assertEqual(
             call.args[0].get_header("Authorization"), "Bearer internal-test-token"
         )
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_unsubmitted_dispatch_intent_is_rejected(self, urlopen):
+        urlopen.side_effect = [
+            self._response(),
+            self._response(dict(self.intent, state="PREPARED")),
+        ]
+        with self.assertRaisesRegex(SCCAuthorizationError, "has not been submitted"):
+            self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_dispatch_intent_runtime_identity_mismatch_is_rejected(self, urlopen):
+        urlopen.side_effect = [
+            self._response(),
+            self._response(dict(self.intent, runtime_execution_id="another-task")),
+        ]
+        with self.assertRaisesRegex(SCCAuthorizationError, "does not match"):
+            self.adapter.verify(self.request)
 
     @patch("opc_agents.scc_authorization.urlopen")
     def test_scope_mismatch_is_rejected(self, urlopen):
