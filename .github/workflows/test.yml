@@ -9,6 +9,7 @@ on:
 jobs:
   opc-agents:
     name: opc_agents (228 tests)
+    if: hashFiles('packages/opc_agents/pyproject.toml') != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,6 +33,7 @@ jobs:
 
   cayu-app:
     name: cayu-app (18 tests + check)
+    if: hashFiles('cayu-app/pyproject.toml') != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -46,12 +48,16 @@ jobs:
 
       - name: Sync deps (uv.lock)
         working-directory: cayu-app
-        run: uv sync --locked --no-editable
+        run: uv sync --locked
 
-      - name: cayu check (fail on warning)
+      - name: Install pytest (not in cayu-app deps)
+        working-directory: cayu-app
+        run: uv pip install --python .venv/bin/python pytest
+
+      - name: cayu check (informational)
         working-directory: cayu-app
         run: |
-          uv run --no-sync python -m cayu check --fail-on warning --json || true
+          uv run --no-sync python -m cayu check --fail-on warning --json 2>&1 | tail -20 || true
 
       - name: pytest
         working-directory: cayu-app
