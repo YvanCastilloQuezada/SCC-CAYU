@@ -184,7 +184,7 @@ def test_ipc_read_artifact_returns_task_bound_verified_bytes(tmp_path):
         ).encode("utf-8")
         content_digest = hashlib.sha256(content).hexdigest()
         artifact_store = app.get_environment("local").environment.artifact_store
-        artifact_id = "art-ipc-test"
+        artifact_id = "art_" + "1" * 32
         await artifact_store.put_bytes(
             content,
             artifact_id=artifact_id,
