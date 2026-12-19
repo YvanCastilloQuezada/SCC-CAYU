@@ -20,6 +20,7 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA = {
         "scc_task_id",
         "request_id",
         "authorization_ref",
+        "dispatch_intent_ref",
         "request_digest",
         "idea",
     ],
@@ -29,6 +30,7 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA = {
         "scc_task_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "request_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "authorization_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+        "dispatch_intent_ref": {"type": "string", "minLength": 1, "maxLength": 256},
         "request_digest": {
             "type": "string",
             "pattern": "^[a-f0-9]{64}$",
