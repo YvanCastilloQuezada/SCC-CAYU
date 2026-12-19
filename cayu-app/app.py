@@ -14,9 +14,10 @@ from cayu.runtime import SupportsAsyncAclose, SupportsAsyncClose, close_on_failu
 from cayu.storage import KnowledgeStore
 from cayu.providers import ModelProvider
 from cayu.sessions import SessionStore
-from cayu.tasks import TaskStore
+from cayu.tasks import TaskStepStore, TaskStore
 
 from agents.registration import register_agents
+from agents.opportunity_gpu_registration import register_opportunity_gpu_agents
 from configuration.providers import (
     configured_provider,
     validate_run_configuration as validate_run_configuration,
@@ -62,6 +63,7 @@ def build_app(
     provider: ModelProvider | None = None,
     session_store: SessionStore | None = None,
     task_store: TaskStore | None = None,
+    task_step_store: TaskStepStore | None = None,
     knowledge_store: KnowledgeStore | None = None,
     owned_resources: Iterable[SupportsAsyncClose | SupportsAsyncAclose] = (),
     artifact_store: ArtifactStore | None = None,
@@ -81,12 +83,16 @@ def build_app(
     stores = build_stores(
         session_store=session_store,
         task_store=task_store,
+        task_step_store=task_step_store,
         knowledge_store=knowledge_store,
         knowledge_scope=knowledge_scope,
     )
     # If a step below raises, the stores opened above close before the error
     # propagates, since no app exists yet to close them.
-    with close_on_failure(stores.configured):
+    owned_task_step_store = (
+        stores.task_step_store if stores.task_step_store_owned else None
+    )
+    with close_on_failure(stores.configured, owned_task_step_store):
         runtime = build_runtime_options()
         app = CayuApp(
             config=runtime.config,
@@ -106,6 +112,7 @@ def build_app(
             owned_resources=(
                 *owned_resources,
                 *(() if stores.configured is None else (stores.configured,)),
+                *(() if owned_task_step_store is None else (owned_task_step_store,)),
                 *runtime.event_sinks,
             ),
         )
@@ -130,5 +137,6 @@ def build_app(
             app,
             provider_override=provider,
         )
+        register_opportunity_gpu_agents(app)
         register_verified_work(app)
     return app

@@ -77,3 +77,15 @@ Never report a stage as passed unless its evidence exists. Provider smoke tests 
 ## Scope exclusions
 
 This first iteration does not add an SCC API, a second agent framework, a custom model router, a custom memory store, a custom task engine, or a privileged host executor. Those would duplicate or bypass Cayu before its native capabilities have been demonstrated.
+
+## Route A lifecycle contracts
+
+The OPC package contains the first four Route A stage contracts (preliminary study, pre-investment, product blueprint, and feasibility) plus sequential delivery contracts for stages 5-10. Stages 5-10 require the immediately preceding dossier and its SCC review to be valid and explicitly ACCEPTED. See `docs/ROUTE_A_STAGES_05_10.md`.
+
+These contracts are governance records, not execution engines. They do not authenticate reviewers, verify external evidence, execute development or deployment, authorize spending, or perform commercial actions. Tests authored for the new stages must be run in the target Python 3.14.4 environment before claiming validation.
+
+## Route B — Existing product intervention
+
+The OPC package defines a separate seven-stage Route B for existing products: B1 diagnosis/discovery, B2 condition and viability assessment, B3 intervention strategy, B4 target architecture and plan, B5 controlled execution, B6 validation/acceptance, and B7 operations/evolution. It does not reuse Route A stage numbers or pretend that an existing product is a new-product opportunity.
+
+The Route B contracts and tests are in `packages/opc_agents/src/opc_agents/route_b.py` and `packages/opc_agents/tests/test_route_b.py`. The full lifecycle definition is in `docs/ROUTE_B_EXISTING_PRODUCT.md`. These are digest-bound governance contracts, not an autonomous scanner or execution engine. B1 is read-only; B5 records explicitly registered changes; external-effect changes require authorization references; evidence verification, authenticated SCC review, durable audit persistence and CAYU runtime execution remain separate integration responsibilities.

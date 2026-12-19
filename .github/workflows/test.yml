@@ -9,57 +9,70 @@ on:
 jobs:
   opc-agents:
     name: opc_agents (228 tests)
-    if: hashFiles('packages/opc_agents/pyproject.toml') != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Install uv
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         uses: astral-sh/setup-uv@v4
         with:
           version: "0.13.1"
 
       - name: Install Python 3.14
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         run: uv python install 3.14
 
       - name: Sync deps (uv.lock)
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
         run: uv sync --locked
 
+      - name: Install pytest (not in opc_agents deps)
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
+        working-directory: packages/opc_agents
+        run: uv pip install --python .venv/bin/python pytest
+
       - name: Run tests
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
         run: |
           PYTHONPATH=src uv run --python 3.14 --no-sync python -m pytest -q
 
   cayu-app:
     name: cayu-app (18 tests + check)
-    if: hashFiles('cayu-app/pyproject.toml') != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
       - name: Install uv
+        if: hashFiles('cayu-app/pyproject.toml') != ''
         uses: astral-sh/setup-uv@v4
         with:
           version: "0.13.1"
 
       - name: Install Python 3.13
+        if: hashFiles('cayu-app/pyproject.toml') != ''
         run: uv python install 3.13
 
       - name: Sync deps (uv.lock)
+        if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
         run: uv sync --locked
 
       - name: Install pytest (not in cayu-app deps)
+        if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
         run: uv pip install --python .venv/bin/python pytest
 
       - name: cayu check (informational)
+        if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
         run: |
           uv run --no-sync python -m cayu check --fail-on warning --json 2>&1 | tail -20 || true
 
       - name: pytest
+        if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
         run: |
           uv run --no-sync python -m pytest -q 2>&1 | tail -20

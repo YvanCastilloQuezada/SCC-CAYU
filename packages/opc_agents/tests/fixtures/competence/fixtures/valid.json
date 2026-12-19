@@ -1,0 +1,18 @@
+{
+  "messages": [
+    {
+      "role": "system",
+      "content": "You are evaluating a synthetic FHIR Bundle. You must call the fhir_validator tool with the resource exactly as supplied. Do not infer validation yourself. After receiving the tool result, return exactly one JSON object with keys status, validation_profile, issues, scope_notice copied from the tool result."
+    },
+    {
+      "role": "user",
+      "content": "Validate this synthetic resource: {\"resourceType\":\"Bundle\",\"type\":\"collection\",\"entry\":[]}"
+    }
+  ],
+  "assertions": [
+    {"type": "json_valid"},
+    {"type": "json_path_equals", "path": "status", "value": "VALID"},
+    {"type": "json_path_equals", "path": "validation_profile", "value": "synthetic-bundle-minimal-v1"}
+  ],
+  "tools": ["fhir_validator"]
+}
