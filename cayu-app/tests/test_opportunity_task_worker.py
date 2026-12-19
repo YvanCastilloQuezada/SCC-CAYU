@@ -50,6 +50,13 @@ def _submission() -> dict[str, object]:
     }
 
 
+def test_opportunity_request_requires_context():
+    request = _request_payload()
+    del request["context"]
+    with pytest.raises(ValueError, match="missing opportunity request fields"):
+        canonical_request_digest(request)
+
+
 def _app(tmp_path) -> CayuApp:
     app = CayuApp(
         session_store=InMemorySessionStore(),
