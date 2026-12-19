@@ -29,8 +29,11 @@ WEB = Path(__file__).resolve().parents[1] / "web" / "static"
 LOOPBACK = {"base_url": "http://127.0.0.1", "client": ("127.0.0.1", 50000)}
 
 
-def _app() -> CayuApp:
-    return CayuApp(session_store=InMemorySessionStore(), task_store=InMemoryTaskStore())
+def _app(*, task_store=None) -> CayuApp:
+    return CayuApp(
+        session_store=InMemorySessionStore(),
+        task_store=task_store or InMemoryTaskStore(),
+    )
 
 
 def _signed_in(role: str | None):
@@ -203,8 +206,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
                 truncated=False, metadata=metadata, content=content
             )
 
-    app = _app()
-    app.task_store = TaskStore()
+    app = _app(task_store=TaskStore())
     artifact_store = ArtifactStore()
     monkeypatch.setattr(
         app,
