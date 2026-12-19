@@ -30,6 +30,7 @@ def test_opportunity_task_input_requires_scc_authorization_scope():
         "scc_task_id": "task-1",
         "request_id": "request-1",
         "authorization_ref": "auth-1",
+        "dispatch_intent_ref": "intent-1",
         "request_digest": "a" * 64,
         "idea": "Evaluate a new service",
         "context": {},
