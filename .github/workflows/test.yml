@@ -55,6 +55,13 @@ jobs:
         if: hashFiles('cayu-app/pyproject.toml') != ''
         run: uv python install 3.13
 
+      - name: Generate CAYU app lockfile for validation
+        if: hashFiles('cayu-app/pyproject.toml') != ''
+        working-directory: cayu-app
+        run: |
+          uv lock
+          git diff -- uv.lock
+
       - name: Sync deps (uv.lock)
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
