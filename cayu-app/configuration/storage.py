@@ -20,10 +20,10 @@ from cayu.storage import (
     KnowledgeStore,
     PostgresTaskStepStore,
     SQLiteTaskStepStore,
-    application_store_target,
     configured_database_url,
     open_application_stores,
 )
+from cayu.storage.targets import application_store_target
 from cayu.runtime import close_on_failure
 from cayu.sessions import SessionStore
 from cayu.tasks import TaskStepStore, TaskStore

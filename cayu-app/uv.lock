@@ -104,7 +104,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cayu", extras = ["otel", "postgres", "server"], specifier = "==0.28.0" },
-    { name = "scc-opc-agents", specifier = "==1.0.0" },
+    { name = "scc-opc-agents", editable = "../packages/opc_agents" },
 ]
 provides-extras = ["dev"]
 
@@ -1178,6 +1178,10 @@ wheels = [
 name = "scc-opc-agents"
 version = "1.0.0"
 source = { editable = "../packages/opc_agents" }
+
+[package.metadata]
+requires-dist = [{ name = "pytest", marker = "extra == 'test'", specifier = ">=8" }]
+provides-extras = ["test"]
 
 [[package]]
 name = "sse-starlette"
