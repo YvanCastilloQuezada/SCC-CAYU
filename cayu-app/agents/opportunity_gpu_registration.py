@@ -6,8 +6,11 @@ the operator maps each endpoint to a device after checking nvidia-smi.
 """
 from __future__ import annotations
 
+import json
 import os
+from urllib.error import URLError
 from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
 
 from cayu import AgentSpec, CayuApp
 from cayu.providers import ChatCompletionsProvider
@@ -30,6 +33,56 @@ def _required(name: str) -> str:
     if not value:
         raise RuntimeError(f"{name} is required to enable the two-GPU OPC committee")
     return value
+
+
+def preflight_opportunity_gpu_targets(*, timeout_seconds: float = 4.0) -> dict[str, str]:
+    """Prove both local llama-server model endpoints are reachable and correctly named.
+
+    SCC_OPC_GPU*_MODEL must exactly match an id returned by that server's
+    OpenAI-compatible GET /v1/models endpoint. This prevents a configured
+    filesystem path or stale model label from silently reaching the wrong model.
+    """
+    if timeout_seconds <= 0:
+        raise ValueError("timeout_seconds must be positive")
+    targets = (
+        ("gpu3060", "SCC_OPC_GPU3060_BASE_URL", "SCC_OPC_GPU3060_MODEL"),
+        ("gpu_a400", "SCC_OPC_GPU_A400_BASE_URL", "SCC_OPC_GPU_A400_MODEL"),
+    )
+    verified: dict[str, str] = {}
+    for label, base_name, model_name in targets:
+        base_url = _required(base_name).rstrip("/")
+        model = _required(model_name)
+        parsed = urlsplit(base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise RuntimeError(f"{base_name} must be an absolute HTTP(S) URL")
+        if parsed.scheme == "http" and parsed.hostname not in {"localhost", "127.0.0.1", "::1"}:
+            raise RuntimeError(f"{base_name}: plain HTTP is restricted to loopback")
+        request = Request(
+            f"{base_url}/models",
+            headers={"Accept": "application/json"},
+            method="GET",
+        )
+        try:
+            with urlopen(request, timeout=timeout_seconds) as response:
+                payload = json.loads(response.read(262145).decode("utf-8"))
+        except (OSError, URLError, TimeoutError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                f"{label} model endpoint preflight failed: {type(exc).__name__}"
+            ) from None
+        if not isinstance(payload, dict) or not isinstance(payload.get("data"), list):
+            raise RuntimeError(f"{label} /models response is not an OpenAI model list")
+        model_ids = {
+            item.get("id")
+            for item in payload["data"]
+            if isinstance(item, dict) and isinstance(item.get("id"), str)
+        }
+        if model not in model_ids:
+            raise RuntimeError(
+                f"{label} configured model does not match /models; "
+                f"available ids: {', '.join(sorted(model_ids)) or '(none)'}"
+            )
+        verified[label] = model
+    return verified
 
 
 def register_opportunity_gpu_agents(app: CayuApp) -> dict[str, str]:
