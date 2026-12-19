@@ -84,7 +84,7 @@ def normalize_opportunity_request(value: Mapping[str, Any]) -> dict[str, Any]:
         raise TypeError("opportunity request must be an object")
     allowed = set(_REQUEST_FIELDS) | {"context"}
     unexpected = set(value) - allowed
-    missing = set(_REQUEST_FIELDS) - set(value)
+    missing = (set(_REQUEST_FIELDS) | {"context"}) - set(value)
     if unexpected:
         raise ValueError(f"unexpected opportunity request fields: {sorted(unexpected)}")
     if missing:
@@ -95,7 +95,7 @@ def normalize_opportunity_request(value: Mapping[str, Any]) -> dict[str, Any]:
         if not isinstance(item, str) or not item.strip():
             raise ValueError(f"{field} must be a non-empty string")
         normalized[field] = item.strip()
-    context = value.get("context") or {}
+    context = value["context"]
     if not isinstance(context, Mapping):
         raise ValueError("context must be an object")
     normalized["context"] = dict(context)
