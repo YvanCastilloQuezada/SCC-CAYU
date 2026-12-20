@@ -61,6 +61,13 @@ class SCCIdentityContractTests(unittest.TestCase):
             with self.subTest(term=term):
                 self.assertIn(term, document)
 
+    def test_operational_and_ecc_test_authorizations_are_distinct(self):
+        document = (ROOT / "docs/architecture/SCC_IDENTITY_AND_TRUST_MODEL.md").read_text(encoding="utf-8")
+        self.assertIn("/v1/execution-authorizations/{authorization_id}", document)
+        self.assertIn("/v1/ecc/test-authorizations/{authorization_id}", document)
+        self.assertIn("not interchangeable", document)
+        self.assertIn("Do not reuse an operational opportunity authorization", document)
+
     def test_runner_and_model_endpoint_have_no_governance_scope(self):
         document = (ROOT / "docs/architecture/SCC_IDENTITY_AND_TRUST_MODEL.md").read_text(encoding="utf-8")
         runner_row = next(line for line in document.splitlines() if line.startswith("| `ecc.authorization.issue`"))
