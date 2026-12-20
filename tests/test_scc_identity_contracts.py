@@ -53,6 +53,9 @@ class SCCIdentityContractTests(unittest.TestCase):
             "Model output is untrusted input",
             "atomic",
             "fail closed",
+            "PR #7 branch",
+            "injected interface",
+            "atomic one-time nonce consumption",
         )
         for term in required_terms:
             with self.subTest(term=term):
