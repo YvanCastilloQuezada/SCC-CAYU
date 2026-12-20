@@ -1,0 +1,74 @@
+# Pull request reconciliation and integration plan
+
+**Status:** repository-level integration plan; no branch has been merged by this plan.
+**Canonical repository:** `YvanCastilloQuezada/SCC-CAYU`
+
+## 1. Verified GitHub state (2026-12-20)
+
+| PR | Head branch | Head SHA | Base | Commits | State |
+|---|---|---|---|---:|---|
+| #7 | `integration/scc-cayu-governed-dispatch-20261219` | `73a5e46d864a3314f72ec2b9d2092e32e5ad7c97` | `main` | 397 | Open, not mergeable |
+| #8 | `integration/opencode-ecc-library` | `5b6becaa0aeb3bee2fca7c2fba89f81f98405a2e` | `main` | 44 | Open, mergeable, draft |
+| #9 | `architecture/enterprise-operating-model-20261220` | `86147396e7f089f0cde57f4d42044d486577bf0a` | `main` | 3 | Open, mergeable, draft |
+
+GitHub compare against `main` reports PR #7 as 397 commits ahead and 19 behind; PR #8 as 44 ahead and 0 behind; PR #9 as 3 ahead and 0 behind. The comparison between PR #7 and PR #8 reports divergent histories (63 commits ahead on the ECC branch relative to the selected merge base and 397 on the CAYU branch). Do not infer that a direct merge is safe from a PR's `mergeable` field alone.
+
+## 2. Integration decision
+
+Do not merge PR #7, #8 or #9 into one another as-is. Do not rebase or force-push contributor branches. Preserve all three heads as source-of-truth evidence until a tested integration candidate exists.
+
+The target integration must retain:
+- CAYU 0.28.x as the operational task/worker/workflow runtime for Motor 1;
+- OpenCode + ECC as the shared harness/capability layer for both motors;
+- SCC as the sole governance and enterprise authority, outside both motors;
+- distinct workload identities for Motor 1 and Motor 2;
+- separate operational-work and ECC-sandbox-test authorization domains.
+
+## 3. Required integration sequence
+
+### Phase A — freeze and inventory
+1. Record immutable head SHAs of PR #7, #8 and #9 before any integration operation.
+2. Generate full changed-file inventories and identify overlapping paths, deleted/renamed files, submodules and dependency/lockfile changes.
+3. For every overlapping path, compare base, PR #7, PR #8 and PR #9 versions. Resolve semantically; do not choose a side solely by timestamp or file size.
+4. Identify which PR #7 commits are already represented in main or in PR #6/#5 dependencies. Avoid replaying duplicate commits.
+
+### Phase B — build an integration candidate
+1. Create a new integration branch from the latest `main` only after inventory is complete.
+2. Bring in the CAYU operational changes as a reviewed, minimal set of commits or patches. Do not transplant the full 397-commit history blindly.
+3. Add the ECC submodule pinned to the recorded upstream commit and its OpenCode installer/evaluator.
+4. Apply the enterprise operating model from PR #9 without creating a second governance authority or duplicating its canonical policies.
+5. Keep deployment scripts and service-unit changes out of the first integration candidate unless their host assumptions and rollback behavior are separately reviewed.
+
+### Phase C — reconcile contracts
+1. Preserve the existing PR #7 `PrincipalResolver`, governance ledger and CAYU read-only authorization adapter where they are compatible; do not replace them with a second authorization service.
+2. Add the principal and model provenance contracts from PR #8 as target contracts, then map them to the real SCC principal fields and authenticated API boundary.
+3. Keep operational execution authorization distinct from ECC test authorization. A CAYU opportunity authorization must never authorize an ECC sandbox test.
+4. Specify the ECC runner identity and exact runner-to-SCC API operations. Model endpoints can submit assessments/proposals as untrusted data, not authorize execution.
+5. Do not claim Ed25519, mTLS, nonce replay protection, key rotation or signed runner attestation until those mechanisms are implemented and tested end-to-end.
+
+### Phase D — qualification gates
+Run locally, not through GitHub Actions:
+- Python unit tests for the CAYU worker, governance gate, SCC authorization adapter and ECC evaluator/plan manager;
+- schema meta-validation (Draft 2020-12) plus positive and negative fixtures;
+- OpenCode/ECC inventory and install dry-run in a disposable workspace;
+- static security review of copied ECC hooks/tools/plugins and OpenCode permission configuration;
+- dual-endpoint preflight and model-provenance capture without executing ECC tests;
+- sandbox escape, network-deny, mount, resource-limit, expiry, revocation and replay tests before any test runner executes untrusted code.
+
+No installation or execution on the production Ubuntu host is implied by these repository changes.
+
+## 4. Stop conditions
+
+Stop integration and report a conflict if:
+- an existing CAYU worker/lease/recovery capability would be duplicated;
+- an ECC file collides with a local OpenCode configuration or user-owned file;
+- SCC authorization fields cannot be mapped without weakening scope binding;
+- a required test depends on host credentials, unrestricted network, host mounts or GPU passthrough;
+- a source SHA, model identity, sandbox image digest or runner identity cannot be verified;
+- a change requires force-pushing or deleting an existing PR branch.
+
+## 5. Current evidence limitations
+
+The GitHub compare metadata establishes branch divergence and file-level changes, not a successful local merge, build, test run or runtime compatibility. No local repository checkout, Python test suite, OpenCode install, ECC execution or Ubuntu host operation has been performed as part of this plan.
+
+The next safe deliverable is a file-by-file conflict matrix and a clean integration candidate branch. Only after that candidate passes local tests should PRs be retargeted, closed as superseded, or merged with explicit approval.
