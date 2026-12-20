@@ -124,3 +124,23 @@ A focused source comparison of SCC PR #12 and #13 refines the earlier authentica
 The new contract `docs/architecture/SCC_WORKLOAD_IDENTITY_AND_MOTOR_BINDING.md` specifies the trusted-verifier flow, server-side motor binding, route coverage, credential lifecycle, separate operational/ECC authorization domains, and negative acceptance tests. It is a proposal only: no production verifier, middleware, workload registry or credential rotation is claimed to exist.
 
 **Integration rule:** SCC owns identity mapping, permissions, revocation and audit. SCC-CAYU contains only the narrow client/adapter. The shared bearer token may remain a coarse service gate during controlled internal operation, but must not stand in for a motor-specific principal. Fencing protects lifecycle ordering; it does not authenticate the caller. Operational dispatch permissions must never authorize ECC sandbox execution.
+
+## 5.3 SCC PR #13 lifecycle mutation defect (2026-12-20)
+
+A line-level source/test review confirms the remaining issue is an implemented authorization gap, not only a future identity-provider task.
+
+In SCC PR #13, `create_app` requires `principal_resolver` for dispatch and reconciliation, but its `_route` branch processes the four intent lifecycle mutation routes without a principal. The body supplies `worker_id`; the governance store then checks that string against the claim owner and checks lease/fencing state. That protects against stale or mismatched worker labels but does not authenticate the caller.
+
+The current PR #13 test `test_dispatch_intent_read_and_fenced_submission_lifecycle` uses the default app without a resolver and successfully performs claim, submission-started and runtime-submission using `worker_id="cayu-bridge-1"`. It only proves that a different worker string is rejected. This is not workload authentication. The invalid-bearer test proves only that a wrong service token is rejected.
+
+**Required correction in SCC (not yet implemented):**
+1. Require a trusted principal on `claim`, `claim-submission-recovery`, `submission-started` and `runtime-submission`.
+2. Enforce route-specific permission and motor/intent scope before any governance-store mutation.
+3. Resolve effective worker identity from verified principal (issuer + principal ID) through SCC-owned server-side mapping. Never use a request-body worker ID as identity.
+4. If the wire contract temporarily retains `worker_id`, require exact equality with the server-derived worker ID and treat it only as a consistency assertion.
+5. Add tests for missing/invalid principal, insufficient permission, cross-motor claim, forged worker ID, a different authenticated principal replaying a valid fencing token, and no governance mutation on denial.
+6. Preserve existing stale-fencing, lease-expiry, recovery and idempotency tests.
+
+The API docs on PR #13 also state that a production server entrypoint/supervisor is not included. Thus production readiness requires both route-level enforcement and a trusted deployment composition that verifies workload credentials and injects the principal. The design and test contract are in `docs/architecture/SCC_WORKLOAD_IDENTITY_AND_MOTOR_BINDING.md` §10.
+
+This is a stop condition: do not connect CAYU's bearer-only lifecycle client to a production SCC API until both gaps are resolved and tested. No SCC source code or PR #13 branch was modified as part of this documentation review.
