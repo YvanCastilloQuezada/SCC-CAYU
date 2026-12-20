@@ -106,13 +106,12 @@ def package_version(ecc: Path) -> str:
     except (OSError, json.JSONDecodeError):
         return "unknown"
 
-def sync_surface(root: Path, ecc: Path, source_rel: str, target_rel: str, old: dict, new: dict) -> tuple[int, list[str]]:
+def plan_surface(root: Path, ecc: Path, source_rel: str, target_rel: str, old: dict, new: dict) -> tuple[list[tuple[Path, Path, str]], list[str]]:
     source = ecc / source_rel
-    target = root / target_rel
-    copied = 0
+    operations = []
     conflicts = []
     if not source.is_dir():
-        return copied, conflicts
+        return operations, conflicts
     for src in sorted(p for p in source.rglob("*") if p.is_file()):
         rel_inside = src.relative_to(source).as_posix()
         rel_target = (Path(target_rel) / rel_inside).as_posix()
@@ -130,11 +129,9 @@ def sync_surface(root: Path, ecc: Path, source_rel: str, target_rel: str, old: d
             if dst_hash != previous_hash:
                 conflicts.append(f"{rel_target}: locally modified since previous ECC synchronization")
                 continue
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src, dst)
+        operations.append((src, dst, src_hash))
         new[rel_target] = src_hash
-        copied += 1
-    return copied, conflicts
+    return operations, conflicts
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -160,18 +157,22 @@ def main() -> int:
     manifest_path = root / ".ecc-managed-files.json"
     old = load_manifest(manifest_path)["managed_files"]
     new = {}
-    total_copied = 0
+    operations = []
     conflicts = []
     for source_rel, target_rel in SURFACES:
-        copied, found = sync_surface(root, ecc, source_rel, target_rel, old, new)
-        total_copied += copied
+        planned, found = plan_surface(root, ecc, source_rel, target_rel, old, new)
+        operations.extend(planned)
         conflicts.extend(found)
     if conflicts:
-        print("CONFLICTS — no conflicting destination was overwritten:")
+        print("CONFLICTS — synchronization aborted before copying any files:")
         for conflict in conflicts:
             print(f" - {conflict}")
         print("Resolve each conflict deliberately, then rerun the installer.")
         return 2
+    for src, dst, src_hash in operations:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, dst)
+    total_copied = len(operations)
     manifest = {
         "schema_version": 1,
         "source_commit": report["source"]["commit"],
