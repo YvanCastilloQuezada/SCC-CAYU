@@ -1,12 +1,16 @@
 # Governance principles
 
-1. **CAYU executes; SCC governs.** Do not duplicate native runtime capabilities in SCC.
-2. **Evidence over status labels.** No feature is green without an executable acceptance test and retained evidence.
-3. **Deny by default.** Unknown identity, project, tool, budget, or approval state must not authorize execution.
-4. **Separation of budgets.** Runtime token/compute budgets are not project financial budgets.
-5. **Human authority.** Product, financial, legal, production, and externally visible decisions remain gated until explicitly delegated under a bounded policy.
-6. **No hidden host access.** Workers and tools receive only the minimum workspace and credentials required.
-7. **Idempotent side effects.** External writes require stable idempotency keys and provider-side deduplication where supported.
-8. **Append-only evidence.** Governance decisions and acceptance evidence are retained separately from transient execution logs.
-9. **Independent operation.** CAYU must not depend on SCC for its own lifecycle; SCC must not depend on CAYU for persistence of governance decisions.
-10. **No speculative integration.** SCC integration begins only after Cayu API, auth, resource access, recovery, and persistence behavior have been exercised.
+1. **SCC manages the company; CAYU and OpenCode execute work.** SCC is the corporate management and administrative authority, not merely a technical adapter.
+2. **Permanent departments are distinct from project teams.** Departments own recurring functions; SCC assembles temporary cross-functional specialist teams for each engagement.
+3. **One canonical repository.** SCC-CAYU is the single development and integration repository; SCC remains an internal domain/package.
+4. **CAYU owns its native execution lifecycle.** Tasks, sessions, workers, leases, workflows, retries, runtime persistence, recovery and artifacts remain native CAYU responsibilities.
+5. **OpenCode + ECC are specialist capabilities, not corporate authorities.** ECC does not become a task scheduler, official memory store or approval authority.
+6. **SCC owns business authority.** Organizational roles, delegations, business policies, financial budgets, procurement authorization, project decisions, institutional memory, audit and acceptance belong to SCC.
+7. **Enforcement is separate from authority.** CAYU/OpenCode enforce bounded permissions and approvals established by SCC; execution engines cannot self-authorize.
+8. **Evidence over status labels.** No feature is complete without executable acceptance tests and retained evidence.
+9. **Separate budgets.** Project financial budgets and purchasing authority are SCC domains; token, compute, timeout and worker limits are runtime controls. Link reporting without conflating them.
+10. **Human legal authority remains explicit.** AI agents may act only within documented delegations; legal, financial, production and externally visible decisions remain gated as required.
+11. **Append-only traceability.** Governance decisions, evidence and accepted knowledge retain provenance and version history.
+12. **No speculative integration.** Integrate only against documented APIs, verified extension points, explicit permissions and tested recovery behavior.
+
+See [Enterprise Operating Model](architecture/ENTERPRISE_OPERATING_MODEL.md) for the target organization and operating model.
