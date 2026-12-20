@@ -118,6 +118,9 @@ def plan_surface(root: Path, ecc: Path, source_rel: str, target_rel: str, old: d
         dst = root / rel_target
         src_hash = digest(src)
         if dst.exists():
+            if not dst.is_file():
+                conflicts.append(f"{rel_target}: destination exists but is not a regular file")
+                continue
             dst_hash = digest(dst)
             if dst_hash == src_hash:
                 new[rel_target] = src_hash
