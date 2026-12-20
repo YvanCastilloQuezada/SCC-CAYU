@@ -17,6 +17,7 @@ class FakeDispatchClient:
             "plan_id": "plan-1",
             "task_id": "scc-task-1",
             "request_digest": None,
+            "motor_id": "motor-cayu-1",
             "state": state,
             "runtime_name": None,
             "runtime_execution_id": None,
@@ -38,6 +39,10 @@ class FakeDispatchClient:
     async def mark_submission_started(self, intent_id, *, worker_id, fencing_token):
         self.calls.append(("started", intent_id, worker_id, fencing_token))
         return {"state": "SUBMISSION_STARTED"}
+
+    async def consume_dispatch_permit(self, permit_id, *, intent_id, motor_id, request_digest):
+        self.calls.append(("consume", permit_id, intent_id, motor_id, request_digest))
+        return {"permit_id": permit_id, "status": "CONSUMED"}
 
     async def record_runtime_submission(
         self, intent_id, *, worker_id, fencing_token, runtime_name, runtime_execution_id, status
@@ -83,6 +88,8 @@ def valid_request():
         "request_id": "request-1",
         "authorization_ref": "auth-1",
         "dispatch_intent_ref": "intent-1",
+        "dispatch_permit_id": "permit-1",
+        "motor_id": "motor-cayu-1",
         "idea": "Evaluate a new service",
         "context": {"sector": "software"},
     }
@@ -108,6 +115,7 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
             ("claim", "intent-1", "bridge-1", 90),
             ("started", "intent-1", "bridge-1", 4),
             ("record", "intent-1", "bridge-1", 4, "cayu", "scc-opportunity-intent-1", "QUEUED"),
+            ("consume", "permit-1", "intent-1", "motor-cayu-1", request["request_digest"]),
         ]
     asyncio.run(exercise())
 
