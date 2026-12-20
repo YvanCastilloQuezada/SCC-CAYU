@@ -110,3 +110,17 @@ Stop integration and report a conflict if:
 The GitHub compare metadata establishes branch divergence and file-level changes, not a successful local merge, build, test run or runtime compatibility. No local repository checkout, Python test suite, OpenCode install, ECC execution or Ubuntu host operation has been performed as part of this plan.
 
 The next safe deliverable is a file-by-file conflict matrix and a clean integration candidate branch. Only after that candidate passes local tests should PRs be retargeted, closed as superseded, or merged with explicit approval.
+
+## 5.2 Workload identity and motor binding review (2026-12-20)
+
+A focused source comparison of SCC PR #12 and #13 refines the earlier authentication finding:
+
+- PR #12 head `2bed8246b5a5572e7b7d825df681cbb90ab7416a` exposes the canonical authorization/intent APIs but does not apply the later PR #13 execution-principal gate to its dispatch route. It is not the preferred security baseline.
+- PR #13 head `228a9d3155cb0841551dd15b3494f295f4934890` adds an injected `principal_resolver`, requires a trusted `AuthenticatedPrincipal` with `execution:dispatch` for operational dispatch, and requires `execution:reconcile` for reconciliation.
+- PR #13's `AuthenticatedPrincipal` is an immutable identity/permission value object, not a credential verifier. Its docs explicitly require trusted middleware and forbid trusting raw request headers. The tests use injected test resolvers; they do not establish a production identity provider or deployment wiring.
+- The PR #13 WSGI principal gate does not include the mutating dispatch-intent lifecycle routes `claim`, `claim-submission-recovery`, `submission-started`, and `runtime-submission`. Those remain behind the shared service bearer boundary. The supplied `worker_id` is not proof of caller identity. This is an additional route-level gap that must be closed before production.
+- The stronger target is therefore PR #13's principal-gated dispatch/reconciliation pattern, extended to lifecycle mutations and bound to distinct workload principals for Motor 1, Motor 2 and the ECC sandbox runner. PR #12 must not be treated as semantically equivalent.
+
+The new contract `docs/architecture/SCC_WORKLOAD_IDENTITY_AND_MOTOR_BINDING.md` specifies the trusted-verifier flow, server-side motor binding, route coverage, credential lifecycle, separate operational/ECC authorization domains, and negative acceptance tests. It is a proposal only: no production verifier, middleware, workload registry or credential rotation is claimed to exist.
+
+**Integration rule:** SCC owns identity mapping, permissions, revocation and audit. SCC-CAYU contains only the narrow client/adapter. The shared bearer token may remain a coarse service gate during controlled internal operation, but must not stand in for a motor-specific principal. Fencing protects lifecycle ordering; it does not authenticate the caller. Operational dispatch permissions must never authorize ECC sandbox execution.
