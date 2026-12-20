@@ -1,59 +1,57 @@
-# Architecture Decision Record: CAYU as the operational core
+# Architecture Decision Record: SCC-CAYU enterprise operating model
 
-Status: Accepted as the initial architecture  
-Cayu target: 0.28.0
+Status: Accepted as the target responsibility model; implementation and qualification are in progress.
+CAYU target: 0.28.0
 
-## 1. System responsibilities
+## 1. System model
 
-### CAYU (operational authority)
+The product contains one corporate management engine and two complementary execution engines:
 
-Cayu is the sole owner of model inference, agents, task/session lifecycle, worker execution, tools, knowledge, memory, approvals, recovery, runtime budgets, evaluations, and execution environments.
+- **SCC — corporate management engine:** company organization, functional departments, authority, administration, finance, accounting, logistics, human resources, legal/compliance, project portfolio, budgets, institutional memory, audit and acceptance.
+- **Execution engine A — CAYU + OpenCode + ECC:** durable, governed task execution using CAYU's native lifecycle and OpenCode/ECC specialist capabilities.
+- **Execution engine B — OpenCode + ECC:** direct specialist execution for bounded work that does not require CAYU's durable orchestration.
 
-The generated upstream application is the source of truth for its own application composition. This repository must not fork framework internals.
+SCC is not merely a technical authorization adapter. It represents the company's permanent organization and administrative processes. Functional departments persist between projects; project teams are temporary, cross-functional groups assembled for each engagement.
 
-### SCC (governance authority; later phase)
+## 2. Responsibility boundaries
 
-SCC will own business concepts and decisions: portfolio, opportunity, project, business case, lifecycle gates, stakeholder decisions, financial budgets, schedule commitments, acceptance, and operational oversight.
+### SCC — corporate authority and administration
 
-SCC will communicate with Cayu over authenticated, versioned public interfaces. It will not import Cayu's private Python modules or read/write Cayu's database.
+SCC owns the canonical business record for organizational structure, roles, delegations, policies, customer engagements, project portfolio, business cases, project financial budgets, procurement approvals, commitments, institutional/project governance memory, audit and project acceptance.
 
-## 2. Fault and ownership boundaries
+Human ownership and legal authority remain with the owner or explicitly delegated human authority. An AI role does not create legal authority.
 
-- Cayu can continue authorized work when SCC is offline.
-- SCC retains its own governance records when Cayu is offline.
-- A request from SCC is a request, not a grant of unlimited authority.
-- Identity, project scope, resource grants, budget limits, tool policy, and human approval are checked at the execution boundary.
-- Runtime budget and business/financial budget are separate domains.
-- A successful agent response is not automatically a governance approval or project acceptance.
+### CAYU — operational execution lifecycle
 
-## 3. Deployment topology
+CAYU owns native tasks, sessions, workers, leases, workflows, retries, runtime persistence, recovery, artifacts and execution telemetry. It enforces bounded execution permissions and approvals established by SCC; it does not create or override corporate authority, financial approval or project acceptance.
 
-Initial topology is deliberately small:
-- one Cayu application service;
-- Cayu's generated web application/dashboard;
-- persistent Cayu storage;
-- optionally one or more separately managed Cayu workers when the generated app explicitly configures them;
-- an isolated Docker coding sandbox only when the app requires coding execution.
+### OpenCode + ECC — specialist capability layer
 
-No database container is added without a verified need. SQLite is retained for a single-node initial deployment if generated project defaults support it. A multi-node deployment requires a deliberate PostgreSQL design and tested migration path.
+OpenCode is the agent harness for coding and specialist work. ECC supplies reusable OpenCode capabilities. ECC is not a company authority, task scheduler or canonical memory store. Its capabilities are selected per task and constrained by OpenCode permissions and the authorization envelope.
 
-## 4. Repository strategy
+## 3. Memory ownership
 
-- `cayu-app/` is generated from the exact pinned upstream release.
-- `scripts/` and `deploy/` contain deployment glue only.
-- No GitHub Actions workflow is enabled by default; local validation is canonical, and Gitea compatibility is preferred.
-- Generated application changes are reviewed and must continue to pass the upstream `cayu check` contract.
+- SCC: institutional memory, approved decisions, objectives, constraints, project stage/activity status, business budgets, accepted deliverables and official knowledge.
+- CAYU: operational task/session state, worker progress, retries, leases, runtime context, artifacts and execution events.
+- OpenCode: task-local engineering/workspace context.
+- ECC: auxiliary reusable capability knowledge; never official policy or memory until SCC validates and promotes it.
 
-## 5. Version and migration policy
+Use stable IDs and evidence references; do not duplicate stores or permit ungoverned writes into SCC official memory.
 
-Cayu 0.28.0 release notes say storage remains at revision 169 with compatibility floor 161 and no storage migration is required for 0.27.0 -> 0.28.0. Built-in ModelCompactor and PromptCacheCompactor execution-profile material moved from version 3 to 4; sessions using them require execution-profile adoption or a new session. This clean project creates new sessions and does not import historical sessions.
+## 4. Budget separation
 
-## 6. Security boundary
+SCC controls company and project financial budgets, commitments and purchasing authority. CAYU enforces runtime limits such as tokens, timeouts, concurrency and leases. Infrastructure capacity is governed through SCC policy and enforced by runtime configuration. Financial and compute budgets are linked for reporting but remain distinct domains.
 
-- Bind public ingress to loopback until authenticated reverse-proxy/TLS deployment is configured.
-- `--dev` is local trusted development only.
-- Secrets are environment-injected and never committed.
-- Do not mount the whole host home directory.
-- Do not mount SSH keys, Git credentials, Docker socket, or model credentials into coding sandboxes.
-- Coding execution is not a hostile-code security boundary merely because it uses Docker. Follow Cayu's coding product documentation and use trusted repositories only.
-- Any external side effect requires an explicit policy and approval.
+## 5. Execution selection
+
+Use CAYU + OpenCode + ECC for durable, multi-step work requiring task orchestration, retries, recovery and persistent tracking. Use OpenCode + ECC directly for bounded specialist work where CAYU adds no value. SCC assigns the engine, scope, model, permissions, budget and acceptance criteria.
+
+## 6. Repository strategy
+
+SCC-CAYU is the sole canonical development and integration repository. SCC code is an internal package/domain in this repository, not a separately required production repository or competing service. Historical repositories remain read-only references until migration completeness, data equivalence and backups are verified.
+
+## 7. Security and acceptance
+
+Unknown identity, missing authorization, exceeded budget or ambiguous approval fails closed. External, financial, legal, production and customer-visible actions require explicit authorization or documented bounded delegation. Successful execution is not project acceptance.
+
+See [Enterprise Operating Model](architecture/ENTERPRISE_OPERATING_MODEL.md) for organization domains, department responsibilities, project teams, memory, implementation sequence and acceptance tests.
