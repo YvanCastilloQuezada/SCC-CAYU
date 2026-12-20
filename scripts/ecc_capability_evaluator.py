@@ -313,8 +313,10 @@ def main():
             resolved.append(resolve_endpoint(endpoint, timeout))
         except Exception as exc:
             parser.error(f"Endpoint preflight failed for {endpoint['id']}: {exc}")
-    if resolved[0]["model"] == resolved[1]["model"] and resolved[0]["base_url"] == resolved[1]["base_url"]:
-        parser.error("Evaluators resolve to the same model at the same endpoint")
+    if resolved[0]["model"] == resolved[1]["model"]:
+        parser.error("Both endpoints resolve to the same model ID; configure two distinct model identities for independent comparison")
+    if resolved[0]["base_url"] == resolved[1]["base_url"]:
+        parser.error("Both evaluators resolve to the same endpoint; configure two independent local endpoints")
 
     (output / "endpoint-preflight.json").write_text(json.dumps({
         "checked_at": now(),
