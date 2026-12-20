@@ -117,13 +117,13 @@ def main():
     with index_path.open("w", encoding="utf-8") as stream:
         for proposal in proposals:
             target = args.output / f"{proposal['proposal_id']}.json"
-            target.write_text(json.dumps(proposal, indent=2, ensure_ascii=False) + "\\n", encoding="utf-8")
+            target.write_text(json.dumps(proposal, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             stream.write(json.dumps({
                 "proposal_id": proposal["proposal_id"],
                 "capability_id": proposal["origin"]["capability_id"],
                 "status": proposal["status"],
                 "path": target.name,
-            }, ensure_ascii=False) + "\\n")
+            }, ensure_ascii=False) + "\n")
     print(f"Proposals generated: {len(proposals)}")
     print(f"Pending SCC review: {len(proposals)}")
     print("No test was authorized or executed.")
