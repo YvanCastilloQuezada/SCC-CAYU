@@ -48,6 +48,20 @@ Before porting it, reconcile its request fields with the current workflow and CA
 
 PR #7's `governance_gate.py` contains an injected `PrincipalResolver` and an append-only SQLite decision/transition store. This is a useful governance-domain implementation candidate, but its deployment owner and process boundary must be explicit. The database and decision authority must be operated as SCC-owned governance state, not as CAYU's database or a Motor 1 local permission store. The resolver protocol alone is not an identity provider. Keep the component only if SCC owns its runtime, storage, credentials and lifecycle; otherwise move its implementation into the SCC repository and expose an authenticated contract to CAYU.
 
+## 5.1 Cross-repository SCC API verification (2026-12-20)
+
+The SCC repository now has relevant open implementation PRs that must be treated as explicit dependencies, not assumed to exist on `main`:
+
+- SCC PR #12: canonical execution-authorization read API.
+- SCC PR #13: authorization and fenced dispatch-intent APIs; open and mergeable at review.
+- SCC PR #14: expanded governed-dispatch API and threading fix; open but not mergeable at review.
+
+The latest inspected SCC PR #14 head was `77a222bcd01214ed6ae7c3b579755cf0fd5ae9de`. Its API implements the read routes consumed by the CAYU authorization adapter and the claim/fencing/runtime-submission lifecycle. Its source and docs also confirm a critical integration gap: mutating execution routes require both the SCC service bearer token and a trusted `principal_resolver` returning an `AuthenticatedPrincipal` with `execution:dispatch`. The current CAYU worker configuration supplies only the bearer token. The mutation path is therefore not deployable/proven until SCC workload identity is bound through trusted middleware. Do not remove the principal check or trust task-supplied identity.
+
+Detailed field/route mapping, digest compatibility, lifecycle ordering, security gap and acceptance tests are documented in `docs/architecture/SCC_CAYU_OPERATIONAL_DISPATCH_CONTRACT_REVIEW.md`.
+
+PR #14 also vendors CAYU 0.27.0 while the target runtime is CAYU 0.28.0. Qualify the adapter against the actual 0.28.0 API; do not infer compatibility from the SCC vendor tree.
+
 ## 6. Required integration sequence
 
 ### Phase A — freeze and inventory
