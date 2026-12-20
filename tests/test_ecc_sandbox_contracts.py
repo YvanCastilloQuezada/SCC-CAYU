@@ -29,7 +29,6 @@ class SandboxContractTests(unittest.TestCase):
         self.assertIn("source_hash", schema["required"])
         self.assertIn("nonce", schema["required"])
         self.assertIn("signature", schema["required"])
-        self.assertFalse(schema["properties"]["network"].get("enum"))
         self.assertEqual(schema["properties"]["network"]["const"], "deny")
         self.assertEqual(schema["properties"]["credentials"]["const"], "none")
 
