@@ -72,10 +72,12 @@ def capability_key(record):
                 return category, "/".join(parts[:index + 2])
     if category == "agent" and len(parts) >= 4:
         return category, "/".join(parts[:4])
-    if category in {"command", "custom_tool"}:
-        return category, "/".join(parts[:-1])
+    if category in {"command", "custom_tool", "agent"}:
+        return category, path.with_suffix("").as_posix()
     if category == "hook_or_plugin":
-        return category, "/".join(parts[:4]) if len(parts) >= 4 else "/".join(parts[:-1])
+        if len(parts) >= 4:
+            return category, "/".join(parts[:4])
+        return category, path.with_suffix("").as_posix()
     if category in {"memory_or_learning", "planning_or_orchestration", "security_or_audit"}:
         marker = "memory-vault" if "memory-vault" in record["path"].lower() else (
             "plan-canvas" if "plan-canvas" in record["path"].lower() else category
