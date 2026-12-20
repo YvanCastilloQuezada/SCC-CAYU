@@ -92,8 +92,8 @@ class SCCDispatchClient:
         claims = {"iss": self.workload_issuer, "sub": self.workload_principal_id,
                   "motor_id": self.workload_motor_id, "aud": self.workload_audience,
                   "iat": issued, "exp": issued + 60, "jti": secrets.token_urlsafe(24)}
-        signing = encode(json.dumps(header, sort_keys=True, separators=(",", ":")).encode()) + "." + encode(
-            json.dumps(claims, sort_keys=True, separators=(",", ":")).encode()
+        signing = encode(json.dumps(header, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()) + "." + encode(
+            json.dumps(claims, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()
         )
         signature = hmac.new(self.workload_secret.encode("utf-8"), signing.encode("ascii"), hashlib.sha256).digest()
         return signing + "." + encode(signature)
