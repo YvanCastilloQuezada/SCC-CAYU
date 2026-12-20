@@ -1,23 +1,36 @@
 # ECC library integration
 
-## Decision
+## Decision and source pin
 
-ECC is retained as an upstream Git submodule at `vendor/ECC`, pinned to commit
-`794513ac4b188d2bca645a9e44e258c89c8ba92e` (ECC v2.2.3). The upstream MIT
-license and original directory structure remain intact.
+ECC is retained as an upstream Git submodule at `vendor/ECC`, pinned to
+`794513ac4b188d2bca645a9e44e258c89c8ba92e` (ECC OpenCode package v2.2.3).
+The complete upstream source and MIT license remain intact.
 
-The installation target is this repository's OpenCode harness. The bootstrap
-script synchronizes:
+## Capability inventory and installation surfaces
 
-- the complete ECC OpenCode payload from `vendor/ECC/.opencode/` into
-  `.opencode/`: agents, commands, plugins, tools, prompts, instructions,
-  configuration, build metadata and supporting files;
-- the complete shared skill collection from `vendor/ECC/.agents/skills/`
-  into `.agents/skills/`, rather than only the curated default skill list.
+The upstream tree is the authoritative library. The installer synchronizes
+three distinct surfaces without flattening their different purposes:
+
+1. `vendor/ECC/`: complete upstream source, including harness adapters,
+   design documents, maintenance scripts, examples, tests, and supporting
+   resources.
+2. `skills/`: the complete root ECC skills catalog. This is required because
+   ECC's OpenCode config declares the project skills path as `../skills`
+   relative to `.opencode/opencode.json`.
+3. `.agents/skills/`: the separate shared-agent skill catalog.
+4. `.opencode/`: complete OpenCode-specific payload, including agent prompts,
+   commands, instructions, plugins, custom tools, package/build metadata, and
+   OpenCode configuration.
+
+The catalog covers agents, skills, commands, rules/instructions, hooks,
+custom tools, memory/learning utilities, planning/orchestration assets,
+security/audit tooling, and supporting scripts/references. Some items such as
+AgentShield are research/evidence or integration surfaces, not necessarily a
+standalone executable product; each must be assessed before activation.
 
 Other harness adapters (`.claude`, `.codex`, `.cursor`, `.gemini`, etc.)
-remain available in the upstream submodule for reference, but are not copied
-into OpenCode's active configuration.
+remain available in the complete upstream source but are not copied into the
+active OpenCode configuration.
 
 ## Install / refresh
 
@@ -27,11 +40,10 @@ From the repository root:
 bash scripts/install-ecc-opencode.sh
 ```
 
-This initializes the pinned submodule and synchronizes its complete OpenCode
-payload and shared skills. Re-run it after intentionally updating the ECC
-submodule pin.
+The script initializes the pinned submodule and synchronizes the full skills
+and OpenCode trees. It does not delete unrelated local files.
 
-Build the plugin:
+Build the OpenCode plugin:
 
 ```bash
 cd .opencode
@@ -39,24 +51,29 @@ npm install
 npm run build
 ```
 
-Start OpenCode from the repository root so it discovers the project-level
-configuration and skill paths.
+Start OpenCode from the repository root so it discovers the project config and
+the full `skills/` path.
 
-## Safety boundary
+## Ownership boundaries
 
-"Installed" means the complete compatible library is present and discoverable.
-It does not mean every action is automatically trusted. Review OpenCode native
-permission rules before granting shell, write, network, MCP, or external-service
-access. ECC's hooks provide automation and advisory checks; they are not a
-security boundary and cannot replace OpenCode's native permission enforcement.
+- ECC supplies reusable engineering capabilities and workflows.
+- OpenCode supplies the interactive harness and native tool permission model.
+- CAYU owns durable operational execution, tasks, workers, leases, workflows,
+  and recovery. ECC orchestration must not create a competing durable engine.
+- SCC owns institutional governance, authorization, budgets, audit, and
+  acceptance. ECC memory/learning assets may propose or retain technical
+  knowledge, but cannot independently change SCC policy or authorize work.
 
-Do not enable auto-approval or broad host access merely to make every tool
-available. Credentials must remain outside Git and be supplied through the
-approved runtime environment.
+## Security
+
+Availability is not blanket authorization. Review OpenCode native permission
+rules before granting shell, write, network, MCP, or external-service access.
+ECC hooks provide automation and advisory checks; they are not a security
+boundary. Credentials must remain outside Git.
 
 ## Updating ECC
 
 Update only through a reviewed submodule pointer change. Record the new
-upstream commit, review release notes and breaking changes, rerun the
-installation script, build the OpenCode plugin, and execute repository tests.
-Do not track upstream `main` implicitly at runtime.
+upstream commit, inspect release notes and changed capabilities, rerun the
+installer, rebuild the OpenCode plugin, and execute repository tests. Do not
+track upstream `main` implicitly at runtime.
