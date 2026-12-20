@@ -1,35 +1,52 @@
-# SCC-CAYU Cockpit — foundation
+# SCC-CAYU Operator Cockpit — five-zone workspace
 
-Standalone interface foundation for eight modules: Dashboard, Projects, SCC Governance, CAYU Operations, OpenCode, GPU & Models, Artifact Vault, and Audit & Security.
+This branch contains a browser-only frontend prototype for the operator workspace.
 
-## Current scope
+## Run
 
-Navigation and initial module views are implemented. This is not an activated control plane. Backend data, authentication, authorization, live events, and operational actions are intentionally not connected. The UI labels these integration points as pending and does not fabricate live status or metrics.
-
-## Run locally for visual review
-
-From this directory run:
+From this directory:
 
     python3 -m http.server 3003
 
-Open http://127.0.0.1:3003. This does not activate SCC, CAYU, OpenCode, ECC, GPU runtimes, or operational endpoints.
+Open http://127.0.0.1:3003.
 
-## Integration boundaries
+## Workspace layout
 
-- SCC remains the governance authority: identity, policy, authorization, limits, revocation, audit, reconciliation.
-- CAYU 0.28.0 remains the execution engine: agents, TaskStore, workers, workflows, sessions, cancellation and recovery.
-- OpenCode remains the coding worker; ECC capabilities are consumed from its existing installation and are not reimplemented in the Cockpit.
-- GPU/model telemetry must come from verified runtime and host telemetry, not hard-coded values.
-- Artifact metadata and integrity must come from authoritative artifact/evidence stores.
+- Left rail: project context, route, lifecycle phases and source status.
+- Central workspace: one or two independently selectable panes.
+- Inner right rail: contextual configuration, catalog and parameters.
+- Outer right rail: persistent copilot conversation and request composer.
+- Top navigation: project context, route/stage indicators and system modules.
 
-## Next phase — activation
+## Included prototype views
 
-1. Confirm deployed endpoints and authentication contracts.
-2. Implement typed, read-only adapters and verify source timestamps.
-3. Add project and governance actions only after authorization contracts are tested.
-4. Connect CAYU observability through supported interfaces, not direct database writes.
-5. Connect OpenCode sessions and ECC metadata without duplicating ECC skills.
-6. Connect GPU/inference telemetry with GPU identity verified from process/runtime evidence.
-7. Connect artifact and audit stores, including cryptographic verification.
-8. Add live updates, failure states, timeout handling, and provenance.
-9. Perform integration and security acceptance tests before activation.
+Dashboard, Projects, SCC Governance, Agent Catalog, Memory, CAYU Operations, OpenCode + ECC, External Partners, GPU & Models, Stage Results/Artifacts, and Audit.
+
+Route A includes ten lifecycle phases; Route B includes seven. The UI distinguishes project route and stage context. The prototype includes candidate OPC/SDLC agent catalog entries and an extensible partner list.
+
+## ECC and external partners
+
+ECC is treated as a capability set consumed from the existing OpenCode installation. This prototype does not install, clone, modify or execute ECC. The integration must inspect the existing OpenCode/ECC installation and expose version, skills, tool permissions, invocation events and results through a server-side adapter.
+
+External providers and agents are separate from the internal OPC/SDLC catalog. Each partner must be registered with an adapter, declared capabilities, identity/authentication, project scope, permissions, cost limits, data handling policy, health, provenance and audit events. A model provider is not automatically an agent, and a hardware runtime is not an external agent partner.
+
+## Important limitations
+
+This is a design/prototype layer only. It does not connect to SCC, CAYU, OpenCode, ECC, external providers, GPU telemetry, memory stores or artifact repositories. Creating a project in this prototype changes only browser-local state; it does not create an authoritative SCC project. The copilot records a local draft intent only; it does not execute tasks.
+
+No real agent assignments, memory retrievals, code diffs, session events, test results, GPU metrics, authorizations or operational health are fabricated. Live code streaming requires actual OpenCode session/file/diff events from a verified adapter.
+
+## Integration rules
+
+- SCC is the governance authority.
+- CAYU 0.28.0 is the execution engine.
+- OpenCode remains the coding worker; use its existing ECC installation.
+- IA-LAB remains an independent model/GPU/evaluation system.
+- External partners are accessed through isolated, authenticated adapters.
+- No direct writes to another subsystem's database.
+- No secrets in browser-delivered HTML/JavaScript.
+- Read-only observability first; governed actions only after identity, authorization, cancellation, audit and integration tests pass.
+
+## Validation status
+
+GitHub file updates have been committed. Browser rendering, JavaScript syntax checks, accessibility checks, responsive testing and backend integration tests have not been run in the user's local environment. Do not treat this prototype as deployed or production-ready.
