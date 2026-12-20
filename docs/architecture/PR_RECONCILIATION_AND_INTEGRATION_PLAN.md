@@ -24,7 +24,7 @@ The target integration must retain:
 - distinct workload identities for Motor 1 and Motor 2;
 - separate operational-work and ECC-sandbox-test authorization domains.
 
-## 3. Required integration sequence
+## 5. Required integration sequence
 
 ### Phase A — freeze and inventory
 1. Record immutable head SHAs of PR #7, #8 and #9 before any integration operation.
@@ -57,7 +57,7 @@ Run locally, not through GitHub Actions:
 
 No installation or execution on the production Ubuntu host is implied by these repository changes.
 
-## 4. Stop conditions
+## 6. Stop conditions
 
 Stop integration and report a conflict if:
 - an existing CAYU worker/lease/recovery capability would be duplicated;
@@ -67,7 +67,7 @@ Stop integration and report a conflict if:
 - a source SHA, model identity, sandbox image digest or runner identity cannot be verified;
 - a change requires force-pushing or deleting an existing PR branch.
 
-## 5. Current evidence limitations
+## 7. Current evidence limitations
 
 The GitHub compare metadata establishes branch divergence and file-level changes, not a successful local merge, build, test run or runtime compatibility. No local repository checkout, Python test suite, OpenCode install, ECC execution or Ubuntu host operation has been performed as part of this plan.
 
