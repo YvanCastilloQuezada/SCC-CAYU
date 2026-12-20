@@ -81,3 +81,48 @@ OpenAI-compatible endpoints for independent static assessments. It records
 inventory and model reports. It is not yet a sandbox executor, benchmark
 framework, or production integration mechanism. Validate it against a small
 sample before running the complete catalog.
+
+## Test proposal and SCC authorization boundary
+
+The static-review response schema also accepts model-proposed tests. Each proposal
+must specify a test type, objective, procedure, acceptance criteria, risk level,
+and required environment. Supported types are static analysis, unit test,
+integration test, performance test, security review, and manual review. Model
+responses must not contain executable shell commands or claim that a test ran.
+
+Run `scripts/ecc_test_plan_manager.py` after static evaluation to convert those
+proposals into individual JSON review records under
+`var/ecc-evaluation/test-proposals/`. The records are always created with
+`status=pending_scc_review`, `authorized=false`, and `executed=false`.
+They contain the capability source hash and evaluator provenance. This is a
+proposal generator, not an authorization verifier or test runner.
+
+### Required SCC authorization record before any future execution
+
+A future sandbox executor must accept authorization only from an authenticated
+SCC decision interface, never from model output or a user-editable local JSON
+file alone. The authorization must bind all of the following:
+
+- exact proposal ID and immutable capability/source hash;
+- explicit approved decision and SCC authorization ID;
+- exact sandbox profile and immutable sandbox image/runtime identity;
+- exact command and argument allowlist (no free-form shell);
+- explicit read-only source mounts and dedicated writable output directory;
+- network denied by default, credentials absent, and no host socket/device mounts;
+- hard CPU, memory, process-count, disk, and wall-clock limits;
+- expiration time, issuer identity, audit event, and one-time execution nonce;
+- output artifact hashes and terminal status returned to SCC.
+
+Any changed source hash, command, image, scope, or expired authorization must
+invalidate the approval. A proposal is not executable merely because both
+models agree or because it has a high score.
+
+### Current phase boundary
+
+Implemented stages: complete source inventory, logical capability grouping,
+two-model independent static review, structured model-proposed tests, and
+pending-SCC proposal records.
+
+Not implemented: authenticated SCC authorization API, sandbox provisioning,
+command runner, resource enforcement, artifact attestation, and runtime/GPU
+benchmark collection. No execution is possible through the proposal manager.
