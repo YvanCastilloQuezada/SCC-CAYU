@@ -105,10 +105,16 @@ async def submit_opportunity_evaluation(
 
     intent_id = request.get("dispatch_intent_ref")
     authorization_id = request.get("authorization_ref")
+    dispatch_permit_id = request.get("dispatch_permit_id")
+    motor_id = request.get("motor_id")
     if not isinstance(intent_id, str) or not intent_id.strip():
         raise SCCDispatchSubmissionError("dispatch_intent_ref is required")
     if not isinstance(authorization_id, str) or not authorization_id.strip():
         raise SCCDispatchSubmissionError("authorization_ref is required")
+    if not isinstance(dispatch_permit_id, str) or not dispatch_permit_id.strip():
+        raise SCCDispatchSubmissionError("SCC dispatch_permit_id is required")
+    if not isinstance(motor_id, str) or not motor_id.strip():
+        raise SCCDispatchSubmissionError("SCC motor_id is required")
 
     digest = opportunity_request_digest(request)
     if digest != request.get("request_digest"):
@@ -126,6 +132,7 @@ async def submit_opportunity_evaluation(
         "plan_id": request["plan_id"],
         "task_id": request["scc_task_id"],
         "request_digest": digest,
+        "motor_id": motor_id,
     }
     for field, expected in expected_scope.items():
         if intent.get(field) != expected:
@@ -144,6 +151,10 @@ async def submit_opportunity_evaluation(
             )
         # SUBMITTED reserves the exact runtime identity before the task becomes
         # visible to workers. A crash here is recovered by creating this same ID.
+        await scc_dispatch_client.consume_dispatch_permit(
+            dispatch_permit_id, intent_id=intent_id, motor_id=motor_id,
+            request_digest=digest,
+        )
         return await _create_or_recover_task(
             app, task_id=deterministic_task_id, request_input=expected_input,
             intent_id=intent_id, authorization_id=authorization_id, digest=digest,
@@ -191,6 +202,10 @@ async def submit_opportunity_evaluation(
         raise SCCDispatchSubmissionError("SCC did not persist the exact CAYU task identity")
     if recorded.get("state") != "SUBMITTED":
         raise SCCDispatchSubmissionError("SCC did not confirm SUBMITTED state")
+    await scc_dispatch_client.consume_dispatch_permit(
+        dispatch_permit_id, intent_id=intent_id, motor_id=motor_id,
+        request_digest=digest,
+    )
     return await _create_or_recover_task(
         app, task_id=deterministic_task_id, request_input=expected_input,
         intent_id=intent_id, authorization_id=authorization_id, digest=digest,
