@@ -62,8 +62,9 @@ class SCCIdentityContractTests(unittest.TestCase):
         document = (ROOT / "docs/architecture/SCC_IDENTITY_AND_TRUST_MODEL.md").read_text(encoding="utf-8")
         runner_row = next(line for line in document.splitlines() if line.startswith("| `ecc.authorization.issue`"))
         self.assertIn("SCC governance only", runner_row)
-        self.assertIn("| ECC runner | no |", document)
-        self.assertIn("| Model endpoint | no |", document)
+        self.assertIn("| `ecc.authorization.issue` | SCC governance only | no | no | no |", document)
+        self.assertIn("| `ecc.authorization.revoke` | SCC governance only | no | no | no |", document)
+        self.assertIn("| `ecc.run.accept` | designated SCC authority only | no | no | no |", document)
 
 
 if __name__ == "__main__":
