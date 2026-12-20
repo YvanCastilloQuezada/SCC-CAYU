@@ -165,3 +165,63 @@ A static shared bearer token may remain as an outer service gate during a contro
 ## 9. Evidence boundary
 
 This document is a source-grounded architecture contract based on the GitHub revisions listed above. It is not evidence that a production identity provider, verifier, middleware, workload registry, credential rotation, or route-level lifecycle protection exists. No tests, live API calls, deployments or host changes were performed for this review.
+
+## 10. Confirmed implementation defect in SCC PR #13: lifecycle routes are bearer-only
+
+A line-level review of SCC PR #13 head `228a9d3155cb0841551dd15b3494f295f4934890` confirms this is not merely missing deployment wiring.
+
+### 10.1 API control flow
+
+In `src/scc_core/api.py`:
+- the top-level `create_app` gate checks the shared `Authorization: Bearer ...` token;
+- the `principal_resolver` branch is selected for `POST /v1/operations/dispatch`, intent `/dispatch`, and intent `/reconcile`;
+- the intent lifecycle routes are handled by a later `_route` branch, which does not require or receive a principal;
+- `claim` and `claim-submission-recovery` accept `worker_id` and `lease_seconds` from the JSON body;
+- `submission-started` accepts `worker_id` and `fencing_token` from the JSON body;
+- `runtime-submission` accepts `worker_id`, `fencing_token`, runtime identity and status from the JSON body.
+
+The governance store verifies that the supplied worker ID matches the stored claim owner and that the fencing token/lease/state are current. This is useful concurrency protection, but the API has not authenticated that the caller is entitled to assert that worker ID.
+
+### 10.2 Existing tests demonstrate the gap
+
+In `tests/test_scc_api.py` test `test_dispatch_intent_read_and_fenced_submission_lifecycle`, the test helper's default app has no `principal_resolver`. The test successfully:
+1. claims an intent using bearer token plus `worker_id="cayu-bridge-1"`;
+2. marks submission started using the same caller-supplied worker ID and fencing token;
+3. records runtime submission using that same caller-supplied worker ID.
+
+The test rejects a different worker ID, but it does not test an authenticated caller attempting to impersonate the expected worker. `test_execution_dispatch_intent_machine_api_requires_bearer_token` proves only that a wrong bearer token is rejected. Therefore the existing suite proves token possession and fencing behavior, not workload identity for these mutations.
+
+### 10.3 Required correction
+
+The API must require a trusted principal for every mutating intent lifecycle route. At minimum:
+- `claim` and `claim-submission-recovery` require an authorized workload principal;
+- `submission-started` and `runtime-submission` require the same verified principal bound to the current claim;
+- the effective worker identity must be derived from the verified principal or resolved by SCC from a server-side principal-to-worker mapping;
+- a body-supplied `worker_id` must either be removed from the public contract or treated only as a correlation value that must exactly match the server-derived worker identity;
+- principal permission and motor binding must be checked before any governance-store mutation.
+
+The simplest safe mapping is a server-side mapping from verified principal (issuer + principal ID) to a registered execution worker ID and motor ID. SCC must not trust a client-selected worker ID to establish that mapping. A principal for Motor 2 must not be able to claim Motor 1's CAYU intent.
+
+Do not merely wrap the existing bearer token in a header named `X-Principal-ID`. Do not infer identity from the token string unless SCC verifies that token through a dedicated credential verifier and maps its authenticated subject server-side. Keep the bearer as an outer service gate if required, but it does not replace the principal.
+
+### 10.4 Acceptance tests that must be added to SCC
+
+The following are implementation tests for the SCC repository, not tests already present in SCC-CAYU:
+
+1. A bearer-authenticated request with no trusted principal is rejected for each of the four lifecycle mutation routes.
+2. A plain string or malformed resolver result is rejected for each route.
+3. A principal without the lifecycle permission is rejected before the governance store is called.
+4. A valid Motor 1 principal can claim only intents assigned to Motor 1 and is bound to the SCC-resolved worker ID.
+5. A valid Motor 2 principal cannot claim or advance a Motor 1 CAYU intent, even if it supplies Motor 1's worker ID.
+6. A caller cannot replace its verified worker identity by changing `worker_id` in the request body.
+7. A different authenticated principal cannot advance another principal's claim even when it knows the correct fencing token.
+8. Existing stale-fencing, expired-lease, duplicate-transition and recovery tests continue to pass.
+9. Read-only projections retain their intended service-level authentication and do not accidentally gain mutation permissions.
+
+These tests should use a fake trusted resolver at the WSGI boundary and assert both HTTP response and that the governance mutation method was not invoked on denial.
+
+### 10.5 Deployment composition is also absent in the reviewed contract
+
+SCC PR #13 changes `api.py`, runtime/governance modules, tests and API documentation; it does not add a production server entrypoint or identity middleware. Its own API documentation says a deployment entrypoint/server supervisor is not included and shows a resolver as an integration example. Consequently, even after route-level enforcement is corrected, production remains blocked until a trusted process composition injects the verifier-backed resolver and the service is deployed behind TLS/network controls with secrets supplied out-of-band.
+
+**Conclusion:** this is a concrete API authorization defect plus a separate deployment-composition gap. Fencing is not authentication. A valid bearer token plus a forged `worker_id` must never be enough to mutate an SCC dispatch intent.
