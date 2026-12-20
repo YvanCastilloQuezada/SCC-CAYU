@@ -2,7 +2,6 @@
 from __future__ import annotations
 import hmac, os, sys, traceback
 from typing import Any
-from uuid import uuid4
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from app import build_app
@@ -38,6 +37,8 @@ def main():
 
         try:
             client = SCCDispatchClient.from_environment()
+            if not os.environ.get("SCC_WORKLOAD_PRINCIPAL_ID", "").strip():
+                raise ValueError("SCC_WORKLOAD_PRINCIPAL_ID is required")
             print("[HANDLER] from_environment() OK", file=sys.stderr, flush=True)
         except (TypeError, ValueError) as exc:
             print(f"[HANDLER] from_environment() FAILED: {exc}", file=sys.stderr, flush=True)
@@ -48,7 +49,7 @@ def main():
                 cayu_app,
                 request=payload,
                 scc_dispatch_client=client,
-                worker_id=f"cayu-scc-dispatch:{uuid4().hex}",
+                worker_id=os.environ.get("SCC_WORKLOAD_PRINCIPAL_ID", "").strip(),
             )
             print(f"[HANDLER] submit_opportunity_evaluation OK: task_id={task.id}", file=sys.stderr, flush=True)
         except SCCDispatchAPIError as exc:
