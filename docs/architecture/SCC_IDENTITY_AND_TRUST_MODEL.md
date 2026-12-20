@@ -88,15 +88,22 @@ Revocation is checked at authorization consumption and before the runner starts.
 - Model endpoints: untrusted inference services; output is evidence/input, never authority.
 - ECC runner: isolated service principal; may consume a specific authorization and return evidence, never approve or accept its own run.
 
-## 8. Implementation boundary and current gaps
+## 8. Existing implementation evidence and remaining gaps
 
-This document and its schemas define contracts only. They do not implement:
-- SCC principal registry, workload identity provider or authentication middleware;
+A review of the separate, still-open PR #7 branch (`integration/scc-cayu-governed-dispatch-20261219`) found useful partial foundations:
+- `Principal` and an injected `PrincipalResolver` protocol in `packages/opc_agents/src/opc_agents/governance_gate.py`;
+- a SQLite append-only governance decision/transition ledger with human-principal and project-scope checks;
+- a read-only `SCCAuthorizationAdapter` in `packages/opc_agents/src/opc_agents/scc_authorization.py` that checks an authorization/dispatch-intent record, request digest, ALLOW decision, revocation timestamp, expiry, policy version, limits and runtime task binding, failing closed when SCC is unavailable.
+
+These are not yet proof of a complete identity and trust plane. PR #7 is a separate unmerged branch, so its code must be reconciled and tested before being treated as part of this PR's runtime. Its resolver is an injected interface, not a demonstrated persistent principal registry or workload identity provider. The inspected adapter uses a bearer token and read-only GET checks; the inspected code does not establish Ed25519 signed assertions, pinned-key verification, key lifecycle, atomic one-time nonce consumption, runner attestation or a tamper-evident workload authentication chain.
+
+This document and its schemas define the target contract. They do not implement:
+- a production SCC principal registry, workload identity provider or complete authentication middleware (the PR #7 resolver is only an injected interface);
 - private-key storage/KMS, signing, verification, rotation or revocation service;
 - scope evaluation or policy enforcement;
 - atomic nonce ledger or replay protection;
 - signed runner attestation or host/container integrity measurement;
-- append-only tamper-evident audit storage;
+- a cryptographically tamper-evident audit chain anchored to trusted keys (PR #7 has an append-only SQLite ledger with record digests, which is a useful but incomplete foundation);
 - sandbox runtime, isolation or revocation-aware process control.
 
 These are implementation prerequisites, not implied capabilities. Until they exist and pass tests, the ECC runner remains non-executing and model-proposed tests remain pending SCC review.
