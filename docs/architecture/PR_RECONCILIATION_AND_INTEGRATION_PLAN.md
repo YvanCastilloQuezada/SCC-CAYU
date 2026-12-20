@@ -24,7 +24,31 @@ The target integration must retain:
 - distinct workload identities for Motor 1 and Motor 2;
 - separate operational-work and ECC-sandbox-test authorization domains.
 
-## 5. Required integration sequence
+## 5. Detailed workflow and authorization compatibility findings
+
+### Opportunity workflow
+
+The PR #7 workflow blob (`018f46ebc801fc8faacd9d2ceb4265055daae7a8`) and current-main/PR #8 workflow blob (`479102e302a716bd69f73c903cdb4cb3779aafe8`) are different.
+
+The current-main version is the correct base because it carries the expanded dossier contract (`plan_id` and `scc_task_id`), measured model-usage reporting, and explicit task-worker lease parameters. It also avoids binding the same CAYU task lease to each durable child session; CAYU's task lease remains owned by the worker and workflow replay remains owned by the workflow journal.
+
+The PR #7 variant predates those refinements and emits older event names/payloads and a smaller completion/receipt contract. Do not copy its workflow over current main. Port only a narrowly justified change after comparing the relevant tests and public CAYU 0.28.0 behavior.
+
+### Request digest
+
+The PR #7 digest blob (`37375fa41d207c3313895436b0842436acd55981`) and current-main/PR #8 digest blob (`300d6487eeb16af07eb0ca9723b2d895ec079970`) serialize the same six authorized fields: `project_id`, `plan_id`, `scc_task_id`, `request_id`, `idea`, and `context`. Both use UTF-8 JSON with sorted keys, compact separators, non-ASCII preservation and NaN rejection. Their intended digest bytes are compatible for valid inputs. The PR #7 version adds an explicit conversion of serialization errors to `ValueError`; this is a small safe hardening candidate, but should be applied with its tests rather than by replacing the current module wholesale.
+
+### SCC authorization adapter
+
+PR #7 adds `scc_authorization.py` and focused tests. The adapter is read-only and fail-closed: it checks a request digest, ALLOW decision, project/plan/task scope, revocation, expiry, policy version, token limits, submitted dispatch intent and CAYU runtime execution ID. It currently uses a bearer token over HTTP(S), not the signed workload-identity/lease protocol proposed by the ECC test contract. It is an operational-dispatch adapter, not an ECC sandbox-test authorization client.
+
+Before porting it, reconcile its request fields with the current workflow and CAYU task input. Confirm the SCC endpoint response contract and test that the worker cannot claim or run work before verification. Preserve its tests, then add negative tests for malformed records, missing limits, timezone-naive expiry, endpoint identity and any replay/fencing semantics required by the real SCC API. Do not claim cryptographic workload identity or one-time nonce consumption from this adapter.
+
+### Governance gate ownership
+
+PR #7's `governance_gate.py` contains an injected `PrincipalResolver` and an append-only SQLite decision/transition store. This is a useful governance-domain implementation candidate, but its deployment owner and process boundary must be explicit. The database and decision authority must be operated as SCC-owned governance state, not as CAYU's database or a Motor 1 local permission store. The resolver protocol alone is not an identity provider. Keep the component only if SCC owns its runtime, storage, credentials and lifecycle; otherwise move its implementation into the SCC repository and expose an authenticated contract to CAYU.
+
+## 6. Required integration sequence
 
 ### Phase A — freeze and inventory
 1. Record immutable head SHAs of PR #7, #8 and #9 before any integration operation.
@@ -57,7 +81,7 @@ Run locally, not through GitHub Actions:
 
 No installation or execution on the production Ubuntu host is implied by these repository changes.
 
-## 6. Stop conditions
+## 7. Stop conditions
 
 Stop integration and report a conflict if:
 - an existing CAYU worker/lease/recovery capability would be duplicated;
@@ -67,7 +91,7 @@ Stop integration and report a conflict if:
 - a source SHA, model identity, sandbox image digest or runner identity cannot be verified;
 - a change requires force-pushing or deleting an existing PR branch.
 
-## 7. Current evidence limitations
+## 8. Current evidence limitations
 
 The GitHub compare metadata establishes branch divergence and file-level changes, not a successful local merge, build, test run or runtime compatibility. No local repository checkout, Python test suite, OpenCode install, ECC execution or Ubuntu host operation has been performed as part of this plan.
 
