@@ -40,5 +40,6 @@
     "integration_cost": "What dependencies, configuration, and maintenance burden are introduced?",
     "overlap": "Does it duplicate OpenCode, ECC, CAYU, or SCC native capabilities?",
     "gpu_suitability": "Can the configured local models evaluate or use it within available memory and context?"
-  }
+  },
+  "source_revision": "794513ac4b188d2bca645a9e44e258c89c8ba92e"
 }
