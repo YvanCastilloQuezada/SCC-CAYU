@@ -357,7 +357,8 @@ def main():
             evaluations = [future.result() for future in futures]
             comparison = compare_assessments(evaluations)
             entry = {
-                "timestamp": now(), "capability": capability,
+                "timestamp": now(), "upstream_commit": config.get("source_revision"),
+                "capability": capability,
                 "mode": "static_review_only", "execution_performed": False,
                 "evaluations": sorted(evaluations, key=lambda x: x["evaluator_id"]),
                 "comparison": comparison,
