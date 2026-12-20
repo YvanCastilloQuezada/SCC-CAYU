@@ -159,3 +159,20 @@ Implemented in this phase: authorization JSON Schema, execution-evidence JSON Sc
 
 Still not implemented: SCC authenticated decision API, cryptographic signature verification and key rotation, atomic nonce consumption/revocation, sandbox runtime provisioning, command runner, resource enforcement, evidence attestation, and live tests. Therefore **no ECC test can be executed yet**. The new schemas and profile definitions are specifications only.
 
+## SCC API contract specification
+
+The transport-neutral lifecycle is documented in
+`docs/architecture/SCC_ECC_AUTHORIZATION_API_CONTRACT.md`. The companion
+`schemas/ecc-scc-api-contract.schema.json` defines the proposal-submission,
+one-time authorization-consumption request, and signed execution-lease
+payloads. Its proposal fields intentionally preserve the evaluator's actual
+output fields, including `title`, `required_environment`, and optional
+`estimated_runtime_seconds`; SCC must not silently discard model provenance
+or test context.
+
+This is an interface contract, not a claim that the SCC repository currently
+implements these endpoints. The current SCC GitHub repository is a
+documentation-first scaffold; the API, identity provider, signing-key
+management, revocation store, and atomic nonce ledger must be implemented in
+SCC before this lab can request real execution approvals.
+
