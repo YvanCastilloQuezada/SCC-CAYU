@@ -102,3 +102,23 @@ Do not merge PR #7, #8, #9 or SCC PR #12/#13/#14 as-is. Resolve the authenticati
 ## 8. Evidence boundary
 
 This review is based on GitHub source contents at the revisions listed above. It does not establish that any SCC endpoint is running, that the CAYU service route is deployed, that credentials are configured, or that end-to-end requests succeed. No tests or live service calls were executed.
+
+## 9. Follow-up comparison: SCC PR #12 vs #13 (2026-12-20)
+
+A direct source inspection of the two mergeable candidate branches changes the earlier comparison:
+
+- PR #12 `src/scc_core/api.py` at head `2bed8246b5a5572e7b7d825df681cbb90ab7416a` exposes the canonical API but does not apply the later trusted-principal gate to the opportunity dispatch route. Do not treat it as security-equivalent to PR #13.
+- PR #13 `src/scc_core/api.py` at head `228a9d3155cb0841551dd15b3494f295f4934890` requires the injected `principal_resolver` to return `AuthenticatedPrincipal` with `execution:dispatch` for dispatch and `execution:reconcile` for reconciliation.
+- PR #13 `identity.py` blob `26f38cc57c60325f562abd365c6e5bca06f63dcc` explicitly says the type does not authenticate credentials. Its `principal_resolver` is an integration hook; the trusted verifier/middleware and production composition are not implemented by this abstraction.
+- PR #13's API gate does not cover the mutating intent lifecycle routes `claim`, `claim-submission-recovery`, `submission-started` and `runtime-submission`. These remain protected only by the shared bearer check in the reviewed branch. The request's `worker_id` must not be treated as authenticated identity.
+
+Accordingly, PR #13 is the stronger reference for principal-gated dispatch/reconciliation, but it still requires production identity middleware and route-level protection for lifecycle mutations. This does not invalidate the earlier PR #14 finding; it adds a more precise comparison of the candidate branches. Do not weaken PR #13's dispatch principal gate to accommodate the current CAYU bearer-only client.
+
+The required target is motor-specific workload identity:
+- Motor 1 CAYU/OpenCode/ECC;
+- Motor 2 OpenCode/ECC;
+- ECC sandbox runner, in a separate authorization domain.
+
+SCC must derive these principals from verified credentials and a server-side registration/mapping. Separate credentials, permissions, revocation and audit subjects are required. Operational dispatch permission must not authorize ECC sandbox execution.
+
+The detailed target flow and acceptance tests are in `docs/architecture/SCC_WORKLOAD_IDENTITY_AND_MOTOR_BINDING.md`. This remains a design contract; no production identity provider, middleware, credential rotation or runtime tests are claimed.
