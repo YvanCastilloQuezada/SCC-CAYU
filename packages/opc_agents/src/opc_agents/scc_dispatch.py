@@ -126,6 +126,17 @@ class SCCDispatchClient:
             {"worker_id": worker_id, "fencing_token": fencing_token},
         )
 
+    async def consume_dispatch_permit(
+        self, permit_id: str, *, intent_id: str, motor_id: str, request_digest: str
+    ) -> dict[str, Any]:
+        """Consume SCC's generation-bound permit immediately before task admission."""
+        return await self._async_request(
+            "POST",
+            f"/v1/motor-dispatch-permits/{quote(permit_id, safe='')}/consume",
+            {"intent_id": intent_id, "motor_id": motor_id,
+             "request_digest": request_digest},
+        )
+
     async def record_runtime_submission(
         self,
         intent_id: str,
