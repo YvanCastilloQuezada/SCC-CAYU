@@ -6,10 +6,12 @@ from .security_guard import SecurityGuard
 from .code_quarantine import CodeQuarantine
 from .change_auditor import ChangeAuditor
 from .vulnerability_scanner import VulnerabilityScanner
+from .security_orchestrator import SecurityOrchestrator
 
 __all__ = [
     "SecurityGuard",
-    "CodeQuarantine", 
+    "CodeQuarantine",
     "ChangeAuditor",
-    "VulnerabilityScanner"
+    "VulnerabilityScanner",
+    "SecurityOrchestrator",
 ]

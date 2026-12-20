@@ -93,6 +93,7 @@ version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "cayu", extra = ["otel", "postgres", "server"] },
+    { name = "scc-governance" },
     { name = "scc-opc-agents" },
 ]
 
@@ -104,6 +105,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "cayu", extras = ["otel", "postgres", "server"], specifier = "==0.28.0" },
+    { name = "scc-governance", editable = "../packages/scc_governance" },
     { name = "scc-opc-agents", editable = "../packages/opc_agents" },
 ]
 provides-extras = ["dev"]
@@ -1175,13 +1177,14 @@ wheels = [
 ]
 
 [[package]]
-name = "scc-opc-agents"
-version = "1.0.0"
-source = { editable = "../packages/opc_agents" }
+name = "scc-governance"
+version = "0.1.0"
+source = { editable = "../packages/scc_governance" }
 
-[package.metadata]
-requires-dist = [{ name = "pytest", marker = "extra == 'test'", specifier = ">=8" }]
-provides-extras = ["test"]
+[[package]]
+name = "scc-opc-agents"
+version = "0.1.0"
+source = { editable = "../packages/opc_agents" }
 
 [[package]]
 name = "sse-starlette"

@@ -2,7 +2,11 @@
 name = "cayu-app"
 version = "0.1.0"
 requires-python = ">=3.11"
-dependencies = ["cayu[otel,postgres,server]==0.28.0", "scc-opc-agents"]
+dependencies = [
+    "cayu[otel,postgres,server]==0.28.0",
+    "scc-opc-agents",
+    "scc-governance",
+]
 
 [project.scripts]
 cayu-opportunity-worker = "operations.opportunity_worker:main"
@@ -43,6 +47,7 @@ pythonpath = ["."]
 
 [tool.uv.sources]
 scc-opc-agents = { path = "../packages/opc_agents", editable = true }
+scc-governance = { path = "../packages/scc_governance", editable = true }
 
 [tool.uv]
 cache-dir = ".cayu/uv-cache"
