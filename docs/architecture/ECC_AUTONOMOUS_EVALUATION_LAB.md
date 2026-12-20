@@ -126,3 +126,36 @@ pending-SCC proposal records.
 Not implemented: authenticated SCC authorization API, sandbox provisioning,
 command runner, resource enforcement, artifact attestation, and runtime/GPU
 benchmark collection. No execution is possible through the proposal manager.
+
+## SCC authorization contract and evidence envelopes
+
+The repository now defines two machine-readable contracts:
+
+- `schemas/ecc-scc-authorization.schema.json`: the shape of a single-use SCC approval bound to one proposal ID, immutable source hash, exact sandbox image digest, exact executable and argument vector, mount policy, deny-network/no-credentials policy, hard resource limits, issuer, expiry, audit event, nonce, and Ed25519 signature metadata.
+- `schemas/ecc-execution-evidence.schema.json`: the evidence returned after an attempted run, including terminal status, exit code, measured resource use, artifact hashes, redacted logs, runtime identity, and evaluator/model attribution. SCC acceptance remains a separate decision.
+
+**Important trust distinction:** JSON Schema validation proves only structural conformance. It does not authenticate SCC, verify a signature, prove that an authorization is still active, prevent nonce replay, or enforce sandbox isolation. A future runner must retrieve the authorization through an authenticated SCC interface, verify the signature against SCC-managed trusted keys, check live revocation/expiry and consume the nonce atomically. A local JSON file or model-generated payload is never sufficient.
+
+### Sandbox profile catalog
+
+`config/ecc-sandbox-profiles.json` defines initial resource ceilings and deny-by-default settings:
+
+- `static_read_only`: static inspection only; execution is prohibited.
+- `unit_test_isolated`: disposable unit-test workspace.
+- `integration_restricted`: explicitly declared local fixtures only; no network.
+- `performance_bounded`: bounded CPU/RAM performance measurement; no GPU/device passthrough.
+- `security_review`: isolated security checks.
+- `manual_review`: human review only; execution is prohibited.
+
+Profiles are ceilings, not permissions. The authorization must still specify the exact command, arguments, image digest, proposal/source binding, and limits. The runner must enforce the lower of profile ceilings and SCC-approved limits. No GPU benchmark profile is enabled; GPU access requires a separately designed and approved device-isolation policy.
+
+### Evidence and acceptance
+
+The evidence schema distinguishes execution outcome from institutional acceptance. A passing test is not automatic acceptance, and a model's recommendation is not an SCC decision. The eventual collector must redact secrets before evidence persistence, hash every artifact, preserve the immutable source and image identities, and submit evidence to SCC for an explicit accept/reject/needs-review decision.
+
+### Implementation status after contract definition
+
+Implemented in this phase: authorization JSON Schema, execution-evidence JSON Schema, and initial sandbox profile catalog.
+
+Still not implemented: SCC authenticated decision API, cryptographic signature verification and key rotation, atomic nonce consumption/revocation, sandbox runtime provisioning, command runner, resource enforcement, evidence attestation, and live tests. Therefore **no ECC test can be executed yet**. The new schemas and profile definitions are specifications only.
+
