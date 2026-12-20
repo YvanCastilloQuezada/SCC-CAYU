@@ -58,7 +58,16 @@ Scopes are assigned by SCC and are deny-by-default. Suggested minimum scope matr
 
 The matrix is a policy baseline, not an implemented permission system. SCC must bind each grant to principal, resource, action, project/context, validity interval and policy version. Do not give both motors broad access to each other's workspaces or evidence by default.
 
-## 5. Authentication and signed authorization
+## 5. Separate authorization domains
+
+The identity layer is shared, but authorization records are not interchangeable:
+
+- **Operational work authorization:** the PR #7 CAYU adapter reads `/v1/execution-authorizations/{authorization_id}` and the associated `/v1/execution-dispatch-intents/{intent_id}`. It binds a project/plan/task, request digest, CAYU runtime execution ID, policy version, expiry and execution limits.
+- **ECC sandbox-test authorization:** the ECC lab contract defines `/v1/ecc/test-proposals`, `/v1/ecc/test-authorizations/{authorization_id}`, atomic consume/revoke operations, an execution lease and test evidence/acceptance endpoints. It binds one ECC proposal/source hash to one runner, sandbox image digest, exact command and resource envelope.
+
+Do not reuse an operational opportunity authorization as permission to run an ECC test. Do not make the ECC test runner a general CAYU worker. Each authorization domain has its own resource type, approval policy, scopes, lifecycle and evidence contract, while both use SCC-managed principal identity, audit and signing infrastructure. A shared authentication primitive does not imply shared authorization semantics.
+
+## 6. Authentication and signed authorization
 
 1. Authenticate workload principals through SCC-managed identity (mTLS or an equivalent workload-identity mechanism).
 2. SCC issues signed authorization/lease assertions only after its own policy and approval process succeeds.
@@ -70,7 +79,7 @@ The matrix is a policy baseline, not an implemented permission system. SCC must 
 
 A signature proves that a trusted key signed a specific payload; it does not prove the underlying decision was appropriate. SCC must retain the decision record, approver/delegation, policy version and audit event.
 
-## 6. Audit and revocation
+## 7. Audit and revocation
 
 SCC records principal registration and status changes, key issuance/rotation/revocation, authentication outcomes, scope grants, proposal submission, approval/denial, authorization issuance, read/consume, nonce replay, revocation, execution evidence and acceptance decisions.
 
@@ -78,7 +87,7 @@ Governance events are append-only and tamper-evident. Corrections are new events
 
 Revocation is checked at authorization consumption and before the runner starts. Leases must be short-lived. The initial runner must not begin a new test if it cannot confirm the lease remains valid. A running sandbox's stop-on-revocation behavior requires a separately specified and tested control channel; do not claim instantaneous cancellation until implemented.
 
-## 7. Trust boundaries
+## 8. Trust boundaries
 
 - SCC: authoritative principal registry, policy, approval, signing, revocation and audit.
 - Motor 1 and Motor 2: separate authenticated workloads; execute only within SCC-assigned envelopes.
@@ -88,7 +97,7 @@ Revocation is checked at authorization consumption and before the runner starts.
 - Model endpoints: untrusted inference services; output is evidence/input, never authority.
 - ECC runner: isolated service principal; may consume a specific authorization and return evidence, never approve or accept its own run.
 
-## 8. Existing implementation evidence and remaining gaps
+## 9. Existing implementation evidence and remaining gaps
 
 A review of the separate, still-open PR #7 branch (`integration/scc-cayu-governed-dispatch-20261219`) found useful partial foundations:
 - `Principal` and an injected `PrincipalResolver` protocol in `packages/opc_agents/src/opc_agents/governance_gate.py`;
@@ -108,7 +117,7 @@ This document and its schemas define the target contract. They do not implement:
 
 These are implementation prerequisites, not implied capabilities. Until they exist and pass tests, the ECC runner remains non-executing and model-proposed tests remain pending SCC review.
 
-## 9. Acceptance criteria
+## 10. Acceptance criteria
 
 Implementation is not qualified until tests demonstrate:
 1. Unknown, disabled, expired and revoked principals are rejected.
