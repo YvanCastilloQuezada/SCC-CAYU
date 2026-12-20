@@ -1,20 +1,20 @@
 {
   "schema_version": 1,
-  "purpose": "Autonomous, evidence-based evaluation of ECC capabilities by two local model endpoints",
+  "purpose": "Autonomous, evidence-based evaluation of ECC logical capabilities by two independently identified local model endpoints",
   "source_root": "vendor/ECC",
   "inventory_output": "reports/ecc-capability-inventory.json",
   "evaluation_output": "var/ecc-evaluation",
   "evaluators": [
     {
-      "id": "gpu_a",
+      "id": "endpoint_11800",
       "base_url": "http://127.0.0.1:11800/v1",
-      "model": "local-model-a",
+      "model": "auto",
       "enabled": true
     },
     {
-      "id": "gpu_b",
+      "id": "endpoint_11801",
       "base_url": "http://127.0.0.1:11801/v1",
-      "model": "local-model-b",
+      "model": "auto",
       "enabled": true
     }
   ],
