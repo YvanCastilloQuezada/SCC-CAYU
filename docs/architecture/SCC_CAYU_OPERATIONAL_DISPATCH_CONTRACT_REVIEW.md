@@ -122,3 +122,19 @@ The required target is motor-specific workload identity:
 SCC must derive these principals from verified credentials and a server-side registration/mapping. Separate credentials, permissions, revocation and audit subjects are required. Operational dispatch permission must not authorize ECC sandbox execution.
 
 The detailed target flow and acceptance tests are in `docs/architecture/SCC_WORKLOAD_IDENTITY_AND_MOTOR_BINDING.md`. This remains a design contract; no production identity provider, middleware, credential rotation or runtime tests are claimed.
+
+## 10. Confirmed lifecycle authorization defect in SCC PR #13
+
+A line-level inspection of PR #13 `src/scc_core/api.py` (blob `145066bcc74e9e34e79c9fe18fdc25d7fb564957`) and `tests/test_scc_api.py` (blob `830bf8b29d7ed8da2cd8a61f0b5d759d16cc679a`) confirms a concrete defect beyond the missing production verifier:
+
+- The WSGI principal gate applies to dispatch/reconcile, but not to `claim`, `claim-submission-recovery`, `submission-started` or `runtime-submission`.
+- These routes mutate the durable dispatch-intent state using `worker_id` and fencing data supplied in the request body.
+- The governance store checks claim-owner equality, fencing and lease state, but those checks do not authenticate the HTTP caller.
+- The existing lifecycle test uses the default app without a principal resolver and successfully claims, starts and records a submission using the caller-supplied `cayu-bridge-1` worker ID. It only rejects a different worker string. This demonstrates that the current tests do not prove workload identity for these mutations.
+- The existing invalid-bearer test checks only a bad bearer token; it does not test impersonation by a bearer-authenticated client.
+
+Required SCC correction: require a trusted principal and route-specific permission on all four mutation routes; resolve the effective worker ID from the verified principal or a server-side principal-to-worker mapping; reject any body worker ID that does not match that server-derived value; enforce motor/intent binding before the governance store mutation. Add negative tests proving the store is not invoked when identity or scope is invalid.
+
+The SCC PR #13 API docs also state that a production deployment entrypoint/server supervisor is not included and show the trusted resolver as an integration example. Therefore there are two separate blockers: (1) route-level lifecycle authorization defect; (2) missing production verifier/middleware composition. Fixing only one does not make dispatch production-ready.
+
+Detailed implementation requirements and test cases are now in `docs/architecture/SCC_WORKLOAD_IDENTITY_AND_MOTOR_BINDING.md` §10. No SCC code was modified by this review, and no tests were executed.
