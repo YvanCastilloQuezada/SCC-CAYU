@@ -254,3 +254,49 @@ The integration is not accepted until evidence demonstrates:
 | Security and failure acceptance | Not run |
 
 **Do not describe SCC–CAYU integration as operational until the relevant acceptance evidence exists.**
+
+
+## 15. Implementation-path update — 2026-12-21
+
+The status table in section 14 describes the original generic integration contract. It must now be read alongside two implementation candidates that have appeared in open PRs:
+
+### 15.1 Opportunity-specific CAYU IPC path
+
+SCC-CAYU [PR #1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1) adds a local Unix socket gateway and native CAYU task/worker for `scc.opportunity.evaluate`. It includes task submission, task inspection, artifact readback, a five-agent workflow and dual-GPU model preflight. This is a **specific opportunity workflow**, not the generic HTTP resource-router adapter specified by this document.
+
+The PR is open, not merged, and GitHub reports it not mergeable. CI run 50472927251 has successful OPC-agent and CAYU-app jobs, but host-level GPU/E2E acceptance remains pending. Do not mark the generic adapter or integration contract as implemented because this specialized path exists in a PR.
+
+Security limitation: the IPC gateway's `SO_PEERCRED` check authenticates a Unix UID, not a specific process or human. SCC must authenticate the caller and verify the exact authorization receipt before submitting. Same-UID processes can connect.
+
+### 15.2 SCC authenticated Copilot and governed dispatch path
+
+SCC [PR #7](https://github.com/YvanCastilloQuezada/SCC/pull/7) and its stacked descendants #13, #15, #16 and #17 contain a broader SCC-side implementation candidate:
+- principal-scoped Copilot sessions and HTTP operations;
+- CAYU IPC transport and independent opportunity evidence verification;
+- authorization and fenced dispatch-intent lifecycle;
+- artifact readback and atomic budget settlement;
+- HMAC-signed workload credentials in PR #15 and negative authentication tests in PR #16;
+- federated peer trust and budget attribution projection in PR #17.
+
+These are stacked PRs and are not merged into SCC main. PR #13's latest additions and PR #15–#17 tests have explicit pending-validation caveats in their PR descriptions. The older PR #7 CI claim must not be inherited as proof for later commits/tests.
+
+### 15.3 Version and interface reconciliation required
+
+SCC PR #7's changed-file inventory includes `vendor/cayu/0.27.0`, while its PR summary refers to CAYU 0.28.0 and the SCC-CAYU PR #1 targets 0.28.0. This is a material version discrepancy. Resolve it by identifying which vendored source, lockfile, runtime package and adapter are actually used by the SCC branch before declaring compatibility. Do not silently treat vendored 0.27.0 source as 0.28.0.
+
+### 15.4 Revised status
+
+| Element | Status |
+|---|---|
+| Logical SCC/CAYU responsibility contract | Proposed and documented |
+| Upstream CAYU 0.28.0 HTTP resource-router seam | Source-inspected; generated-app mount not proven |
+| Opportunity-specific CAYU IPC/task/worker | Implemented in open SCC-CAYU PR #1; not merged; host E2E pending |
+| SCC Copilot HTTP/session implementation | Present in open SCC PR #7 branch |
+| SCC governed dispatch/evidence/budget reconciliation | Present in stacked open SCC PR #13 branch |
+| Signed workload authentication | Present in stacked open SCC PR #15; PR #16 adds negative tests; latest test execution pending |
+| Federated peer trust | Present in stacked open SCC PR #17; tests pending per PR description |
+| Generic adapter conformance across arbitrary workload types | Not established |
+| Transversal Copilot production acceptance | Not established |
+| Universal Project Director E2E | Not established |
+
+The canonical cross-repository status and next audit targets are maintained in [DOCUMENTATION-AND-EVIDENCE-INDEX.md](DOCUMENTATION-AND-EVIDENCE-INDEX.md). Read it before repeating repository searches.
