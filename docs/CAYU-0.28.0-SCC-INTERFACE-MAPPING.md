@@ -159,3 +159,32 @@ No specific BasicAuth, API-key, OAuth, or mTLS choice is made by this mapping.
 - Runtime integration: **not tested**.
 
 This document is a source-grounded technical mapping, not a claim of deployment readiness.
+
+
+## 10. Status reconciliation — 2026-12-21
+
+This mapping is specifically about the **upstream CAYU 0.28.0 public HTTP resource-router seam**. It is not a complete description of every integration path now proposed in this repository.
+
+A separate local Unix-domain IPC opportunity path is present in open SCC-CAYU [PR #1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1), branch `feature/opc-agent-catalog-v1`, not in `main`:
+- CAYU application gateway: `cayu-app/integrations/ipc_server.py`.
+- Native task contract: `cayu-app/operations/opportunity_tasks.py`.
+- Dedicated worker: `cayu-app/operations/workers.py`.
+- Five-phase workflow: `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`.
+- Runbook: `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`.
+
+The IPC path is a concrete PR implementation candidate for the opportunity-evaluation use case. It is not the generic HTTP resource router described in this document, and does not make the generic router mounted. The PR is open and GitHub reports it not mergeable; no code from it should be described as part of `main`.
+
+The PR #1 gateway uses Unix `SO_PEERCRED` and therefore authenticates the local UID, not a process identity. It does not independently authenticate an SCC human or verify an authorization receipt. SCC must perform that validation before task submission. Do not infer that the existence of the gateway removes the authentication and authorization gaps recorded above for the generic router.
+
+### CI evidence boundary
+
+SCC-CAYU workflow run [50472927251](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/50472927251) was independently inspected. Its `opc_agents` and `cayu-app` jobs completed successfully; the latter included `cayu check`, pytest and ArtifactStore adapter tests. This is CI evidence for the run's tested commit only. It does not prove live host GPU inference, production IPC security, local process recovery or end-to-end SCC deployment. Confirm the run's head SHA before attributing the result to a later PR head.
+
+### Correct reading of this document
+
+- **Still valid:** upstream CAYU 0.28.0 public router, resource grants and policy-hook findings for the exact upstream tag.
+- **Still pending:** mounting that router in the generated app, a generic SCC policy adapter using that router, and acceptance of the generic HTTP integration.
+- **Separate implementation candidate:** PR #1 local IPC opportunity path and worker.
+- **Not established:** one generic production SCC-CAYU adapter covering all workloads, all project types and the transversal Copilot.
+
+Do not delete this mapping. It records a distinct integration seam and its exact source basis. Update it when the pinned CAYU version or router contract changes.
