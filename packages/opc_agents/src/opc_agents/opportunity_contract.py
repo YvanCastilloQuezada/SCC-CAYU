@@ -1,7 +1,9 @@
-"""Deterministic contract and verifier for the five-phase opportunity review.
+"""Deterministic dossier contract for the five-phase opportunity review.
 
-The five participating agents are strategic, technical, financial, Red Team,
-and integrator. The verifier is deterministic code, not a sixth agent.
+The durable dossier records the strategic, technical, financial, Red Team,
+and integrator contributions. The independent SCC reviewer is an additional
+execution-time quality gate; its structured result is not yet persisted in
+this dossier contract. Deterministic verification remains code, not an agent.
 """
 from __future__ import annotations
 
