@@ -783,3 +783,7 @@ Document ingestion is bounded and idempotent. It hashes exact input bytes, regis
 8. Validate CAYU 0.28.0 only through the external SCC-CAYU IPC contract and actual runtime.
 
 No tests were executed in this documentation update. Do not inherit a CI result from an earlier commit unless the exact tested SHA and job conclusions are verified.
+
+### 16.8 Follow-up source verification — supersession filter
+
+A targeted source read of SCC PR #7 `src/scc_core/project_memory.py` lines 195–230 confirms that `ProjectMemoryStore.search_memory()` excludes any memory row for which another row references it through `supersedes_memory_id` (`NOT EXISTS` subquery). Thus Copilot's current call to `search_memory()` does not retrieve superseded items. This is source-level evidence only; a Copilot-level regression test should verify the prompt context behavior. It does not resolve arbitrary contradictory facts, temporal validity or branching-successor data integrity.
