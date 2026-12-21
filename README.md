@@ -70,6 +70,8 @@ Never report a stage as passed unless its evidence exists. Provider smoke tests 
 
 ## Project records
 
+- [Documentation and evidence index](docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md) — cross-repository navigation, branch/PR status, verified CI evidence, stale-document register and next audit targets. Read this first to avoid repeating searches.
+
 - [Project direction, lifecycle, and durable memory architecture](docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md) — evidence-based distinction between CAYU runtime capabilities, branch-only agent-direction modules, and the target persistent Project Director.
 - [24-product installation register](docs/INSTALLATION-REGISTER-24-PRODUCTS.md) — inventory and evidence status for the centralized external components. The register currently distinguishes 23 identified products from one unresolved inventory slot.
 - [ADR-0003: Governed external components](docs/adr/ADR-0003-governed-external-components.md) — rules for integrating external capabilities without duplicating SCC or CAYU responsibilities.
