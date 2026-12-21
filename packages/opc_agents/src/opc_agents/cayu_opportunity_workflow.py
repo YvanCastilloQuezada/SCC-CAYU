@@ -1,4 +1,4 @@
-"""CAYU 0.28.0 public-workflow adapter for five-phase opportunity review.
+"""CAYU 0.28.0 public-workflow adapter for five-phase, six-agent opportunity review.
 
 The calling CAYU application supplies an SCC-authorized request and an existing
 workflow session. This module never authenticates SCC users or performs side effects.
@@ -108,7 +108,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         metadata={
             "contract": "scc.opportunity.evaluation.v1",
             "phase_count": 5,
-            "agent_count": 5,
+            "agent_count": 6,
             "external_side_effects": False,
             "human_decision_required": True,
         },
@@ -148,10 +148,11 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             raise ValueError("project_id, request_id, authorization_ref and idea are required")
         # SCC remains the sole authority. Verify before opening any model step.
         verified_authorization = self._verify_scc_authorization(request)
-        # Five model-backed steps share the SCC task token ceiling. Each child
-        # session receives a fifth of the authorized total, with session scope
+        # Six model-backed steps share the SCC task token ceiling: three
+        # independent opinions, Red Team, integrator and reviewer. Each child
+        # session receives one sixth of the authorized total, with session scope
         # so recovery cannot reset that child's accumulated usage.
-        per_step_token_limit = verified_authorization.limits["max_tokens"] // 5
+        per_step_token_limit = verified_authorization.limits["max_tokens"] // 6
         if per_step_token_limit < 1:
             raise RuntimeError("SCC max_tokens is too small for the five-phase workflow")
         ctx = self.context(session_id)
