@@ -285,10 +285,16 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             run_options=options,
         )
         reviewer_payload = _output(reviewer_result, "reviewer-verification")
-        if not reviewer_payload.get("approved", False):
+        reviewer_issues = reviewer_payload.get("issues", [])
+        blocking_reviewer_issues = [
+            issue for issue in reviewer_issues
+            if isinstance(issue, Mapping)
+            and issue.get("severity") in {"critical", "important"}
+        ]
+        if not reviewer_payload.get("approved", False) or blocking_reviewer_issues:
             raise RuntimeError(
                 "SCC reviewer rejected the integrated result: "
-                f"issues={reviewer_payload.get('issues', [])}"
+                f"issues={reviewer_issues}"
             )
 
         # Phase 4: deterministic verification; model output is never its own verifier.
