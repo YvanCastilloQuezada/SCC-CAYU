@@ -1,0 +1,709 @@
+# SCC-CAYU — Master Project Handoff and Technical Investigation Dossier
+
+**Document type:** canonical cross-session handoff / project dossier  
+**Snapshot date:** 2026-12-21  
+**Repository location:** root of `YvanCastilloQuezada/SCC-CAYU`  
+**Companion repository:** [YvanCastilloQuezada/SCC](https://github.com/YvanCastilloQuezada/SCC)  
+**Status:** living document; update after every material investigation, decision, implementation, validation or branch/PR change.  
+**Important:** this document consolidates evidence and decisions found so far. It does not claim every listed candidate is merged, deployed, tested on the user's host or production-ready.
+
+---
+
+## 0. Purpose — read this before doing anything else
+
+This dossier is the durable handoff for future work on SCC, CAYU and their unified Copilot. Its purpose is to prevent repeated repository searches, repeated audits, lost decisions, contradictory documentation and unsupported claims.
+
+A future assistant or developer must:
+
+1. Read this document first.
+2. Read the [Documentation and Evidence Index](docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md) second.
+3. Check only whether the recorded branch, PR, commit or file SHA has changed.
+4. Reuse prior findings when the source has not changed.
+5. Investigate only the unresolved questions listed in the relevant section.
+6. Update this dossier and the owning technical document with every material new result.
+7. Never report a proposed design, open-PR code, passing CI, local-host execution or production acceptance as if they were the same thing.
+
+**This is not a substitute for source code.** It is the map to the source, the evidence, the decisions and the remaining work.
+
+## 1. What the owner is trying to build
+
+The intended outcome is an AI-operated One Person Company (OPC) and a general-purpose project/work execution ecosystem. One human owner retains legal and ultimate decision authority. A coordinated set of AI agents performs operational, technical, administrative, financial, research and management work within delegated mandates. The owner should intervene primarily for decisions that require human authority, risk acceptance, legal accountability, business commitments or explicit approval.
+
+The ecosystem must be able to receive a goal in ordinary conversation, understand the context, determine what kind of work is required, investigate and plan it, select the appropriate agents and resources, execute through the correct runtime, supervise progress, verify evidence, report results and maintain a durable record so work can continue across sessions and interruptions.
+
+The system is intended to support **many kinds of projects and work**, not only software development:
+- software and systems engineering;
+- research, product development and technical operations;
+- architecture, urbanism, landscape and planning;
+- business formation and management;
+- finance, administration and compliance;
+- other domains added through governed specialist capabilities.
+
+The project is not simply a chatbot, an agent catalog, a collection of scripts or a workflow for evaluating business opportunities. It is a governed, persistent operating system for projects and an AI-supported company.
+
+### 1.1 User-facing experience
+
+The owner interacts through the **SCC-CAYU Cockpit** and a **transversal SCC-CAYU Copilot**. The Copilot must be able to accompany the owner throughout any project lifecycle, recover prior context, explain what is happening, answer questions, help define goals and requirements, expose risks and options, prepare decisions and initiate permitted actions through the governed system.
+
+It must not be limited to one product route, one workflow, one programming task, one project phase or one narrow domain. The same interface should support starting a new project, continuing an old one, asking for a status, changing scope, requesting research, delegating work, reviewing evidence or making a decision.
+
+### 1.2 What success looks like
+
+A project can be resumed after a new chat, a runtime restart or an interruption without reconstructing its history manually. The system can answer:
+- What is the objective and why does it exist?
+- What has been decided, by whom and under what authority?
+- What is the current approved scope and baseline?
+- What has been completed, with what evidence?
+- What is in progress, blocked, waiting or unknown?
+- Which agents, models, tools and resources are involved?
+- What are the dependencies, risks, deadlines and budget limits?
+- What is the next justified action?
+- What needs human approval?
+- Which source file, record, task, artifact, test or decision supports the answer?
+
+No agent's statement that work is complete is sufficient by itself. Completion must be backed by verifiable evidence and the applicable acceptance decision.
+
+---
+
+## 2. Adopted system architecture and non-negotiable boundaries
+
+The architecture is deliberately divided into three authorities/capabilities. Do not collapse them into a single application or duplicate their responsibilities.
+
+### 2.1 SCC — governance and institutional authority
+
+SCC is responsible for:
+- owner identity and OPC/company governance;
+- human principals, roles, mandates and agent authority;
+- project and portfolio identity;
+- approved objectives, scope and change decisions;
+- policy, authorization and approval requirements;
+- business and financial budgets;
+- strategic decisions, risks and governance records;
+- acceptance/rejection of deliverables;
+- institutional memory, provenance, lineage and audit;
+- oversight of agents, external peers and integrations.
+
+SCC is the authority for whether a business-governed action is permitted. It does not become a second agent runtime.
+
+### 2.2 CAYU 0.28.0 — operational engine
+
+CAYU is responsible for:
+- agents and agent loops;
+- model providers and inference;
+- task and session lifecycle;
+- workflows and orchestration;
+- workers and execution;
+- tools and runtime capabilities;
+- runtime approvals and execution controls;
+- runtime budgets and usage;
+- operational memory and knowledge;
+- artifacts, evaluations, recovery and diagnostics.
+
+CAYU selects and coordinates operational resources inside the authorized envelope. It may execute work natively or delegate a bounded technical task to OpenCode. It remains the single operational engine.
+
+Do not create a competing task engine, model router, memory store, agent framework, scheduler, worker pool or privileged executor in SCC.
+
+### 2.3 OpenCode and external tools — bounded execution capabilities
+
+OpenCode, MCP servers, plugins, command-line tools, coding environments and federated peers are capabilities that can be invoked through governed interfaces. They are not new governance authorities or competing runtimes. They must have:
+- explicit purpose and ownership;
+- minimum required permissions;
+- input/output contracts;
+- version and dependency tracking;
+- provenance and logs;
+- time/budget limits where supported;
+- a disable/revocation path;
+- evidence of successful integration.
+
+CAYU decides when operational work should be handled natively or delegated to OpenCode. SCC governs whether the requested business action is authorized. OpenCode executes the technical work it is given and returns results/evidence.
+
+### 2.4 SCC-CAYU Cockpit and Copilot
+
+- **SCC-CAYU Cockpit:** unified user interface. It does not merge SCC and CAYU data ownership.
+- **SCC-CAYU Copilot:** transversal conversational interface. It retrieves context, interprets requests, explains state, helps plan and invokes permitted coordination paths.
+- The Copilot is not a second Project Director, policy engine, task engine, worker controller or independent authority.
+- The Copilot should use the same canonical project records and evidence interfaces as the Project Director.
+- The Copilot must never invent commands, APIs, model capabilities, test results or repository state.
+
+### 2.5 Project Director
+
+The Project Director is a persistent project-direction responsibility, not a new runtime. It maintains and directs the project as a whole:
+- charter and desired outcomes;
+- scope and requirements baseline;
+- architecture/design baseline;
+- work breakdown and work packages;
+- dependency graph and critical path;
+- milestones and schedule forecast;
+- resource/agent requirements;
+- risks, issues, assumptions and decisions;
+- change impact and re-planning;
+- acceptance criteria and evidence-linked status;
+- current state and next actions.
+
+It coordinates work through SCC governance and CAYU native operational interfaces. It does not control workers directly or bypass approvals.
+
+### 2.6 Authority chain
+
+`Human owner → SCC governance/authorization → CAYU operational coordination → native CAYU execution or bounded OpenCode delegation → evidence → SCC acceptance/audit`
+
+This is a logical responsibility chain, not a claim that every API or production connection has already been implemented.
+
+---
+
+## 3. Project operating model — how a request should become completed work
+
+The target lifecycle is:
+
+1. **Intake:** Copilot captures the request, initiator, desired outcome, constraints and urgency.
+2. **Context recovery:** retrieve project records, prior decisions, artifacts, tasks, memory and current state. Preserve provenance and source timestamps.
+3. **Classification:** determine project/domain, work type, risk, sensitivity and whether this is a new project or continuation.
+4. **Discovery and clarification:** identify missing facts; research authoritative sources; state uncertainty rather than guess.
+5. **Project direction:** Project Director establishes or updates charter, requirements, architecture, work packages, dependencies, milestones, risks and acceptance criteria.
+6. **Governance:** SCC checks authority, scope, budget, policy and required human approvals.
+7. **Need assessment:** determine whether to use an existing specialist, assemble a team or request creation/qualification of a specialist.
+8. **Team design:** define roles, responsibilities, interfaces, dependencies, review and verification coverage.
+9. **Operational allocation:** CAYU chooses agents, models, providers, tools, workers, context and resources within the authorized envelope.
+10. **Execution:** CAYU runs native tasks/workflows or delegates technical work to OpenCode.
+11. **Supervision:** observe task state, resource use, deadlines, failures, approvals and dependencies.
+12. **Verification:** inspect artifacts, tests, source records, checksums, logs and acceptance criteria. Do not trust self-reported completion.
+13. **Acceptance:** SCC records business/project acceptance or rejection, including the responsible authority.
+14. **Memory and learning:** store durable decisions, verified facts, source provenance, outcomes and lessons in the correct owner system.
+15. **Replanning:** update schedule, dependencies, risk and next work based on verified changes.
+16. **Delivery and continuity:** provide the owner a concise result, evidence and outstanding decisions; preserve enough state to resume later.
+
+A failure, timeout or lost acknowledgement must produce an explicit unknown/reconciliation state where the outcome is not known. Never blindly repeat a non-idempotent side effect.
+
+---
+
+## 4. Persistent information model — do not duplicate sources of truth
+
+### 4.1 SCC-owned institutional/project records
+
+SCC should own authoritative project and governance data:
+- company/owner identity and agent mandates;
+- project charter, objectives, stakeholders and approved scope;
+- requirements and change history;
+- architecture decisions and approved baselines;
+- work packages, dependencies, milestones and schedule commitments;
+- business budgets and approvals;
+- risks, issues, assumptions and decisions;
+- acceptance criteria and final acceptance;
+- source registry, provenance, memory lineage and audit events.
+
+**Important unresolved item:** the physical canonical schema/table ownership for every project artifact must be verified in SCC's actual migration and persistence code. A logical data model document is not proof that the corresponding database tables exist.
+
+### 4.2 CAYU-owned operational records
+
+CAYU remains authoritative for:
+- native task and session identifiers/state;
+- worker execution and runtime events;
+- model/provider calls and operational usage;
+- runtime approvals;
+- tools and execution diagnostics;
+- operational memory/knowledge;
+- native artifacts and their storage.
+
+SCC should store stable references, source timestamps, integrity metadata and governance projections. It must not copy CAYU's runtime database or pretend that a reference is the underlying artifact.
+
+### 4.3 Memory versus Knowledge
+
+The upstream CAYU memory foundation distinguishes durable canonical Knowledge from broader Memory/retrieval. `AgentWorkContext` is an immutable/revisioned description of a stable task context; it is not a project plan, prompt, task-store replacement or workflow engine.
+
+Consequences:
+- CAYU Memory/Knowledge is not a replacement for SCC institutional memory.
+- SCC project memory is not a replacement for CAYU operational memory.
+- Recalled content is evidence/reference data with provenance, not executable instruction or authority.
+- Contradictions must be preserved and resolved through explicit review; do not silently overwrite.
+- Project baseline and decision records must be versioned and attributable.
+- Copilot should retrieve only within the user's authorized project/principal scope.
+
+See `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md`.
+
+---
+
+## 5. What has been investigated and found
+
+This section records actual investigation results, not assumptions. Each finding is scoped to the branch/PR where it was found.
+
+### 5.1 SCC-CAYU repository — default branch `main`
+
+Repository: [SCC-CAYU](https://github.com/YvanCastilloQuezada/SCC-CAYU)
+
+Root and technical documents inspected:
+- `README.md`
+- `ARCHITECTURE.md`
+- `ROADMAP.md`
+- `docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md`
+- `docs/SCC-CAYU-INTEGRATION-CONTRACT.md`
+- `docs/SECURITY.md`
+- `docs/INSTALLATION-REGISTER-24-PRODUCTS.md`
+- `docs/adr/ADR-0001-cayu-motor-scc-gobierno.md`
+- `docs/adr/ADR-0003-governed-external-components.md`
+- relevant generated application documentation and configuration paths.
+
+Verified main-branch architecture:
+- CAYU is pinned to 0.28.0.
+- CAYU owns runtime agents, models, tasks, sessions, tools, workers, memory/knowledge, approvals, recovery and execution.
+- SCC is a later governance integration layer in the main-branch baseline.
+- SCC must not access CAYU private modules or its database directly.
+- The generic SCC-CAYU integration contract is proposed, not operational on main.
+- The generated application is intended to be built from the official CAYU 0.28.0 CLI/scaffold, not by copying framework internals.
+- Python 3.14 is the preferred host runtime in the project documentation; declared package support remains Python >=3.11.
+- A green scaffold check is not evidence of live model inference.
+- The current main-branch README/architecture do not demonstrate an end-to-end Project Director or transversal Copilot.
+
+### 5.2 SCC-CAYU — Agent Director and lifecycle modules on integration branch
+
+Inspected branch: `integration/scc-cayu-workload-identity-20261220`.
+
+Files inspected:
+- `packages/opc_agents/src/opc_agents/agent_director/__init__.py`
+- `packages/opc_agents/src/opc_agents/agent_team.py`
+- `packages/opc_agents/src/opc_agents/agent_need_assessment.py`
+- `packages/opc_agents/src/opc_agents/agent_lifecycle.py`
+- `packages/opc_agents/src/opc_agents/delivery_lifecycle.py`
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`
+- related registry/service/lifecycle/contract files where found.
+
+Findings:
+- AgentDirector compiles a project context and prepares manifests/prompts/recommendations; it explicitly does not execute agents, grant permissions or approve work.
+- ProjectContext includes project identity, request, domain/type, goals/users, phase, constraints, risks, assumptions, uncertainties, authorized sources and version.
+- AgentNeedAnalyzer considers reuse of an existing specialist, team formation or creation of a new specialist.
+- AgentTeamDesigner designs roles, responsibilities, coverage, interfaces, criteria and dependencies.
+- AgentLifecycle governs agent lifecycle.
+- DeliveryLifecycle defines milestone-like records with owner, dates, acceptance criteria, evidence references, risks and dependencies.
+- The opportunity workflow is use-case-specific; it is not a universal Project Director.
+- These findings are branch-specific. They must not be represented as integrated into main until the branch/PR is merged and reviewed.
+
+### 5.3 SCC-CAYU PR #1 — OPC agent catalog and opportunity workflow
+
+PR: [SCC-CAYU #1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1)  
+Head branch: `feature/opc-agent-catalog-v1`  
+Base: `main`  
+Status in the inspected snapshot: open, not merged; GitHub reported not mergeable. Recheck before acting.
+
+Inspected implementation/documentation includes:
+- `packages/opc_agents/` agent catalog and lifecycle documentation;
+- `agent_director`, `agent_need_assessment`, `agent_team`, lifecycle and delivery modules;
+- Route A stages: `docs/STAGE_01_PRELIMINARY_STUDY.md` through `docs/ROUTE_A_STAGES_05_10.md`;
+- Route B: `docs/ROUTE_B_EXISTING_PRODUCT.md`;
+- `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`;
+- `docs/SCC_CAYU_OPPORTUNITY_WORKER.md`;
+- `packages/opc_agents/docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md`;
+- native CAYU app integration files in `cayu-app/integrations/`, `cayu-app/operations/` and app composition.
+
+Implementation facts found in the PR:
+- CAYU task type: `scc.opportunity.evaluate`.
+- IPC protocol name: `scc-cayu-ipc`, version 1.
+- Operations include `health`, `submit_task`, `inspect_task`, `read_artifact`.
+- Local IPC uses a Unix-domain socket and Linux `SO_PEERCRED`.
+- `SO_PEERCRED` authenticates a Unix UID, not a unique process or human. Processes running as the same UID can connect. This is a material security boundary; do not describe it as complete human/service authentication.
+- SCC must authenticate the caller and verify the authorization receipt before submitting governed work.
+- Task input binds SCC operation/project/task/actor and a canonical payload digest.
+- Task identity is deterministic from project + operation ID; exact duplicate envelopes return the existing task, conflicting reuse is rejected.
+- The opportunity workflow has three independent parallel assessments, then Red Team, integrator, verification and ArtifactStore handoff (the exact implementation sequence is described in the PR's workflow code/docs).
+- The runbook treats RTX 3060 and RTX A400 as separate inference endpoints, not combined VRAM.
+- A CAYU task completion does not equal SCC acceptance or authorize financial/external side effects.
+
+#### CI evidence for PR #1
+
+Workflow run: [50472927251](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/50472927251).
+
+The run's `opc_agents` and `cayu-app` jobs were independently retrieved and both completed successfully. The CAYU job included `cayu check`, pytest and ArtifactStore adapter tests.
+
+Evidence limits:
+- This proves those jobs passed for the commit tested by that run.
+- It does not prove live RTX 3060/A400 inference, throughput, real token metering, model quality, process-kill recovery, production IPC security or deployment on the owner's host.
+- Later documentation changes on the PR branch occurred after that CI run; a fresh run is required for the latest branch head.
+- The PR remains open and not part of main.
+
+### 5.4 SCC repository — default branch and stacked PRs
+
+Companion repository: [SCC](https://github.com/YvanCastilloQuezada/SCC).
+
+The SCC main README was found to describe an older architecture in which SCC itself owned an autonomous software-engineering runtime, agent factory, model gateway, planning engine and code factory. That conflicts with the later adopted SCC-governance/CAYU-runtime separation. A documentation-only correction has been prepared on SCC PR #18; it is not yet merged.
+
+The active implementation is spread across stacked PRs:
+
+| PR | Head/base relationship | Found scope | Key limitation |
+|---|---|---|---|
+| [#5](https://github.com/YvanCastilloQuezada/SCC/pull/5) | architecture docs → main | Master architecture, runtime contract, domain model, acceptance scenarios | Older CAYU 0.27.0 snapshot |
+| [#7](https://github.com/YvanCastilloQuezada/SCC/pull/7) | `feat/copilot-http-integration-hardening` → `feat/f1-scc-core-foundation` | Copilot sessions/HTTP, memory, CAYU IPC/evidence path, project memory and model registry | Not merged; includes vendored CAYU 0.27.0 while summary refers to 0.28.0 |
+| [#13](https://github.com/YvanCastilloQuezada/SCC/pull/13) | governance read API branch → PR #7 branch | authorization/read APIs, fenced dispatch intent, artifact evidence, budget settlement/reconciliation | Newer auth/motor-binding tests described as pending |
+| [#15](https://github.com/YvanCastilloQuezada/SCC/pull/15) | workload verifier → PR #13 branch | HMAC-signed short-lived workload credentials | Latest tests need commit-specific verification |
+| [#16](https://github.com/YvanCastilloQuezada/SCC/pull/16) | negative tests → PR #15 branch | missing-token route tests | PR description says tests not yet executed |
+| [#17](https://github.com/YvanCastilloQuezada/SCC/pull/17) | federation/trust → PR #15 branch | peer trust registry and budget attribution projection | PR description says new tests not yet executed |
+| [#9](https://github.com/YvanCastilloQuezada/SCC/pull/9) | OPC governance branch | single-owner OPC, agent mandates and approval policy | Must be reconciled with agent catalog and owner authority |
+| [#14](https://github.com/YvanCastilloQuezada/SCC/pull/14) | governed dispatch branch | dispatch API/threading fix | GitHub reported not mergeable; overlap with #13 must be reconciled |
+
+These PRs are not part of SCC main unless merged. A downstream PR may contain the changes of its base branch; never interpret a stacked PR as independent or merge it out of order.
+
+#### SCC implementation findings
+
+PR #7:
+- principal-scoped Copilot sessions and HTTP operations;
+- Copilot memory code;
+- project-memory ingestion/source registry/lineage/contradiction-related modules;
+- CAYU IPC transport and opportunity evidence verification;
+- dual-GPU demo/configuration;
+- model registry work.
+
+PR #13:
+- authorization and dispatch-intent projections;
+- fenced claim/lease/dispatch lifecycle;
+- runtime submission receipts;
+- artifact readback and evidence verification;
+- atomic terminal intent and budget settlement;
+- reconciliation worker/poller.
+
+PR #15/#16:
+- short-lived HMAC-signed workload credentials;
+- server-side binding of issuer/subject/motor/permissions and token constraints;
+- one-time `jti` consumption is part of the described design;
+- negative tests for missing credentials.
+
+PR #17:
+- federated peer trust registry;
+- issuer/subject/key ID and credential fingerprint binding;
+- scope/endpoint allowlists;
+- budget attribution projection;
+- provider/model-level attribution remains unavailable until trusted receipts carry those identifiers.
+
+Important: PR descriptions are not sufficient proof of every behavior. Inspect exact source and tests before changing status to verified.
+
+### 5.5 Material version mismatch
+
+SCC PR #7's changed-file inventory includes `vendor/cayu/0.27.0`, while its PR description refers to CAYU 0.28.0 integration. SCC-CAYU PR #1 targets CAYU 0.28.0.
+
+This must be resolved before asserting compatibility:
+- inspect the actual imported vendored code;
+- inspect dependency declarations and lockfiles;
+- inspect application composition and runtime package version;
+- inspect which IPC/API implementation is actually invoked;
+- identify whether 0.27.0 is an unused historical fixture, active runtime source or compatibility shim.
+
+Never silently relabel vendored 0.27.0 as 0.28.0.
+
+---
+
+## 6. Repository map — where to find each thing
+
+### 6.1 SCC-CAYU repository
+
+| Path | Responsibility | Current interpretation |
+|---|---|---|
+| `README.md` | project entry point, setup and navigation | main architecture baseline; link to evidence index and project docs |
+| `ARCHITECTURE.md` | responsibility boundaries and deployment topology | CAYU runtime / SCC governance / Project Director / Copilot boundaries |
+| `ROADMAP.md` | staged delivery and acceptance | F0–F5; Project Director/Copilot in F4 |
+| `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md` | cross-repository audit map | read before any repeat search |
+| `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` | Project Director, lifecycle, memory ownership, acceptance | detailed target architecture and evidence |
+| `docs/SCC-CAYU-INTEGRATION-CONTRACT.md` | logical SCC-to-CAYU contract | proposed; not equivalent to deployed adapter |
+| `docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md` | upstream CAYU public API/resource-router mapping | source-inspected HTTP seam; not proof of mounted integration |
+| `docs/SECURITY.md` | deployment/security rules | review against IPC gateway and production threat model |
+| `docs/INSTALLATION-REGISTER-24-PRODUCTS.md` | external product/component inventory | currently records 23 identified products and one unresolved slot |
+| `docs/adr/ADR-0001-cayu-motor-scc-gobierno.md` | CAYU runtime / SCC governance decision | architecture decision |
+| `docs/adr/ADR-0002-e2e-acceptance.md` | E2E acceptance philosophy | acceptance evidence rules |
+| `docs/adr/ADR-0003-governed-external-components.md` | external component governance | least privilege and no responsibility duplication |
+| `cayu-app/` | generated CAYU application | use official pinned generator/runtime; inspect before extension |
+| `cayu-app/app.py` | generated app composition | PR #1 adds integration wiring here; branch-specific |
+| `cayu-app/integrations/` | integration adapters/gateways | PR #1 IPC server candidate |
+| `cayu-app/operations/` | native task definitions/workers | PR #1 opportunity task and worker |
+| `cayu-app/configuration/` | settings/model catalog/config | inspect exact branch before changing |
+| `packages/opc_agents/` | OPC agent catalog, need assessment, team design and lifecycle | PR #1 branch candidate, not main |
+| `packages/opc_agents/docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md` | five-phase opportunity workflow | use-case-specific workflow |
+| `docs/STAGE_01_PRELIMINARY_STUDY.md` … `docs/ROUTE_A_STAGES_05_10.md` | Route A stages | PR #1 candidate documentation |
+| `docs/ROUTE_B_EXISTING_PRODUCT.md` | Route B existing product | PR #1 candidate documentation |
+| `docs/SCC_CAYU_OPPORTUNITY_WORKER.md` | opportunity worker and integration | PR #1 candidate |
+| `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md` | separate GPU endpoints/run procedure | PR #1 candidate; host validation required |
+
+### 6.2 SCC repository
+
+| Path | Responsibility | Current interpretation |
+|---|---|---|
+| `README.md` | SCC project entry point | older main text corrected in open SCC PR #18 |
+| `docs/SCC_MASTER_ARCHITECTURE.md` | SCC target architecture | PR #5/#7 ancestry |
+| `docs/SCC_RUNTIME_ADAPTER_CONTRACT.md` | runtime adapter contract | older 0.27.0/HTTP snapshot; reconcile |
+| `docs/SCC_DOMAIN_DATA_MODEL.md` | logical domain model | verify against physical migrations |
+| `docs/SCC_ACCEPTANCE_SCENARIOS.md` | target acceptance scenarios | map every scenario to tests/evidence |
+| `docs/SCC_COPILOT.md` | Copilot architecture | PR #7 branch |
+| `docs/SCC_HTTP_API.md` | HTTP API | PR #7 plus stacked PR #13/#15 changes |
+| `docs/PROJECT_MEMORY_ACCEPTANCE_LINEAGE.md` | project memory/provenance/lineage | PR #7 branch |
+| `docs/SCC_CAYU_ADAPTER_CONTRACT.md` | SCC/CAYU adapter contract | PR #7 branch; compare with CAYU 0.28 |
+| `docs/SCC_CAYU_COMPATIBILITY_MATRIX.md` | version compatibility | older 0.27 snapshot; update after mismatch resolution |
+| `docs/SCC_CAYU_INTEGRATION_RUNBOOK.md` | integration operations | PR #7 branch; reconcile IPC/HTTP and version |
+| `docs/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md` | reconciliation worker | PR #13 branch |
+| `docs/FEDERATED_TRUST_AND_RUFLO_ADOPTION.md` | federated trust | PR #17 branch; tests pending in recorded description |
+
+The SCC cross-repository status and PR dependency graph are also recorded in SCC's own `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md` on its documentation PR branch.
+
+---
+
+## 7. Current documents and pull requests
+
+### 7.1 SCC-CAYU documentation PR
+
+[PR #18 — docs: document Project Director and durable project memory](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/18)
+
+Branch: `docs/project-direction-and-memory-architecture-20261221`  
+Base: `main`  
+Snapshot: open, draft, not merged. It was mergeable at the last verification. Recheck current status.
+
+Files included in the PR at last verification:
+- `README.md`
+- `ARCHITECTURE.md`
+- `ROADMAP.md`
+- `docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md`
+- `docs/SCC-CAYU-INTEGRATION-CONTRACT.md`
+- `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md`
+- `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md`
+
+This handoff dossier is to be added at repository root and linked from README.
+
+### 7.2 SCC documentation PR
+
+[SCC PR #18 — docs: reconcile SCC architecture and evidence index](https://github.com/YvanCastilloQuezada/SCC/pull/18)
+
+Branch: `docs/reconcile-architecture-and-evidence-20261221`  
+Base: `main`  
+Snapshot: open, draft, not merged; mergeable at last verification. Contains README correction and SCC documentation/evidence index.
+
+### 7.3 Runtime PRs
+
+- SCC-CAYU PR #1: opportunity workflow and OPC agent catalog candidate.
+- SCC PR #7/#13/#15/#16/#17: stacked Copilot, memory, governed dispatch, authentication and federation candidate.
+- SCC PR #9: OPC identity/mandate/governance candidate.
+- SCC PR #14: dispatch changes requiring reconciliation.
+
+Do not merge, close, rebase or overwrite these PRs without checking their latest head/base, CI and dependencies. No merge was performed as part of this documentation work.
+
+---
+
+## 8. What is implemented, what is only designed, and what is not proven
+
+| Capability | Evidence/status | What must not be claimed |
+|---|---|---|
+| CAYU 0.28.0 pinned foundation | documented in SCC-CAYU main | does not prove configured production runtime |
+| CAYU native agents/tasks/sessions/workers/memory/knowledge | native CAYU capability and docs | does not prove all are correctly configured on host |
+| SCC governance architecture | target docs and SCC PR branches | not fully integrated into SCC-CAYU main |
+| Generic SCC-CAYU adapter | logical contract and upstream API mapping | not a complete deployed generic adapter |
+| Opportunity IPC task/worker | implemented in SCC-CAYU PR #1 | not merged or host production accepted |
+| OPC AgentDirector/team/lifecycle | source in PR/integration branches | not universal Project Director or main-branch integration |
+| Five-phase opportunity workflow | PR #1 source/docs and successful recorded CI | not general-purpose project lifecycle |
+| Dual-GPU configuration | PR #1 runbook/config candidate | not proof of live model inference or combined VRAM |
+| SCC Copilot sessions/HTTP | source in SCC PR #7 branch | not production transversal Copilot |
+| SCC project memory/lineage | source/docs in SCC PR #7 branch | physical canonical schema and complete operational acceptance still require verification |
+| Governed dispatch/budget settlement | source in SCC PR #13 branch | newer tests and production failure behavior not yet fully verified |
+| HMAC workload authentication | source in SCC PR #15 | rotation/revocation/negative test execution must be verified |
+| Federated trust | source/docs in SCC PR #17 | tests and production remote trust not accepted |
+| Universal Project Director | target architecture only | not E2E implemented |
+| Transversal Copilot across all domains/projects | target architecture plus partial SCC PR code | not E2E accepted |
+| Durable cross-session project continuity | target requirements and partial memory code | not demonstrated end-to-end across restart/new session |
+| Human approval and owner control | architecture and partial SCC mandate code | complete authority chain not yet accepted |
+| OPC full autonomous operation | strategic objective | not currently proven as an operational company |
+
+---
+
+## 9. Implementation plan — ordered and dependency-aware
+
+This is the recommended implementation sequence. Do not jump directly to adding more agents or UI before the underlying project records, authorization and evidence lifecycle are sound.
+
+### Phase A — establish one reliable source of truth
+
+1. Reconcile SCC PR #5/#7 architecture and decide which branch becomes the accepted architecture base.
+2. Inspect SCC migrations and persistence code to identify canonical tables for owner, agent, project, decisions, approvals, budgets, project memory and audit.
+3. Compare the logical domain model with physical schema and migration history.
+4. Resolve whether any duplicate project/memory/identity stores exist; retain one authoritative owner for each data domain.
+5. Reconcile CAYU 0.27.0 versus 0.28.0 in SCC vendored source, dependency lock and runtime composition.
+6. Record exact schema/API versions and migration compatibility.
+
+**Exit gate:** a verified ownership map of every persistent domain, with physical paths/schema, migration owner, API and retention policy.
+
+### Phase B — establish secure SCC-to-CAYU execution
+
+1. Compare SCC PR #7 IPC transport with SCC-CAYU PR #1 IPC gateway: protocol, socket permissions, peer identity, authorization receipt, task envelope, idempotency, artifact retrieval and failure behavior.
+2. Resolve the `SO_PEERCRED` same-UID limitation with an authenticated workload identity/authorization design.
+3. Inspect and validate SCC PR #13 dispatch fencing, lease expiry, stale claims, retries, runtime submission receipt and atomic budget settlement.
+4. Verify PR #15 HMAC token issuer/subject/motor/scope/audience/expiry/jti semantics, key rotation and revocation.
+5. Verify PR #16 negative authentication tests and PR #17 peer trust tests on their actual latest commits.
+6. Define one canonical versioned integration contract and distinguish the specialized opportunity task from generic project work.
+7. Prove no SCC direct database access to CAYU and no ungoverned fallback execution path.
+
+**Exit gate:** authenticated, scoped, idempotent, auditable dispatch with readback and reconciliation; no task can execute outside its approved envelope.
+
+### Phase C — finish Project Director foundation
+
+1. Define the canonical project baseline schema and versioning.
+2. Bind project charter, requirements, architecture, work breakdown, dependency graph, milestones, schedule, risks, decisions and acceptance criteria to SCC-owned records.
+3. Map each work package to native CAYU task/workflow/session/worker/artifact references.
+4. Reuse AgentDirector, AgentNeedAssessment and AgentTeamDesigner only after reviewing their branch implementation, tests and authority boundaries.
+5. Define lifecycle states and transition rules: proposed, approved, ready, active, blocked, awaiting decision, verification, accepted, rejected, cancelled, superseded.
+6. Implement evidence-based completion and change control.
+7. Define recovery/replanning after agent failure, runtime outage, scope change or lost acknowledgement.
+
+**Exit gate:** a non-software project and a software project can each be planned, executed, tracked, replanned and accepted without creating another task engine.
+
+### Phase D — complete the transversal Copilot
+
+1. Inspect SCC PR #7 Copilot routes, session service, principal resolver, memory contract and tests.
+2. Bind Copilot to canonical project records and the Project Director interface.
+3. Support new project, project continuation, status, research, planning, task delegation, decision preparation, approval requests, evidence review and handoff.
+4. Make context recovery source-aware: project, session, decision, task, artifact, document and current branch/commit.
+5. Enforce principal/project access boundaries and prompt-injection defenses for retrieved files, memory and external content.
+6. Keep Copilot conversational; it should not create duplicate project state or directly command workers.
+7. Add explicit uncertainty, conflict and freshness reporting.
+
+**Exit gate:** Copilot can resume multiple project types from durable records and initiate only authorized operations.
+
+### Phase E — operational acceptance
+
+Run reproducible tests for:
+- new project creation and continuation after a new chat;
+- runtime restart and task recovery;
+- project isolation and principal authorization;
+- scope change and re-authorization;
+- agent/model/tool failure and team reassignment;
+- dependency blockage and schedule re-planning;
+- evidence traceability from requirement to artifact and acceptance;
+- budget reservation, usage receipt, settlement and reconciliation;
+- lost acknowledgement and idempotent retry;
+- CAYU offline and SCC offline behavior;
+- GPU endpoint selection and actual inference on each GPU separately;
+- approval-required actions and denial paths;
+- backup, restore and audit history.
+
+**Exit gate:** test outputs, CI run IDs, exact commit SHAs and host logs are retained. A feature is not accepted by verbal report or code presence.
+
+### Phase F — production readiness and OPC operations
+
+1. Establish least-privilege service identities, key rotation and incident response.
+2. Define backup/restore, retention, deletion and disaster recovery.
+3. Add observability for task state, budgets, failures, model health and agent activity.
+4. Establish human escalation and approval thresholds.
+5. Validate operating costs and capacity with real workloads.
+6. Run the OPC with bounded responsibilities, auditable authority and human control.
+7. Add new specialist domains only through the same capability qualification and governance process.
+
+---
+
+## 10. Immediate next investigations — do not repeat completed searches
+
+These are the next concrete work items, prioritized by dependency:
+
+1. **SCC PR #7 Copilot and memory source:** inspect exact current code, API routes, session persistence, principal authorization, memory source registry, ingestion, lineage, contradiction review and migrations.
+2. **SCC PR #13 dispatch:** inspect all lifecycle mutation routes, fencing/leases, stale-claim recovery, idempotency and atomic settlement.
+3. **SCC PR #15/#16 authentication:** inspect HMAC implementation, key lifecycle, replay prevention and test execution.
+4. **SCC PR #17 federation:** inspect trust scope, key fingerprint binding, revocation and remote evidence.
+5. **CAYU version discrepancy:** identify exactly which 0.27.0 vendored files are imported by SCC PR #7 and whether runtime actually uses 0.28.0.
+6. **SCC PR #9 OPC governance:** compare owner/agent identity and mandate records against the OPC agent catalog in SCC-CAYU PR #1; avoid duplicate authority.
+7. **SCC-CAYU PR #1 mergeability:** inspect conflicts/branch drift and current CI on latest head; do not solve by overwriting unrelated work.
+8. **Physical persistence map:** inspect SCC migrations and models; publish table/schema/path map with blob SHAs.
+9. **Acceptance traceability:** map every scenario in `docs/SCC_ACCEPTANCE_SCENARIOS.md` to source, test, CI, host run or PENDING.
+10. **Security review:** revisit `SO_PEERCRED`, same-UID access, IPC socket ownership/permissions, signed workload identity and authorization receipt binding.
+
+When each item is complete, update the corresponding SCC/SCC-CAYU topic document and this dossier. Do not run a full repository audit again unless the branch/commit materially changes.
+
+---
+
+## 11. Known risks, contradictions and design constraints
+
+1. **Version drift:** SCC PR #7 includes vendored CAYU 0.27.0 while the target runtime is 0.28.0.
+2. **Transport divergence:** generic HTTP resource-router mapping and specialized Unix IPC opportunity integration are distinct paths; do not conflate them.
+3. **IPC identity:** `SO_PEERCRED` proves UID, not process or human identity.
+4. **Stacked PRs:** SCC PR #7 → #13 → #15 → #16/#17 are dependent; merging out of order can lose or misrepresent changes.
+5. **PR status:** open PR code is not main; green CI for an earlier SHA does not validate later commits.
+6. **Project Director gap:** agent selection, team design and milestone records alone do not constitute universal project direction.
+7. **Copilot gap:** sessions and HTTP routes alone do not establish a safe transversal Copilot with durable context, permissions and project continuity.
+8. **Memory ambiguity:** SCC project memory and CAYU operational memory/knowledge must not become competing stores.
+9. **Evidence gap:** successful agent response is not acceptance; CI does not prove host GPU or production behavior.
+10. **GPU configuration:** RTX 3060 and RTX A400 are separate devices/endpoints; do not sum VRAM or assume multi-GPU model sharding.
+11. **External tools:** installation or presence in a component inventory does not prove integration, safe permissions or runtime usability.
+12. **OPC authority:** AI agents may execute delegated work but do not become the legal owner or override human approval requirements.
+
+---
+
+## 12. Documentation governance — how this dossier must stay current
+
+Every future research or implementation session must follow this procedure.
+
+### Before research
+- Read this dossier and `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md`.
+- Check latest PR head/base SHAs.
+- Identify whether the exact source was already inspected and whether its SHA changed.
+- State the unanswered question before searching.
+
+### After research
+Record:
+- repository and full path;
+- branch, commit SHA and file/blob SHA where available;
+- what was actually read or executed;
+- finding and its evidence level;
+- implications and architectural decision;
+- unresolved risk;
+- next action and owner.
+
+### After a change
+- update the owning topic document;
+- update the repository evidence index;
+- update this root handoff dossier;
+- link the PR/commit and retain validation scope;
+- mark superseded claims with dates and replacement links;
+- verify the changed files on the target branch.
+
+### Never
+- do not repeat searches just because a new chat begins;
+- do not say a feature is implemented because a document describes it;
+- do not say tests passed because test files exist;
+- do not transfer CI status from one SHA to another;
+- do not say a PR is merged when it is open;
+- do not erase historical decisions or valuable evidence;
+- do not delete branches, worktrees, backups, data or local-only work without identifying their exact contents and dependencies;
+- do not add duplicate infrastructure when a native CAYU capability already meets the requirement;
+- do not invent paths, APIs, commands, model settings or runtime state.
+
+## 13. Current snapshot and confidence
+
+At the time of this dossier:
+- SCC-CAYU main is a CAYU 0.28.0 foundation with documented future SCC governance integration.
+- SCC-CAYU PR #1 contains a substantial opportunity/OPC workflow candidate and a successful recorded CI run, but is not merged and still requires mergeability/security/host acceptance.
+- SCC-CAYU PR #18 contains the architecture and documentation consolidation, and is open/draft.
+- SCC PR #7 and descendants contain substantial Copilot, project-memory, IPC, dispatch, authentication and federation candidates, but remain stacked/open.
+- SCC PR #18 corrects the SCC README and adds the companion evidence index; it is open/draft.
+- Universal Project Director and production transversal Copilot remain target capabilities, not end-to-end accepted systems.
+- No merge, deployment, host GPU inference or production acceptance was performed by this documentation work.
+
+**Confidence rule:** confidence attaches to a specific source, branch, commit and validation result. If any of those changes, reassess only the affected claims.
+
+---
+
+## 14. Canonical links
+
+### SCC-CAYU
+- [Repository](https://github.com/YvanCastilloQuezada/SCC-CAYU)
+- [PR #1 — OPC agent catalog/opportunity workflow](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1)
+- [PR #18 — Project Director and documentation architecture](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/18)
+- [Documentation and evidence index](docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md)
+- [Project direction and memory architecture](docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md)
+- [CAYU 0.28.0 interface mapping](docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md)
+- [SCC-CAYU integration contract](docs/SCC-CAYU-INTEGRATION-CONTRACT.md)
+
+### SCC
+- [Repository](https://github.com/YvanCastilloQuezada/SCC)
+- [PR #5 — architecture documentation](https://github.com/YvanCastilloQuezada/SCC/pull/5)
+- [PR #7 — Copilot/integration foundation](https://github.com/YvanCastilloQuezada/SCC/pull/7)
+- [PR #9 — OPC governance](https://github.com/YvanCastilloQuezada/SCC/pull/9)
+- [PR #13 — governed dispatch/reconciliation](https://github.com/YvanCastilloQuezada/SCC/pull/13)
+- [PR #15 — workload authentication](https://github.com/YvanCastilloQuezada/SCC/pull/15)
+- [PR #16 — authentication negative tests](https://github.com/YvanCastilloQuezada/SCC/pull/16)
+- [PR #17 — federated trust](https://github.com/YvanCastilloQuezada/SCC/pull/17)
+- [PR #18 — SCC documentation correction/index](https://github.com/YvanCastilloQuezada/SCC/pull/18)
+
+---
+
+## 15. Change log
+
+| Date | Change |
+|---|---|
+| 2026-12-21 | Initial consolidated handoff: project objective, architecture, responsibility boundaries, investigation findings, repository maps, PR graph, evidence status, risks and implementation plan. |
+| Future updates | Add one row for every material investigation or decision; update the relevant sections and evidence index in the same change. |
+
+**End of handoff dossier. Start future sessions at Section 0, then read the evidence index.**
