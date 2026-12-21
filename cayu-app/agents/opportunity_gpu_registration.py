@@ -25,6 +25,7 @@ ROLE_TARGETS = {
     "sdlc.technical_feasibility": GPU_A400_PROVIDER,
     "sdlc.red_team": GPU_A400_PROVIDER,
     "sdlc.committee_moderator": GPU3060_PROVIDER,
+    "scc.reviewer": GPU_A400_PROVIDER,
 }
 
 
