@@ -87,7 +87,7 @@ def preflight_opportunity_gpu_targets(*, timeout_seconds: float = 4.0) -> dict[s
 
 
 def register_opportunity_gpu_agents(app: CayuApp) -> dict[str, str]:
-    """Register both local providers and all five workflow agents, or none.
+    """Register both local providers and all six workflow agents, or none.
 
     Environment:
       SCC_OPC_GPU3060_BASE_URL, SCC_OPC_GPU3060_MODEL
