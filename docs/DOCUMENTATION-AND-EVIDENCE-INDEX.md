@@ -1,0 +1,164 @@
+# Documentation and evidence index — SCC / SCC-CAYU
+
+**Cut-off:** 2026-12-21  
+**Purpose:** persistent navigation and status ledger. Read this index before repeating repository searches or audits.  
+**Repositories:** [SCC-CAYU](https://github.com/YvanCastilloQuezada/SCC-CAYU) and [SCC](https://github.com/YvanCastilloQuezada/SCC).  
+**This document is a repository snapshot, not a claim that open PRs are merged or deployed.**
+
+## 1. Read this first
+
+1. Confirm the exact repository, branch and commit under review.
+2. Read this index and the linked source-of-truth document for the topic.
+3. Compare current PR/branch state with the snapshot below. Do not re-audit files merely because a new chat starts.
+4. Re-open source files only when their blob SHA, owning branch, API contract or implementation status changed, or when a missing acceptance proof is specifically required.
+5. Update this index whenever a document is created, superseded, corrected, merged or found stale.
+
+### Evidence labels
+
+- **MAIN-VERIFIED:** source or documentation inspected on the repository's default branch.
+- **PR-VERIFIED:** file/patch or PR metadata inspected on an open pull request; not part of main until merged.
+- **CI-VERIFIED:** workflow run and job results independently retrieved for the stated commit/run.
+- **SOURCE-INSPECTED:** code was read; behavior not executed.
+- **PROPOSED:** design/contract only.
+- **HOST-PENDING:** requires validation on the user's actual host or GPU environment.
+- **STALE-SNAPSHOT:** accurate only for an earlier branch/commit or contradicted by later evidence.
+
+A file's existence is not proof of deployment, successful execution or production acceptance. A test file is not a passing test result.
+
+## 2. Current repository and PR state
+
+### SCC-CAYU
+
+Default branch: `main`. Inspected baseline at commit `2b58819f5821e6aaf5feea1ad78a2bb3b5884385`.
+
+| PR | Branch relationship | Current GitHub state | Scope / evidence |
+|---|---|---|---|
+| [#1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1) | `feature/opc-agent-catalog-v1 → main` | Open, not merged, GitHub reports not mergeable | Large OPC catalog, agent lifecycle, Route A/B, committee, CAYU native opportunity gateway/worker, five-agent workflow and dual-GPU configuration. |
+| [#18](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/18) | `docs/project-direction-and-memory-architecture-20261221 → main` | Open, draft, mergeable | Project Director/memory architecture, Copilot boundary, CAYU native memory/session guidance, PR #1 evidence review and documentation index. |
+
+PR #1 is **not** on main. Its head branch is `feature/opc-agent-catalog-v1`; base is `main`. Do not merge it solely because its CI is green: GitHub currently reports it as not mergeable, and host-level GPU/E2E acceptance remains separate.
+
+### SCC
+
+Default branch: `main`. The main README still describes SCC as an autonomous software engineering platform with SCC-owned execution runtime, agent factory, model gateway, planning engine and code factory. That is a legacy architectural description and conflicts with the later SCC/CAYU separation. Do not treat it as current architecture.
+
+The active work is a stacked PR chain; review the base/head relationship before interpreting any PR in isolation:
+
+| PR | Head → base | Current state | Subject |
+|---|---|---|---|
+| [#5](https://github.com/YvanCastilloQuezada/SCC/pull/5) | docs architecture branch (base main) | Open, mergeable | Master architecture, runtime contract, domain model, acceptance scenarios; records Cayu 0.27.0. |
+| [#7](https://github.com/YvanCastilloQuezada/SCC/pull/7) | `feat/copilot-http-integration-hardening → feat/f1-scc-core-foundation` | Open, mergeable | SCC Copilot HTTP/session/memory, CAYU IPC and dual-GPU workflow, model registry and extensive project memory. |
+| [#13](https://github.com/YvanCastilloQuezada/SCC/pull/13) | `integration/scc-cayu-governance-read-api-20261219 → feat/copilot-http-integration-hardening` | Open, mergeable | Authenticated authorization and fenced dispatch-intent APIs, CAYU evidence transport, budget settlement and reconciliation worker. |
+| [#15](https://github.com/YvanCastilloQuezada/SCC/pull/15) | `fix/scc-authenticated-workload-verifier-20261220 → integration/scc-cayu-governance-read-api-20261219` | Open, mergeable | Short-lived HMAC-signed workload credentials and server-side identity binding. |
+| [#16](https://github.com/YvanCastilloQuezada/SCC/pull/16) | stacked on #15 | Open, mergeable | Negative route-level tests for missing signed workload credentials; PR description says tests not yet executed. |
+| [#17](https://github.com/YvanCastilloQuezada/SCC/pull/17) | `feat/scc-federated-trust-and-usage-attribution-20261220 → fix/scc-authenticated-workload-verifier-20261220` | Open, mergeable | Federated peer trust registry and budget attribution projection; PR description says new tests not yet executed. |
+| [#9](https://github.com/YvanCastilloQuezada/SCC/pull/9) | OPC governance branch | Open, mergeable | Single-owner OPC identity, agent mandates and approvals; authentication limitation remains. |
+| [#14](https://github.com/YvanCastilloQuezada/SCC/pull/14) | branch not fully reconciled in this snapshot | Open, not mergeable | Governed dispatch API/threading fix; inspect overlap with #13 before further work. |
+
+Other open SCC PRs (#1, #3, #4, #6, #8, #10, #12) were discovered but are not fully reviewed in this snapshot. PR #10 and #8 are closed. Re-check current states before using this table as a live status.
+
+## 3. Verified CI evidence
+
+### SCC-CAYU PR #1
+
+Workflow run: [50472927251](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/50472927251).
+
+The run's jobs were independently fetched and both returned `completed / success`:
+
+- `opc_agents`: dependency sync and test step completed successfully.
+- `cayu-app`: dependency sync, `cayu check`, pytest and OPC ArtifactStore adapter tests completed successfully.
+
+PR #1 describes the run as covering the five-agent/opportunity integration and mocked GPU model preflight/IPC health contracts. This is CI evidence for that workflow run only. It does not prove real RTX 3060/A400 inference, local server availability, model quality, throughput, exact live token metering, process-kill recovery or production deployment.
+
+The run's head SHA association must be retained from the GitHub workflow run record when making a commit-specific claim. Do not assume a later branch head has the same CI result.
+
+### SCC PR validation claims
+
+PR #7 reports 64 passing tests on commit `c4df991d827d78c5c803f66865e2629d031c8f80`, plus the CAYU CI jobs described above. PR #13 reports earlier successful runs `50538154931` and `50538160144` on commit `228a9d3155cb0841551dd15b3494f295f4934890`, but explicitly says newer authentication/motor-binding tests were not yet executed. PR #15, #16 and #17 describe tests added but not yet executed. These are PR-description claims unless their run/job evidence is independently retrieved.
+
+## 4. Canonical topic documents
+
+### SCC-CAYU repository
+
+| Topic | Canonical document | State |
+|---|---|---|
+| Overall architecture and boundaries | `ARCHITECTURE.md` | MAIN-VERIFIED; extended on PR #18 |
+| Project Director, lifecycle and durable memory | `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` | PR-VERIFIED; target design, not E2E implemented |
+| SCC/CAYU logical contract | `docs/SCC-CAYU-INTEGRATION-CONTRACT.md` | MAIN-VERIFIED proposed contract; implementation candidates now documented separately |
+| CAYU 0.28.0 public API mapping | `docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md` | MAIN-VERIFIED upstream source mapping; not a mapping of every PR #1 IPC operation |
+| OPC agents and lifecycles | `packages/opc_agents/README.md`, `AGENT_DIRECTOR.md`, `AGENT_LIFECYCLE.md` | PR-VERIFIED in PR #1 |
+| Route A stages | `docs/STAGE_01_PRELIMINARY_STUDY.md` through `docs/ROUTE_A_STAGES_05_10.md` | PR-VERIFIED in PR #1 |
+| Route B existing product | `docs/ROUTE_B_EXISTING_PRODUCT.md` | PR-VERIFIED in PR #1 |
+| Opportunity runtime and worker | `docs/SCC_CAYU_OPPORTUNITY_WORKER.md`, `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md` | PR-VERIFIED in PR #1 |
+| Security/deployment | `docs/SECURITY.md` | MAIN-VERIFIED generic deployment checklist; update with IPC trust boundary before production |
+
+### SCC repository
+
+| Topic | Canonical document | State |
+|---|---|---|
+| Master architecture | `docs/SCC_MASTER_ARCHITECTURE.md` | PR-VERIFIED in PR #7 ancestry; target architecture, not production proof |
+| Runtime adapter contract | `docs/SCC_RUNTIME_ADAPTER_CONTRACT.md` | PR-VERIFIED older 0.27.0/HTTP snapshot; stale for current CAYU 0.28.0 IPC path unless explicitly retained as historical adapter design |
+| Canonical domain model | `docs/SCC_DOMAIN_DATA_MODEL.md` | PR-VERIFIED logical model; compare against current SQLite schemas before treating as physical truth |
+| Acceptance scenarios | `docs/SCC_ACCEPTANCE_SCENARIOS.md` | PR-VERIFIED design scenarios; verify which tests/flows now exist |
+| Copilot | `docs/SCC_COPILOT.md` | PR-VERIFIED in PR #7; inspect current API and tests before further changes |
+| HTTP API | `docs/SCC_HTTP_API.md` | PR-VERIFIED, subsequently extended by PR #13/#15; latest auth contract is stacked, not main |
+| Project memory and lineage | `docs/PROJECT_MEMORY_ACCEPTANCE_LINEAGE.md` | PR-VERIFIED in PR #7; contains source/lineage/contradiction model |
+| CAYU integration runbook | `docs/SCC_CAYU_INTEGRATION_RUNBOOK.md` | PR-VERIFIED in PR #7; review for 0.27 vs 0.28 and HTTP vs IPC drift |
+| Federated trust | `docs/FEDERATED_TRUST_AND_RUFLO_ADOPTION.md` | PR-VERIFIED in PR #17; tests not executed per PR description |
+
+## 5. Known stale or contradictory documentation
+
+1. **SCC main README:** describes SCC as owning an independent execution runtime, agent factory, model gateway, planning engine, code factory and browser/desktop agents. This predates the adopted CAYU-as-runtime boundary. It needs a documentation-only correction on an SCC branch after the stacked architecture PR ancestry is reconciled.
+2. **SCC-CAYU main README:** says SCC integration is future/not implemented. This remains true for main, but is incomplete as a project status statement because PR #1 now contains a substantial, CI-tested integration candidate. Add a clear main-vs-PR distinction; do not mark it deployed.
+3. **SCC-CAYU integration contract and interface mapping:** the original proposed contract and HTTP resource-router mapping are logical/upstream 0.28.0 references. PR #1 adds a different local Unix IPC opportunity path. Preserve both as distinct integration mechanisms and explicitly mark which has code, which is mounted, and which is not production qualified.
+4. **SCC Runtime Adapter Contract and compatibility matrix:** older docs describe CAYU 0.27.0 and HTTP task routes. They are not automatically invalid, but must be labeled as historical/alternative until compared with current SCC PR #7/#13 and CAYU 0.28.0 PR #1.
+5. **SCC PR #7 vendored source:** PR #7 file inventory includes `vendor/cayu/0.27.0` while the PR summary refers to CAYU 0.28.0. This is a version discrepancy requiring explicit reconciliation; do not claim the vendored 0.27.0 source is 0.28.0.
+6. **Test status prose in PR #1 docs:** some agent/stage documents still say tests are authored but not executed, while PR #1 reports a successful CI run. Replace only after confirming the CI run head SHA covers those exact file versions; retain the distinction between CI and local host tests.
+7. **PR #13 / #15 / #16 / #17:** validation statements differ by commit. Newer auth/federation tests are explicitly pending in their PR descriptions; do not inherit older green CI as proof for new tests.
+
+## 6. Reusable implementation facts already established
+
+### SCC-CAYU PR #1
+- CAYU task type: `scc.opportunity.evaluate`.
+- IPC protocol: `scc-cayu-ipc`, version 1.
+- Operations: `health`, `submit_task`, `inspect_task`, `read_artifact`.
+- IPC is Unix-domain socket and uses Linux `SO_PEERCRED`; it authenticates UID, not process identity. Same-UID processes can connect.
+- SCC must authenticate the caller and verify the authorization receipt before submission.
+- Task input binds SCC operation/project/task/actor and a canonical payload digest.
+- CAYU task identity is deterministic from project + operation ID; exact duplicate envelopes return existing task; conflicting reuse is rejected.
+- Five-phase workflow: three parallel independent assessments, Red Team, integrator, verification and ArtifactStore handoff.
+- Two independent GPU endpoints, not combined VRAM: RTX 3060 and RTX A400. Runbook ports are PR-specific and require live verification before host use.
+- CAYU completion is not SCC acceptance; funding and external side effects remain unauthorized.
+
+### SCC PR #7 and descendants
+- SCC Copilot has principal-scoped session APIs, session creation/list/turn/archive, and memory-related code in the PR #7 branch.
+- SCC's CAYU transport, evidence verifier and dual-GPU demo are in PR #7 ancestry.
+- PR #13 adds fenced dispatch intent, read API, artifact readback, evidence verification and atomic budget settlement.
+- PR #15 adds short-lived HMAC-signed workload credentials; PR #16 adds negative authentication tests.
+- PR #17 adds peer trust registry and budget attribution projection; provider/model attribution remains unavailable until trusted receipts provide it.
+- These SCC PRs are stacked. A downstream branch includes ancestors by base relationship, but no PR is part of SCC main until its merge chain is integrated.
+
+## 7. Next audit targets — do not repeat completed searches
+
+1. **SCC PR #7**: inspect current Copilot/session code, project-memory ingestion/lineage/contradiction pipeline, API auth and integration transport. Reconcile its vendored CAYU 0.27.0 against CAYU 0.28.0 PR #1.
+2. **SCC PR #13**: inspect all four lifecycle mutation routes, fenced claims, runtime submission receipts, reconciliation and budget settlement transactions.
+3. **SCC PR #15/#16**: verify signed workload-token claims, key rotation/revocation, jti one-time use and negative test execution.
+4. **SCC PR #17**: inspect peer registry trust semantics, key fingerprint binding, scope enforcement and provider attribution limitation.
+5. **SCC PR #9**: inspect OPC owner/agent mandate model and compare it with OPC roles/AgentDirector in SCC-CAYU PR #1. Prevent duplicate identity/governance stores.
+6. **SCC canonical main**: locate the actual project-memory/project registry and migration/schema owners. Do not infer from the logical data model.
+7. **CAYU PR #1**: inspect complete worker/GPU registration/artifact adapter/tests and resolve PR mergeability before recommending integration.
+8. **Documentation correction**: update the SCC root README and 0.27.0 adapter docs only on a separate SCC documentation branch after reconciling PR #5/#7 ancestry.
+
+## 8. Update protocol
+
+Whenever a search or audit is performed:
+- record repository, branch, commit/SHA and date;
+- record exact file paths and blob SHAs for key documents;
+- summarize verified facts and explicit non-proofs;
+- update the owning topic document and this index;
+- add the next unanswered question, not repeat a completed audit;
+- never change a test status without a workflow/run/host record;
+- never describe an open PR as merged or deployed;
+- never delete or overwrite historical decisions; mark superseded documents and link the replacement.
+
+This index is the first stop for future sessions. If a future search finds a contradiction, correct the index and the owning document rather than starting a broad audit from zero.
