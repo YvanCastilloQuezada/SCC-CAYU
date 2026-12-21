@@ -67,6 +67,11 @@ A green scaffold check is not proof of a live model call. Acceptance is divided 
 
 Never report a stage as passed unless its evidence exists. Provider smoke tests are intentionally blocked until a provider has been configured.
 
+## Project records
+
+- [24-product installation register](docs/INSTALLATION-REGISTER-24-PRODUCTS.md) — inventory and evidence status for the centralized external components. The register currently distinguishes 23 identified products from one unresolved inventory slot.
+- [ADR-0003: Governed external components](docs/adr/ADR-0003-governed-external-components.md) — rules for integrating external capabilities without duplicating SCC or CAYU responsibilities.
+
 ## Repository layout
 
 - `cayu-app/`: generated application from the official Cayu 0.28.0 scaffold.
