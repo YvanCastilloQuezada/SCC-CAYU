@@ -162,3 +162,44 @@ Whenever a search or audit is performed:
 - never delete or overwrite historical decisions; mark superseded documents and link the replacement.
 
 This index is the first stop for future sessions. If a future search finds a contradiction, correct the index and the owning document rather than starting a broad audit from zero.
+
+---
+
+## 10. Deep investigation update — SCC Copilot and project memory (2026-12-21)
+
+**Source:** SCC [PR #7](https://github.com/YvanCastilloQuezada/SCC/pull/7), branch `feat/copilot-http-integration-hardening`, head `c4df991d827d78c5c803f66865e2629d031c8f80`. Open, not merged at inspection.
+
+### Canonical SCC source document
+- `docs/SCC_PROJECT_MEMORY_AND_COPILOT_CONTRACT.md` — detailed implementation contract, source map, table inventory, memory lifecycle, CAYU comparison, security limitations and next work.
+- Companion updates: `docs/SCC_COPILOT.md`, `docs/PROJECT_MEMORY_ACCEPTANCE_LINEAGE.md`.
+- The SCC PR #7 files are branch-scoped; they are not in SCC main.
+
+### Verified implementation facts (SOURCE)
+- Copilot conversation storage: `src/scc_core/copilot_memory.py`; tables `copilot_sessions` and `copilot_messages`; principal-owned sessions, optional persisted project binding, append-only user/assistant messages, bounded history and idempotent append.
+- Composition: `src/scc_core/copilot_http.py`; file-backed SCC database required; Copilot memory database path must match the SCC service database.
+- Identity: `src/scc_core/identity.py`; `AuthenticatedPrincipal` is a verified-claims contract, not a credential verifier or identity provider.
+- Orchestration: `src/scc_core/copilot.py`; explicit read-only SCC tool allowlist, bounded inputs/outputs and project-scoped tools for bound sessions.
+- Project memory: `project_memory.py`, `project_memory_sources.py`, `project_memory_ingestion.py`, `project_memory_extraction.py`, `project_memory_candidates.py`, duplicate/contradiction/evidence/review/lineage/dossier modules.
+- Ingestion creates PROPOSED candidates; human acceptance atomically creates the accepted memory, source link, ACCEPTED event and acceptance lineage.
+- Copilot memory retrieval is lexical and bounded (30 candidate accepted records read, up to 4 selected, 6,000 serialized chars), not semantic retrieval or full project context.
+- Conversation transcript is not automatically promoted to accepted project memory.
+
+### Contract and security findings
+- Project ID binding is data scoping, not project-membership authorization. Production project ACL checks remain required at session creation/list/read/turn/archive and relevant memory APIs.
+- SCC owns institutional project memory and governance decisions; CAYU owns operational sessions, tasks, workers, runtime memory/knowledge and recovery. Do not duplicate either store.
+- SCC PR #7 vendors CAYU **0.27.0**, explicitly declared in `vendor/cayu/0.27.0/pyproject.toml`. The 0.28.0 IPC integration is a separate external SCC-CAYU contract/runtime. Do not infer 0.28 behavior from vendor 0.27 source.
+- Contradiction detection is a narrow explicit-polarity detector and human review workflow, not general semantic truth resolution.
+- Source references/digests and reviewer strings do not independently prove source authenticity or reviewer authority.
+
+### Evidence boundary
+Source and focused test files were inspected; no tests were executed in this investigation. The PR description reports 64 passing tests at the listed head; verify the exact CI run/commit independently before relying on it. No production identity provider, project ACL, live model, semantic retrieval quality or full SCC-CAYU E2E is established.
+
+### Next work — do not repeat completed source mapping
+1. Verify `search_memory()` excludes superseded records and add/confirm regression coverage.
+2. Map all memory table initializers, schema versions, migrations and backup/restore ownership.
+3. Trace project ACL enforcement for every Copilot and project-memory route.
+4. Define project-source capture and explicit review policy.
+5. Define versioned SCC project-context and SCC↔CAYU context/evidence contracts.
+6. Qualify a new-process lifecycle through retrieval, citation, candidate acceptance, supersession and subsequent retrieval.
+
+Update the root `MASTER-PROJECT-HANDOFF.md` section 16 and the SCC canonical document before any new broad search.
