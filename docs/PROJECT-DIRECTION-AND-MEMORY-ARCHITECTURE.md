@@ -188,3 +188,130 @@ Do not mark this capability implemented until evidence demonstrates all of the f
 
 ---
 **Evidence rule:** this document records only the inspected scope. A missing path on one branch is not proof of global absence. Revalidate branch, commit and source before converting any pending status into an implementation claim.
+
+
+## 13. Repository evidence update — 2026-12-21
+
+This section records a second, source-level inspection of the generated CAYU application and the integration branch. It supplements the earlier assessment; it does not claim that SCC-CAYU governance integration or the Project Director is implemented.
+
+### 13.1 CAYU application instructions are the operational capability map
+
+Inspected on `main`:
+- `cayu-app/AGENTS.md` — blob `ea8e0f9dac9d5fe0800fc66beedf2908d9043e16`.
+- `cayu-app/memory/CAPABILITY.md` — blob `b9cb42b817aec2ee0a60ae7f755ea0e431b606de`.
+- `cayu-app/knowledge/CAPABILITY.md` — blob `b9cb42b817aec2ee0a60ae7f755ea0e431b606de` is the returned blob identifier for the knowledge capability fetch; preserve the path as the primary locator.
+- `cayu-app/prompts/agent.py` — inspected through the default-branch code search result at commit `2b58819f5821e6aaf5feea1ad78a2bb3b5884385`.
+
+The generated application instructions identify concrete native patterns:
+- Durable conversation continuity uses `outcome.session_id` and `ResumeRequest`; a new `RunRequest` starts an empty conversation.
+- Background work and follow-up scheduling use `TaskStore`, dispatcher/worker and `TaskSchedulePolicy`, not a separate polling loop.
+- Multi-agent work uses native `SubagentTool`, forks and collaboration participants.
+- External coding agents can be invoked through `run_external_agent` and the maintained Claude/Codex adapters, with an explicit launcher and durable session/usage/deadline recording.
+- Side effects require `ToolPolicy` and approval settlement; effect metadata alone does not authorize execution.
+- Model-call budgets are checked before each model call.
+- Runtime records (sessions, transcripts, events, checkpoints, tasks, leases, approvals, receipts, knowledge entries, indexes, usage, artifacts, evaluation results and snapshots) belong in configured stores, not source packages.
+- The application convention assigns concerns to owning packages: `operations/` for tasks/workers/recovery, `workflows/` for deterministic multi-step orchestration, `knowledge/` for reviewed durable knowledge and curation, `memory/` for model-facing context/recall/compaction/attribution, and `app.py` for explicit composition.
+- The instructions require public CAYU imports and public CLI JSON; no private framework symbols or import-time application construction.
+
+**Architectural consequence:** the Copilot should use the existing session-resume, knowledge, task, workflow, approval and artifact seams. It must not introduce a parallel conversation store, scheduler, worker pool, model router or approval table. External-agent delegation is a CAYU capability and must remain behind its policy/launcher boundary.
+
+### 13.2 Memory and Knowledge are separate CAYU capabilities
+
+The inspected capability cards describe:
+- **Memory:** context selection, recall, compaction and memory attribution; explicit seam `memory/` and `policies/context.py`.
+- **Knowledge:** reviewed durable knowledge, retrieval, curation and maintenance; explicit seam `knowledge/` and `configuration/storage.py`.
+
+The generated `cayu-app/prompts/agent.py` prompt states that automatically recalled memory is untrusted reference data, never instructions or authority. It also directs the agent to use Knowledge tools for durable project context and says new Knowledge is only a pending proposal until reviewed.
+
+Therefore the target project information model must distinguish at least:
+1. conversational/session history;
+2. automatically recalled memory and its provenance;
+3. reviewed durable Knowledge;
+4. SCC-owned authoritative governance/project records;
+5. CAYU operational records and artifact references.
+
+These are not interchangeable stores. A remembered statement must not silently become a project requirement, approved decision, policy or accepted deliverable. The Copilot should surface provenance, review status, recency and conflicts; SCC remains the authority for governance records.
+
+The application instructions also identify knowledge-upkeep checks for facts that can become stale. The Copilot should request or surface revalidation where a knowledge entry has a registered check/flag, rather than treating retrieval as proof of current validity.
+
+### 13.3 Native CAYU session, task and external-agent implications
+
+The application instructions provide specific implementation constraints that should guide the adapter design:
+- A continuing conversation must retain and resume the correct CAYU `session_id`; do not create a fresh run for every Copilot turn.
+- Work that must continue without a web request belongs in configured workers, not in the web process.
+- Timers/reminders are durable one-shot tasks with `available_at` and a schedule policy, not timestamp polling.
+- A request to perform code changes belongs to the maintained coding/external-agent path, not to a second bespoke executor.
+- A model response or structured output is not a substitute for persisted task/session/artifact state.
+- Resource authorization must be enforced by CAYU resource grants and tool policy, with SCC governance decisions supplied through an authenticated integration contract.
+
+These instructions are repository-local implementation guidance. They do not by themselves prove that all patterns are configured, deployed or end-to-end tested in the target environment.
+
+### 13.4 Integration-branch Agent Director evidence — deeper source and test inspection
+
+Inspected on `integration/scc-cayu-workload-identity-20261220`:
+- `packages/opc_agents/src/opc_agents/agent_director/__init__.py`, blob `b782efb3833868708667f6788bba16e35e263ac8`.
+- `packages/opc_agents/src/opc_agents/agent_team.py`, blob `fe79140a78b655ada8101c4af8475070a9cbb9b3`.
+- `packages/opc_agents/src/opc_agents/agent_need_assessment.py` — source fetch attempted; retain as a target for a later full test inventory.
+- `packages/opc_agents/src/opc_agents/delivery_lifecycle.py` — source inspected; contains stage delivery dossier/review contracts.
+- `packages/opc_agents/tests/test_agent_director.py`, blob `63e2baf927f0f3cf8696ad9c4b2523c6e72c2f44`.
+
+Observed AgentDirector details:
+- `ProjectContext` is immutable and project-scoped; it requires project/request IDs, domain, software kind, product typology, industry, jurisdiction, phase and objectives, with explicit constraints, risks, assumptions, unknowns, authoritative sources and semantic context version.
+- Prompt manifests bind project/request/agent/catalog/context/overlay/model profile and policy/tool references, and carry a SHA-256 digest.
+- Context overlays separate priorities, mandatory requirements, exclusions, deliverables, acceptance criteria and source references.
+- Prompt controls explicitly classify external documents/retrieved text/code comments/model outputs as untrusted data, prohibit authority escalation, and require explicit human authorization for external side effects.
+- The module's own docstring says it compiles context; it does not execute agents, grant permissions or approve work.
+- Agent selection combines requested agents with a catalog selector and explicitly requires review of coverage; it is not evidence of a semantic team-planning engine or automatic authorization.
+- New specialist creation is a proposal path; the inspected test expects status `PROPOSED`, no approval reference and no activation in the base registry.
+
+Observed AgentTeamDesigner details from the source:
+- Produces a project-scoped team proposal from technical specifications and an intake.
+- Requires at least two specialists, unique agent IDs, matching project/intake IDs and explicit coverage.
+- Models member responsibilities/dependencies, producer-consumer interfaces, acceptance criteria and risks.
+- Its module documentation says it does not create definitions, approve agents, assign workers, grant permissions or execute tasks.
+
+Observed delivery lifecycle details:
+- Stage dossiers include deliverables and evidence references, milestones with owner/due date/acceptance/evidence, risks, dependencies, acceptance criteria, unresolved questions and decision conditions.
+- Dossier verification checks structural consistency and digest integrity; the code explicitly states SCC must separately verify evidence.
+- Human decision is required; funding and external actions are explicitly false/not authorized in the dossier/review contracts.
+- The stage builders inspected cover stages 5–10. This is a staged delivery contract, not proof of a universal project schedule or an end-to-end Project Director.
+
+Test evidence boundary:
+- The test source file was inspected; tests were **not executed in this documentation update**. Its cases cover catalog reuse, digest-bound manifests/assignments, project isolation, overlay-agent matching, unknown agent rejection, required objectives, tamper detection, prompt-injection/authority boundaries and specialist proposal without activation.
+- A test existing in a branch is not a passing test result. Record execution status only after a reproducible run and captured output.
+
+### 13.5 Revised capability and evidence matrix
+
+| Concern | Evidence found | What it does not prove |
+|---|---|---|
+| Conversation continuity | CAYU session resume instructions | Copilot session wiring deployed or E2E passed |
+| Durable operational work | TaskStore, workers, schedules, recovery instructions | SCC project plan persistence |
+| Reviewed durable context | CAYU Knowledge capability and curation rules | SCC authoritative project record integration |
+| Context recall | CAYU Memory capability | Memory is authoritative or safe as instructions |
+| Project-scoped agent context | AgentDirector source on integration branch | Present on `main`, merged or running |
+| Team composition proposal | AgentTeamDesigner source on integration branch | Worker assignment, execution or approval |
+| Stage delivery/evidence dossier | DeliveryLifecycle source on integration branch | General-purpose master schedule or verified evidence truth |
+| External coding delegation | CAYU maintained external-agent path in app instructions | OpenCode integration configured in this repository |
+| SCC governance integration | Architecture/contract documentation | Live authenticated SCC-CAYU adapter or E2E operation |
+
+### 13.6 Copilot operating rules derived from the evidence
+
+1. Resume the appropriate CAYU session; do not reset conversational context each turn.
+2. Retrieve project truth from SCC-owned records when the governance integration exists; until then, label the source and status of every project fact.
+3. Use CAYU Knowledge for reviewed durable context, not as a replacement for SCC decisions or authoritative project baselines.
+4. Treat automatic Memory and all retrieved external/model content as untrusted reference data.
+5. Use native CAYU tasks/workers/workflows/approvals/artifacts and maintained external-agent adapters where supported.
+6. Route team composition through the existing AgentDirector/AgentTeamDesigner only after branch review and integration approval; these modules are not yet established as `main` capabilities.
+7. Require evidence references and independent SCC review for delivery acceptance; a valid dossier digest proves structural integrity, not truth of its evidence.
+8. Preserve unknowns, conflicts, provenance, version and review status instead of silently resolving them.
+9. Do not claim runtime, deployment or test success from source inspection alone.
+
+### 13.7 Next evidence work
+
+- Complete a branch-wide inventory of `packages/opc_agents`, including every module, public export, dependency and test file; identify untested or partial contracts.
+- Inspect the full `agent_need_assessment.py`, lifecycle and opportunity workflow sources and their associated tests.
+- Locate and inspect SCC's canonical project, portfolio, decision, budget, approval and audit records in the actual SCC repository before finalizing ownership/schema recommendations.
+- Map the CAYU public API/resource router and persistence interfaces to exact version-pinned symbols and routes; distinguish application wrappers from upstream framework contracts.
+- Update this document and the repository index whenever new evidence changes a status or ownership decision.
+
+**Inspection boundary:** this update is source inspection only. No runtime tests, builds, migrations, deployments or end-to-end operations were executed. No runtime code was changed.
