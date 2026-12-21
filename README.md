@@ -70,6 +70,8 @@ Never report a stage as passed unless its evidence exists. Provider smoke tests 
 
 ## Project records
 
+- [MASTER-PROJECT-HANDOFF.md](MASTER-PROJECT-HANDOFF.md) — master handoff dossier: project objective, architecture, investigation findings, exact repository map, PR/evidence status, risks and implementation plan. **Read this first when resuming work.**
+
 - [Documentation and evidence index](docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md) — cross-repository navigation, branch/PR status, verified CI evidence, stale-document register and next audit targets. Read this first to avoid repeating searches.
 
 - [Project direction, lifecycle, and durable memory architecture](docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md) — evidence-based distinction between CAYU runtime capabilities, branch-only agent-direction modules, and the target persistent Project Director.
