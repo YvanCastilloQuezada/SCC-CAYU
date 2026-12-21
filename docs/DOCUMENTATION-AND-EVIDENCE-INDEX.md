@@ -70,7 +70,7 @@ The run's jobs were independently fetched and both returned `completed / success
 
 PR #1 describes the run as covering the five-agent/opportunity integration and mocked GPU model preflight/IPC health contracts. This is CI evidence for that workflow run only. It does not prove real RTX 3060/A400 inference, local server availability, model quality, throughput, exact live token metering, process-kill recovery or production deployment.
 
-The run's head SHA association must be retained from the GitHub workflow run record when making a commit-specific claim. Do not assume a later branch head has the same CI result.
+The workflow run is associated in the PR description with commit `00f77a6bb43f004c7650bd717055a9f02d26881e`, a documentation commit on the PR #1 branch. The run's two jobs were independently confirmed successful. Subsequent documentation-only corrections were committed after that run to `packages/opc_agents/README.md` and `packages/opc_agents/AGENT_LIFECYCLE.md`; those newer commits have not been covered by this run. A fresh CI run is required before merge. Do not attribute the older run to later branch heads.
 
 ### SCC PR validation claims
 
@@ -149,7 +149,7 @@ PR #7 reports 64 passing tests on commit `c4df991d827d78c5c803f66865e2629d031c8f
 7. **CAYU PR #1**: inspect complete worker/GPU registration/artifact adapter/tests and resolve PR mergeability before recommending integration.
 8. **Documentation correction**: update the SCC root README and 0.27.0 adapter docs only on a separate SCC documentation branch after reconciling PR #5/#7 ancestry.
 
-## 8. Update protocol
+## 8. Latest documentation changes on SCC-CAYU PR #1\n\nOn branch `feature/opc-agent-catalog-v1`, the following documentation corrections were committed after CI run 50472927251:\n- `packages/opc_agents/README.md` — corrected the obsolete claim that the generated CAYU app extension point had not been inspected; records the native IPC/task/worker wiring in this PR and corrects test status.\n- `packages/opc_agents/AGENT_LIFECYCLE.md` — records the successful CI test run while preserving local/E2E limitations.\n\nThese changes are not merged. CI must be rerun on the new branch head. The PR remains reported as not mergeable; do not resolve conflicts by overwriting unrelated work.\n\n## 9. Update protocol
 
 Whenever a search or audit is performed:
 - record repository, branch, commit/SHA and date;
