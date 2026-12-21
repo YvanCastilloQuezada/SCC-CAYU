@@ -2,7 +2,7 @@
 
 ## Phase 0 — Basic foundation and documentation
 - [x] Consolidate strategic vision and intended uses.
-- [x] Document SCC/CAYU/OpenCode responsibility boundaries.
+- [x] Document SCC/CAYU/OpenCode boundaries.
 - [x] Document multi-runtime strategy.
 - [x] Document capability ecosystem.
 - [x] Document product portfolio and maturity levels.
@@ -10,28 +10,24 @@
 - [ ] Link strategy documents from repository root README.
 
 ## Phase 1 — Runtime and capability qualification
-
 ### Kallam
 - [ ] Verify source repository and license.
-- [ ] Inspect durable thread/run stores, lease implementation and transitions.
-- [ ] Test restart and recovery with a harmless local task.
+- [ ] Inspect durable stores, leases and transitions.
+- [ ] Test restart/recovery with harmless local task.
 - [ ] Test concurrent ownership and duplicate tool-call behavior.
 - [ ] Test local OpenAI-compatible inference.
 - [ ] Verify cancellation and uncertain side-effect reconciliation.
-
 ### Forge
 - [ ] Inspect OpenCode adapter and subprocess boundaries.
 - [ ] Determine configuration and workspace isolation.
 - [ ] Verify structured result and evidence extraction.
 - [ ] Test interrupted execution and recovery.
-- [ ] Determine whether stages can be invoked without autonomous parallel authority.
-
+- [ ] Determine whether stages can run without autonomous parallel authority.
 ### Animus Forge
-- [ ] Inspect provider configuration and local OpenAI-compatible support.
+- [ ] Inspect local provider support.
 - [ ] Map components against CAYU, Ruflo, Harness² and SCC.
 - [ ] Review self-improvement approval and rollback.
 - [ ] Select components only for demonstrated gaps.
-
 ### Evaluation
 - [ ] Use actual Coder Eval executable path and inspect task format.
 - [ ] Inspect AgentBench initialization side effects/configuration.
@@ -59,7 +55,7 @@ Use the scientific calculator task:
 - [ ] Tests verify numerical behavior, edge cases and input validation.
 - [ ] Independent review examines evidence and risks.
 - [ ] Coder Eval and/or AgentBench capture results.
-- [ ] SCC receives artifacts, test output, traces and usage evidence.
+- [ ] SCC receives artifacts, tests, traces and usage evidence.
 
 No GPU performance, model superiority or runtime recovery claim is accepted without an actual run.
 

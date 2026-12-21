@@ -32,7 +32,7 @@ This is a planning baseline. It does **not** claim that every described capabili
 | Area | Current evidence | Target |
 |---|---|---|
 | Governance | SCC governance work exists across repository branches/PRs | One authoritative, verified policy and authorization path |
-| Operations | CAYU 0.28.0 integration work exists across branches/PRs | CAYU selects and coordinates execution capabilities |
+| Operations | CAYU 0.28.0 integration work exists across repository branches/PRs | CAYU selects and coordinates execution capabilities |
 | Coding execution | OpenCode installed locally and registered as execution environment | Governed dispatch with evidence |
 | Durable runtime | Kallam 0.21.0 installed in isolated Python 3.12 environment; public API inspected | Prove restart recovery, idempotency and state ownership |
 | Engineering workflow | Forge 0.1.0b16 installed; OpenCode adapter listed | Prove safe delegated workflows and verifiable results |

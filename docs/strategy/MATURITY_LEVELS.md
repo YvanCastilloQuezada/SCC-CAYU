@@ -1,7 +1,5 @@
 # Maturity Levels
 
-Use explicit levels so basic documentation and prototypes are not mistaken for production readiness.
-
 | Level | Name | Minimum meaning |
 |---|---|---|
 | L0 | Documented | Purpose, ownership, boundaries and intended behavior written down |
@@ -15,17 +13,7 @@ Use explicit levels so basic documentation and prototypes are not mistaken for p
 This strategy package establishes L0 documentation. It does not elevate any runtime or product to a higher maturity level.
 
 ## Promotion requirements
-A component advances only with evidence for:
-- Exact source/version/provenance.
-- Configuration and dependency lock.
-- Test report and environment.
-- Risk-appropriate security review.
-- Runtime contract conformance.
-- Authorization path.
-- Recovery and failure behavior.
-- Operational ownership and runbook.
+Require exact source/version/provenance, configuration/dependency lock, test report and environment, risk-appropriate security review, runtime contract conformance, authorization-path evidence, recovery/failure tests, operational ownership and runbook.
 
 ## Basic first, hardening next
-The immediate objective is to document basic architecture, contracts, product concepts and roadmap. Hardening is a separate planned phase, not an implied property of this baseline.
-
-Basic does not mean unrestricted. Governance and safe credential handling are required from the beginning.
+The immediate objective is documenting basic architecture, contracts, product concepts and roadmap. Hardening is a separate planned phase, not an implied property. Basic does not mean unrestricted; governance and safe credential handling remain mandatory.

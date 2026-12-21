@@ -1,0 +1,26 @@
+services:
+  cayu:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: scc-cayu:0.28.0
+    container_name: scc-cayu-core
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: ["serve", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - cayu_data:/opt/cayu/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    init: true
+
+volumes:
+  cayu_data:
