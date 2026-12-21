@@ -315,3 +315,127 @@ Test evidence boundary:
 - Update this document and the repository index whenever new evidence changes a status or ownership decision.
 
 **Inspection boundary:** this update is source inspection only. No runtime tests, builds, migrations, deployments or end-to-end operations were executed. No runtime code was changed.
+
+
+## 14. PR #1 implementation evidence — native CAYU opportunity execution
+
+A subsequent review of the open [PR #1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1) changes the earlier branch-only picture. PR #1's changed-file inventory includes the CAYU application gateway, task contract, worker, GPU registration, workflow adapter, ArtifactStore adapter, runbook and the OPC agent package. This is stronger evidence than the earlier isolated inspection of `integration/scc-cayu-workload-identity-20261220`.
+
+**Important status boundary:** these are PR changes, not proof that the code is already present on `main`. The changed-file list and selected PR patches were inspected. The PR description reports CI run `50472927251` as passing at commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; however, that SHA resolves to a documentation commit and the commit-specific workflow/status lookup did not return runs/status checks. Treat the CI statement as PR-reported, not independently revalidated in this inspection. No local tests or GPU inference were run here.
+
+### 14.1 Concrete implementation files in PR #1
+
+Changed-file inventory confirms these paths are part of PR #1:
+- `cayu-app/integrations/ipc_server.py`
+- `cayu-app/operations/opportunity_tasks.py`
+- `cayu-app/operations/workers.py`
+- `cayu-app/agents/opportunity_gpu_registration.py`
+- `cayu-app/agents/registration.py`
+- `cayu-app/tools/registration.py`
+- `cayu-app/configuration/access.py`
+- `cayu-app/configuration/storage.py`
+- `cayu-app/app.py`
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`
+- `packages/opc_agents/src/opc_agents/opportunity_artifacts.py`
+- `packages/opc_agents/src/opc_agents/model_usage.py`
+- `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`
+- `docs/SCC_CAYU_OPPORTUNITY_WORKER.md`
+- Agent Director, team design, need assessment, lifecycle, competence evaluation, governance gate and delivery lifecycle modules and tests.
+
+The PR file inventory establishes that these paths are changed in the PR. It does not establish that every feature is production-ready or merged.
+
+### 14.2 IPC gateway contract and security boundary
+
+The inspected PR patch for `cayu-app/integrations/ipc_server.py` defines a local Unix-domain socket protocol:
+- Protocol name `scc-cayu-ipc`, version 1.
+- Operations: `health`, `submit_task`, `inspect_task`, `read_artifact`.
+- Bounded message size, request timeout and concurrent-request limit.
+- Explicit error codes, including invalid protocol/payload, unauthorized operation, task identity conflict, artifact integrity failure and GPU preflight failure.
+- Linux `SO_PEERCRED` peer UID validation.
+- Task inspection and artifact retrieval are bound to project, operation, SCC task and actor identity.
+- Artifact reads are bounded and verify the task/artifact receipt and content integrity.
+
+**Critical security limitation stated by the code itself:** `SO_PEERCRED` authenticates a Unix UID, not an individual process. Any process running under the allowed UID can connect. The SCC caller must authenticate its user and verify its authorization receipt before submitting. The runbook recommends a dedicated OS service account for a stronger local boundary. Do not describe this as per-process authentication, user authentication or production-grade authorization by itself.
+
+### 14.3 Native CAYU task admission
+
+The inspected `opportunity_tasks.py` patch defines:
+- Task type `scc.opportunity.evaluate`.
+- Action `opportunity.evaluate`.
+- Strict JSON input envelope with separate `scc` identity and `request` payload.
+- Canonical SHA-256 digest matching SCC's operation-request digest semantics.
+- Project and SCC task identity consistency checks.
+- Deterministic CAYU task identity derived from project and operation ID.
+- Idempotent duplicate submission when the exact same envelope already exists; conflicting reuse of an operation identity is rejected.
+- Native CAYU `TaskCreate` and scoped task access; no direct TaskStore access at the IPC boundary.
+- Restartable task configuration with a bounded restart count.
+
+The code comment explicitly assigns caller authentication and authorization-receipt verification to SCC. CAYU applies its own project-scoped resource access before creating the durable task. This preserves the authority split: SCC authorizes; CAYU admits and executes within its runtime scope.
+
+### 14.4 Worker and five-phase workflow
+
+The PR inventory includes a dedicated `opportunity` worker and a CAYU public-workflow adapter. The inspected workflow patch establishes:
+1. Three independent assessments (strategy, technical feasibility and financial feasibility) as parallel CAYU workflow steps with separate child sessions.
+2. Red Team adversarial review of the original opinions.
+3. Integrator synthesis that must preserve disagreement and adversarial findings.
+4. Deterministic dossier contract and digest verification.
+5. ArtifactStore publication and read-back before governance handoff.
+
+The workflow explicitly does not authenticate SCC users or authorize external side effects. It expects an SCC-authorized request and an existing workflow session. It requires an ArtifactStore; the workflow is not a standalone in-memory result generator.
+
+The task worker owns the durable task lease. Child workflow steps have their own sessions; the task lease must not be propagated as if each child session were the same task. The workflow journal is responsible for replay/recovery of completed child sessions.
+
+### 14.5 Dual-GPU assignment recorded by the PR runbook
+
+The PR runbook records two independent OpenAI-compatible endpoints, not a multi-GPU model:
+- RTX 3060 endpoint `127.0.0.1:11810/v1`: Strategy, Financial Feasibility and Integrator on Gemma 4 12B.
+- RTX A400 endpoint `127.0.0.1:11811/v1`: Technical Feasibility and Red Team on Gemma 4 E2B.
+
+The runbook states that each endpoint's exact model ID must match its own `GET /v1/models` response and that preflight is performed before task claims. It also states that the three independent assessments are submitted concurrently, with actual scheduling/queuing constrained by the individual model server's parallelism.
+
+These endpoint ports and model assignments are PR-specific documented configuration. They must not be assumed to match the user's current local server configuration without a live host check.
+
+### 14.6 Token accounting and artifact acceptance
+
+The runbook describes per-step usage records for all five roles, including input/output/reasoning/cached-input/total tokens, model calls and unmeasured calls. If usage is missing or unmeasured, the result is marked incomplete and SCC must not settle a token reservation as if usage were complete.
+
+The artifact handoff retains the requirement for human decision and keeps funding/external effects unauthorized. The exact artifact bytes and dossier digest are separate integrity checks. A SHA-256 digest detects content changes relative to a trusted expected digest; it does not prove that the source claims are true.
+
+### 14.7 Scope boundary: this is not yet the transversal Copilot or universal Project Director
+
+PR #1 materially advances one operational workflow: SCC opportunity evaluation through CAYU. It does not, by itself, establish:
+- a universal Project Director managing arbitrary projects/domains and all project lifecycle stages;
+- a transversal Copilot that accompanies any user workflow across the entire ecosystem;
+- canonical SCC project charter/requirements/architecture/schedule/decision records for every project;
+- general-purpose dependency-aware master scheduling and cross-project portfolio control;
+- a production SCC HTTP/API integration or authenticated human identity service;
+- live GPU throughput, recovery under real process failure or end-to-end production acceptance.
+
+The opportunity workflow can become a reusable execution pattern for the Director, but it must not be mistaken for the Director itself. The Copilot should be able to invoke this workflow when the user's task is opportunity evaluation, while using different native CAYU capabilities for other work types.
+
+### 14.8 Corrected evidence matrix
+
+| Capability | Current evidence classification |
+|---|---|
+| AgentDirector / AgentTeamDesigner / AgentNeedAssessment source | Present in PR #1 changed-file inventory; source-inspected on the earlier integration branch |
+| CAYU Unix IPC gateway and task adapter | Present in PR #1 changed-file inventory; IPC and task patches inspected |
+| Durable opportunity worker | Present in PR #1 changed-file inventory; detailed implementation requires complete source review |
+| Five-phase CAYU workflow | PR #1 source patch inspected |
+| ArtifactStore-backed handoff | PR #1 changed-file inventory and runbook/PR description; exact adapter implementation requires separate review |
+| Dual-GPU assignment and preflight | PR #1 runbook and PR description; live local endpoints not tested |
+| CI validation | PR description reports passing run; not independently confirmed by commit-specific status lookup in this inspection |
+| SCC authenticated production API | Not established by the inspected CAYU PR; PR description references a separate SCC repository branch |
+| Universal Project Director | Not demonstrated end-to-end |
+| Transversal SCC-CAYU Copilot | Not demonstrated end-to-end |
+
+### 14.9 Required follow-up before changing implementation status
+
+1. Identify the exact head branch and head SHA of PR #1; record base/head relationship and current mergeability.
+2. Fetch complete source for the worker, GPU registration, ArtifactStore adapter and SCC IPC client contract; inspect all related tests.
+3. Independently retrieve the CI run by its run ID and verify job conclusions and tested head SHA.
+4. Inspect the corresponding SCC repository branch and verify authorization, operation persistence, artifact verification and token reconciliation on the SCC side.
+5. Confirm whether PR #1 is merged; only then update `main` capability claims.
+6. Run the real local dual-GPU end-to-end workflow and restart/failure tests before claiming operational qualification.
+7. Keep the transversal Copilot and universal Project Director as separate capabilities until their own acceptance criteria pass.
+
+**Correction to earlier sections:** the earlier statement that the native opportunity execution remained only a package-level adapter is superseded for PR #1 scope by this section. The earlier branch-specific evidence remains historically valid for the inspected branch, but PR #1 now provides a broader implementation candidate. None of this changes the fact that PR-only code is not automatically part of `main`.
