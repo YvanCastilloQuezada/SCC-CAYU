@@ -707,3 +707,79 @@ At the time of this dossier:
 | Future updates | Add one row for every material investigation or decision; update the relevant sections and evidence index in the same change. |
 
 **End of handoff dossier. Start future sessions at Section 0, then read the evidence index.**
+
+---
+
+## 16. SCC PR #7 — deep investigation: Copilot and project memory (2026-12-21)
+
+**Source repository:** `YvanCastilloQuezada/SCC`  
+**Source PR:** [#7](https://github.com/YvanCastilloQuezada/SCC/pull/7)  
+**Branch:** `feat/copilot-http-integration-hardening`  
+**Inspected head:** `c4df991d827d78c5c803f66865e2629d031c8f80`  
+**PR state at inspection:** open, not merged; GitHub reported mergeable.  
+**Inspection type:** source and documentation inspection; no tests, builds, migrations or host runs executed during this investigation.
+
+### 16.1 Canonical SCC document
+
+The detailed implementation contract is now documented in SCC PR #7 branch at:
+
+`docs/SCC_PROJECT_MEMORY_AND_COPILOT_CONTRACT.md`
+
+It records source paths, physical tables, lifecycle, retrieval semantics, CAYU comparison, security limits, known gaps and the next investigation sequence. Related SCC documents updated on the same branch:
+- `docs/SCC_COPILOT.md`
+- `docs/PROJECT_MEMORY_ACCEPTANCE_LINEAGE.md`
+
+### 16.2 Two different memory domains — do not merge them
+
+**Copilot conversation persistence** lives in `src/scc_core/copilot_memory.py`:
+- `copilot_sessions`: principal ID, optional project ID, title, ACTIVE/ARCHIVED state and timestamps.
+- `copilot_messages`: user/assistant-only messages, per-session sequence and optional idempotency key.
+- Messages are append-only; reads/writes are principal-scoped; history is bounded to 20 messages.
+- The factory requires a file-backed SCC SQLite database and enforces the same canonical database path for the session store.
+
+**Institutional project memory** lives in the `project_memory*` modules:
+- accepted project facts/decisions/constraints/notes;
+- immutable source revisions and digest;
+- deterministic extraction and proposed candidates;
+- human acceptance and acceptance lineage;
+- supersession and contradiction review/evidence lineage.
+
+Conversation transcript is not automatically accepted project knowledge. Model output and CAYU runtime output are not automatically promoted into SCC memory.
+
+### 16.3 Copilot scope and current retrieval
+
+`src/scc_core/copilot.py` exposes an explicit read-only SCC tool allowlist. A project-bound session uses its persisted project ID and a narrower tool set. The project-memory context retrieval is bounded lexical matching:
+- maximum 30 accepted memory records read from the bound project;
+- lexical overlap against the current user message;
+- at most 4 selected records and 6,000 serialized characters;
+- provenance fields include memory ID, category, source type/reference/digest and creation time;
+- records are injected as untrusted historical data, never instructions.
+
+This is not semantic/vector retrieval, not complete project context, and not a full Project Director. It does not retrieve proposed candidates, raw source documents, ingestion receipts, contradiction dossiers or the full project lifecycle.
+
+### 16.4 Security limitation requiring closure
+
+Project-bound session persistence is **data scoping, not project authorization**. The HTTP layer requires the service bearer token and trusted `principal_resolver`; `AuthenticatedPrincipal` is a verified-claims contract, not an identity provider. The implementation does not yet prove that a principal has project membership/ACL permission to create, list, read or use a project-bound Copilot session. Add project authorization at each relevant boundary before production multi-user use.
+
+### 16.5 CAYU comparison and version mismatch
+
+The SCC PR #7 vendor tree contains CAYU **0.27.0**, explicitly declared in `vendor/cayu/0.27.0/pyproject.toml`. Its README/source describe durable execution sessions, transcript/event/checkpoint recovery, context/memory and reviewed knowledge capabilities. Those are CAYU operational concerns, not SCC institutional project memory.
+
+SCC PR #7's description also mentions a CAYU 0.28.0 IPC path, while the SCC-CAYU integration contract/runbook points to the separate SCC-CAYU repository's 0.28.0 implementation. Do not infer 0.28.0 behavior from the vendored 0.27.0 source. Keep SCC project records canonical and let CAYU own runtime sessions, tasks, workers, operational memory/knowledge and recovery.
+
+### 16.6 Memory evidence lifecycle
+
+Document ingestion is bounded and idempotent. It hashes exact input bytes, registers source revisions and records ingestion receipts. Deterministic extraction creates only PROPOSED candidates. Human acceptance atomically writes the accepted memory item, source link, ACCEPTED lifecycle event and immutable acceptance lineage. Supersession is additive; old records are not overwritten. Contradiction detection is a narrow explicit-polarity signal; staging creates PENDING_REVIEW cases; a human label is required. Provenance metadata does not prove external source authenticity or reviewer authority.
+
+### 16.7 Next work — no repeat audit
+
+1. Verify `ProjectMemoryStore.search_memory()` supersession filtering and add/confirm regression tests for Copilot retrieval.
+2. Inventory all project-memory table initializers, schema versions and migration/backup ownership.
+3. Trace project ACL authorization across session creation/listing/turn/archive and project-memory APIs.
+4. Define source capture policy for documents, repository findings, task/operation receipts, decisions, conversations and external sources.
+5. Define a versioned SCC project-context read contract for Copilot/Project Director.
+6. Define SCC→CAYU context and CAYU→SCC evidence/learning receipts without duplicating stores.
+7. Qualify a new-process lifecycle: session → retrieval → citation → candidate → human acceptance → supersession → retrieval.
+8. Validate CAYU 0.28.0 only through the external SCC-CAYU IPC contract and actual runtime.
+
+No tests were executed in this documentation update. Do not inherit a CI result from an earlier commit unless the exact tested SHA and job conclusions are verified.
