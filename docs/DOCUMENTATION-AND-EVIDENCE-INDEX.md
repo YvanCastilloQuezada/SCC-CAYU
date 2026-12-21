@@ -203,3 +203,7 @@ Source and focused test files were inspected; no tests were executed in this inv
 6. Qualify a new-process lifecycle through retrieval, citation, candidate acceptance, supersession and subsequent retrieval.
 
 Update the root `MASTER-PROJECT-HANDOFF.md` section 16 and the SCC canonical document before any new broad search.
+
+### 10.1 Follow-up source verification — supersession filter
+
+Targeted read of SCC PR #7 `src/scc_core/project_memory.py` confirms `search_memory()` uses a `NOT EXISTS` query against `supersedes_memory_id`, excluding superseded records before Copilot ranking. Status: SOURCE. Still require a Copilot-level regression test for prompt-context behavior; this does not solve temporal validity or competing successor integrity.
