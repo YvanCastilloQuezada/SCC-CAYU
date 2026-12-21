@@ -71,6 +71,7 @@ Never report a stage as passed unless its evidence exists. Provider smoke tests 
 
 - [24-product installation register](docs/INSTALLATION-REGISTER-24-PRODUCTS.md) — inventory and evidence status for the centralized external components. The register currently distinguishes 23 identified products from one unresolved inventory slot.
 - [ADR-0003: Governed external components](docs/adr/ADR-0003-governed-external-components.md) — rules for integrating external capabilities without duplicating SCC or CAYU responsibilities.
+- [SCC–CAYU Integration Contract](docs/SCC-CAYU-INTEGRATION-CONTRACT.md) — proposed governance/runtime boundary, authorization envelope, lifecycle projection, idempotency, evidence, and acceptance criteria. The contract is not implemented.
 
 ## Repository layout
 
