@@ -33,7 +33,18 @@
 - [ ] Test CAYU-offline and SCC-offline behavior.
 - [ ] Add governance acceptance and audit trail.
 
-## F4 — Production hardening
+## F4 — Project direction and transversal Copilot
+- [ ] Inventory SCC project records, project memory and governance decisions on the canonical branches.
+- [ ] Review integration-branch AgentDirector, AgentTeamDesigner, AgentNeedAssessment and DeliveryLifecycle; decide what is reusable and what must be revised before integration.
+- [ ] Define the canonical project baseline contract: charter, requirements, architecture, work breakdown, dependencies, milestones, schedule, risks, decisions and evidence references.
+- [ ] Assign project-record ownership and persistence to existing SCC project/governance storage; do not duplicate CAYU task/session/memory state.
+- [ ] Map work packages to native CAYU tasks, workflows, sessions, workers and artifacts through supported public interfaces.
+- [ ] Specify Project Director lifecycle coordination, replanning, evidence gates and SCC change-authorization boundaries.
+- [ ] Connect the transversal SCC-CAYU Copilot to the same canonical project records and coordination interfaces.
+- [ ] Prove restart continuity, project isolation, requirement-to-evidence traceability, dependency handling, recovery, re-planning and authorization with reproducible tests.
+- [ ] Mark the Project Director implemented only after end-to-end evidence passes.
+
+## F5 — Production hardening
 - [ ] Backup/restore drills.
 - [ ] Upgrade/rollback runbook.
 - [ ] Observability and alerts.
@@ -43,3 +54,5 @@
 ## Completion rule
 
 A checkbox is not complete because code exists. It requires command output, test result, or a reproducible operational record.
+
+The Project Director is not complete merely because agent selection, task execution, memory retrieval, or milestone data structures exist independently. The end-to-end lifecycle and evidence gates must be demonstrated.
