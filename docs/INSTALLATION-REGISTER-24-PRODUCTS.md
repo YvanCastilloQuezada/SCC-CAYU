@@ -1,4 +1,4 @@
-# Registro de centralización e instalación de 24 productos
+# Registro de centralización e instalación de productos
 
 **Proyecto:** AGENT-COMPONENTS-LAB  
 **Directorio canónico:** `/home/arki/AGENT-COMPONENTS-LAB/`  
@@ -6,38 +6,38 @@
 
 ## 1. Objetivo
 
-Centralizar en un único laboratorio 24 productos de infraestructura, agentes, orquestación, memoria, evaluación, desarrollo y observabilidad, preparando su integración dentro del ecosistema SCC–CAYU–OpenCode.
+Centralizar los productos de infraestructura, agentes, orquestación, memoria, evaluación, desarrollo y observabilidad para preparar su integración controlada en el ecosistema SCC–CAYU–OpenCode.
 
-El inventario comprende 24 productos únicos. Los subcomponentes de TencentDB Agent Memory se contabilizan dentro de ese producto y no como productos adicionales.
+**Control de integridad del inventario:** los nombres y evidencias actualmente disponibles permiten identificar 23 productos distintos. El inventario anterior mostraba 24 filas porque Forge Orchestrator y Forge aparecían por separado, aunque corresponden a un solo producto, y no se ha aportado evidencia de un producto adicional distinto. Por tanto, el producto número 24 queda pendiente de identificación; no se inventa ni se duplica para completar el conteo.
 
 ## 2. Inventario maestro
 
 | N.º | Producto | Estado documentado |
 |---:|---|---|
 | 1 | Kallam AgentRuntime | Instalado; versión 0.21.0 |
-| 2 | Forge Orchestrator | Instalado; versión 0.1.0b16 |
+| 2 | Forge Orchestrator / Forge | Instalado; versión 0.1.0b16. Se contabiliza como un solo producto. |
 | 3 | Ruflo | Instalado; versión 3.88.0; CLI probada |
-| 4 | Forge | Incluido en el inventario; instalación individual por confirmar |
-| 5 | Animus Forge | Instalado; versión 1.8.0 |
-| 6 | AgentMesh AI | Instalado; versión 0.5.0 |
-| 7 | AgentBench Core | Instalado; versión 1.0.0 |
-| 8 | AgentBench | Repositorio centralizado y dependencias del frontend instaladas |
-| 9 | Coder Eval | Instalado; versión 0.11.7. CLI con incidencia de compatibilidad `click_type` |
-| 10 | ToolBrain | Instalado; versión 0.1.4 |
-| 11 | Tigerless Agent Memory | Instalado; versión 0.1.0 |
-| 12 | Claude-mem | Código centralizado y dependencias de paquetes instaladas; carga efectiva pendiente |
-| 13 | TencentDB Agent Memory | Repositorio centralizado; instalación de subcomponentes y dependencias en curso |
-| 14 | Hindsight | Repositorio centralizado; API instalada |
-| 15 | Memanto | Instalado; versión 0.3.5.dev4+g6e4e657 |
-| 16 | Mem0 | Instalado; versión 2.2.1 |
-| 17 | OpenViking | Instalado; versión 0.5.11.dev19 |
-| 18 | Superpowers | Registrado en OpenCode; carga efectiva pendiente |
-| 19 | SkillSpector | Instalado; versión 2.14.0 |
-| 20 | Beads | Código centralizado y compilación completada; binario `bd` generado |
-| 21 | Agent Browser | Código centralizado, dependencias instaladas y compilación Rust completada; dashboard pendiente |
-| 22 | AgentShield | Instalado; versión 1.2.4; binario centralizado |
-| 23 | Langfuse | Instalado y desplegado; siete contenedores y cinco volúmenes |
-| 24 | TraceBrain | Instalado; versión 0.2.3 |
+| 4 | Animus Forge | Instalado; versión 1.8.0 |
+| 5 | AgentMesh AI | Instalado; versión 0.5.0 |
+| 6 | AgentBench Core | Instalado; versión 1.0.0 |
+| 7 | AgentBench | Repositorio centralizado y dependencias del frontend instaladas |
+| 8 | Coder Eval | Instalado; versión 0.11.7. CLI con incidencia de compatibilidad `click_type` |
+| 9 | ToolBrain | Instalado; versión 0.1.4 |
+| 10 | Tigerless Agent Memory | Instalado; versión 0.1.0 |
+| 11 | Claude-mem | Código centralizado y dependencias de paquetes instaladas; carga efectiva pendiente |
+| 12 | TencentDB Agent Memory | Repositorio centralizado; instalación de subcomponentes y dependencias en curso |
+| 13 | Hindsight | Repositorio centralizado; API instalada |
+| 14 | Memanto | Instalado; versión 0.3.5.dev4+g6e4e657 |
+| 15 | Mem0 | Instalado; versión 2.2.1 |
+| 16 | OpenViking | Instalado; versión 0.5.11.dev19 |
+| 17 | Superpowers | Registrado en OpenCode; carga efectiva pendiente |
+| 18 | SkillSpector | Instalado; versión 2.14.0 |
+| 19 | Beads | Código centralizado y compilación completada; binario `bd` generado |
+| 20 | Agent Browser | Código centralizado, dependencias instaladas y compilación Rust completada; dashboard pendiente |
+| 21 | AgentShield | Instalado; versión 1.2.4; binario centralizado |
+| 22 | Langfuse | Instalado y desplegado; siete contenedores y cinco volúmenes |
+| 23 | TraceBrain | Instalado; versión 0.2.3 |
+| 24 | Pendiente de identificar | No se ha proporcionado nombre, repositorio ni evidencia. No contabilizado como instalado. |
 
 ## 3. Centralización
 
@@ -71,11 +71,11 @@ Se completó la instalación de la CLI 1.2.4 y su centralización en `bin/agents
 
 ### TencentDB Agent Memory
 
-Se identificó y confirmó el repositorio canónico:
+Repositorio canónico:
 
 `components/memory/tencentdb`
 
-Se creó un commit preventivo antes de continuar con las dependencias:
+Commit preventivo:
 
 `70944f52eb50b9b756348c3683f4beef60eed3ea`
 
@@ -85,7 +85,7 @@ El cambio del lockfile de MemoryProxy quedó preservado en ese commit. La instal
 
 ## 5. Criterios de clasificación
 
-Para evitar confundir el avance de instalación con la disponibilidad real, cada producto debe pasar por estas etapas:
+Cada producto debe pasar por estas etapas:
 
 1. **Centralizado:** código y distribución ubicados en el laboratorio.
 2. **Instalado:** dependencias, paquetes y entorno necesarios preparados.
@@ -97,27 +97,31 @@ La existencia de un repositorio o de un entorno instalado no demuestra por sí s
 
 ## 6. Arquitectura de integración
 
-La integración seguirá la separación de responsabilidades establecida:
+La integración seguirá la separación de responsabilidades:
 
 - **SCC:** gobierno, autoridad, políticas, identidad y auditoría.
 - **CAYU 0.28.0:** motor operativo y orquestación.
 - **OpenCode:** entorno técnico, gateway, herramientas, plugins, skills y adaptadores.
 - **SCC-CAYU Cockpit:** interfaz unificada de operación.
 
-No se crearán plataformas paralelas que dupliquen las responsabilidades de SCC o CAYU. Se priorizarán las capacidades nativas existentes y se añadirán adaptadores gobernados cuando sea necesario.
+Los 23 productos identificados no se incorporarán indiscriminadamente al runtime de CAYU. Cada uno deberá justificar su función, autoridad, límites de acceso y contrato de integración. Se priorizarán las capacidades nativas de CAYU y se evitará duplicar funciones.
 
 ## 7. Estado general y trabajo pendiente
 
-El inventario maestro contiene los 24 productos y registra los avances de centralización e instalación realizados hasta la fecha de corte.
+A la fecha de corte hay 23 productos distintos identificados y un elemento número 24 pendiente de identificación. Los estados individuales reflejan centralización, instalación o despliegue según la evidencia disponible; no significan que todos estén operativos e integrados.
 
-**No se declara todavía que los 24 productos estén plenamente operativos e integrados.** Existen incidencias conocidas y validaciones pendientes, entre ellas la CLI de Coder Eval, la carga efectiva de Claude-mem y Superpowers, el dashboard de Agent Browser y la finalización de TencentDB.
+Incidencias y pendientes conocidos:
+
+- Coder Eval: incidencia de compatibilidad de CLI (`click_type`).
+- Claude-mem y Superpowers: carga efectiva pendiente.
+- Agent Browser: dashboard pendiente.
+- TencentDB: dependencias restantes en proceso.
+- Productos restantes: operación e integración sujetas a validación posterior.
 
 Por instrucción de ejecución, las pruebas funcionales, builds adicionales, comprobaciones de interoperabilidad y regresión se mantienen pospuestas hasta la fase correspondiente.
 
 ## 8. Resultado esperado
 
-El objetivo final permanece establecido en:
+La meta del laboratorio sigue siendo alcanzar 24 productos centralizados, instalados, operativos e integrados, con dependencias controladas, entornos reproducibles, contratos de integración y evidencia verificable.
 
-**24 de 24 productos centralizados, instalados, operativos e integrados**, con dependencias controladas, entornos reproducibles, contratos de integración y evidencia verificable.
-
-Este documento constituye el registro de avance del inventario; no sustituye los informes individuales, logs ni evidencias de instalación de cada producto.
+El conteo de 24 solo se cerrará cuando se identifique el producto faltante y se documente su evidencia. Este registro no sustituye los informes individuales, logs ni evidencias de instalación.
