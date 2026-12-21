@@ -77,6 +77,29 @@ def _output(result: Any, step_id: str) -> Mapping[str, Any]:
     raise RuntimeError(f"{step_id}: missing structured output")
 
 
+REVIEWER_SCHEMA = {
+    "type": "object",
+    "required": ["approved", "issues", "suggestions"],
+    "properties": {
+        "approved": {"type": "boolean"},
+        "issues": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["severity", "description"],
+                "properties": {
+                    "severity": {"type": "string", "enum": ["critical", "important", "minor"]},
+                    "description": {"type": "string"},
+                },
+                "additionalProperties": False,
+            },
+        },
+        "suggestions": {"type": "array", "items": {"type": "string"}},
+    },
+    "additionalProperties": False,
+}
+
+
 class OpportunityEvaluationWorkflow(WorkflowBase):
     """Three parallel independent judges, Red Team, integrator and SCC handoff."""
 
@@ -240,6 +263,33 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "custom.scc.opportunity.phase.completed",
             payload={"phase": 3, "name": "integrator_synthesis"},
         )
+
+        # Phase 3.5: independent quality review; it cannot replace deterministic phase 4.
+        self._verify_scc_authorization(request)
+        reviewer_result = await step(
+            ctx, agent="scc.reviewer", step_id="reviewer-verification",
+            prompt=_json({
+                **common,
+                "phase": "3.5-reviewer",
+                "integrator_output": integrator,
+                "red_team_output": red_team,
+                "opinions": opinions,
+                "instruction": (
+                    "Revisa el resultado integrado contra el design/requisitos y las evidencias. "
+                    "Comprueba cobertura de pruebas y coherencia. No inventes defectos. "
+                    "Devuelve approved=false si existe cualquier issue critical o important. "
+                    "Usa el esquema JSON estricto."
+                ),
+            }),
+            schema=REVIEWER_SCHEMA,
+            run_options=options,
+        )
+        reviewer_payload = _output(reviewer_result, "reviewer-verification")
+        if not reviewer_payload.get("approved", False):
+            raise RuntimeError(
+                "SCC reviewer rejected the integrated result: "
+                f"issues={reviewer_payload.get('issues', [])}"
+            )
 
         # Phase 4: deterministic verification; model output is never its own verifier.
         self._verify_scc_authorization(request)
