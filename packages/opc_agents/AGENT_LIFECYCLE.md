@@ -223,7 +223,7 @@ unmatched interfaces require explicit integration design rather than assumed com
 
 Tests have been authored for coverage gaps, project isolation, overlapping
 responsibilities, unknown dependencies, dependency cycles and interface binding.
-They have not been executed in the target environment.
+The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; its package job completed successfully. This is CI evidence, not a local host or live-runtime test.
 
 
 ## Stage 3 — Competence evaluation and evidence
