@@ -787,3 +787,15 @@ No tests were executed in this documentation update. Do not inherit a CI result 
 ### 16.8 Follow-up source verification — supersession filter
 
 A targeted source read of SCC PR #7 `src/scc_core/project_memory.py` lines 195–230 confirms that `ProjectMemoryStore.search_memory()` excludes any memory row for which another row references it through `supersedes_memory_id` (`NOT EXISTS` subquery). Thus Copilot's current call to `search_memory()` does not retrieve superseded items. This is source-level evidence only; a Copilot-level regression test should verify the prompt context behavior. It does not resolve arbitrary contradictory facts, temporal validity or branching-successor data integrity.
+
+## 17. Next active workstream — expanded OpenCode/ECC skills and CAYU compatibility (2026-12-21)
+
+The owner clarified that the full SCC → CAYU → OpenCode → agents process has already been exercised, including the dual-GPU/two-memory setup and scientific-calculator scenario. Do not restart or redesign that E2E workflow. The immediate change is that more skills have been added to OpenCode/ECC; determine which capabilities OpenCode can discover/invoke and which CAYU can execute natively or delegate to OpenCode.
+
+Canonical qualification plan: docs/OPENCODE-ECC-CAYU-SKILL-CAPABILITY-QUALIFICATION.md.
+
+Refresh the actual OpenCode/ECC inventory (agents, skills, commands, plugins, hooks and MCP servers), compare with the historical baseline of 72 agents / 329 skills / 99 commands / 14 MCP configurations, and identify exact additions/removals/versions. Separately inspect CAYU 0.28.0 native agents, tools, subagents, workflows, task workers and external-agent delegation; classify each skill as CAYU-native, OpenCode-delegated, shared contract, blocked or not applicable.
+
+A file being present is not proof of discoverability, invocation or safe execution. Do not duplicate the ECC runtime in CAYU or copy skill files wholesale. SCC remains governance authority; CAYU remains the operational runtime; OpenCode/ECC remain delegated engineering capabilities.
+
+Evidence status: prior E2E completion is recorded as owner-reported clarification. This documentation update did not independently retrieve its logs or rerun it. No new skill inventory or compatibility tests have yet been performed. This is not a downgrade of the previously completed E2E work.
