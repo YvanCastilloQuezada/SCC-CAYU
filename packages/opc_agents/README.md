@@ -35,7 +35,7 @@ PYTHONPATH=src python -m pytest -q
 
 ## Integration limitation
 
-The repository's architecture explicitly requires using CAYU's generated 0.28.0 public interfaces and forbids importing private modules or accessing its database. The exact generated app extension point has not yet been inspected in this branch. Therefore these are executable orchestration components and tested-by-design seams, not a claim that the installed CAYU app already auto-enqueues them. Runtime registration is the next integration task once the generated `cayu-app/` source is available for inspection.
+The package continues to use CAYU's public 0.28.0 interfaces. The earlier statement that the generated application extension point had not been inspected is superseded by the native application integration candidate in this PR: `cayu-app/integrations/ipc_server.py`, `cayu-app/operations/opportunity_tasks.py`, `cayu-app/operations/workers.py` and the composition in `cayu-app/app.py`. This wiring is PR-only, not part of `main`, and remains subject to PR review and host-level acceptance. The package modules do not authenticate SCC principals or grant governance authority.
 
 ## Stage 1 — Preliminary study
 
@@ -104,7 +104,7 @@ Nine focused tests are authored for identity rejection, project scope, exact-dig
 
 The Governance Gate now includes `commit_transition` and `list_transitions`. A transition is written to a separate append-only SQLite table only after `authorize_transition` validates an APPROVED decision bound to the exact project, request, route, stage and dossier digest. The transition record retains the approval-record digest, actor, timestamp and its own SHA-256 digest. Transition idempotency keys prevent duplicate commits; the audit reader recomputes transition digests and fails closed on detected alteration.
 
-This is still a package-level service, not an HTTP endpoint or automatic hook inside every lifecycle operation. The SCC application service must call it within its authoritative transition workflow. It must not mark a stage as advanced before this call succeeds. The SQLite transaction is committed explicitly; tests now cover durable decision writes, tamper detection, transition persistence, idempotency, rejected approvals and append-only transition storage. Tests are authored and remain unexecuted in the target environment.
+This is still a package-level service, not an HTTP endpoint or automatic hook inside every lifecycle operation. The SCC application service must call it within its authoritative transition workflow. It must not mark a stage as advanced before this call succeeds. The SQLite transaction is committed explicitly; tests now cover durable decision writes, tamper detection, transition persistence, idempotency, rejected approvals and append-only transition storage. The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; its package job completed successfully. This is CI evidence, not a local host or live-runtime test. Re-run after subsequent branch changes before merge.
 
 
 ### Central lifecycle governance service
@@ -119,7 +119,7 @@ This is still a package-level service, not an HTTP endpoint or automatic hook in
 
 The review contract and the Governance Gate decision are deliberately separate records. A review object is not proof of reviewer identity; the injected `PrincipalResolver` remains responsible for authenticating the human principal. This service does not authorize funding, purchases, publication, deployments or other external effects and does not invoke CAYU workers.
 
-Tests in `tests/test_lifecycle_service.py` exercise the orchestration with injected contract verifiers and a real SQLite governance store. They are authored but have not been executed in the target runtime. The service is package-level; it is not yet wired into a live SCC HTTP/API request path or a durable project-state repository.
+Tests in `tests/test_lifecycle_service.py` exercise the orchestration with injected contract verifiers and a real SQLite governance store. The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; its package job completed successfully. This is CI evidence, not a local host or live-runtime test. Re-run after subsequent branch changes before merge. The service is package-level; it is not yet wired into a live SCC HTTP/API request path or a durable project-state repository.
 
 
 ## Central OPC Agent Director
@@ -148,7 +148,7 @@ The operational lifecycle journal and SCCDecisionPort are implemented in
 agent_lifecycle.py. The adapter is an explicit contract and must be backed by SCC's
 real authenticated decision service before production use. No real SCC API adapter or
 CAYU 0.28.0 worker registration is claimed yet. The focused tests in
-tests/test_agent_lifecycle.py are authored but have not been executed.
+`tests/test_agent_lifecycle.py` is included in the OPC-agent package suite that passed in GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`. This does not prove local host or live-runtime behavior.
 
 
 ### Creation-stage workflow (identity deferred)
@@ -165,7 +165,7 @@ a revision is a new PROPOSED definition and is not automatically approved or act
 
 Identity/authentication and final SCC approval integration are intentionally deferred to
 the later governance stage, as requested. Current creation-stage tests are authored in
-tests/test_agent_creation_workflow.py and have not yet been executed.
+`tests/test_agent_creation_workflow.py` is included in the OPC-agent package suite that passed in GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`. This does not prove local host or live-runtime behavior.
 
 
 ## Five-phase opportunity evaluation
