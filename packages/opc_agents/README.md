@@ -43,7 +43,7 @@ The Stage 1 contract is implemented in `preliminary_study.py`. It turns the Stag
 
 Findings must reference existing evidence when marked SUPPORTED. PARTIALLY_SUPPORTED and UNKNOWN findings, unverified evidence or critical unknowns keep the dossier CONDITIONAL. An UNSUPPORTED finding blocks the stage. Only a complete dossier can be submitted for SCC review and may recommend entry to Stage 2. This is not market validation, legal certification, feasibility or investment approval. Funding remains disabled. The SCC review is digest-bound; reviewer authentication remains outside this package.
 
-See `docs/STAGE_01_PRELIMINARY_STUDY.md`. Tests are authored and have not yet been executed in the target environment.
+See `docs/STAGE_01_PRELIMINARY_STUDY.md`. The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; both package jobs completed successfully. This is CI evidence, not a local host or live-runtime test. Re-run the suite after subsequent branch changes before merge.
 
 ## Stage 3 — Product preliminary design
 
@@ -53,7 +53,7 @@ Entry gates require the complete Stage 2 pre-investment dossier and its verified
 
 SCC approval is a separate `scc.product_blueprint.review.v1` record bound to the exact blueprint digest. It supports acceptance, conditional acceptance, changes requested and rejection. The trusted SCC authorization boundary must supply reviewer_ref; this package does not authenticate reviewers. Neither blueprint nor review authorizes funding. Evidence references remain unverified until checked at source.
 
-See `docs/STAGE_03_PRODUCT_BLUEPRINT.md`. Expanded tests are authored but not yet executed in the target environment.
+See `docs/STAGE_03_PRODUCT_BLUEPRINT.md`. The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; both package jobs completed successfully. This is CI evidence, not a local host or live-runtime test. Re-run the suite after subsequent branch changes before merge.
 
 
 ## Stage 4 — Feasibility
@@ -62,7 +62,7 @@ The Stage 4 contract evaluates five mandatory dimensions: commercial, technical,
 
 A FAILED dimension or CRITICAL finding yields NOT_FEASIBLE. CONDITIONAL or NOT_ASSESSED dimensions prevent a feasible baseline. Only five VALIDATED dimensions without CRITICAL findings yield FEASIBLE_FOR_SCC_REVIEW. This is a dossier status, not SCC investment approval. The contract does not verify external evidence or calculate/validate financial models; financial indicators must be supported by reproducible analysis. SCC review is required, and funding is never authorized by this package.
 
-See `docs/STAGE_04_FEASIBILITY.md`. Tests are authored but not yet executed in the target environment.
+See `docs/STAGE_04_FEASIBILITY.md`. The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; both package jobs completed successfully. This is CI evidence, not a local host or live-runtime test. Re-run the suite after subsequent branch changes before merge.
 
 
 ## Stage 2 — Pre-investment
@@ -71,7 +71,7 @@ The Stage 2 gate consumes a digest-verified committee result, four mandatory via
 
 SCC records a separate decision bound to the exact dossier digest. The dossier recommendation is not an investment approval, and funding/external side effects remain disabled. Reviewer authentication and authorization remain responsibilities of SCC's trusted boundary.
 
-See `docs/STAGE_02_PREINVESTMENT.md`. Tests are authored but not yet executed in Python 3.14.4.
+See `docs/STAGE_02_PREINVESTMENT.md`. The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; both package jobs completed successfully. This is CI evidence, not a local host or live-runtime test. Re-run the suite after subsequent branch changes before merge.
 
 ## Route B — Existing product intervention
 
@@ -97,7 +97,7 @@ The gate requires an injected `PrincipalResolver`. The resolver is the security 
 
 `authorize_transition` checks the authenticated transition principal, project grant, decision status, route, stage, request and exact dossier digest. It is a persistence/authorization primitive; lifecycle builders are not yet wired to call it automatically. The SCC API/service layer must invoke it immediately before committing a stage transition. Database file permissions, backups and external tamper-evident replication remain deployment responsibilities; SQLite triggers are not protection against an administrator who can alter the database schema or file.
 
-Nine focused tests are authored for identity rejection, project scope, exact-digest binding, rejected decisions, idempotent retries, append-only SQL guards and route-stage bounds. They have not yet been executed in the target runtime.
+Nine focused tests are authored for identity rejection, project scope, exact-digest binding, rejected decisions, idempotent retries, append-only SQL guards and route-stage bounds. The OPC-agent package test suite was executed by GitHub Actions run 50472927251 on commit `00f77a6bb43f004c7650bd717055a9f02d26881e`; both package jobs completed successfully. This is CI evidence, not a local host or live-runtime test. Re-run the suite after subsequent branch changes before merge.
 
 
 ### Persisted lifecycle transition gate
