@@ -207,3 +207,17 @@ Update the root `MASTER-PROJECT-HANDOFF.md` section 16 and the SCC canonical doc
 ### 10.1 Follow-up source verification — supersession filter
 
 Targeted read of SCC PR #7 `src/scc_core/project_memory.py` confirms `search_memory()` uses a `NOT EXISTS` query against `supersedes_memory_id`, excluding superseded records before Copilot ranking. Status: SOURCE. Still require a Copilot-level regression test for prompt-context behavior; this does not solve temporal validity or competing successor integrity.
+
+## 11. New active workstream — OpenCode/ECC skills and CAYU compatibility (2026-12-21)
+
+Canonical document: docs/OPENCODE-ECC-CAYU-SKILL-CAPABILITY-QUALIFICATION.md.
+
+| Area | Current understanding | Next action |
+|---|---|---|
+| Prior SCC → CAYU → OpenCode → agents E2E | Owner confirms the complete process was exercised, including dual GPU/two memories and scientific calculator. Recorded as owner-reported prior validation; this workstream does not rerun it. | Link exact historical logs/commit if present; do not repeat tests merely to reconfirm. |
+| OpenCode + ECC | Historical inventory: 72 agents, 329 skills, 99 commands, 14 MCP configs. Not a current inventory. | Identify current installation/source revision; enumerate expanded skills and compare additions/removals. |
+| CAYU 0.28.0 | Native agents/tools/subagents/workflows/external-agent delegation must be evaluated separately from OpenCode. | Map each skill to native CAYU, OpenCode delegation, shared contract, blocked or not applicable. |
+| Security/governance | SCC governs; CAYU executes; OpenCode/ECC are delegated engineering capabilities. | Verify tool permissions and side effects at runtime boundaries; skill instructions cannot grant authority. |
+| New validation | Not run in this documentation update. | Test only new capability patterns; do not repeat prior E2E/calculator path absent a regression trigger. |
+
+The immediate goal is capability discovery and compatibility qualification for the expanded skills inventory, not another end-to-end architecture audit. Presence in a folder/catalog does not prove discoverability, invocability or safe execution. Preserve exact source/version/hash and test evidence for every compatibility claim.
