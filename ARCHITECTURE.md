@@ -17,6 +17,25 @@ SCC will own business concepts and decisions: portfolio, opportunity, project, b
 
 SCC will communicate with Cayu over authenticated, versioned public interfaces. It will not import Cayu's private Python modules or read/write Cayu's database.
 
+### Project direction (target capability; not yet implemented end-to-end)
+
+A software-producing system requires a persistent project-level direction function. The Project Director maintains the project charter, requirements baseline, architecture baseline, work breakdown, dependencies, milestones, schedule forecast, decision log, risk register, change impact, acceptance criteria, and evidence-linked current state.
+
+This is a project responsibility, not another runtime:
+- It must use SCC for governance decisions, approved scope, financial limits and business acceptance.
+- It must use CAYU's native tasks, sessions, workflows, workers, memory/knowledge and artifact interfaces for operational work.
+- It may reuse an accepted Agent Director/team-design capability for specialist assessment and composition.
+- It must not create a competing task engine, scheduler, worker pool, agent runtime, memory engine or policy authority.
+- It must not treat agent statements as proof of completion; delivery state changes require evidence and acceptance checks.
+
+The current `main` branch does not yet demonstrate an integrated persistent Project Director. Related `AgentDirector`, `AgentTeamDesigner`, `AgentNeedAssessment` and `DeliveryLifecycle` modules were inspected on `integration/scc-cayu-workload-identity-20261220`; they are branch-specific evidence and must not be described as integrated into `main` until reviewed and merged.
+
+See [Project direction, lifecycle, and durable memory architecture](docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md) for the detailed evidence, memory ownership, operating cycle and acceptance criteria.
+
+### SCC-CAYU Copilot (transversal conversational interface)
+
+The Copilot is the user's conversational interface across the full lifecycle. It retrieves project context, explains state, helps formulate and revise plans, and invokes authorized coordination paths. It is not a second Project Director, runtime scheduler, governance authority or direct worker controller. It must use the same canonical project records and status/evidence interfaces as the Project Director.
+
 ## 2. Fault and ownership boundaries
 
 - Cayu can continue authorized work when SCC is offline.
@@ -25,6 +44,8 @@ SCC will communicate with Cayu over authenticated, versioned public interfaces. 
 - Identity, project scope, resource grants, budget limits, tool policy, and human approval are checked at the execution boundary.
 - Runtime budget and business/financial budget are separate domains.
 - A successful agent response is not automatically a governance approval or project acceptance.
+- Project planning may continue as analysis within the available context, but governed execution and scope/budget changes require the relevant SCC decision.
+- Project-level records must retain their own history and reference native CAYU task/session/artifact records; they must not duplicate CAYU runtime state.
 
 ## 3. Deployment topology
 
@@ -43,6 +64,7 @@ No database container is added without a verified need. SQLite is retained for a
 - `scripts/` and `deploy/` contain deployment glue only.
 - No GitHub Actions workflow is enabled by default; local validation is canonical, and Gitea compatibility is preferred.
 - Generated application changes are reviewed and must continue to pass the upstream `cayu check` contract.
+- Project-direction documentation distinguishes default-branch implementation from capabilities present only on integration branches.
 
 ## 5. Version and migration policy
 
