@@ -10,6 +10,7 @@ This repository starts a clean implementation. It does not copy the former SCC e
 - **SCC** (future integration) owns business/project governance: portfolio, lifecycle stages, budgets, decisions, approvals, acceptance, and oversight.
 - SCC must not reimplement CAYU runtime capabilities or access Cayu's internal database directly.
 - CAYU remains operable if SCC is unavailable. SCC retains governance records if CAYU is unavailable.
+- The target **Project Director** is a project-level direction capability, not a second runtime or scheduler. It maintains the project baseline and coordinates the lifecycle through SCC governance and CAYU's native execution interfaces. Its implementation is not yet demonstrated on `main`.
 
 ## Version policy
 
@@ -69,6 +70,7 @@ Never report a stage as passed unless its evidence exists. Provider smoke tests 
 
 ## Project records
 
+- [Project direction, lifecycle, and durable memory architecture](docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md) — evidence-based distinction between CAYU runtime capabilities, branch-only agent-direction modules, and the target persistent Project Director.
 - [24-product installation register](docs/INSTALLATION-REGISTER-24-PRODUCTS.md) — inventory and evidence status for the centralized external components. The register currently distinguishes 23 identified products from one unresolved inventory slot.
 - [ADR-0003: Governed external components](docs/adr/ADR-0003-governed-external-components.md) — rules for integrating external capabilities without duplicating SCC or CAYU responsibilities.
 - [SCC–CAYU Integration Contract](docs/SCC-CAYU-INTEGRATION-CONTRACT.md) — proposed governance/runtime boundary, authorization envelope, lifecycle projection, idempotency, evidence, and acceptance criteria. The contract is not implemented.
@@ -89,6 +91,8 @@ This first iteration does not add an SCC API, a second agent framework, a custom
 
 - **CAYU 0.28.0** = motor operativo.
 - **SCC** = gobierno (autorizacion, correlacion, verificacion, liquidacion).
+
+La dirección integral de proyectos y su modelo de memoria se especifican en [PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE](docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md).
 
 Ver docs/adr/ADR-0001-cayu-motor-scc-gobierno.md y
 docs/adr/ADR-0002-e2e-acceptance.md.
