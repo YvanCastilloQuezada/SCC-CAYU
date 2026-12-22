@@ -144,7 +144,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
     async def run(self, session_id: str) -> AsyncIterator[Any]:
         request = self.request
         required = (
-            "project_id", "request_id", "authorization_ref", "authorization_id",
+            "operation_id", "project_id", "request_id", "authorization_ref", "authorization_id",
             "approved_by", "execution_principal", "dispatch_intent_ref",
             "request_digest", "idea",
         )
