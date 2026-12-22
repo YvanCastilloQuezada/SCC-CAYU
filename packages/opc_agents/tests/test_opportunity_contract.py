@@ -43,10 +43,11 @@ def sample_dossier():
         request_id="R-1", authorization_ref="SCC-AUTH-1",
         idea="Plataforma de gestión", opinions_raw=opinions, red_team_raw=red_team,
         integrator_raw=integrator,
+        reviewer_raw={"agent_id": "scc.reviewer", "approved": True, "issues": [], "suggestions": []},
         session_refs={
             "strategic": "session-s", "technical": "session-t",
             "financial": "session-f", "red_team": "session-r",
-            "integrator": "session-i",
+            "integrator": "session-i", "reviewer": "session-reviewer",
         },
     )
 
@@ -57,6 +58,8 @@ def test_builds_verified_five_phase_dossier():
     assert set(dossier["opinions"]) == {"strategic", "technical", "financial"}
     assert dossier["red_team"]["agent_id"] == "sdlc.red_team"
     assert dossier["integrator"]["agent_id"] == "sdlc.committee_moderator"
+    assert dossier["reviewer"]["agent_id"] == "scc.reviewer"
+    assert dossier["reviewer"]["session_ref"] == "session-reviewer"
     assert dossier["phase_status"]["5_scc_governance_handoff"] == "PENDING_SCC_DECISION"
     assert dossier["human_decision_required"] is True
     assert dossier["plan_id"] == "PLAN-1"
@@ -89,7 +92,7 @@ def test_red_team_questions_and_risks_cannot_be_erased_by_integrator():
         request_id="R-2", authorization_ref="AUTH-2", idea="Idea",
         opinions_raw=opinions, red_team_raw=red_team, integrator_raw=integrator,
         session_refs={key: f"session-{key}" for key in
-                      ("strategic", "technical", "financial", "red_team", "integrator")},
+                      ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")},
     )
     assert dossier["integrator"]["recommendation"] == "PIVOT"
     assert "Is there paying demand?" in dossier["integrator"]["unresolved_questions"]
