@@ -1,0 +1,262 @@
+{
+  "schema_version": "1.0.0",
+  "generated_from": "docs/agent-components-lab/inventory.json",
+  "generated_at": "2026-12-21",
+  "execution_policy": "ONE_COMPONENT_AT_A_TIME_STATIC_READ_ONLY",
+  "next_action": "RUN_LOCAL_DISCOVERY_AND_VERIFY_COMPONENT_SOURCE_IDENTITY",
+  "items": [
+    {
+      "component_id": "AC-001",
+      "component_name": "Kallam AgentRuntime",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-001-kallam-agentruntime.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-002",
+      "component_name": "Forge Orchestrator / Forge",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-002-forge-orchestrator.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-003",
+      "component_name": "Ruflo",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-003-ruflo.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-004",
+      "component_name": "Animus Forge",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-004-animus-forge.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-005",
+      "component_name": "AgentMesh AI",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-005-agentmesh-ai.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-006",
+      "component_name": "AgentBench Core",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-006-agentbench-core.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-007",
+      "component_name": "AgentBench",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-007-agentbench.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-008",
+      "component_name": "Coder Eval",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-008-coder-eval.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-009",
+      "component_name": "ToolBrain",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-009-toolbrain.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-010",
+      "component_name": "Tigerless Agent Memory",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-010-tigerless-agent-memory.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-011",
+      "component_name": "Claude-mem",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-011-claude-mem.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-012",
+      "component_name": "TencentDB Agent Memory",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-012-tencentdb-agent-memory.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-013",
+      "component_name": "Hindsight",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-013-hindsight.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-014",
+      "component_name": "Memanto",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-014-memanto.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-015",
+      "component_name": "Mem0",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-015-mem0.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-016",
+      "component_name": "OpenViking",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-016-openviking.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-017",
+      "component_name": "Superpowers",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-017-superpowers.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-018",
+      "component_name": "SkillSpector",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-018-skillspector.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-019",
+      "component_name": "Beads",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-019-beads.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-020",
+      "component_name": "Agent Browser",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-020-agent-browser.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-021",
+      "component_name": "AgentShield",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-021-agentshield.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-022",
+      "component_name": "Langfuse",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-022-langfuse.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    },
+    {
+      "component_id": "AC-023",
+      "component_name": "TraceBrain",
+      "prompt_path": "agents/prompt-engineering-agent/generated/AC-023-tracebrain.md",
+      "prompt_status": "DRAFT",
+      "identity_status": "PENDING_LOCAL_AND_UPSTREAM_VERIFICATION",
+      "evaluation_status": "BLOCKED_PENDING_IDENTITY",
+      "review_status": "NOT_STARTED",
+      "source_commit": null,
+      "authorization_ref": null
+    }
+  ]
+}
