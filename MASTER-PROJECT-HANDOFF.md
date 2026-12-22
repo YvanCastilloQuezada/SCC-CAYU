@@ -897,3 +897,10 @@ The Snapshot builder, API/ACL tests and preauthorization-resolver contract are i
 **Not yet verified:** adapter wiring to the deployed CAYU 0.28.0 `ExecutionGovernanceStore`, receipt echo of `snapshot_id`/`snapshot_digest`/`contract_version` from that deployment, and an end-to-end live dispatch/receipt/acceptance cycle. Until those pass, Snapshot v1 is implemented at the SCC construction/governance boundary but not operationally complete against CAYU 0.28.0.
 
 The current builder covers `opportunity.evaluate` as the first vertical slice. The nine-stage project lifecycle remains the overall target; generalization to all task types follows after this contract is proven end-to-end.
+
+
+## 17. CAYU 0.28.0 authorization ownership correction (2026-12-22)
+
+Clarification to §16: `ExecutionGovernanceStore` is owned by SCC, not CAYU. CAYU 0.28.0 has a separate `ToolCallPreauthorizationStore` for one exact task/tool/arguments call, with single-use semantics. It is not a project-level or task-dispatch authorization store.
+
+The SCC `execution_authorization_ref_resolver` is a server-side resolver for an already-issued SCC authorization. The native CAYU adapter continues to use `TaskTypeSpec`, `TaskCreate`, `TaskStore.create_task_operation`, and the `scc` + `request` task input envelope. Snapshot data is carried within the request payload. Live worker receipt echo and E2E reconciliation remain unverified.
