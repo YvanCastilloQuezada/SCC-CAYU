@@ -120,6 +120,33 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([call[0] for call in scc.calls], ["get_intent"])
         self.assertEqual(called, [])
 
+    async def test_manifest_binding_tamper_fails_before_scc_claim(self):
+        payload = self.payload()
+        approved_digest = payload["scc_request"]["digest"]
+        payload["scc_request"]["context"]["agent_execution"]["tools_ref"] = "tampered-tools"
+        scc = FakeSCC(digest=approved_digest)
+        enqueued = []
+
+        async def enqueue(**kwargs):
+            enqueued.append(kwargs)
+            return {"task_id": "must-not-run"}
+
+        adapter = SCCGovernedCayuAdmission(
+            scc=scc, enqueue_native=enqueue, worker_id="worker-1",
+            motor_id="motor-1",
+        )
+        with self.assertRaisesRegex(GovernedAdmissionError, "request_digest"):
+            await adapter.admit(
+                intent_id="intent-1", permit_id="permit-1",
+                project_id="project-1", plan_id="plan-1", task_id="task-1",
+                request_digest=approved_digest, task_type="scc.execute",
+                agent_id="sdlc.software_engineer", manifest_id="manifest-1",
+                manifest_digest="manifest-digest", policy_ref="policy-1",
+                tools_ref="tools-1", payload=payload,
+            )
+        self.assertEqual(scc.calls, [])
+        self.assertEqual(enqueued, [])
+
     async def test_unconsumed_permit_never_admits_task(self):
         payload = self.payload()
         scc = FakeSCC(permit_status="ISSUED", digest=payload["scc_request"]["digest"])
