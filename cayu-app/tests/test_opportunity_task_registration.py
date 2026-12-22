@@ -25,6 +25,7 @@ def test_build_app_registers_native_opportunity_evaluation_task_type():
 def test_opportunity_task_input_requires_scc_authorization_scope():
     validator = Draft202012Validator(OPPORTUNITY_EVALUATION_INPUT_SCHEMA)
     valid = {
+        "operation_id": "operation-1",
         "project_id": "project-1",
         "plan_id": "plan-1",
         "scc_task_id": "task-1",
