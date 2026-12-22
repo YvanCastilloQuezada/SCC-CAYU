@@ -290,3 +290,14 @@ It does not create another database or runtime. SCC remains authoritative for pr
 - Pending evidence: the concrete adapter to CAYU 0.28.0 `ExecutionGovernanceStore`, CAYU result/receipt echo of snapshot identity/digest/version, and live end-to-end dispatch and SCC acceptance.
 
 Do not infer integration completion from code presence or unit-test success alone.
+
+
+## 17. CAYU authorization boundary evidence (2026-12-22)
+
+Source inspection of the public CAYU `v0.28.0` tag confirms:
+- no CAYU `ExecutionGovernanceStore` symbol;
+- native `ToolCallPreauthorizationStore` records are task/tool/arguments-specific and single-use;
+- the SCC native adapter submits via `TaskTypeSpec`, `TaskCreate` and `TaskStore.create_task_operation`, carrying `scc` and `request` in task input;
+- SCC's `ExecutionGovernanceStore` remains the authoritative project/task dispatch approval source.
+
+The resolver contract is SCC-side. Deployed worker receipt echo and live end-to-end Snapshot verification remain pending.
