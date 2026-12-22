@@ -19,6 +19,10 @@ Centralizar el inventario, la localización, la evaluación técnica y la eviden
 
 El registro histórico documenta instalaciones y avances, pero no demuestra que los 23 productos estén todos operativos ni integrados. El inventario detallado conserva esa distinción. La ubicación local se considera confirmada únicamente cuando existe una ruta concreta respaldada por el registro o por un escaneo ejecutado en el equipo.
 
+## Agente de ingeniería de prompts
+
+El laboratorio incorpora `agents/prompt-engineering-agent/` como agente especializado para generar y mantener prompts de evaluación individuales. Hay 23 prompts iniciales en estado `DRAFT`: cada uno exige validar identidad y procedencia antes de concluir capacidades. El agente diseña prompts; no evalúa ni autoriza integración. No está registrado como agente de producción en CAYU.
+
 ## Documentos
 
 - [Inventario maestro](INVENTORY.md)
