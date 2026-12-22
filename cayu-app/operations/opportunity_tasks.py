@@ -15,6 +15,7 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA = {
     "type": "object",
     "additionalProperties": False,
     "required": [
+        "operation_id",
         "project_id",
         "plan_id",
         "scc_task_id",
