@@ -98,6 +98,20 @@ class SCCGovernedCayuAdmission:
             raise GovernedAdmissionError("all dispatch and manifest references are required")
         if not isinstance(payload, Mapping):
             raise GovernedAdmissionError("payload must be a mapping")
+        manifest = payload.get("prompt_manifest")
+        if not isinstance(manifest, Mapping):
+            raise GovernedAdmissionError("payload must carry the exact prompt_manifest")
+        manifest_scope = {
+            "project_id": project_id,
+            "agent_id": agent_id,
+            "manifest_id": manifest_id,
+            "digest_sha256": manifest_digest,
+        }
+        for key, value in manifest_scope.items():
+            if manifest.get(key) != value:
+                raise GovernedAdmissionError(
+                    f"prompt manifest mismatch for {key}; refusing task admission"
+                )
 
         # SCC's persisted digest is authoritative. Do not recompute a parallel
         # digest contract in CAYU; bind the exact digest from the approved intent.
