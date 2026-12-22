@@ -50,16 +50,19 @@ def repo_root(path):
     return None
 
 def inspect(path):
-    top=repo_root(path)
-    if not top:
+    top=repo_root(path) or path
+    if not top.is_dir():
         return None
-    remotes=git(top,"remote","-v") or ""
+    is_git = repo_root(top) is not None
+    remotes=git(top,"remote","-v") or "" if is_git else ""
+    status=git(top,"status","--porcelain") if is_git else None
     return {
       "path":str(top.resolve()),
+      "is_git_repository":is_git,
       "remote_v":remotes.splitlines(),
-      "branch":git(top,"branch","--show-current"),
-      "commit":git(top,"rev-parse","HEAD"),
-      "worktree_status":"CLEAN" if git(top,"status","--porcelain")=="" else "MODIFIED_OR_UNTRACKED",
+      "branch":git(top,"branch","--show-current") if is_git else None,
+      "commit":git(top,"rev-parse","HEAD") if is_git else None,
+      "worktree_status":("CLEAN" if status == "" else "MODIFIED_OR_UNTRACKED") if status is not None else "NOT_A_GIT_REPOSITORY",
       "markers":[n for n in ("README.md","pyproject.toml","package.json","Cargo.toml","go.mod","requirements.txt","SKILL.md") if (top/n).exists()]
     }
 
