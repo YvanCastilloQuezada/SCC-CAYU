@@ -128,6 +128,24 @@ SCC hands the authorized work package to CAYU. CAYU validates the authorization 
 
 The authority chain is therefore **owner → SCC governance and direction → CAYU operational coordination → bounded OpenCode execution (when selected) → CAYU verification → SCC acceptance → owner delivery**. The Copilot accompanies the chain but does not direct workers or approve work. No stage may treat an agent's completion claim as evidence, or treat CAYU task success as SCC acceptance.
 
+### 6.2 Lifecycle responsibility matrix
+
+Use this matrix as the lifecycle-level contract. These capabilities participate in every relevant phase; they are not separate assistants, stores or orchestrators.
+
+| Stage | Project Director and SCC | Memory | Copilot | Agent selection | Director of Prompts | Exit artifact / control |
+|---|---|---|---|---|---|---|
+| Intake / resume | Bind owner and request to a new or existing project; resume its canonical baseline. | Scoped retrieval of accepted decisions, requirements, artifacts and current state with provenance. | Capture intent, clarify material ambiguity, remain bound to project/session. | Identify candidate capability families only; no activation. | Structure the request brief; do not invent requirements. | Project-bound intake record and known/unknown list. |
+| Discovery / route | Classify domain, risk and work type; choose Route A for new project or Route B for existing-product change. | Retrieve relevant knowledge and prior evidence; flag stale/conflicting material. | Explain context, gaps and route implications. | Identify candidate specialist profiles and missing capabilities. | Discovery report and route decision. |
+| Definition / approval | Maintain charter, requirements, architecture constraints, scope and acceptance criteria; SCC approves material decisions. | Trace requirements and decisions to canonical sources and revisions. | Support owner review of trade-offs and decisions. | Determine required specialist roles and independent review coverage. | Approved baseline and SCC authorization. |
+| Planning | Decompose route stages into work packages, dependencies, milestones and risks. | Supply relevant lessons and project artifacts, not unrestricted transcript dumps. | Explain plan and decision points; support authorized replanning. | Assign stage-specific responsibilities and producer/reviewer boundaries. | Work breakdown, dependency plan and exit criteria. |
+| Prompt / work package | SCC fixes authorization, budget, scope and permitted side effects; Project Director aligns stage objective with baseline. | Bind selected context references, revisions and provenance. | Explain the proposed assignment; cannot approve permissions. | Prepare/review concise, truthful prompts with inputs, outputs, constraints, tools, prohibited actions, stop conditions and acceptance tests. | Versioned prompt manifest plus authorization envelope; prompt text grants no authority. |
+| Execution | Project Director supervises against approved baseline; SCC handles governance changes. | CAYU uses native Memory/Knowledge/session context scoped to the task. | Track status and assist through permitted interfaces; no direct worker control. | SCC proposes roles; CAYU maps roles to available runtime agents, models, tools and workers. | Native CAYU task/workflow/session records. |
+| Supervision / verification | Update project state only from evidence; escalate material changes to SCC. | Preserve artifact, log, test and task references; do not auto-promote generated output to accepted memory. | Explain blockers, failures and evidence gaps. | Reassess assignment/prompt drift; revised instructions require authorized scope. | CAYU verification against stage acceptance criteria. |
+| Acceptance / delivery | SCC accepts, rejects or requests remediation; Project Director updates delivery baseline after decision. | Persist verified facts, accepted decisions and lessons with lineage. | Present deliverable, evidence, limitations and owner decisions. | Close assignment record and capture reusable prompt lessons. | SCC decision, evidence links and owner delivery. |
+| Replanning / continuity | Resume latest approved baseline and plan next eligible stage; SCC authorizes material changes. | Revalidate currentness and retrieve non-superseded context across sessions/restarts. | Resume context and explain what changed. | Refresh stage prompts when requirements, tools, models or policies change. | Revised baseline, authorization and durable handoff. |
+
+These are lifecycle responsibilities, not claims of implementation. Runtime registration, API wiring, persistent records and end-to-end acceptance must each be verified independently. The Copilot remains transversal; Project Director remains project-level direction; SCC remains governance authority; CAYU remains operational coordinator.
+
 ## 7. Memory and source-of-truth model
 
 | Information | Canonical owner | Project Director behavior |
