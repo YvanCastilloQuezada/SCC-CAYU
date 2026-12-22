@@ -563,3 +563,8 @@ The current code includes receipt verification for snapshot identity and digest.
 CAYU 0.28.0 does not own SCC's `ExecutionGovernanceStore`; SCC does. CAYU's native `ToolCallPreauthorizationStore` is narrower: it authorizes one exact tool call for one task, based on tool name and argument digest, and is single-use. Do not use it as a project execution approval.
 
 SCC resolves an already-issued SCC authorization before governed dispatch. CAYU receives the operation through its existing task type and task store APIs using the `scc` + `request` input envelope. Snapshot v1 is carried inside the request payload. Runtime receipt echo and live E2E remain pending.
+
+
+## 6.7 Snapshot-bound approval lookup
+
+Before dispatch, SCC derives the authorization context from Snapshot identity, the approved baseline reference and accepted memory context. The existing SCC governance store resolves one already-issued ALLOW record by exact request digest. This is read-only: the API never converts a request into an approval. Unknown payload fields, missing authorization, expired/revoked authorization and ambiguous matches fail closed.
