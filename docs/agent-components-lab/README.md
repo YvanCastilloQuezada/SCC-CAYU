@@ -23,6 +23,12 @@ El registro histórico documenta instalaciones y avances, pero no demuestra que 
 
 El laboratorio incorpora `agents/prompt-engineering-agent/` como agente especializado para generar y mantener prompts de evaluación individuales. Hay 23 prompts iniciales en estado `DRAFT`: cada uno exige validar identidad y procedencia antes de concluir capacidades. El agente diseña prompts; no evalúa ni autoriza integración. No está registrado como agente de producción en CAYU.
 
+## Pipeline de tres agentes
+
+El laboratorio separa tres responsabilidades para evitar autoevaluación: `prompt-engineering-agent` diseña prompts; `component-evaluation-agent` realiza la inspección y produce los ocho artefactos; `evaluation-evidence-reviewer` audita de forma independiente las afirmaciones y evidencias. La cola inicial contiene 23 componentes, pero permanece bloqueada hasta confirmar identidad y procedencia local. El modo predeterminado es inspección estática de solo lectura. Las pruebas funcionales requieren autorización independiente. Una revisión aprobada no equivale a aprobación de integración.
+
+Perfiles: `agents/prompt-engineering-agent/`, `agents/component-evaluation-agent/`, `agents/evaluation-evidence-reviewer/`.
+
 ## Documentos
 
 - [Inventario maestro](INVENTORY.md)
