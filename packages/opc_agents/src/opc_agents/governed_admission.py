@@ -112,7 +112,6 @@ class SCCGovernedCayuAdmission:
                 "task_id": task_id,
                 "motor_id": self.motor_id,
                 "request_digest": digest,
-                "idempotency_key": intent.get("idempotency_key"),
             }
             for key, value in expected.items():
                 if value is None or intent.get(key) != value:
@@ -151,7 +150,7 @@ class SCCGovernedCayuAdmission:
                         "policy_ref": policy_ref, "tools_ref": tools_ref,
                         "fencing_token": fencing_token,
                     },
-                }, idempotency_key=intent_id,
+                }, idempotency_key=intent["idempotency_key"],
             )
             if not isinstance(runtime, Mapping):
                 raise GovernedAdmissionError("CAYU enqueue must return a receipt mapping")
