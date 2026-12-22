@@ -834,3 +834,37 @@ Refresh the actual OpenCode/ECC inventory (agents, skills, commands, plugins, ho
 A file being present is not proof of discoverability, invocation or safe execution. Do not duplicate the ECC runtime in CAYU or copy skill files wholesale. SCC remains governance authority; CAYU remains the operational runtime; OpenCode/ECC remain delegated engineering capabilities.
 
 Evidence status: prior E2E completion is recorded as owner-reported clarification. This documentation update did not independently retrieve its logs or rerun it. No new skill inventory or compatibility tests have yet been performed. This is not a downgrade of the previously completed E2E work.
+
+
+## 14. Implementation qualification — SCC Project Director, Copilot and institutional memory (2026-12-22)
+
+**Inspection target:** SCC PR #7, branch `feat/copilot-http-integration-hardening`, head `6dc3902d4711fb0e2a445a5d9b134c8348cb52e7` (open, not merged at inspection). This head differs from the older commit recorded in the companion SCC implementation contract; the companion contract's inspection metadata must be refreshed before its old head is treated as current evidence.
+
+### Existing implementation that should be reused
+
+- `src/scc_core/project_director.py` (blob `5f97db5d3727c17709e32ed42d74986a5ca1eed7`): `ProjectDirectorStore` persists project objectives and versioned plan revisions in the SCC SQLite database. Plans use the existing `DependencyPlanner`, reference SCC tasks from the same project, and become immutable when published. This is a real persistence foundation, but it is not yet a complete project model: charter, requirements baseline, architecture baseline, milestones/schedule, risks/issues/assumptions, resource/agent plan, change control and acceptance evidence are not represented by this store.
+- `src/scc_core/copilot.py` (blob `ffa0482812fa8cd297ed5a38a9397f0e5058199c`): `SCCCopilot` receives the existing SCC service, Project Director store and project-memory store. It exposes bounded read-only tools, including project objectives and plan reads in unbound scope. It cannot write project state, approve, dispatch or call CAYU.
+- `src/scc_core/copilot_http.py` (blob `f564dcce3b84f2bc980ece21a8adaf9334025249`): the HTTP factory composes the Copilot, persistent session service, Project Director and memory stores against the same canonical file-backed SCC SQLite database.
+- `src/scc_core/copilot_memory.py`: principal-owned persistent Copilot sessions and append-only conversation messages. These are conversation continuity, not accepted institutional project memory.
+- `src/scc_core/project_memory.py` (blob `f03300f7984b3305ac3d96a6cdab01a8ffd53c2e`): immutable project-scoped memory with source references/digests and supersession filtering. The broader PR #7 source map includes source registration, ingestion, proposed candidates, human acceptance, evidence and lineage.
+- `src/scc_core/api.py` (blob `6243df108c98dbf59c60d55e317f42cc5c6649f0`): routes Copilot sessions through a trusted principal resolver and permission check; project binding alone is not project-membership authorization.
+
+### Concrete integration gaps
+
+1. Project-bound Copilot tool filtering currently allows `scc.list_tasks`, `scc.list_operations` and `scc.list_objectives`, but not `scc.list_plan_revisions` or `scc.get_plan_tasks`. This is a narrow read-surface gap, not a reason to create another planning service.
+2. Project ACL enforcement is still required at session creation, listing, reading and each project-bound turn. A persisted `project_id` is data scoping, not proof of membership.
+3. Copilot memory retrieval is bounded lexical retrieval of accepted records, not a complete project-context service. Retrieved content remains untrusted historical data; source references and current canonical state must be checked.
+4. The Project Director store currently owns objectives and plan revisions only. Extend the existing SCC domain and audit conventions rather than introducing a second Project Director database or a generic parallel memory store.
+5. SCC PR #7's companion `docs/SCC_PROJECT_MEMORY_AND_COPILOT_CONTRACT.md` still identifies inspected head `c4df991d827d78c5c803f66865e2629d031c8f80`; the PR head is now `6dc3902d4711fb0e2a445a5d9b134c8348cb52e7`. Treat that document's older source snapshot as historical until refreshed.
+
+### Next implementation sequence — minimal-diff, existing ownership
+
+1. Define a versioned **Project Context Snapshot** contract in SCC using references to existing project, objective, published plan, accepted memory/source lineage, Copilot session and authorization records. It is a bounded projection, not a new persistence store.
+2. Add only the missing Project Director fields/lifecycle to the existing SCC persistence and audit model, with immutable revisions, provenance, explicit status transitions and migration tests. Do not duplicate accepted project memory or CAYU operational session/task data.
+3. Enforce project ACLs using authenticated principal claims and the existing SCC authorization boundary before exposing any project-bound context.
+4. Close the project-bound Copilot read gap for plan revisions/tasks through the existing allowlist, with scope-pinning and negative cross-project tests. Keep all Copilot tools read-only.
+5. Define the SCC-to-CAYU context envelope as versioned references plus approved scope, constraints, agent-role requirements, prompt/work-package reference, budget and acceptance criteria. CAYU remains the sole runtime allocator/executor; do not pass SCC database internals.
+6. Connect the Prompt Engineering responsibility and agent-selection proposal to that governed work package. The selection record is a proposal/decision under SCC; CAYU performs runtime allocation.
+7. Validate focused migrations, authorization, persistence, Copilot scope and contract tests first. Reuse the prior owner-reported E2E and do not rerun it absent a regression trigger. Only run new end-to-end tests for the new context handoff and lifecycle gaps.
+
+**Evidence classification:** SOURCE inspected on SCC PR #7 branch. No tests were executed in this inspection. PR #7 remains unmerged. No claim of runtime integration with SCC-CAYU PR #18 or live CAYU 0.28.0 is made.
