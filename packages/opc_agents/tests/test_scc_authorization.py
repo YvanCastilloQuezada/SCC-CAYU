@@ -34,6 +34,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
             "plan_id": "plan-1",
             "task_id": "scc-task-1",
             "principal_id": "scc-api-service",
+            "approved_by": "project-owner",
             "decision": "ALLOW",
             "policy_version": "opc-v1",
             "limits": {"max_concurrency": 1, "max_tokens": 10000},
