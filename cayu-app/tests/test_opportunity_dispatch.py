@@ -77,6 +77,7 @@ class FakeApp:
 
 def valid_request():
     request = {
+        "operation_id": "operation-1",
         "project_id": "project-1",
         "plan_id": "plan-1",
         "scc_task_id": "scc-task-1",
