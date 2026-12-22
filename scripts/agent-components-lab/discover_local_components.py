@@ -118,7 +118,7 @@ def main():
     out=canonical/"reports"/"discovery"
     out.mkdir(parents=True,exist_ok=True)
     stem=dt.datetime.now().strftime("LOCAL-INVENTORY-%Y%m%d-%H%M%S")
-    (out/(stem+".json")).write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
+    (out/(stem+".json")).write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
     lines=["# Resultado de descubrimiento local", "",f"- Fecha: {stamp}",f"- Raíz canónica: `{canonical}`",
       f"- Repositorios Git detectados: {len(found)}","", "## Coincidencias por componente",""]
     for item in matches:
@@ -130,7 +130,7 @@ def main():
         lines.append("")
     lines += ["## Seguridad","", "- Escaneo de solo lectura respecto a los componentes.",
       "- No se ejecutó código de los proyectos.", "- No se movió ni eliminó ningún archivo."]
-    (out/(stem+".md")).write_text("\\n".join(lines)+"\\n",encoding="utf-8")
+    (out/(stem+".md")).write_text("\n".join(lines)+"\n",encoding="utf-8")
     print(json.dumps({"json":str(out/(stem+".json")),"markdown":str(out/(stem+".md")),
       "repositories_discovered":len(found),"components":len(matches)},ensure_ascii=False,indent=2))
 if __name__=="__main__":
