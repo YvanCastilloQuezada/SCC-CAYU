@@ -344,6 +344,9 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         receipt = {
             "receipt_contract": "scc.opportunity.dossier.receipt.v1",
             "project_id": project_id,
+            "plan_id": request["plan_id"],
+            "scc_task_id": request["scc_task_id"],
+            "task_id": request["task_id"],
             "request_id": request_id,
             "authorization_ref": authorization_ref,
             "authorization_id": request["authorization_id"],
@@ -380,7 +383,11 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
+            "plan_id": request["plan_id"],
+            "scc_task_id": request["scc_task_id"],
+            "task_id": request["task_id"],
             "request_id": request_id,
+            "authorization_ref": authorization_ref,
             "authorization_id": request["authorization_id"],
             "approved_by": request["approved_by"],
             "execution_principal": request["execution_principal"],
