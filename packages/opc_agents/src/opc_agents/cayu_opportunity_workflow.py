@@ -143,9 +143,13 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
 
     async def run(self, session_id: str) -> AsyncIterator[Any]:
         request = self.request
-        required = ("project_id", "request_id", "authorization_ref", "idea")
+        required = (
+            "project_id", "request_id", "authorization_ref", "authorization_id",
+            "approved_by", "execution_principal", "dispatch_intent_ref",
+            "request_digest", "idea",
+        )
         if any(not isinstance(request.get(key), str) or not request[key].strip() for key in required):
-            raise ValueError("project_id, request_id, authorization_ref and idea are required")
+            raise ValueError("SCC request is missing authorization, execution or Snapshot correlation fields")
         # SCC remains the sole authority. Verify before opening any model step.
         verified_authorization = self._verify_scc_authorization(request)
         # Six model-backed steps share the SCC task token ceiling: three
@@ -328,11 +332,27 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
         # The event is a delivery receipt, not a second copy of the dossier.
         # SCC retrieves the immutable artifact and verifies its digest independently.
+        request_context = request.get("context")
+        if not isinstance(request_context, Mapping):
+            raise RuntimeError("SCC Snapshot context is missing")
+        snapshot_id = request_context.get("snapshot_id")
+        snapshot_digest = request_context.get("snapshot_digest")
+        if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+            raise RuntimeError("SCC Snapshot id is missing")
+        if not isinstance(snapshot_digest, str) or not snapshot_digest.strip():
+            raise RuntimeError("SCC Snapshot digest is missing")
         receipt = {
             "receipt_contract": "scc.opportunity.dossier.receipt.v1",
             "project_id": project_id,
             "request_id": request_id,
             "authorization_ref": authorization_ref,
+            "authorization_id": request["authorization_id"],
+            "approved_by": request["approved_by"],
+            "execution_principal": request["execution_principal"],
+            "dispatch_intent_ref": request["dispatch_intent_ref"],
+            "request_digest": request["request_digest"],
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
             "workflow_session_id": session_id,
             "artifact_store_id": artifact_ref["store_id"],
             "artifact_id": artifact_ref["artifact_id"],
@@ -361,6 +381,13 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
             "request_id": request_id,
+            "authorization_id": request["authorization_id"],
+            "approved_by": request["approved_by"],
+            "execution_principal": request["execution_principal"],
+            "dispatch_intent_ref": request["dispatch_intent_ref"],
+            "request_digest": request["request_digest"],
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
             "dossier_digest": dossier["digest_sha256"],
             "artifact_id": artifact_ref["artifact_id"],
             "artifact_readback_verified": artifact_ref["readback_verified"],
