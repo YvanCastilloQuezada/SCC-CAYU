@@ -301,3 +301,12 @@ Source inspection of the public CAYU `v0.28.0` tag confirms:
 - SCC's `ExecutionGovernanceStore` remains the authoritative project/task dispatch approval source.
 
 The resolver contract is SCC-side. Deployed worker receipt echo and live end-to-end Snapshot verification remain pending.
+
+
+## 18. Snapshot-bound authorization lookup evidence (2026-12-22)
+
+- SCC `ExecutionGovernanceStore.find_authorization` resolves one unique active ALLOW record by exact project/plan/task/principal/request digest.
+- The API's default resolver is read-only and does not create approvals.
+- Snapshot identity, baseline approval and accepted context items are bound into the policy context digest.
+- The opportunity policy has an explicit allowlist for Snapshot metadata; arbitrary additional payload fields remain denied.
+- New tests cover exact lookup, ambiguity, revocation and Snapshot metadata policy acceptance. CI for the latest head is pending.
