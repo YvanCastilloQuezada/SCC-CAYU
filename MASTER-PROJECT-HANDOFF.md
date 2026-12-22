@@ -904,3 +904,8 @@ The current builder covers `opportunity.evaluate` as the first vertical slice. T
 Clarification to §16: `ExecutionGovernanceStore` is owned by SCC, not CAYU. CAYU 0.28.0 has a separate `ToolCallPreauthorizationStore` for one exact task/tool/arguments call, with single-use semantics. It is not a project-level or task-dispatch authorization store.
 
 The SCC `execution_authorization_ref_resolver` is a server-side resolver for an already-issued SCC authorization. The native CAYU adapter continues to use `TaskTypeSpec`, `TaskCreate`, `TaskStore.create_task_operation`, and the `scc` + `request` task input envelope. Snapshot data is carried within the request payload. Live worker receipt echo and E2E reconciliation remain unverified.
+
+
+## 18. Snapshot-bound authorization lookup — 2026-12-22
+
+SCC's existing `ExecutionGovernanceStore` now exposes a read-only lookup for the unique active ALLOW authorization matching project, published plan, task, principal and exact Snapshot-bound request digest. The API derives the digest context from Snapshot identity, baseline approval and accepted context items. It does not create an approval during dispatch; missing, revoked, expired or ambiguous records block execution. The opportunity policy accepts the Snapshot metadata explicitly while continuing to deny unknown fields.
