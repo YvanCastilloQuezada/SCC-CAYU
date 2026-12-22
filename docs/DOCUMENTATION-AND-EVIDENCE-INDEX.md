@@ -269,3 +269,14 @@ Status remains **target architecture / documentation updated**, not runtime impl
 **Next justified step:** define a versioned Project Context Snapshot as a bounded projection over existing SCC IDs/records, then extend the existing Project Director store and Copilot's scoped read allowlist. Add project ACL enforcement before broadening access. Map the authorized snapshot into CAYU's native operational interfaces; do not add a second memory, project, session or task engine.
 
 **Validation:** source inspection only; no tests run in this update. This does not establish that PR #7 is merged, deployed or connected to SCC-CAYU PR #18.
+
+
+## 15. Project Context Snapshot v1 contract (2026-12-22)
+
+Canonical specification: `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` §6.4; continuity summary: `MASTER-PROJECT-HANDOFF.md` §15.
+
+The proposed SCC→CAYU exchange is a versioned, bounded projection of existing SCC records. It includes project/objective/immutable plan references, route/stage, approved baseline, principal and authorization references, expiry/idempotency, scope, requirements/constraints, selected accepted memory with provenance, artifact references, risks/dependencies, agent-role requirements, reviewed prompt work-package, acceptance criteria and budget.
+
+It does not create another database or runtime. SCC remains authoritative for project truth and authorization; CAYU remains authoritative for operational tasks, sessions, workers, runtime memory, recovery and execution evidence. The snapshot itself grants no authority.
+
+**Status:** contract specified in documentation; no schema, snapshot builder, CAYU adapter wiring or contract tests implemented yet. Next step is to map the schema to the existing SCC governed-dispatch and CAYU 0.28.0 interfaces before writing code.
