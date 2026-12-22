@@ -29,6 +29,7 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA = {
         "idea",
     ],
     "properties": {
+        "operation_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "project_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "plan_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "scc_task_id": {"type": "string", "minLength": 1, "maxLength": 256},
