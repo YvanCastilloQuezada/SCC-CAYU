@@ -33,6 +33,8 @@ class VerifiedSCCAuthorization:
     policy_version: str
     expires_at: str
     limits: dict[str, Any]
+    execution_principal: str
+    approved_by: str
 
 
 class SCCAuthorizationAdapter:
@@ -78,6 +80,10 @@ class SCCAuthorizationAdapter:
             raise SCCAuthorizationError("CAYU task input must be an object")
 
         authorization_ref = self._required_text(request, "authorization_ref")
+        if self._required_text(request, "authorization_id") != authorization_ref:
+            raise SCCAuthorizationError("Authorization reference and authorization_id differ")
+        execution_principal = self._required_text(request, "execution_principal")
+        approved_by = self._required_text(request, "approved_by")
         dispatch_intent_ref = self._required_text(request, "dispatch_intent_ref")
         cayu_task_id = self._required_text(request, "task_id")
         try:
@@ -135,6 +141,10 @@ class SCCAuthorizationAdapter:
 
         if record.get("authorization_id") != authorization_ref:
             raise SCCAuthorizationError("SCC authorization identifier mismatch")
+        if record.get("principal_id") != execution_principal:
+            raise SCCAuthorizationError("SCC execution principal mismatch")
+        if record.get("approved_by") != approved_by:
+            raise SCCAuthorizationError("SCC approving principal mismatch")
         for field, expected_value in expected.items():
             if record.get(field) != expected_value:
                 raise SCCAuthorizationError(
@@ -234,4 +244,6 @@ class SCCAuthorizationAdapter:
             policy_version=policy_version,
             expires_at=expires_at,
             limits=dict(limits),
+            execution_principal=execution_principal,
+            approved_by=approved_by,
         )
