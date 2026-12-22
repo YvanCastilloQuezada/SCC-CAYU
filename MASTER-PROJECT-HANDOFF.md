@@ -868,3 +868,16 @@ Evidence status: prior E2E completion is recorded as owner-reported clarificatio
 7. Validate focused migrations, authorization, persistence, Copilot scope and contract tests first. Reuse the prior owner-reported E2E and do not rerun it absent a regression trigger. Only run new end-to-end tests for the new context handoff and lifecycle gaps.
 
 **Evidence classification:** SOURCE inspected on SCC PR #7 branch. No tests were executed in this inspection. PR #7 remains unmerged. No claim of runtime integration with SCC-CAYU PR #18 or live CAYU 0.28.0 is made.
+
+
+## 15. SCC → CAYU Project Context Snapshot v1 contract
+
+The detailed proposed contract is owned by `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` §6.4. The snapshot is a versioned, bounded projection of existing SCC records, not a new store.
+
+Minimum contents: contract/snapshot IDs, project/objective and immutable plan revision references, Route A/B stage, approved baseline revision, authenticated initiator, authorization reference, expiry, idempotency key, scope and exclusions, goal/requirements/constraints, selected accepted memory excerpts with source lineage/digests, artifact references, risks/dependencies, agent-role requirements, reviewed prompt work-package reference, acceptance criteria and budget.
+
+CAYU validates the separate authorization envelope and owns runtime allocation, sessions, tasks, workflows, workers, memory, recovery and execution evidence. SCC owns institutional project truth, approvals and acceptance. The snapshot itself grants no permission. Large artifacts are referenced by immutable revision/digest; credentials and database internals are never embedded.
+
+The response path must return a CAYU receipt and evidence references to SCC for independent read-back and acceptance. Lost acknowledgements use reconciliation/idempotency, not blind resubmission.
+
+**Next implementation order:** contract/schema tests → SCC snapshot builder over existing records → authenticated project ACL enforcement → map snapshot to existing governed dispatch/CAYU 0.28.0 contract → receipt/evidence read-back → Copilot read-only visibility. No new runtime or memory store. No E2E rerun of the previously owner-reported flow unless a regression trigger requires it.
