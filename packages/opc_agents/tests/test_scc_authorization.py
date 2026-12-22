@@ -15,6 +15,9 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
     def setUp(self):
         self.request = {
             "authorization_ref": "auth-123",
+            "authorization_id": "auth-123",
+            "approved_by": "project-owner",
+            "execution_principal": "scc-api-service",
             "dispatch_intent_ref": "intent-123",
             "task_id": "cayu-task-1",
             "project_id": "project-1",
