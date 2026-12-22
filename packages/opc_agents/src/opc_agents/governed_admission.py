@@ -113,6 +113,18 @@ class SCCGovernedCayuAdmission:
                 raise GovernedAdmissionError(
                     f"prompt manifest mismatch for {key}; refusing task admission"
                 )
+        if context.get("prompt_manifest") != dict(manifest):
+            raise GovernedAdmissionError(
+                "top-level prompt_manifest differs from the manifest covered by SCC digest"
+            )
+        request_scope = {
+            "project_id": project_id, "plan_id": plan_id, "scc_task_id": task_id,
+        }
+        for key, value in request_scope.items():
+            if request.get(key) != value:
+                raise GovernedAdmissionError(
+                    f"canonical SCC request scope mismatch for {key}"
+                )
 
         binding = context.get("agent_execution")
         expected_binding = {
