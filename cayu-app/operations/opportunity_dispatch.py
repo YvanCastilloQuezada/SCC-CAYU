@@ -23,6 +23,7 @@ def _task_id(intent_id: str) -> str:
 
 def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
     return {
+        "operation_id": request["operation_id"],
         "project_id": request["project_id"],
         "plan_id": request["plan_id"],
         "scc_task_id": request["scc_task_id"],
