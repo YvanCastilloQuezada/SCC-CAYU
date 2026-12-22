@@ -491,3 +491,56 @@ The current implementation candidate is in SCC PR #7, branch `feat/copilot-http-
 **Implementation order:** (1) define the bounded, versioned Project Context Snapshot using existing IDs and provenance references; (2) extend the existing Project Director lifecycle with revisioned, auditable domain records; (3) enforce project ACLs; (4) expose scoped plan reads in Copilot; (5) map the authorized context into CAYU's existing native task/workflow/session interfaces; (6) connect SCC agent-role proposals and Prompt Engineering outputs to the governed work package. Keep Copilot read-only and transversal. Keep SCC as governance authority and CAYU as sole operational engine.
 
 **Evidence boundary:** source inspection only on the stated open SCC PR branch. No tests were executed in this inspection, no PR was merged, and no new SCC↔CAYU runtime handoff was verified.
+
+
+### 6.4 Project Context Snapshot v1 — SCC → CAYU boundary contract
+
+This is the proposed versioned exchange contract to be implemented over the existing SCC governance and CAYU 0.28.0 operational interfaces. It is a transport projection, **not** a new database, memory service, session store or orchestration engine.
+
+#### Snapshot envelope
+
+| Field | Requirement | Authority / semantics |
+|---|---|---|
+| `contract_version` | Required; initially `1.0` | Schema compatibility |
+| `snapshot_id` | Required, immutable unique ID | SCC identifies this exact context projection |
+| `project_id` | Required | Canonical SCC project identity |
+| `objective_id` | Required when bound to an objective | Existing SCC Project Director objective |
+| `plan_id`, `plan_revision` | Optional until a plan is published | Existing immutable SCC plan revision; never a mutable draft |
+| `route`, `stage_id` | Required | Route A/B and the authorized lifecycle stage |
+| `baseline_revision` | Required | Version of the approved project baseline |
+| `created_at`, `expires_at` | Required | UTC timestamps; expired snapshots cannot authorize new dispatch |
+| `initiator` | Required principal reference | Authenticated SCC principal; not a caller-supplied display name |
+| `authorization_ref` | Required for execution | SCC authorization/dispatch receipt; snapshot content itself grants no authority |
+| `idempotency_key` | Required for dispatch | Stable identity for one governed work submission |
+| `scope` | Required | Included work, exclusions, allowed side effects, stop conditions and resource ceilings |
+| `goal`, `requirements`, `constraints` | Required | Approved outcome and baseline only; unresolved assumptions are labeled separately |
+| `context_items[]` | Required, may be empty | Bounded accepted memory/fact/decision excerpts with memory ID, category, source revision/ref, digest, timestamp and trust/status label |
+| `artifact_refs[]` | Optional | References to source documents, prior deliverables and evidence; include immutable revision/digest and access method |
+| `risks[]`, `dependencies[]` | Optional | Current SCC project-direction records with owner/status and source references |
+| `agent_role_requirements[]` | Required for staffed work | Role, capability criteria, stage responsibility and review independence; this is an SCC-governed proposal, not worker registration |
+| `prompt_work_package_ref` | Required before execution | Versioned prompt/instruction artifact reviewed under the SCC Prompt Engineering responsibility |
+| `acceptance_criteria[]` | Required | Verifiable outcomes and evidence expected from CAYU |
+| `budget` | Required for metered work | Approved token/cost/time ceilings and accounting reference |
+
+#### Data and authority rules
+
+1. SCC constructs the snapshot from its canonical project, Project Director, accepted-memory, source-lineage and authorization records. Copilot conversation history is not silently promoted into accepted memory.
+2. Include only context relevant to the current route/stage. Every factual context item carries provenance and status; accepted, proposed, disputed, superseded and unverified material must never be conflated.
+3. The snapshot contains bounded text needed for execution plus immutable references/digests for larger artifacts. It must not expose SCC database paths, SQL, credentials, private service tokens or unrestricted project records.
+4. The snapshot is not an authorization token. CAYU must validate the separate SCC authorization reference, expiry, scope, budget, idempotency key and supported contract version before creating operational work.
+5. CAYU owns runtime agent/model/provider allocation, task/workflow/session/worker state, runtime memory, execution logs, recovery and operational artifacts. SCC does not write or mirror those records.
+6. CAYU returns a receipt containing the snapshot ID/version, SCC operation ID, CAYU task/session identifiers, normalized status, timestamps, usage and artifact/evidence references. SCC verifies that receipt and evidence before governance acceptance.
+7. If a dispatch acknowledgement is lost, the caller reconciles using the same idempotency identity and execution reference. It must not create a second side effect by blindly resubmitting.
+8. Any change to approved scope, baseline, authorization, budget or acceptance criteria requires a new snapshot revision and the applicable SCC approval. CAYU cannot mutate the SCC baseline.
+
+#### Minimum acceptance tests for v1
+
+- Schema validation rejects unknown major versions, missing required fields, invalid timestamps, expired snapshots and oversized context.
+- Context items require project match, accepted/current status, source reference and digest; superseded or proposed items are rejected from the approved context set.
+- A snapshot cannot be used with a different project, objective, plan revision, principal, stage or authorization.
+- CAYU rejects absent/expired/revoked authorization, scope escalation, budget overrun and conflicting reuse of an idempotency key.
+- Repeated delivery of the same authorized envelope resolves to the same operational submission; a different payload under the same idempotency key is rejected.
+- CAYU receipts and artifact references can be read back and verified by SCC; runtime success alone does not mark SCC acceptance.
+- Copilot remains read-only and can explain snapshot/dispatch status only from canonical SCC/CAYU read evidence.
+
+**Implementation constraint:** map this envelope onto the existing SCC governed-dispatch and CAYU 0.28.0 task/workflow contracts. Do not introduce a new transport, queue, worker, router or context database until the existing adapter is proven incapable of carrying the required fields.
