@@ -41,6 +41,16 @@ class FakeSCC:
 
 
 class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
+    @staticmethod
+    def payload():
+        return {
+            "request": "build module",
+            "prompt_manifest": {
+                "project_id": "project-1", "agent_id": "sdlc.software_engineer",
+                "manifest_id": "manifest-1", "digest_sha256": "manifest-digest",
+            },
+        }
+
     async def test_exact_scc_intent_and_consumed_permit_precede_native_enqueue(self):
         scc = FakeSCC()
         enqueued = []
@@ -59,7 +69,7 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
             request_digest="digest-1", task_type="scc.execute",
             agent_id="sdlc.software_engineer", manifest_id="manifest-1",
             manifest_digest="manifest-digest", policy_ref="policy-1",
-            tools_ref="tools-1", payload={"request": "build module"},
+            tools_ref="tools-1", payload=self.payload(),
         )
         self.assertEqual(receipt.runtime_execution_id, "cayu-task-88")
         self.assertEqual(enqueued[0]["idempotency_key"], "idempotency-1")
@@ -87,7 +97,7 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
                 request_digest="wrong-digest", task_type="scc.execute",
                 agent_id="agent", manifest_id="manifest",
                 manifest_digest="manifest-digest", policy_ref="policy",
-                tools_ref="tools", payload={},
+                tools_ref="tools", payload=self.payload(),
             )
         self.assertEqual([call[0] for call in scc.calls], ["get_intent"])
         self.assertEqual(called, [])
