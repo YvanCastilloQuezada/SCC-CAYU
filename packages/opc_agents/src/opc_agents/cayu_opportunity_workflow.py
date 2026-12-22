@@ -302,6 +302,12 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 f"issues={reviewer_issues}"
             )
 
+        reviewer_session_ref = getattr(reviewer_result, "session_id", None)
+        if not isinstance(reviewer_session_ref, str) or not reviewer_session_ref:
+            raise RuntimeError("reviewer session reference missing")
+        reviewer = {"agent_id": "scc.reviewer", **reviewer_payload}
+        session_refs["reviewer"] = reviewer_session_ref
+
         # Phase 4: deterministic verification; model output is never its own verifier.
         self._verify_scc_authorization(request)
         dossier = build_opportunity_dossier(
@@ -314,6 +320,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             opinions_raw=opinions,
             red_team_raw=red_team,
             integrator_raw=integrator,
+            reviewer_raw=reviewer,
             session_refs=session_refs,
         )
         yield await ctx.emit_custom_event(
@@ -356,7 +363,6 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "authorization_id": request["authorization_id"],
             "approved_by": request["approved_by"],
             "execution_principal": request["execution_principal"],
-            "actor_id": request["execution_principal"],
             "actor_id": request["execution_principal"],
             "dispatch_intent_ref": request["dispatch_intent_ref"],
             "request_digest": request["request_digest"],
