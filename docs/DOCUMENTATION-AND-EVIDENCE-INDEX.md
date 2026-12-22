@@ -280,3 +280,13 @@ The proposed SCC→CAYU exchange is a versioned, bounded projection of existing 
 It does not create another database or runtime. SCC remains authoritative for project truth and authorization; CAYU remains authoritative for operational tasks, sessions, workers, runtime memory, recovery and execution evidence. The snapshot itself grants no authority.
 
 **Status:** contract specified in documentation; no schema, snapshot builder, CAYU adapter wiring or contract tests implemented yet. Next step is to map the schema to the existing SCC governed-dispatch and CAYU 0.28.0 interfaces before writing code.
+
+## 16. Evidence update — Project Context Snapshot v1 (2026-12-22)
+
+- SCC implementation branch: `feat/copilot-http-integration-hardening`, open PR #7.
+- SCC artifacts: `src/scc_core/project_context_snapshot.py`, Project Director baseline revisions/approvals, project ACL, governed-dispatch API binding and CAYU evidence verifier.
+- SCC test artifacts: `tests/test_project_context_snapshot.py`, `tests/test_scc_execution_authorization_ref.py`, ACL/Director/memory/Copilot suites and the SCC CI workflow.
+- A prior workflow run validated the initial Snapshot builder and existing native CAYU IPC/authority tests. The final preauthorization-resolver separation is a later change and needs a fresh run.
+- Pending evidence: the concrete adapter to CAYU 0.28.0 `ExecutionGovernanceStore`, CAYU result/receipt echo of snapshot identity/digest/version, and live end-to-end dispatch and SCC acceptance.
+
+Do not infer integration completion from code presence or unit-test success alone.
