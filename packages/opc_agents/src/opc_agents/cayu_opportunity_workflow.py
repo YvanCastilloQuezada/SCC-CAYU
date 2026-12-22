@@ -158,7 +158,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         # so recovery cannot reset that child's accumulated usage.
         per_step_token_limit = verified_authorization.limits["max_tokens"] // 6
         if per_step_token_limit < 1:
-            raise RuntimeError("SCC max_tokens is too small for the five-phase workflow")
+            raise RuntimeError("SCC max_tokens is too small for the six-agent workflow")
         ctx = self.context(session_id)
         project_id, request_id, authorization_ref, idea = (request[key] for key in required)
         yield await ctx.start({
