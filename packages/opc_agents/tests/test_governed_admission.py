@@ -142,7 +142,7 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
                 request_digest=approved_digest, task_type="scc.execute",
                 agent_id="sdlc.software_engineer", manifest_id="manifest-1",
                 manifest_digest="manifest-digest", policy_ref="policy-1",
-                tools_ref="tools-1", payload=payload,
+                tools_ref="tampered-tools", payload=payload,
             )
         self.assertEqual(scc.calls, [])
         self.assertEqual(enqueued, [])
