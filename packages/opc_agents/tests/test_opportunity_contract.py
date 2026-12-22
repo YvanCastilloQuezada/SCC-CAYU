@@ -91,6 +91,7 @@ def test_red_team_questions_and_risks_cannot_be_erased_by_integrator():
         project_id="P-2", plan_id="PLAN-2", scc_task_id="SCC-TASK-2",
         request_id="R-2", authorization_ref="AUTH-2", idea="Idea",
         opinions_raw=opinions, red_team_raw=red_team, integrator_raw=integrator,
+        reviewer_raw={"agent_id": "scc.reviewer", "approved": True, "issues": [], "suggestions": []},
         session_refs={key: f"session-{key}" for key in
                       ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")},
     )
@@ -109,6 +110,13 @@ def test_non_supporting_opinion_prevents_go_even_after_rehash():
     body.pop("digest_sha256")
     dossier["digest_sha256"] = canonical_digest(body)
     with pytest.raises(OpportunityContractError):
+        verify_opportunity_dossier(dossier)
+
+
+def test_tampered_reviewer_evidence_is_rejected():
+    dossier = sample_dossier()
+    dossier["reviewer"]["suggestions"] = ["Tampered"]
+    with pytest.raises(OpportunityContractError, match="dossier digest mismatch"):
         verify_opportunity_dossier(dossier)
 
 
