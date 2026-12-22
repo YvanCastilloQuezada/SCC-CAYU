@@ -337,6 +337,9 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             raise RuntimeError("SCC Snapshot context is missing")
         snapshot_id = request_context.get("snapshot_id")
         snapshot_digest = request_context.get("snapshot_digest")
+        snapshot_contract_version = request_context.get("contract_version")
+        if not isinstance(snapshot_contract_version, str) or not snapshot_contract_version.strip():
+            raise RuntimeError("SCC Snapshot contract version is missing")
         if not isinstance(snapshot_id, str) or not snapshot_id.strip():
             raise RuntimeError("SCC Snapshot id is missing")
         if not isinstance(snapshot_digest, str) or not snapshot_digest.strip():
@@ -356,6 +359,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "request_digest": request["request_digest"],
             "snapshot_id": snapshot_id,
             "snapshot_digest": snapshot_digest,
+            "contract_version": snapshot_contract_version,
             "workflow_session_id": session_id,
             "artifact_store_id": artifact_ref["store_id"],
             "artifact_id": artifact_ref["artifact_id"],
@@ -395,6 +399,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "request_digest": request["request_digest"],
             "snapshot_id": snapshot_id,
             "snapshot_digest": snapshot_digest,
+            "contract_version": snapshot_contract_version,
             "dossier_digest": dossier["digest_sha256"],
             "artifact_id": artifact_ref["artifact_id"],
             "artifact_readback_verified": artifact_ref["readback_verified"],
