@@ -34,7 +34,9 @@ Default branch: `main`. Inspected baseline at commit `2b58819f5821e6aaf5feea1ad7
 | PR | Branch relationship | Current GitHub state | Scope / evidence |
 |---|---|---|---|
 | [#1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1) | `feature/opc-agent-catalog-v1 → main` | Open, not merged, GitHub reports not mergeable | Large OPC catalog, agent lifecycle, Route A/B, committee, CAYU native opportunity gateway/worker, five-agent workflow and dual-GPU configuration. |
-| [#18](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/18) | `docs/project-direction-and-memory-architecture-20261221 → main` | Open, draft, mergeable | Project Director/memory architecture, Copilot boundary, CAYU native memory/session guidance, PR #1 evidence review and documentation index. |
+| [#17](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/17) | `docs/strategic-foundation-operating-model-20261221 → main` | Open, draft, mergeable | Strategic vision, product portfolio, operating/runtime strategy, capability ecosystem, maturity levels, risks and strategic roadmap. Distinct strategic layer; not a duplicate of the technical handoff. |
+| [#18](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/18) | `docs/project-direction-and-memory-architecture-20261221 → main` | Open, draft, mergeable | Canonical continuity handoff, evidence index, architecture, Project Director, memory, Copilot and governed request-to-delivery protocol. |
+| [#19](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/19) | `feat/agent-components-lab-inventory → main` | Open, ready for review, mergeable | AGENT-COMPONENTS-LAB inventory, three logical agent roles, prompt templates, evaluation workflow and CAYU 0.28.0 native integration contract. Runtime registration and E2E execution are explicitly pending.
 
 PR #1 is **not** on main. Its head branch is `feature/opc-agent-catalog-v1`; base is `main`. Do not merge it solely because its CI is green: GitHub currently reports it as not mergeable, and host-level GPU/E2E acceptance remains separate.
 
@@ -82,6 +84,9 @@ PR #7 reports 64 passing tests on commit `c4df991d827d78c5c803f66865e2629d031c8f
 
 | Topic | Canonical document | State |
 |---|---|---|
+| Cross-session continuity / first-read entry point | `MASTER-PROJECT-HANDOFF.md` | PR-VERIFIED on PR #18; canonical handoff dossier |
+| Documentation navigation and evidence status | `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md` | PR-VERIFIED on PR #18; update when branch/PR/evidence changes |
+| Strategic vision, portfolio, runtime/capability strategy and strategic roadmap | `docs/strategy/README.md` and linked topic documents | PR-VERIFIED on PR #17; unique strategic material, not superseded by the technical handoff |
 | Overall architecture and boundaries | `ARCHITECTURE.md` | MAIN-VERIFIED; extended on PR #18 |
 | Project Director, lifecycle and durable memory | `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` | PR-VERIFIED; target design, not E2E implemented |
 | SCC/CAYU logical contract | `docs/SCC-CAYU-INTEGRATION-CONTRACT.md` | MAIN-VERIFIED proposed contract; implementation candidates now documented separately |
@@ -221,3 +226,18 @@ Canonical document: docs/OPENCODE-ECC-CAYU-SKILL-CAPABILITY-QUALIFICATION.md.
 | New validation | Not run in this documentation update. | Test only new capability patterns; do not repeat prior E2E/calculator path absent a regression trigger. |
 
 The immediate goal is capability discovery and compatibility qualification for the expanded skills inventory, not another end-to-end architecture audit. Presence in a folder/catalog does not prove discoverability, invocability or safe execution. Preserve exact source/version/hash and test evidence for every compatibility claim.
+
+
+## 12. Consolidation decision — canonical document ownership
+
+The documentation review of PRs #17, #18 and #19 establishes separate canonical responsibilities:
+
+- `MASTER-PROJECT-HANDOFF.md`: single cross-session entry point and durable project dossier. Do not create another master handoff.
+- `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md`: navigation, branch/PR snapshot, evidence labels and next justified checks.
+- `ARCHITECTURE.md` and `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md`: system boundaries and detailed project-direction/memory/request-to-delivery design.
+- `docs/strategy/`: strategic vision, product portfolio, maturity model, runtime/capability strategy, risks and strategic roadmap. These files contain unique strategy and are not deleted merely because they overlap at a high level with architecture documents.
+- `docs/agent-components-lab/` and `agents/`: component inventory, evaluation methodology, role definitions and prompt artifacts. These do not establish runtime registration or production capability.
+
+No file was deleted in this consolidation: the reviewed PR #17 strategy documents contain distinct strategic content; PR #18 documents have distinct continuity/architecture/evidence roles; PR #19 contains the lab's implementation artifacts. Similar subject matter is not sufficient proof of duplication. Revisit deletion only after a line-level comparison proves that all unique content and references have been migrated and the replacement is authoritative.
+
+The operating protocol now explicitly states the SCC → CAYU → OpenCode → CAYU verification → SCC acceptance chain, transversal Copilot, Route A/B selection, scoped memory retrieval, stage-specific agent selection and prompt-engineering responsibility. These are target operating requirements; do not mark them E2E implemented based on documentation alone.
