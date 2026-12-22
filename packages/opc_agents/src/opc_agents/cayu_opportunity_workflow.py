@@ -357,6 +357,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "approved_by": request["approved_by"],
             "execution_principal": request["execution_principal"],
             "actor_id": request["execution_principal"],
+            "actor_id": request["execution_principal"],
             "dispatch_intent_ref": request["dispatch_intent_ref"],
             "request_digest": request["request_digest"],
             "snapshot_id": snapshot_id,
