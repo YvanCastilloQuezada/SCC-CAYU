@@ -467,3 +467,27 @@ The opportunity workflow can become a reusable execution pattern for the Directo
 7. Keep the transversal Copilot and universal Project Director as separate capabilities until their own acceptance criteria pass.
 
 **Correction to earlier sections:** the earlier statement that the native opportunity execution remained only a package-level adapter is superseded for PR #1 scope by this section. The earlier branch-specific evidence remains historically valid for the inspected branch, but PR #1 now provides a broader implementation candidate. None of this changes the fact that PR-only code is not automatically part of `main`.
+
+
+### 6.3 Existing SCC implementation and integration delta (source inspection, 2026-12-22)
+
+The current implementation candidate is in SCC PR #7, branch `feat/copilot-http-integration-hardening`, head `6dc3902d4711fb0e2a445a5d9b134c8348cb52e7`. It is open and not merged. The companion SCC implementation contract still names an earlier inspected head (`c4df991d827d78c5c803f66865e2629d031c8f80)); its source snapshot metadata is stale relative to the PR head.
+
+**Existing code to reuse:**
+
+- `ProjectDirectorStore` in `src/scc_core/project_director.py` persists objectives and immutable published plan revisions in the canonical SCC SQLite database. It uses the existing dependency planner and SCC task records. It does not yet persist the full project-direction model (charter, requirements/architecture baselines, milestones, risks/issues, resource plan, change control or acceptance evidence).
+- `SCCCopilot` in `src/scc_core/copilot.py` composes the existing SCC service, Project Director store and project-memory store. Its tools are read-only; it cannot mutate, authorize or dispatch.
+- `create_copilot_http_app` in `src/scc_core/copilot_http.py` composes persistent Copilot sessions and the Project Director/memory stores against the same file-backed SCC database.
+- `CopilotMemoryStore` owns principal-scoped conversation sessions/messages. `ProjectMemoryStore` and the project-memory ingestion/candidate/lineage modules own accepted institutional project knowledge. These are distinct data classes and must remain distinct.
+- The project-memory query excludes superseded records, while Copilot retrieval remains bounded lexical selection of accepted records and treats them as untrusted historical context.
+
+**Observed limitations:**
+
+- Project-bound Copilot tool exposure currently includes task, operation and objective reads, but excludes plan-revision and plan-task reads that are available in unbound tool scope. Add the missing scoped read exposure to the existing allowlist; do not create a second planning API.
+- Project ID binding does not establish membership. Enforce trusted project ACL checks on Copilot session creation/list/read/turn and every project-scoped data access.
+- Project Director persistence is partial. Extend the existing store/schema and audit trail incrementally; do not create another project database or copy CAYU sessions, tasks, workers or runtime memory into SCC.
+- The architecture still needs a versioned SCC Project Context Snapshot and a versioned SCC→CAYU work-context envelope. These should reference canonical SCC records and approved decisions, while CAYU retains runtime allocation and operational state.
+
+**Implementation order:** (1) define the bounded, versioned Project Context Snapshot using existing IDs and provenance references; (2) extend the existing Project Director lifecycle with revisioned, auditable domain records; (3) enforce project ACLs; (4) expose scoped plan reads in Copilot; (5) map the authorized context into CAYU's existing native task/workflow/session interfaces; (6) connect SCC agent-role proposals and Prompt Engineering outputs to the governed work package. Keep Copilot read-only and transversal. Keep SCC as governance authority and CAYU as sole operational engine.
+
+**Evidence boundary:** source inspection only on the stated open SCC PR branch. No tests were executed in this inspection, no PR was merged, and no new SCC↔CAYU runtime handoff was verified.
