@@ -83,7 +83,7 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
         receipt = await adapter.admit(
             intent_id="intent-1", permit_id="permit-1",
             project_id="project-1", plan_id="plan-1", task_id="task-1",
-            request_digest="digest-1", task_type="scc.execute",
+            request_digest=payload["scc_request"]["digest"], task_type="scc.execute",
             agent_id="sdlc.software_engineer", manifest_id="manifest-1",
             manifest_digest="manifest-digest", policy_ref="policy-1",
             tools_ref="tools-1", payload=payload,
@@ -113,9 +113,9 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
                 intent_id="intent-1", permit_id="permit-1",
                 project_id="project-1", plan_id="plan-1", task_id="task-1",
                 request_digest="wrong-digest", task_type="scc.execute",
-                agent_id="agent", manifest_id="manifest",
-                manifest_digest="manifest-digest", policy_ref="policy",
-                tools_ref="tools", payload=self.payload(),
+                agent_id="sdlc.software_engineer", manifest_id="manifest-1",
+                manifest_digest="manifest-digest", policy_ref="policy-1",
+                tools_ref="tools-1", payload=payload,
             )
         self.assertEqual([call[0] for call in scc.calls], ["get_intent"])
         self.assertEqual(called, [])
