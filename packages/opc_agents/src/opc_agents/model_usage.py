@@ -34,9 +34,9 @@ def _step_usage(result: Any) -> dict[str, Any]:
 
 
 def _aggregate_usage(results: Mapping[str, Any]) -> dict[str, Any]:
-    required_steps = {"strategic", "technical", "financial", "red_team", "integrator"}
+    required_steps = {"strategic", "technical", "financial", "red_team", "integrator", "reviewer"}
     if set(results) != required_steps:
-        raise RuntimeError("usage aggregation requires all five opportunity steps")
+        raise RuntimeError("usage aggregation requires all six opportunity steps")
     steps = {name: _step_usage(result) for name, result in results.items()}
     totals = {
         field: sum(step_usage[field] for step_usage in steps.values())
