@@ -909,3 +909,24 @@ The SCC `execution_authorization_ref_resolver` is a server-side resolver for an 
 ## 18. Snapshot-bound authorization lookup — 2026-12-22
 
 SCC's existing `ExecutionGovernanceStore` now exposes a read-only lookup for the unique active ALLOW authorization matching project, published plan, task, principal and exact Snapshot-bound request digest. The API derives the digest context from Snapshot identity, baseline approval and accepted context items. It does not create an approval during dispatch; missing, revoked, expired or ambiguous records block execution. The opportunity policy accepts the Snapshot metadata explicitly while continuing to deny unknown fields.
+
+
+---
+
+## 19. Software-company operating standard and Quality & Continuous Improvement Director (2026-12-22)
+
+The owner approved the direction to operate SCC-CAYU as a professional, repeatable software engineering organization rather than a prompt-to-code demonstration. The normative design is owned by `docs/AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md`.
+
+**Six transversal capabilities:** Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director, and Quality & Continuous Improvement Director (QCID).
+
+QCID is a transversal quality, optimization and learning responsibility across the entire lifecycle. It establishes quality objectives and metrics; checks requirements, architecture, prompts, team composition and evidence; monitors defects, rework, security, reliability, performance, reproducibility, cost and delivery time; identifies bottlenecks and waste; proposes evidence-backed optimizations; and verifies improvements through controlled comparisons and regression checks.
+
+QCID is independent of the implementation it evaluates. It cannot certify its own changes, waive its own findings, alter SCC policy, expand permissions, approve budgets, deploy production changes or accept business deliverables. SCC retains governance and acceptance authority. The implementing workflow and independent verifier must be distinct, or the limitation and compensating human review must be recorded.
+
+**Operating model:** permanent functional domains are represented as SCC-governed responsibilities and configuration, not automatically as separate microservices or one agent per job title. Project teams are temporary multidisciplinary assignments. The lifecycle uses risk-based quality gates from intake through discovery, requirements, planning, architecture, team/prompt design, authorization, development, integration, verification, release, operations and continuous improvement.
+
+**Implementation order approved:** (D0) documentation baseline; (D1) evidence-backed inventory/gap map; (D2) close governance and execution foundation; (D3) integrate lifecycle orchestration; (D4) integrate QCID and measurable improvement; (D5) accept the scientific calculator as the first product; (D6) repeat with a materially different software product to prove reusability; (D7) productize and expand.
+
+The scientific calculator is a first acceptance product, not the definition of the software factory. Its requirements, architecture and implementation choices must be discovered and justified by the system. Acceptance requires source, reproducible build, requirement traceability, automated tests, independent quality/security review, performance/resource evidence, dependency provenance, documentation, rollback/operations instructions and the complete SCC authorization → CAYU execution → receipt/evidence → SCC acceptance chain.
+
+**Evidence boundary:** this is an approved target design recorded on the open PR #18 branch. It does not mean the six capabilities, QCID, all departments, gates or full lifecycle are already implemented. No code was changed by this documentation update.
