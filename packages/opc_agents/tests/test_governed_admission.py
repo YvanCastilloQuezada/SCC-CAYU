@@ -5,11 +5,12 @@ import unittest
 from opc_agents.governed_admission import (
     GovernedAdmissionError,
     SCCGovernedCayuAdmission,
+    canonical_scc_request_digest,
 )
 
 
 class FakeSCC:
-    def __init__(self, *, permit_status="CONSUMED", digest="digest-1"):
+    def __init__(self, *, permit_status="CONSUMED", digest):
         self.calls = []
         self.intent = {
             "intent_id": "intent-1", "project_id": "project-1",
@@ -43,16 +44,32 @@ class FakeSCC:
 class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
     @staticmethod
     def payload():
-        return {
-            "request": "build module",
+        context = {
             "prompt_manifest": {
                 "project_id": "project-1", "agent_id": "sdlc.software_engineer",
                 "manifest_id": "manifest-1", "digest_sha256": "manifest-digest",
             },
+            "agent_execution": {
+                "agent_id": "sdlc.software_engineer", "manifest_id": "manifest-1",
+                "manifest_digest": "manifest-digest", "policy_ref": "policy-1",
+                "tools_ref": "tools-1",
+            },
         }
+        request = {
+            "project_id": "project-1", "plan_id": "plan-1", "scc_task_id": "task-1",
+            "request_id": "request-1", "idea": "build module", "context": context,
+        }
+        request["digest"] = canonical_scc_request_digest(**{
+            "project_id": request["project_id"], "plan_id": request["plan_id"],
+            "scc_task_id": request["scc_task_id"], "request_id": request["request_id"],
+            "idea": request["idea"], "context": context,
+        })
+        return {"request": "build module", "prompt_manifest": context["prompt_manifest"],
+                "scc_request": request}
 
     async def test_exact_scc_intent_and_consumed_permit_precede_native_enqueue(self):
-        scc = FakeSCC()
+        payload = self.payload()
+        scc = FakeSCC(digest=payload["scc_request"]["digest"])
         enqueued = []
 
         async def enqueue(**kwargs):
@@ -69,7 +86,7 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
             request_digest="digest-1", task_type="scc.execute",
             agent_id="sdlc.software_engineer", manifest_id="manifest-1",
             manifest_digest="manifest-digest", policy_ref="policy-1",
-            tools_ref="tools-1", payload=self.payload(),
+            tools_ref="tools-1", payload=payload,
         )
         self.assertEqual(receipt.runtime_execution_id, "cayu-task-88")
         self.assertEqual(enqueued[0]["idempotency_key"], "idempotency-1")
@@ -79,7 +96,8 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
         self.assertLess(names.index("consume"), names.index("record_submission"))
 
     async def test_intent_digest_mismatch_fails_before_claim_or_enqueue(self):
-        scc = FakeSCC()
+        payload = self.payload()
+        scc = FakeSCC(digest=payload["scc_request"]["digest"])
         called = []
 
         async def enqueue(**kwargs):
@@ -103,7 +121,8 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(called, [])
 
     async def test_unconsumed_permit_never_admits_task(self):
-        scc = FakeSCC(permit_status="ISSUED")
+        payload = self.payload()
+        scc = FakeSCC(permit_status="ISSUED", digest=payload["scc_request"]["digest"])
         called = []
 
         async def enqueue(**kwargs):
@@ -118,10 +137,10 @@ class GovernedAdmissionTests(unittest.IsolatedAsyncioTestCase):
             await adapter.admit(
                 intent_id="intent-1", permit_id="permit-1",
                 project_id="project-1", plan_id="plan-1", task_id="task-1",
-                request_digest="digest-1", task_type="scc.execute",
-                agent_id="agent", manifest_id="manifest",
-                manifest_digest="manifest-digest", policy_ref="policy",
-                tools_ref="tools", payload={},
+                request_digest=payload["scc_request"]["digest"], task_type="scc.execute",
+                agent_id="sdlc.software_engineer", manifest_id="manifest-1",
+                manifest_digest="manifest-digest", policy_ref="policy-1",
+                tools_ref="tools-1", payload=payload,
             )
         self.assertEqual(called, [])
 
