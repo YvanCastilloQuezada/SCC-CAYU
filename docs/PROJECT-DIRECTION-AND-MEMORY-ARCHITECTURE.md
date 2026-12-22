@@ -568,3 +568,39 @@ SCC resolves an already-issued SCC authorization before governed dispatch. CAYU 
 ## 6.7 Snapshot-bound approval lookup
 
 Before dispatch, SCC derives the authorization context from Snapshot identity, the approved baseline reference and accepted memory context. The existing SCC governance store resolves one already-issued ALLOW record by exact request digest. This is read-only: the API never converts a request into an approval. Unknown payload fields, missing authorization, expired/revoked authorization and ambiguous matches fail closed.
+
+
+---
+
+## 3.3 Transversal Quality & Continuous Improvement Director
+
+In addition to the Copilot, Project Director, Memory Manager, Agent Selector and Prompt Director, the target lifecycle includes a sixth transversal responsibility: **Quality & Continuous Improvement Director (QCID)**.
+
+QCID is present from intake and discovery through architecture, planning, development, verification, release, operations and future replanning. It is not merely a final code reviewer. It establishes quality objectives, reviews testability and risk, monitors defects and engineering metrics, identifies bottlenecks and waste, proposes optimizations, and verifies measured outcomes.
+
+Its mandate includes:
+- quality standards, risk-based verification plans and independent review coverage;
+- requirement/acceptance-criteria testability;
+- product and process quality indicators, including defects, rework, reliability, performance, reproducibility, cost and delivery lead time;
+- detection of weak prompts, ineffective agent/model selection, redundant work, flaky tests, unnecessary context and avoidable retries;
+- evidence-based proposals to optimize architecture, workflows, prompts, agents, models, runtime settings and infrastructure;
+- controlled experiments with baselines, comparable workloads, resource budgets, regression checks and rollback plans;
+- a prioritized continuous-improvement backlog and promotion of verified lessons through SCC's governed memory process.
+
+**Independence rule:** the agent or workflow implementing a change must not be the sole reviewer certifying that same change. QCID may recommend remediation or block a quality gate under an approved policy, but cannot alter SCC policy, expand permissions, approve budgets, deploy to production, waive its own findings or accept its own implementation. SCC retains authority for approvals and acceptance.
+
+QCID is a transversal responsibility, not a new runtime or mandatory always-on model. Reuse existing qualified agents and CAYU native capabilities; assign a dedicated specialist only when justified by workload and measurable acceptance criteria.
+
+## 3.4 Six-capability lifecycle matrix
+
+| Lifecycle concern | Memory Manager | Copilot | Project Director | Agent Selector | Prompt Director | QCID |
+|---|---|---|---|---|---|---|
+| Intake and context recovery | Select relevant, sourced context | Accompany owner and clarify | Bind or resume project | Identify likely competency families | Normalize brief when useful | Check request completeness, ambiguity and risk |
+| Discovery and requirements | Retrieve prior evidence and lessons | Explain findings and uncertainty | Maintain scope and requirements baseline | Identify analyst/domain specialists | Prepare research and requirements instructions | Check evidence quality, traceability and testability |
+| Architecture and planning | Supply relevant approved decisions | Explain trade-offs and status | Own design baseline, plan and dependencies | Match architecture and engineering roles | Generate bounded design work packages | Challenge risks, complexity and non-functional gaps |
+| Team formation and execution | Provide stage-specific context | Maintain continuity and surface blockers | Direct project and change control | Select qualified roles and reviewers | Version prompts and acceptance criteria | Check responsibility separation, prompt quality and resource waste |
+| Development and integration | Preserve relevant technical knowledge | Explain progress and assist decisions | Track scope, dependencies and changes | Adapt team to demonstrated gaps | Refine task instructions under change control | Monitor code quality, tests, defects, rework and integration risk |
+| Verification and release | Retrieve baselines and prior defects | Explain evidence and unresolved issues | Confirm scope and acceptance baseline | Ensure independent reviewer coverage | Provide test/review instructions | Independently assess evidence, gates, regressions and release readiness |
+| Operations and evolution | Capture verified lessons | Support owner and operational decisions | Direct maintenance and roadmap | Select incident/maintenance specialists | Prepare remediation/change prompts | Monitor reliability, cost, defects and improvement realization |
+
+All six responsibilities are governed by SCC and operate through CAYU's native task/workflow lifecycle. This matrix defines participation, not six sequential agents or six independent services.
