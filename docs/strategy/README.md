@@ -20,7 +20,7 @@ This is a planning baseline. It does **not** claim that every described capabili
 - [Architecture decisions](DECISIONS.md)
 - [Risks and validation](RISKS_AND_VALIDATION.md)
 
-## Strategic direction
+## Software engineering operating standard\n\nThe detailed, owner-approved software-company operating model is maintained in [AI Software Factory Operating Standard](https://github.com/YvanCastilloQuezada/SCC-CAYU/blob/docs/project-direction-and-memory-architecture-20261221/docs/AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md) on SCC-CAYU PR #18. It defines the software-production departments, six transversal capabilities (including the independent Quality & Continuous Improvement Director), lifecycle quality gates, metrics, scientific-calculator acceptance and D0–D7 implementation sequence. This strategy document remains the strategic layer; the operating standard is the normative software-production procedure. Both are design documents, not implementation evidence.\n\n## Strategic direction
 1. SCC remains the sole governance and authorization authority.
 2. CAYU remains the primary operational orchestrator and default execution engine.
 3. OpenCode is the technical execution environment that invokes approved capabilities.
