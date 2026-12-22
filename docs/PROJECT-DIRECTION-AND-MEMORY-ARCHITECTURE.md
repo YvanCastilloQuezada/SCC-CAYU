@@ -118,6 +118,16 @@ The Project Director's lifecycle is continuous:
 
 This loop is not limited to software development or a fixed product route. It should support any project or work process whose lifecycle can be described and governed.
 
+### 6.1 Governed request-to-delivery sequence
+
+For each request, SCC performs project/context recovery, chooses the relevant memory sources and provenance, classifies new-project versus existing-product work, selects Route A or Route B, assesses stage-specific agent roles and prepares the governed work package. The transversal Copilot remains present as the conversational interface across every stage.
+
+A Prompt Engineering responsibility within SCC's project-direction process prepares and quality-checks concise, truthful, source-grounded prompts. Prompts state the task context, inputs, expected outputs, constraints, authorized tools, prohibited actions, stop conditions and acceptance criteria; they are deterministic where appropriate and explicitly expose uncertainty or contradictions. The Prompt Engineering Agent in AGENT-COMPONENTS-LAB is a reusable role/profile, not proof of a deployed runtime agent. Prompt text cannot grant authority or widen permissions.
+
+SCC hands the authorized work package to CAYU. CAYU validates the authorization envelope, decomposes the work and selects native agents, models, tools, workflows and workers. Where technical delegation is justified, CAYU dispatches a bounded assignment to OpenCode. OpenCode may use only the approved models, agents, ECC skills, commands, hooks and MCP tools for that assignment. It returns artifacts and execution evidence to CAYU; CAYU verifies outputs and acceptance criteria before handing the result to SCC. SCC independently performs governance/project acceptance and records the decision. The Cockpit/Copilot then presents the result, evidence, limitations and owner decisions.
+
+The authority chain is therefore **owner → SCC governance and direction → CAYU operational coordination → bounded OpenCode execution (when selected) → CAYU verification → SCC acceptance → owner delivery**. The Copilot accompanies the chain but does not direct workers or approve work. No stage may treat an agent's completion claim as evidence, or treat CAYU task success as SCC acceptance.
+
 ## 7. Memory and source-of-truth model
 
 | Information | Canonical owner | Project Director behavior |
