@@ -33,6 +33,9 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA = {
         "scc_task_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "request_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "authorization_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+        "authorization_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "approved_by": {"type": "string", "minLength": 1, "maxLength": 256},
+        "execution_principal": {"type": "string", "minLength": 1, "maxLength": 256},
         "dispatch_intent_ref": {"type": "string", "minLength": 1, "maxLength": 256},
         "request_digest": {
             "type": "string",
