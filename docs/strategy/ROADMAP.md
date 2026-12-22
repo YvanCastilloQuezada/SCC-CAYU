@@ -92,3 +92,21 @@ No GPU performance, model superiority or runtime recovery claim is accepted with
 - [ ] Commercial and licensing review.
 
 Do not skip qualification and governance gates to accelerate the roadmap.
+
+
+---
+
+## Alignment with the AI Software Factory Operating Standard
+
+The detailed software-production lifecycle and its acceptance gates are normative in [AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md](https://github.com/YvanCastilloQuezada/SCC-CAYU/blob/docs/project-direction-and-memory-architecture-20261221/docs/AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md) (SCC-CAYU PR #18). This strategic roadmap remains the broader qualification and product roadmap; it must not be interpreted as permission to bypass the standard's D0–D7 sequence.
+
+Before feature implementation:
+1. Complete the documentation baseline and reconcile conflicting/stale architecture claims.
+2. Build an evidence-backed capability/gap map across SCC, CAYU 0.28.0, OpenCode and UCE.
+3. Close the SCC authorization, authenticated workload identity, dispatch, idempotency, receipt, reconciliation and evidence chain.
+4. Integrate the six transversal capabilities, including the independent Quality & Continuous Improvement Director.
+5. Establish risk-based quality gates, metrics and controlled improvement/rollback.
+6. Run the scientific calculator as the first full lifecycle acceptance product.
+7. Repeat with a materially different software product/change before claiming a reusable software factory.
+
+The detailed standard owns the software lifecycle and calculator acceptance criteria. This roadmap owns strategic qualification, capability evaluation and broader product sequencing. Neither document claims these target capabilities are already implemented.
