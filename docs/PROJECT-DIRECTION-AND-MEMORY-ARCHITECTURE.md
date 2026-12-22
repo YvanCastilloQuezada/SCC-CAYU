@@ -544,3 +544,15 @@ This is the proposed versioned exchange contract to be implemented over the exis
 - Copilot remains read-only and can explain snapshot/dispatch status only from canonical SCC/CAYU read evidence.
 
 **Implementation constraint:** map this envelope onto the existing SCC governed-dispatch and CAYU 0.28.0 task/workflow contracts. Do not introduce a new transport, queue, worker, router or context database until the existing adapter is proven incapable of carrying the required fields.
+
+## 6.5 Project Context Snapshot v1 — implementation boundary (2026-12-22)
+
+SCC now has a first implementation of Snapshot v1. It uses approved Project Director baseline revisions, published plan/task identity, explicit project ACL and accepted institutional-memory lineage. Its canonical JSON digest is bound into the existing governed-dispatch payload. The implementation does not introduce a second runtime, scheduler, dispatch mechanism or memory database.
+
+Two authorization references remain separate:
+1. `baseline_approval_ref`: the immutable approval of the exact SCC project baseline.
+2. `authorization_ref`: the preauthorization registered/verified in CAYU `ExecutionGovernanceStore` for the specific bounded execution.
+
+The latter must be issued by a trusted server-side integration adapter. SCC's API fails closed if that resolver is not configured; it never accepts a caller-supplied string as proof of permission. SCC governed dispatch still makes its own policy/authorization decision.
+
+The current code includes receipt verification for snapshot identity and digest. The deployed CAYU 0.28.0 adapter must still echo these fields in its result/receipt and be verified through live E2E. Do not mark CAYU integration complete until that test passes.
