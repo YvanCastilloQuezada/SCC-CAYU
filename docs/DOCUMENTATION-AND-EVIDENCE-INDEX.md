@@ -251,3 +251,21 @@ PR #18 now includes an explicit lifecycle responsibility matrix in both canonica
 The matrix integrates, stage by stage: scoped/provenance-bearing memory retrieval; transversal Copilot participation; Project Director continuity and project direction; SCC-governed agent need/team selection followed by CAYU runtime allocation; and Director of Prompts responsibility for stage-specific instructions. It also defines outputs and evidence-based exit controls.
 
 Status remains **target architecture / documentation updated**, not runtime implementation. Do not mark Copilot, universal Project Director, automatic agent selection, prompt-director orchestration or cross-session memory lifecycle as E2E accepted until source wiring, persistence, authorization and end-to-end tests are verified.
+
+## 14. SCC Project Director / Copilot implementation qualification (2026-12-22)
+
+**Source:** SCC PR #7, branch `feat/copilot-http-integration-hardening`, head `6dc3902d4711fb0e2a445a5d9b134c8348cb52e7` (open, unmerged). The SCC companion implementation contract still records an older inspected head `c4df991d827d78c5c803f66865e2629d031c8f80`; refresh its metadata before relying on that snapshot as current.
+
+| Existing capability | Source finding | Remaining gap |
+|---|---|---|
+| Project Director persistence | Objectives and revisioned/published immutable plans in the same SCC SQLite DB | Full charter/requirements/architecture/milestones/risks/change/acceptance lifecycle |
+| Copilot orchestration | Read-only SCC tool allowlist; no direct CAYU calls or project writes | Scoped plan read tools missing from project-bound allowlist |
+| Copilot continuity | Principal-owned sessions and append-only messages | Trusted production identity and project ACL enforcement |
+| Institutional memory | Accepted records, sources/digests, candidates, review and lineage modules | Governed context projection/freshness/citations; no duplicate store |
+| CAYU operational context | Separate runtime ownership defined | Versioned, bounded SCC→CAYU context/work-package envelope |
+
+**Source blobs inspected:** `project_director.py` `5f97db5d3727c17709e32ed42d74986a5ca1eed7`; `copilot.py` `ffa0482812fa8cd297ed5a38a9397f0e5058199c`; `copilot_http.py` `f564dcce3b84f2bc980ece21a8adaf9334025249`; `project_memory.py` `f03300f7984b3305ac3d96a6cdab01a8ffd53c2e`; `api.py` `6243df108c98dbf59c60d55e317f42cc5c6649f0`.
+
+**Next justified step:** define a versioned Project Context Snapshot as a bounded projection over existing SCC IDs/records, then extend the existing Project Director store and Copilot's scoped read allowlist. Add project ACL enforcement before broadening access. Map the authorized snapshot into CAYU's native operational interfaces; do not add a second memory, project, session or task engine.
+
+**Validation:** source inspection only; no tests run in this update. This does not establish that PR #7 is merged, deployed or connected to SCC-CAYU PR #18.
