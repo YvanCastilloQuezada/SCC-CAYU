@@ -29,7 +29,8 @@ def main():
         
         allowed = {
             "project_id", "plan_id", "scc_task_id", "request_id",
-            "authorization_ref", "dispatch_intent_ref", "request_digest",
+            "authorization_ref", "authorization_id", "approved_by",
+            "execution_principal", "dispatch_intent_ref", "request_digest",
             "idea", "context",
         }
         if set(payload) != allowed:
