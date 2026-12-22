@@ -258,3 +258,16 @@ __all__ += [
     "verify_opportunity_dossier",
 ]
 
+
+
+from .agent_preparation import (
+    AgentPreparationError, PreparedAgentWork, GovernedAgentPreparation,
+)
+from .governed_admission import (
+    GovernedAdmissionError, GovernedTaskReceipt, SCCGovernedCayuAdmission,
+)
+
+__all__ += [
+    "AgentPreparationError", "PreparedAgentWork", "GovernedAgentPreparation",
+    "GovernedAdmissionError", "GovernedTaskReceipt", "SCCGovernedCayuAdmission",
+]
