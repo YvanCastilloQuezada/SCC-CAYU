@@ -241,3 +241,13 @@ The documentation review of PRs #17, #18 and #19 establishes separate canonical 
 No file was deleted in this consolidation: the reviewed PR #17 strategy documents contain distinct strategic content; PR #18 documents have distinct continuity/architecture/evidence roles; PR #19 contains the lab's implementation artifacts. Similar subject matter is not sufficient proof of duplication. Revisit deletion only after a line-level comparison proves that all unique content and references have been migrated and the replacement is authoritative.
 
 The operating protocol now explicitly states the SCC → CAYU → OpenCode → CAYU verification → SCC acceptance chain, transversal Copilot, Route A/B selection, scoped memory retrieval, stage-specific agent selection and prompt-engineering responsibility. These are target operating requirements; do not mark them E2E implemented based on documentation alone.
+
+## 13. Lifecycle integration update
+
+PR #18 now includes an explicit lifecycle responsibility matrix in both canonical design documents:
+- `MASTER-PROJECT-HANDOFF.md` §3.2 — lifecycle integration matrix across intake, discovery, definition, planning, prompt/authorization, execution, verification, acceptance, replanning and continuity.
+- `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` §6.2 — corresponding architecture contract and responsibility boundaries.
+
+The matrix integrates, stage by stage: scoped/provenance-bearing memory retrieval; transversal Copilot participation; Project Director continuity and project direction; SCC-governed agent need/team selection followed by CAYU runtime allocation; and Director of Prompts responsibility for stage-specific instructions. It also defines outputs and evidence-based exit controls.
+
+Status remains **target architecture / documentation updated**, not runtime implementation. Do not mark Copilot, universal Project Director, automatic agent selection, prompt-director orchestration or cross-session memory lifecycle as E2E accepted until source wiring, persistence, authorization and end-to-end tests are verified.
