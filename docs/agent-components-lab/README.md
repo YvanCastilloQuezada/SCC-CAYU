@@ -29,6 +29,12 @@ El laboratorio separa tres responsabilidades para evitar autoevaluación: `promp
 
 Perfiles: `agents/prompt-engineering-agent/`, `agents/component-evaluation-agent/`, `agents/evaluation-evidence-reviewer/`.
 
+## Pipeline de tres agentes
+
+El laboratorio separa tres responsabilidades para evitar autoevaluación: `prompt-engineering-agent` diseña prompts; `component-evaluation-agent` realiza la inspección y produce los ocho artefactos; `evaluation-evidence-reviewer` audita de forma independiente las afirmaciones y evidencias. La cola inicial contiene 23 componentes, pero permanece bloqueada hasta confirmar identidad y procedencia local. El modo predeterminado es inspección estática de solo lectura. Las pruebas funcionales requieren autorización independiente. Una revisión aprobada no equivale a aprobación de integración.
+
+Perfiles: `agents/prompt-engineering-agent/`, `agents/component-evaluation-agent/`, `agents/evaluation-evidence-reviewer/`.
+
 ## Documentos
 
 - [Inventario maestro](INVENTORY.md)
