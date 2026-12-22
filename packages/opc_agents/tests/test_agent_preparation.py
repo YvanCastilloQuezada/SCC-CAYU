@@ -2,12 +2,22 @@ from __future__ import annotations
 
 import pytest
 
-from opc_agents.agent_director import ContextOverlay, ProjectContext
+from opc_agents.agent_director import AgentDirector, ContextOverlay, ProjectContext
 from opc_agents.agent_lifecycle import AgentIntake
 from opc_agents.agent_preparation import (
     AgentPreparationError,
     GovernedAgentPreparation,
 )
+from opc_agents.agent_need_assessment import AgentNeedAssessment
+
+
+class ReuseExistingNeedAnalyzer:
+    def assess(self, intake, *, project_definitions=()):
+        return AgentNeedAssessment(
+            intake.intake_id, intake.project_id, "REUSE_EXISTING",
+            ("Existing role is suitable for this integration test.",),
+            (), (), (), (), "test-digest",
+        )
 
 
 def inputs():
@@ -46,22 +56,37 @@ def inputs():
 
 def test_preparation_joins_selector_and_prompt_director_without_dispatch():
     intake, context, overlay = inputs()
-    result = GovernedAgentPreparation().prepare(
-        intake=intake,
-        context=context,
-        task_description="Prepare the software engineering implementation plan",
-        overlays={"sdlc.software_engineer": overlay},
-        model_profile_ref="scc-model-profile:local-coder",
-        policy_ref="scc-policy:PROJECT-001",
-        tools_ref="cayu-toolset:restricted",
-        requested_agents=("sdlc.software_engineer",),
+    task = "Prepare the software engineering implementation plan"
+    requested = ("sdlc.software_engineer",)
+    decision = AgentDirector().recommend_agents(
+        context, task, requested_agents=requested
+    )
+    overlays = {
+        agent_id: ContextOverlay(
+            agent_id=agent_id, priorities=("traceable implementation",),
+            mandatory_requirements=("tests for acceptance criteria",),
+            exclusions=("no deployment",), deliverables=("implementation plan",),
+            acceptance_criteria=("all requirements have tests",),
+        )
+        for agent_id in decision.selected_agents
+    }
+    result = GovernedAgentPreparation(
+        need_analyzer=ReuseExistingNeedAnalyzer()
+    ).prepare(
+        intake=intake, context=context, task_description=task,
+        overlays=overlays, model_profile_ref="scc-model-profile:local-coder",
+        policy_ref="scc-policy:PROJECT-001", tools_ref="cayu-toolset:restricted",
+        requested_agents=requested,
     )
     assert result.readiness == "PREPARED_PENDING_SCC_APPROVAL"
     assert result.requires_scc_approval is True
-    assert len(result.manifests) == 1
-    assert result.manifests[0].status == "COMPILED_NOT_APPROVED"
-    assert result.prompt_tests[0].passed
-    assert result.assignments[0].prompt_manifest_id == result.manifests[0].manifest_id
+    assert len(result.manifests) == len(result.assignments) >= 1
+    assert all(item.status == "COMPILED_NOT_APPROVED" for item in result.manifests)
+    assert all(item.passed for item in result.prompt_tests)
+    assert all(
+        assignment.prompt_manifest_id == manifest.manifest_id
+        for assignment, manifest in zip(result.assignments, result.manifests)
+    )
 
 
 def test_preparation_rejects_cross_project_intake_context():
