@@ -556,3 +556,10 @@ Two authorization references remain separate:
 The latter must be issued by a trusted server-side integration adapter. SCC's API fails closed if that resolver is not configured; it never accepts a caller-supplied string as proof of permission. SCC governed dispatch still makes its own policy/authorization decision.
 
 The current code includes receipt verification for snapshot identity and digest. The deployed CAYU 0.28.0 adapter must still echo these fields in its result/receipt and be verified through live E2E. Do not mark CAYU integration complete until that test passes.
+
+
+## 6.6 CAYU authorization ownership and native boundary
+
+CAYU 0.28.0 does not own SCC's `ExecutionGovernanceStore`; SCC does. CAYU's native `ToolCallPreauthorizationStore` is narrower: it authorizes one exact tool call for one task, based on tool name and argument digest, and is single-use. Do not use it as a project execution approval.
+
+SCC resolves an already-issued SCC authorization before governed dispatch. CAYU receives the operation through its existing task type and task store APIs using the `scc` + `request` input envelope. Snapshot v1 is carried inside the request payload. Runtime receipt echo and live E2E remain pending.
