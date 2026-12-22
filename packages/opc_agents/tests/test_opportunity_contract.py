@@ -52,7 +52,7 @@ def sample_dossier():
     )
 
 
-def test_builds_verified_five_phase_dossier():
+def test_builds_verified_five_phase_six_agent_dossier():
     dossier = sample_dossier()
     assert verify_opportunity_dossier(dossier)
     assert set(dossier["opinions"]) == {"strategic", "technical", "financial"}
@@ -148,11 +148,33 @@ def test_wrong_red_team_agent_identity_is_rejected():
             integrator_raw={"agent_id": "sdlc.committee_moderator", "recommendation": "PIVOT",
                             "executive_summary": "Review", "evidence": [], "assumptions": [],
                             "risks": [], "unresolved_questions": []},
+            reviewer_raw={"agent_id": "scc.reviewer", "approved": True, "issues": [], "suggestions": []},
             session_refs={key: f"session-{key}" for key in
-                          ("strategic", "technical", "financial", "red_team", "integrator")},
+                          ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")},
         )
 
 
 def test_canonical_digest_rejects_non_finite_json_numbers():
     with pytest.raises(OpportunityContractError, match="finite JSON"):
         canonical_digest({"invalid": float("nan")})
+
+
+def test_reviewer_blocking_issue_cannot_enter_verified_dossier():
+    with pytest.raises(OpportunityContractError, match="reviewer rejected"):
+        build_opportunity_dossier(
+            project_id="P", plan_id="PLAN", scc_task_id="SCC-TASK",
+            request_id="R", authorization_ref="AUTH", idea="Idea",
+            opinions_raw={role: {"position": "SUPPORT", "summary": "OK", "evidence": [],
+                "assumptions": [], "risks": [], "questions": []}
+                for role in ("strategic", "technical", "financial")},
+            red_team_raw={"agent_id": "sdlc.red_team", "summary": "No objections",
+                "objections": [], "unresolved_questions": [], "risks": [], "affected_opinions": []},
+            integrator_raw={"agent_id": "sdlc.committee_moderator", "recommendation": "PIVOT",
+                "executive_summary": "Review", "evidence": [], "assumptions": [],
+                "risks": [], "unresolved_questions": []},
+            reviewer_raw={"agent_id": "scc.reviewer", "approved": True,
+                "issues": [{"severity": "important", "description": "Missing evidence"}],
+                "suggestions": []},
+            session_refs={key: f"session-{key}" for key in
+                ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")},
+        )
