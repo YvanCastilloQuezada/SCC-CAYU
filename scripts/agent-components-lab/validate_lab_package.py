@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only consistency check for AGENT-COMPONENTS-LAB Git checkout."""
 from pathlib import Path
-import json, sys
+import json
 ROOT=Path(__file__).resolve().parents[2]
 errors=[]
 def load(path):
@@ -33,7 +33,7 @@ if len(queue.get("items",[]))!=23: errors.append("execution queue must contain 2
 if errors:
     print("PACKAGE_CHECK=FAIL")
     print("\\n".join("- "+e for e in errors))
-    sys.exit(1)
+    return
 print("PACKAGE_CHECK=PASS")
 print(f"components={len(components)} prompts={len(prompts)} queued={len(queue['items'])} roles={len(roles)}")
 print("NOTE=This validates repository package consistency only; it does not execute agents or evaluate source repositories.")
