@@ -5,8 +5,6 @@ create a second queue or runtime. SCC intent/permit validation remains authorita
 """
 from __future__ import annotations
 
-import hashlib
-import json
 from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, Mapping, Protocol
 
@@ -33,33 +31,6 @@ class GovernedTaskReceipt:
     runtime_name: str
     runtime_execution_id: str
     status: str
-
-
-def canonical_request_digest(
-    *, project_id: str, request_id: str, task_type: str,
-    agent_id: str, manifest_id: str, manifest_digest: str,
-    policy_ref: str, tools_ref: str, payload: Mapping[str, Any],
-) -> str:
-    """Digest the exact immutable request envelope admitted into CAYU."""
-    body = {
-        "project_id": project_id,
-        "request_id": request_id,
-        "task_type": task_type,
-        "agent_id": agent_id,
-        "manifest_id": manifest_id,
-        "manifest_digest": manifest_digest,
-        "policy_ref": policy_ref,
-        "tools_ref": tools_ref,
-        "payload": dict(payload),
-    }
-    try:
-        raw = json.dumps(
-            body, ensure_ascii=False, sort_keys=True,
-            separators=(",", ":"), allow_nan=False,
-        ).encode("utf-8")
-    except (TypeError, ValueError) as exc:
-        raise GovernedAdmissionError("task envelope must be finite JSON data") from exc
-    return hashlib.sha256(raw).hexdigest()
 
 
 class SCCGovernedCayuAdmission:
