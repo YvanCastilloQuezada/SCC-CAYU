@@ -381,10 +381,6 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "funding_authorized": False,
             "external_side_effects_allowed": False,
         }
-        task_id = request.get("task_id")
-        if isinstance(task_id, str) and task_id.strip():
-            receipt["task_id"] = task_id
-
         yield await ctx.emit_custom_event(
             "custom.scc.opportunity.dossier.ready_for_governance",
             payload={
