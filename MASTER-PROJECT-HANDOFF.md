@@ -881,3 +881,19 @@ CAYU validates the separate authorization envelope and owns runtime allocation, 
 The response path must return a CAYU receipt and evidence references to SCC for independent read-back and acceptance. Lost acknowledgements use reconciliation/idempotency, not blind resubmission.
 
 **Next implementation order:** contract/schema tests → SCC snapshot builder over existing records → authenticated project ACL enforcement → map snapshot to existing governed dispatch/CAYU 0.28.0 contract → receipt/evidence read-back → Copilot read-only visibility. No new runtime or memory store. No E2E rerun of the previously owner-reported flow unless a regression trigger requires it.
+
+## 16. SCC Project Context Snapshot v1 — implementation status (2026-12-22)
+
+The previous sections specify the project lifecycle integration and Snapshot v1. The SCC implementation now exists on the open SCC PR #7 branch `feat/copilot-http-integration-hardening`:
+
+- SCC persists immutable Project Director baseline revisions and a separate append-only approval reference.
+- SCC constructs a project-scoped Snapshot from an approved baseline, published plan/task, and memory items with accepted candidate/source lineage.
+- Snapshot canonical JSON and SHA-256 digest are included in the existing SCC governed-dispatch payload; no second dispatch mechanism or memory store is introduced.
+- SCC validates CAYU result/receipt identity against the exact snapshot ID, digest and contract version.
+- The baseline approval reference is not the execution preauthorization reference. The latter must be registered/resolved through CAYU `ExecutionGovernanceStore` by a trusted SCC server-side adapter. SCC fails closed when that resolver is absent.
+
+The Snapshot builder, API/ACL tests and preauthorization-resolver contract are in SCC code. A prior CI run validated the initial Snapshot builder and the existing native CAYU IPC/authority test suite. The latest separation of the preauthorization reference and resolver interface still requires its own CI run on the current SCC branch head.
+
+**Not yet verified:** adapter wiring to the deployed CAYU 0.28.0 `ExecutionGovernanceStore`, receipt echo of `snapshot_id`/`snapshot_digest`/`contract_version` from that deployment, and an end-to-end live dispatch/receipt/acceptance cycle. Until those pass, Snapshot v1 is implemented at the SCC construction/governance boundary but not operationally complete against CAYU 0.28.0.
+
+The current builder covers `opportunity.evaluate` as the first vertical slice. The nine-stage project lifecycle remains the overall target; generalization to all task types follows after this contract is proven end-to-end.
