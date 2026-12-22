@@ -1,4 +1,4 @@
-"""Deterministic dossier contract for the five-phase opportunity review.
+"""Deterministic dossier contract for the five-phase opportunity review with six model-backed contributions.
 
 The durable dossier records all six model-backed contributions: three independent
 opinions, Red Team, integrator, and the independent SCC reviewer. Deterministic
@@ -90,7 +90,7 @@ def build_opportunity_dossier(
     red_team_raw: Mapping[str, Any], integrator_raw: Mapping[str, Any],
     reviewer_raw: Mapping[str, Any], session_refs: Mapping[str, str],
 ) -> dict[str, Any]:
-    """Build the five-phase dossier after all five agent steps have completed."""
+    """Build the five-phase dossier after all six model-backed contributions have completed."""
     project_id = _text(project_id, "project_id")
     plan_id = _text(plan_id, "plan_id")
     scc_task_id = _text(scc_task_id, "scc_task_id")
