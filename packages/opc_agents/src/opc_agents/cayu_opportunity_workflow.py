@@ -389,6 +389,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         )
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
+            "operation_id": request["operation_id"],
             "project_id": project_id,
             "plan_id": request["plan_id"],
             "scc_task_id": request["scc_task_id"],
