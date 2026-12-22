@@ -6,9 +6,31 @@ create a second queue or runtime. SCC intent/permit validation remains authorita
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, Mapping, Protocol
+import hashlib
+import json
+from typing import Any, Mapping, Protocol
 
 from .scc_dispatch import SCCDispatchClient, SCCDispatchAPIError
+
+
+def canonical_scc_request_digest(*, project_id: str, plan_id: str, scc_task_id: str,
+                                 request_id: str, idea: str,
+                                 context: Mapping[str, Any]) -> str:
+    """Match SCC opportunity_request_digest canonicalization exactly."""
+    values = {
+        "project_id": project_id, "plan_id": plan_id,
+        "scc_task_id": scc_task_id, "request_id": request_id,
+        "idea": idea, "context": dict(context),
+    }
+    for key in ("project_id", "plan_id", "scc_task_id", "request_id", "idea"):
+        if not isinstance(values[key], str) or not values[key].strip():
+            raise ValueError(f"{key} must be a non-empty string")
+    try:
+        encoded = json.dumps(values, ensure_ascii=False, sort_keys=True,
+                             separators=(",", ":"), allow_nan=False).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("SCC request context must be canonical JSON") from exc
+    return hashlib.sha256(encoded).hexdigest()
 
 
 class GovernedAdmissionError(RuntimeError):
@@ -69,6 +91,14 @@ class SCCGovernedCayuAdmission:
             raise GovernedAdmissionError("all dispatch and manifest references are required")
         if not isinstance(payload, Mapping):
             raise GovernedAdmissionError("payload must be a mapping")
+        # The digest must cover the exact manifest and its policy/tool bindings.
+        # A post-authorization comparison of unbound manifest fields is insufficient.
+        request = payload.get("scc_request")
+        if not isinstance(request, Mapping):
+            raise GovernedAdmissionError("payload must carry the canonical scc_request envelope")
+        context = request.get("context")
+        if not isinstance(context, Mapping):
+            raise GovernedAdmissionError("scc_request.context must be an object")
         manifest = payload.get("prompt_manifest")
         if not isinstance(manifest, Mapping):
             raise GovernedAdmissionError("payload must carry the exact prompt_manifest")
@@ -84,9 +114,30 @@ class SCCGovernedCayuAdmission:
                     f"prompt manifest mismatch for {key}; refusing task admission"
                 )
 
-        # SCC's persisted digest is authoritative. Do not recompute a parallel
-        # digest contract in CAYU; bind the exact digest from the approved intent.
-        digest = request_digest
+        binding = context.get("agent_execution")
+        expected_binding = {
+            "agent_id": agent_id, "manifest_id": manifest_id,
+            "manifest_digest": manifest_digest, "policy_ref": policy_ref,
+            "tools_ref": tools_ref,
+        }
+        if not isinstance(binding, Mapping) or dict(binding) != expected_binding:
+            raise GovernedAdmissionError(
+                "canonical SCC request context must bind the exact agent, manifest, policy and tools"
+            )
+        try:
+            digest = canonical_scc_request_digest(
+                project_id=str(request.get("project_id", "")),
+                plan_id=str(request.get("plan_id", "")),
+                scc_task_id=str(request.get("scc_task_id", "")),
+                request_id=str(request.get("request_id", "")),
+                idea=str(request.get("idea", "")), context=context,
+            )
+        except (TypeError, ValueError) as exc:
+            raise GovernedAdmissionError(f"invalid canonical SCC request: {exc}") from exc
+        if digest != request_digest:
+            raise GovernedAdmissionError(
+                "request_digest does not cover the supplied prompt manifest and execution bindings"
+            )
 
         try:
             intent = await self.scc.get_intent(intent_id)
