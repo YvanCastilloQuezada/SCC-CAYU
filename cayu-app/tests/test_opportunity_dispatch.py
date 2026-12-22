@@ -124,6 +124,7 @@ def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
         client.intent["request_digest"] = request["request_digest"]
         task_id = "scc-opportunity-intent-1"
         expected_input = {
+            "operation_id": request["operation_id"],
             "project_id": request["project_id"],
             "plan_id": request["plan_id"],
             "scc_task_id": request["scc_task_id"],
