@@ -86,41 +86,39 @@ class SCCGovernedCayuAdmission:
 
     async def admit(
         self, *, intent_id: str, permit_id: str, project_id: str,
-        request_id: str, task_type: str, agent_id: str, manifest_id: str,
+        plan_id: str, task_id: str, request_digest: str,
+        task_type: str, agent_id: str, manifest_id: str,
         manifest_digest: str, policy_ref: str, tools_ref: str,
         payload: Mapping[str, Any],
     ) -> GovernedTaskReceipt:
-        required = (intent_id, permit_id, project_id, request_id, task_type,
-                    agent_id, manifest_id, manifest_digest, policy_ref, tools_ref)
+        required = (intent_id, permit_id, project_id, plan_id, task_id,
+                    request_digest, task_type, agent_id, manifest_id,
+                    manifest_digest, policy_ref, tools_ref)
         if any(not isinstance(v, str) or not v.strip() for v in required):
             raise GovernedAdmissionError("all dispatch and manifest references are required")
         if not isinstance(payload, Mapping):
             raise GovernedAdmissionError("payload must be a mapping")
 
-        digest = canonical_request_digest(
-            project_id=project_id, request_id=request_id, task_type=task_type,
-            agent_id=agent_id, manifest_id=manifest_id,
-            manifest_digest=manifest_digest, policy_ref=policy_ref,
-            tools_ref=tools_ref, payload=payload,
-        )
+        # SCC's persisted digest is authoritative. Do not recompute a parallel
+        # digest contract in CAYU; bind the exact digest from the approved intent.
+        digest = request_digest
 
         try:
             intent = await self.scc.get_intent(intent_id)
-            # Validate immutable scope against SCC's persisted intent before claiming it.
             expected = {
                 "intent_id": intent_id,
                 "project_id": project_id,
-                "request_id": request_id,
+                "plan_id": plan_id,
+                "task_id": task_id,
                 "motor_id": self.motor_id,
                 "request_digest": digest,
-                "permit_id": permit_id,
+                "idempotency_key": intent.get("idempotency_key"),
             }
             for key, value in expected.items():
-                if intent.get(key) != value:
+                if value is None or intent.get(key) != value:
                     raise GovernedAdmissionError(
                         f"SCC intent mismatch for {key}; refusing task admission"
                     )
-
             claim = await self.scc.claim_intent(
                 intent_id, worker_id=self.worker_id,
                 lease_seconds=self.lease_seconds,
@@ -137,9 +135,7 @@ class SCCGovernedCayuAdmission:
                 permit_id, intent_id=intent_id, motor_id=self.motor_id,
                 request_digest=digest,
             )
-            if permit.get("consumed") is not True and permit.get("status") not in {
-                "CONSUMED", "consumed"
-            }:
+            if permit.get("status") != "CONSUMED":
                 raise GovernedAdmissionError("SCC did not confirm permit consumption")
 
             # Idempotency key is the SCC intent, never a newly generated task key.
@@ -149,7 +145,7 @@ class SCCGovernedCayuAdmission:
                     "scc_governance": {
                         "intent_id": intent_id, "permit_id": permit_id,
                         "request_digest": digest, "project_id": project_id,
-                        "request_id": request_id, "agent_id": agent_id,
+                        "plan_id": plan_id, "task_id": task_id, "agent_id": agent_id,
                         "prompt_manifest_id": manifest_id,
                         "prompt_manifest_digest": manifest_digest,
                         "policy_ref": policy_ref, "tools_ref": tools_ref,
