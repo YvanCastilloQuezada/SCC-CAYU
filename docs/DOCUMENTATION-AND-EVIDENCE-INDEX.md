@@ -87,8 +87,8 @@ PR #7 reports 64 passing tests on commit `c4df991d827d78c5c803f66865e2629d031c8f
 | Cross-session continuity / first-read entry point | `MASTER-PROJECT-HANDOFF.md` | PR-VERIFIED on PR #18; canonical handoff dossier |
 | Documentation navigation and evidence status | `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md` | PR-VERIFIED on PR #18; update when branch/PR/evidence changes |
 | Strategic vision, portfolio, runtime/capability strategy and strategic roadmap | `docs/strategy/README.md` and linked topic documents | PR-VERIFIED on PR #17; unique strategic material, not superseded by the technical handoff |
-| Overall architecture and boundaries | `ARCHITECTURE.md` | MAIN-VERIFIED; extended on PR #18 |
-| Project Director, lifecycle and durable memory | `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` | PR-VERIFIED; target design, not E2E implemented |
+| Overall architecture and boundaries | `ARCHITECTURE.md` | MAIN-VERIFIED; extended on PR #18 |\n| Software-company operating model / AI Software Factory | `docs/AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md` | PR-VERIFIED on PR #18; normative target design, not implementation evidence |
+| Project Director, lifecycle and durable memory | `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` | PR-VERIFIED; includes six-capability lifecycle matrix; target design, not E2E implemented |
 | SCC/CAYU logical contract | `docs/SCC-CAYU-INTEGRATION-CONTRACT.md` | MAIN-VERIFIED proposed contract; implementation candidates now documented separately |
 | CAYU 0.28.0 public API mapping | `docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md` | MAIN-VERIFIED upstream source mapping; not a mapping of every PR #1 IPC operation |
 | OPC agents and lifecycles | `packages/opc_agents/README.md`, `AGENT_DIRECTOR.md`, `AGENT_LIFECYCLE.md` | PR-VERIFIED in PR #1 |
@@ -310,3 +310,14 @@ The resolver contract is SCC-side. Deployed worker receipt echo and live end-to-
 - Snapshot identity, baseline approval and accepted context items are bound into the policy context digest.
 - The opportunity policy has an explicit allowlist for Snapshot metadata; arbitrary additional payload fields remain denied.
 - New tests cover exact lookup, ambiguity, revocation and Snapshot metadata policy acceptance. CI for the latest head is pending.
+
+
+## 19. Software-company operating standard — owner-approved design (2026-12-22)
+
+- Canonical design: `docs/AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md` on SCC-CAYU PR #18 branch.
+- Companion lifecycle update: `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` §3.3–3.4.
+- Owner-approved six transversal capabilities: Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director, Quality & Continuous Improvement Director (QCID).
+- QCID is independent, cross-lifecycle quality/optimization oversight. The implementation workflow cannot be the sole certifier of its own changes. SCC retains policy, authorization and acceptance authority.
+- The standard defines functional domains, project teams, 14 lifecycle stages, risk-based gates, balanced metrics, controlled optimization, evidence chain, scientific calculator acceptance, and D0–D7 implementation sequence.
+- The standard is normative design only. Do not mark any department, QCID workflow, gate or E2E lifecycle implemented without source/test/CI/host evidence.
+- Next step after documentation review: D1 evidence-backed capability inventory/gap map across SCC, CAYU 0.28.0, OpenCode and UCE. Do not begin feature coding before this mapping and the D2 governance/execution blockers are understood.
