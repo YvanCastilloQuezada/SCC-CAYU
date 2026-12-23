@@ -605,6 +605,45 @@ class SQLiteStore:
             "created": True,
         }
 
+    def find_lifecycle_preparation_request(
+        self, *, principal_id: str, request_id: str
+    ) -> dict[str, Any] | None:
+        """Find an existing preparation by authenticated principal and request id.
+
+        Request IDs are idempotency keys at the lifecycle API boundary. A caller
+        must use a new request ID when the source context has materially changed.
+        """
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValidationError("principal_id must be a non-empty string")
+        if not isinstance(request_id, str) or not request_id.strip():
+            raise ValidationError("request_id must be a non-empty string")
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """SELECT event_id, aggregate_id, payload_json FROM audit_events
+                   WHERE aggregate_type=? AND event_type=?
+                   ORDER BY occurred_at, event_id""",
+                ("lifecycle_preparation", "lifecycle.preparation.recorded"),
+            ).fetchall()
+        matches = []
+        for row in rows:
+            try:
+                payload = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                raise ValidationError("Persisted lifecycle preparation JSON is invalid") from None
+            if (
+                isinstance(payload, dict)
+                and payload.get("principal_id") == principal_id.strip()
+                and payload.get("request_id") == request_id.strip()
+            ):
+                matches.append((row["event_id"], row["aggregate_id"]))
+        if not matches:
+            return None
+        if len(matches) != 1:
+            raise ConflictError("request_id is already associated with multiple lifecycle preparations")
+        event_id, preparation_id = matches[0]
+        evidence = self.get_lifecycle_preparation(preparation_id)
+        return {"event_id": event_id, "evidence": evidence}
+
     def get_lifecycle_preparation(self, preparation_id: str) -> dict[str, Any]:
         """Read back and independently verify one immutable SCC preparation record."""
         if not isinstance(preparation_id, str) or not preparation_id.strip():
