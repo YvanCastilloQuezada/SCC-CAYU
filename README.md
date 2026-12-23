@@ -1,6 +1,6 @@
 # SCC-CAYU
 
-**Documento rector:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md) — edición 1.2.0. Leerlo antes de intervenir el repositorio.
+**Documento rector:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md) — edición 1.3.0. Leerlo antes de intervenir el repositorio.
 
 **Arquitectura vigente:** SCC gobierna; CAYU 0.28.0 es el único motor operativo; OpenCode ejecuta trabajo técnico delimitado; SCC-CAYU Cockpit unifica la supervisión sin fusionar autoridades.
 
