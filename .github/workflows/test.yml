@@ -121,7 +121,7 @@ jobs:
 
       - name: Start isolated SCC container
         run: |
-          docker run --detach --rm \
+          docker run --detach \
             --name scc-governance-ci \
             --publish 127.0.0.1:18001:8001 \
             --tmpfs /var/lib/scc:rw,noexec,nosuid,nodev,uid=10002,gid=10002 \
@@ -138,7 +138,8 @@ jobs:
             fi
             sleep 2
           done
-          docker logs scc-governance-ci
+          docker ps -a --filter name=scc-governance-ci
+          docker logs scc-governance-ci || true
           exit 1
 
       - name: Stop isolated SCC container
