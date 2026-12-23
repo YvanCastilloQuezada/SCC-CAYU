@@ -47,9 +47,9 @@ El scaffold neutral no realiza inferencia real. `cayu serve --dev` es solo para 
 - [Arquitectura](ARCHITECTURE.md)
 - [Gobierno](GOVERNANCE.md)
 - [Roadmap](ROADMAP.md)
-- [Contrato de integración SCC–CAYU](docs/SCC-CAYU-INTEGRATION-CONTRACT.md) — documento de origen, subordinado y con notas de estado actual.
-- [Ruta de aceptación E2E](docs/00-RUTA-COMPLETA-E2E-SCC-CAYU.md) — expediente técnico de verificación.
-- [Mapeo de interfaces CAYU 0.28.0](docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md) — inspección del upstream; no define por sí solo el estado de la integración desplegada.
+- [Contrato de integración SCC–CAYU](SCC-CAYU-INTEGRATION-CONTRACT.md) — documento de origen, subordinado y con notas de estado actual.
+- [Ruta de aceptación E2E](00-RUTA-COMPLETA-E2E-SCC-CAYU.md) — expediente técnico de verificación.
+- [Mapeo de interfaces CAYU 0.28.0](CAYU-0.28.0-SCC-INTERFACE-MAPPING.md) — inspección del upstream; no define por sí solo el estado de la integración desplegada.
 - [Registro de componentes](docs/INSTALLATION-REGISTER-24-PRODUCTS.md).
 
 ## Estructura
