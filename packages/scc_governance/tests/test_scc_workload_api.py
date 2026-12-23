@@ -64,11 +64,11 @@ class WorkloadLifecycleHTTPTests(unittest.TestCase):
             principal_id=self.SUBJECT, motor_id=self.MOTOR,
         )
 
-    def request(self, app, action, body, token=None):
+    def request(self, app, action, body, token=None, path=None):
         raw = json.dumps(body).encode("utf-8")
         environ = {
             "REQUEST_METHOD": "POST",
-            "PATH_INFO": f"/v1/execution-dispatch-intents/missing-intent/{action}",
+            "PATH_INFO": path or f"/v1/execution-dispatch-intents/missing-intent/{action}",
             "QUERY_STRING": "",
             "CONTENT_LENGTH": str(len(raw)),
             "wsgi.input": io.BytesIO(raw),
@@ -124,6 +124,25 @@ class WorkloadLifecycleHTTPTests(unittest.TestCase):
                 status, payload = self.request(app, action, forged_body, self.token())
                 self.assertEqual(status, "400 Bad Request", action)
                 self.assertIn("only", payload["error"], action)
+
+
+    def test_workload_keys_do_not_replace_human_execution_resolver(self):
+        human_principal = AuthenticatedPrincipal(
+            "human-operator", frozenset({"execution:dispatch"}), "scc-human-issuer"
+        )
+        with patch.dict(os.environ, self.environment, clear=True):
+            app = create_app(
+                self.service, "service-token",
+                principal_resolver=lambda _env: human_principal,
+            )
+            status, payload = self.request(
+                app, "unused", {}, path="/v1/operations/dispatch"
+            )
+        # Reaching request-schema validation proves the human resolver remains
+        # active even while workload HMAC keys are configured. A global resolver
+        # replacement would incorrectly reject this request with 403.
+        self.assertEqual(status, "400 Bad Request")
+        self.assertIn("Missing required fields", payload["error"])
 
     def test_replayed_workload_token_is_rejected_at_http_boundary(self):
         with patch.dict(os.environ, self.environment, clear=True):
