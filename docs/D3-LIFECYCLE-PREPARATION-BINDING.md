@@ -206,3 +206,20 @@ PR #23 remains a draft and is not merged.
 
 
 Additional API boundary tests now verify that a valid authenticated principal without `lifecycle:prepare` is denied before adapter invocation, and that reusing a request ID after project memory changes returns `409 Conflict` without invoking OPC a second time. These tests strengthen the least-privilege and stale-context guarantees.
+
+
+### D3-C final regression qualification — permission and stale-context tests included
+
+Workflow `51267860357`, head `2e4f502836676567921c020fdd6fc0df5d48b8c4`, all jobs **SUCCESS**:
+
+- OPC Agents: **259 passed, 1 skipped**.
+- SCC Governance: **453 passed, 1 skipped, 31 subtests passed**.
+- CAYU app: **45 passed, 1 warning**.
+- CAYU 0.28.0 ArtifactStore adapter: **4 passed**.
+- CAYU check: passed.
+
+This run includes the added tests that deny an authenticated principal lacking `lifecycle:prepare` and reject reuse of a request ID after project memory changes, without invoking OPC again. The one CAYU warning remains the existing Starlette TestClient/httpx deprecation warning.
+
+Additional commit ledger:
+- `9cfcbd77f86e00c9b3fb813d38326c8d5a4e5da5` — least-privilege and changed-context idempotency tests.
+- `2e4f502836676567921c020fdd6fc0df5d48b8c4` — documentation update accompanying the qualified regression run.
