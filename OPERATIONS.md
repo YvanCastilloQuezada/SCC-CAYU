@@ -29,3 +29,10 @@ Compose publishes only on host loopback. It deliberately has no guessed HTTP hea
 ## Recovery
 
 Inspect Cayu's native session/task state and diagnostic bundle before restarting, migrating, or deleting anything. Never remove runtime or SQLite data to make an error disappear.
+
+
+## Alcance de este runbook y arranque integrado SCC–CAYU
+
+Este runbook documenta el bootstrap, validación y operación local/contenedorizada de la aplicación CAYU 0.28.0. No constituye por sí solo un supervisor ni un procedimiento de arranque coordinado de SCC Governance + CAYU + worker.
+
+La integración utiliza un servicio SCC independiente y almacenamiento separado. Antes de declarar disponible el sistema integrado, deben verificarse los entrypoints, variables, persistencia, autenticación y orden de arranque de ambos servicios. No inventar comandos ni activar `_UnavailableRuntime` como sustituto de un runtime de prueba o productivo. El procedimiento de aceptación y los procesos separados que deben validarse están en [00-RUTA-COMPLETA-E2E-SCC-CAYU.md](00-RUTA-COMPLETA-E2E-SCC-CAYU.md). La coordinación de arranque sigue siendo un criterio pendiente del roadmap; no se resuelve creando un segundo motor o supervisor paralelo.
