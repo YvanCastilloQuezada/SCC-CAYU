@@ -63,6 +63,7 @@ class MotorRegistry:
     def _connect(self):
         conn = sqlite3.connect(self.database, timeout=10.0, isolation_level=None)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("PRAGMA busy_timeout=10000")
         conn.execute("PRAGMA journal_mode=WAL")
         conn.execute("PRAGMA synchronous=FULL")
@@ -146,7 +147,9 @@ class MotorRegistry:
                 if conn.execute("SELECT 1 FROM execution_motors WHERE motor_id=?", (motor_id,)).fetchone():
                     raise ConflictError("motor_id is already registered")
                 conn.execute(
-                    "INSERT INTO execution_motors VALUES(?,?, 'ACTIVE',?,?,?)",
+                    """INSERT INTO execution_motors
+                       (motor_id,motor_type,status,created_by,created_at,updated_at)
+                       VALUES(?,?, 'ACTIVE',?,?,?)""",
                     (motor_id, motor_type, created_by, now, now),
                 )
                 self._event(conn, "motor", motor_id, "MOTOR_REGISTERED", now,
