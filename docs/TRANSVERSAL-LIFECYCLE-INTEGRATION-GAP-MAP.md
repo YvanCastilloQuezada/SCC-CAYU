@@ -353,3 +353,9 @@ Latest complete workflow: `51267860357`, head `2e4f502836676567921c020fdd6fc0df5
 - CAYU check: PASS.
 
 This run includes least-privilege denial for principals without `lifecycle:prepare` and stale-context rejection when the same request ID is replayed after project memory changes. Exact retries with unchanged context return the original evidence without re-running OPC.
+
+
+Final D3-C regression additions on the qualified run:
+- An authenticated principal with no `lifecycle:prepare` permission is rejected before the adapter runs.
+- If project memory changes after a successful preparation, replaying the same `request_id` returns a conflict and does not rerun OPC. A new context requires a new request ID.
+- Latest D3-C docs-only follow-up: `e2faecca8fde989c2415316499288d3a9b8669af` (commit ledger and final regression evidence in PR #23).
