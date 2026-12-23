@@ -5,10 +5,13 @@ import json
 import os
 import tempfile
 import unittest
+import hashlib
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import patch
 
 from scc_core.api import create_app
+from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
 from scc_core.identity import AuthenticatedPrincipal
 from scc_core.motor_registry import MotorRegistry
 from scc_core.service import SCCService
@@ -154,6 +157,143 @@ class WorkloadLifecycleHTTPTests(unittest.TestCase):
         self.assertEqual(first_status, "404 Not Found")
         self.assertEqual(second_status, "403 Forbidden")
         self.assertEqual(second_payload["error"], "forbidden")
+
+
+    def _create_authorized_intent(self, app):
+        # Use the canonical project/objective/plan APIs so the intent is backed
+        # by a published plan and an exact, previously recorded authorization.
+        def post(path, body):
+            status, payload = self.request(app, "unused", body, path=path)
+            return status, payload
+
+        status, project = post("/v1/projects", {"name": "Workload lifecycle"})
+        self.assertEqual(status, "201 Created")
+        status, objective = post("/v1/objectives", {
+            "project_id": project["project_id"], "title": "Lifecycle objective",
+        })
+        self.assertEqual(status, "201 Created")
+        status, task = post("/v1/tasks", {
+            "project_id": project["project_id"], "title": "Lifecycle task",
+        })
+        self.assertEqual(status, "201 Created")
+        status, plan = post(
+            f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [{"task_id": task["task_id"]}]},
+        )
+        self.assertEqual(status, "201 Created")
+        status, published = post(
+            f"/v1/plan-revisions/{plan['plan_id']}/publish", {}
+        )
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(published["status"], "PUBLISHED")
+
+        request_id = "workload-lifecycle-request-001"
+        idea = "Execute the authorized lifecycle test task"
+        context = {"source": "test_scc_workload_api"}
+        digest = opportunity_request_digest(
+            project_id=project["project_id"], plan_id=plan["plan_id"],
+            scc_task_id=task["task_id"], request_id=request_id,
+            idea=idea, context=context,
+        )
+        governance = ExecutionGovernanceStore(self.database)
+        authorization = governance.authorize(
+            project_id=project["project_id"], plan_id=plan["plan_id"],
+            task_id=task["task_id"], principal_id="governance-approver",
+            decision="ALLOW", policy_version="test-policy-v1",
+            limits={"max_tokens": 100}, request_digest=digest,
+            expires_at=(datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+        )
+        intent, created = governance.create_intent(
+            authorization.authorization_id,
+            idempotency_key="workload-lifecycle-idempotency-001",
+            request_digest=digest,
+        )
+        self.assertTrue(created)
+        return governance, intent
+
+    def test_authenticated_worker_claim_submission_and_runtime_receipt(self):
+        with patch.dict(os.environ, self.environment, clear=True):
+            app = create_app(self.service, "service-token")
+            governance, intent = self._create_authorized_intent(app)
+            claim_status, claim = self.request(
+                app, "claim", {"lease_seconds": 120}, self.token(),
+                path=f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
+            )
+            self.assertEqual(claim_status, "200 OK")
+            self.assertEqual(claim["state"], "CLAIMED")
+            expected_worker = "workload:" + hashlib.sha256(
+                (self.ISSUER + chr(0) + self.SUBJECT).encode("utf-8")
+            ).hexdigest()
+            self.assertEqual(claim["claim_owner"], expected_worker)
+            self.assertEqual(claim["fencing_token"], 1)
+
+            stale_status, _ = self.request(
+                app, "submission-started", {"fencing_token": 2}, self.token(),
+                path=f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
+            )
+            self.assertEqual(stale_status, "409 Conflict")
+
+            started_status, started = self.request(
+                app, "submission-started", {"fencing_token": 1}, self.token(),
+                path=f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
+            )
+            self.assertEqual(started_status, "200 OK")
+            self.assertEqual(started["state"], "SUBMISSION_STARTED")
+
+            submitted_status, submitted = self.request(
+                app, "runtime-submission", {
+                    "fencing_token": 1, "runtime_name": "cayu",
+                    "runtime_execution_id": "cayu-task-001", "status": "QUEUED",
+                }, self.token(),
+                path=f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
+            )
+            self.assertEqual(submitted_status, "200 OK")
+            self.assertEqual(submitted["state"], "SUBMITTED")
+            self.assertEqual(submitted["runtime_name"], "cayu")
+            self.assertEqual(submitted["runtime_execution_id"], "cayu-task-001")
+            self.assertEqual(submitted["authorization_id"], intent.authorization_id)
+            self.assertEqual(governance.get_intent(intent.intent_id).request_digest, intent.request_digest)
+
+    def test_authenticated_worker_submission_recovery_increments_fencing_token(self):
+        with patch.dict(os.environ, self.environment, clear=True):
+            app = create_app(self.service, "service-token")
+            governance, intent = self._create_authorized_intent(app)
+            path = f"/v1/execution-dispatch-intents/{intent.intent_id}"
+            claim_status, claim = self.request(
+                app, "claim", {"lease_seconds": 1}, self.token(),
+                path=path + "/claim",
+            )
+            self.assertEqual(claim_status, "200 OK")
+            expected_worker = "workload:" + hashlib.sha256(
+                (self.ISSUER + chr(0) + self.SUBJECT).encode("utf-8")
+            ).hexdigest()
+            started_status, started = self.request(
+                app, "submission-started", {"fencing_token": claim["fencing_token"]},
+                self.token(), path=path + "/submission-started",
+            )
+            self.assertEqual(started_status, "200 OK")
+            unknown = governance.mark_submission_unknown(
+                intent.intent_id, worker_id=expected_worker,
+                fencing_token=started["fencing_token"],
+            )
+            self.assertEqual(unknown.state, "UNKNOWN")
+
+            recovery_status, recovered = self.request(
+                app, "claim-submission-recovery", {"lease_seconds": 120},
+                self.token(), path=path + "/claim-submission-recovery",
+            )
+            self.assertEqual(recovery_status, "200 OK")
+            self.assertEqual(recovered["state"], "CLAIMED")
+            self.assertEqual(recovered["claim_owner"], expected_worker)
+            self.assertEqual(recovered["fencing_token"], started["fencing_token"] + 1)
+
+            restart_status, restarted = self.request(
+                app, "submission-started",
+                {"fencing_token": recovered["fencing_token"]}, self.token(),
+                path=path + "/submission-started",
+            )
+            self.assertEqual(restart_status, "200 OK")
+            self.assertEqual(restarted["state"], "SUBMISSION_STARTED")
 
 
 if __name__ == "__main__":
