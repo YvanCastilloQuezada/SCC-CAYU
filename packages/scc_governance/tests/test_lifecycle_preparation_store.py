@@ -36,6 +36,8 @@ def evidence(**overrides):
         "requires_scc_approval": True,
     }
     payload.update(overrides)
+    payload.pop("preparation_id")
+    payload["preparation_id"] = "prep-" + SQLiteStore.digest_payload(payload)[:24]
     payload["evidence_digest"] = SQLiteStore.digest_payload(payload)
     return payload
 
@@ -60,8 +62,12 @@ def test_same_preparation_id_cannot_be_rebound_to_different_evidence(tmp_path):
     original = evidence()
     store.record_lifecycle_preparation(original)
 
-    changed = evidence(selection_rationale="Changed after preparation.")
-    with pytest.raises(ConflictError, match="different"):
+    changed = dict(original)
+    changed["selection_rationale"] = "Changed after preparation."
+    digest_payload = dict(changed)
+    digest_payload.pop("evidence_digest")
+    changed["evidence_digest"] = SQLiteStore.digest_payload(digest_payload)
+    with pytest.raises(ValidationError, match="preparation_id"):
         store.record_lifecycle_preparation(changed)
 
 
