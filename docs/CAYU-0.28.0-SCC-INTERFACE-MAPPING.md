@@ -1,8 +1,8 @@
 # CAYU 0.28.0 — concrete public-interface mapping for SCC
 
-**Status:** Source-inspected mapping; no SCC adapter implemented  
+**Status:** Historical upstream interface inspection; not the status authority for the later integrated dispatch path  
 **CAYU pin:** `v0.28.0`  
-**Inspection date:** 2026-12-21  
+**Inspection date:** 2026-12-21; historical snapshot reconciled 2026-12-23  
 **Contract basis:** [SCC–CAYU Integration Contract](SCC-CAYU-INTEGRATION-CONTRACT.md)
 
 ## 1. Scope and evidence
@@ -159,3 +159,10 @@ No specific BasicAuth, API-key, OAuth, or mTLS choice is made by this mapping.
 - Runtime integration: **not tested**.
 
 This document is a source-grounded technical mapping, not a claim of deployment readiness.
+
+
+## Current-state reconciliation (2026-12-23)
+
+This file is a pinned upstream source-interface study, not a current inventory of the SCC-CAYU integration. Its statements that SCC identity mapping, adapter wiring, or runtime integration are “not implemented” describe the state at the time of the original inspection and are superseded by the later integrated code path recorded in PR #32 and the root `00-SCC-CAYU-REFINAL.md`.
+
+Do not implement a second adapter or dispatcher from this source study. The integrated path uses the existing governed intent/authorization, dispatch code, CAYU-native task and worker lifecycle, and receipt correlation. Use this mapping only when a concrete question about the public CAYU 0.28.0 API requires checking the pinned upstream seam. E2E production acceptance remains subject to the current root plan.
