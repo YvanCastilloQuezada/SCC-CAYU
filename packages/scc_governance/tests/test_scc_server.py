@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from scc_core.errors import ValidationError
 from scc_core.server import create_deployment_app
 
 
@@ -38,7 +39,7 @@ class SCCDeploymentAppTests(unittest.TestCase):
             env = dict(self.environment)
             env.pop(key)
             with patch.dict(os.environ, env, clear=True):
-                with self.assertRaises((ValueError, RuntimeError)):
+                with self.assertRaises(ValidationError):
                     create_deployment_app()
 
     def test_liveness_is_minimal_and_does_not_expose_database_or_secrets(self):
