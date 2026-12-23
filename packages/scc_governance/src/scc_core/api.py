@@ -63,6 +63,11 @@ def create_app(
     if not bearer_token or not bearer_token.strip():
         raise ValidationError("SCC API bearer token cannot be empty")
 
+    if principal_resolver is not None and not callable(principal_resolver):
+        raise ValidationError("principal_resolver must be callable")
+    if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
+        raise ValidationError("lifecycle_preparation_adapter must be callable")
+
     director = ProjectDirectorStore(service.store.database)
     lifecycle_project_memory = None
     lifecycle_copilot_memory = None
@@ -86,11 +91,6 @@ def create_app(
                     "Lifecycle Copilot memory must use the canonical SCC SQLite database"
                 )
             lifecycle_copilot_memory = configured_copilot_memory
-    if principal_resolver is not None and not callable(principal_resolver):
-        raise ValidationError("principal_resolver must be callable")
-    if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
-        raise ValidationError("lifecycle_preparation_adapter must be callable")
-
     def app(environ: dict[str, Any], start_response: Callable):
         method = environ.get("REQUEST_METHOD", "GET").upper()
         path = environ.get("PATH_INFO", "/")
