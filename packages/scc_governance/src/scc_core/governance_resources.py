@@ -30,6 +30,10 @@ class GovernanceResourceStore:
         database = getattr(store, "database", None)
         if not isinstance(database, str) or not database:
             raise TypeError("store must expose the canonical SQLite database path")
+        if database == ":memory:":
+            raise ValueError(
+                "GovernanceResourceStore requires a file-backed canonical SQLite database"
+            )
         self.database = database
         self._initialize()
 
