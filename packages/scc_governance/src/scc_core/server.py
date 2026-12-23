@@ -73,6 +73,3 @@ def create_deployment_app() -> Callable:
     return app
 
 
-# Gunicorn imports this object after loading the environment. Invalid or absent
-# secrets prevent process startup rather than enabling a development fallback.
-app = create_deployment_app()
