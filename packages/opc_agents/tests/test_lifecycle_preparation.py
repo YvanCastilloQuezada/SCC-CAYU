@@ -1,0 +1,237 @@
+from __future__ import annotations
+
+from dataclasses import asdict
+import hashlib
+import json
+
+import pytest
+
+from opc_agents.agent_director import (
+    AgentDirector, ContextOverlay, ProjectContext,
+)
+from opc_agents.agent_lifecycle import AgentIntake
+from opc_agents.agent_need_assessment import AgentNeedAssessment
+from opc_agents.agent_preparation import GovernedAgentPreparation
+from opc_agents.lifecycle_preparation import (
+    LifecyclePreparationError, prepare_lifecycle_work,
+)
+
+
+def digest(value):
+    raw = json.dumps(value, ensure_ascii=False, sort_keys=True,
+                     separators=(",", ":"), allow_nan=False).encode("utf-8")
+    return hashlib.sha256(raw).hexdigest()
+
+
+class AssembledContextFixture:
+    def __init__(self, payload):
+        self.payload = dict(payload)
+
+    def to_dict(self):
+        return dict(self.payload)
+
+
+class ReuseExistingNeedAnalyzer:
+    def assess(self, intake, *, project_definitions=()):
+        return AgentNeedAssessment(
+            intake.intake_id, intake.project_id, "REUSE_EXISTING",
+            ("Existing role is suitable for this integration test.",),
+            (), (), (), (), "a" * 64,
+        )
+
+
+class ObservedAgentDirector(AgentDirector):
+    def __init__(self):
+        super().__init__()
+        self.selection_context_digests = []
+        self.prompt_context_digests = []
+
+    def recommend_agents(self, context, task_description, requested_agents=()):
+        self.selection_context_digests.append(digest(asdict(context)))
+        return super().recommend_agents(context, task_description, requested_agents)
+
+    def compile_prompt(self, context, agent_id, overlay, task_description,
+                       *, model_profile_ref, policy_ref, tools_ref):
+        self.prompt_context_digests.append(digest(asdict(context)))
+        return super().compile_prompt(
+            context, agent_id, overlay, task_description,
+            model_profile_ref=model_profile_ref, policy_ref=policy_ref,
+            tools_ref=tools_ref,
+        )
+
+
+def inputs():
+    intake = AgentIntake(
+        intake_id="REQ-D3-001", project_id="PROJECT-D3-001",
+        requested_by="trusted-owner", request_origin="OWNER",
+        problem_statement="Need software engineering for a web application",
+        expected_outcome="Produce software engineering implementation plan",
+        required_knowledge=("software engineering",),
+        required_integrations=("web application",),
+        data_domains=("project data",),
+        constraints=("no production changes",),
+        out_of_scope=("no deployment",),
+        success_metrics=("all requirements trace to tests",),
+    )
+    project_context = ProjectContext(
+        project_id="PROJECT-D3-001", request_id="REQ-D3-001",
+        domain="software", software_kind="software engineering",
+        product_typology="web application", industry="technology",
+        jurisdiction="PE", project_phase="DESIGN",
+        objectives=("deliver maintainable software",),
+        constraints=("no production changes",), risks=("regression risk",),
+        unknowns=("deployment target",),
+        authoritative_sources=("scc:project-record",),
+    )
+    payload = {
+        "schema_version": 1,
+        "principal_id": "principal:trusted-owner",
+        "request_id": "REQ-D3-001",
+        "stage_id": "PREPARACION_ENCARGO",
+        "project": {
+            "project_id": "PROJECT-D3-001", "name": "D3 test project",
+            "description": "Synthetic integration fixture", "status": "ACTIVE",
+            "created_at": "2026-12-23T10:00:00+00:00",
+        },
+        "objective": {
+            "objective_id": "OBJ-D3-001", "project_id": "PROJECT-D3-001",
+            "title": "Deliver maintainable software",
+            "description": "Build a tested implementation plan",
+            "status": "ACTIVE", "created_at": "2026-12-23T10:00:00+00:00",
+        },
+        "plan_revision": {
+            "plan_id": "PLAN-D3-001", "objective_id": "OBJ-D3-001",
+            "project_id": "PROJECT-D3-001", "revision": 3,
+            "status": "PUBLISHED", "created_at": "2026-12-23T10:00:00+00:00",
+            "published_at": "2026-12-23T10:05:00+00:00",
+            "ordered_task_ids": ["TASK-D3-001"], "waves": [["TASK-D3-001"]],
+            "dependency_count": 0,
+        },
+        "plan_tasks": [{
+            "task_id": "TASK-D3-001", "depends_on": [], "priority": "HIGH",
+        }],
+        "current_task": {
+            "task_id": "TASK-D3-001", "project_id": "PROJECT-D3-001",
+            "title": "Prepare implementation plan",
+            "description": "Produce requirements traceability and test strategy",
+            "status": "READY", "priority": "HIGH",
+            "created_at": "2026-12-23T10:00:00+00:00",
+        },
+        "project_memory": [{
+            "memory_id": "MEM-D3-001", "project_id": "PROJECT-D3-001",
+            "category": "DECISION", "content": "No production deployment in this phase.",
+            "source_type": "PROJECT_RECORD", "source_ref": "record:D3-001",
+            "source_digest": "b" * 64, "supersedes_memory_id": None,
+            "created_at": "2026-12-23T10:00:00+00:00",
+        }],
+        "copilot_session_id": "SESSION-D3-001",
+        "copilot_history": [{"role": "user", "content": "Prepare the implementation plan."}],
+    }
+    payload["context_digest"] = digest(payload)
+    return intake, project_context, AssembledContextFixture(payload)
+
+
+def test_same_scc_context_digest_reaches_selector_and_prompt_director():
+    intake, project_context, assembled = inputs()
+    base_task = "Prepare implementation plan: Produce requirements traceability and test strategy"
+    requested = ("sdlc.software_engineer",)
+    selected = AgentDirector().recommend_agents(
+        project_context, base_task, requested_agents=requested
+    ).selected_agents
+    overlays = {
+        agent_id: ContextOverlay(
+            agent_id=agent_id,
+            priorities=("traceable implementation",),
+            mandatory_requirements=("requirements must map to tests",),
+            exclusions=("no deployment",),
+            deliverables=("implementation plan",),
+            acceptance_criteria=("all requirements have tests",),
+        )
+        for agent_id in selected
+    }
+    director = ObservedAgentDirector()
+    runner = GovernedAgentPreparation(
+        need_analyzer=ReuseExistingNeedAnalyzer(), director=director,
+    )
+    result = prepare_lifecycle_work(
+        assembled_context=assembled, intake=intake,
+        project_context=project_context, overlays=overlays,
+        model_profile_ref="scc-model-profile:local-coder",
+        policy_ref="scc-policy:PROJECT-D3-001",
+        tools_ref="cayu-toolset:restricted",
+        requested_agents=requested, preparation=runner,
+    )
+    expected_digest = assembled.to_dict()["context_digest"]
+    assert result.prepared_work.readiness == "PREPARED_PENDING_SCC_APPROVAL"
+    assert director.selection_context_digests
+    assert director.prompt_context_digests
+    assert set(director.selection_context_digests) == {director.prompt_context_digests[0]}
+    assert all(expected_digest in manifest.layers["project_context"]
+               for manifest in result.prepared_work.manifests)
+    assert all(assignment.context_digest_sha256 == director.prompt_context_digests[0]
+               for assignment in result.prepared_work.assignments)
+    assert result.evidence.context_digest == expected_digest
+    assert result.evidence.plan_revision == 3
+    assert result.evidence.task_id == "TASK-D3-001"
+    assert result.evidence.requires_scc_approval is True
+    assert result.evidence.readiness == "PREPARED_PENDING_SCC_APPROVAL"
+    assert len(result.evidence.manifest_digests) == len(result.prepared_work.manifests)
+    assert result.evidence.evidence_digest == digest({
+        key: value for key, value in asdict(result.evidence).items()
+        if key != "evidence_digest"
+    })
+
+
+def test_rejects_tampered_assembled_context_digest():
+    intake, project_context, assembled = inputs()
+    assembled.payload["current_task"]["title"] = "Tampered task"
+    with pytest.raises(LifecyclePreparationError, match="digest mismatch"):
+        prepare_lifecycle_work(
+            assembled_context=assembled, intake=intake,
+            project_context=project_context, overlays={},
+            model_profile_ref="model", policy_ref="policy", tools_ref="tools",
+        )
+
+
+def test_rejects_cross_project_or_request_opc_context():
+    intake, project_context, assembled = inputs()
+    foreign = ProjectContext(
+        project_id="OTHER-PROJECT", request_id="REQ-D3-001",
+        domain="software", software_kind="software engineering",
+        product_typology="web application", industry="technology",
+        jurisdiction="PE", project_phase="DESIGN",
+        objectives=("deliver maintainable software",),
+    )
+    with pytest.raises(LifecyclePreparationError, match="project_id"):
+        prepare_lifecycle_work(
+            assembled_context=assembled, intake=intake,
+            project_context=foreign, overlays={},
+            model_profile_ref="model", policy_ref="policy", tools_ref="tools",
+        )
+
+
+def test_preparation_is_not_authorization_or_dispatch():
+    intake, project_context, assembled = inputs()
+    task = "Prepare implementation plan: Produce requirements traceability and test strategy"
+    requested = ("sdlc.software_engineer",)
+    selected = AgentDirector().recommend_agents(
+        project_context, task, requested_agents=requested
+    ).selected_agents
+    overlays = {
+        agent_id: ContextOverlay(
+            agent_id=agent_id, priorities=("traceability",),
+            mandatory_requirements=("tests",), exclusions=("deployment",),
+            deliverables=("plan",), acceptance_criteria=("requirements mapped",),
+        ) for agent_id in selected
+    }
+    result = prepare_lifecycle_work(
+        assembled_context=assembled, intake=intake,
+        project_context=project_context, overlays=overlays,
+        model_profile_ref="model", policy_ref="policy", tools_ref="restricted",
+        requested_agents=requested,
+        preparation=GovernedAgentPreparation(need_analyzer=ReuseExistingNeedAnalyzer()),
+    )
+    assert result.evidence.requires_scc_approval is True
+    assert result.evidence.readiness == "PREPARED_PENDING_SCC_APPROVAL"
+    assert not hasattr(result, "authorization")
+    assert not hasattr(result, "cayu_task_id")
