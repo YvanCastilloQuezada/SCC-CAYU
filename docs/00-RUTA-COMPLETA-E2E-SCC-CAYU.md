@@ -214,3 +214,75 @@ Añadir una fila por ejecución; nunca sobrescribir resultados anteriores.
 6. No reabrir capacidades ya declaradas implementadas; verificar solo contratos concretos requeridos por la E2E.
 
 Regla: todo cambio de código queda asociado a motivo, archivos, SHA/commit, tests, CI, resultado y limitaciones. Toda incidencia registra reproducción, causa demostrada (o hipótesis etiquetada), corrección y prueba de regresión.
+
+
+---
+
+## 12. Corrección documentada — puente de despacho encontrado
+
+**Actualización posterior a la primera versión de este documento.** La inspección ampliada encontró un puente de despacho ya implementado. Por tanto, la conclusión anterior debe precisarse: no falta el módulo puente; falta acreditar e integrar su invocación desde el entrypoint operativo canónico.
+
+### Archivo canónico encontrado
+- cayu-app/operations/opportunity_dispatch.py
+- SHA de blob observado: 4896dda043e76e9bdd03d6f59c5758a90411bc70
+- Función: submit_opportunity_evaluation()
+- Excepción: SCCDispatchSubmissionError
+
+### Comportamiento verificado leyendo el código
+1. Calcula opportunity_request_digest y rechaza payload modificado antes del claim.
+2. Obtiene el intent SCC y compara authorization_id, project_id, plan_id, task_id y request_digest.
+3. Usa un ID determinista: scc-opportunity-{intent_id}.
+4. Si ya existe la tarea, verifica tipo e input inmutable; no crea una segunda.
+5. Para PREPARED/CLAIMED llama claim_intent; para UNKNOWN/SUBMISSION_STARTED llama claim_submission_recovery.
+6. Marca submission-started con fencing token.
+7. Registra en SCC runtime_name=cayu y runtime_execution_id igual al ID determinista ANTES de hacer visible la tarea a workers CAYU.
+8. Crea o recupera esa misma tarea nativa CAYU.
+9. Si el intent ya está SUBMITTED/SUCCEEDED, valida la identidad runtime y recupera la tarea con el mismo ID.
+
+Este orden resuelve la carrera que se había señalado: el worker no ve la tarea hasta que SCC ya registra SUBMITTED y el ID runtime exacto. No hay que diseñar un segundo dispatcher.
+
+### Pruebas existentes del puente
+Archivo: cayu-app/tests/test_opportunity_dispatch.py
+SHA observado: 7fc21259ba8833b25159cf3d441f6b59d2d5c88a
+
+Contiene cinco pruebas:
+- creación de una tarea CAYU y registro de identidad exacta;
+- recuperación de tarea existente sin duplicarla;
+- recuperación después de reservar identidad SCC antes de crear tarea;
+- rechazo de payload alterado antes del claim;
+- recuperación de claim expirado.
+
+**Limitación:** estas pruebas usan FakeDispatchClient y FakeApp/FakeTaskStore. Son pruebas unitarias del puente, no una E2E entre SCC y CAYU reales.
+
+### Worker nativo y recibo
+Archivo: cayu-app/operations/opportunity_worker.py
+SHA observado: 965309cb8ac497164904b0c5c8c39a1b7d7a8dac
+
+Archivo de autorización: packages/opc_agents/src/opc_agents/scc_authorization.py
+SHA observado: fcba41a4308d33f5e5a738e6ee01b913399c17d5
+
+Archivo de pruebas worker: cayu-app/tests/test_opportunity_worker.py
+SHA observado: e17ea8ae1fa8389a8757ca54e02f8bbca5d2fd70
+
+El worker verifica el intent y autorización mediante el adapter y completa la tarea con un resultado que incluye authorization_id, dispatch_intent_id, runtime_execution_id, project_id, plan_id, scc_task_id, request_digest, policy_version, receipt y usage. Las pruebas del worker usan FakeAuthorizationAdapter y FakeWorkflow; tampoco son E2E de ejecución real.
+
+### Punto de integración que falta demostrar
+La búsqueda de referencias en el código indexado encontró un caller histórico:
+- cayu-app/scripts/run_cayu_http_server.py importa SCCDispatchClient y submit_opportunity_evaluation.
+- Ese script no existe en la rama actual del PR #32 (fetch_file devolvió NOT_FOUND). Además, el servidor HTTP antiguo fue excluido deliberadamente de la línea activa por sus problemas de seguridad/contrato.
+
+Conclusión precisa:
+- El puente submit_opportunity_evaluation existe y sus pruebas unitarias cubren idempotencia y recuperación.
+- El worker nativo existe y su contrato de recibo está probado unitariamente.
+- No está acreditado que un entrypoint activo de la rama actual invoque el puente.
+- No reintroducir run_cayu_http_server.py ni revivir el servidor antiguo. Integrar el puente en el entrypoint/canal de orquestación canónico de CAYU 0.28.0, o demostrar que ya está conectado mediante una referencia activa.
+- La E2E siguiente debe ejecutar SCC HTTP real + submit_opportunity_evaluation real + task store CAYU real + worker nativo en proceso separado + SCCAuthorizationAdapter real. Solo el proveedor/workflow de inferencia podrá ser determinista de prueba; no sustituir el worker ni los stores por fakes.
+
+### Próxima fase revisada
+La siguiente tarea ya no es diseñar el puente. Es:
+1. Localizar el entrypoint de orquestación activo de CAYU 0.28.0 y confirmar su contrato de invocación.
+2. Conectar ahí submit_opportunity_evaluation si no está conectado.
+3. Construir E2E cross-process con SQLite/almacenamiento temporal y secretos efímeros.
+4. Ejecutar el worker nativo en un proceso independiente, esperar el recibo durable y comprobar los IDs/digests.
+5. Inyectar crash después del registro SUBMITTED y antes de creación/lectura de la tarea; verificar recuperación con el mismo task ID.
+6. Añadir la prueba de no duplicación y actualizar este registro con SHA, comando, CI y resultado.
