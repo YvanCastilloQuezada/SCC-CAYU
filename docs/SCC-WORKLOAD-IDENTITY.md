@@ -108,16 +108,17 @@ gate.
 
 ## Validation evidence
 
-GitHub Actions runs 616 (push) and 617 (pull request) completed successfully
-on the resolver-isolation revision:
+GitHub Actions run `51418292837` completed successfully for bootstrap-port
+commit `71843258647f28421a5be35425bc938288ee2abc`:
 
-- SCC Governance: 522 passed, 1 skipped, 31 subtests passed (Python 3.14.8).
-- CAYU 0.28.0 app: 45 passed; cayu check --fail-on warning passed; 4 OPC
-  ArtifactStore adapter tests passed (Python 3.13).
-- OPC Agents: 264 passed, 1 skipped (Python 3.14).
+- SCC Governance — complete imported SCC core test suite: PASS.
+- OPC Agents — unit tests and adapter tests: PASS.
+- CAYU 0.28.0 app — `cayu check`, pytest and OPC ArtifactStore adapter tests: PASS.
 
-These results validate repository CI only. They do not establish a live service
-deployment, real credential provisioning, or cross-process operation.
+The run validates repository CI for the bootstrap implementation. It does not
+establish a live service deployment, real credential provisioning, or
+cross-process worker lifecycle operation. The documentation-only follow-up
+commit `fd37549399274aea741dabc46b8955ec5a78e7f5` does not change the tested code.
 
 ## Acceptance gates still open
 
@@ -142,17 +143,28 @@ were performed by this branch.
 
 ## Controlled initial motor bootstrap
 
-The workload-identity branch now includes the one-time bootstrap capability in the same canonical `MotorRegistry` used by the worker API:
+The workload-identity branch includes the one-time bootstrap capability in the
+same canonical `MotorRegistry` used by the worker API:
 
-- `MotorRegistry.bootstrap_motor_binding()` atomically creates the initial motor and issuer/subject binding in the canonical SCC database.
-- An immutable singleton `scc_bootstrap_guard` prevents a second initial bootstrap.
-- The motor registration and workload-binding audit events are committed in the same transaction.
-- The offline `scc-admin bootstrap-motor` command requires an absolute persistent `SCC_DATABASE_PATH` and verifies a one-time token supplied through a hidden prompt against `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256`.
-- The CLI is not an HTTP admin endpoint and does not grant dispatch authorization.
-- The `operator_id` is an asserted audit label, not proof of a human identity. Operational use must be controlled outside this CLI boundary.
+- `MotorRegistry.bootstrap_motor_binding()` atomically creates the initial
+  motor and issuer/subject binding in the canonical SCC database.
+- An immutable singleton `scc_bootstrap_guard` prevents a second initial
+  bootstrap.
+- Motor registration and workload-binding audit events are committed in the
+  same transaction.
+- The offline `scc-admin bootstrap-motor` command requires an absolute
+  persistent `SCC_DATABASE_PATH` and verifies a one-time token supplied
+  through a hidden prompt against `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256`.
+- The CLI is not an HTTP admin endpoint and does not grant dispatch
+  authorization.
+- `operator_id` is an asserted audit label, not proof of a human identity.
+  Operational use must be controlled outside this CLI boundary.
 
-The implementation is covered by `test_scc_admin_bootstrap.py`: atomic creation, one-time rejection, immutable guard and denial before database mutation when the supplied token is wrong.
+The implementation is covered by `test_scc_admin_bootstrap.py`: atomic
+creation, one-time rejection, immutable guard and denial before database
+mutation when the supplied token is wrong.
 
-The bootstrap method and CLI were ported from the separate PR #31 implementation into this PR #29 branch so the workload verifier and the initial motor setup use one registry implementation. Do not merge or retain a second `MotorRegistry` from PR #31; reconcile its remaining branch-specific changes before closing that draft line.
-
-CI for the bootstrap-port commit is still pending. This section describes the committed implementation and tests, not a passing result.
+The bootstrap method and CLI were ported from PR #31 into PR #29 so workload
+verification and initial motor setup use one registry implementation. Do not
+merge or retain a second `MotorRegistry` from PR #31; reconcile its remaining
+branch-specific changes before closing that draft line.
