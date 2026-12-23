@@ -11,7 +11,7 @@ RUN useradd --system --uid 10002 --home-dir /var/lib/scc scc \
 WORKDIR /opt/scc
 COPY packages/scc_governance/pyproject.toml ./packages/scc_governance/pyproject.toml
 COPY packages/scc_governance/src ./packages/scc_governance/src
-RUN pip install --no-cache-dir \"gunicorn>=23\" \
+RUN pip install --no-cache-dir gunicorn>=23 \\
     && pip install --no-cache-dir ./packages/scc_governance
 
 ENV SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3
