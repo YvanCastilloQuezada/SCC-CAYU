@@ -179,3 +179,27 @@ The sole CAYU warning remains the existing Starlette TestClient/httpx deprecatio
 **Not yet proven/configured:** no production deployment currently supplies the real domain input provider for `LifecyclePreparationInputs`. That provider must obtain OPC domain classification, overlay, model-profile, policy and tools references from authoritative project/configuration sources. The repository does not establish all of those fields in the current SCC project records; do not synthesize them from memory or ask the model to invent them. Also not yet proven is a deployed-host endpoint call against the target SCC database.
 
 Accordingly, D3-C code is test-qualified, but productive lifecycle preparation remains disabled until the actual provider is configured and a controlled-host integration test is recorded. Dispatch/receipt E2E remains a later independent gate.
+
+
+## D3-C commit ledger
+
+| Commit | Change |
+|---|---|
+| `88fb2f18dceb811a98b4def48dd190e4664cb0be` | Authenticated lifecycle preparation API route |
+| `a1a7e62260852643dfa0237d06fe90f5a26d2d5b` | Enforce preparation stage at API boundary |
+| `9478e2fbcae0a535720331b6abd7f0f30286bd50` | Revalidate context digest after adapter callback |
+| `68abb1e7f1ec5c9c6a89091344dea2aa50953b89` | Principal-scoped request idempotency lookup |
+| `bfb2c45b52292baeb3276fca2f657cc1842593db` | API exact replay and changed-context conflict |
+| `fbfb16a80ff48d8bc7409ccab23df8e6f1f0ec9a` | Normalize tuple-backed evidence to canonical JSON |
+| `5add3f6cdecdc2ed2d06311d1f5292488b4004bd` | Initial composition-factory adapter plumbing |
+| `844d795dc529b0484b3bada287e9bb6785593034` | Correct adapter forwarding at HTTP composition boundary |
+| `96eb5334dd4922da3fd008b6bdf0054cefbc3414` | Trusted OPC adapter factory and typed inputs |
+| `02c45ab61f7d690c4a25f572a45b8b25cd7d36d8` | Export trusted OPC adapter factory |
+| `5b5706decf5b7b44dd09db02d49916980e3ca6f6` | Reuse canonical memory stores at app startup |
+| `4add5bd6e96e9265d07dd5ef6f6a5b19afe52fc0` | Validate composition ports before store initialization |
+| `867555e09e8f1a85e850f09b520944ea4da4f7a9` | Adapter-factory composition tests |
+| `91d9a5aba77b2fc71fac925da1ce7d0941475afe` | Correct OPC test import syntax |
+| `a9ed96f0832eaa00d714af68e552349837bb94a3` | Correct adapter test to use the documented context protocol; CI-qualified implementation head |
+| `075d2d73d023bd2dcc8b363023f0dcaf12129c36` | Final D3-C qualification documentation |
+
+PR #23 remains a draft and is not merged.
