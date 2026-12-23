@@ -399,3 +399,61 @@ Revised disposition:
 - Add tests against the current `ExecutionAuthorization` / `DispatchIntent` store, not the legacy permit API.
 
 This resolves the prior discovery question sufficiently to start a controlled port. It does **not** prove that the old SCC implementation can be copied without adaptation, nor that the current runtime is already provisioned with motor records.
+
+## Follow-up: canonical motor registry located in SCC-CAYU PR #31 — 2026-12-23
+
+This section supersedes the earlier statement that the only located motor-registry candidate was in the separate SCC PR #15. A current SCC-CAYU implementation was found in the parallel deployment/bootstrap line:
+
+- Repository: `YvanCastilloQuezada/SCC-CAYU`
+- PR: #31 — `feat(scc): add one-time governed motor bootstrap`
+- Branch: `feat/scc-governed-motor-bootstrap-20261223`
+- Head at inspection: `281b43ebaaa83c25730308bb380cce2ae257b802`
+- File: `packages/scc_governance/src/scc_core/motor_registry.py`
+- File blob inspected: `9aff43a44345b9c344d95ff4b6ed36519f4fd824`
+- PR #31 is open/draft/unmerged and based on the SCC service-deployment branch, not on PR #27.
+
+### What PR #31 contains
+
+The inspected module provides:
+- SCC-owned `execution_motors` and `motor_workload_bindings` tables;
+- unique active issuer/subject binding;
+- active, suspended and revoked motor states;
+- binding resolution requiring both an active binding and active motor;
+- binding revocation and motor status changes;
+- append-only motor registry events;
+- one-time transactional `bootstrap_motor_binding()`, guarded by an immutable singleton record.
+
+The inspected PR #31 version does **not** contain `motor_dispatch_permits`, permit issue/consume methods, or an alternate dispatch authorization path. This is materially safer for the current single-authorization → DispatchIntent → fencing architecture than the older SCC PR #15 implementation.
+
+### Important branch integration distinction
+
+The motor registry exists in the repository, but it is not present in the PR #27 source branch inspected for this lifecycle line:
+- `packages/scc_governance/src/scc_core/motor_registry.py` is absent at PR #27's branch head.
+- `AuthenticatedPrincipal` in PR #27 still has only `principal_id`, `permissions`, and `issuer`.
+- The four worker lifecycle mutations still pass body `worker_id` directly to the execution-governance store.
+- The current OPC dispatch client still sends `worker_id` in JSON and does not send a workload HMAC token.
+
+Therefore PR #31 resolves the discovery of an existing SCC-owned registry implementation, but it does not by itself close the worker-authentication gap in PR #27. It is a separate draft branch and must not be treated as already integrated into the #23–#28 dependency chain.
+
+### Updated integration disposition
+
+1. Treat PR #31's `MotorRegistry` as the canonical implementation candidate; do not recreate a second motor registry.
+2. Do not copy the older SCC PR #15 registry or its permit code into SCC-CAYU.
+3. Reconcile PR #31's motor-registry schema and lifecycle with the PR #29–#32 workload-identity/bootstrap line before porting anything into #23–#27.
+4. Preserve the current provider-neutral three-field principal contract unless the integrated verifier requires a backward-compatible optional motor binding. The persisted registry, not a token claim, remains authoritative.
+5. Adapt the workload verifier and client token generation to the current DispatchIntent endpoints; protect claim, recovery claim, submission-started and runtime-submission.
+6. Keep one authorization and one intent. Do not add permits or a second approval/authorization record.
+7. Prove missing/invalid/expired/replayed token denial, wrong subject/motor denial, inactive binding denial, valid worker lifecycle, stale-fence denial and fresh-token retry with stable intent/task identity.
+
+### Current status after this discovery
+
+| Requirement | Status |
+|---|---|
+| SCC-owned motor registry implementation | IMPLEMENTED IN PR #31 DRAFT |
+| Registry present in PR #27 lifecycle branch | NOT INTEGRATED |
+| Workload identity enforced on four PR #27 lifecycle mutations | NOT IMPLEMENTED |
+| Current OPC client sends workload token on those mutations | NOT IMPLEMENTED |
+| Joint SCC↔CAYU dispatch/recovery/receipt/reconciliation E2E | NOT RUN |
+| Production activation | DISABLED |
+
+No code was changed in PR #27 or PR #31 during this follow-up. The only change in this section is the evidence record, to prevent the team from rebuilding a registry that already exists in the repository.
