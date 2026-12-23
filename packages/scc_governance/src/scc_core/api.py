@@ -14,6 +14,7 @@ import os
 from dataclasses import asdict, is_dataclass
 from enum import Enum
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -63,6 +64,28 @@ def create_app(
         raise ValidationError("SCC API bearer token cannot be empty")
 
     director = ProjectDirectorStore(service.store.database)
+    lifecycle_project_memory = None
+    lifecycle_copilot_memory = None
+    if lifecycle_preparation_adapter is not None:
+        database = getattr(service.store, "database", None)
+        if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+            raise ValidationError(
+                "Lifecycle preparation requires a file-backed canonical SCC SQLite database"
+            )
+        canonical_database = Path(database).expanduser().resolve()
+        from .copilot_memory import CopilotMemoryStore
+        from .project_memory import ProjectMemoryStore
+        lifecycle_project_memory = ProjectMemoryStore(canonical_database)
+        configured_copilot_memory = getattr(copilot_sessions, "memory", None)
+        if configured_copilot_memory is None:
+            lifecycle_copilot_memory = CopilotMemoryStore(canonical_database)
+        else:
+            configured_database = Path(configured_copilot_memory.database).expanduser().resolve()
+            if configured_database != canonical_database:
+                raise ValidationError(
+                    "Lifecycle Copilot memory must use the canonical SCC SQLite database"
+                )
+            lifecycle_copilot_memory = configured_copilot_memory
     if principal_resolver is not None and not callable(principal_resolver):
         raise ValidationError("principal_resolver must be callable")
     if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
@@ -109,14 +132,12 @@ def create_app(
                     raise ValidationError(
                         "agent preparation endpoint is restricted to PREPARACION_ENCARGO"
                     )
-                from .copilot_memory import CopilotMemoryStore
                 from .lifecycle_context import LifecycleContextAssembler
-                from .project_memory import ProjectMemoryStore
                 assembler = LifecycleContextAssembler(
                     core=service.store,
                     director=director,
-                    project_memory=ProjectMemoryStore(service.store.database),
-                    copilot_memory=CopilotMemoryStore(service.store.database),
+                    project_memory=lifecycle_project_memory,
+                    copilot_memory=lifecycle_copilot_memory,
                 )
                 assembled = assembler.assemble(
                     principal_id=principal.principal_id,
