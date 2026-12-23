@@ -359,3 +359,12 @@ Final D3-C regression additions on the qualified run:
 - An authenticated principal with no `lifecycle:prepare` permission is rejected before the adapter runs.
 - If project memory changes after a successful preparation, replaying the same `request_id` returns a conflict and does not rerun OPC. A new context requires a new request ID.
 - Latest D3-C docs-only follow-up: `e2faecca8fde989c2415316499288d3a9b8669af` (commit ledger and final regression evidence in PR #23).
+
+
+## D3-D — authoritative project profile (discovery and contract)
+
+The canonical SCC project model has only ID/name/description/status/created_at. Project Director holds objectives, plans and tasks but no OPC classification. OPC requires domain, software kind, product typology, industry, jurisdiction, project phase, objectives, typed intake, per-agent overlays and explicit model/policy/tools refs. Catalog keyword matches cannot be treated as approved classification.
+
+No profile approval path was identified in the inspected SCC API/service. `lifecycle:prepare` is not approval authority. Added `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md` in PR #23 to define versioned, provenance-bound project profiles and a separately approved preparation bundle, with fail-closed resolver rules and acceptance tests.
+
+**Status:** design contract only. Do not configure an invented provider or infer fields from free text. Next dependency is verification/reuse of SCC's canonical approval/decision contract before implementing the profile store or provider. Production preparation and dispatch remain disabled.
