@@ -429,36 +429,20 @@ No duplicar el Snapshot Store ni construir un segundo Snapshot en CAYU. El sigui
 
 La integración debe reutilizar `ProjectContextSnapshotBuilder` y `ProjectContextSnapshotStore` existentes en SCC. Portar o sincronizar módulos solo después de reconciliar sus dependencias ACL/baseline y la divergencia PR #7/#13; no sobrescribir las revisiones de recursos ni el gobierno actual de PR #34/#36.
 
-### 14.5 Próximo trabajo único
+### 14.7 Próximo trabajo único
 
-Construir el harness de aceptación completo sobre las rutas activas existentes:
-1. SCC API real en proceso separado, con SQLite temporal y workload HMAC configurado con secretos efímeros.
-2. CAYU 0.28.0 API/router real en otro proceso, con task store y ArtifactStore persistentes temporales.
-3. Invocar el POST CAYU activo, que llama a submit_opportunity_evaluation() y al SCCDispatchClient real.
-4. Ejecutar el worker nativo CAYU en proceso independiente y usar SCCAuthorizationAdapter real.
-5. Verificar el recibo y artefacto mediante GET de readback y digest independiente.
-6. Inyectar fallos en las fronteras de persistencia, reiniciar procesos y probar recuperación sin segunda autorización ni tarea duplicada.
-7. Resolver y verificar el vínculo Snapshot/digest antes de declarar aceptación.
+La siguiente implementación debe cerrar dos integraciones relacionadas, en este orden:
 
-No crear otro dispatcher, servidor HTTP, motor, worker, autorización, base de datos o protocolo de recibos. No usar credenciales productivas ni habilitar efectos externos.
+**A. Reconciliar la autoridad SCC existente**
+1. Crear una sucesora de integración en el repositorio SCC que combine selectivamente Snapshot v1 de PR #7 con las APIs de autorización/dispatch y el trabajo único de PR #13. No hacer merge directo de sus ramas divergentes.
+2. Preservar ACL, baseline approval, preauthorization resolver y la regla de que dispatch solo consume autorización previa.
+3. Confirmar el contrato HTTP final para crear/leer Snapshot, autorizarlo una vez y despachar por referencia exacta.
 
-### 14.6 Plan revision inmutable no equivale todavía a Snapshot verificable
+**B. Consumir Snapshot desde CAYU 0.28.0**
+1. Ampliar el contrato del cliente/dispatcher CAYU para recibir `snapshot_id` y `snapshot_digest` desde SCC.
+2. Persistir ambos en la tarea determinista, sin alterar el ID ni generar una autorización nueva.
+3. Hacer que `SCCAuthorizationAdapter` verifique la autorización/intent existentes y el vínculo Snapshot/digest.
+4. Incluir Snapshot ID/digest, autorización, intent, request digest y ejecutor en el resultado/recibo.
+5. Verificar readback y recuperación con procesos y stores temporales independientes.
 
-La revisión del módulo `project_director.py` confirma que SCC sí conserva revisiones de plan publicadas como registros inmutables:
-- `plan_revisions` conserva `plan_id`, `objective_id`, `project_id`, número de revisión, estado, fechas, lista ordenada de tareas, waves y dependencias.
-- Triggers SQLite bloquean UPDATE/DELETE de una revisión publicada y cambios INSERT/UPDATE/DELETE en sus tareas y dependencias.
-
-Pero el esquema no conserva un digest canónico de esa revisión ni una identidad de Snapshot separada. La autorización de ejecución exige que el plan esté publicado, pero almacena `request_digest`, no un digest calculado sobre el contenido completo de la revisión y sus tareas/dependencias.
-
-Conclusión: hay una base de datos inmutable apta para definir el Snapshot, pero todavía no existe prueba criptográfica de qué contenido exacto se autorizó. No declarar que `plan_id` por sí solo identifica un Snapshot. Antes de ampliar el contrato:
-1. Definir el conjunto canónico de campos que componen el Snapshot (revisión publicada, tareas ordenadas, prioridades, dependencias y los datos de alcance necesarios).
-2. Calcular un SHA-256 determinista sobre esa representación canónica.
-3. Hacer que la autorización única y su intent registren esa identidad/digest sin duplicar decisiones.
-4. Propagar el mismo vínculo hasta el payload de CAYU, la tarea nativa, el resultado y el recibo durable.
-5. Añadir pruebas de mutación/replay que demuestren que un cambio de revisión o tarea no puede reutilizar la autorización anterior.
-
-No introducir un segundo Snapshot Store si la revisión publicada de Project Director puede ser la fuente canónica. Primero validar esa alternativa; solo crear una abstracción adicional si la representación existente no cubre el alcance real de la operación.
-
-La inspección complementaria de `store.py` añade otra cautela: las filas de `tasks` contienen título, descripción, estado y prioridad; el API observado crea tareas, pero no expone una operación de edición. Aun así, la tabla `tasks` no tiene triggers de inmutabilidad ligados a una revisión publicada. Los triggers de Project Director protegen la composición `plan_tasks` y dependencias, no congelan explícitamente el contenido de las filas de tarea.
-
-Por tanto, una función de digest del plan debe incluir una proyección canónica de cada tarea referenciada (al menos ID, título y descripción) además de prioridad/dependencias de la revisión; y debe garantizar que esos campos no puedan cambiar después de autorizarse. No incluir estado operativo mutable en el digest si el estado debe evolucionar durante la ejecución. La solución preferida es congelar la proyección en el Snapshot autorizado, persistir su digest y verificarlo en cada frontera; no basarse únicamente en una consulta dinámica de filas mutables.
+El harness debe usar las rutas activas, el worker nativo CAYU y ArtifactStore real. Solo la inferencia externa puede ser determinista/stub. No usar credenciales productivas, no habilitar side effects ni fusionar PRs automáticamente.
