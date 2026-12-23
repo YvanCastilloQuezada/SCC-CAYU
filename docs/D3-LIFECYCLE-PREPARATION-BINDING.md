@@ -101,3 +101,10 @@ Commit `88fb2f18dceb811a98b4def48dd190e4664cb0be` adds `POST /v1/lifecycle/prepa
 The API now invokes a **server-injected adapter port**. This preserves package boundaries because SCC Governance and OPC Agents are independently installable packages with no declared package dependency. The deployment composition root must inject a trusted adapter that builds the typed OPC `AgentIntake`, `ProjectContext`, overlays and model/policy/tools references from authoritative sources, then calls `prepare_lifecycle_work()`. The test fake validates the API boundary; it is not proof that production classification/configuration is wired. D3-C is therefore not fully accepted until the real composition root injects the OPC adapter and an integration test proves the real selector and prompt compiler execute through this endpoint.
 
 CI run `51266494609` was triggered by implementation/test commits and must be recorded after completion. Do not treat a queued or in-progress run as qualification.
+
+
+### D3-C first CI feedback and correction
+
+The first API-boundary run `51266494609` found one failing test (448 passed, 1 skipped, 31 subtests passed). The test exposed a real boundary omission: the assembler correctly accepts all nine lifecycle stages, while the API endpoint is specifically a preparation endpoint. The endpoint initially delegated the stage restriction to the downstream OPC adapter, meaning an invalid stage could reach the injected adapter.
+
+Corrected by rejecting any API request whose `stage_id` is not exactly `PREPARACION_ENCARGO` **before context assembly and before adapter invocation**. The test now asserts that exact API-level guard. The failure was not waived; a new CI run for the correction is required.
