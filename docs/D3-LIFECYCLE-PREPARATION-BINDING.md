@@ -42,3 +42,30 @@ The evidence envelope is currently immutable and digest-protected in memory. It 
 - `99549c93c68fc5710df6d23b7fc63e0bba43196e` — CI support for stacked feature branches.
 
 CI run, final head SHA, and test count must be appended after GitHub reports the completed workflow. No PR merge or productive execution enablement is authorized by this change.
+
+
+## D3-B — canonical persistence added
+
+The in-memory envelope is now persisted through the existing SCC `SQLiteStore.audit_events` stream; no new database was introduced.
+
+- `LifecyclePreparationEvidence` exposes `to_dict()` and a deterministic `preparation_id` derived from the complete evidence payload, including selected agents, manifest digests and policy/model/tool references.
+- `SQLiteStore.record_lifecycle_preparation()` validates the evidence digest, typed plan revision, all manifest/assignment digest collections, prompt-test results, exact preparation stage and pending-approval state. It writes one append-only `lifecycle.preparation.recorded` event under a transaction.
+- Exact replay returns the original event. A different payload cannot be rebound to the same preparation ID.
+- `SQLiteStore.get_lifecycle_preparation()` reads back the event and independently checks the evidence digest and aggregate identity.
+- The preparation adapter rejects lifecycle payloads larger than 64 KiB rather than silently truncating project memory or Copilot history. The caller must assemble a new, intentionally bounded context and digest.
+
+### Final automated qualification for the implementation
+
+Workflow run `51265772579`, PR event, head `0e0a5c6d295174353de7d552af94e9e913a636f0`, conclusion **SUCCESS**:
+
+- `opc_agents`: **255 passed, 1 skipped** (includes digest continuity, tampering, cross-project, preparation-stage and oversized-context tests).
+- `scc_governance`: **444 passed, 1 skipped, 31 subtests passed** (includes persistence, exact read-back, idempotent replay, identity rebinding rejection, stage/authority restrictions and tamper detection).
+- `cayu-app`: **45 passed, 1 warning**.
+- CAYU `check --fail-on warning --json`: passed.
+- CAYU 0.28.0 OPC ArtifactStore adapter: **4 passed**.
+
+The CAYU warning is a Starlette TestClient/httpx deprecation warning; it did not fail the run. GitHub Actions also emitted Node.js 20 deprecation notices for its setup actions.
+
+### Current qualification boundary
+
+D3-A + D3-B are automated-test green on the recorded branch head. This proves the context-to-preparation contract and canonical SCC evidence persistence in tests. It does not prove the production API invokes this adapter, a deployed SCC database read-back on the target host, or full lifecycle-to-CAYU dispatch/receipt E2E. Keep execution disabled until those separate gates pass.
