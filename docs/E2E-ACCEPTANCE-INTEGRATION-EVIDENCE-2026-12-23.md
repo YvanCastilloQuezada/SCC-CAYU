@@ -645,3 +645,19 @@ Still not present/verified:
 - controlled-host read-back and end-to-end acceptance.
 
 No approval endpoint or production path is enabled by this follow-up.
+
+### Additional audit-stream isolation correction
+
+A further code review found that the resource revision audit event originally used only `resource_id` as its aggregate ID. Because resource IDs are only unique within project and resource type, two distinct resources could be mixed into the same audit aggregate. The event aggregate key is now the unambiguous canonical JSON tuple:
+
+`[project_id, resource_type, resource_id]`
+
+A regression test verifies the exact aggregate key. This does not create a new audit subsystem; it uses the existing SCC `audit_events` table.
+
+Additional PR #34 commits:
+- `7841e8f3ba908c99bdc2935c7d466d31fd67b597` — scope resource audit streams by project and type;
+- `6270da86b107b15bb551cda75122a643430570df` — encode the aggregate key unambiguously;
+- `ab84c1887e4b62b110ed67ab205dbb11cd53093c` — cover project-scoped aggregate key in tests;
+- `01d460ae3baae4e5c854b5e781ef24370aeba5c8` — assert the unambiguous JSON aggregate key.
+
+The latest PR #34 head at this evidence update is `01d460ae3baae4e5c854b5e781ef24370aeba5c8`. The initial CI pass applies only to the initial synchronized commit. No CI result has yet been observed for this latest head; acceptance remains blocked until a fresh run completes successfully.
