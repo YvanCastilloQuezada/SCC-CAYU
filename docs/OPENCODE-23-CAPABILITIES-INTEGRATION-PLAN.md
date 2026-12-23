@@ -99,15 +99,9 @@ La lista documentada de 23 productos es:
 | 22 | Langfuse | Desplegado; siete contenedores y cinco volúmenes | Identificar API/SDK/OTel; conexión sin rediseñar observabilidad |
 | 23 | TraceBrain | Instalado, 0.2.3 | Identificar interfaz de invocación |
 
-### 3.1 UEE y cierre de identidad del inventario
+### 3.1 ECC y cierre de identidad del inventario
 
-El usuario ha especificado que UEE es una de las 23 capacidades. UEE no aparece con ese nombre en el registro histórico anterior. Por tanto:
-
-- UEE se incluye como requisito explícito del inventario de conectividad.
-- No se inventa su nombre expandido, repositorio, versión ni mecanismo de conexión.
-- Se debe resolver si UEE es el nombre/alias de uno de los 23 registros anteriores o si el registro histórico contiene una sustitución/omisión.
-- No se añade UEE como capacidad 24 ni se elimina otro componente por conjetura.
-- El manifiesto definitivo de conectividad debe tener exactamente 23 IDs canónicos, nombres confirmados y una correspondencia inequívoca entre alias y repositorios.
+El usuario confirma que ECC (Everything Claude Code) forma parte de las 23 capacidades. El registro histórico recuperado no incluye ECC en su tabla de 23 nombres, aunque existe una integración específica de ECC para OpenCode en la rama integration/opencode-ecc-library. El inventario histórico requiere conciliación: no se añadirá ECC como capacidad 24 ni se eliminará otra entrada sin evidencia. El manifiesto definitivo debe contener exactamente 23 IDs canónicos con correspondencias verificadas entre nombre, repositorio y versión.
 
 También debe confirmarse si AgentBench Core y AgentBench son dos componentes realmente distintos o dos distribuciones del mismo proyecto. La deduplicación se basa en evidencia de repositorio, paquete y runtime, no solo en nombres similares.
 
@@ -331,11 +325,11 @@ Un archivo de configuración histórico recuperado en el laboratorio muestra:
 
 Esto es evidencia de configuración/estructura histórica, no prueba del estado actual de carga ni de invocación. Debe comprobarse en el host antes de cambiar la configuración.
 
-La identificación exacta de UEE sigue siendo una conciliación necesaria: el usuario confirma que pertenece al conjunto de 23, pero el registro de productos recuperado no contiene el literal UEE. No inferir su nombre completo ni su repositorio.
+La identidad de ECC está confirmada por el usuario; falta reconciliar cuál entrada del registro histórico debe corregirse para mantener exactamente 23 capacidades.
 
 ## 9. Decisiones pendientes de evidencia
 
-1. Confirmar identidad canónica de UEE y mapearla a uno de los 23 registros.
+1. Confirmar identidad canónica de ECC y mapearla a uno de los 23 registros.
 2. Confirmar si AgentBench Core y AgentBench son proyectos separados o una sola capacidad distribuida.
 3. Verificar la versión exacta activa de OpenCode en el host y las diferencias entre configuración V1/V2.
 4. Verificar la carga efectiva de Superpowers, Claude-mem y ECC antes de tocar sus declaraciones.
