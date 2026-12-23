@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 import re
-from typing import Any, Mapping, Iterable
+from typing import Any, Mapping, Iterable, Callable
 
 from .agent_director import ContextOverlay, ProjectContext
 from .agent_lifecycle import AgentIntake
@@ -87,6 +87,57 @@ def _context_payload(context: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise LifecyclePreparationError("assembled lifecycle context must serialize to a mapping")
     return value
+
+
+@dataclass(frozen=True)
+class LifecyclePreparationInputs:
+    """Trusted OPC domain inputs resolved by the server composition root."""
+
+    intake: AgentIntake
+    project_context: ProjectContext
+    overlays: Mapping[str, ContextOverlay]
+    model_profile_ref: str
+    policy_ref: str
+    tools_ref: str
+    requested_agents: tuple[str, ...] = ()
+    project_definitions: tuple[Any, ...] = ()
+
+
+def build_lifecycle_preparation_adapter(
+    input_provider: Callable[[Any], LifecyclePreparationInputs],
+    *,
+    preparation: GovernedAgentPreparation | None = None,
+) -> Callable[[Any], LifecyclePreparationResult]:
+    """Build the server-side callback consumed by SCC's authenticated API.
+
+    The provider is trusted deployment code. It must resolve classification,
+    overlays, model profile, policy and tool references from authoritative
+    repositories/configuration; it must not copy these fields from HTTP input
+    or ask a model to invent them.
+    """
+    if not callable(input_provider):
+        raise TypeError("input_provider must be callable")
+
+    def adapter(assembled_context: Any) -> LifecyclePreparationResult:
+        inputs = input_provider(assembled_context)
+        if not isinstance(inputs, LifecyclePreparationInputs):
+            raise LifecyclePreparationError(
+                "trusted input provider must return LifecyclePreparationInputs"
+            )
+        return prepare_lifecycle_work(
+            assembled_context=assembled_context,
+            intake=inputs.intake,
+            project_context=inputs.project_context,
+            overlays=inputs.overlays,
+            model_profile_ref=inputs.model_profile_ref,
+            policy_ref=inputs.policy_ref,
+            tools_ref=inputs.tools_ref,
+            requested_agents=inputs.requested_agents,
+            project_definitions=inputs.project_definitions,
+            preparation=preparation,
+        )
+
+    return adapter
 
 
 def prepare_lifecycle_work(
