@@ -193,7 +193,7 @@ class TestLifecyclePreparationAPI:
         body["stage_id"] = "EJECUCION"
         status, result = request(app, body=body)
         assert status["status"] == "400 Bad Request"
-        assert "nine canonical lifecycle stages" in result["error"]
+        assert "restricted to PREPARACION_ENCARGO" in result["error"]
         assert calls == []
 
     def test_missing_adapter_fails_closed(self, tmp_path):
