@@ -1,8 +1,8 @@
 # 00 — RUTA COMPLETA E2E SCC-CAYU
 
-**Estado:** investigación/documentación en curso; E2E completa NO aprobada.
+**Estado:** expediente técnico de aceptación; integración cross-process desarrollada en PR #32; E2E completa de ejecución/recibo/recovery NO aprobada.
 **Fecha de corte:** 2026-12-23.
-**Rama:** test/scc-cross-process-workload-e2e-20261223.
+**Rama de implementación:** test/scc-cross-process-workload-e2e-20261223 (PR #32). Este documento es un expediente de validación; el documento rector vigente está en la raíz.
 **PR:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/32
 **Arquitectura:** SCC gobierna y autoriza; CAYU 0.28.0 ejecuta. No crear otro motor, autorización, task store ni ciclo de vida.
 
@@ -61,7 +61,7 @@ packages/opc_agents/src/opc_agents/scc_dispatch.py:
 - mark_submission_started()
 - record_runtime_submission()
 
-Los métodos lifecycle existen, pero la inspección no encontró una llamada desde el worker CAYU que conecte automáticamente el cliente con esas transiciones. Localizar el despachador real antes de crear uno nuevo.
+**Nota de actualización:** esta observación corresponde a una inspección anterior y no debe usarse para afirmar que falta implementar el despacho. La línea de integración posterior del PR #32 incorpora el flujo gobernado en `cayu-app/operations/opportunity_dispatch.py`, el worker nativo en `cayu-app/operations/opportunity_worker.py` y el adaptador de autorización en `packages/opc_agents/src/opc_agents/scc_authorization.py`. No crear otro dispatcher ni worker. La prueba E2E integral sigue siendo el criterio de aceptación pendiente.
 
 ### 3.3 CAYU 0.28.0
 - cayu-app/operations/opportunity_worker.py: build_opportunity_authorization_adapter(), opportunity_task_handler(), run_opportunity_worker(); task store, lease, concurrencia 1 y recuperación.
@@ -379,3 +379,15 @@ Construir el harness E2E con dos procesos:
 La prueba debe invocar el POST CAYU real; no llamar directamente submit_opportunity_evaluation desde el test runner. Esto valida la ruta HTTP de producción de CAYU sin usar el servidor antiguo.
 
 Después de recibir task_id, el harness espera el worker nativo, consulta el GET readback y valida receipt/artifact. Un workflow determinista de test puede sustituir inferencia externa, pero no task store, router, dispatcher, SCC adapter ni worker.
+
+
+## 12. Actualización de precedencia — edición documental 1.2.0
+
+Este expediente se subordina a `00-SCC-CAYU-REFINAL.md` en la raíz del repositorio. Las descripciones de estado de las secciones anteriores que sean anteriores a la integración del PR #32 se interpretan como registro histórico, no como diagnóstico actual ni como autorización para reconstruir componentes.
+
+Estado que debe preservarse:
+- La matriz consolidada del propietario considera desarrollados los componentes P0 de identidad de workload, despacho gobernado, worker nativo y correlación de recibos. No reabrirlos como tareas de implementación.
+- El PR #32 contiene la línea de integración cross-process y pruebas de transporte/autenticación.
+- La aceptación E2E integral sigue requiriendo evidencia multiproceso de worker nativo real, tarea/ejecución persistida, recibo durable, readback y recuperación idempotente.
+- No activar producción ni fusionar el PR sin autorización expresa.
+- La implementación debe consumir la autorización existente para el Snapshot/digest exacto; nunca solicitar una segunda autorización independiente.
