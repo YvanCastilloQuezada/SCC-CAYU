@@ -174,3 +174,45 @@ PR #22 CI run `51263096450`:
 - `cayu-app`: `cayu check` PASS; full pytest was still running at the time of this update, so the PR is not yet declared green.
 
 Next: wait for PR #22's complete CI result, then connect this assembler to the existing lifecycle preparation boundary. Do not merge the stacked PR until the full chain passes.
+
+
+
+## 2026-12-23 — D2 CI closure and D3 interface verification
+
+### D2 authoritative result
+
+PR #22 head `3116efe10ff57af1f14950d8a637ddfa437d1a25` completed workflow run `51263096450` with conclusion `success`. This supersedes the earlier provisional CI note above: all workflow jobs for this head completed successfully. PR #22 remains open/draft and stacked on PR #6; it is not merged.
+
+### D3 inspection — do not wire by structural guess
+
+A fresh source inspection compared:
+- D2 `LifecycleContextAssembler` and `AssembledLifecycleContext` on PR #22.
+- PR #20 `GovernedAgentPreparation`, `PreparedAgentWork`, `AgentIntake`, and the existing OPC `ProjectContext` / `AgentDirector` contract.
+
+The two interfaces are not yet directly compatible:
+
+1. D2 emits authoritative `principal_id`, `request_id`, `stage_id`, project/objective/plan-revision/task records, project memory, optional Copilot history and `context_digest`.
+2. PR #20 preparation accepts a separately constructed `AgentIntake` and OPC `ProjectContext`. The latter has no field for D2's `context_digest`, exact plan revision, task identity, principal, or canonical lifecycle stage.
+3. `AgentDirector.compile_prompt()` currently derives its assignment context digest from `asdict(ProjectContext)`; it does not prove that the D2 context digest was consumed. Passing D2 data as free-form prompt text or `authoritative_sources` would not establish a typed integrity binding.
+4. PR #20 is based on `integration/scc-cayu-workload-identity-20261220`, while PR #22 is based on PR #6's `architecture/scc-governance-consolidation-20261219`. PR #20's new preparation module is therefore not present in PR #22's head. A direct import from D2 into PR #20 or vice versa would either fail or silently depend on an unmerged branch.
+5. The inspected D2 assembler is read-only, which is correct. No lifecycle evidence persistence adapter has yet been proven to store the prepared assignments/manifests alongside the exact D2 digest.
+
+### D3 implementation contract
+
+D3 must be implemented as one explicit typed adapter, after the dependency branches are reconciled. It must:
+
+- Accept only an `AssembledLifecycleContext` produced by the SCC assembler and a trusted, separately validated preparation request.
+- Derive `AgentIntake` and OPC `ProjectContext` from that object through a deterministic mapper; never accept project, plan, task, stage or principal identifiers from model-generated content.
+- Carry the exact D2 `context_digest` as a first-class field through preparation, every assignment and every prompt-manifest evidence record. Do not substitute a second digest of a lossy OPC projection.
+- Bind exact `plan_id`, `revision`, `task_id`, `request_id`, `stage_id`, `principal_id`, policy/model/tool references and source-memory provenance to the preparation evidence.
+- Persist an immutable, versioned preparation record and its digest using the canonical SCC evidence/dossier store; if that store contract is not yet established, stop at a pure tested adapter rather than inventing a second database.
+- End only at `PREPARED_PENDING_SCC_APPROVAL`. No authorization, permit consumption, CAYU enqueue, worker start or lifecycle advancement is allowed in D3.
+- Reject changed context digest, stale plan revision, cross-project/session context, missing agent overlays, failed prompt tests and manifest tampering.
+- Include tests proving the same D2 digest reaches selector and prompt compilation and that preparation cannot authorize or enqueue.
+
+### Branch and evidence discipline
+
+- Do not merge PR #20 or copy its files blindly into the PR #22 line. First reconcile its base/dependency chain so one canonical OPC implementation remains.
+- Keep PR #6 -> PR #22 as the governance/context dependency chain until the PR #20 base relationship is resolved.
+- Record every implementation commit, exact head SHA, workflow run, test command/count and remaining gap in this map. A green CI run is branch-specific evidence, not production qualification.
+- No PR merge, productive execution enablement, or branch deletion is authorized by this work.
