@@ -26,3 +26,12 @@
   (maintenance/model_catalog/) no se toca.
 - Docker y la integracion SCC completa se posponen hasta conocer los
   requisitos reales.
+
+
+## Actualización de vigencia — 2026-12-23
+
+Este ADR conserva la decisión arquitectónica original: CAYU 0.28.0 es el único motor operativo y SCC es la autoridad de gobierno. Esa separación sigue vigente y queda subordinada al documento rector `../../00-SCC-CAYU-REFINAL.md` (edición 1.2.0).
+
+Las consecuencias operativas del contexto inicial que indicaban que Docker y la integración SCC completa se posponían son históricas, no instrucciones actuales. La integración de SCC como servicio independiente, su almacenamiento separado, el bootstrap del motor y la identidad de workload se desarrollan en los PR #29–#32. La aceptación integral entre procesos continúa sujeta al expediente `../../00-RUTA-COMPLETA-E2E-SCC-CAYU.md`.
+
+No interpretar el desacoplamiento como permiso para ejecutar operaciones gobernadas sin SCC: CAYU puede mantener sus funciones operativas nativas, pero los efectos sujetos a política requieren autorización SCC verificable y fallo cerrado.
