@@ -7,6 +7,7 @@ management, network restrictions, and a real identity/authorization provider.
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
@@ -130,6 +131,17 @@ def create_app(
                     memory_limit=body.get("memory_limit", 20),
                 )
                 prepared = lifecycle_preparation_adapter(assembled)
+                # The frozen context DTO contains nested mappings. Recompute its
+                # digest after the adapter returns to detect accidental or hostile
+                # mutation across the trusted extension boundary.
+                assembled_payload = assembled.to_dict()
+                claimed_context_digest = assembled_payload.pop("context_digest", None)
+                recomputed_context_digest = hashlib.sha256(json.dumps(
+                    assembled_payload, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                ).encode("utf-8")).hexdigest()
+                if recomputed_context_digest != claimed_context_digest:
+                    raise ConflictError("lifecycle context was mutated by the preparation adapter")
                 evidence_object = getattr(prepared, "evidence", None)
                 if evidence_object is None or not callable(getattr(evidence_object, "to_dict", None)):
                     raise ValidationError("lifecycle adapter must return evidence with to_dict()")
