@@ -385,3 +385,9 @@ These mechanisms must not be repurposed for project profile or preparation bundl
 `docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md`.
 
 **Next gate:** establish the trusted identity issuer and least-privilege approval permission contract, then implement one narrow SCC-owned, append-only, resource-scoped decision capability in the existing canonical SCC database. It must bind exact resource type, revision and digest; distinguish `project_profile_revision` from `preparation_bundle_revision`; and never grant preparation or execution authority. No second policy engine, database, identity system or audit subsystem. Profile/provider implementation remains blocked until this gate and its tests pass.
+
+### D3-D follow-up — deployment identity trust root
+
+Inspection of docs/SECURITY.md, docs/governance/SCC_HTTP_API.md, .env.example, compose.yaml, deploy files and scc_core/identity.py confirms that SCC-CAYU defines AuthenticatedPrincipal but does not ship/configure the trusted user identity verifier or claim-to-permission grant mapping. principal_resolver is a deployment-injected callback, explicitly not an identity provider. The shared SCC bearer token is service-to-service authentication only.
+
+**Blocker:** no profile/bundle approval API may be enabled until a trusted issuer/verifier, accepted audience and cryptographic validation, key rotation/expiry checks, allow-listed permission mapping, human-vs-service separation and project/resource scope are configured and tested. Never derive approver identity or permissions from request JSON or unverified headers. See PR #23 docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md section 7.
