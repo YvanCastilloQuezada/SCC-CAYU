@@ -70,6 +70,7 @@ def test_same_preparation_id_cannot_be_rebound_to_different_evidence(tmp_path):
     [
         {"readiness": "AUTHORIZED"},
         {"requires_scc_approval": False},
+        {"stage_id": "EJECUCION"},
     ],
 )
 def test_store_rejects_authorized_or_non_pending_preparation(tmp_path, override):
