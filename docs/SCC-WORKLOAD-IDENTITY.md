@@ -49,6 +49,29 @@ it must itself authenticate the credential and must never be a loopback or
 development identity resolver in production. The actual production launcher
 composition still requires a dedicated test and review before qualification.
 
+## CAYU 0.28.0 client
+
+The canonical `packages/opc_agents/src/opc_agents/scc_dispatch.py` client now
+supports the workload credential variables below and sends a newly signed
+`X-SCC-Workload-Token` on every worker lifecycle request:
+
+- `SCC_WORKLOAD_KEY_ID`
+- `SCC_WORKLOAD_HMAC_SECRET` (minimum 32 bytes)
+- `SCC_WORKLOAD_ISSUER`
+- `SCC_WORKLOAD_PRINCIPAL_ID`
+- `SCC_WORKLOAD_MOTOR_ID`
+- optional `SCC_WORKLOAD_TOKEN_AUDIENCE`
+
+The existing `SCC_API_BASE_URL` and `SCC_API_BEARER_TOKEN` remain required.
+The client no longer serializes `worker_id` into claim, recovery, submission
+or runtime-submission bodies. Its old method parameter remains temporarily
+for source compatibility only; SCC ignores it and derives the fencing owner
+from the verified issuer/subject tuple. Do not use the parameter as identity.
+
+The client implementation is adapted from the earlier canonical OPC adapter
+contract, not copied from or coupled to a CAYU 0.27.0 vendor tree. It does not
+implement dispatch permits.
+
 ## Motor Registry
 
 The registry is persisted in the same file-backed SCC SQLite database used by
