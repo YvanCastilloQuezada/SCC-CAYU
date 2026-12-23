@@ -1,0 +1,192 @@
+# SCC-CAYU — E2E acceptance and integration evidence (2026-12-23)
+
+## Purpose and status
+
+This document records a source-level integration review of the current SCC-CAYU draft line. It is an evidence ledger, not a declaration that the complete system has passed end-to-end acceptance.
+
+The project owner's consolidated implementation matrix is treated as implemented. In particular, Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director and the nine lifecycle stages are not reopened as implementation tasks. This review concerns cross-branch compatibility, authenticated worker dispatch and proof of operational acceptance only.
+
+No PR was merged, no branch was closed, no production service was enabled, and no runtime secret was provisioned during this review.
+
+## Canonical responsibility boundary
+
+- SCC is the governance and administration authority.
+- CAYU 0.28.0 is the operational execution engine.
+- SCC-CAYU Cockpit is the unified operating interface; it does not collapse the governance/operations boundary.
+- One governed operation must consume one previously approved authorization. Dispatch must not mint a second independent approval.
+- The authoritative dispatch chain is the current `ExecutionAuthorization` → `DispatchIntent` → fenced worker lifecycle → CAYU task identity → reconciled evidence/receipt.
+- The older `dispatch_permit_id` / `motor_id` contract from the legacy integration line must not be reintroduced into the current intent protocol without a deliberate, evidence-backed migration.
+
+## Source evidence reviewed
+
+### SCC-CAYU current line (#23 → #24 → #25 → #26 → #27)
+
+Current reviewed head for PR #27:
+- Repository: `YvanCastilloQuezada/SCC-CAYU`
+- Branch: `feat/scc-governance-resource-revisions-20261223`
+- Head: `a46c2c79d5a5acf0de1913037c2e63190311768b`
+- PR #27 remains draft/open/unmerged.
+
+Relevant source files inspected:
+- `packages/scc_governance/src/scc_core/api.py`
+- `packages/scc_governance/src/scc_core/identity.py`
+- `packages/scc_governance/src/scc_core/execution_governance.py`
+- `packages/opc_agents/src/opc_agents/scc_dispatch.py`
+- `cayu-app/operations/opportunity_dispatch.py`
+- `packages/scc_governance/tests/test_scc_api.py`
+- `docs/SCC-GOVERNANCE-RESOURCE-REVISIONS.md`
+
+Positive evidence:
+1. The current intent lifecycle uses claims and fencing tokens. The CAYU adapter reads the exact intent, claims it, marks submission started, records the exact runtime identity, and only then creates/recovers the deterministic CAYU task.
+2. CAYU task identity is deterministic from the SCC intent. A retry recovers the same task ID; it does not invent a replacement task.
+3. The current API contract does not require the old `dispatch_permit_id` or caller-provided `motor_id` fields.
+4. PR #23's reconciliation implementation validates the opportunity receipt contract, authorization reference, dossier digest, artifact byte digest and dossier digest binding. Preserve this evidence path.
+5. The API's lifecycle test covers claim, stale worker/fencing rejection, submission-started, runtime submission and bearer rejection.
+
+Demonstrated gap in this current line:
+- In PR #27's `api.py`, the top-level `create_app` signature has `principal_resolver`, but the lifecycle mutation handlers for `/claim`, `/claim-submission-recovery`, `/submission-started` and `/runtime-submission` route directly into `_route` without resolving an authenticated workload principal.
+- The lifecycle test supplies only the shared service bearer and a body `worker_id`. It does not supply `X-SCC-Workload-Token`, nor test a signed worker identity.
+- The current `AuthenticatedPrincipal` in `identity.py` has exactly three fields: `principal_id`, `permissions`, `issuer`. It has no `motor_id`.
+
+Interpretation:
+- Fencing prevents a different worker from continuing a claim after a legitimate claim exists. It does not authenticate who obtained the initial claim.
+- The service bearer is a coarse client/service boundary, not proof of the individual workload identity.
+- Therefore workload authentication is not yet proven in this SCC-CAYU branch line.
+
+### Paired workload-authentication changes (#13 and SCC #15)
+
+Client PR:
+- [SCC-CAYU PR #13](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/13)
+- Branch: `integration/scc-cayu-workload-identity-20261220`
+- Head: `8485aac80118a0d5575c9966bc1f556390db9b88`
+- Draft/open/unmerged.
+- Adds per-request HMAC-SHA256 workload tokens to `X-SCC-Workload-Token`, plus configured issuer, subject, motor and key ID. The client creates fresh tokens and fails closed when credentials are absent.
+
+Server verifier PR:
+- [SCC PR #15](https://github.com/YvanCastilloQuezada/SCC/pull/15)
+- Repository: `YvanCastilloQuezada/SCC`
+- Branch: `fix/scc-authenticated-workload-verifier-20261220`
+- Head: `0f84ed41e4871bd28f341303b2c80ef5647a652`
+- Draft/open/unmerged.
+- Adds `WorkloadTokenVerifier`, server-side key/identity/permission configuration, audience and lifetime checks, HMAC signature verification, one-time `jti` consumption in SQLite, and Motor Registry binding checks.
+- The SCC PR comment explicitly pairs this server-side change with SCC-CAYU PR #13.
+
+Important compatibility finding — do not blindly cherry-pick:
+- SCC PR #15's verifier constructs `AuthenticatedPrincipal(principal_id, permissions, issuer, motor_id)`.
+- SCC-CAYU PR #27's current `AuthenticatedPrincipal` dataclass has only three fields and no `motor_id`.
+- SCC PR #15's API integration also assumes `MotorRegistry` and a route implementation that passes the principal and registry into lifecycle handling. Those exact assumptions are not present in the inspected SCC-CAYU #27 API contract.
+- Thus #13 and SCC #15 are conceptually complementary, but the verifier cannot be copied verbatim into the #23–#27 line. The principal contract, motor binding source and route-level enforcement must be reconciled deliberately. Otherwise the integration will fail at construction or bypass the current intent/motor scope.
+
+The server verifier design reviewed in SCC PR #15:
+- HMAC-SHA256 with a key ID and server-side secret.
+- Token claims include issuer, subject, motor ID, audience, issued-at, expiry and random token ID.
+- Server-side configuration, not token claims, supplies the authoritative identity, motor and permissions.
+- A one-time token ID is persisted to reject replay.
+- Motor Registry validates that the workload is bound to an active motor.
+- Protected lifecycle operations require the worker permission.
+- No production secret or running deployment is provisioned by the PR.
+
+## PR #7 / #13 versus current #23–#27 line
+
+The old #7/#13 chain and the newer #23–#27 chain are not interchangeable implementations:
+- #7/#13 uses the older dispatch-permit and motor contract.
+- #23–#27 uses the current execution authorization, dispatch intent and fencing protocol.
+- The old client/server pair must not be merged wholesale into the newer line.
+- Reconcile only the workload-authentication mechanism and any proven security controls, preserving the current single authorization and intent lifecycle.
+- Keep both chains unmerged until the authoritative integration line and migration disposition are documented.
+
+## PR #27 resource revision registry — disposition not yet established
+
+PR #27 adds `GovernanceResourceStore` for immutable `project_profile_revision` and `preparation_bundle_revision` records. It uses the canonical SCC SQLite database, canonical JSON digests, append-only triggers and audit events.
+
+This review does not establish that this registry is required. The project owner states that the consolidated implementation matrix is already implemented. Therefore:
+- Treat PR #27 as a candidate implementation, not an automatically accepted missing capability.
+- Compare its resource revision/decision behavior against the already implemented canonical mechanisms and data model.
+- If equivalent functionality already exists, do not retain a duplicate registry merely because this PR is complete.
+- If it provides a genuinely missing binding or integrity guarantee, document the precise gap and migration path before integration.
+- Do not merge PR #27 solely because its CI passed.
+
+## Acceptance work remaining (evidence gates, not a reimplementation plan)
+
+### Gate A — reconcile workload authentication
+1. Choose one canonical principal contract for the current #23–#27 line. It must carry the authenticated workload subject, issuer, motor binding and server-granted permissions, without trusting request-body identity fields.
+2. Adapt the HMAC verifier to that contract; do not copy the four-argument principal constructor into the current three-field dataclass.
+3. Enforce verified workload identity and active motor binding on every lifecycle mutation: claim, recovery claim, submission-started and runtime-submission.
+4. Derive the effective worker identity from the verified principal, or require exact equality between authenticated subject and request `worker_id`; never accept the body value as identity proof.
+5. Verify key ID, signature, issuer, subject, audience, motor binding, expiry, maximum lifetime, clock skew and one-time `jti` consumption. Keep permissions server-side.
+6. Preserve the existing dispatch-intent authorization, digest, idempotency and fencing semantics. Do not create a second authorization.
+
+### Gate B — negative and positive HTTP tests
+- Missing workload token → deny.
+- Invalid signature / unknown key → deny.
+- Expired or not-yet-valid token → deny.
+- Wrong issuer, audience, subject or motor → deny.
+- Inactive/revoked motor binding → deny.
+- Missing worker permission → deny.
+- Body `worker_id` differs from authenticated subject → deny.
+- Replayed `jti` → deny.
+- Valid workload can claim the correct intent and complete its fenced lifecycle.
+- A stale fencing token remains rejected after workload authentication succeeds.
+- Ensure token replay prevention does not break legitimate retries: each HTTP retry receives a fresh token while the business operation retains the same idempotency key and intent.
+
+### Gate C — complete dispatch/recovery/receipt proof
+For one controlled test operation, retain evidence for:
+1. authenticated user and authorization decision;
+2. exact immutable plan/task/request digest;
+3. one `ExecutionAuthorization`;
+4. one idempotent `DispatchIntent`;
+5. authenticated worker identity and active motor binding;
+6. claim owner and fencing token;
+7. deterministic CAYU task ID;
+8. restart/timeout recovery using the same task ID;
+9. CAYU receipt linked to intent, authorization, request/dossier digest and executor identity;
+10. SCC reconciliation and independent QCID/acceptance result.
+
+A CAYU task status alone is not acceptance. A successful unit test is not a live end-to-end run. Record test status as PASS, FAIL or NOT_RUN with the exact run/commit and evidence reference.
+
+### Gate D — review PR #27 for duplication
+Compare the new resource revision registry with the already implemented project-profile/preparation governance mechanism. Record one of:
+- KEEP — unique required capability, no equivalent existing store;
+- ADAPT — useful invariant, but merge into the canonical existing mechanism;
+- DROP — duplicate or unnecessary implementation.
+
+Do not make that disposition from naming similarity alone; compare schema, revision identity, digest binding, approval resolution, audit and consumers.
+
+## Operational and security boundary
+
+- No HMAC secret, service bearer, token or private credential belongs in Git.
+- Provision workload secrets independently for SCC and each worker/motor through protected runtime configuration.
+- Do not enable remote HTTP without TLS or an explicitly controlled internal transport.
+- Do not enable productive execution until the identity and dispatch gates above pass.
+- Do not merge or close the existing draft PRs without explicit approval.
+- Keep CAYU 0.27.0 quarantined; do not reintroduce its runtime or integration contract into the CAYU 0.28.0 path.
+
+## Current evidence status
+
+| Item | Status | Evidence |
+|---|---|---|
+| Current intent + fencing lifecycle | SOURCE_REVIEWED | SCC-CAYU PR #27 API, execution governance, CAYU adapter and tests |
+| Deterministic CAYU task recovery | SOURCE_REVIEWED | `opportunity_dispatch.py` |
+| Receipt/digest reconciliation | SOURCE_REVIEWED | SCC-CAYU PR #23 reconciliation code |
+| Workload HMAC client | IMPLEMENTED_IN_SEPARATE_DRAFT | SCC-CAYU PR #13 |
+| Workload HMAC verifier | IMPLEMENTED_IN_SEPARATE_DRAFT | SCC PR #15 |
+| Verifier compatible with current #23–#27 principal/API contract | NOT_PROVEN; CONTRACT MISMATCH IDENTIFIED | 3-field vs 4-field principal; different route assumptions |
+| Current #23–#27 lifecycle endpoints enforce workload authentication | NOT_PRESENT IN REVIEWED SOURCE | API handlers and tests |
+| Live SCC↔CAYU HTTP integration | NOT_RUN | No live runtime access in this review |
+| Restart/recovery E2E with authenticated worker | NOT_RUN | No execution evidence supplied |
+| Production secrets/motor provisioning | NOT_RUN | Requires protected deployment environment |
+| PR #27 resource registry is non-duplicative | NOT_ESTABLISHED | Requires comparison with already implemented canonical mechanism |
+| Full system acceptance / QCID | NOT_RUN IN THIS REVIEW | Requires controlled E2E evidence |
+
+## Pull request state
+
+At the time of review:
+- SCC-CAYU #7, #13 and #23–#27 remain separate draft/open/unmerged lines.
+- SCC #15 remains draft/open/unmerged.
+- This document does not change their state.
+
+## Decision summary
+
+The next technical change should be a compatibility adaptation of the paired workload-authentication design into the current intent/fencing architecture, not a parallel dispatch system and not a wholesale merge of the older permit contract. First reconcile the principal/motor identity contract; then protect lifecycle endpoints and prove it with HTTP negative/positive tests and one controlled E2E dispatch/recovery/receipt run.
+
+The implementation matrix remains treated as implemented. The remaining work recorded here is integration reconciliation and acceptance evidence, not reimplementation of the user's completed components.
