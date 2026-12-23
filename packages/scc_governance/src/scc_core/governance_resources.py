@@ -145,7 +145,7 @@ class GovernanceResourceStore:
                 (
                     event_id,
                     "governance_resource",
-                    f"{project_id}:{resource_type}:{resource_id}",
+                    json.dumps([project_id, resource_type, resource_id], ensure_ascii=False, separators=(",", ":")),
                     "governance.resource_revision.created",
                     created_at,
                  json.dumps(event_payload, sort_keys=True, separators=(",", ":"))),
