@@ -27,6 +27,7 @@ class LifecyclePreparationError(ValueError):
 @dataclass(frozen=True)
 class LifecyclePreparationEvidence:
     schema_version: int
+    preparation_id: str
     principal_id: str
     request_id: str
     stage_id: str
@@ -49,6 +50,9 @@ class LifecyclePreparationEvidence:
     readiness: str
     requires_scc_approval: bool
     evidence_digest: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
 
 
 @dataclass(frozen=True)
@@ -200,8 +204,19 @@ def prepare_lifecycle_work(
         if not all(item.passed for item in prepared.prompt_tests):
             raise LifecyclePreparationError("prompt validation did not pass")
 
+    identity_payload = {
+        "project_id": project_id,
+        "request_id": request_id,
+        "stage_id": stage_id,
+        "plan_id": plan_id,
+        "plan_revision": plan.get("revision"),
+        "task_id": task_id,
+        "context_digest": claimed_digest,
+    }
+    preparation_id = "prep-" + _canonical_digest(identity_payload)[:24]
     evidence_payload = {
         "schema_version": 1,
+        "preparation_id": preparation_id,
         "principal_id": principal_id,
         "request_id": request_id,
         "stage_id": stage_id,
