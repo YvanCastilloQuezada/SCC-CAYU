@@ -29,9 +29,9 @@ SCC will communicate with Cayu over authenticated, versioned public interfaces. 
 ## 3. Deployment topology
 
 Initial topology is deliberately small:
-- one Cayu application service;
-- Cayu's generated web application/dashboard;
-- persistent CAYU storage;\n- a separate persistent SCC SQLite database;
+- one CAYU application service and its generated web application/dashboard;
+- one separately deployed SCC governance API service;
+- separate persistent CAYU and SCC SQLite volumes;
 - optionally one or more separately managed Cayu workers when the generated app explicitly configures them;
 - an isolated Docker coding sandbox only when the app requires coding execution.
 
