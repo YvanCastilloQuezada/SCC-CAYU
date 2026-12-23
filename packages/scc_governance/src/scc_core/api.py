@@ -66,11 +66,15 @@ def create_app(
     if principal_resolver is not None and not callable(principal_resolver):
         raise ValidationError("principal_resolver must be callable")
 
-    # Configured workload keys override injected resolvers, preventing a
-    # development resolver from shadowing production HMAC authentication.
+    # Workload credentials are a separate trust domain. They authenticate
+    # only worker lifecycle mutations and must never replace human/service
+    # identity resolution for Copilot, dispatch authorization, or reconciliation.
+    workload_principal_resolver = None
     if os.environ.get("SCC_WORKLOAD_TOKEN_KEYS", "").strip():
         from .workload_auth import WorkloadTokenVerifier
-        principal_resolver = WorkloadTokenVerifier.from_environment(service.store.database).resolve
+        workload_principal_resolver = WorkloadTokenVerifier.from_environment(
+            service.store.database
+        ).resolve
     if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
         raise ValidationError("lifecycle_preparation_adapter must be callable")
 
@@ -263,12 +267,16 @@ def create_app(
                     )
                 )
             ):
-                if principal_resolver is None:
-                    raise AuthorizationError("trusted principal resolver is required for execution")
-                principal = principal_resolver(environ)
+                worker_lifecycle = path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
+                resolver = workload_principal_resolver if worker_lifecycle else principal_resolver
+                if resolver is None:
+                    raise AuthorizationError(
+                        "trusted workload resolver is required" if worker_lifecycle
+                        else "trusted principal resolver is required for execution"
+                    )
+                principal = resolver(environ)
                 if not isinstance(principal, AuthenticatedPrincipal):
                     raise AuthorizationError("verified execution principal is missing")
-                worker_lifecycle = path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
                 required_permission = (
                     "execution:worker" if worker_lifecycle else
                     _EXECUTION_RECONCILE_PERMISSION if path.endswith("/reconcile")
