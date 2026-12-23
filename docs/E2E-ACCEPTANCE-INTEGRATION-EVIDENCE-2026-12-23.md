@@ -457,3 +457,89 @@ Therefore PR #31 resolves the discovery of an existing SCC-owned registry implem
 | Production activation | DISABLED |
 
 No code was changed in PR #27 or PR #31 during this follow-up. The only change in this section is the evidence record, to prevent the team from rebuilding a registry that already exists in the repository.
+
+## Follow-up: workload identity integrated into current intent branch by PR #29 — 2026-12-23
+
+This section supersedes the earlier status rows that marked the current worker verifier, lifecycle authentication and client token transport as not implemented. Those findings were accurate for PR #27 alone. PR #29 extends PR #27 directly and implements the missing source integration.
+
+### Exact implementation inspected
+
+- PR: #29 — `feat(scc): add workload identity registry`
+- Branch: `feat/scc-workload-identity-registry-20261223`
+- Head: `532adfdbf638cb1fba3ca67a9c509f8064ef23ec`
+- Base: `feat/scc-governance-resource-revisions-20261223` (PR #27 head)
+- PR state: open/draft/unmerged.
+- CI run: `51381733697`; all three jobs completed successfully:
+  - `scc_governance`
+  - `cayu-app`
+  - `opc_agents`
+
+Files inspected:
+- `packages/scc_governance/src/scc_core/api.py`
+- `packages/scc_governance/src/scc_core/identity.py`
+- `packages/scc_governance/src/scc_core/motor_registry.py`
+- `packages/scc_governance/src/scc_core/workload_auth.py`
+- `packages/opc_agents/src/opc_agents/scc_dispatch.py`
+- `packages/scc_governance/tests/test_scc_workload_api.py`
+- `packages/opc_agents/tests/test_scc_dispatch_workload_identity.py`
+- `docs/SCC-WORKLOAD-IDENTITY.md`
+
+### What PR #29 closes at source and test level
+
+1. The provider-neutral `AuthenticatedPrincipal` remains backward-compatible and adds optional `motor_id`.
+2. `WorkloadTokenVerifier` validates HMAC-SHA256 tokens, configured key ID, issuer, subject, audience, motor claim, issued/expiry times and maximum lifetime; it consumes `jti` once in the canonical SCC SQLite database.
+3. Workload key configuration supplies identity and permissions server-side; token claims cannot grant permissions.
+4. The API selects a dedicated workload resolver for exactly the four worker lifecycle mutation routes. It does not replace the human/service principal resolver used for dispatch authorization and reconciliation.
+5. Each worker route verifies the active issuer/subject-to-motor binding through the SCC `MotorRegistry`, then requires `execution:worker`.
+6. SCC derives the fencing owner from the verified issuer + principal ID. The four worker request bodies no longer accept `worker_id`.
+7. The OPC client signs a fresh short-lived token for every worker mutation, sends `X-SCC-Workload-Token`, retains the separate service bearer, and omits caller-provided `worker_id`.
+8. The current registry does not introduce `motor_dispatch_permits` or a second authorization mechanism.
+
+### What the tests prove — and do not prove
+
+The new HTTP-boundary tests prove:
+- missing workload credentials are denied on all four worker routes;
+- a configured development resolver cannot bypass the HMAC verifier;
+- valid credentials pass authentication and reach the missing-intent lookup (404);
+- body-supplied `worker_id` is rejected;
+- replay of the same `jti` is denied;
+- workload keys do not replace the human execution resolver.
+
+The client tests prove:
+- fresh tokens are generated for each worker mutation;
+- the workload header is sent alongside the service bearer;
+- the request body omits `worker_id`;
+- missing or partial workload configuration fails closed.
+
+Important limitation: the positive HTTP test uses a deliberately nonexistent intent and expects 404. It proves the authenticated route boundary is reached, but it does not yet prove a successful claim, recovery, submission transition or runtime-submission against an existing intent. The test runtime is also a no-op that rejects submission/inspection. Thus PR #29 closes the previously identified source-level authentication gap, but it does not constitute a live SCC↔CAYU E2E acceptance run.
+
+### Motor registry relationship to PR #31
+
+PR #29 also adds `motor_registry.py` directly to the #23–#27 branch chain. This is the registry implementation required by the current lifecycle integration. PR #31 is a separate bootstrap/deployment branch that also contains a Motor Registry and one-time bootstrap. Do not create or retain two registries.
+
+The next reconciliation must compare the PR #29 registry with PR #31's bootstrap version and retain one canonical implementation. Preserve the useful invariant from PR #31 — one-time atomic bootstrap — only if it is not already represented by the current canonical bootstrap path. Do not transplant duplicate schema, registry tables or audit streams.
+
+### Updated evidence status
+
+| Requirement | Status after PR #29 |
+|---|---|
+| HMAC workload verifier in current intent branch | IMPLEMENTED; CI_PASS |
+| Active motor binding enforcement on four worker routes | IMPLEMENTED; CI_PASS |
+| Worker permission enforcement | IMPLEMENTED; CI_PASS |
+| Server-derived worker identity; body worker_id rejected | IMPLEMENTED; CI_PASS |
+| One-time JTI replay protection | IMPLEMENTED; CI_PASS |
+| Current OPC client workload-token transport | IMPLEMENTED; CI_PASS |
+| Successful claim on an existing intent using HMAC identity | NOT YET PROVEN BY THE NEW TEST |
+| Successful fenced submission and runtime-submission | NOT YET PROVEN BY THE NEW TEST |
+| Real cross-process SCC↔CAYU dispatch/recovery/receipt/reconciliation | NOT RUN |
+| Production launcher, protected secrets and motor provisioning | NOT QUALIFIED |
+
+### Next engineering action
+
+Do not reopen or reimplement workload identity. Continue from PR #29's current implementation:
+1. Reconcile its MotorRegistry with PR #31's one-time bootstrap implementation and select one canonical code path.
+2. Add positive HTTP tests using a real, existing dispatch intent and a correctly authenticated workload, proving claim and fenced lifecycle transitions; retain negative identity, permission, binding, expiry and replay tests.
+3. Confirm fresh-token retries preserve the same intent and deterministic CAYU task identity without duplicating authorization.
+4. Then run the controlled cross-process SCC↔CAYU 0.28.0 dispatch, restart/recovery, receipt and reconciliation acceptance scenario.
+
+No PR was merged, no production launcher was enabled and no secrets were provisioned by this follow-up.
