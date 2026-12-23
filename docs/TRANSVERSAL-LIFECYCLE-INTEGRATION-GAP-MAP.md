@@ -368,3 +368,20 @@ The canonical SCC project model has only ID/name/description/status/created_at. 
 No profile approval path was identified in the inspected SCC API/service. `lifecycle:prepare` is not approval authority. Added `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md` in PR #23 to define versioned, provenance-bound project profiles and a separately approved preparation bundle, with fail-closed resolver rules and acceptance tests.
 
 **Status:** design contract only. Do not configure an invented provider or infer fields from free text. Next dependency is verification/reuse of SCC's canonical approval/decision contract before implementing the profile store or provider. Production preparation and dispatch remain disabled.
+
+
+## 2026-12-23 — D3-D SCC approval-authority audit
+
+The SCC governance package was recursively inventoried at PR #23 head `dcb5c959678137e0a3119851f77f489b90e404f0`, including all paths under `packages/scc_governance/src/scc_core/` and its tests. Targeted inspection covered identity/API/service, execution governance and policy, operation authority, recovery approvals, opportunity policy, Project Director, project memory and contradiction review.
+
+**Finding:** no general-purpose SCC business decision/approval service or authenticated approval command was found in that package. Existing approval-like mechanisms are resource-specific:
+- execution authorizations bind project + published plan + task + principal + request digest + execution limits/expiry;
+- recovery approvals bind exact eligible recovery intent IDs and a recovery-plan digest, with single-use consumption;
+- project-memory contradiction review records human evaluation labels, not business decisions;
+- plan publication is a lifecycle state transition, not an authenticated approval;
+- the API's `principal_resolver` is host-injected and `AuthenticatedPrincipal` is a validated DTO; the package does not define the canonical issuer/role-to-permission mapping or a dedicated profile/bundle approval permission.
+
+These mechanisms must not be repurposed for project profile or preparation bundle approval. The exact evidence and exclusions are documented in PR #23:
+`docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md`.
+
+**Next gate:** establish the trusted identity issuer and least-privilege approval permission contract, then implement one narrow SCC-owned, append-only, resource-scoped decision capability in the existing canonical SCC database. It must bind exact resource type, revision and digest; distinguish `project_profile_revision` from `preparation_bundle_revision`; and never grant preparation or execution authority. No second policy engine, database, identity system or audit subsystem. Profile/provider implementation remains blocked until this gate and its tests pass.
