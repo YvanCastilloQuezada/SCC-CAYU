@@ -392,11 +392,42 @@ La prueba test_scc_cross_process_workload_e2e.py inicia un proceso SCC independi
 
 Por tanto, mantener el estado global **E2E COMPLETA NO APROBADA**. La implementación de workload identity y el servicio SCC están sincronizados y pasan CI; falta la prueba real de ejecución entre SCC y CAYU.
 
-### 14.4 Snapshot frente a request_digest
+### 14.4 Snapshot v1 existente en el repositorio SCC — no recrear
 
-En la inspección de execution_governance.py, governed_dispatch.py, api.py, opportunity_dispatch.py y opportunity_worker.py no se encontró un campo explícito snapshot_id ni snapshot_digest. Sí existe request_digest, ligado a project/plan/task/request y transportado por autorización, intent y payload.
+La búsqueda inter-repositorios corrigió la conclusión anterior. El Snapshot ya está implementado en el repositorio separado `YvanCastilloQuezada/SCC`, PR #7, rama `feat/copilot-http-integration-hardening`, head `fa8e5dca240242692f5bc536084cea3c1dff00d7`:
 
-Antes de afirmar que se cumple la autorización para un Snapshot exacto, el E2E debe demostrar qué artefacto inmutable constituye ese Snapshot y cómo su identidad/digest se incorpora al request digest canónico. No asumir que plan_id, task_id o un digest genérico equivalen automáticamente a un Snapshot.
+- `src/scc_core/project_context_snapshot.py`: `ProjectContextSnapshotBuilder`, contrato `scc.project_context_snapshot` v1.0, canonical JSON y SHA-256 `snapshot_digest`.
+- `src/scc_core/project_context_snapshot_store.py`: persistencia inmutable, idempotencia por proyecto/clave, aislamiento de lectura y triggers SQLite contra UPDATE/DELETE.
+- `src/scc_core/api.py`: rutas POST/GET de Snapshots y autorización explícita del Snapshot.
+- `tests/test_project_context_snapshot.py` y `tests/test_project_context_snapshot_store.py`: pruebas del builder y store.
+
+El Snapshot v1 incluye proyecto, baseline aprobado y su aprobación, objetivo, plan publicado, tarea, identidad principal, acción, clave idempotente, solicitud, alcance, presupuesto, prompt work package y contexto/memorias aceptadas con procedencia. No sustituirlo por un digest improvisado del plan.
+
+**Límite de integración confirmado:** el paquete `packages/scc_governance` de la rama SCC-CAYU inspeccionada no contiene esos dos módulos ni las rutas Snapshot. El cliente/worker CAYU actual tampoco conserva ni verifica `snapshot_id` y `snapshot_digest` en la tarea y el recibo. Por tanto, el Snapshot existe en SCC, pero no está integrado de extremo a extremo en el stack SCC-CAYU.
+
+### 14.5 Divergencia entre los PR de los dos repositorios
+
+En `YvanCastilloQuezada/SCC`:
+- PR #7 sigue abierto y contiene Snapshot v1 y su ruta de autorización.
+- PR #13 sigue abierto sobre una base anterior; su head `e44e704366135b443ca6e7c1d0601d596a113eaa` no contiene las rutas Snapshot ni importa el builder/store.
+- Compare PR #7 head → PR #13 head: **diverged**, 403 commits ahead y 29 behind. No fusionar directamente esas ramas.
+- La implementación de PR #7 es la fuente existente que debe preservarse; PR #13 aporta trabajo de autorización/dispatch y reconciliación que requiere reconciliación selectiva.
+
+En `YvanCastilloQuezada/SCC-CAYU`, PR #36 sincroniza identidad, servicio y worker, pero su copia SCC actual no incorpora el Snapshot v1 del otro repositorio.
+
+No duplicar el Snapshot Store ni construir un segundo Snapshot en CAYU. El siguiente cambio debe consumir el Snapshot persistido y autorizado por SCC, propagando el mismo ID/digest a la tarea y recibo CAYU.
+
+### 14.6 Contrato que debe cerrar la integración
+
+1. SCC construye y persiste una sola vez el Snapshot v1.
+2. SCC autoriza el digest exacto del Snapshot. La autorización previa se recupera por su referencia; dispatch no crea otra autorización.
+3. El intent conserva la correlación con `snapshot_id`, `snapshot_digest`, `authorization_id`, `request_digest` y clave idempotente.
+4. El payload de CAYU transporta los campos exactos del Snapshot y la autorización existente; CAYU rechaza cualquier discordancia.
+5. La tarea nativa CAYU persiste ambos campos; el worker los verifica mediante el adaptador SCC.
+6. El recibo durable incluye Snapshot ID/digest, autorización, intent, request digest, tarea, runtime execution ID, identidad autenticada del ejecutor y fencing token.
+7. Readback y reconciliación verifican el mismo conjunto de identidades y digests; fallos/reintentos reutilizan la autorización, intent y tarea existentes.
+
+La integración debe reutilizar `ProjectContextSnapshotBuilder` y `ProjectContextSnapshotStore` existentes en SCC. Portar o sincronizar módulos solo después de reconciliar sus dependencias ACL/baseline y la divergencia PR #7/#13; no sobrescribir las revisiones de recursos ni el gobierno actual de PR #34/#36.
 
 ### 14.5 Próximo trabajo único
 
