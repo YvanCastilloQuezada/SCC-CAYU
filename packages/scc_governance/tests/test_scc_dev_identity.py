@@ -113,7 +113,7 @@ def test_rejects_weak_secret_and_invalid_ttl():
         DevelopmentIdentityProvider(secret="short", users={"a": {
             "password_hash": DevelopmentIdentityProvider.hash_password("long-enough-password", salt=b"0123456789abcdef"), "principal_id": "dev:a"
         }})
-    with pytest.raises(DevelopmentIdentityError, match="between 60 and 3600"):
+    with pytest.raises(DevelopmentIdentityError, match="between 60 and 900"):
         DevelopmentIdentityProvider(
             secret="development-only-secret-with-at-least-32-bytes",
             users={"a": {"password_hash": DevelopmentIdentityProvider.hash_password("long-enough-password", salt=b"0123456789abcdef"), "principal_id": "dev:a"}},
@@ -189,7 +189,7 @@ def test_plaintext_password_configuration_is_rejected():
     with pytest.raises(DevelopmentIdentityError, match="plaintext passwords are not accepted"):
         DevelopmentIdentityProvider(
             secret="development-only-secret-with-at-least-32-bytes",
-            users={"developer": {"password_hash": DevelopmentIdentityProvider.hash_password("local-development-password", salt=b"0123456789abcdef"),
+            users={"developer": {"password": "local-development-password",
                                  "principal_id": "dev:developer"}},
         )
 
