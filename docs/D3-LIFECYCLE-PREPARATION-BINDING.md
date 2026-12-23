@@ -153,3 +153,8 @@ Workflow `51267180215` caught a syntax error in the newly added OPC adapter-fact
 
 
 The first import correction retained the literal escape sequence because the file contained a backslash-n rather than a newline. This was detected by rereading the committed source; commit `91d9a5aba77b2fc71fac925da1ce7d0941475afe` replaces the literal sequence with a real multiline import. Require a clean collection run before accepting the adapter factory.
+
+
+### CI feedback — adapter protocol test
+
+Workflow `51267406847` collected the corrected OPC tests and reported 258 passed, 1 skipped, but one new adapter-factory test failed because its lightweight context fixture exposes the protocol through `to_dict()`, not a direct `context_digest` attribute. The production assembler exposes both, but the adapter contract intentionally requires only `to_dict()`. Corrected the test to use that protocol in commit `a9ed96f0832eaa00d714af68e552349837bb94a3`. New full CI is required.
