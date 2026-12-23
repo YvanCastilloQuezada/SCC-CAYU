@@ -5,6 +5,7 @@ contains no role mapping, default grants, HTTP endpoint, or execution path.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from typing import Any, Callable
 
 from .errors import AuthorizationError, ValidationError
@@ -119,9 +120,7 @@ class GovernanceDecisionService:
             "decision": decision,
             "policy_ref": policy_ref,
             "reason": payload["reason"],
-            "created_at": __import__("datetime").datetime.now(
-                __import__("datetime").timezone.utc
-            ).isoformat(),
+            "created_at": datetime.now(timezone.utc).isoformat(),
             "expires_at": payload["expires_at"],
             "revokes_decision_id": payload["revokes_decision_id"],
         }
