@@ -766,7 +766,7 @@ The bootstrap implementation had already been partially ported from PR #31 into 
 - source snapshot: PR #32 head c2c074ec6a0e898d0ff60eb5457513e7145121a5;
 - head code commit: bb0601d116f6ac862697e7616e80dd2eff58cbdc;
 - 23 files carried forward from the PR #29–#32 line;
-- 1 commit ahead / 0 behind PR #34;
+- Fast-forward only / 0 commits behind PR #34;
 - resource-revision source, tests and D3-D contract were verified byte-identical to PR #34 after the transfer.
 
 The original PR #29–#32 remain open/draft and unchanged as historical records. They must not be merged on top of the old PR #27 ancestry.
