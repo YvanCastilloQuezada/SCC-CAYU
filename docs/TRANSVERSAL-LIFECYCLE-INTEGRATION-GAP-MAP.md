@@ -79,3 +79,57 @@ The five capabilities may be marked integrated end-to-end only when:
 8. Resulting dossier/evidence is accepted through the SCC lifecycle governance gate.
 
 Until then, status is: components implemented in their respective layers; complete transversal lifecycle integration not yet proven.
+
+---
+
+## 2026-12-23 — technical continuity audit
+
+This section records a live GitHub review of the relevant PR heads, changed-file inventories, workflow runs, and canonical branch documents. It supersedes no historical evidence; it distinguishes current branch evidence from merged/default-branch state.
+
+### Repository and PR state
+
+- Canonical target repository: `YvanCastilloQuezada/SCC-CAYU`, default branch `main`.
+- The native CAYU 0.28.0 worker baseline is SCC-CAYU PR #5, head `73e986415c3d2fa555e66f2df103cb8fbef5cd06`. Its PR workflow run `50536148167` completed successfully. The PR records native TaskStore/leases, abandoned-task recovery, deterministic task identity, immutable-input recovery, durable receipts, receipt-bound ArtifactStore readback and measured usage. It explicitly does not claim live GPU inference, production credentials, process-kill recovery or full SCC-to-CAYU E2E.
+- SCC-CAYU PR #6 consolidates the SCC governance package over PR #5. Its workflow run `50553648469` failed in `scc_governance`; the `opc_agents` and `cayu-app` jobs passed. Failure is test collection, not an assertion failure: two copied tests import `integration.cayu.scc_task_worker`, but that module is absent from the consolidated package, producing `ModuleNotFoundError: No module named 'integration'`. Do not mask this with a broad PYTHONPATH change. Decide whether those tests belong in the CAYU worker package or whether the corresponding implementation is to be ported through a supported package boundary; preserve their coverage.
+- SCC PR #13 head `e44e704366135b443ca6e7c1d0601d596a113eaa` remains open. Its latest worker-authentication, motor-binding and registry hardening tests are explicitly unexecuted; no workflow run is associated with this head. Earlier successful CI belongs to an earlier SHA and does not validate this head.
+- SCC-CAYU PR #20 head `3f5bf1f962a90992609caa1a59d579217f884cd6` remains draft and has no workflow run. Its preparation/admission tests are authored but not executed.
+- SCC PR #19 (QCID) head `cdcfa02f547fd52898fcecee22b24ee389b2b0fb` remains draft and has no CI run. Its tests are authored but not executed.
+- SCC-CAYU PR #21 is an open documentation-only evidence map. It is not runtime implementation and is not merged.
+
+### Capability status
+
+| Capability | Evidence-backed state | Remaining gap |
+|---|---|---|
+| Memory Manager | SCC governance branch contains principal-scoped, append-only Copilot sessions/messages and project-scoped project-memory storage/search. PR #6 imports the memory modules and tests into the monorepo branch. | No demonstrated lifecycle context assembler passes the same authoritative project/memory lineage into every stage and OPC preparation. The imported suite has not passed collection yet. |
+| Copilot | Persistent principal-scoped sessions, bounded tools, project context retrieval and Project Director read-only access exist in the governance code. | It is not invoked as the coordinator by the central Route A/B lifecycle transition path. Keep it advisory; do not grant approval or dispatch authority. |
+| Project Director | Persistent project objectives/plans/tasks and plan revision APIs exist in the SCC source and are included in PR #6's imported package. | The lifecycle adapter does not resolve the exact published plan revision/task/digest and supply it to preparation. The project-direction architecture document is explicitly a target/assessment, not proof of full integration. |
+| Agent Selector | PR #20 composes existing `AgentNeedAnalyzer` and `AgentDirector.recommend_agents` through `GovernedAgentPreparation`. | The preparation seam is not called by the central lifecycle service; PR #20 tests have not run. |
+| Prompt Director | PR #20 compiles project-scoped manifests, verifies them and binds agent, model profile, policy and tool references. | The exact manifest is not yet proven persisted as lifecycle evidence and consumed through the deployed CAYU 0.28.0 native enqueuer. |
+| Nueve etapas | The approved conceptual nine-stage sequence remains a project requirement. | The code inspected in `LifecycleGovernanceService` validates Route A stages 1–10 and Route B stages 1–7, verifies dossier/review and records SCC-approved transitions. It does not invoke the five transversal capabilities. The Project Direction document on PR #18 describes a different 10-step continuous loop (Intake through Delivery/Evolution) and labels it target design. Do not conflate these models or mark the nine-stage runtime path complete. |
+| SCC Governance | PR #13 contains authorization, dispatch intents, fencing, workload identity, motor binding/registry foundations, reconciliation and atomic budget settlement. | Current head tests are unexecuted; production credential resolver/bootstrap and host deployment are not proven. PR #6 monorepo consolidation is blocked by the governance test-collection failure. |
+| CAYU 0.28.0 | PR #5 native worker baseline passes its recorded GitHub PR CI. It owns TaskStore, workers, leases, workflow execution, abandoned-task recovery and ArtifactStore. | No full live SCC↔CAYU deployment acceptance, process-kill recovery, measured dual-GPU inference and final budget settlement evidence. |
+| QCID | SCC PR #19 adds `quality_director.py`: append-only assessments/findings/verifications/mitigations/improvement proposals, artifact-digest binding, independent reviewer separation and project-bound read-only Copilot gate tool. | Tests unexecuted; no CI; not yet imported into SCC-CAYU PR #6 governance package or connected to each lifecycle stage. QCID emits evidence/recommendations only; it cannot authorize, deploy or accept. |
+| Memory Feedback | Existing session append-only storage and project-memory add/search/ingestion primitives are present. | No dedicated feedback/learning service or verified closed loop was found that turns accepted/rejected outcomes and QCID findings into reviewed, provenance-bearing memory updates. Do not infer this from message persistence. |
+
+### Lifecycle and dispatch findings
+
+1. `LifecycleGovernanceService.advance()` is a transition gate, not the transversal orchestrator. It verifies stage dossier/review, checks the human SCC governance decision and persists the transition. It does not assemble Copilot/Memory/Project Director context or invoke `GovernedAgentPreparation`.
+2. PR #20's `SCCGovernedCayuAdmission` correctly checks the canonical request digest, exact manifest, project/plan/task/motor scope, fencing token, exact permit consumption and persisted idempotency key before invoking an injected native enqueuer. However, its own PR description says the enqueuer is not wired to the mounted CAYU 0.28.0 scoped resource router. An ambiguous submission deliberately stops and leaves recovery to SCC; that recovery contract still needs to be connected and proven on this path.
+3. PR #5 is the stronger tested CAYU-native worker baseline. Consolidation should adapt the selector/prompt-manifest seam to this one native worker/dispatch path, not create a second queue or a parallel admission implementation.
+4. Receipt acceptance must bind at minimum: project, plan, task, approved Snapshot/request digest, authorization/intent/permit, manifest digest, CAYU task/execution ID, trusted worker identity, artifact references and measured usage. Runtime receipt is not business acceptance.
+5. PR #6 CI failure is precisely scoped to two tests importing a missing legacy `integration.cayu` package. Resolve the package ownership and test placement without dropping those tests or creating a second worker implementation.
+
+### CAYU 0.27.0 quarantine exception
+
+The default `main` README pins CAYU 0.28.0, and PR #5 is the 0.28.0 native-worker path. However, the open SCC-CAYU PR #7 changed-file inventory still contains a large `vendor/cayu/0.27.0/` tree; SCC PR #19's branch also contains `vendor/cayu/0.27.0/`. These are open historical branches, not proof that 0.27.0 is the selected runtime, but they contradict a claim that every active PR/reference has been purged. Keep them out of the consolidation path and quarantine/close/archive only after preserving their unique changes and confirming no dependency. Do not merge either branch into the canonical line.
+
+### Consolidation sequence — next executable work
+
+- **D1 — complete:** preserve this evidence map and update it only when relevant PR heads or test results change.
+- **D2 — next:** implement one SCC-owned lifecycle context assembler. It must resolve trusted principal, project, approved baseline, published plan revision, task, stage and project-memory references from canonical SCC stores; produce a versioned digest-bound context. No model-supplied identity.
+- **D3:** connect the existing Agent Selector + Prompt Director preparation seam at the designated preparation boundary; persist context digest, assignments, exact prompt manifests and prompt-test evidence as the lifecycle dossier. Preserve `PREPARED_PENDING_SCC_APPROVAL`.
+- **D4:** adapt that prepared work to the single PR #5 CAYU-native worker path. Consume the exact SCC authorization/permit before native enqueue; preserve idempotency and deterministic task identity; connect lost-ack recovery to the same intent/task identity; read back the durable CAYU receipt and artifacts.
+- **D5:** run the focused imported governance suite after resolving the two collection imports, then targeted cross-layer tests for context isolation, exact plan revision, manifest/digest tampering, denied permit, duplicate/ambiguous submission, stale fencing, receipt readback, reconciliation, budget settlement and human acceptance.
+- Integrate QCID as a read-only quality-evidence gate and Memory Feedback as an explicit reviewed memory-write path only after their ownership and evidence contracts are included in the monorepo. Do not let either grant authority.
+- Keep productive execution disabled until the exact branch heads pass target-environment tests and the controlled host E2E acceptance gates. Do not merge PRs or delete branches as part of this audit.
+
