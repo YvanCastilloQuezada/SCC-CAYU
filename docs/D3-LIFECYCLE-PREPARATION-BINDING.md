@@ -69,3 +69,35 @@ The CAYU warning is a Starlette TestClient/httpx deprecation warning; it did not
 ### Current qualification boundary
 
 D3-A + D3-B are automated-test green on the recorded branch head. This proves the context-to-preparation contract and canonical SCC evidence persistence in tests. It does not prove the production API invokes this adapter, a deployed SCC database read-back on the target host, or full lifecycle-to-CAYU dispatch/receipt E2E. Keep execution disabled until those separate gates pass.
+
+
+## D3-C — authenticated SCC API orchestration boundary
+
+Commit `88fb2f18dceb811a98b4def48dd190e4664cb0be` adds `POST /v1/lifecycle/preparations` to the existing SCC WSGI API.
+
+### Request and authority boundary
+
+- Requires a trusted `principal_resolver` and an `AuthenticatedPrincipal` carrying `lifecycle:prepare`.
+- Request body accepts only request/stage/project/objective/plan/task identifiers and bounded optional Copilot/memory selectors. It does not accept principal identity, agent selection, policy, tools, authorization or dispatch instructions.
+- Constructs `LifecycleContextAssembler` from the existing SCC SQLite database, Project Director store, ProjectMemoryStore and CopilotMemoryStore.
+- Assembles the context with the authenticated principal and the exact requested project/objective/published plan/task.
+- Invokes the server-configured `lifecycle_preparation_adapter` with that assembled context.
+- Validates the returned evidence against the authenticated principal, request, exact project/objective/plan/revision/task, context digest, `PREPARACION_ENCARGO`, and mandatory pending SCC approval.
+- Persists via `SQLiteStore.record_lifecycle_preparation()`, then performs a canonical read-back and compares it with the adapter result.
+- Returns only preparation/event references and digests, readiness and idempotency result. It does not authorize, enqueue, call CAYU, or advance the lifecycle.
+- If the trusted adapter is not configured, the route returns `503 runtime_unavailable`. There is no fallback to user-supplied classifications or an untrusted model.
+
+### Tests added
+
+`packages/scc_governance/tests/test_lifecycle_preparation_api.py` covers:
+- authenticated API request, real SCC context assembly, persistence and read-back;
+- absent principal rejected before adapter invocation;
+- adapter evidence cannot substitute a forged principal;
+- invalid lifecycle stage rejected before adapter invocation;
+- missing server adapter fails closed.
+
+### Important integration limit
+
+The API now invokes a **server-injected adapter port**. This preserves package boundaries because SCC Governance and OPC Agents are independently installable packages with no declared package dependency. The deployment composition root must inject a trusted adapter that builds the typed OPC `AgentIntake`, `ProjectContext`, overlays and model/policy/tools references from authoritative sources, then calls `prepare_lifecycle_work()`. The test fake validates the API boundary; it is not proof that production classification/configuration is wired. D3-C is therefore not fully accepted until the real composition root injects the OPC adapter and an integration test proves the real selector and prompt compiler execute through this endpoint.
+
+CI run `51266494609` was triggered by implementation/test commits and must be recorded after completion. Do not treat a queued or in-progress run as qualification.
