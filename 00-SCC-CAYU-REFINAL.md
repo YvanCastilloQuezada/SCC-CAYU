@@ -805,6 +805,8 @@ La meta es **una implementación canónica por responsabilidad**, no un museo de
 |---|---|---|---|
 | 1.0.0 | 2026-12-23 | Visión empresarial, arquitectura, rutas, ciclo, capacidades, estado y plan de evolución | PR #1, #17, #18, #23–#32 |
 | 1.1.0 | 2026-12-23 | Requisitos, configuración, modos de arranque, comandos de validación, ejecución local/Docker, límites del arranque SCC↔CAYU y política de absorción/eliminación de rezagos | README, OPERATIONS, ACCEPTANCE, SECURITY, compose.yaml, CAYU 0.28.0 pyproject, PR #32 y código SCCDispatchClient |
+| 1.2.0 | 2026-12-23 | Integración normativa de estudios previos, Ruta A/B, 14 etapas/12 gates y precedencia documental | Rama docs/00-scc-cayu-refinal-20261223 |
+| 1.3.0 | 2026-12-23 | Sincronización de ADR-0001/0002, registro de componentes, contrato lógico y mapeo upstream; auditoría de precedencia | PR #33, commits de fase 1 |
 
 
 # 18. Integración normativa de rutas, estudios y ciclo de producción
