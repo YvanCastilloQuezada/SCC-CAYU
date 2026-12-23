@@ -88,7 +88,6 @@ jobs:
         run: |
           uv run --no-sync python -m pytest -q ../packages/opc_agents/tests/test_opportunity_artifacts.py
 
-
   scc-governance:
     name: scc_governance (imported SCC core tests)
     runs-on: ubuntu-latest
@@ -110,3 +109,38 @@ jobs:
       - name: Run complete SCC governance test suite
         working-directory: packages/scc_governance
         run: uv run --extra test python -m pytest -q
+
+  scc-container:
+    name: scc-container (build + isolated liveness smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build SCC governance image
+        run: docker build --file Dockerfile.scc --tag scc-governance:ci .
+
+      - name: Start isolated SCC container
+        run: |
+          docker run --detach --rm \
+            --name scc-governance-ci \
+            --publish 127.0.0.1:18001:8001 \
+            --tmpfs /var/lib/scc:rw,noexec,nosuid,nodev,uid=10002,gid=10002 \
+            --env SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3 \
+            --env SCC_API_BEARER_TOKEN=ci-only-bearer-token-not-for-production-32bytes \
+            --env 'SCC_WORKLOAD_TOKEN_KEYS={"ci":"ci-only-workload-key-not-for-production-32bytes"}' \
+            scc-governance:ci
+
+      - name: Verify SCC container liveness
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18001/healthz; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs scc-governance-ci
+          exit 1
+
+      - name: Stop isolated SCC container
+        if: always()
+        run: docker stop scc-governance-ci || true
