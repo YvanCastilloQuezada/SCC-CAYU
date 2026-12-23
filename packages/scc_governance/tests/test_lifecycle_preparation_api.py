@@ -1,0 +1,204 @@
+from __future__ import annotations
+
+import io
+import json
+from dataclasses import dataclass
+from pathlib import Path
+
+from scc_core.api import create_app
+from scc_core.identity import AuthenticatedPrincipal
+from scc_core.planning import PlannedTask
+from scc_core.service import SCCService
+from scc_core.store import SQLiteStore
+
+
+class NoopRuntime:
+    runtime_name = "noop"
+
+    def submit(self, request):
+        raise AssertionError("lifecycle preparation must not dispatch")
+
+    def inspect(self, execution_id):
+        raise AssertionError("lifecycle preparation must not inspect CAYU")
+
+
+@dataclass
+class FakeEvidence:
+    payload: dict
+
+    def to_dict(self):
+        return dict(self.payload)
+
+
+@dataclass
+class FakePreparationResult:
+    evidence: FakeEvidence
+
+
+def resolver(environ):
+    principal_id = environ.get("test.principal")
+    if not principal_id:
+        return None
+    return AuthenticatedPrincipal(
+        principal_id,
+        frozenset({"lifecycle:prepare"}),
+        "test-issuer",
+    )
+
+
+def request(app, *, body, principal="owner-1"):
+    raw = json.dumps(body).encode("utf-8")
+    environ = {
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/v1/lifecycle/preparations",
+        "QUERY_STRING": "",
+        "CONTENT_LENGTH": str(len(raw)),
+        "wsgi.input": io.BytesIO(raw),
+        "HTTP_AUTHORIZATION": "Bearer test-token",
+        "test.principal": principal,
+    }
+    captured = {}
+
+    def start_response(status, headers):
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+
+    response = b"".join(app(environ, start_response))
+    return captured, json.loads(response)
+
+
+def evidence_for(context, *, principal_id="owner-1", request_id="req-1",
+                 context_digest=None):
+    payload = {
+        "schema_version": 1,
+        "principal_id": principal_id,
+        "request_id": request_id,
+        "stage_id": "PREPARACION_ENCARGO",
+        "project_id": context.project["project_id"],
+        "objective_id": context.objective["objective_id"],
+        "plan_id": context.plan_revision["plan_id"],
+        "plan_revision": context.plan_revision["revision"],
+        "task_id": context.current_task["task_id"],
+        "context_digest": context_digest or context.context_digest,
+        "need_assessment_digest": "b" * 64,
+        "selected_agents": ["sdlc.software_engineer"],
+        "selection_rationale": "Test adapter uses the existing OPC preparation seam contract.",
+        "manifest_ids": ["manifest-1"],
+        "manifest_digests": ["c" * 64],
+        "assignment_context_digests": ["d" * 64],
+        "prompt_tests_passed": [True],
+        "model_profile_ref": "model-profile:test",
+        "policy_ref": "policy:test",
+        "tools_ref": "tools:restricted",
+        "readiness": "PREPARED_PENDING_SCC_APPROVAL",
+        "requires_scc_approval": True,
+    }
+    payload["preparation_id"] = "prep-" + SQLiteStore.digest_payload(payload)[:24]
+    payload["evidence_digest"] = SQLiteStore.digest_payload(payload)
+    return payload
+
+
+class LifecyclePreparationAPITests:
+    def setup(self, tmp_path):
+        self.database = tmp_path / "scc.sqlite3"
+        self.store = SQLiteStore(self.database)
+        self.service = SCCService(self.store, NoopRuntime())
+        self.project = self.store.create_project("Lifecycle API project", "D3-C test")
+        self.objective = self._director().create_objective(
+            self.project.project_id, "Complete lifecycle preparation"
+        )
+        self.task = self.store.create_task(
+            self.project.project_id, "Prepare package", "Prepare package for review"
+        )
+        self.plan = self._director().create_plan_revision(
+            self.objective.objective_id,
+            [PlannedTask(task_id=self.task.task_id, priority=80)],
+        )
+        self._director().publish_plan_revision(self.plan.plan_id)
+
+    def _director(self):
+        from scc_core.project_director import ProjectDirectorStore
+        return ProjectDirectorStore(self.database)
+
+    def body(self):
+        return {
+            "request_id": "req-1",
+            "stage_id": "PREPARACION_ENCARGO",
+            "project_id": self.project.project_id,
+            "objective_id": self.objective.objective_id,
+            "plan_id": self.plan.plan_id,
+            "task_id": self.task.task_id,
+        }
+
+    def test_authenticated_api_assembles_context_persists_and_reads_back(self, tmp_path):
+        self.setup(tmp_path)
+        calls = []
+
+        def adapter(context):
+            calls.append(context.context_digest)
+            return FakePreparationResult(FakeEvidence(evidence_for(context)))
+
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=adapter,
+        )
+        status, result = request(app, body=self.body())
+
+        assert status["status"] == "201 Created"
+        assert result["readiness"] == "PREPARED_PENDING_SCC_APPROVAL"
+        assert result["requires_scc_approval"] is True
+        assert result["created"] is True
+        assert calls and calls[0] == result["context_digest"]
+        persisted = self.store.get_lifecycle_preparation(result["preparation_id"])
+        assert persisted["context_digest"] == result["context_digest"]
+        assert persisted["principal_id"] == "owner-1"
+        assert persisted["stage_id"] == "PREPARACION_ENCARGO"
+
+    def test_missing_verified_principal_fails_before_adapter(self, tmp_path):
+        self.setup(tmp_path)
+        calls = []
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=lambda context: calls.append(context),
+        )
+        status, result = request(app, body=self.body(), principal=None)
+        assert status["status"] == "403 Forbidden"
+        assert result["error"] == "forbidden"
+        assert calls == []
+
+    def test_adapter_evidence_cannot_change_authenticated_scope(self, tmp_path):
+        self.setup(tmp_path)
+
+        def adapter(context):
+            return FakePreparationResult(FakeEvidence(
+                evidence_for(context, principal_id="forged-principal")
+            ))
+
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=adapter,
+        )
+        status, result = request(app, body=self.body())
+        assert status["status"] == "403 Forbidden"
+        assert result["error"] == "forbidden"
+
+    def test_preparation_route_rejects_wrong_stage_before_adapter(self, tmp_path):
+        self.setup(tmp_path)
+        calls = []
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=lambda context: calls.append(context),
+        )
+        body = self.body()
+        body["stage_id"] = "EJECUCION"
+        status, result = request(app, body=body)
+        assert status["status"] == "400 Bad Request"
+        assert "nine canonical lifecycle stages" in result["error"]
+        assert calls == []
+
+    def test_missing_adapter_fails_closed(self, tmp_path):
+        self.setup(tmp_path)
+        app = create_app(self.service, "test-token", principal_resolver=resolver)
+        status, result = request(app, body=self.body())
+        assert status["status"] == "503 Service Unavailable"
+        assert result["error"] == "runtime_unavailable"
