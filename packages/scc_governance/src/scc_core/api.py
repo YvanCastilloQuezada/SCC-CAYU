@@ -104,6 +104,10 @@ def create_app(
                     value = body.get(field)
                     if not isinstance(value, str) or not value.strip() or len(value) > 128:
                         raise ValidationError(f"{field} must contain 1..128 characters")
+                if body["stage_id"] != "PREPARACION_ENCARGO":
+                    raise ValidationError(
+                        "agent preparation endpoint is restricted to PREPARACION_ENCARGO"
+                    )
                 from .copilot_memory import CopilotMemoryStore
                 from .lifecycle_context import LifecycleContextAssembler
                 from .project_memory import ProjectMemoryStore
