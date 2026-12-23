@@ -170,6 +170,7 @@ def test_same_scc_context_digest_reaches_selector_and_prompt_director():
                for manifest in result.prepared_work.manifests)
     assert all(assignment.context_digest_sha256 == director.prompt_context_digests[0]
                for assignment in result.prepared_work.assignments)
+    assert result.evidence.preparation_id.startswith("prep-")
     assert result.evidence.context_digest == expected_digest
     assert result.evidence.plan_revision == 3
     assert result.evidence.task_id == "TASK-D3-001"
@@ -235,3 +236,19 @@ def test_preparation_is_not_authorization_or_dispatch():
     assert result.evidence.readiness == "PREPARED_PENDING_SCC_APPROVAL"
     assert not hasattr(result, "authorization")
     assert not hasattr(result, "cayu_task_id")
+
+
+
+def test_agent_preparation_is_restricted_to_the_preparation_lifecycle_stage():
+    intake, project_context, assembled = inputs()
+    payload = assembled.to_dict()
+    payload["stage_id"] = "EJECUCION"
+    payload.pop("context_digest")
+    payload["context_digest"] = digest(payload)
+    invalid_stage_context = AssembledContextFixture(payload)
+    with pytest.raises(LifecyclePreparationError, match="PREPARACION_ENCARGO"):
+        prepare_lifecycle_work(
+            assembled_context=invalid_stage_context, intake=intake,
+            project_context=project_context, overlays={},
+            model_profile_ref="model", policy_ref="policy", tools_ref="tools",
+        )
