@@ -16,16 +16,16 @@ Estados:
 
 | Capacidad | Mecanismo recomendado a verificar | Evidencia disponible | Estado actual demostrable |
 |---|---|---|---|
-| Kallam AgentRuntime | API/SDK o CLI del runtime; adaptador delgado solo si no hay integración nativa. | Instalación histórica 0.21.0; no se ha confirmado plugin OpenCode upstream. | Instalado históricamente; conexión no demostrada. |
+| Kallam AgentRuntime | Confirmar primero el repositorio upstream exacto. Si el paquete histórico es el correcto, invocación por API/SDK o CLI; no hay plugin OpenCode verificado. | La ficha pública de paquete describe un runtime durable Python/TypeScript basado en LangChain; no se recuperó documentación primaria que describa un adapter OpenCode o un servidor MCP consumible. | Instalado históricamente; identidad upstream e interfaz OpenCode no demostradas. |
 | Forge Orchestrator | Adaptador CLI OpenCode nativo de Forge. | PyPI/upstream enumera adapter opencode, transporte stdin y capacidades de lectura, edición, shell y Git. | Método upstream documentado; host por verificar. |
-| Ruflo | MCP local si la versión instalada publica servidor MCP; en caso contrario CLI/API. | CLI probada en antecedentes; entrypoint concreto por verificar. | CLI presente; conexión no demostrada. |
-| Animus Forge | CLI/API/SDK o plugin upstream si existe. No importar su runtime a OpenCode. | No se encontró evidencia primaria suficiente de plugin OpenCode oficial. | Interfaz pendiente. |
+| Ruflo | MCP local stdio desde el CLI de Ruflo, si la distribución instalada ofrece `mcp start`; alternativa CLI. Requiere registrar el comando en `mcp` de OpenCode. | Upstream publica un MCP server y comando `npx ruflo@latest mcp start`, pero su guía concreta está orientada a Claude Code; el proyecto advierte que el plugin ligero no registra el MCP. | CLI presente históricamente; registro y descubrimiento MCP en OpenCode no demostrados. |
+| Animus Forge | CLI `gorgon` o API del servicio como integración por shell/API; no hay plugin OpenCode nativo confirmado. No confundir su capacidad de consumir herramientas MCP con que publique un servidor MCP. | PyPI describe CLI + API + TUI y ejecución de herramientas MCP dentro de workflows; no documenta adapter OpenCode ni MCP server propio. | CLI/API descritas upstream; conexión OpenCode no demostrada. |
 | AgentMesh AI | MCP remoto oficial con OAuth; alternativa MCP local mediante mesh-adapter propio. | Guía OpenCode publica endpoint api.agentmesh.ai/v1/mcp y autenticación con opencode mcp auth. La propia página advierte que su ejemplo no se considera comprobado. | Método documentado; conexión local no demostrada. |
-| AgentBench Core | CLI Python o API local de evaluación; comando OpenCode restringido. | Paquete documenta configuración de proveedores, base de datos y sandbox. No se verificó plugin OpenCode. | Instalado históricamente; conexión no demostrada. |
-| AgentBench | Resolver primero si es distinto de AgentBench Core. Si es el mismo proyecto, no crear una segunda conexión. | Registro histórico ambiguo. | Identidad y conexión pendientes. |
-| Coder Eval | CLI existente invocada desde OpenCode; corregir solo el bloqueo de CLI si impide la llamada. | CLI 0.12.20 e incidencia click_type registradas. | CLI instalada; conexión no demostrada. |
-| ToolBrain | Inspeccionar MCP, API o CLI upstream; preferir MCP si está soportado oficialmente. | Sin evidencia primaria suficiente recuperada. | Interfaz pendiente. |
-| Tigerless Agent Memory | MCP local/remoto o API/SDK; limitar permisos de escritura. | Instalación histórica, sin plugin OpenCode propio verificado. | Interfaz pendiente. |
+| AgentBench Core | Resolver identidad exacta del paquete; si es el framework histórico, integración por CLI/API y no plugin nativo hasta encontrar documentación upstream. | La evidencia pública encontrada para otros proyectos llamados AgentBench no prueba que sean el mismo producto instalado localmente. | Instalado históricamente según registro; identidad y conexión no demostradas. |
+| AgentBench | Resolver el repositorio exacto antes de definir integración. Hay múltiples proyectos homónimos; algunos son dashboards/harnesses que lanzan OpenCode, otros benchmarks de tareas y no equivalen entre sí. | Fuentes públicas muestran, por ejemplo, AgentBench como workspace que ejecuta OpenCode en terminales y otro AgentBench de benchmarks académicos; no se puede asociar ninguno al artefacto local sin URL/commit. | Identidad y conexión pendientes. |
+| Coder Eval | No es una capacidad que se conecte a OpenCode para darle herramientas: es un harness que lanza OpenCode como agente bajo evaluación (`opencode run --format json`) y recoge su stream de eventos. Su dirección de integración es OpenCode → Coder Eval. | Documentación oficial de UiPath detalla el adaptador `agent.type: opencode`, ejecución no interactiva y conversión de eventos a registros de evaluación. | CLI instalada históricamente; harness OpenCode documentado upstream. No contar como una conexión de capacidad dentro de OpenCode. |
+| ToolBrain | SDK Python/API de entrenamiento y ajuste de agentes; integración desde OpenCode sería una invocación controlada a un servicio/script externo, no un MCP ni plugin nativo salvo que se construya un adaptador. | README upstream lo define como framework RL para entrenamiento de uso de herramientas y muestra integración Python con SmolAgents; no publica integración OpenCode. | SDK/framework identificado; interfaz OpenCode no demostrada. |
+| Tigerless Agent Memory | `mem-mcp` local stdio como interfaz MCP para OpenCode; alternativa CLI `mem` mediante shell. No usar el setup host-specific de Claude/Codex/Muse como si soportara OpenCode. | README upstream documenta `mem-mcp`, comandos CLI y `mem setup` para hosts específicos; OpenCode no figura entre los hosts del setup. | Interfaz MCP/CLI upstream identificada; configuración y descubrimiento en OpenCode no demostrados. |
 | Claude-mem | Plugin/hooks OpenCode si el release lo soporta; si no, MCP local del worker. No activar ambas rutas de captura en paralelo. | Worker local puerto 37700 y configuración MCP histórica; dependencias degradadas en una inspección previa. | Presencia histórica; carga actual no verificada. |
 | TencentDB Agent Memory | Adaptador OpenCode/proxy oficial y configuración de endpoint; no crear plugin paralelo. | Upstream declara configuración OpenCode y proxy común. | Método documentado; despliegue local por verificar. |
 | Hindsight | MCP local/remoto del API server por banco; API HTTP/SDK para operaciones no expuestas en MCP. | Documentación oficial: MCP integrado en /mcp/{bank_id}/. | API instalada históricamente; MCP no comprobado desde OpenCode. |
@@ -35,11 +35,11 @@ Estados:
 | ECC (Everything Claude Code) | Integración nativa dedicada: submódulo fijado, sincronización de skills/, .agents/skills/ y .opencode/, build del plugin. | Rama integration/opencode-ecc-library; upstream fijado en 794513ac4b188d2bca645a9e44e258c89c8ba92e (v2.2.3), instalador y gestor de biblioteca recuperados. | Código de integración preparado; runtime y carga no comprobados. |
 | Superpowers | Plugin OpenCode oficial; skills registradas en herramienta nativa skill. Sintaxis según versión mayor de OpenCode. | README upstream documenta plugin Git y descubrimiento de skills. | Declaración histórica en config; carga efectiva no demostrada. |
 | SkillSpector | Conservar CLI y añadir comando/herramienta OpenCode nativa. | Historial muestra CLI 2.14.0 y archivos .opencode/commands/skillspector.md y .opencode/tools/skillspector_scan*.ts. | Integración local histórica; descubrimiento actual por verificar. |
-| Beads | CLI bd invocada por shell restringido; MCP solo si el release lo incluye oficialmente. | Binario compilado históricamente. | CLI presente; conexión no demostrada. |
-| Agent Browser | CLI/SDK/API existente; adaptador OpenCode mínimo o MCP si upstream lo soporta. | Código, dependencias y build Rust históricos; dashboard pendiente. | Interfaz OpenCode no demostrada. |
-| AgentShield | CLI o skill/plugin de análisis con permisos de solo lectura. | Instalado v1.2.4; ECC lo referencia como superficie de seguridad/evidencia, no necesariamente ejecutable independiente. | Instalación histórica; interfaz OpenCode pendiente. |
+| Beads | Integración nativa por `bd setup opencode`, que añade/actualiza una sección administrada en `AGENTS.md`; CLI `bd` usada por OpenCode vía shell. | Documentación upstream de Beads ofrece `bd setup opencode` y `bd setup opencode --check`; requiere reiniciar OpenCode si ya estaba abierto. | Binario compilado históricamente; integración documentada upstream, estado local no comprobado. |
+| Agent Browser | CLI `agent-browser` invocada por shell o servidor MCP stdio con `agent-browser mcp`; skills nativas instalables mediante `npx skills add vercel-labs/agent-browser`. | Repositorio oficial de Vercel documenta CLI Rust, MCP y skills para harnesses de agentes; no exige plugin OpenCode específico. | Código/build histórico; interfaz CLI/MCP upstream identificada, conexión local no comprobada. |
+| AgentShield | CLI `agentshield` invocable por shell y servidor MCP stdio mediante `agentshield serve --mcp`; el CLI también puede actuar como guardia de instalación si se integra explícitamente. | El repositorio upstream mkarvan/AgentShield documenta CLI, MCP server y plugins/hooks para otros hosts; no se halló plugin OpenCode específico. | Instalado v1.2.4 según registro histórico; interfaz CLI/MCP upstream identificada, conexión local no comprobada. |
 | Langfuse | Agent Skill, MCP o CLI según la operación; OTel/API para trazas de aplicaciones. | Documentación oficial Langfuse publica estas tres vías. | Despliegue histórico; conexión OpenCode no demostrada. |
-| TraceBrain | Inspeccionar API/SDK, MCP o CLI upstream antes de crear adaptador. | Sin evidencia primaria suficiente recuperada. | Interfaz pendiente. |
+| TraceBrain | SDK Python `TraceClient` + API HTTP/FastAPI para registrar/consultar trazas; posible integración por OTel/conversor de eventos. No se encontró servidor MCP ni plugin OpenCode oficial en el repositorio ToolBrain/TraceBrain. | README/PyPI de ToolBrain/TraceBrain documenta TraceStore API, SDK, esquema OTLP y conversores personalizados; existe otro producto homónimo Tracebrain.app con MCP, que no debe confundirse con este repositorio. | SDK/API upstream identificados; conexión OpenCode no demostrada. |
 
 ## 3. Los siete candidatos que merecen verificación prioritaria
 
@@ -87,3 +87,33 @@ La siguiente revisión debe fijar exactamente 23 IDs canónicos, nombres, reposi
 5. Definir los cambios de configuración y adaptadores que realmente falten.
 
 No se instala ni modifica nada en esta etapa de investigación. La matriz documenta mecanismos y evidencia; no afirma que las 23 conexiones estén implementadas o probadas.
+
+
+## 7. Hallazgos adicionales de investigación upstream (23-12-2026)
+
+Esta sección refina las filas con documentación primaria nueva. No modifica el inventario local ni certifica conexiones en el host.
+
+- **Beads:** su integración OpenCode es concreta y ligera: `bd setup opencode` gestiona una sección en `AGENTS.md`; `--check` permite comprobarla. No necesita que Beads se convierta en MCP.
+- **Agent Browser (Vercel):** ofrece CLI, servidor MCP stdio y skills. Son tres superficies posibles; para OpenCode basta seleccionar una sola tras comprobar el estado local. No se debe instalar la skill si ya existe un mecanismo equivalente.
+- **AgentShield (mkarvan):** ofrece CLI y `agentshield serve --mcp`. El plugin/hook documentado upstream se dirige a otros hosts; para OpenCode la ruta verificable a estudiar es MCP o shell, no declarar un plugin nativo.
+- **Tigerless Agent Memory:** ofrece `mem-mcp` y CLI `mem`; su setup de host no incluye OpenCode en la lista documentada. Por tanto, la conexión candidata para OpenCode es registrar el MCP local o invocar la CLI.
+- **Ruflo:** ofrece servidor MCP local a través de `npx ruflo@latest mcp start`; la guía concreta recuperada está enfocada a Claude Code. La compatibilidad genérica MCP no demuestra que ya esté registrado en OpenCode.
+- **Animus Forge:** el proyecto ofrece CLI/API/TUI y puede ejecutar herramientas MCP en sus workflows. Eso no significa que publique su propio servidor MCP. No se encontró plugin OpenCode oficial.
+- **ToolBrain:** es un framework de entrenamiento RL de agentes, con integración Python; no se encontró interfaz OpenCode nativa ni servidor MCP oficial.
+- **TraceBrain de ToolBrain:** ofrece API FastAPI y SDK Python `TraceClient`, además de esquema OTLP/conversores. No se encontró MCP ni plugin OpenCode en ese proyecto. El producto Tracebrain.app que sí publica MCP es un producto distinto y no debe mezclarse con este inventario.
+- **Coder Eval:** relación inversa: ejecuta OpenCode como agente bajo evaluación mediante `opencode run --format json`; no aporta por sí mismo herramientas a OpenCode. No debe contarse como una de las conexiones OpenCode → capacidad.
+- **AgentBench:** hay proyectos públicos homónimos con funciones distintas (workspace que ejecuta agentes OpenCode, benchmark de tareas, etc.). La identidad local sigue pendiente de URL de origen, paquete o commit. No consolidar ni duplicar AgentBench Core hasta resolverla.
+- **Kallam AgentRuntime:** se encontró metadato de paquete que lo describe como runtime durable Python/TypeScript, pero no una fuente primaria verificable de integración OpenCode. Hace falta recuperar la URL de repositorio/commit usada en la instalación local antes de proponer un adaptador.
+
+### Fuentes primarias nuevas
+
+- Coder Eval + OpenCode: https://github.com/UiPath/coder_eval/blob/main/docs/agents/OPENCODE.md
+- Beads + OpenCode: https://github.com/gastownhall/beads/blob/main/docs/integrations/opencode.md
+- Tigerless Agent Memory: https://github.com/tigerless-labs/agent-memory
+- Ruflo: https://github.com/ruvnet/ruflo
+- Animus Forge: https://pypi.org/project/animus-forge/
+- ToolBrain: https://github.com/ToolBrain/ToolBrain
+- Agent Browser: https://github.com/vercel-labs/agent-browser
+- AgentShield: https://github.com/mkarvan/AgentShield
+- TraceBrain: https://github.com/ToolBrain/TraceBrain
+
