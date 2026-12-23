@@ -107,3 +107,22 @@ The repository does contain `ExecutionGovernanceStore`, `ExecutionAuthorization`
 Do not attach project classification approval to an execution authorization, create a dummy task authorization, or issue an execution permit merely to approve metadata. That would conflate preparation governance with execution authority and violate the single-authorization boundary.
 
 The next inspection must determine whether another SCC decision/approval service exists outside the inspected API/service modules. If none exists, SCC needs a narrowly scoped profile/bundle approval capability under its existing governance authority, with its own permission and append-only decision event, but still no second policy engine. This is a separate governance design decision and must be tested before any provider is activated.
+
+
+## 10. SCC decision/approval audit result
+
+A recursive inventory of the SCC governance source and test directories at the D3-D audit commit found no general-purpose SCC business decision/approval service or authenticated approval command.
+
+Narrow mechanisms were inspected and excluded:
+- `ExecutionGovernanceStore` authorizes an exact project/plan/task/principal/request for execution; it is not profile approval.
+- `RecoveryApprovalStore` approves a bounded set of recovery intent IDs against a recovery-plan digest and is single-use.
+- `OpportunityEvaluationPolicy` validates a pre-existing execution authorization for one CAYU action.
+- Project-memory contradiction review records human evaluation labels for statement pairs; it is not business approval.
+- Project Director plan publication records a plan state transition, not an authenticated approval.
+- `AuthenticatedPrincipal` validates an already trusted identity DTO; `principal_resolver` is host-injected. The inspected SCC package does not define the canonical identity-provider role/permission mapping or a dedicated profile/bundle approval permission.
+
+Detailed source inventory, scope analysis, architectural decision and acceptance tests are recorded in `docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md`.
+
+**Decision:** implement a narrow SCC-owned, resource-scoped decision record/resolver only after the trusted issuer and permission contract are explicitly defined. Keep it inside the existing SCC governance package and canonical SQLite database; use append-only decisions/events, exact revision+digest binding, dedicated least-privilege approval permissions and read-only resolution. Do not create a second policy engine, database, identity system or audit subsystem. Do not change execution-authorization semantics.
+
+The decision capability must distinguish `project_profile_revision` from `preparation_bundle_revision`; approval of one never implies approval of the other, preparation, dispatch or execution. No profile store/provider or productive path may be activated before these controls and tests pass.
