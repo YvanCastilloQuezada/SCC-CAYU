@@ -427,3 +427,7 @@ Conclusión: hay una base de datos inmutable apta para definir el Snapshot, pero
 5. Añadir pruebas de mutación/replay que demuestren que un cambio de revisión o tarea no puede reutilizar la autorización anterior.
 
 No introducir un segundo Snapshot Store si la revisión publicada de Project Director puede ser la fuente canónica. Primero validar esa alternativa; solo crear una abstracción adicional si la representación existente no cubre el alcance real de la operación.
+
+La inspección complementaria de `store.py` añade otra cautela: las filas de `tasks` contienen título, descripción, estado y prioridad; el API observado crea tareas, pero no expone una operación de edición. Aun así, la tabla `tasks` no tiene triggers de inmutabilidad ligados a una revisión publicada. Los triggers de Project Director protegen la composición `plan_tasks` y dependencias, no congelan explícitamente el contenido de las filas de tarea.
+
+Por tanto, una función de digest del plan debe incluir una proyección canónica de cada tarea referenciada (al menos ID, título y descripción) además de prioridad/dependencias de la revisión; y debe garantizar que esos campos no puedan cambiar después de autorizarse. No incluir estado operativo mutable en el digest si el estado debe evolucionar durante la ejecución. La solución preferida es congelar la proyección en el Snapshot autorizado, persistir su digest y verificarlo en cada frontera; no basarse únicamente en una consulta dinámica de filas mutables.
