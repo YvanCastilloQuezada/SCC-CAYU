@@ -119,3 +119,28 @@ def test_rejects_weak_secret_and_invalid_ttl():
             users={"a": {"password": "long-enough-password", "principal_id": "dev:a"}},
             token_ttl_seconds=30,
         )
+
+
+def test_user_token_uses_dedicated_header_not_service_authorization():
+    idp = provider()
+    token = idp.authenticate('developer', 'local-development-password')
+    assert idp.resolve({'HTTP_AUTHORIZATION': 'Bearer ' + token}) is None
+    principal = idp.resolve({'HTTP_X_SCC_USER_AUTHORIZATION': 'Bearer ' + token})
+    assert principal is not None
+    assert principal.principal_id == 'dev:developer'
+
+
+def test_malformed_base64_token_is_rejected():
+    idp = provider()
+    assert idp.resolve({'HTTP_X_SCC_USER_AUTHORIZATION': 'Bearer !!!.%%%'}) is None
+
+
+def test_duplicate_principal_ids_are_rejected():
+    with pytest.raises(DevelopmentIdentityError, match='duplicate principal_id'):
+        DevelopmentIdentityProvider(
+            secret='development-only-secret-with-at-least-32-bytes',
+            users={
+                'one': {'password': 'long-password-one', 'principal_id': 'same'},
+                'two': {'password': 'long-password-two', 'principal_id': 'same'},
+            },
+        )
