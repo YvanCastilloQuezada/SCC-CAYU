@@ -170,6 +170,13 @@ class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
                     'principal_id': 'dev:observer',
                     'permissions': [],
                 },
+                'outsider': {
+                    'password_hash': DevelopmentIdentityProvider.hash_password(
+                        self.PASSWORD, salt=b'0123456789abcdeg'
+                    ),
+                    'principal_id': 'dev:outsider',
+                    'permissions': ['copilot:use'],
+                },
             },
             issuer='scc-dev-test',
             audience='scc-test',
@@ -233,7 +240,7 @@ class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
     def test_real_identity_cannot_access_another_principals_session(self):
         provider = self.make_provider()
         developer_token = provider.authenticate('developer', self.PASSWORD)
-        observer_token = provider.authenticate('observer', self.PASSWORD)
+        outsider_token = provider.authenticate('outsider', self.PASSWORD)
         app = self.make_app(provider)
 
         create_status, session = self.http_request(
@@ -243,7 +250,7 @@ class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
         self.assertEqual(create_status, '201 Created')
 
         foreign_status, foreign_payload = self.http_request(
-            app, observer_token, 'POST',
+            app, outsider_token, 'POST',
             f"/v1/copilot/sessions/{session['session_id']}/turn",
             body={'message': 'Cross-principal access'},
         )
@@ -263,5 +270,5 @@ class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
             body={'title': 'Expired token'},
         )
 
-        self.assertEqual(status, '401 Unauthorized')
-        self.assertIn('principal', payload.get('error', '').lower())
+        self.assertEqual(status, '403 Forbidden')
+        self.assertEqual(payload.get('error'), 'forbidden')
