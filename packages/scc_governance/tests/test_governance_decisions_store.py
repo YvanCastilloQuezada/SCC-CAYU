@@ -229,3 +229,16 @@ def test_approval_resolution_rejects_malformed_lookup_digest(tmp_path):
             revision=1,
             content_digest="invalid",
         )
+
+
+def test_idempotent_request_ignores_regenerated_decision_id_and_created_at(tmp_path):
+    store = SQLiteStore(tmp_path / "scc.sqlite3")
+    first = store.record_governance_decision(decision())
+    replay = store.record_governance_decision(
+        decision(decision_id="decision-regenerated",
+                 created_at="2026-12-23T13:00:00+00:00")
+    )
+
+    assert replay == first
+    assert replay["decision_id"] == "decision-001"
+    assert len(store.get_events("governance_decision", "decision-001")) == 1
