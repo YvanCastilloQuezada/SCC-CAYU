@@ -57,6 +57,7 @@ class CopilotHTTPCompositionTests(unittest.TestCase):
             "CONTENT_LENGTH": str(len(raw)),
             "wsgi.input": io.BytesIO(raw),
             "HTTP_AUTHORIZATION": "Bearer test-service-token",
+            "HTTP_X_SCC_USER_AUTHORIZATION": "Bearer test-user-token",
             "test.verified_subject": principal,
         }
         captured = {}
@@ -143,3 +144,24 @@ class CopilotHTTPCompositionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
+    def test_development_identity_provider_authenticates_real_copilot_request(self):
+        from scc_core.dev_identity import DevelopmentIdentityProvider
+
+        idp = DevelopmentIdentityProvider(
+            secret='development-only-secret-with-at-least-32-bytes',
+            users={'developer': {'password': 'local-development-password', 'principal_id': 'dev:developer', 'permissions': ['copilot:use']}},
+            issuer='scc-dev-test', audience='scc-test', token_ttl_seconds=300,
+        )
+        token = idp.authenticate('developer', 'local-development-password')
+        app = create_copilot_http_app(self.service, 'test-service-token', model=FakeModel(), principal_resolver=idp.principal_resolver())
+        raw = json.dumps({'title': 'Dev identity'}).encode('utf-8')
+        environ = {'REQUEST_METHOD': 'POST', 'PATH_INFO': '/v1/copilot/sessions', 'QUERY_STRING': '', 'CONTENT_LENGTH': str(len(raw)), 'wsgi.input': io.BytesIO(raw), 'HTTP_AUTHORIZATION': 'Bearer test-service-token', 'HTTP_X_SCC_USER_AUTHORIZATION': 'Bearer ' + token}
+        captured = {}
+        def start_response(status, headers):
+            captured['status'] = status
+        payload = b''.join(app(environ, start_response))
+        self.assertEqual(captured['status'], '201 Created')
+        self.assertEqual(json.loads(payload)['principal_id'], 'dev:developer')
