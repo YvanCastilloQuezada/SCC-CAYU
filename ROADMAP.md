@@ -1,6 +1,6 @@
 # Roadmap SCC-CAYU
 
-**Fuente de dirección:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.2.0. Este roadmap organiza la evolución; no reabre capacidades ya confirmadas como implementadas.
+**Fuente de dirección:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.3.0. Este roadmap organiza la evolución; no reabre capacidades ya confirmadas como implementadas.
 
 ## Línea 0 — Consolidación e integración documental/arquitectónica
 
@@ -11,7 +11,7 @@
 - [x] Definir AI Software Factory (14 etapas / 12 gates) y su mapeo a las rutas.
 - [x] Reconocer como integradas las capacidades transversales consolidadas por el propietario.
 - [x] Establecer documento rector y precedencia documental.
-- [ ] Completar sincronización de todos los documentos especializados y retirar afirmaciones históricas contradictorias.
+- [x] Sincronizar los documentos rectores y especializados revisados; separar decisiones vigentes de evidencia histórica y registrar la precedencia documental. La revisión futura se limita a documentos nuevos o afectados por cambios, no a repetir auditorías sin causa.
 
 ## Línea 1 — Integración técnica gobernada
 
