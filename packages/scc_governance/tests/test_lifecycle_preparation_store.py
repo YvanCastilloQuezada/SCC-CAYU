@@ -51,7 +51,7 @@ def test_persist_and_read_back_lifecycle_preparation_idempotently(tmp_path):
     assert first["created"] is True
     assert replay["created"] is False
     assert first["event_id"] == replay["event_id"]
-    assert readback == record
+    assert readback == json.loads(json.dumps(record, ensure_ascii=False))
     assert readback["evidence_digest"] == record["evidence_digest"]
 
 
