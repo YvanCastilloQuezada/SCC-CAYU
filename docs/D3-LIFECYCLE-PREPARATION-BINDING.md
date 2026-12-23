@@ -150,3 +150,6 @@ The SCC API composition now initializes the project-memory and Copilot-memory st
 ### CI feedback — OPC adapter factory import
 
 Workflow `51267180215` caught a syntax error in the newly added OPC adapter-factory test import (a literal escaped newline was committed). The production adapter module and SCC suite passed collection; OPC test collection stopped at that import. Corrected the import to a normal source newline in commit `b68149f700582adc4f44230dc8ba66f1389e194c`. A fresh full workflow is required; the failed run is retained as evidence, not ignored.
+
+
+The first import correction retained the literal escape sequence because the file contained a backslash-n rather than a newline. This was detected by rereading the committed source; commit `91d9a5aba77b2fc71fac925da1ce7d0941475afe` replaces the literal sequence with a real multiline import. Require a clean collection run before accepting the adapter factory.
