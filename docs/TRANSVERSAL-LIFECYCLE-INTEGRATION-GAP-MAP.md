@@ -253,3 +253,16 @@ The OPC suite includes the new lifecycle-preparation tests. The tests assert the
 D3-A now joins the authoritative SCC context to the existing OPC selector/prompt preparation path and emits an immutable digest-protected evidence envelope. It does not yet persist that envelope to the canonical SCC dossier/evidence store. Persistence/read-back is the next D3 task; do not create a parallel evidence database.
 
 No PR merge or productive execution enablement has occurred.
+
+
+### PR #23 — final CI result (2026-12-23)
+
+The complete workflow run `51264958041` on head `44d5a8ce2504984327fabed3627f0a75d712f0e3` concluded `success`. All three jobs passed:
+
+- `opc_agents`: **255 passed, 1 skipped** (Python 3.14.8). This includes the new lifecycle preparation binding tests.
+- `scc_governance`: **438 passed, 1 skipped, 31 subtests passed** (Python 3.14.8).
+- `cayu-app`: **45 passed, 1 warning**; `cayu check --fail-on warning --json` passed; CAYU 0.28.0 OPC ArtifactStore adapter tests: **4 passed**.
+
+The warning is a Starlette TestClient/httpx deprecation warning; it did not fail the test suite. The workflow also emitted Node.js 20 deprecation notices for GitHub Actions dependencies; these are toolchain maintenance notices, not test failures.
+
+PR #23 remains open and draft. Its base is PR #22's feature branch. CI green qualifies the branch's automated tests; it does not prove persistence of the lifecycle preparation evidence envelope, controlled-host integration, GPU execution, or production acceptance.
