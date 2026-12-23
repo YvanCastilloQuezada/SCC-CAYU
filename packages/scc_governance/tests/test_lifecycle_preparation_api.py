@@ -240,3 +240,50 @@ class TestLifecyclePreparationAPI:
         assert first["event_id"] == second["event_id"]
         assert second["created"] is False
         assert len(calls) == 1
+
+
+    def test_authenticated_principal_without_lifecycle_permission_is_rejected(self, tmp_path):
+        self.setup(tmp_path)
+        calls = []
+
+        def unprivileged_resolver(environ):
+            return AuthenticatedPrincipal(
+                "owner-1", frozenset({"copilot:use"}), "test-issuer"
+            )
+
+        app = create_app(
+            self.service, "test-token", principal_resolver=unprivileged_resolver,
+            lifecycle_preparation_adapter=lambda context: calls.append(context),
+        )
+        status, result = request(app, body=self.body())
+        assert status["status"] == "403 Forbidden"
+        assert result["error"] == "forbidden"
+        assert calls == []
+
+    def test_reusing_request_id_after_context_changes_returns_conflict(self, tmp_path):
+        self.setup(tmp_path)
+        calls = []
+
+        def adapter(context):
+            calls.append(context.context_digest)
+            return FakePreparationResult(FakeEvidence(evidence_for(context)))
+
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=adapter,
+        )
+        first_status, _ = request(app, body=self.body())
+        assert first_status["status"] == "201 Created"
+
+        from scc_core.project_memory import ProjectMemoryStore
+        ProjectMemoryStore(self.database).add_memory(
+            project_id=self.project.project_id,
+            category="FACT",
+            content="A new authoritative project constraint.",
+            source_type="MANUAL",
+            source_ref="test:changed-context",
+        )
+        second_status, second = request(app, body=self.body())
+        assert second_status["status"] == "409 Conflict"
+        assert "different lifecycle context" in second["error"]
+        assert len(calls) == 1
