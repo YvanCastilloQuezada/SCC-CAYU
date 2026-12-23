@@ -4,7 +4,7 @@ import sqlite3
 
 import pytest
 
-from scc_core.errors import AuthorizationError, ConflictError
+from scc_core.errors import AuthorizationError, ConflictError, ValidationError
 from scc_core.identity import AuthenticatedPrincipal
 from scc_core.motor_registry import MotorRegistry
 from scc_core.workload_auth import WorkloadTokenVerifier, issue_workload_token
@@ -62,7 +62,7 @@ def test_expired_and_overlong_tokens_fail_closed(tmp_path):
     verifier = WorkloadTokenVerifier(tmp_path / "scc.sqlite3", KEYS)
     with pytest.raises(AuthorizationError):
         verifier.resolve({"HTTP_X_SCC_WORKLOAD_TOKEN": _token(now=100, lifetime_seconds=30)})
-    with pytest.raises(Exception):
+    with pytest.raises(ValidationError):
         issue_workload_token(
             key_id="cayu-key", secret=SECRET, issuer="scc-workloads",
             principal_id="cayu-worker", motor_id="motor-cayu", lifetime_seconds=301,
