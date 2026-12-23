@@ -522,6 +522,44 @@ class SQLiteStore:
             raise ValidationError("only PREPARED_PENDING_SCC_APPROVAL evidence can be persisted")
         if payload.get("requires_scc_approval") is not True:
             raise ValidationError("SCC approval must remain mandatory")
+        for field in ("need_assessment_digest",):
+            value = payload.get(field)
+            if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+                raise ValidationError(f"{field} must be a lowercase SHA-256 digest")
+        for field in ("model_profile_ref", "policy_ref", "tools_ref"):
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(f"{field} must be a non-empty string")
+        manifest_ids = payload.get("manifest_ids")
+        manifest_digests = payload.get("manifest_digests")
+        assignment_digests = payload.get("assignment_context_digests")
+        prompt_tests = payload.get("prompt_tests_passed")
+        selected_agents = payload.get("selected_agents")
+        collections = (manifest_ids, manifest_digests, assignment_digests, prompt_tests, selected_agents)
+        if any(not isinstance(value, (list, tuple)) for value in collections):
+            raise ValidationError("agent, manifest, assignment and prompt-test evidence must be collections")
+        if not manifest_ids or not (
+            len(manifest_ids) == len(manifest_digests) == len(assignment_digests)
+            == len(prompt_tests) == len(selected_agents)
+        ):
+            raise ValidationError("prepared agent, manifest, assignment and prompt-test evidence must align")
+        if not all(value is True for value in prompt_tests):
+            raise ValidationError("all prompt tests must pass before preparation evidence is persisted")
+        for field, values in (
+            ("manifest_digests", manifest_digests),
+            ("assignment_context_digests", assignment_digests),
+        ):
+            if any(
+                not isinstance(value, str) or len(value) != 64
+                or any(c not in "0123456789abcdef" for c in value)
+                for value in values
+            ):
+                raise ValidationError(f"{field} must contain lowercase SHA-256 digests")
+        identity_payload = dict(payload)
+        identity_payload.pop("preparation_id", None)
+        expected_preparation_id = "prep-" + self.digest_payload(identity_payload)[:24]
+        if payload["preparation_id"] != expected_preparation_id:
+            raise ValidationError("preparation_id does not match the complete evidence envelope")
         # Reconstitute the original envelope including its verified digest.
         stored_payload = dict(payload)
         stored_payload["evidence_digest"] = supplied_digest
