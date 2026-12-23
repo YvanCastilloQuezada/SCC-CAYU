@@ -672,11 +672,11 @@ A fresh GitHub compare of each adjacent branch confirms the active dependency ch
 | PR #24 — development identity provider | PR #25 — resource decision persistence | 5 ahead / 0 behind |
 | PR #25 — resource decision persistence | PR #26 — governance decision service | 11 ahead / 0 behind |
 | PR #26 — governance decision service | PR #34 — synchronized resource revisions | 9 ahead / 0 behind |
-| PR #34 — synchronized resource revisions | PR #35 — E2E evidence ledger | 1 ahead / 0 behind |
+| PR #34 — synchronized resource revisions | PR #35 — E2E evidence ledger | Fast-forward only; 0 behind |
 
 The original PR #27 is preserved as historical evidence and remains open/draft; its head is still seven commits behind the current PR #26 branch and must not be merged. PR #34 is its synchronized successor and retains the three unique resource-revision files while preserving the complete current PR #26 history.
 
-The original PR #28 is also preserved as historical evidence. Its evidence ledger has been carried forward to PR #35, which is based directly on PR #34 and changes only the E2E evidence document. PR #35 has a clean linear comparison: 1 commit ahead, 0 behind, one file changed.
+The original PR #28 is also preserved as historical evidence. Its evidence ledger has been carried forward to PR #35, which is based directly on PR #34 and changes only the E2E evidence document. PR #35 has a clean linear comparison: fast-forward only, zero commits behind, and one file changed.
 
 ### Current CI status
 
