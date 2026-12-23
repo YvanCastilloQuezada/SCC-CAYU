@@ -101,21 +101,37 @@ The caller must not send `worker_id`. SCC derives the fencing owner as
 - submission-started: `{"fencing_token": <integer>}`
 - runtime-submission: `{"fencing_token": <integer>, "runtime_name": "...", "runtime_execution_id": "...", "status": "..."}`
 
-CAYU 0.28.0 must be adapted to obtain a fresh signed token for every request and
-omit the caller-supplied worker ID. Until that client adaptation and its
-cross-boundary tests are complete, this API change is not deployable.
+The CAYU 0.28.0 OPC client adaptation is implemented and its unit tests pass in
+CI. It obtains a fresh signed token for each lifecycle request and omits the
+caller-supplied worker ID. Live cross-process integration remains an acceptance
+gate.
 
-## Acceptance gates not yet satisfied
+## Validation evidence
 
-1. Unit tests execute successfully in the canonical Python environment.
-2. HTTP tests prove each of the four routes rejects missing, invalid, replayed,
-   wrong-motor and revoked credentials, and accepts only the matching active
-   binding.
-3. The production service launcher is identified and tested to ensure its
-   principal resolver cannot be a development/loopback resolver.
-4. CAYU 0.28.0 client signs every request with a fresh token and uses the same
-   deterministic workload-owner derivation.
-5. End-to-end claim, fencing, submission, receipt correlation and reconciliation
-   pass without issuing another authorization.
-6. CI is green. No secrets, production configuration, service restart or
-   productive execution are performed by this branch.
+GitHub Actions run 610 completed successfully on the implementation head:
+
+- SCC Governance: 521 passed, 1 skipped, 31 subtests passed (Python 3.14.8).
+- CAYU 0.28.0 app: 45 passed; cayu check --fail-on warning passed; 4 OPC
+  ArtifactStore adapter tests passed (Python 3.13).
+- OPC Agents unit-test job passed, including the workload client tests (Python
+  3.14).
+
+These results validate repository CI only. They do not establish a live service
+deployment, real credential provisioning, or cross-process operation.
+
+## Acceptance gates still open
+
+1. Identify and test the actual production SCC service launcher. It must require
+   configured HMAC workload keys for worker routes and must not silently fall
+   back to a development/loopback resolver.
+2. Provision the motor record and issuer/principal binding through a controlled
+   SCC administrative bootstrap procedure. Do not seed production identity
+   records by ad-hoc SQL.
+3. Run live cross-process claim, fencing, submission, receipt correlation,
+   recovery and reconciliation against CAYU 0.28.0 without issuing a second
+   authorization.
+4. Validate key rotation, revocation propagation, backup/restore and SQLite
+   concurrency in the target deployment environment.
+
+No secrets, production configuration, service restart or productive execution
+were performed by this branch.
