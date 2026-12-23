@@ -242,3 +242,31 @@ def test_idempotent_request_ignores_regenerated_decision_id_and_created_at(tmp_p
     assert replay == first
     assert replay["decision_id"] == "decision-001"
     assert len(store.get_events("governance_decision", "decision-001")) == 1
+
+def test_approval_cannot_be_revoked_twice_with_distinct_requests(tmp_path):
+    store = SQLiteStore(tmp_path / "scc.sqlite3")
+    store.record_governance_decision(decision())
+    store.record_governance_decision(
+        decision(
+            decision_id="decision-revoke-001",
+            request_id="request-revoke-001",
+            decision="REVOKE",
+            reason="Approval withdrawn.",
+            revokes_decision_id="decision-001",
+        )
+    )
+
+    with pytest.raises(ConflictError, match="already been revoked"):
+        store.record_governance_decision(
+            decision(
+                decision_id="decision-revoke-002",
+                request_id="request-revoke-002",
+                decision="REVOKE",
+                reason="Second revocation attempt.",
+                revokes_decision_id="decision-001",
+            )
+        )
+
+    events = store.get_events("governance_decision", "decision-revoke-001")
+    assert len(events) == 1
+    assert store.get_governance_decision("decision-revoke-002") is None
