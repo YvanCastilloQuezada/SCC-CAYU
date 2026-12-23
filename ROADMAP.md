@@ -43,3 +43,8 @@
 ## Completion rule
 
 A checkbox is not complete because code exists. It requires command output, test result, or a reproducible operational record.
+
+
+---
+
+> **Documento rector:** `00-SCC-CAYU-REFINAL.md` (edición 1.2.0). Este archivo es subordinado y debe interpretarse conforme a sus decisiones, ciclo general de nueve etapas, Ruta A/B y estándar AI Software Factory. Si existe una discrepancia, prevalece el documento 00; actualice este archivo en el mismo cambio documental.
