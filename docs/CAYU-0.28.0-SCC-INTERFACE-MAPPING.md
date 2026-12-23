@@ -262,3 +262,19 @@ The exact mechanism must be selected with the CAYU public API owners/contracts. 
 | SCC → CAYU → native durable receipt E2E | Not implemented / not tested |
 
 This section supersedes any broader reading of the earlier statement that the task-store operation contract might be available through the public scoped route. The durable contract exists, but the route does not currently expose it.
+
+## 12. SCC authorization now pins the approved execution motor — 2026-12-23
+
+The SCC governed-dispatch branch now requires the OWNER approval request to name an explicit registered, ACTIVE `motor_id`. SCC persists that selection in the existing authorization record under `limits.allowed_motor_ids`; it does not create a second authorization or infer the target from a later workload binding.
+
+At dispatch and on stable retry/recovery, SCC checks the authenticated workload's current MotorRegistry binding against the motor recorded in that original authorization. A mismatch fails closed before runtime submission. Legacy Snapshot authorizations without `allowed_motor_ids` are not accepted for Snapshot dispatch.
+
+Implications for the CAYU 0.28.0 host boundary:
+
+- The trusted CAYU admission policy must receive and enforce the SCC-approved motor as part of the operation scope; a client-supplied motor field is not authoritative.
+- A changed SCC workload-to-motor binding must not silently redirect an already-approved Snapshot operation.
+- The host must validate the SCC authorization/intent/digest and the approved motor in the same supported admission boundary that invokes native durable task creation.
+- This does not change the existing finding that public scoped `POST /tasks` currently uses `TaskStore.create_task`, not the native `TaskCreationOperation` receipt/replay path.
+- No shared SQLite access, private CAYU store access, or second admission ledger is permitted.
+
+This SCC change is CI-validated, but the corresponding CAYU host policy and native task-creation boundary remain unimplemented and require an E2E conformance test.
