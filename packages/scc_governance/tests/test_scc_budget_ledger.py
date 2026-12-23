@@ -192,7 +192,9 @@ class BudgetLedgerTests(unittest.TestCase):
             fencing_token=submit_claim.fencing_token,
         )
         governance.record_runtime_submission(
-            self.intent.intent_id, runtime_name="cayu",
+            self.intent.intent_id, worker_id="submitter",
+            fencing_token=submit_claim.fencing_token,
+            runtime_name="cayu",
             runtime_execution_id="cayu-task-atomic", status="UNKNOWN",
         )
         self.ledger.mark_unknown(
