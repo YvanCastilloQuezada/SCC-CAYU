@@ -11,13 +11,14 @@ jobs:
     name: opc_agents (unit tests; adapter tests in cayu-app)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install uv
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.1"
+          cache-suffix: ${{ github.job }}
 
       - name: Install Python 3.14
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
@@ -45,13 +46,14 @@ jobs:
     env:
       CAYU_MEMORY_EVIDENCE_KEY: "ci-only-memory-evidence-key-not-for-production-32bytes"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install uv
         if: hashFiles('cayu-app/pyproject.toml') != ''
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.1"
+          cache-suffix: ${{ github.job }}
 
       - name: Install Python 3.13
         if: hashFiles('cayu-app/pyproject.toml') != ''
@@ -88,17 +90,17 @@ jobs:
         run: |
           uv run --no-sync python -m pytest -q ../packages/opc_agents/tests/test_opportunity_artifacts.py
 
-
   scc-governance:
     name: scc_governance (imported SCC core tests)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Install uv
-        uses: astral-sh/setup-uv@v4
+        uses: astral-sh/setup-uv@v7
         with:
           version: "0.13.1"
+          cache-suffix: ${{ github.job }}
 
       - name: Install Python 3.14
         run: uv python install 3.14
@@ -110,3 +112,39 @@ jobs:
       - name: Run complete SCC governance test suite
         working-directory: packages/scc_governance
         run: uv run --extra test python -m pytest -q
+
+  scc-container:
+    name: scc-container (build + isolated liveness smoke)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Build SCC governance image
+        run: docker build --file Dockerfile.scc --tag scc-governance:ci .
+
+      - name: Start isolated SCC container
+        run: |
+          docker run --detach \
+            --name scc-governance-ci \
+            --publish 127.0.0.1:18001:8001 \
+            --tmpfs /var/lib/scc:rw,noexec,nosuid,nodev,uid=10002,gid=10002 \
+            --env SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3 \
+            --env SCC_API_BEARER_TOKEN=ci-only-bearer-token-not-for-production-32bytes \
+            --env 'SCC_WORKLOAD_TOKEN_KEYS={"ci":{"secret":"ci-only-workload-key-not-for-production-32bytes","issuer":"scc-workloads","principal_id":"cayu-worker","motor_id":"cayu-028","permissions":["execution:worker"]}}' \
+            scc-governance:ci
+
+      - name: Verify SCC container liveness
+        run: |
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:18001/healthz; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker ps -a --filter name=scc-governance-ci
+          docker logs scc-governance-ci || true
+          exit 1
+
+      - name: Stop isolated SCC container
+        if: always()
+        run: docker stop scc-governance-ci || true

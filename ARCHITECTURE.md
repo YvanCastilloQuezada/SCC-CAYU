@@ -11,9 +11,9 @@ Cayu is the sole owner of model inference, agents, task/session lifecycle, worke
 
 The generated upstream application is the source of truth for its own application composition. This repository must not fork framework internals.
 
-### SCC (governance authority; later phase)
+### SCC (governance authority; separately deployed service)
 
-SCC will own business concepts and decisions: portfolio, opportunity, project, business case, lifecycle gates, stakeholder decisions, financial budgets, schedule commitments, acceptance, and operational oversight.
+SCC owns business concepts and decisions: portfolio, opportunity, project, business case, lifecycle gates, stakeholder decisions, financial budgets, schedule commitments, acceptance, and operational oversight.
 
 SCC will communicate with Cayu over authenticated, versioned public interfaces. It will not import Cayu's private Python modules or read/write Cayu's database.
 
@@ -29,13 +29,15 @@ SCC will communicate with Cayu over authenticated, versioned public interfaces. 
 ## 3. Deployment topology
 
 Initial topology is deliberately small:
-- one Cayu application service;
-- Cayu's generated web application/dashboard;
-- persistent Cayu storage;
+- one CAYU application service and its generated web application/dashboard;
+- one separately deployed SCC governance API service;
+- separate persistent CAYU and SCC SQLite volumes;
 - optionally one or more separately managed Cayu workers when the generated app explicitly configures them;
 - an isolated Docker coding sandbox only when the app requires coding execution.
 
-No database container is added without a verified need. SQLite is retained for a single-node initial deployment if generated project defaults support it. A multi-node deployment requires a deliberate PostgreSQL design and tested migration path.
+No database container is added without a verified need. SQLite is retained for the single-node initial deployment, with separate files/volumes for SCC and CAYU. A multi-node deployment requires a deliberate PostgreSQL design and tested migration path.
+
+The SCC API is a separately deployed service and communicates with CAYU only through authenticated, versioned interfaces. Its current deployment entry point is intentionally worker-identity-only: human/service routes remain fail-closed until a real identity provider is configured. SCC startup does not configure a runtime adapter or authorize dispatch.
 
 ## 4. Repository strategy
 
