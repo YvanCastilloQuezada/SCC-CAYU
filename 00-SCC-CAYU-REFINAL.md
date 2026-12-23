@@ -335,7 +335,7 @@ PR #7 y PR #13 se cerraron sin fusionar; sus piezas relevantes se absorbieron en
 - `docs/strategy/MATURITY_LEVELS.md` — niveles de madurez.
 - `docs/strategy/ROADMAP.md` — roadmap estratégico.
 - `docs/AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md` — estándar normativo de producción de software.
-- `docs/00-RUTA-COMPLETA-E2E-SCC-CAYU.md` — mapa técnico de integración y aceptación E2E.
+- `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` — mapa técnico de integración y aceptación E2E.
 - Documentos Ruta A: `STAGE_01_PRELIMINARY_STUDY.md`, `STAGE_02_PREINVESTMENT.md`, `STAGE_03_PRODUCT_BLUEPRINT.md`, `STAGE_04_FEASIBILITY.md`, `ROUTE_A_STAGES_05_10.md`.
 - Documento Ruta B: `ROUTE_B_EXISTING_PRODUCT.md`.
 - `MASTER-PROJECT-HANDOFF.md` — continuidad y decisiones del proyecto.
