@@ -724,3 +724,28 @@ Run one isolated, non-production integration environment with:
 The run must capture process IDs/roles, HTTP request correlation, database row counts, event sequence, authorization ID, intent ID, CAYU task ID, request/snapshot digest, executor identity, fencing token and final receipt digest. Secrets must be redacted. It must not use production credentials or enable external side effects.
 
 **Current disposition:** the code architecture is ready for a controlled cross-process test harness, but end-to-end acceptance remains NOT PROVEN until that run and its failure injections pass. Preserve the existing implementation; do not introduce a second worker, queue, dispatcher, authorization, database or audit store.
+
+### Phase 3 correction — active CAYU HTTP dispatcher confirmed
+
+A follow-up comparison against the canonical E2E route document and the active CAYU tree narrows the gap further. The dispatcher and HTTP entrypoint already exist; they must not be recreated.
+
+Verified implementation:
+- `cayu-app/integrations/http/__init__.py`: active POST `/app/internal/scc/opportunity-evaluations` authenticates the machine token and invokes `submit_opportunity_evaluation()` using the real `SCCDispatchClient`.
+- The same router exposes task readback and artifact readback endpoints with receipt, task identity, authorization, intent, digest and SHA-256 checks.
+- `cayu-app/operations/opportunity_dispatch.py`: deterministic task ID `scc-opportunity-{intent_id}`; registers the runtime identity with SCC before publishing the task to CAYU workers; recovers the same task instead of creating another.
+- `cayu-app/operations/opportunity_worker.py`: native CAYU worker verifies the submitted intent through the read-only SCC authorization adapter and persists the correlated result/receipt.
+- The historical `run_cayu_http_server.py` remains excluded and must not be revived.
+
+Existing test coverage is still not the complete E2E:
+- `cayu-app/tests/test_opportunity_dispatch.py`: five tests, using fake dispatch client/app/task store.
+- `cayu-app/tests/test_opportunity_worker.py`: fake authorization adapter and workflow.
+- `cayu-app/tests/test_web_app.py`: real FastAPI router with TestClient for GET readback/artifact checks, but in-memory task store and simulated task; no POST dispatch through real SCC.
+- No inspected test invokes the active CAYU POST route against an independent SCC HTTP process and then runs the native CAYU worker against persistent temporary stores.
+
+The remaining test task is therefore precisely bounded: two independent processes, real SCC deployment API, real CAYU 0.28.0 router and task store, real `SCCDispatchClient`, real `submit_opportunity_evaluation`, real native worker, real `SCCAuthorizationAdapter`, durable receipt and artifact readback. Only external model inference may be deterministic/stubbed.
+
+### Snapshot-binding question to verify, not assume
+
+The active execution-governance, governed-dispatch and CAYU opportunity files inspected in this pass contain `request_digest`, project/plan/task IDs, authorization ID and dispatch-intent ID, but no explicit `snapshot_id` or `snapshot_digest` field. The canonical E2E acceptance contract describes authorization for one operation/Snapshot. The harness must determine whether the exact Snapshot is already represented by an immutable request/plan artifact and its digest, or whether the canonical dispatch contract needs an explicit Snapshot reference. Do not silently equate a plan ID or generic request digest with a Snapshot identity without proving that equivalence.
+
+This is a contract-verification gate, not permission to create a second authorization or an alternate dispatch path.
