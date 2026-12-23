@@ -145,3 +145,8 @@ This closes the software composition seam while preserving independent package i
 
 
 The SCC API composition now initializes the project-memory and Copilot-memory stores once at application startup, reusing the existing Copilot session memory when it is bound to the canonical SCC database. It rejects in-memory SQLite for this multi-store boundary and rejects a Copilot memory store pointing at another database. This avoids opening/initializing two new stores on every preparation request and prevents accidental cross-database context assembly.
+
+
+### CI feedback — OPC adapter factory import
+
+Workflow `51267180215` caught a syntax error in the newly added OPC adapter-factory test import (a literal escaped newline was committed). The production adapter module and SCC suite passed collection; OPC test collection stopped at that import. Corrected the import to a normal source newline in commit `b68149f700582adc4f44230dc8ba66f1389e194c`. A fresh full workflow is required; the failed run is retained as evidence, not ignored.
