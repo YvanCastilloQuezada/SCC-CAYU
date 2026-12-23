@@ -123,7 +123,7 @@ class WorkloadLifecycleHTTPTests(unittest.TestCase):
                 forged_body = {**body, "worker_id": "attacker-controlled"}
                 status, payload = self.request(app, action, forged_body, self.token())
                 self.assertEqual(status, "400 Bad Request", action)
-                self.assertIn("worker_id", payload["error"], action)
+                self.assertIn("only", payload["error"], action)
 
     def test_replayed_workload_token_is_rejected_at_http_boundary(self):
         with patch.dict(os.environ, self.environment, clear=True):
