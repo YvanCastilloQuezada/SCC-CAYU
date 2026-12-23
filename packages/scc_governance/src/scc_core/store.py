@@ -485,6 +485,111 @@ class SQLiteStore:
             raise ValidationError("Persisted operation request failed its digest check")
         return request
 
+    def record_lifecycle_preparation(
+        self, evidence: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Append one immutable, idempotent preparation record to SCC audit_events.
+
+        The existing SCC SQLiteStore remains the only persistence authority. A
+        preparation can be replayed with identical bytes, but a stable preparation
+        ID cannot be rebound to different evidence.
+        """
+        if not isinstance(evidence, dict):
+            raise ValidationError("lifecycle preparation evidence must be a mapping")
+        payload = dict(evidence)
+        supplied_digest = payload.pop("evidence_digest", None)
+        if not isinstance(supplied_digest, str) or len(supplied_digest) != 64:
+            raise ValidationError("lifecycle preparation evidence digest is missing or malformed")
+        if self.digest_payload(payload) != supplied_digest:
+            raise ValidationError("lifecycle preparation evidence digest mismatch")
+        required = (
+            "preparation_id", "principal_id", "project_id", "request_id",
+            "stage_id", "plan_id", "plan_revision", "task_id", "context_digest",
+        )
+        for field in required:
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(f"{field} must be a non-empty string")
+        revision = payload.get("plan_revision")
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+            raise ValidationError("plan_revision must be a positive integer")
+        context_digest = payload.get("context_digest")
+        if len(context_digest) != 64 or any(c not in "0123456789abcdef" for c in context_digest):
+            raise ValidationError("context_digest must be a lowercase SHA-256 digest")
+        if payload.get("readiness") != "PREPARED_PENDING_SCC_APPROVAL":
+            raise ValidationError("only PREPARED_PENDING_SCC_APPROVAL evidence can be persisted")
+        if payload.get("requires_scc_approval") is not True:
+            raise ValidationError("SCC approval must remain mandatory")
+        # Reconstitute the original envelope including its verified digest.
+        stored_payload = dict(payload)
+        stored_payload["evidence_digest"] = supplied_digest
+        serialized = json.dumps(
+            stored_payload, sort_keys=True, ensure_ascii=False,
+            separators=(",", ":"), allow_nan=False,
+        )
+        preparation_id = payload["preparation_id"]
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            rows = conn.execute(
+                """SELECT event_id, occurred_at, payload_json FROM audit_events
+                   WHERE aggregate_type=? AND aggregate_id=? AND event_type=?
+                   ORDER BY occurred_at, event_id""",
+                ("lifecycle_preparation", preparation_id, "lifecycle.preparation.recorded"),
+            ).fetchall()
+            if rows:
+                if len(rows) != 1 or rows[0]["payload_json"] != serialized:
+                    raise ConflictError(
+                        "preparation_id already exists with different or duplicate evidence"
+                    )
+                conn.commit()
+                return {
+                    "preparation_id": preparation_id,
+                    "event_id": rows[0]["event_id"],
+                    "evidence_digest": supplied_digest,
+                    "created": False,
+                }
+            event_id = new_id("evt")
+            occurred_at = utc_now()
+            conn.execute(
+                """INSERT INTO audit_events
+                   (event_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (event_id, "lifecycle_preparation", preparation_id,
+                 "lifecycle.preparation.recorded", occurred_at, serialized),
+            )
+            conn.commit()
+        return {
+            "preparation_id": preparation_id,
+            "event_id": event_id,
+            "evidence_digest": supplied_digest,
+            "created": True,
+        }
+
+    def get_lifecycle_preparation(self, preparation_id: str) -> dict[str, Any]:
+        """Read back and independently verify one immutable SCC preparation record."""
+        if not isinstance(preparation_id, str) or not preparation_id.strip():
+            raise ValidationError("preparation_id must be a non-empty string")
+        events = self.get_events("lifecycle_preparation", preparation_id.strip())
+        matches = [
+            event for event in events
+            if event["event_type"] == "lifecycle.preparation.recorded"
+        ]
+        if not matches:
+            raise NotFoundError(f"Lifecycle preparation not found: {preparation_id}")
+        if len(matches) != 1:
+            raise ConflictError("Lifecycle preparation has duplicate canonical records")
+        payload = matches[0]["payload"]
+        if not isinstance(payload, dict):
+            raise ValidationError("Persisted lifecycle preparation payload is not an object")
+        supplied_digest = payload.get("evidence_digest")
+        digest_payload = dict(payload)
+        digest_payload.pop("evidence_digest", None)
+        if not isinstance(supplied_digest, str) or self.digest_payload(digest_payload) != supplied_digest:
+            raise ValidationError("Persisted lifecycle preparation evidence digest is invalid")
+        if payload.get("preparation_id") != preparation_id:
+            raise ConflictError("Persisted lifecycle preparation ID does not match its aggregate")
+        return payload
+
     def record_event(
         self, aggregate_type: str, aggregate_id: str,
         event_type: str, payload: dict[str, Any]
