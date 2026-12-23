@@ -16,7 +16,7 @@ def provider(clock=lambda: 1_800_000_000):
         secret="development-only-secret-with-at-least-32-bytes",
         users={
             "developer": {
-                "password": "local-development-password",
+                "password_hash": DevelopmentIdentityProvider.hash_password("local-development-password", salt=b"0123456789abcdef"),
                 "principal_id": "dev:developer",
                 "permissions": ["copilot:use", "lifecycle:prepare"],
             }
@@ -62,7 +62,7 @@ def test_token_tampering_and_wrong_audience_are_rejected():
     other_audience = DevelopmentIdentityProvider(
         secret="development-only-secret-with-at-least-32-bytes",
         users={"developer": {
-            "password": "local-development-password",
+            "password_hash": DevelopmentIdentityProvider.hash_password("local-development-password", salt=b"0123456789abcdef"),
             "principal_id": "dev:developer",
             "permissions": ["copilot:use"],
         }},
@@ -111,7 +111,7 @@ def test_requires_explicit_enable_flag_and_valid_configuration(monkeypatch):
 def test_rejects_weak_secret_and_invalid_ttl():
     with pytest.raises(DevelopmentIdentityError, match="at least 32 bytes"):
         DevelopmentIdentityProvider(secret="short", users={"a": {
-            "password": "long-enough-password", "principal_id": "dev:a"
+            "password_hash": DevelopmentIdentityProvider.hash_password("long-enough-password", salt=b"0123456789abcdef"), "principal_id": "dev:a"
         }})
     with pytest.raises(DevelopmentIdentityError, match="between 60 and 3600"):
         DevelopmentIdentityProvider(
@@ -140,8 +140,8 @@ def test_duplicate_principal_ids_are_rejected():
         DevelopmentIdentityProvider(
             secret='development-only-secret-with-at-least-32-bytes',
             users={
-                'one': {'password': 'long-password-one', 'principal_id': 'same'},
-                'two': {'password': 'long-password-two', 'principal_id': 'same'},
+                'one': {'password_hash': DevelopmentIdentityProvider.hash_password('long-password-one', salt=b'0123456789abcdef'), 'principal_id': 'same'},
+                'two': {'password_hash': DevelopmentIdentityProvider.hash_password('long-password-two', salt=b'fedcba9876543210'), 'principal_id': 'same'},
             },
         )
 
@@ -156,7 +156,7 @@ def test_interactive_cli_issues_token_only_when_development_is_enabled(monkeypat
     monkeypatch.setenv(
         "SCC_DEV_IDP_USERS_JSON",
         json.dumps({"developer": {
-            "password": "local-development-password",
+            "password_hash": DevelopmentIdentityProvider.hash_password("local-development-password", salt=b"0123456789abcdef"),
             "principal_id": "dev:developer",
             "permissions": ["copilot:use"],
         }}),
@@ -183,3 +183,59 @@ def test_interactive_cli_fails_closed_outside_development(monkeypatch, capsys):
     captured = capsys.readouterr()
     assert captured.out == ""
     assert "not issued" in captured.err
+
+
+def test_plaintext_password_configuration_is_rejected():
+    with pytest.raises(DevelopmentIdentityError, match="plaintext passwords are not accepted"):
+        DevelopmentIdentityProvider(
+            secret="development-only-secret-with-at-least-32-bytes",
+            users={"developer": {"password": "local-development-password",
+                                 "principal_id": "dev:developer"}},
+        )
+
+
+def test_login_attempts_are_locked_after_five_failures():
+    now = [100.0]
+    idp = DevelopmentIdentityProvider(
+        secret="development-only-secret-with-at-least-32-bytes",
+        users={"developer": {
+            "password_hash": DevelopmentIdentityProvider.hash_password(
+                "local-development-password", salt=b"0123456789abcdef"
+            ),
+            "principal_id": "dev:developer",
+        }},
+        monotonic_clock=lambda: now[0],
+    )
+    for _ in range(5):
+        with pytest.raises(DevelopmentIdentityError, match="invalid development credentials"):
+            idp.authenticate("developer", "wrong-password")
+    with pytest.raises(DevelopmentIdentityError, match="lockout window"):
+        idp.authenticate("developer", "local-development-password")
+    now[0] += 61
+    assert idp.authenticate("developer", "local-development-password")
+
+
+def test_token_with_extra_claim_is_rejected():
+    idp = provider()
+    token = idp.authenticate("developer", "local-development-password")
+    encoded, signature = token.split(".")
+    payload = json.loads(base64.urlsafe_b64decode(encoded + "=" * (-len(encoded) % 4)))
+    payload["permissions"] = ["execution:dispatch"]
+    changed = base64.urlsafe_b64encode(
+        json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
+    ).rstrip(b"=").decode()
+    assert idp.resolve(bearer(changed + "." + signature)) is None
+
+
+def test_token_ttl_is_capped_at_fifteen_minutes():
+    with pytest.raises(DevelopmentIdentityError, match="60 and 900"):
+        DevelopmentIdentityProvider(
+            secret="development-only-secret-with-at-least-32-bytes",
+            users={"developer": {
+                "password_hash": DevelopmentIdentityProvider.hash_password(
+                    "local-development-password", salt=b"0123456789abcdef"
+                ),
+                "principal_id": "dev:developer",
+            }},
+            token_ttl_seconds=1800,
+        )
