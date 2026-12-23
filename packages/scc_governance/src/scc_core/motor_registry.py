@@ -112,6 +112,17 @@ class MotorRegistry:
                 CREATE TRIGGER IF NOT EXISTS motor_registry_events_no_delete
                     BEFORE DELETE ON motor_registry_events
                     BEGIN SELECT RAISE(ABORT, 'motor registry events are append-only'); END;
+                CREATE TABLE IF NOT EXISTS scc_bootstrap_guard (
+                    singleton INTEGER PRIMARY KEY CHECK(singleton = 1),
+                    consumed_by TEXT NOT NULL,
+                    consumed_at TEXT NOT NULL
+                );
+                CREATE TRIGGER IF NOT EXISTS scc_bootstrap_guard_no_update
+                    BEFORE UPDATE ON scc_bootstrap_guard
+                    BEGIN SELECT RAISE(ABORT, 'SCC bootstrap guard is immutable'); END;
+                CREATE TRIGGER IF NOT EXISTS scc_bootstrap_guard_no_delete
+                    BEFORE DELETE ON scc_bootstrap_guard
+                    BEGIN SELECT RAISE(ABORT, 'SCC bootstrap guard is immutable'); END;
             """)
 
     @staticmethod
@@ -191,6 +202,64 @@ class MotorRegistry:
             except sqlite3.IntegrityError as exc:
                 conn.rollback()
                 raise ConflictError("workload principal already has an active motor binding") from exc
+            except Exception:
+                conn.rollback()
+                raise
+
+    def bootstrap_motor_binding(
+        self, motor_id: str, motor_type: str, issuer: str, principal_id: str,
+        *, created_by: str,
+    ) -> tuple[MotorRecord, MotorBinding]:
+        """Atomically create the initial motor and workload binding exactly once."""
+        motor_id = _required(motor_id, "motor_id", 128)
+        motor_type = _required(motor_type, "motor_type", 64)
+        issuer = _required(issuer, "issuer", 256)
+        principal_id = _required(principal_id, "principal_id", 256)
+        created_by = _required(created_by, "created_by", 256)
+        now, binding_id = _now(), "mb_" + uuid.uuid4().hex
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if conn.execute(
+                    "SELECT 1 FROM scc_bootstrap_guard WHERE singleton=1"
+                ).fetchone():
+                    raise ConflictError("SCC initial bootstrap has already been consumed")
+                if conn.execute("SELECT 1 FROM execution_motors LIMIT 1").fetchone():
+                    raise ConflictError("motor registry is not empty; bootstrap is forbidden")
+                conn.execute(
+                    "INSERT INTO scc_bootstrap_guard(singleton,consumed_by,consumed_at) VALUES(1,?,?)",
+                    (created_by, now),
+                )
+                conn.execute(
+                    """INSERT INTO execution_motors
+                       (motor_id,motor_type,status,created_by,created_at,updated_at)
+                       VALUES(?,?,'ACTIVE',?,?,?)""",
+                    (motor_id, motor_type, created_by, now, now),
+                )
+                conn.execute(
+                    """INSERT INTO motor_workload_bindings
+                       (binding_id,issuer,principal_id,motor_id,status,created_by,created_at)
+                       VALUES(?,?,?,?, 'ACTIVE',?,?)""",
+                    (binding_id, issuer, principal_id, motor_id, created_by, now),
+                )
+                self._event(conn, "motor", motor_id, "MOTOR_REGISTERED", now,
+                            {"motor_type": motor_type, "created_by": created_by,
+                             "bootstrap": True})
+                self._event(conn, "workload_binding", binding_id, "WORKLOAD_BOUND", now,
+                            {"issuer": issuer, "principal_id": principal_id,
+                             "motor_id": motor_id, "created_by": created_by,
+                             "bootstrap": True})
+                motor = conn.execute(
+                    "SELECT * FROM execution_motors WHERE motor_id=?", (motor_id,)
+                ).fetchone()
+                binding = conn.execute(
+                    "SELECT * FROM motor_workload_bindings WHERE binding_id=?", (binding_id,)
+                ).fetchone()
+                conn.commit()
+                return self._motor(motor), self._binding(binding)
+            except sqlite3.IntegrityError as exc:
+                conn.rollback()
+                raise ConflictError("initial SCC motor bootstrap conflicts with registry state") from exc
             except Exception:
                 conn.rollback()
                 raise
