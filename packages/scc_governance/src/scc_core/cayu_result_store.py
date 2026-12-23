@@ -11,9 +11,11 @@ from typing import Any
 
 def _database_path() -> Path:
     configured = os.environ.get("CAYU_DB_PATH")
-    if configured:
-        return Path(configured).expanduser().resolve()
-    return Path("/home/arki/SCC/var/cayu/cayu.sqlite3")
+    if not configured or not configured.strip():
+        raise RuntimeError(
+            "CAYU_DB_PATH must be configured explicitly; refusing an implicit database location"
+        )
+    return Path(configured).expanduser().resolve()
 
 
 def _json_value(value: Any) -> Any:
