@@ -6,7 +6,8 @@ Status: temporary development adapter. It is not approved for production.
 
 The provider lives inside `scc_core` and implements the existing `AuthenticatedPrincipal` / `principal_resolver` boundary. It does not create a second identity contract, database, permission engine or audit store.
 
-- Local username/password authentication using PBKDF2-SHA256 password verifiers (310,000 iterations; unique 16-byte salts). Plaintext password configuration is rejected.\n- In-process lockout after five failed attempts for a username within the lockout window. This is a development safeguard, not distributed rate limiting.
+- Local username/password authentication using PBKDF2-SHA256 password verifiers (310,000 iterations; unique 16-byte salts). Plaintext password configuration is rejected.
+- In-process lockout after five failed attempts for a username within the lockout window. This is a development safeguard, not distributed rate limiting.
 - Short-lived HMAC-SHA256 signed bearer tokens (default 15 minutes; maximum 15 minutes).
 - Fixed issuer and audience checks.
 - Server-side permission mapping. Token claims cannot grant permissions.
@@ -51,7 +52,9 @@ from scc_core.dev_identity import DevelopmentIdentityProvider
 
 provider = DevelopmentIdentityProvider.from_env()
 access_token = provider.authenticate("developer", "local-development-password")
-# SCC API headers:\n# Authorization: Bearer <SCC service token>\n# X-SCC-User-Authorization: Bearer <access_token>
+# SCC API headers:
+# Authorization: Bearer <SCC service token>
+# X-SCC-User-Authorization: Bearer <access_token>
 ```
 
 The SCC service bearer token remains a separate service-to-service credential. The WSGI API reserves Authorization for that service token. Send the development user's token in X-SCC-User-Authorization; the resolver reads only that dedicated header. Do not use the service token as a human identity.
@@ -72,4 +75,8 @@ PYTHONPATH=packages/scc_governance/src python -m scc_core.dev_identity
 ```
 
 The command prompts for the username and reads the password without echoing it. It prints only the short-lived user token to standard output; the header guidance is written to standard error. Send that token in `X-SCC-User-Authorization: Bearer <token>` and keep the SCC service credential in `Authorization: Bearer <service-token>`. Do not paste tokens into shell history, logs, tickets or committed files. This CLI is a local development convenience, not a production login mechanism.
-\n\n## Hardening boundaries\n\nThe in-process failed-login lockout resets when the process restarts and is not shared across workers. Keep the development CLI local to the workstation, do not expose a login service on the network, and do not treat this control as a substitute for edge rate limiting. Access tokens are limited to 15 minutes and the verifier rejects malformed tokens, unknown claims, invalid time relationships, invalid signatures and oversized credentials. This adapter still has no MFA, federation, centralized revocation, persistent lockout, credential rotation or production-grade account lifecycle.\n
+
+
+## Hardening boundaries
+
+The in-process failed-login lockout resets when the process restarts and is not shared across workers. Keep the development CLI local to the workstation, do not expose a login service on the network, and do not treat this control as a substitute for edge rate limiting. Access tokens are limited to 15 minutes and the verifier rejects malformed tokens, unknown claims, invalid time relationships, invalid signatures and oversized credentials. This adapter still has no MFA, federation, centralized revocation, persistent lockout, credential rotation or production-grade account lifecycle.
