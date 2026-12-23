@@ -341,3 +341,15 @@ CI run `51267494769`, implementation head `a9ed96f0832eaa00d714af68e552349837bb9
 The only CAYU warning is the existing Starlette TestClient/httpx deprecation warning. The final PR #23 head after qualification contains documentation-only follow-up.
 
 **Remaining non-negotiable gate:** no deployment-specific trusted provider has yet been configured to populate `LifecyclePreparationInputs` from authoritative project/domain, overlay, model-profile, policy and tools sources. SCC project records do not establish all OPC classification fields. Do not infer them from memory or model output. D3-C code is test-qualified, but production preparation is not enabled. Next: implement/configure the real provider from verified sources and run the endpoint against the target SCC DB; only then proceed to authorization/dispatch/receipt E2E.
+
+
+### D3-C final regression CI — 2026-12-23
+
+Latest complete workflow: `51267860357`, head `2e4f502836676567921c020fdd6fc0df5d48b8c4`, all jobs SUCCESS:
+- OPC Agents: **259 passed, 1 skipped**.
+- SCC Governance: **453 passed, 1 skipped, 31 subtests passed**.
+- CAYU app: **45 passed, 1 warning**.
+- CAYU 0.28.0 ArtifactStore: **4 passed**.
+- CAYU check: PASS.
+
+This run includes least-privilege denial for principals without `lifecycle:prepare` and stale-context rejection when the same request ID is replayed after project memory changes. Exact retries with unchanged context return the original evidence without re-running OPC.
