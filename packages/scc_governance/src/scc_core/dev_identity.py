@@ -203,3 +203,30 @@ class DevelopmentIdentityProvider:
 def build_development_principal_resolver_from_env():
     """Build a development resolver; never silently fall back to this provider."""
     return DevelopmentIdentityProvider.from_env().principal_resolver()
+
+
+def main() -> None:
+    """Issue a development user token interactively; never expose a network login route."""
+    import getpass
+    import sys
+
+    try:
+        provider = DevelopmentIdentityProvider.from_env()
+        username = input("SCC development username: ").strip()
+        password = getpass.getpass("SCC development password: ")
+        token = provider.authenticate(username, password)
+    except (DevelopmentIdentityError, EOFError, KeyboardInterrupt) as exc:
+        message = "authentication cancelled" if isinstance(exc, KeyboardInterrupt) else str(exc)
+        print(f"SCC development token not issued: {message}", file=sys.stderr)
+        return
+
+    print(token)
+    print(
+        "Use as X-SCC-User-Authorization: Bearer <token>; "
+        "keep Authorization for the SCC service token.",
+        file=sys.stderr,
+    )
+
+
+if __name__ == "__main__":
+    main()
