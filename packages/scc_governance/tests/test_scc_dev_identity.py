@@ -29,7 +29,7 @@ def provider(clock=lambda: 1_800_000_000):
 
 
 def bearer(token):
-    return {"HTTP_AUTHORIZATION": "Bearer " + token}
+    return {"HTTP_X_SCC_USER_AUTHORIZATION": "Bearer " + token}
 
 
 def test_authenticate_and_resolve_uses_server_side_permissions():
