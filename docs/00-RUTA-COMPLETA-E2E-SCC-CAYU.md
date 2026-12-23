@@ -366,8 +366,9 @@ Los PR #29–#32 estaban basados en la rama antigua de PR #27 y contenían diver
 
 - PR #34: feat/scc-governance-resource-revisions-sync-20261223
 - PR #36: feat/scc-workload-identity-stack-sync-20261223
-- Head PR #36: bb0601d116f6ac862697e7616e80dd2eff58cbdc
-- Compare PR #34 → PR #36: 1 commit ahead, 0 behind.
+- Runtime code commit PR #36: bb0601d116f6ac862697e7616e80dd2eff58cbdc
+- Latest PR #36 head: accc31eaf09fe49acd5407a1960e2adf389ec388 (documentation-only)
+- Compare PR #34 → PR #36: fast-forward only, zero commits behind.
 - Cambios trasladados: 23 archivos de la línea PR #29–#32.
 - Se excluyeron los tres archivos del registro de revisiones de recursos; PR #34 conserva sus versiones endurecidas.
 - El árbol final incluye la implementación de bootstrap de motor/principal, el servicio SCC aislado, la identidad HMAC y la prueba HTTP cross-process.
