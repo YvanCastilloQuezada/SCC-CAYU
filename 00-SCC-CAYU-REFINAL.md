@@ -916,7 +916,7 @@ Toda modificación de arquitectura, ciclo, rutas, responsabilidades, contratos o
 
 ## 21.1 Resultado de la sincronización
 
-La edición 1.2.0 se sometió a una revisión de referencias y precedencia en la rama de documentación. Se mantiene un único documento rector en la raíz. Los documentos técnicos de `docs/` son especificaciones, ADR, benchmarks o registros especializados subordinados; no son documentos rectores alternativos.
+La edición 1.2.0 fue la base sometida a revisión; el resultado de esta fase queda incorporado en la edición 1.3.0 mediante una revisión de referencias y precedencia en la rama de documentación. Se mantiene un único documento rector en la raíz. Los documentos técnicos de `docs/` son especificaciones, ADR, benchmarks o registros especializados subordinados; no son documentos rectores alternativos.
 
 Se reconciliaron las referencias de vigencia en:
 - `docs/adr/ADR-0001-cayu-motor-scc-gobierno.md`: la decisión SCC gobierna/CAYU ejecuta permanece vigente; el aplazamiento inicial de Docker/integración completa queda identificado como histórico.
