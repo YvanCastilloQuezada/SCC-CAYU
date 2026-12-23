@@ -2,7 +2,7 @@
 ## Documento rector vivo: empresa, arquitectura, estado y plan integral de evolución
 
 **Identificador:** SCC-CAYU-00  
-**Versión:** 1.2.0  
+**Versión:** 1.3.0  
 **Fecha de corte inicial:** 2026-12-23  
 **Estado:** documento rector canónico; edición 1.2.0 — integración de marcos, precedencia documental y normalización de referencias  
 **Repositorio:** `YvanCastilloQuezada/SCC-CAYU`  
