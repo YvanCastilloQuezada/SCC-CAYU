@@ -258,3 +258,14 @@ __all__ += [
     "verify_opportunity_dossier",
 ]
 
+
+
+from .lifecycle_preparation import (
+    LifecyclePreparationError, LifecyclePreparationEvidence,
+    LifecyclePreparationResult, prepare_lifecycle_work,
+)
+
+__all__ += [
+    "LifecyclePreparationError", "LifecyclePreparationEvidence",
+    "LifecyclePreparationResult", "prepare_lifecycle_work",
+]
