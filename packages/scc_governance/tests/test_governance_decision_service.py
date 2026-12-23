@@ -123,3 +123,32 @@ def test_service_does_not_call_authorizer_for_unknown_resource(tmp_path):
     with pytest.raises(ValidationError, match="was not found"):
         service.record(principal(), payload())
     assert called == []
+
+
+def test_service_replay_returns_original_decision_without_duplicate_audit_event(tmp_path):
+    store = SQLiteStore(tmp_path / "scc.sqlite3")
+    service = GovernanceDecisionService(
+        store,
+        resource_resolver=lambda *args: canonical_resource(),
+        authorization_resolver=lambda *args: "policy:deployment-controlled-v1",
+    )
+
+    first = service.record(principal(), payload())
+    replay = service.record(principal(), payload())
+
+    assert replay == first
+    assert replay["decision_id"] == first["decision_id"]
+    assert len(store.get_events("governance_decision", first["decision_id"])) == 1
+
+
+def test_service_replay_with_changed_intent_conflicts(tmp_path):
+    store = SQLiteStore(tmp_path / "scc.sqlite3")
+    service = GovernanceDecisionService(
+        store,
+        resource_resolver=lambda *args: canonical_resource(),
+        authorization_resolver=lambda *args: "policy:deployment-controlled-v1",
+    )
+
+    service.record(principal(), payload())
+    with pytest.raises(Exception, match="request_id reused with different content"):
+        service.record(principal(), payload(reason="Changed after the first submission."))
