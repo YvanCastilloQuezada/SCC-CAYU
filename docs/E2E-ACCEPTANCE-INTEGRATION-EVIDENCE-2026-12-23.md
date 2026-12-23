@@ -262,3 +262,51 @@ The implementation contains most of the domain mechanisms needed for the circuit
 
 No runtime change, PR merge, branch closure, secret provisioning or production activation was performed by this supplement.
 
+## Follow-up identity compatibility review — 2026-12-23
+
+### SCC PR #15 must not be imported as a unit
+
+A changed-file inventory of SCC PR #15 shows that, in addition to:
+- `src/scc_core/workload_auth.py`
+- `src/scc_core/api.py`
+- `tests/test_scc_workload_auth.py`
+
+the same PR modifies a very large `vendor/cayu/0.27.0/` tree. This directly conflicts with the explicit project decision to keep CAYU 0.27.0 quarantined. Therefore PR #15 is not a safe cherry-pick or merge unit for SCC-CAYU 0.28.0. Only the provider-neutral HMAC verification design and its security tests may be adapted after isolating them from the legacy vendor changes.
+
+### Refined identity contract
+
+The current SCC-CAYU `AuthenticatedPrincipal` is intentionally provider-neutral and has three fields: `principal_id`, `permissions`, `issuer`. Preserve that contract unless a demonstrated consumer requires a change. Do not add a positional fourth field merely to satisfy SCC PR #15.
+
+For the current lifecycle protocol, the safe adapter boundary is:
+1. A trusted workload verifier validates the signed token and resolves its subject, issuer and server-granted permissions.
+2. The authenticated subject must equal the lifecycle request's `worker_id`; otherwise deny before invoking `_route`.
+3. The principal must carry `execution:worker`.
+4. The motor/runtime binding must be resolved from server-side configuration or a canonical registry, not trusted from a body field or token claim alone.
+5. The existing fencing token remains the concurrency/recovery control after identity verification. It is not a substitute for authentication.
+6. Every lifecycle mutation is protected consistently: `claim`, `claim-submission-recovery`, `submission-started`, and `runtime-submission`.
+
+The current SCC-CAYU branch has no `scc_core.motor_registry` module at the inspected path. SCC PR #15's API expects `MotorRegistry` and a principal with motor binding. Those dependencies must not be assumed to exist in the current line. Before adding motor enforcement, establish the authoritative motor-binding data source in the current SCC-CAYU architecture and test its revocation/active-state behavior. Do not invent a parallel registry if the canonical motor registry is already present elsewhere in the repository or deployed SCC service.
+
+### Client-side behavior from SCC-CAYU PR #13
+
+PR #13's client already creates a fresh short-lived HMAC token for each lifecycle mutation and sends `X-SCC-Workload-Token`. It also keeps the shared bearer as a separate service boundary. However:
+- its client is based on the older #7 dispatch-permit integration branch;
+- it must be ported selectively to the current #23–#27 client, not merged wholesale;
+- token freshness must coexist with business idempotency: a retry uses a new `jti` while retaining the same intent and deterministic CAYU task identity;
+- the current #23–#27 client does not yet send a workload token.
+
+### Implementation decision
+
+Do not modify runtime code until the canonical server-side motor binding source and current worker identity contract have been located and compared with the deployed SCC registry. This is a necessary dependency for a correct security change, not a reason to weaken the requirement.
+
+The next code change should be a minimal, isolated adaptation on top of the current #27 line:
+- workload verifier isolated from CAYU 0.27.0 vendor code;
+- authenticated principal resolution on all four lifecycle mutation routes;
+- exact principal subject ↔ `worker_id` match;
+- server-side worker permission and motor binding enforcement;
+- negative and positive HTTP tests, including token replay and stale fencing;
+- client token generation adapted to current SCC-CAYU intent endpoints;
+- no changes to authorization count, intent identity, CAYU task ID, receipt format or reconciliation algorithm.
+
+Until that change and its tests exist, lifecycle worker identity remains an acceptance blocker.
+
