@@ -1,6 +1,6 @@
 # Arquitectura SCC-CAYU
 
-**Autoridad normativa:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.2.0. Este archivo resume la arquitectura; no la redefine.
+**Autoridad normativa:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.3.0. Este archivo resume la arquitectura; no la redefine.
 
 ## 1. Responsabilidades
 
