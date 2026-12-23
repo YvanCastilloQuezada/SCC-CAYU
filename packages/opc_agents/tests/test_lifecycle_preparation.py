@@ -293,7 +293,7 @@ def test_trusted_adapter_factory_uses_server_inputs_and_existing_opc_preparation
     provider_calls = []
 
     def trusted_provider(received_context):
-        provider_calls.append(received_context.context_digest)
+        provider_calls.append(received_context.to_dict()["context_digest"])
         return LifecyclePreparationInputs(
             intake=intake,
             project_context=project_context,
