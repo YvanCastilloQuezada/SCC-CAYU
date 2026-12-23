@@ -504,7 +504,7 @@ class SQLiteStore:
             raise ValidationError("lifecycle preparation evidence digest mismatch")
         required = (
             "preparation_id", "principal_id", "project_id", "request_id",
-            "stage_id", "plan_id", "plan_revision", "task_id", "context_digest",
+            "stage_id", "plan_id", "task_id", "context_digest",
         )
         for field in required:
             value = payload.get(field)
