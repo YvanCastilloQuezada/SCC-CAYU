@@ -102,3 +102,8 @@ docs/adr/ADR-0002-e2e-acceptance.md.
     uv run --no-sync cayu eval run
     uv run --no-sync cayu serve --dev
     # abrir http://127.0.0.1:8000/cayu/
+
+
+---
+
+> **Documento rector:** `00-SCC-CAYU-REFINAL.md` (edición 1.2.0). Este archivo es subordinado y debe interpretarse conforme a sus decisiones, ciclo general de nueve etapas, Ruta A/B y estándar AI Software Factory. Si existe una discrepancia, prevalece el documento 00; actualice este archivo en el mismo cambio documental.
