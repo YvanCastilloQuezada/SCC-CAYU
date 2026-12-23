@@ -324,3 +324,20 @@ A targeted source inspection of `packages/scc_governance/src/scc_core/api.py` an
 Therefore, D3-A/D3-B are implemented and test-qualified as composable contracts and persistence primitives, but the production lifecycle request path still does not orchestrate them. **D3-C is the next task:** add a trusted API/application-service boundary that obtains principal identity only from `principal_resolver`, assembles the exact SCC context, maps it to the existing OPC typed contracts, invokes preparation, persists the evidence through the canonical store, and returns only the preparation reference/digest. It must not authorize or dispatch. Add endpoint-level tests for missing identity, foreign principal/session, stale plan revision, context tampering, duplicate request, persisted read-back and absence of CAYU enqueue side effects.
 
 Do not create a new API identity mechanism, parallel lifecycle orchestrator, database or queue. Reuse the existing SCC API principal resolver, context assembler, OPC preparation adapter and SCC SQLiteStore.
+
+
+## 2026-12-23 — D3-C authenticated API and adapter composition
+
+PR #23 now contains D3-C:
+- SCC WSGI endpoint `POST /v1/lifecycle/preparations`, gated by trusted `principal_resolver` and `lifecycle:prepare`.
+- Exact canonical context assembly from SCC project, Project Director, project memory and principal-scoped Copilot memory.
+- Server-side adapter port with strict scope checks, preparation-stage-only gate, post-adapter context digest revalidation, and canonical evidence persistence/read-back.
+- Principal/request idempotency: exact replay returns the original record without rerunning OPC; changed context under the same request ID conflicts.
+- Existing `copilot_http.py` composition factories forward the optional adapter. OPC exports `build_lifecycle_preparation_adapter()` and typed `LifecyclePreparationInputs`; it delegates to the already existing AgentNeedAnalyzer, AgentDirector and Prompt Director.
+- No new selector, prompt director, DB, queue, authorization, CAYU task or worker was introduced.
+
+CI run `51267494769`, implementation head `a9ed96f0832eaa00d714af68e552349837bb94a3`: OPC **259 passed, 1 skipped**; SCC **451 passed, 1 skipped, 31 subtests**; CAYU app **45 passed, 1 warning**; ArtifactStore adapter **4 passed**; CAYU check passed.
+
+The only CAYU warning is the existing Starlette TestClient/httpx deprecation warning. The final PR #23 head after qualification contains documentation-only follow-up.
+
+**Remaining non-negotiable gate:** no deployment-specific trusted provider has yet been configured to populate `LifecyclePreparationInputs` from authoritative project/domain, overlay, model-profile, policy and tools sources. SCC project records do not establish all OPC classification fields. Do not infer them from memory or model output. D3-C code is test-qualified, but production preparation is not enabled. Next: implement/configure the real provider from verified sources and run the endpoint against the target SCC DB; only then proceed to authorization/dispatch/receipt E2E.
