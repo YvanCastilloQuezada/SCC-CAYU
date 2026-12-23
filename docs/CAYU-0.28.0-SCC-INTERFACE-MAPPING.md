@@ -207,3 +207,58 @@ Before any submission retry is enabled, inspect and test the exact native creati
 
 These findings supersede any interpretation that the presence of an SCC-side MotorRegistry permit or a generic task-create endpoint already establishes native CAYU admission. The implementation must use the pinned public CAYU contract and preserve SCC/CAYU storage and authority separation.
 
+## 11. Exact native task-creation boundary — 2026-12-23
+
+A focused inspection of the pinned CAYU v0.28.0 implementation and its conformance tests resolves part of the idempotency question. It also identifies a concrete gap between the native durable operation contract and the public scoped HTTP route.
+
+### 11.1 What is natively durable
+
+The pinned source contains:
+
+- TaskCreationOperation in src/cayu/tasks/operations.py, pairing a caller-stable operation_id with a declared task type and optional replay source.
+- TaskStore.create_task_operation(request, operation), whose contract requires atomic create/replay and an exact retained creation receipt.
+- The SQLite implementation in src/cayu/storage/tasks_sqlite.py, which computes a creation digest and writes the task plus cayu_task_creation_operations receipt inside the same verified transaction.
+- Conformance tests in tests/core/test_task_creation_operations.py covering repeat submission, conflicting content, restart persistence, post-commit cancellation/retry, and receipt-write rollback.
+
+This is real native CAYU evidence for the explicit create_task_operation API. It is not generic exactly-once behavior for every task creation path or every backend without checking that backend's support.
+
+### 11.2 What the public scoped HTTP route actually invokes
+
+The pinned src/cayu/server/resource_access.py declares:
+
+    @router.post("/tasks", status_code=201)
+    async def create_task(body: _TaskCreation, handle: ScopedCayuAccess = access_dependency):
+        return await _checked(handle.tasks.create(body.task, labels=body.labels))
+
+The pinned src/cayu/tasks/access.py implementation of ScopedTaskAccess.create calls self.__store.create_task(request), not self.__store.create_task_operation(request, operation).
+
+Consequently, the public scoped POST /tasks route does not expose the durable TaskCreationOperation receipt/replay contract. Supplying task_id, event_id, or retry_key does not make that route equivalent to create_task_operation.
+
+### 11.3 Integration consequence
+
+The SCC adapter must not treat the current public POST /tasks endpoint as safe for ambiguous timeout retries. Nor should it reach into CAYU private attributes or open CAYU storage directly.
+
+Before enabling governed submission, the integration needs one supported CAYU host boundary that:
+
+1. authenticates the SCC service identity independently of operator sign-in;
+2. obtains the subject-scoped CAYU admission and current resource grant;
+3. validates the SCC operation/authorization binding and immutable request digest;
+4. invokes the native TaskCreationOperation path with the same stable operation identity;
+5. atomically retains/replays the native creation receipt with the task, using the selected backend's supported implementation;
+6. returns the durable task identity and receipt for SCC correlation.
+
+The exact mechanism must be selected with the CAYU public API owners/contracts. If the existing public scoped access API cannot perform this operation, extend that API or provide a supported host composition seam; do not bypass it through private store access. Do not add a second queue, task engine, or independent dispatch ledger in CAYU.
+
+### 11.4 Corrected evidence matrix
+
+| Claim | Verified state |
+|---|---|
+| Native CAYU TaskCreationOperation contract exists | Confirmed in pinned source |
+| SQLite native implementation stores task and receipt transactionally | Confirmed in pinned source |
+| Native conformance tests cover replay, conflict, restart and rollback | Confirmed in pinned tests |
+| Public scoped POST /tasks invokes that operation contract | False; it invokes ScopedTaskAccess.create → TaskStore.create_task |
+| Public scoped route provides SCC operation-key replay | Not provided by the inspected route |
+| SCC host adapter can safely retry ambiguous submissions today | Not established |
+| SCC → CAYU → native durable receipt E2E | Not implemented / not tested |
+
+This section supersedes any broader reading of the earlier statement that the task-store operation contract might be available through the public scoped route. The durable contract exists, but the route does not currently expose it.
