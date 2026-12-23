@@ -98,7 +98,7 @@ def evidence_for(context, *, principal_id="owner-1", request_id="req-1",
     return payload
 
 
-class LifecyclePreparationAPITests:
+class TestLifecyclePreparationAPI:
     def setup(self, tmp_path):
         self.database = tmp_path / "scc.sqlite3"
         self.store = SQLiteStore(self.database)
