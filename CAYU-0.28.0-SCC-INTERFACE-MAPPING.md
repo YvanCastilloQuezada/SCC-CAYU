@@ -166,3 +166,10 @@ This document is a source-grounded technical mapping, not a claim of deployment 
 This file is a pinned upstream source-interface study, not a current inventory of the SCC-CAYU integration. Its statements that SCC identity mapping, adapter wiring, or runtime integration are “not implemented” describe the state at the time of the original inspection and are superseded by the later integrated code path recorded in PR #32 and the root `00-SCC-CAYU-REFINAL.md`.
 
 Do not implement a second adapter or dispatcher from this source study. The integrated path uses the existing governed intent/authorization, dispatch code, CAYU-native task and worker lifecycle, and receipt correlation. Use this mapping only when a concrete question about the public CAYU 0.28.0 API requires checking the pinned upstream seam. E2E production acceptance remains subject to the current root plan.
+
+
+## Precedencia y vigencia de la inspección — 2026-12-23
+
+Este documento es una inspección histórica del upstream inmutable `v0.28.0`; no es un inventario del código integrado de SCC-CAYU ni una autoridad para declarar ausentes las conexiones posteriores. Las frases de las secciones anteriores que indican que la integración SCC no está implementada, montada o decidida describen únicamente el estado de la inspección upstream del 21-12-2026.
+
+Para el estado integrado consultar `00-SCC-CAYU-REFINAL.md` y `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`. El PR #32 contiene la línea de integración cross-process y los entrypoints del dispatcher/worker/adaptador. No reconstruir esas piezas a partir de este mapeo. La aceptación integral continúa exigiendo evidencia real de ejecución multiproceso, recibo durable, readback y recuperación idempotente.
