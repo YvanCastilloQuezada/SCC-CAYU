@@ -38,7 +38,7 @@ class SCCDeploymentAppTests(unittest.TestCase):
             env = dict(self.environment)
             env.pop(key)
             with patch.dict(os.environ, env, clear=True):
-                with self.assertRaises(Exception):
+                with self.assertRaises((ValueError, RuntimeError)):
                     create_deployment_app()
 
     def test_liveness_is_minimal_and_does_not_expose_database_or_secrets(self):
