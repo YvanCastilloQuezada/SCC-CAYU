@@ -1,0 +1,216 @@
+# 00 — RUTA COMPLETA E2E SCC-CAYU
+
+**Estado:** investigación/documentación en curso; E2E completa NO aprobada.
+**Fecha de corte:** 2026-12-23.
+**Rama:** test/scc-cross-process-workload-e2e-20261223.
+**PR:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/32
+**Arquitectura:** SCC gobierna y autoriza; CAYU 0.28.0 ejecuta. No crear otro motor, autorización, task store ni ciclo de vida.
+
+Este es el punto de entrada canónico para retomar la validación. Registrar cada cambio, comando, ejecución, SHA, CI, resultado, incidencia y decisión. No declarar una fase superada sin evidencia reproducible.
+
+---
+
+## 1. Objetivo
+
+Demostrar mediante procesos independientes que una única autorización SCC para una operación/Snapshot conduce a una ejecución del worker nativo CAYU 0.28.0 y que SCC conserva la correlación de extremo a extremo.
+
+La E2E completa debe probar:
+1. Una autorización SCC existente y única.
+2. Un intent ligado a esa autorización y al request_digest exacto.
+3. Claim de un worker CAYU autenticado por workload identity.
+4. Identidad de worker derivada por SCC de la credencial firmada, nunca del body.
+5. Lease y fencing token comprobados en cada transición.
+6. Creación/entrega de tarea CAYU nativa con clave idempotente.
+7. Ejecución real del worker CAYU y obtención del ID real de tarea/ejecución.
+8. Registro de ese ID en el intent original de SCC.
+9. Recibo correlacionado con autorización, intent, digest, tarea, ejecución y ejecutor.
+10. Recuperación/reconciliación sin tarea duplicada ni segunda autorización.
+11. Aislamiento de procesos y bases temporales; cero impacto productivo.
+
+Una prueba HTTP, un mock, una llamada a funciones internas o un 404 deliberado NO son la E2E completa.
+
+## 2. Arquitectura y responsabilidades
+
+| Componente | Responsabilidad | Ruta |
+|---|---|---|
+| SCC Governance | Autorización, intent, identidad, fencing, estados y auditoría | packages/scc_governance/src/scc_core/ |
+| SCC HTTP deployment | API gobernada y validación de principal/token | packages/scc_governance/src/scc_core/server.py y api.py |
+| SCCDispatchClient | Cliente HTTP para lifecycle del intent | packages/opc_agents/src/opc_agents/scc_dispatch.py |
+| CAYU task store | Persistencia y leasing de tareas nativas | CAYU 0.28.0 |
+| CAYU opportunity worker | Ejecutar tarea nativa y completar recibo durable | cayu-app/operations/opportunity_worker.py |
+| SCC authorization adapter | Verificación de intent/autorización desde CAYU | packages/opc_agents/src/opc_agents/scc_authorization.py |
+| E2E harness | SCC y CAYU en procesos separados y almacenamiento temporal | packages/scc_governance/tests/ y pruebas de integración CAYU |
+
+No confundir identidad del worker, identidad humana aprobadora, autorización de ejecución y lease/fencing.
+
+## 3. Mapa de entrada al código
+
+### 3.1 SCC
+- packages/scc_governance/src/scc_core/server.py: create_deployment_app y configuración del deployment.
+- packages/scc_governance/src/scc_core/api.py: rutas HTTP; separación principal_resolver/workload_principal_resolver; claim, claim-submission-recovery, submission-started y runtime-submission; permiso execution:worker y binding del motor.
+- packages/scc_governance/src/scc_core/workload_auth.py: HMAC, audiencia, issuer, subject, motor, expiración y JTI de un solo uso.
+- packages/scc_governance/src/scc_core/motor_registry.py: registro y binding del motor; bootstrap inmutable.
+- packages/scc_governance/src/scc_core/execution_governance.py: autorización, intent, claim, lease, fencing, envío, runtime identity y recovery.
+
+### 3.2 Cliente de despacho
+packages/opc_agents/src/opc_agents/scc_dispatch.py:
+- SCCDispatchClient
+- get_intent()
+- claim_intent()
+- claim_submission_recovery()
+- mark_submission_started()
+- record_runtime_submission()
+
+Los métodos lifecycle existen, pero la inspección no encontró una llamada desde el worker CAYU que conecte automáticamente el cliente con esas transiciones. Localizar el despachador real antes de crear uno nuevo.
+
+### 3.3 CAYU 0.28.0
+- cayu-app/operations/opportunity_worker.py: build_opportunity_authorization_adapter(), opportunity_task_handler(), run_opportunity_worker(); task store, lease, concurrencia 1 y recuperación.
+- packages/opc_agents/src/opc_agents/scc_authorization.py: cliente de solo lectura para verificar autorización/intent.
+- packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py: flujo ejecutado por CAYU.
+
+### 3.4 Pruebas existentes
+- packages/scc_governance/tests/test_scc_workload_api.py: claim, fencing, submission y recovery a nivel API.
+- packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py: HTTP entre test runner y proceso SCC independiente. Actualmente prueba autenticación/transporte, no ejecución CAYU completa.
+- Revisar pruebas existentes de SCCDispatchClient, SCCAuthorizationAdapter, task store CAYU y opportunity_worker antes de añadir fixtures.
+
+## 4. Flujo completo objetivo
+
+Aprobador/identidad confiable
+→ SCC Governance: autorización ALLOW única
+→ intent ligado a authorization_id y request_digest
+→ despachador gobernado
+→ SCCDispatchClient: GET intent
+→ SCC claim: token HMAC, worker derivado, lease y fencing_token
+→ SCC submission-started con fencing vigente
+→ CAYU task store: tarea nativa con operation_id/idempotency key y payload ligado a intent/autorización/digest
+→ SCC runtime-submission: runtime_name=cayu y runtime_execution_id igual al ID real de la tarea
+→ CAYU native opportunity worker
+→ SCCAuthorizationAdapter verifica intent SUBMITTED y runtime_execution_id == task ID
+→ ejecución del workflow
+→ complete_managed_task con recibo durable
+→ SCC readback/reconciliation: correlación y estado final.
+
+Este flujo es el objetivo de integración, no una afirmación de que esté implementado actualmente.
+
+## 5. Orden transaccional y riesgos
+
+Reglas obligatorias:
+- Una autorización por operación. El intent referencia esa autorización; dispatch/recovery no vuelve a llamar authorize().
+- request_digest idéntico en autorización, intent, payload y recibo.
+- worker identity derivada por SCC de issuer + subject verificados; no confiar en worker_id del JSON.
+- Claim/transiciones validan owner, fencing y lease.
+- submission-started es frontera de I/O externo. Resultado incierto: reconciliar; no reenviar a ciegas.
+- Si existe runtime_execution_id, recovery reconcilia esa identidad y no crea otra tarea.
+- CAYU verifica intent SUBMITTED y runtime_execution_id igual al ID real de tarea.
+- No activar runtime productivo ni modificar _UnavailableRuntime para hacer pasar pruebas.
+- Runtime de prueba determinista solo es admisible si el worker nativo CAYU real consume/ejecuta la tarea y el alcance se declara.
+
+Dependencia de orden detectada:
+El worker CAYU exige que el intent esté SUBMITTED, con runtime_name=cayu y runtime_execution_id igual al ID de la tarea. El despachador debe coordinar creación/aceptación de tarea y registro de identidad SCC sin permitir ejecución no registrada ni duplicación.
+
+Inyectar fallos:
+- antes de crear tarea;
+- después de crear tarea y antes de registrar ID en SCC;
+- después de registrar ID y antes del claim CAYU;
+- durante ejecución;
+- después de completar CAYU y antes del readback SCC.
+
+La recuperación debe demostrar que no hay tareas duplicadas y se conserva el vínculo original.
+
+## 6. Evidencia al 2026-12-23
+
+### 6.1 PR #32
+- Abierto, draft, no fusionado.
+- Rama: test/scc-cross-process-workload-e2e-20261223.
+- Head observado: 510b2aa373436d836ee93755aee9e396c38eab9b.
+- Test: test_separate_scc_process_authenticates_real_workload_http_requests.
+- Inicia proceso SCC WSGI independiente, usa SQLite temporal, bootstrap de motor/principal y credenciales de prueba.
+- Token inválido → 403.
+- Token válido contra intent inexistente → 404.
+- Replay del mismo JTI → 403.
+- Acredita frontera HTTP/HMAC y rechazo replay entre procesos. No acredita claim exitoso ni ejecución CAYU.
+
+### 6.2 CI
+- Run 51403684920: Tests, conclusión SUCCESS. scc-container, opc_agents, scc_governance y cayu-app reportados exitosos en ese run. Evidencia limitada a esa revisión; no sustituye la E2E completa.
+- Run 51389836250:
+  - opc_agents SUCCESS.
+  - cayu-app SUCCESS.
+  - scc_governance SUCCESS.
+  - scc-container FAILURE en liveness.
+  - La imagen Docker se construyó. El health check falló y el log terminó con “No such container: scc-governance-ci”.
+  - El job ejecutado muestra docker run --detach --rm; el contenedor pudo desaparecer al terminar. El log muestra además SCC_WORKLOAD_TOKEN_KEYS con forma distinta de la configuración JSON descrita en el PR.
+  - No atribuir causa definitiva hasta reconciliar el workflow exacto ejecutado con el archivo de la rama. Repetir sin --rm prematuro y capturar docker inspect/logs/exit code.
+- Run: https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/51389836250
+
+### 6.3 Integración no acreditada
+- SCCDispatchClient contiene llamadas de lifecycle.
+- opportunity_worker.py usa task store CAYU y SCCAuthorizationAdapter.
+- No se acreditó que el worker o un despachador existente invoque SCCDispatchClient para reclamar y registrar envío.
+- Esto bloquea la E2E completa; no demuestra que no exista otro punto de orquestación. Buscar referencias en todo el repositorio antes de implementar.
+
+## 7. Fases y criterios de salida
+
+| Fase | Trabajo | Criterio verificable |
+|---|---|---|
+| 00 | Inventario de entrypoints/referencias | Mapa real de llamadas y punto de orquestación |
+| 01 | Autorización → intent | Una autorización, un intent, digest exacto |
+| 02 | Cliente SCC → claim | Claim HTTP, worker derivado, lease y fencing |
+| 03 | Creación tarea CAYU | Task ID real, idempotency key estable, payload correlacionado |
+| 04 | Registro submission SCC | SUBMITTED con runtime ID real y fencing vigente |
+| 05 | Worker nativo CAYU | Proceso independiente consume y ejecuta tarea |
+| 06 | Verificación CAYU | SCC adapter confirma intent, autorización, digest y runtime ID |
+| 07 | Recibo/readback | Recibo con IDs y digest coincidentes |
+| 08 | Fallos/recovery | Sin duplicados, sin segunda autorización, fencing correcto |
+| 09 | Repetición limpia | Reproducible, logs y resultados conservados |
+| 10 | CI/cierre | Jobs verdes, cobertura y límites documentados |
+
+La aceptación final falla si falta o no coincide cualquiera de:
+authorization_id, dispatch_intent_id, request_digest, runtime_name, runtime_execution_id, task_id, receipt_id (o identificador durable equivalente), identidad autenticada del ejecutor, fencing_token y digest de artefacto/resultado cuando aplique.
+
+También comprobar: una autorización por operación; una tarea por clave idempotente; mismo intent tras recovery; fencing obsoleto rechazado; replay rechazado; cero ejecución productiva.
+
+## 8. Comandos de reproducción conocidos
+
+Prueba HTTP cross-process actual:
+```bash
+cd packages/scc_governance
+uv run --extra test python -m pytest -q tests/test_scc_cross_process_workload_e2e.py
+```
+
+Pruebas lifecycle SCC:
+```bash
+cd packages/scc_governance
+uv run --extra test python -m pytest -q tests/test_scc_workload_api.py
+```
+
+Descubrir los nombres exactos de pruebas de cliente/worker antes de ejecutarlas; no inventar nombres. Registrar Python, uv.lock, SHA, comando, exit code y salida resumida.
+
+## 9. Registro de ejecuciones
+
+Añadir una fila por ejecución; nunca sobrescribir resultados anteriores.
+
+| Fecha UTC | SHA/ref | Fase | Run/comando | Resultado | Evidencia |
+|---|---|---|---|---|---|
+| 2026-12-23 | 510b2aa373436d836ee93755aee9e396c38eab9b | HTTP cross-process | PR #32 | CI previo exitoso; no cubre CAYU | PR #32 |
+| 2026-12-23 | e22591fc999ecea7ebf73b8f54cc9c541ea55ecc (merge ref) | Docker liveness | 51389836250 | FAIL: contenedor ausente durante health check | job 158781230253 |
+
+## 10. Próximos trabajos basados en evidencia
+
+1. Buscar todas las referencias de SCCDispatchClient y determinar si existe despachador real.
+2. Localizar el punto de creación de tarea CAYU y su idempotency key.
+3. Resolver secuencia segura tarea ↔ registro SUBMITTED, incluyendo fallos entre escrituras.
+4. Añadir E2E cross-process que ejecute worker nativo CAYU.
+5. Añadir recovery/reconciliation y prueba explícita de no duplicación.
+6. Corregir y repetir smoke Docker; no inferir causa sin reconciliar workflow y log.
+7. Mantener PRs draft y sin merge hasta completar pruebas y recibir autorización.
+
+## 11. Cómo retomar
+
+1. Abrir este documento primero.
+2. Confirmar PR, rama y SHA actuales; este registro es una fotografía temporal.
+3. Revisar sección 6 para no repetir trabajo.
+4. Continuar por la primera fase sin criterio de salida en sección 7.
+5. Actualizar este documento con cada hallazgo y evidencia.
+6. No reabrir capacidades ya declaradas implementadas; verificar solo contratos concretos requeridos por la E2E.
+
+Regla: todo cambio de código queda asociado a motivo, archivos, SHA/commit, tests, CI, resultado y limitaciones. Toda incidencia registra reproducción, causa demostrada (o hipótesis etiquetada), corrección y prueba de regresión.
