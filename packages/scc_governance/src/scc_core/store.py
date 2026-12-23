@@ -516,6 +516,8 @@ class SQLiteStore:
         context_digest = payload.get("context_digest")
         if len(context_digest) != 64 or any(c not in "0123456789abcdef" for c in context_digest):
             raise ValidationError("context_digest must be a lowercase SHA-256 digest")
+        if payload.get("stage_id") != "PREPARACION_ENCARGO":
+            raise ValidationError("agent preparation evidence must belong to PREPARACION_ENCARGO")
         if payload.get("readiness") != "PREPARED_PENDING_SCC_APPROVAL":
             raise ValidationError("only PREPARED_PENDING_SCC_APPROVAL evidence can be persisted")
         if payload.get("requires_scc_approval") is not True:
