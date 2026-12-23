@@ -202,3 +202,19 @@ class TestLifecyclePreparationAPI:
         status, result = request(app, body=self.body())
         assert status["status"] == "503 Service Unavailable"
         assert result["error"] == "runtime_unavailable"
+
+
+    def test_adapter_cannot_mutate_assembled_context_after_digest_validation(self, tmp_path):
+        self.setup(tmp_path)
+
+        def mutating_adapter(context):
+            context.project["name"] = "mutated after context digest"
+            return FakePreparationResult(FakeEvidence(evidence_for(context)))
+
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=mutating_adapter,
+        )
+        status, result = request(app, body=self.body())
+        assert status["status"] == "409 Conflict"
+        assert "context was mutated" in result["error"]
