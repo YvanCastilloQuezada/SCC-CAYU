@@ -158,3 +158,24 @@ The first import correction retained the literal escape sequence because the fil
 ### CI feedback — adapter protocol test
 
 Workflow `51267406847` collected the corrected OPC tests and reported 258 passed, 1 skipped, but one new adapter-factory test failed because its lightweight context fixture exposes the protocol through `to_dict()`, not a direct `context_digest` attribute. The production assembler exposes both, but the adapter contract intentionally requires only `to_dict()`. Corrected the test to use that protocol in commit `a9ed96f0832eaa00d714af68e552349837bb94a3`. New full CI is required.
+
+
+### D3-C qualification — full workflow green
+
+Implementation head `a9ed96f0832eaa00d714af68e552349837bb94a3` passed workflow `51267494769` with all three jobs successful:
+
+- OPC Agents: **259 passed, 1 skipped**. Includes the trusted adapter factory composition tests.
+- SCC Governance: **451 passed, 1 skipped, 31 subtests passed**. Includes API authentication, real SCC context assembly, evidence scope checks, mutation detection, idempotent replay and canonical read-back.
+- CAYU app: **45 passed, 1 warning**.
+- CAYU 0.28.0 OPC ArtifactStore adapter: **4 passed**.
+- CAYU check: passed.
+
+The sole CAYU warning remains the existing Starlette TestClient/httpx deprecation warning. The final PR head after this run is a documentation-only commit; no implementation code changed after the qualified head.
+
+### Acceptance boundary — what is and is not proven
+
+**Proven in automated tests:** the authenticated SCC endpoint assembles canonical SCC context; checks exact scope and preparation stage; invokes a configured server-side adapter; rejects adapter mutation and forged scope; persists immutable evidence; exact retries do not invoke OPC twice; and evidence is read back and verified. The OPC adapter factory invokes the existing AgentNeedAnalyzer, AgentDirector and Prompt Director seam using typed server-provided inputs.
+
+**Not yet proven/configured:** no production deployment currently supplies the real domain input provider for `LifecyclePreparationInputs`. That provider must obtain OPC domain classification, overlay, model-profile, policy and tools references from authoritative project/configuration sources. The repository does not establish all of those fields in the current SCC project records; do not synthesize them from memory or ask the model to invent them. Also not yet proven is a deployed-host endpoint call against the target SCC database.
+
+Accordingly, D3-C code is test-qualified, but productive lifecycle preparation remains disabled until the actual provider is configured and a controlled-host integration test is recorded. Dispatch/receipt E2E remains a later independent gate.
