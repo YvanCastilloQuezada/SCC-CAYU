@@ -160,7 +160,7 @@ The synchronized PR #34 contains `GovernanceResourceStore`, which:
 - appends a correlated audit event in the same transaction;
 - returns the current revision binding for use by the decision service.
 
-The registry is a persistence foundation only. It does not yet implement the complete domain schema, field-level provenance, authoring workflow, provider, or production read path. A preparation-bundle resource type is not proof that all bundle fields and referenced artifacts have been validated.
+The registry is a persistence foundation only. It does not yet implement the complete domain schema, field-level provenance, authoring workflow, provider, or production read path. Each revision audit event is grouped by an unambiguous canonical JSON aggregate key `[project_id, resource_type, resource_id]`, so equal resource IDs in different projects or resource types do not share one audit stream. Integrity tests cover the key, audit correlation, persisted digest tampering and rejection of unsupported in-memory SQLite configuration. A preparation-bundle resource type is not proof that all bundle fields and referenced artifacts have been validated.
 
 The registry requires a file-backed database. It explicitly rejects `:memory:`, because it opens separate SQLite connections and a plain in-memory database would not be shared across them.
 
