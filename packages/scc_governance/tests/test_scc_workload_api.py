@@ -12,6 +12,7 @@ from unittest.mock import patch
 
 from scc_core.api import create_app
 from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
+from scc_core.budget_ledger import BudgetLedger
 from scc_core.identity import AuthenticatedPrincipal
 from scc_core.motor_registry import MotorRegistry
 from scc_core.service import SCCService
@@ -209,6 +210,7 @@ class WorkloadLifecycleHTTPTests(unittest.TestCase):
             request_digest=digest,
         )
         self.assertTrue(created)
+        BudgetLedger(self.database).reserve(intent.intent_id, reserved_tokens=100)
         return governance, intent
 
     def test_authenticated_worker_claim_submission_and_runtime_receipt(self):
@@ -260,7 +262,7 @@ class WorkloadLifecycleHTTPTests(unittest.TestCase):
             governance, intent = self._create_authorized_intent(app)
             path = f"/v1/execution-dispatch-intents/{intent.intent_id}"
             claim_status, claim = self.request(
-                app, "claim", {"lease_seconds": 1}, self.token(),
+                app, "claim", {"lease_seconds": 120}, self.token(),
                 path=path + "/claim",
             )
             self.assertEqual(claim_status, "200 OK")
