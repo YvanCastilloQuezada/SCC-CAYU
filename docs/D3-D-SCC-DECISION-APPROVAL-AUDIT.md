@@ -84,3 +84,61 @@ Do not create a second policy engine, new database, independent identity system,
 - Production preparation, dispatch and productive execution: remain disabled.
 
 **Next action:** define the trusted principal/permission contract with the deployment identity provider, then implement the minimal SCC decision record and resolver under the exact constraints above. Only after its tests pass should profile and bundle revisions be added.
+
+## 7. Deployment and identity-provider contract audit
+
+A second pass inspected deployment and API-boundary artifacts at the same D3-D branch:
+- docs/SECURITY.md
+- docs/governance/SCC_HTTP_API.md
+- deploy/README.md, deploy/entrypoint.sh
+- .env.example, compose.yaml
+- packages/scc_governance/src/scc_core/identity.py
+- packages/opc_agents/src/opc_agents/scc_authorization.py
+- repository README.md and consolidation decision.
+
+### Evidence
+
+1. AuthenticatedPrincipal is a provider-neutral immutable DTO with principal_id, issuer and a frozen set of permission strings. Its module docstring explicitly says it does not authenticate credentials and may only be created after trusted verification.
+2. SCC API composition accepts an injected principal_resolver. The API documentation explicitly calls this an integration contract, not an included identity provider; it forbids trusting a raw request header.
+3. The API documentation says deployment wiring and live integration tests remain pending. It also describes the current bearer token as a shared service boundary, not end-user authentication or multi-tenant identity.
+4. docs/SECURITY.md requires TLS/reverse-proxy authentication and lists project/resource authorization as a production checklist item.
+5. .env.example configures CAYU operator BasicAuth credentials only. It does not configure an SCC user identity issuer, token verifier, OIDC/JWKS trust, role mapping or permission grant source.
+6. compose.yaml deploys the CAYU service on loopback and has no SCC authentication middleware/service composition. No identity-provider container or verifier configuration was found in the inspected deployment files.
+7. The existing OPC SCC authorization adapter is a read-only machine client using the SCC service bearer token to verify execution authorization and dispatch-intent records. It is not a human identity provider or approval credential verifier.
+
+### Determination
+
+The repository defines the shape of an authenticated principal but does not implement or configure the trusted issuer/verifier that creates it, nor the canonical mapping from issuer claims/roles to SCC permissions. The external principal_resolver is an extension point only.
+
+This is stronger than merely lacking an approval permission: the upstream identity trust root and permission-granting authority are deployment responsibilities not yet connected to SCC in this branch. Therefore an SCC approval endpoint must not be implemented by accepting principal_id, issuer, permissions, approver labels or role claims from JSON, query parameters or unverified headers.
+
+### Required integration contract before approval API
+
+The deployment must provide a trusted verifier/resolver with these properties:
+- Verify credentials cryptographically against an explicitly configured trusted issuer and accepted audience; enforce expiry, not-before, signature algorithm and key rotation rules.
+- Resolve a stable subject identifier and issuer from verified claims only.
+- Map verified issuer claims to an explicit allow-listed SCC permission set using deployment-controlled configuration/policy; never accept permission strings from the caller.
+- Reject unknown issuers, audiences, subjects, malformed claims, missing required claims and ambiguous/multiple identity mappings.
+- Distinguish service identities from human approvers. A machine service principal must not receive human approval authority by default.
+- Provide project/resource scope checks for the exact profile or bundle being approved. A global permission string alone is not enough if approval is project-scoped.
+- Expose a resolver callback that creates AuthenticatedPrincipal only after successful verification, with immutable permissions and a stable issuer/subject.
+- Keep the shared SCC service bearer token as service-to-service authentication only; do not interpret it as an individual approver identity.
+
+### Permission model to be proposed, not silently granted
+
+Candidate permission names for a future explicit policy decision (not active permissions):
+- project-profile:approve
+- preparation-bundle:approve
+- corresponding read/revoke capabilities only if the workflow requires them.
+
+These names are proposals for a reviewed permission contract, not current grants. They must be bound to resource scope and remain distinct from lifecycle:prepare, execution:dispatch, execution:reconcile and recovery approval permissions. The actual grant source and eligible approver classes must be decided by the system owner/deployment authority before code enables them.
+
+### Updated implementation gate
+
+1. Select and configure the deployment's trusted identity provider/verifier (or document the already-operated trusted middleware and its trust configuration).
+2. Add contract tests proving forged headers/body claims cannot create a principal and that unknown issuer/audience/expired credentials fail closed.
+3. Define a reviewed issuer-claim-to-SCC-permission mapping, including human-vs-service principal restrictions and project scope.
+4. Only then implement the narrow SCC decision record/API and its authorization tests.
+5. Only after the decision API is qualified implement project profile and preparation bundle revision stores/providers.
+
+No identity provider, role mapping, approval permission, profile provider or productive preparation path was activated by this audit.
