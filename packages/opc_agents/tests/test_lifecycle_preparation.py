@@ -13,7 +13,7 @@ from opc_agents.agent_lifecycle import AgentIntake
 from opc_agents.agent_need_assessment import AgentNeedAssessment
 from opc_agents.agent_preparation import GovernedAgentPreparation
 from opc_agents.lifecycle_preparation import (
-    LifecyclePreparationError, prepare_lifecycle_work,
+    LifecyclePreparationError, LifecyclePreparationInputs,\n    build_lifecycle_preparation_adapter, prepare_lifecycle_work,
 )
 
 
@@ -268,3 +268,56 @@ def test_rejects_oversized_lifecycle_context_without_truncating_evidence():
             project_context=project_context, overlays={},
             model_profile_ref="model", policy_ref="policy", tools_ref="tools",
         )
+
+
+
+def test_trusted_adapter_factory_uses_server_inputs_and_existing_opc_preparation():
+    intake, project_context, assembled = inputs()
+    task = "Prepare implementation plan: Produce requirements traceability and test strategy"
+    requested = ("sdlc.software_engineer",)
+    selected = AgentDirector().recommend_agents(
+        project_context, task, requested_agents=requested
+    ).selected_agents
+    overlays = {
+        agent_id: ContextOverlay(
+            agent_id=agent_id,
+            priorities=("traceable implementation",),
+            mandatory_requirements=("requirements map to tests",),
+            exclusions=("no deployment",),
+            deliverables=("implementation plan",),
+            acceptance_criteria=("all requirements have tests",),
+        )
+        for agent_id in selected
+    }
+    provider_calls = []
+
+    def trusted_provider(received_context):
+        provider_calls.append(received_context.context_digest)
+        return LifecyclePreparationInputs(
+            intake=intake,
+            project_context=project_context,
+            overlays=overlays,
+            model_profile_ref="model-profile:trusted",
+            policy_ref="policy:trusted",
+            tools_ref="tools:restricted",
+            requested_agents=requested,
+        )
+
+    adapter = build_lifecycle_preparation_adapter(
+        trusted_provider,
+        preparation=GovernedAgentPreparation(
+            need_analyzer=ReuseExistingNeedAnalyzer()
+        ),
+    )
+    result = adapter(assembled)
+    assert provider_calls == [assembled.to_dict()["context_digest"]]
+    assert result.evidence.readiness == "PREPARED_PENDING_SCC_APPROVAL"
+    assert result.evidence.requires_scc_approval is True
+    assert result.evidence.context_digest == assembled.to_dict()["context_digest"]
+
+
+def test_trusted_adapter_factory_rejects_untyped_provider_output():
+    _, _, assembled = inputs()
+    adapter = build_lifecycle_preparation_adapter(lambda _context: {"project_id": "untrusted"})
+    with pytest.raises(LifecyclePreparationError, match="LifecyclePreparationInputs"):
+        adapter(assembled)
