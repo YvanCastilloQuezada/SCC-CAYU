@@ -204,19 +204,8 @@ def prepare_lifecycle_work(
         if not all(item.passed for item in prepared.prompt_tests):
             raise LifecyclePreparationError("prompt validation did not pass")
 
-    identity_payload = {
-        "project_id": project_id,
-        "request_id": request_id,
-        "stage_id": stage_id,
-        "plan_id": plan_id,
-        "plan_revision": plan.get("revision"),
-        "task_id": task_id,
-        "context_digest": claimed_digest,
-    }
-    preparation_id = "prep-" + _canonical_digest(identity_payload)[:24]
     evidence_payload = {
         "schema_version": 1,
-        "preparation_id": preparation_id,
         "principal_id": principal_id,
         "request_id": request_id,
         "stage_id": stage_id,
@@ -239,6 +228,10 @@ def prepare_lifecycle_work(
         "readiness": prepared.readiness,
         "requires_scc_approval": True,
     }
+    # Identity covers the complete prepared output, not only the source context.
+    # A changed selector result, manifest or policy therefore creates a new record.
+    preparation_id = "prep-" + _canonical_digest(evidence_payload)[:24]
+    evidence_payload["preparation_id"] = preparation_id
     evidence = LifecyclePreparationEvidence(
         **evidence_payload,
         evidence_digest=_canonical_digest(evidence_payload),
