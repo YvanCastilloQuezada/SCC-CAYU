@@ -908,3 +908,37 @@ Toda modificación de arquitectura, ciclo, rutas, responsabilidades, contratos o
 - Mapeo de las 14 etapas y 12 gates del estándar de fábrica sobre Ruta A/B y el ciclo de nueve etapas.
 - Precedencia documental y definición de los documentos canónicos de raíz.
 - Política para corregir documentos históricos desactualizados sin perder evidencia ni conservar instrucciones contradictorias.
+
+
+# 21. Auditoría de coherencia documental — 2026-12-23
+
+## 21.1 Resultado de la sincronización
+
+La edición 1.2.0 se sometió a una revisión de referencias y precedencia en la rama de documentación. Se mantiene un único documento rector en la raíz. Los documentos técnicos de `docs/` son especificaciones, ADR, benchmarks o registros especializados subordinados; no son documentos rectores alternativos.
+
+Se reconciliaron las referencias de vigencia en:
+- `docs/adr/ADR-0001-cayu-motor-scc-gobierno.md`: la decisión SCC gobierna/CAYU ejecuta permanece vigente; el aplazamiento inicial de Docker/integración completa queda identificado como histórico.
+- `docs/adr/ADR-0002-e2e-acceptance.md`: el criterio mínimo del scaffold queda separado del criterio E2E actual SCC–CAYU.
+- `docs/INSTALLATION-REGISTER-24-PRODUCTS.md`: el inventario del 21-12-2026 queda identificado como fotografía histórica, no como estado vivo ni prueba de integración.
+
+ADR-0003 conserva el estado **Propuesto para adopción**; no se cambia a Aceptado sin decisión expresa del propietario. Los benchmarks conservan su función de evidencia experimental y no se convierten en especificaciones normativas.
+
+## 21.2 Precedencia y regla para documentos auxiliares
+
+1. Este documento 00 es la autoridad rectora de arquitectura, rutas, ciclo, responsabilidades y dirección.
+2. Los documentos raíz de arquitectura, gobierno, roadmap, operaciones, seguridad, aceptación y selección de proveedores concretan materias específicas y deben enlazar esta edición.
+3. Los ADR registran decisiones y su evolución; si una consecuencia histórica queda superada, se añade una nota de vigencia sin borrar el contexto original.
+4. El expediente E2E define la evidencia técnica de aceptación y no puede declarar PASS sin ejecución reproducible.
+5. Los registros de instalación y benchmarks son evidencia fechada. No deben describirse como estados actuales sin refrescar la fuente.
+6. Un documento especializado no puede reintroducir CAYU 0.27.0, un motor paralelo, una segunda autorización o una capacidad ya absorbida.
+
+## 21.3 Resultado y límite
+
+La sincronización documental de esta fase corrige los conflictos concretos detectados en ADR-0001, ADR-0002 y el registro de 24 productos. No equivale a certificar que cada archivo histórico de todo el repositorio está libre de contradicciones: la revisión debe continuar sobre los documentos auxiliares restantes y sus referencias cruzadas, sin reabrir capacidades ya integradas.
+
+## 21.4 Changelog 1.3.0
+
+- Alineación de ADR-0001 con la arquitectura y el despliegue SCC-CAYU actuales.
+- Separación del criterio E2E histórico del criterio de aceptación cross-process vigente.
+- Clasificación del registro de componentes como evidencia fechada, no estado en vivo.
+- Registro explícito de precedencia y límites documentales.
