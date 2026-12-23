@@ -172,7 +172,7 @@ class SCCDispatchClient:
         return await self._async_request(
             "POST",
             f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/claim-submission-recovery",
-            {"worker_id": worker_id, "lease_seconds": lease_seconds},
+            {"lease_seconds": lease_seconds},
         )
 
     async def mark_submission_started(
