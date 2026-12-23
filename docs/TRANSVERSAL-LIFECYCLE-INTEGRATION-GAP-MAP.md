@@ -216,3 +216,40 @@ D3 must be implemented as one explicit typed adapter, after the dependency branc
 - Keep PR #6 -> PR #22 as the governance/context dependency chain until the PR #20 base relationship is resolved.
 - Record every implementation commit, exact head SHA, workflow run, test command/count and remaining gap in this map. A green CI run is branch-specific evidence, not production qualification.
 - No PR merge, productive execution enablement, or branch deletion is authorized by this work.
+
+
+## 2026-12-23 — D3-A lifecycle preparation binding opened for CI
+
+### Branch reconciliation
+
+A GitHub compare of PR #20 and PR #22 confirms divergent histories:
+- PR #20: 66 commits ahead of the shared merge base.
+- PR #22: 111 commits ahead of the shared merge base.
+- Status: `diverged`.
+
+A wholesale merge would introduce unrelated changes. PR #23 is therefore stacked on PR #22 and ports only the existing `GovernedAgentPreparation` seam from PR #20.
+
+### PR #23
+
+- PR: https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/23
+- Branch: `feat/d3-lifecycle-preparation-binding-20261223`
+- Initial head: `44d5a8ce2504984327fabed3627f0a75d712f0e3`
+- Base: PR #22 branch `feat/scc-lifecycle-context-assembler-20261223`
+- State: open, draft, unmerged.
+
+Implementation is described in `docs/D3-LIFECYCLE-PREPARATION-BINDING.md` on the PR #23 branch.
+
+### CI evidence observed so far
+
+Workflow run `51264958041` on PR #23:
+- `opc_agents`: SUCCESS — 255 passed, 1 skipped (Python 3.14.8).
+- `scc_governance`: SUCCESS.
+- `cayu-app`: still running at last inspection; `cayu check` passed and the full CAYU pytest stage was in progress. Do not mark the complete workflow green until the run concludes.
+
+The OPC suite includes the new lifecycle-preparation tests. The tests assert the same authoritative D2 digest is consumed by AgentDirector selection and prompt compilation, reject tampered context and cross-project scope, and keep the result pending SCC approval without authorization or dispatch.
+
+### Current D3 boundary
+
+D3-A now joins the authoritative SCC context to the existing OPC selector/prompt preparation path and emits an immutable digest-protected evidence envelope. It does not yet persist that envelope to the canonical SCC dossier/evidence store. Persistence/read-back is the next D3 task; do not create a parallel evidence database.
+
+No PR merge or productive execution enablement has occurred.
