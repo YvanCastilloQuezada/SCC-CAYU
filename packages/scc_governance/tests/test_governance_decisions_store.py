@@ -177,3 +177,55 @@ def test_invalid_decision_contract_is_rejected(tmp_path, override):
     store = SQLiteStore(tmp_path / "scc.sqlite3")
     with pytest.raises(ValidationError):
         store.record_governance_decision(decision(**override))
+
+
+
+def test_approval_resolution_rejects_tampered_persisted_decision(tmp_path):
+    database = tmp_path / "scc.sqlite3"
+    store = SQLiteStore(database)
+    store.record_governance_decision(decision())
+
+    with sqlite3.connect(database) as db:
+        db.execute("DROP TRIGGER governance_decisions_no_update")
+        db.execute(
+            "UPDATE governance_decisions SET reason='tampered' "
+            "WHERE decision_id='decision-001'"
+        )
+
+    with pytest.raises(ValidationError, match="digest is invalid"):
+        store.resolve_governance_approval(
+            project_id="project-001",
+            resource_type="project_profile_revision",
+            resource_id="profile-001",
+            revision=1,
+            content_digest="a" * 64,
+        )
+
+
+@pytest.mark.parametrize(
+    "override",
+    [
+        {"created_at": "not-a-date"},
+        {"created_at": "2026-12-23T12:00:00"},
+        {"expires_at": "not-a-date"},
+        {"expires_at": "2026-12-24T12:00:00"},
+        {"resource_type": []},
+        {"decision": []},
+    ],
+)
+def test_invalid_timestamp_and_unhashable_enum_values_are_rejected(tmp_path, override):
+    store = SQLiteStore(tmp_path / "scc.sqlite3")
+    with pytest.raises(ValidationError):
+        store.record_governance_decision(decision(**override))
+
+
+def test_approval_resolution_rejects_malformed_lookup_digest(tmp_path):
+    store = SQLiteStore(tmp_path / "scc.sqlite3")
+    with pytest.raises(ValidationError, match="content_digest"):
+        store.resolve_governance_approval(
+            project_id="project-001",
+            resource_type="project_profile_revision",
+            resource_id="profile-001",
+            revision=1,
+            content_digest="invalid",
+        )
