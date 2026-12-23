@@ -152,7 +152,7 @@ class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
 
         idp = DevelopmentIdentityProvider(
             secret='development-only-secret-with-at-least-32-bytes',
-            users={'developer': {'password': 'local-development-password', 'principal_id': 'dev:developer', 'permissions': ['copilot:use']}},
+            users={'developer': {'password_hash': DevelopmentIdentityProvider.hash_password('local-development-password', salt=b'0123456789abcdef'), 'principal_id': 'dev:developer', 'permissions': ['copilot:use']}},
             issuer='scc-dev-test', audience='scc-test', token_ttl_seconds=300,
         )
         token = idp.authenticate('developer', 'local-development-password')
