@@ -37,7 +37,9 @@ Initial topology is deliberately small:
 
 No database container is added without a verified need. SQLite is retained for the single-node initial deployment, with separate files/volumes for SCC and CAYU. A multi-node deployment requires a deliberate PostgreSQL design and tested migration path.
 
-The SCC API is a separately deployed service and communicates with CAYU only through authenticated, versioned interfaces. Its current deployment entry point is intentionally worker-identity-only: human/service routes remain fail-closed until a real identity provider is configured. SCC startup does not configure a runtime adapter or authorize dispatch.\n\n## 4. Repository strategy
+The SCC API is a separately deployed service and communicates with CAYU only through authenticated, versioned interfaces. Its current deployment entry point is intentionally worker-identity-only: human/service routes remain fail-closed until a real identity provider is configured. SCC startup does not configure a runtime adapter or authorize dispatch.
+
+## 4. Repository strategy
 
 - `cayu-app/` is generated from the exact pinned upstream release.
 - `scripts/` and `deploy/` contain deployment glue only.
