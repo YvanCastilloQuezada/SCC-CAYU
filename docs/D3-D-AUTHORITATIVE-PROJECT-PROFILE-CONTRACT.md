@@ -126,3 +126,11 @@ Detailed source inventory, scope analysis, architectural decision and acceptance
 **Decision:** implement a narrow SCC-owned, resource-scoped decision record/resolver only after the trusted issuer and permission contract are explicitly defined. Keep it inside the existing SCC governance package and canonical SQLite database; use append-only decisions/events, exact revision+digest binding, dedicated least-privilege approval permissions and read-only resolution. Do not create a second policy engine, database, identity system or audit subsystem. Do not change execution-authorization semantics.
 
 The decision capability must distinguish `project_profile_revision` from `preparation_bundle_revision`; approval of one never implies approval of the other, preparation, dispatch or execution. No profile store/provider or productive path may be activated before these controls and tests pass.
+
+## 11. Deployment identity trust is an upstream blocker
+
+A follow-up audit of docs/SECURITY.md, docs/governance/SCC_HTTP_API.md, .env.example, compose.yaml, deploy configuration and scc_core/identity.py confirms that the repository does not ship or configure an SCC end-user identity provider/verifier. AuthenticatedPrincipal is a DTO created only after trusted verification; principal_resolver is an injected deployment callback. The shared SCC bearer token is service-to-service authentication, not an approver identity.
+
+Therefore the profile/bundle approval API remains blocked until the deployment identifies and configures its trusted issuer/verifier, verifies issuer/audience/signature/expiry/key rotation, and supplies an allow-listed claim-to-permission mapping with human-vs-service separation and project/resource scope. Proposed permission names are not grants. Caller-supplied principal, issuer, role or permission fields are forbidden.
+
+Detailed findings and the required integration contract are in docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md, section 7.
