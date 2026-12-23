@@ -7,6 +7,7 @@ from token claims: they are resolved from server-side user configuration.
 from __future__ import annotations
 
 import base64
+import binascii
 import hashlib
 import hmac
 import json
@@ -49,6 +50,7 @@ class DevelopmentIdentityProvider:
             raise DevelopmentIdentityError("at least one development user must be configured")
 
         normalized: dict[str, dict[str, Any]] = {}
+        configured_principals: set[str] = set()
         for username, record in users.items():
             if not isinstance(username, str) or not username.strip():
                 raise DevelopmentIdentityError("development usernames must be non-empty strings")
@@ -65,9 +67,16 @@ class DevelopmentIdentityProvider:
                 not isinstance(item, str) or not item.strip() for item in permissions
             ):
                 raise DevelopmentIdentityError(f"permissions for {username} must be a list of strings")
-            normalized[username.strip()] = {
+            normalized_username = username.strip()
+            if normalized_username in normalized:
+                raise DevelopmentIdentityError(f"duplicate normalized username: {normalized_username}")
+            normalized_principal = principal_id.strip()
+            if normalized_principal in configured_principals:
+                raise DevelopmentIdentityError(f"duplicate principal_id: {normalized_principal}")
+            configured_principals.add(normalized_principal)
+            normalized[normalized_username] = {
                 "password": password,
-                "principal_id": principal_id.strip(),
+                "principal_id": normalized_principal,
                 "permissions": frozenset(item.strip() for item in permissions),
             }
 
@@ -139,7 +148,7 @@ class DevelopmentIdentityProvider:
 
     def resolve(self, environ: dict[str, Any]) -> AuthenticatedPrincipal | None:
         """Resolve a verified token into the existing SCC principal contract."""
-        header = environ.get("HTTP_AUTHORIZATION")
+        header = environ.get("HTTP_X_SCC_USER_AUTHORIZATION")
         if not isinstance(header, str):
             return None
         scheme, separator, token = header.partition(" ")
@@ -183,7 +192,7 @@ class DevelopmentIdentityProvider:
                 issuer=self.issuer,
                 permissions=record["permissions"],
             )
-        except (ValueError, TypeError, KeyError, UnicodeDecodeError, json.JSONDecodeError):
+        except (ValueError, TypeError, KeyError, UnicodeDecodeError, json.JSONDecodeError, binascii.Error):
             return None
 
     def principal_resolver(self):
