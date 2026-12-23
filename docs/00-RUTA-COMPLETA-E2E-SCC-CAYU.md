@@ -286,3 +286,70 @@ La siguiente tarea ya no es diseñar el puente. Es:
 4. Ejecutar el worker nativo en un proceso independiente, esperar el recibo durable y comprobar los IDs/digests.
 5. Inyectar crash después del registro SUBMITTED y antes de creación/lectura de la tarea; verificar recuperación con el mismo task ID.
 6. Añadir la prueba de no duplicación y actualizar este registro con SHA, comando, CI y resultado.
+
+
+---
+
+## 13. Corrección adicional — entrypoint activo de integración confirmado
+
+La inspección del árbol completo de CAYU 0.28.0 encontró el punto de integración activo que no había aparecido en la búsqueda inicial:
+
+**Archivo:** cayu-app/integrations/http/__init__.py  
+**SHA de blob observado:** f42df8318e495a5cef7b585864061baa49500aea
+
+Dentro de build_router(app, ...) están conectados:
+- POST /app/internal/scc/opportunity-evaluations
+  - autentica Bearer CAYU_SCC_DISPATCH_TOKEN con comparación constante;
+  - valida el conjunto exacto de campos del payload;
+  - crea SCCDispatchClient.from_environment();
+  - llama directamente submit_opportunity_evaluation(app, request=payload, scc_dispatch_client=client, ...);
+  - traduce errores de SCC a 503 y conflictos de dispatch a 409;
+  - devuelve task_id, task_type, dispatch_intent_ref y SUBMITTED.
+- GET /app/internal/scc/opportunity-evaluations/{task_id}
+  - consulta la tarea real del task_store;
+  - valida type, input y metadata de correlación;
+  - devuelve estado, input, metadata y resultado para reconciliation.
+- GET /app/internal/scc/opportunity-evaluations/{task_id}/artifacts/{artifact_id}
+  - valida receipt, identidad de tarea, autorización, intent, digest y runtime_execution_id;
+  - lee el artefacto desde el ArtifactStore configurado;
+  - verifica tamaño y SHA-256 del contenido y del dossier.
+
+**Conclusión corregida:** el puente sí está conectado a una ruta activa de CAYU 0.28.0. La conclusión de la sección 12 que decía que no estaba acreditado un entrypoint activo queda supersedida por esta evidencia. El servidor HTTP histórico run_cayu_http_server.py sigue excluido y no debe recuperarse.
+
+### Ruta operativa real consolidada
+
+SCC (API + workload identity)
+→ SCCDispatchClient (packages/opc_agents)
+→ CAYU POST /app/internal/scc/opportunity-evaluations (integrations/http/__init__.py)
+→ submit_opportunity_evaluation (operations/opportunity_dispatch.py)
+→ task store nativo CAYU (task ID determinista scc-opportunity-{intent_id})
+→ SCC registra runtime_name=cayu y runtime_execution_id antes de publicar tarea
+→ run_opportunity_worker (operations/opportunity_worker.py)
+→ SCCAuthorizationAdapter verifica autorización e intent SUBMITTED contra task ID
+→ workflow y ArtifactStore
+→ complete_managed_task / recibo
+→ CAYU GET readback de tarea y artefacto
+→ SCC reconciliation adapter / verificación de receipt.
+
+La ruta de entrada está implementada en el código; aún falta ejecutar y registrar la E2E completa entre procesos reales.
+
+### Evidencia que falta, redefinida
+
+Ya no se debe trabajar en diseñar ni conectar el dispatcher. La siguiente prueba debe:
+1. Levantar SCC deployment real en proceso separado y SQLite temporal.
+2. Levantar CAYU 0.28.0 HTTP/API real en otro proceso con task store y ArtifactStore temporales.
+3. Crear la autorización/intent canónicos en SCC una sola vez.
+4. Invocar la ruta POST CAYU con el token machine-to-machine y payload exacto.
+5. Comprobar que SCC claim/submit registra el ID determinista antes de que el worker pueda ver la tarea.
+6. Ejecutar run_opportunity_worker en proceso independiente y verificar que el adapter SCC real acepta solo el intent SUBMITTED ligado a esa tarea.
+7. Esperar la finalización nativa, consultar GET de readback y validar receipt/artifact SHA-256.
+8. Ejecutar recovery/reconciliation y probar que no se duplica la tarea ni la autorización.
+9. Inyectar cortes de proceso en las fronteras de persistencia y repetir.
+
+### Pruebas unitarias localizadas y su alcance
+
+- cayu-app/tests/test_opportunity_dispatch.py: cinco tests, todos con FakeDispatchClient/FakeApp/FakeTaskStore.
+- cayu-app/tests/test_opportunity_worker.py: pruebas del handler con FakeAuthorizationAdapter/FakeWorkflow.
+- No son inútiles: prueban reglas locales e idempotencia; simplemente no sustituyen el recorrido HTTP + SQLite + worker real.
+
+**Próximo punto de entrada técnico:** inspeccionar las pruebas existentes de integrations/http y SCCOpportunityReconciliationAdapter; construir la E2E sobre esos entrypoints, sin crear otro endpoint ni otro dispatcher.
