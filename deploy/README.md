@@ -18,7 +18,25 @@ Copy `.env.example` to `.env` and replace every placeholder with independently g
 - `SCC_WORKLOAD_HMAC_SECRET`: matching HMAC secret configured in the CAYU worker client.
 - Workload issuer, principal, motor and audience values must match on both sides.
 
-Never commit `.env`. The example values are placeholders, not usable credentials. Do not register or bind a production motor by direct SQL.\n\n### One-time initial motor bootstrap\n\n1. Generate a high-entropy token locally and calculate its SHA-256 digest. Put only the 64-character digest in `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256`; do not store the raw token in `.env`.\n2. Start the SCC service, then run the CLI interactively so the raw token is entered through a hidden prompt:\n\n   ```sh\n   docker compose exec scc scc-admin bootstrap-motor \\\n     --motor-id cayu-028 \\\n     --motor-type cayu-0.28.0 \\\n     --issuer scc-workloads \\\n     --principal-id cayu-worker \\\n     --operator-id operator:initial-bootstrap\n   ```\n\n3. Remove `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256` from `.env` and recreate the SCC container. The database retains an immutable one-time bootstrap guard, so the bootstrap cannot be repeated.\n\nThe CLI atomically registers the motor and binds its workload principal, recording append-only audit events. The bootstrap token authenticates possession of the one-time bootstrap capability; `--operator-id` is an asserted audit label, not an independently verified human identity. This command is not a substitute for a future human identity provider or ongoing admin API.
+Never commit `.env`. The example values are placeholders, not usable credentials. Do not register or bind a production motor by direct SQL.
+
+### One-time initial motor bootstrap
+
+1. Generate a high-entropy token locally and calculate its SHA-256 digest. Put only the 64-character digest in `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256`; do not store the raw token in `.env`.
+2. Start the SCC service, then run the CLI interactively so the raw token is entered through a hidden prompt:
+
+   ```sh
+   docker compose exec scc scc-admin bootstrap-motor \
+     --motor-id cayu-028 \
+     --motor-type cayu-0.28.0 \
+     --issuer scc-workloads \
+     --principal-id cayu-worker \
+     --operator-id operator:initial-bootstrap
+   ```
+
+3. Remove `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256` from `.env` and recreate the SCC container. The database retains an immutable one-time bootstrap guard, so the bootstrap cannot be repeated.
+
+The CLI atomically registers the motor and binds its workload principal, recording append-only audit events. The bootstrap token authenticates possession of the one-time bootstrap capability; `--operator-id` is an asserted audit label, not an independently verified human identity. This command is not a substitute for a future human identity provider or ongoing admin API.
 
 ## Current security scope and limitations
 
