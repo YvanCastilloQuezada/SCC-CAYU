@@ -190,3 +190,75 @@ At the time of review:
 The next technical change should be a compatibility adaptation of the paired workload-authentication design into the current intent/fencing architecture, not a parallel dispatch system and not a wholesale merge of the older permit contract. First reconcile the principal/motor identity contract; then protect lifecycle endpoints and prove it with HTTP negative/positive tests and one controlled E2E dispatch/recovery/receipt run.
 
 The implementation matrix remains treated as implemented. The remaining work recorded here is integration reconciliation and acceptance evidence, not reimplementation of the user's completed components.
+
+## Supplemental E2E circuit review — 2026-12-23 (source inspection)
+
+This supplement records a deeper inspection of the #27 head. It does not change runtime code and does not claim a live E2E pass.
+
+### Additional implementation confirmed
+
+1. `packages/scc_governance/src/scc_core/cayu_evidence_verifier.py` contains `verify_cayu_opportunity_evidence`. It checks the persisted SCC operation context against the task/result identity, validates the receipt contract `scc.opportunity.dossier.receipt.v1`, checks authorization and request identity fields, requires read-back/verification and publication flags, enforces the governance boundary (human decision required; no funding authorization; no external side effects), validates usage consistency and usage digest, reads the artifact, hashes exact artifact bytes, and independently recomputes the dossier digest.
+2. `packages/scc_governance/src/scc_core/reconciliation.py` contains `CayuReconciliationAdapter`. It verifies persisted runtime identity, obtains a reconciliation claim and fencing token, inspects the exact runtime task, defers non-terminal status, reconstructs trusted SCC authority context, invokes the evidence verifier, validates SHA-256 evidence digests, and settles budget/intent through the fenced reconciliation call.
+3. `packages/scc_governance/src/scc_core/cayu_ipc.py` exposes a local IPC transport with task submission, task inspection, identity resolution and artifact reading; artifact bytes are checked against their content digest.
+4. `cayu-app/operations/opportunity_worker.py` verifies SCC authorization before starting the opportunity workflow, requires an active CAYU task lease, and writes a durable result containing authorization, dispatch intent and request digest references.
+
+These are implemented source capabilities and must be reused. Do not create a second receipt verifier or a parallel reconciliation implementation.
+
+### What the existing tests actually prove
+
+- `cayu-app/tests/test_opportunity_dispatch.py` uses a fake SCC dispatch client and fake task store. It tests deterministic task creation, recovery, payload mismatch rejection and claim recovery. It is not an HTTP integration test against a running SCC server.
+- `cayu-app/tests/test_opportunity_worker.py` uses a fake authorization adapter and mocked workflow/completion functions. It tests authorization denial and result correlation at the worker-handler boundary, not a live model/runtime execution.
+- `packages/scc_governance/tests/test_cayu_opportunity_http_transport.py` patches `urlopen`. It tests request construction, bearer header, artifact byte hashing, digest mismatch and remote HTTP restrictions. It does not contact a running CAYU server.
+- The GitHub Actions workflow `.github/workflows/test.yml` runs three separate jobs (`opc-agents`, `cayu-app`, `scc-governance`). The workflow installs package dependencies and runs package test suites; the inspected workflow does not start an SCC server and a CAYU server together, nor run a single cross-process scenario through dispatch, worker restart, receipt retrieval and SCC reconciliation.
+
+Therefore these tests provide meaningful component-level evidence, but they do not establish the requested full SCC↔CAYU E2E circuit.
+
+### Refined critical gap: worker identity on lifecycle mutations
+
+In the current #27 `api.py`, the outer shared bearer check runs before routing. Dispatch and reconcile routes additionally call `principal_resolver` and enforce permissions. The worker lifecycle paths (`claim`, `claim-submission-recovery`, `submission-started`, `runtime-submission`) do not pass through that principal-resolution branch; they fall through to `_route` under the shared service bearer. The OPC dispatch client sends `worker_id` in JSON and a shared `SCC_API_BEARER_TOKEN` header.
+
+This leaves a precise distinction:
+- service-to-service bearer authentication exists;
+- fencing and lease ownership exist;
+- authenticated per-worker identity and server-side motor binding are not demonstrated on those four mutation routes in this branch.
+
+The fix must be integrated with the current principal and intent model. The effective worker identity must come from verified server-side authentication, not merely from the JSON `worker_id`. Preserve fencing as a separate concurrency/recovery control.
+
+### Acceptance sequence to execute after the identity contract is reconciled
+
+1. Start isolated SCC and CAYU 0.28.0 services against temporary databases and test-only credentials.
+2. Create one project, immutable plan/task snapshot and canonical request digest.
+3. Record one SCC execution authorization; assert exactly one authorization record exists for the operation.
+4. Create one dispatch intent bound to that authorization and digest.
+5. Call the real HTTP lifecycle endpoints with a valid workload token; verify subject, issuer, audience, permission and motor binding are derived server-side.
+6. Submit through the real SCC→CAYU transport; verify one deterministic native CAYU task and exact immutable input.
+7. Simulate response loss/restart at the submission boundary; retry with a fresh authentication token but the same intent/idempotency key; assert the same CAYU task ID and no duplicate task or authorization.
+8. Run the native worker against a deterministic test capability; verify its authenticated executor identity is carried into durable evidence.
+9. Produce and read back the receipt/artifact; verify authorization reference, intent reference, request digest, dossier digest and exact artifact-byte digest.
+10. Reconcile through SCC using the real runtime adapter and evidence verifier; assert the intent/budget reaches the expected terminal state only after verification.
+11. Run negative cases: wrong worker, wrong motor, missing/expired/replayed token, stale fence, altered task input, altered artifact bytes, mismatched receipt, duplicate retry and non-terminal runtime.
+12. Export a machine-readable evidence bundle with commit SHAs, test run IDs, authorization/intent/task IDs, digests, executor identity and QCID result. Do not include secrets.
+
+### Updated evidence ledger
+
+| Item | Status | Evidence |
+|---|---|---|
+| SCC opportunity receipt verifier | SOURCE_REVIEWED | `cayu_evidence_verifier.py` |
+| Exact artifact-byte and dossier digest checks | SOURCE_REVIEWED | `cayu_evidence_verifier.py`, `cayu_ipc.py` |
+| Fenced SCC reconciliation and budget settlement | SOURCE_REVIEWED | `reconciliation.py` |
+| CAYU worker checks SCC authorization before workflow | SOURCE_REVIEWED | `opportunity_worker.py` |
+| Dispatch bridge deterministic create/recover | UNIT_TESTED_WITH_FAKES | `test_opportunity_dispatch.py` |
+| Worker result/denial behavior | UNIT_TESTED_WITH_FAKES | `test_opportunity_worker.py` |
+| HTTP transport and artifact digest | UNIT_TESTED_WITH_MOCKED_URLLIB | `test_cayu_opportunity_http_transport.py` |
+| Real SCC HTTP lifecycle with authenticated worker | NOT_PROVEN | Current lifecycle routes use shared bearer; no worker principal resolver |
+| Real SCC↔CAYU cross-process dispatch | NOT_RUN | CI workflow has separate package jobs; no joint services |
+| Restart/retry across real service boundary | NOT_RUN | Only fake-client recovery tests inspected |
+| Native worker + receipt + SCC reconciliation in one run | NOT_RUN | No integrated run evidence |
+| Full E2E / QCID acceptance | NOT_RUN | Requires controlled integrated test run |
+
+### Review conclusion
+
+The implementation contains most of the domain mechanisms needed for the circuit: single authorization/intent, deterministic CAYU task recovery, authorization-gated worker, receipt/artifact verifier and fenced reconciliation. The remaining acceptance blocker is not the absence of these mechanisms; it is the missing authenticated worker identity on lifecycle mutations and the absence of a joint, real-transport E2E run proving that all mechanisms operate together.
+
+No runtime change, PR merge, branch closure, secret provisioning or production activation was performed by this supplement.
+
