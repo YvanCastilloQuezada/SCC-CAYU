@@ -151,6 +151,43 @@ class SQLiteStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_events_aggregate
                     ON audit_events(aggregate_type, aggregate_id, occurred_at);
+                CREATE TABLE IF NOT EXISTS governance_decisions (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    decision_id TEXT NOT NULL UNIQUE,
+                    request_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    issuer TEXT NOT NULL,
+                    project_id TEXT NOT NULL,
+                    resource_type TEXT NOT NULL CHECK(resource_type IN (
+                        'project_profile_revision', 'preparation_bundle_revision'
+                    )),
+                    resource_id TEXT NOT NULL,
+                    revision INTEGER NOT NULL CHECK(revision > 0),
+                    content_digest TEXT NOT NULL,
+                    decision TEXT NOT NULL CHECK(decision IN ('APPROVE', 'REJECT', 'REVOKE')),
+                    policy_ref TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT,
+                    revokes_decision_id TEXT,
+                    decision_digest TEXT NOT NULL,
+                    UNIQUE(principal_id, request_id),
+                    FOREIGN KEY(revokes_decision_id) REFERENCES governance_decisions(decision_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_governance_decisions_resource
+                    ON governance_decisions(
+                        project_id, resource_type, resource_id, revision, sequence
+                    );
+                CREATE TRIGGER IF NOT EXISTS governance_decisions_no_update
+                    BEFORE UPDATE ON governance_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END;
+                CREATE TRIGGER IF NOT EXISTS governance_decisions_no_delete
+                    BEFORE DELETE ON governance_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END;
             """)
             conn.execute(
                 "INSERT OR IGNORE INTO schema_meta(key, value) VALUES('schema_version', ?)",
@@ -712,3 +749,171 @@ class SQLiteStore:
             runtime_execution_id=row["runtime_execution_id"], created_at=row["created_at"],
             updated_at=row["updated_at"], error_code=row["error_code"],
         )
+
+
+    @staticmethod
+    def _validate_governance_decision_payload(payload: dict[str, Any]) -> dict[str, Any]:
+        """Validate a decision record; authorization belongs to the API/service boundary."""
+        if not isinstance(payload, dict):
+            raise ValidationError("governance decision must be an object")
+        required = {
+            "decision_id", "request_id", "principal_id", "issuer", "project_id",
+            "resource_type", "resource_id", "revision", "content_digest",
+            "decision", "policy_ref", "reason", "created_at", "expires_at",
+            "revokes_decision_id",
+        }
+        if set(payload) != required:
+            raise ValidationError("governance decision has missing or unsupported fields")
+        for field in (
+            "decision_id", "request_id", "principal_id", "issuer", "project_id",
+            "resource_id", "content_digest", "decision", "policy_ref", "reason",
+            "created_at",
+        ):
+            value = payload[field]
+            if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+                raise ValidationError(f"{field} must be a non-empty bounded string")
+        if payload["resource_type"] not in {
+            "project_profile_revision", "preparation_bundle_revision"
+        }:
+            raise ValidationError("unsupported governance decision resource_type")
+        if isinstance(payload["revision"], bool) or not isinstance(payload["revision"], int) or payload["revision"] < 1:
+            raise ValidationError("revision must be a positive integer")
+        if len(payload["content_digest"]) != 64 or any(
+            char not in "0123456789abcdef" for char in payload["content_digest"]
+        ):
+            raise ValidationError("content_digest must be a lowercase SHA-256 digest")
+        if payload["decision"] not in {"APPROVE", "REJECT", "REVOKE"}:
+            raise ValidationError("unsupported governance decision")
+        if payload["expires_at"] is not None and (
+            not isinstance(payload["expires_at"], str) or not payload["expires_at"].strip()
+        ):
+            raise ValidationError("expires_at must be null or an ISO-8601 timestamp")
+        if payload["decision"] == "REVOKE":
+            if not isinstance(payload["revokes_decision_id"], str) or not payload["revokes_decision_id"].strip():
+                raise ValidationError("REVOKE must identify the approval decision it revokes")
+        elif payload["revokes_decision_id"] is not None:
+            raise ValidationError("only REVOKE may reference revokes_decision_id")
+        return dict(payload)
+
+    def record_governance_decision(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Append one immutable resource decision.
+
+        This is a persistence primitive, not an authorization endpoint. Callers
+        must authenticate the principal and enforce a dedicated resource-scoped
+        approval permission before invoking it.
+        """
+        record = self._validate_governance_decision_payload(payload)
+        digest_payload = dict(record)
+        decision_digest = self.digest_payload(digest_payload)
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT * FROM governance_decisions WHERE principal_id=? AND request_id=?",
+                (record["principal_id"], record["request_id"]),
+            ).fetchone()
+            if existing is not None:
+                if existing["decision_digest"] != decision_digest:
+                    raise ConflictError("governance decision request_id reused with different content")
+                conn.commit()
+                return self._governance_decision(existing)
+            if record["decision"] == "REVOKE":
+                target = conn.execute(
+                    "SELECT * FROM governance_decisions WHERE decision_id=?",
+                    (record["revokes_decision_id"],),
+                ).fetchone()
+                if target is None or target["decision"] != "APPROVE":
+                    raise ValidationError("REVOKE target must be an existing APPROVE decision")
+                for field in ("project_id", "resource_type", "resource_id", "revision", "content_digest"):
+                    if target[field] != record[field]:
+                        raise ValidationError("REVOKE target scope does not match the decision")
+            record["decision_digest"] = decision_digest
+            conn.execute(
+                """INSERT INTO governance_decisions(
+                    decision_id, request_id, principal_id, issuer, project_id,
+                    resource_type, resource_id, revision, content_digest, decision,
+                    policy_ref, reason, created_at, expires_at, revokes_decision_id,
+                    decision_digest
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    record["decision_id"], record["request_id"], record["principal_id"],
+                    record["issuer"], record["project_id"], record["resource_type"],
+                    record["resource_id"], record["revision"], record["content_digest"],
+                    record["decision"], record["policy_ref"], record["reason"],
+                    record["created_at"], record["expires_at"], record["revokes_decision_id"],
+                    decision_digest,
+                ),
+            )
+            self._insert_event(
+                conn, "governance_decision", record["decision_id"],
+                "governance.decision.recorded", record,
+            )
+            row = conn.execute(
+                "SELECT * FROM governance_decisions WHERE decision_id=?",
+                (record["decision_id"],),
+            ).fetchone()
+            conn.commit()
+            return self._governance_decision(row)
+
+    def get_governance_decision(self, decision_id: str) -> dict[str, Any]:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM governance_decisions WHERE decision_id=?", (decision_id,)
+            ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Governance decision not found: {decision_id}")
+        result = self._governance_decision(row)
+        digest_payload = {key: value for key, value in result.items() if key != "decision_digest"}
+        if self.digest_payload(digest_payload) != result["decision_digest"]:
+            raise ValidationError("governance decision digest is invalid")
+        return result
+
+    def resolve_governance_approval(
+        self, *, project_id: str, resource_type: str, resource_id: str,
+        revision: int, content_digest: str,
+    ) -> dict[str, Any] | None:
+        """Resolve the latest exact-revision decision; return only a live APPROVE."""
+        if resource_type not in {"project_profile_revision", "preparation_bundle_revision"}:
+            raise ValidationError("unsupported governance decision resource_type")
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+            raise ValidationError("revision must be a positive integer")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT * FROM governance_decisions
+                   WHERE project_id=? AND resource_type=? AND resource_id=?
+                     AND revision=? AND content_digest=?
+                   ORDER BY sequence DESC LIMIT 1""",
+                (project_id, resource_type, resource_id, revision, content_digest),
+            ).fetchone()
+        if row is None or row["decision"] != "APPROVE":
+            return None
+        result = self._governance_decision(row)
+        if result["expires_at"] is not None:
+            from datetime import datetime, timezone
+            try:
+                expiry = datetime.fromisoformat(result["expires_at"].replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValidationError("governance decision expires_at is invalid") from exc
+            if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+                return None
+        return result
+
+    @staticmethod
+    def _governance_decision(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "decision_id": row["decision_id"],
+            "request_id": row["request_id"],
+            "principal_id": row["principal_id"],
+            "issuer": row["issuer"],
+            "project_id": row["project_id"],
+            "resource_type": row["resource_type"],
+            "resource_id": row["resource_id"],
+            "revision": row["revision"],
+            "content_digest": row["content_digest"],
+            "decision": row["decision"],
+            "policy_ref": row["policy_ref"],
+            "reason": row["reason"],
+            "created_at": row["created_at"],
+            "expires_at": row["expires_at"],
+            "revokes_decision_id": row["revokes_decision_id"],
+            "decision_digest": row["decision_digest"],
+        }
