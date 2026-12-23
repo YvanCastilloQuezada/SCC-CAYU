@@ -353,3 +353,59 @@ Ya no se debe trabajar en diseñar ni conectar el dispatcher. La siguiente prueb
 - No son inútiles: prueban reglas locales e idempotencia; simplemente no sustituyen el recorrido HTTP + SQLite + worker real.
 
 **Próximo punto de entrada técnico:** inspeccionar las pruebas existentes de integrations/http y SCCOpportunityReconciliationAdapter; construir la E2E sobre esos entrypoints, sin crear otro endpoint ni otro dispatcher.
+
+---
+
+## 14. Reconciliación de la línea workload identity sobre el stack canónico
+
+**Corte:** 2026-12-23.
+
+### 14.1 Rama de integración vigente
+
+Los PR #29–#32 estaban basados en la rama antigua de PR #27 y contenían divergencia de ancestros. Se creó una sucesora que parte del PR #34 sincronizado:
+
+- PR #34: feat/scc-governance-resource-revisions-sync-20261223
+- PR #36: feat/scc-workload-identity-stack-sync-20261223
+- Head PR #36: bb0601d116f6ac862697e7616e80dd2eff58cbdc
+- Compare PR #34 → PR #36: 1 commit ahead, 0 behind.
+- Cambios trasladados: 23 archivos de la línea PR #29–#32.
+- Se excluyeron los tres archivos del registro de revisiones de recursos; PR #34 conserva sus versiones endurecidas.
+- El árbol final incluye la implementación de bootstrap de motor/principal, el servicio SCC aislado, la identidad HMAC y la prueba HTTP cross-process.
+- Los PR originales #29–#32 permanecen abiertos/draft y sin modificar. No fusionar sus ramas antiguas sobre el stack sincronizado.
+
+### 14.2 CI de la sucesora
+
+Workflow Tests #766, commit bb0601d116f6ac862697e7616e80dd2eff58cbdc: **SUCCESS**.
+
+Trabajos completados:
+- cayu-app: SUCCESS; cayu check, pytest y OPC ArtifactStore adapter tests.
+- scc_governance: SUCCESS; suite completa.
+- scc-container: SUCCESS; build y smoke de liveness aislado del servicio SCC.
+- opc_agents: SUCCESS; pruebas unitarias y adaptadores.
+
+El smoke de contenedor valida el arranque/liveness aislado. No acredita bootstrap productivo, provisión de secretos, claim real de un worker CAYU ni ejecución E2E completa.
+
+### 14.3 Alcance real de la prueba cross-process incluida
+
+La prueba test_scc_cross_process_workload_e2e.py inicia un proceso SCC independiente y prueba la frontera HTTP/HMAC, el rechazo de credenciales inválidas y replay de JTI. No invoca el POST CAYU de oportunidad, no ejecuta el worker nativo CAYU y no demuestra el recibo durable de extremo a extremo.
+
+Por tanto, mantener el estado global **E2E COMPLETA NO APROBADA**. La implementación de workload identity y el servicio SCC están sincronizados y pasan CI; falta la prueba real de ejecución entre SCC y CAYU.
+
+### 14.4 Snapshot frente a request_digest
+
+En la inspección de execution_governance.py, governed_dispatch.py, api.py, opportunity_dispatch.py y opportunity_worker.py no se encontró un campo explícito snapshot_id ni snapshot_digest. Sí existe request_digest, ligado a project/plan/task/request y transportado por autorización, intent y payload.
+
+Antes de afirmar que se cumple la autorización para un Snapshot exacto, el E2E debe demostrar qué artefacto inmutable constituye ese Snapshot y cómo su identidad/digest se incorpora al request digest canónico. No asumir que plan_id, task_id o un digest genérico equivalen automáticamente a un Snapshot.
+
+### 14.5 Próximo trabajo único
+
+Construir el harness de aceptación completo sobre las rutas activas existentes:
+1. SCC API real en proceso separado, con SQLite temporal y workload HMAC configurado con secretos efímeros.
+2. CAYU 0.28.0 API/router real en otro proceso, con task store y ArtifactStore persistentes temporales.
+3. Invocar el POST CAYU activo, que llama a submit_opportunity_evaluation() y al SCCDispatchClient real.
+4. Ejecutar el worker nativo CAYU en proceso independiente y usar SCCAuthorizationAdapter real.
+5. Verificar el recibo y artefacto mediante GET de readback y digest independiente.
+6. Inyectar fallos en las fronteras de persistencia, reiniciar procesos y probar recuperación sin segunda autorización ni tarea duplicada.
+7. Resolver y verificar el vínculo Snapshot/digest antes de declarar aceptación.
+
+No crear otro dispatcher, servidor HTTP, motor, worker, autorización, base de datos o protocolo de recibos. No usar credenciales productivas ni habilitar efectos externos.
