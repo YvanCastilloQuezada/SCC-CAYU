@@ -51,10 +51,10 @@ from scc_core.dev_identity import DevelopmentIdentityProvider
 
 provider = DevelopmentIdentityProvider.from_env()
 access_token = provider.authenticate("developer", "local-development-password")
-# Send: Authorization: Bearer <access_token>
+# Send: Authorization: Bearer <SCC service token>\n# X-SCC-User-Authorization: Bearer <access_token>
 ```
 
-The SCC service bearer token remains a separate service-to-service credential. Do not use it as a human identity.
+The SCC service bearer token remains a separate service-to-service credential. The WSGI API reserves Authorization for that service token. Send the development user's token in X-SCC-User-Authorization; the resolver reads only that dedicated header. Do not use the service token as a human identity.
 
 ## Production replacement gate
 
