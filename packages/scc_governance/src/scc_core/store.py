@@ -854,6 +854,13 @@ class SQLiteStore:
                 for field in ("project_id", "resource_type", "resource_id", "revision", "content_digest"):
                     if target[field] != record[field]:
                         raise ValidationError("REVOKE target scope does not match the decision")
+                prior_revocation = conn.execute(
+                    "SELECT decision_id FROM governance_decisions "
+                    "WHERE decision='REVOKE' AND revokes_decision_id=?",
+                    (record["revokes_decision_id"],),
+                ).fetchone()
+                if prior_revocation is not None:
+                    raise ConflictError("governance approval has already been revoked")
             record["decision_digest"] = decision_digest
             conn.execute(
                 """INSERT INTO governance_decisions(
