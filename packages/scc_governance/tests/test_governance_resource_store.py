@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 
 import pytest
@@ -157,9 +158,9 @@ def test_revision_write_records_correlated_audit_event(tmp_path):
     assert row is not None
     assert row[0] == revision["event_id"]
     assert row[1] == "governance_resource"
-    assert row[2] == "profile-audit"
+    assert row[2] == f"{project.project_id}:project_profile_revision:profile-audit"
     assert row[3] == "governance.resource_revision.created"
-    payload = __import__("json").loads(row[4])
+    payload = json.loads(row[4])
     assert payload == {
         "project_id": project.project_id,
         "resource_type": "project_profile_revision",
