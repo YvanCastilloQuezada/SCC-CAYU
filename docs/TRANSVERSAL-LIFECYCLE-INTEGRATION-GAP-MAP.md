@@ -133,3 +133,44 @@ The default `main` README pins CAYU 0.28.0, and PR #5 is the 0.28.0 native-worke
 - Integrate QCID as a read-only quality-evidence gate and Memory Feedback as an explicit reviewed memory-write path only after their ownership and evidence contracts are included in the monorepo. Do not let either grant authority.
 - Keep productive execution disabled until the exact branch heads pass target-environment tests and the controlled host E2E acceptance gates. Do not merge PRs or delete branches as part of this audit.
 
+
+
+---
+
+## 2026-12-23 — consolidation execution update
+
+### PR #6: SCC governance package test ownership and CI repair
+
+The first consolidation CI failure was caused by two tests under `packages/scc_governance/tests` importing the legacy path `integration.cayu.scc_task_worker`, which was not part of the package. The worker is a CAYU-native task handler and its tests belong with the CAYU application.
+
+Changes committed to PR #6 branch `architecture/scc-governance-consolidation-20261219`:
+- Moved the handler to `cayu-app/operations/scc_task_worker.py`.
+- Moved its two tests to `cayu-app/tests/` and updated imports.
+- Removed the misplaced copies from the SCC governance test package.
+- Replaced the implicit `/home/arki/SCC/var/cayu/cayu.sqlite3` fallback with a required explicit `CAYU_DB_PATH`. This prevents CI and production from silently writing to an unrelated developer-specific path.
+- Isolated result-store paths in tests using temporary databases.
+- Corrected the budget reconciliation test to provide the required worker identity and fencing token.
+
+**Verified CI:** PR #6 head `08859d2efd90e7daab3ff2a73775c257fdc180c5`, workflow run `51262844341`, all three jobs PASS:
+- `opc_agents`: success
+- `cayu-app`: success, including `cayu check`, pytest and CAYU 0.28.0 ArtifactStore adapter tests
+- `scc_governance`: success, 429 tests passed in the prior detailed run (415 passed before the final import correction; final green run is authoritative)
+
+PR #6 remains open and unmerged; its base integration PR #5 remains a dependency.
+
+### D2: trusted lifecycle context assembler
+
+Created stacked draft PR #22, based on PR #6:
+- `packages/scc_governance/src/scc_core/lifecycle_context.py`
+- `packages/scc_governance/tests/test_lifecycle_context.py`
+
+The assembler resolves project, active objective, exact immutable published plan revision, task membership, project memory with provenance, and optional Copilot history scoped to authenticated principal and project. It emits a canonical SHA-256 context digest. It rejects cross-project references, unpublished plans, tasks outside the selected revision, foreign Copilot sessions and noncanonical lifecycle stage identifiers.
+
+It is intentionally read-only: it does not create memories, select agents, authorize, dispatch or start workers. The authenticated principal must be supplied by the trusted API identity resolver, never by model content.
+
+PR #22 CI run `51263096450`:
+- `opc_agents`: PASS
+- `scc_governance`: PASS
+- `cayu-app`: `cayu check` PASS; full pytest was still running at the time of this update, so the PR is not yet declared green.
+
+Next: wait for PR #22's complete CI result, then connect this assembler to the existing lifecycle preparation boundary. Do not merge the stacked PR until the full chain passes.
