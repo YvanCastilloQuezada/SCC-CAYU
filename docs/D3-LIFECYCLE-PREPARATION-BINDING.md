@@ -108,3 +108,17 @@ CI run `51266494609` was triggered by implementation/test commits and must be re
 The first API-boundary run `51266494609` found one failing test (448 passed, 1 skipped, 31 subtests passed). The test exposed a real boundary omission: the assembler correctly accepts all nine lifecycle stages, while the API endpoint is specifically a preparation endpoint. The endpoint initially delegated the stage restriction to the downstream OPC adapter, meaning an invalid stage could reach the injected adapter.
 
 Corrected by rejecting any API request whose `stage_id` is not exactly `PREPARACION_ENCARGO` **before context assembly and before adapter invocation**. The test now asserts that exact API-level guard. The failure was not waived; a new CI run for the correction is required.
+
+
+### D3-C hardening — request idempotency and context immutability
+
+- `SQLiteStore.find_lifecycle_preparation_request()` now resolves a preparation by the authenticated `(principal_id, request_id)` pair and verifies the canonical evidence on read-back.
+- The API checks this key before invoking OPC. An exact replay returns the original preparation/event reference and does not rerun Agent Selector or Prompt Director. Reusing the same request ID with a changed project/plan/task/revision/context returns a conflict; a materially new request must carry a new request ID.
+- After the trusted adapter returns, the API recomputes the D2 context digest. This detects mutation of nested mappings inside the frozen context DTO across the extension boundary.
+- Added tests for exact request replay without adapter reinvocation and for adapter mutation of nested context data.
+
+### CI feedback retained
+
+Run `51266636671` validated the API-stage guard correction: OPC 257 passed; SCC governance 449 passed, 1 skipped, 31 subtests passed. The CAYU app job was still in progress when this record was authored. This run predates the context-mutation and request-idempotency hardening, so it does not qualify those later commits.
+
+Run `51266714392` and the workflow for the current head must complete before D3-C hardening is marked green.
