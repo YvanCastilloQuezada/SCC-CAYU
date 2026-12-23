@@ -661,3 +661,30 @@ Additional PR #34 commits:
 - `01d460ae3baae4e5c854b5e781ef24370aeba5c8` — assert the unambiguous JSON aggregate key.
 
 The latest PR #34 head at this evidence update is `01d460ae3baae4e5c854b5e781ef24370aeba5c8`. The initial CI pass applies only to the initial synchronized commit. No CI result has yet been observed for this latest head; acceptance remains blocked until a fresh run completes successfully.
+
+## Phase 2 — dependency graph closure and evidence-ledger successor
+
+A fresh GitHub compare of each adjacent branch confirms the active dependency chain is now linear, with zero commits behind at every edge:
+
+| Parent | Successor | Compare |
+|---|---|---|
+| PR #23 — lifecycle preparation binding | PR #24 — development identity provider | 22 ahead / 0 behind |
+| PR #24 — development identity provider | PR #25 — resource decision persistence | 5 ahead / 0 behind |
+| PR #25 — resource decision persistence | PR #26 — governance decision service | 11 ahead / 0 behind |
+| PR #26 — governance decision service | PR #34 — synchronized resource revisions | 9 ahead / 0 behind |
+| PR #34 — synchronized resource revisions | PR #35 — E2E evidence ledger | 1 ahead / 0 behind |
+
+The original PR #27 is preserved as historical evidence and remains open/draft; its head is still seven commits behind the current PR #26 branch and must not be merged. PR #34 is its synchronized successor and retains the three unique resource-revision files while preserving the complete current PR #26 history.
+
+The original PR #28 is also preserved as historical evidence. Its evidence ledger has been carried forward to PR #35, which is based directly on PR #34 and changes only the E2E evidence document. PR #35 has a clean linear comparison: 1 commit ahead, 0 behind, one file changed.
+
+### Current CI status
+
+Workflow run #755 (`Tests`) completed with `success` for code/test commit `01d460ae3baae4e5c854b5e781ef24370aeba5c8`. All three jobs passed:
+- `opc_agents`;
+- `cayu-app`, including `cayu check`, pytest and OPC ArtifactStore adapter tests;
+- `scc_governance`, including the complete governance suite.
+
+The only PR #34 commit after that tested code commit is the D3-D documentation correction `a16c1711c0a70751e7d58273ad3a2685f66fcddc`; no runtime code changed after the tested commit. PR #34 remains open and draft.
+
+PR #35 is documentation-only, open and draft. No PR was merged, no branch was deleted, no productive approval endpoint was exposed, and no production execution was enabled.
