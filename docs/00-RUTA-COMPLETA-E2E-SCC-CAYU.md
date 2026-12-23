@@ -410,3 +410,20 @@ Construir el harness de aceptación completo sobre las rutas activas existentes:
 7. Resolver y verificar el vínculo Snapshot/digest antes de declarar aceptación.
 
 No crear otro dispatcher, servidor HTTP, motor, worker, autorización, base de datos o protocolo de recibos. No usar credenciales productivas ni habilitar efectos externos.
+
+### 14.6 Plan revision inmutable no equivale todavía a Snapshot verificable
+
+La revisión del módulo `project_director.py` confirma que SCC sí conserva revisiones de plan publicadas como registros inmutables:
+- `plan_revisions` conserva `plan_id`, `objective_id`, `project_id`, número de revisión, estado, fechas, lista ordenada de tareas, waves y dependencias.
+- Triggers SQLite bloquean UPDATE/DELETE de una revisión publicada y cambios INSERT/UPDATE/DELETE en sus tareas y dependencias.
+
+Pero el esquema no conserva un digest canónico de esa revisión ni una identidad de Snapshot separada. La autorización de ejecución exige que el plan esté publicado, pero almacena `request_digest`, no un digest calculado sobre el contenido completo de la revisión y sus tareas/dependencias.
+
+Conclusión: hay una base de datos inmutable apta para definir el Snapshot, pero todavía no existe prueba criptográfica de qué contenido exacto se autorizó. No declarar que `plan_id` por sí solo identifica un Snapshot. Antes de ampliar el contrato:
+1. Definir el conjunto canónico de campos que componen el Snapshot (revisión publicada, tareas ordenadas, prioridades, dependencias y los datos de alcance necesarios).
+2. Calcular un SHA-256 determinista sobre esa representación canónica.
+3. Hacer que la autorización única y su intent registren esa identidad/digest sin duplicar decisiones.
+4. Propagar el mismo vínculo hasta el payload de CAYU, la tarea nativa, el resultado y el recibo durable.
+5. Añadir pruebas de mutación/replay que demuestren que un cambio de revisión o tarea no puede reutilizar la autorización anterior.
+
+No introducir un segundo Snapshot Store si la revisión publicada de Project Director puede ser la fuente canónica. Primero validar esa alternativa; solo crear una abstracción adicional si la representación existente no cubre el alcance real de la operación.
