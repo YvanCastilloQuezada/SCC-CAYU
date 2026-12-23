@@ -252,3 +252,19 @@ def test_agent_preparation_is_restricted_to_the_preparation_lifecycle_stage():
             project_context=project_context, overlays={},
             model_profile_ref="model", policy_ref="policy", tools_ref="tools",
         )
+
+
+
+def test_rejects_oversized_lifecycle_context_without_truncating_evidence():
+    intake, project_context, assembled = inputs()
+    payload = assembled.to_dict()
+    payload["copilot_history"] = [{"role": "user", "content": "x" * 70000}]
+    payload.pop("context_digest")
+    payload["context_digest"] = digest(payload)
+    oversized = AssembledContextFixture(payload)
+    with pytest.raises(LifecyclePreparationError, match="64 KiB"):
+        prepare_lifecycle_work(
+            assembled_context=oversized, intake=intake,
+            project_context=project_context, overlays={},
+            model_profile_ref="model", policy_ref="policy", tools_ref="tools",
+        )
