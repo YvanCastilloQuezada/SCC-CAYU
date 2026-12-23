@@ -42,12 +42,12 @@ shape (replace every illustrative value; never commit a real secret):
 Optional audience override: `SCC_WORKLOAD_TOKEN_AUDIENCE`; default is
 `scc-workload-api`.
 
-When this key configuration is present, it takes precedence over an injected
-`principal_resolver`. Without workload keys, an explicitly injected resolver
-remains a trusted-host integration point for controlled tests or deployments;
-it must itself authenticate the credential and must never be a loopback or
-development identity resolver in production. The actual production launcher
-composition still requires a dedicated test and review before qualification.
+Workload HMAC verification is a separate resolver used only by the four worker
+lifecycle routes. It does not replace the injected `principal_resolver` used
+for human/service Copilot, dispatch authorization, or reconciliation. Worker
+lifecycle routes fail closed when workload keys are not configured; they do not
+fall back to a development resolver. The actual production launcher composition
+still requires a dedicated test and review before qualification.
 
 ## CAYU 0.28.0 client
 
