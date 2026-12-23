@@ -310,3 +310,73 @@ The next code change should be a minimal, isolated adaptation on top of the curr
 
 Until that change and its tests exist, lifecycle worker identity remains an acceptance blocker.
 
+
+
+## Repository continuation audit — 2026-12-23 (latest remote state)
+
+This section records the follow-up inspection against the current GitHub PR graph and exact current branch heads. It supersedes no prior evidence and does not imply runtime acceptance.
+
+### Current draft dependency chain
+
+The current governance/lifecycle work is a sequential PR chain, not a set of independent branches:
+
+| PR | Head branch | Base branch | Head commit | State |
+|---|---|---|---|---|
+| #23 | `feat/d3-lifecycle-preparation-binding-20261223` | `feat/scc-lifecycle-context-assembler-20261223` | `c942a0208b4a31e010d900104bb7fc2d84b9e244` | Draft/open |
+| #24 | `feat/scc-development-identity-provider-20261223` | PR #23 head | `d8a811667c3e9a315b42a4d03d506bf6d1209906` | Draft/open |
+| #25 | `feat/scc-resource-decisions-foundation-20261223` | PR #24 head | `51551e212a537db5d85a6b261e395a253b07797d` | Draft/open |
+| #26 | `feat/scc-governance-decision-service-20261223` | PR #25 head | `4232b94b71de0ccce59934657a369d3d605d2175` | Draft/open |
+| #27 | `feat/scc-governance-resource-revisions-20261223` | PR #26 head | `a46c2c79d5a5acf0de1913037c2e63190311768b` | Draft/open |
+| #28 | `docs/e2e-acceptance-evidence-20261223` | PR #27 head | `aec737c6a899d0fc149f87a5ccdce7f134b4b403` | Draft/open |
+
+All six PRs remain open, draft and unmerged in the latest metadata read. They are mergeable according to GitHub metadata, but that is not equivalent to architectural acceptance or CI success. Do not retarget or merge one branch independently without preserving this dependency order.
+
+### CI evidence clarified
+
+PR #24's head commit `d8a811667c3e9a315b42a4d03d506bf6d1209906` has three successful pull-request workflow jobs:
+- CAYU tests/checks and ArtifactStore adapter;
+- OPC Agents unit tests;
+- SCC Governance tests.
+
+This proves the development-only user identity provider change passed those CI jobs. It does **not** prove that CAYU workload identity is authenticated on the current lifecycle mutation endpoints, and it is not a live SCC↔CAYU E2E run.
+
+### Current lifecycle API source finding reconfirmed
+
+At PR #27's exact head:
+- `create_app` accepts a host-injected `principal_resolver`.
+- Copilot, execution dispatch and reconciliation routes resolve a principal and enforce their corresponding permissions.
+- The `claim`, `claim-submission-recovery`, `submission-started` and `runtime-submission` branches do not resolve a workload principal before invoking the execution-governance store.
+- Those branches pass `body["worker_id"]` directly to the store.
+- `AuthenticatedPrincipal` remains the three-field provider-neutral contract: `principal_id`, `permissions`, `issuer`.
+
+Therefore the worker-identity gap remains confirmed. A fencing token only constrains subsequent ownership transitions; it does not authenticate the actor obtaining the initial claim.
+
+### Motor-binding dependency status
+
+The exact PR #27 source files inspected include `api.py`, `identity.py`, `execution_governance.py`, `governance_resources.py` and `governed_dispatch.py`. No canonical Motor Registry implementation or import was found in those inspected files, and repository code search for `MotorRegistry` / `SCC_WORKLOAD_TOKEN_KEYS` returned no indexed matches.
+
+This is a bounded source finding, not proof that no deployed external registry exists. Before implementing motor-bound workload authorization, identify the actual canonical binding store/service and its active/revoked semantics. Do not create a second motor registry or treat the signed `motor_id` claim as authoritative by itself.
+
+### Integration decision
+
+1. Keep PR #13 and SCC #15 as reference implementations only; do not merge either wholesale.
+2. Keep CAYU 0.27.0 quarantined. SCC #15 changes a large `vendor/cayu/0.27.0/` tree and is not an acceptable integration unit.
+3. Preserve the three-field `AuthenticatedPrincipal` contract unless a concrete current consumer requires a separately versioned extension.
+4. Do not weaken the acceptance gate by implementing only HMAC signature checks while omitting canonical motor binding.
+5. Do not alter the current single-authorization → dispatch-intent → fencing → deterministic CAYU task → receipt/reconciliation chain.
+6. The next safe engineering action is to locate and verify the canonical motor-binding authority in the deployed/current SCC architecture. Once identified, adapt the HMAC verifier and client token generation into the current intent branch, protect all four lifecycle mutations, and add real HTTP tests for identity, permission, binding, expiry, replay and fencing.
+
+### Updated status
+
+| Requirement | Latest status |
+|---|---|
+| Development user identity provider | CI_PASS on PR #24 |
+| Workload HMAC client design | Implemented only on legacy PR #13; not ported to current client |
+| Workload HMAC verifier design | Exists on SCC PR #15, but includes quarantined CAYU 0.27.0 vendor changes |
+| Compatible current-line worker verifier | NOT_IMPLEMENTED |
+| Authenticated identity on all four lifecycle mutation routes | NOT_IMPLEMENTED |
+| Canonical motor-binding authority in current PR #27 line | NOT_LOCATED |
+| Real cross-process SCC↔CAYU HTTP E2E | NOT_RUN |
+| Production activation | DISABLED |
+
+No runtime code, secrets, production services, PR merge state or branch topology was changed by this audit.
