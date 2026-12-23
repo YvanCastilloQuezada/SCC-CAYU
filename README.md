@@ -1,109 +1,62 @@
 # SCC-CAYU
 
-**CAYU 0.28.0 is the operational engine. SCC is the governance layer.**
+**Documento rector:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md) — edición 1.2.0. Leerlo antes de intervenir el repositorio.
 
-This repository starts a clean implementation. It does not copy the former SCC execution engine. It uses the upstream Cayu scaffold and runtime, and adds only deployment, configuration, acceptance, and future governance integration around documented Cayu interfaces.
+**Arquitectura vigente:** SCC gobierna; CAYU 0.28.0 es el único motor operativo; OpenCode ejecuta trabajo técnico delimitado; SCC-CAYU Cockpit unifica la supervisión sin fusionar autoridades.
 
-## Architectural boundary
+## Propósito
 
-- **CAYU** owns agents, model providers, tasks, sessions, tools, workers, knowledge, memory, approvals, recovery, evaluations, and execution.
-- **SCC** (future integration) owns business/project governance: portfolio, lifecycle stages, budgets, decisions, approvals, acceptance, and oversight.
-- SCC must not reimplement CAYU runtime capabilities or access Cayu's internal database directly.
-- CAYU remains operable if SCC is unavailable. SCC retains governance records if CAYU is unavailable.
+SCC-CAYU es la infraestructura gobernada para operar una fábrica profesional de software y evolucionar hacia productos verticales. No es un proyecto para reconstruir desde cero lo que ya existe. La prioridad es integrar las capacidades existentes, alinear contratos y documentación, verificar las conexiones reales y cerrar brechas demostradas.
 
-## Version policy
+## Decisiones no negociables
 
-- Cayu is pinned to `0.28.0`.
-- Do not upgrade without an explicit change, review of release notes, dependency lock update, tests, and storage/profile compatibility assessment.
-- Python 3.14 is the preferred host runtime for this deployment. The project declares Python >=3.11 to match upstream.
-- The generated app is built by the installed 0.28.0 CLI, not by hand-copying framework internals.
+- SCC es la autoridad de gobierno, identidad, políticas, autorización, decisiones y aceptación.
+- CAYU 0.28.0 es el único motor de tareas, sesiones, workers, workflows y ejecución.
+- OpenCode es entorno técnico subordinado; no concede autorizaciones ni acepta su propio trabajo.
+- Una operación consume una autorización SCC única, vinculada al Snapshot/digest exacto.
+- CAYU 0.27.0 permanece en cuarentena y no vuelve a la línea activa.
+- No crear motores, workers, dispatchers, registries, memorias, stores ni ciclos paralelos.
+- No fusionar PRs ni habilitar producción sin autorización explícita.
 
-## Quick start (Ubuntu)
+## Marcos de trabajo integrados
 
-Requirements: Python 3.14, `uv`, Git, Docker Engine and Docker Compose plugin for the container route.
+- Ciclo general: nueve etapas, desde recepción y continuidad hasta replanificación.
+- Ruta A: diez etapas para producto nuevo, iniciando obligatoriamente con estudios preliminares.
+- Ruta B: siete etapas para intervenir software existente, con B1 de solo lectura y B6 validando todos los cambios de B5.
+- AI Software Factory: 14 etapas y 12 gates, mapeados sobre el ciclo y la ruta aplicable; no constituyen un segundo workflow.
 
-```bash
-git clone https://github.com/YvanCastilloQuezada/SCC-CAYU.git
-cd SCC-CAYU
-bash scripts/bootstrap.sh
-```
+Las capacidades transversales Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director y QCID se consideran integradas según la matriz consolidada del propietario. No se reabren como tareas de implementación.
 
-Configure a provider in `cayu-app/configuration/settings.py` using the generated Cayu 0.28.0 settings interface. The initial provider-neutral scaffold does not perform live inference. Set only the provider variables actually read by the generated code in `.env` (never commit it).
+## Estado de integración
 
-Run local validation:
+El trabajo de integración gobernada está desarrollado en varias capas y ramas/PR. La existencia de código o pruebas unitarias no se confunde con aceptación E2E ni con disponibilidad productiva. El PR #32 contiene la línea de integración cross-process; la E2E completa debe demostrar ejecución del worker nativo, recibo durable, correlación y recuperación en procesos separados. El servicio SCC con runtime `_UnavailableRuntime` no es un runtime productivo.
 
-```bash
-bash scripts/validate.sh
-```
+## Inicio rápido
 
-Run locally after configuration:
+Los procedimientos de bootstrap, validación y operación de CAYU se describen en `scripts/`, `deploy/` y en la guía técnica de operación. Antes de ejecutar:
+1. leer el documento 00;
+2. comprobar rama, commit y estado local;
+3. confirmar que se está usando CAYU 0.28.0;
+4. configurar proveedor/modelo y secretos sin incluirlos en Git;
+5. ejecutar los checks definidos y conservar resultados.
 
-```bash
-uv run cayu serve --dev
-```
+El scaffold neutral no realiza inferencia real. `cayu serve --dev` es solo para desarrollo local y no debe exponerse a la red.
 
-The development server is for trusted local use only. Do not expose it to a network. For an authenticated deployment, configure the operator credentials and run `cayu serve` without `--dev`.
+## Documentos de primera lectura
 
-## Docker
+- [Arquitectura](ARCHITECTURE.md)
+- [Gobierno](GOVERNANCE.md)
+- [Roadmap](ROADMAP.md)
+- [Contrato de integración SCC–CAYU](docs/SCC-CAYU-INTEGRATION-CONTRACT.md) — documento de origen, subordinado y con notas de estado actual.
+- [Ruta de aceptación E2E](docs/00-RUTA-COMPLETA-E2E-SCC-CAYU.md) — expediente técnico de verificación.
+- [Mapeo de interfaces CAYU 0.28.0](docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md) — inspección del upstream; no define por sí solo el estado de la integración desplegada.
+- [Registro de componentes](docs/INSTALLATION-REGISTER-24-PRODUCTS.md).
 
-```bash
-cp .env.example .env
-# Edit .env and set a strong CAYU operator password and provider credentials.
-docker compose build
-docker compose run --rm cayu app-check
-docker compose up -d
-```
+## Estructura
 
-The container listens on host loopback by default and requires `CAYU_OPERATOR_USERNAME` and `CAYU_OPERATOR_PASSWORD` for the generated operator BasicAuth. Configure the model provider separately; do not bake credentials into images. The named volume `cayu_data` persists the generated agent preset's `data/cayu.db`. Docker coding execution is a separate, no-network sandbox; see the security docs before mounting any repository into it.
+- `cayu-app/`: aplicación generada con CAYU 0.28.0.
+- `packages/`: contratos y componentes SCC/OPC asociados.
+- `scripts/`, `deploy/`, `compose.yaml`: bootstrap y despliegue.
+- `docs/`: expedientes técnicos especializados e históricos subordinados al documento 00.
 
-## Initial acceptance
-
-A green scaffold check is not proof of a live model call. Acceptance is divided into:
-1. generated application structure and dependency consistency;
-2. Cayu checks, unit tests, and packaged evaluations;
-3. provider configuration and an actual inference smoke test;
-4. restart/persistence and authorization tests;
-5. Docker runtime and network-isolation verification.
-
-Never report a stage as passed unless its evidence exists. Provider smoke tests are intentionally blocked until a provider has been configured.
-
-## Project records
-
-- [24-product installation register](docs/INSTALLATION-REGISTER-24-PRODUCTS.md) — inventory and evidence status for the centralized external components. The register currently distinguishes 23 identified products from one unresolved inventory slot.
-- [ADR-0003: Governed external components](docs/adr/ADR-0003-governed-external-components.md) — rules for integrating external capabilities without duplicating SCC or CAYU responsibilities.
-- [SCC–CAYU Integration Contract](docs/SCC-CAYU-INTEGRATION-CONTRACT.md) — proposed governance/runtime boundary, authorization envelope, lifecycle projection, idempotency, evidence, and acceptance criteria. The contract is not implemented.
-- [CAYU 0.28.0 interface mapping](docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md) — source-inspected scoped resource router, policy hook, task operations, and unresolved implementation gaps.
-
-## Repository layout
-
-- `cayu-app/`: generated application from the official Cayu 0.28.0 scaffold.
-- `scripts/`: repeatable bootstrap, validation, provider smoke, and operations helpers.
-- `deploy/`: Docker entrypoint and healthcheck.
-- `docs/`: architecture, operations, security, and acceptance contracts.
-
-## Scope exclusions
-
-This first iteration does not add an SCC API, a second agent framework, a custom model router, a custom memory store, a custom task engine, or a privileged host executor. Those would duplicate or bypass Cayu before its native capabilities have been demonstrated.
-
-## Arquitectura (CAYU / SCC)
-
-- **CAYU 0.28.0** = motor operativo.
-- **SCC** = gobierno (autorizacion, correlacion, verificacion, liquidacion).
-
-Ver docs/adr/ADR-0001-cayu-motor-scc-gobierno.md y
-docs/adr/ADR-0002-e2e-acceptance.md.
-
-### Como correr los checks
-
-    cd cayu-app
-    uv run --no-sync cayu inspect --json
-    uv run --no-sync cayu check --fail-on warning --json
-    uv run --no-sync pytest
-    uv run --no-sync cayu eval run
-    uv run --no-sync cayu serve --dev
-    # abrir http://127.0.0.1:8000/cayu/
-
-
----
-
-> **Documento rector:** `00-SCC-CAYU-REFINAL.md` (edición 1.2.0). Este archivo es subordinado y debe interpretarse conforme a sus decisiones, ciclo general de nueve etapas, Ruta A/B y estándar AI Software Factory. Si existe una discrepancia, prevalece el documento 00; actualice este archivo en el mismo cambio documental.
+La raíz contiene los documentos rectores y de primera lectura. La documentación técnica especializada puede organizarse por tema, pero no puede contradecir el documento 00.
