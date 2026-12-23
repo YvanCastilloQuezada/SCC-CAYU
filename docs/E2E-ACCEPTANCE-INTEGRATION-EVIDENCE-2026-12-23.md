@@ -543,3 +543,59 @@ Do not reopen or reimplement workload identity. Continue from PR #29's current i
 4. Then run the controlled cross-process SCC↔CAYU 0.28.0 dispatch, restart/recovery, receipt and reconciliation acceptance scenario.
 
 No PR was merged, no production launcher was enabled and no secrets were provisioned by this follow-up.
+
+
+## Phase 2 — technical reconciliation of PR #23–#28 (2026-12-23)
+
+This supplement records a live GitHub comparison of the six draft PRs. It does not merge, close, retarget or rewrite any branch.
+
+### Verified PR graph and CI
+
+| PR | Head | Base | CI at inspected head |
+|---|---|---|---|
+| #23 | `c942a0208b4a31e010d900104bb7fc2d84b9e244` | `feat/scc-lifecycle-context-assembler-20261223` | SUCCESS |
+| #24 | `d8a811667c3e9a315b42a4d03d506bf6d1209906` | PR #23 branch | SUCCESS |
+| #25 | `51551e212a537db5d85a6b261e395a253b07797d` | PR #24 branch | SUCCESS |
+| #26 | `13bf1a2efb5c7a4eff3aabd7fc143970464ea8db` | PR #25 branch | SUCCESS |
+| #27 | `a46c2c79d5a5acf0de1913037c2e63190311768b` | PR #26 branch | SUCCESS |
+| #28 | `228d2626a7f6e5602677d338b7f7abd197b4acc4` | PR #27 branch | SUCCESS |
+
+All six PRs were open, draft and unmerged when inspected. Their CI runs completed successfully at the exact head commits above. CI success is component/branch qualification only; it is not live cross-process SCC↔CAYU acceptance.
+
+### Confirmed dependency drift: PR #27 versus PR #26
+
+A live branch-to-branch comparison of:
+- base: `feat/scc-governance-decision-service-20261223` at `13bf1a2efb5c7a4eff3aabd7fc143970464ea8db`;
+- head: `feat/scc-governance-resource-revisions-20261223` at `a46c2c79d5a5acf0de1913037c2e63190311768b`;
+
+returned `status=diverged`, `ahead_by=3`, `behind_by=7`, with merge base `4232b94b71de0ccce59934657a369d3d605d2175`.
+
+The seven commits on the current PR #26 branch after that merge base harden governance-decision retry semantics and duplicate-revocation handling. PR #27's three commits add the resource revision registry. The PR #27 head therefore does not contain those seven later PR #26 commits. GitHub's `mergeable=true` metadata does not remove this dependency drift.
+
+**Disposition:** PR #27 must be synchronized onto the current PR #26 head before the stack is considered coherent. Preserve all seven PR #26 commits and all three unique PR #27 commits. Rerun the complete PR #27 CI after synchronization. PR #28 must continue to target the synchronized PR #27 head. Do not merge or close any PR as part of this synchronization.
+
+### File-overlap and responsibility assessment
+
+- PR #23 changes the existing SCC lifecycle/API and audit-store path to bind OPC preparation evidence to the canonical lifecycle context. It explicitly reuses the existing Agent Selector, Prompt Director and SQLite audit store; do not create parallel components.
+- PR #24 adds a development-only identity adapter. It is not a production identity provider and must remain explicitly gated to development.
+- PR #25 adds the append-only governance-decision persistence primitive to the existing `SQLiteStore`.
+- PR #26 extends that same store and adds an application service with injected resource and authorization resolvers. Its overlap with PR #25 in `store.py` and the decision-store tests is sequential extension, not by itself evidence of duplicate databases or duplicate decision stores.
+- PR #27 adds a separate immutable resource-revision module using the same canonical SCC SQLite database. It is distinct from decision persistence by responsibility, but its necessity/consumer integration still requires a comparison against the already implemented canonical project-profile and preparation-governance mechanisms. Do not retain it solely because its tests pass.
+- PR #28 is an evidence document, not a runtime implementation.
+
+### Phase 2 disposition
+
+| PR | Disposition |
+|---|---|
+| #23 | RETAIN AS GOVERNED PREPARATION EXTENSION; verify its adapter/provider boundary and controlled-host integration later. |
+| #24 | RETAIN AS DEVELOPMENT-ONLY ADAPTER; never treat as production identity. |
+| #25 | RETAIN AS APPEND-ONLY DECISION PERSISTENCE FOUNDATION, subject to the canonical-store check. |
+| #26 | RETAIN; preserve the later retry/idempotency and duplicate-revocation fixes. |
+| #27 | HOLD FOR STACK SYNCHRONIZATION AND DUPLICATION REVIEW; do not merge in its current diverged state. |
+| #28 | RETAIN AS EVIDENCE LEDGER; keep status claims scoped to their exact source, commit and test evidence. |
+
+No evidence in this review authorizes a second database, approval endpoint, permission grant, identity provider for production, second execution authorization, alternate dispatch path or productive activation. The user's already-implemented lifecycle components and consolidated implementation matrix are not reopened as implementation tasks.
+
+### Next safe engineering operation
+
+Create a synchronized successor to PR #27 from the current PR #26 head, replaying only PR #27's three unique resource-registry commits (or applying their exact three-file change set), then run all governance tests and the full repository CI. Keep the original PR #27 branch intact until the successor is verified. After that, compare the resource registry against the canonical mechanisms and decide KEEP, ADAPT or DROP based on actual schema, digest, revision, approval, audit and consumer equivalence.
