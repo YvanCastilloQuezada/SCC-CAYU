@@ -309,3 +309,18 @@ A final documentation-only commit was then added to PR #23:
 - `2f3cc902524ad5684022637d1d316be5e03a991b` — D3-B design and CI qualification record.
 
 Because that commit changes documentation only, the recorded green run validates the immediately preceding implementation head. If code changes again, require a new CI run for that code head.
+
+
+### PR #23 documentation follow-up and D3-C boundary
+
+PR #23's documentation-only follow-up head `2f3cc902524ad5684022637d1d316be5e03a991b` also completed workflow `51265931152` with conclusion `success`. It reran the full three-job suite after the documentation update.
+
+A targeted source inspection of `packages/scc_governance/src/scc_core/api.py` and `packages/opc_agents/src/opc_agents/lifecycle_service.py` confirms the remaining integration gap:
+- `create_app()` constructs the Project Director store and routes Copilot and execution-dispatch requests.
+- It does not instantiate or invoke `LifecycleContextAssembler`.
+- It does not invoke `prepare_lifecycle_work` or persist the resulting preparation evidence from the API lifecycle path.
+- `LifecycleGovernanceService` exists, but no call site was found in the SCC API or OPC service inspected.
+
+Therefore, D3-A/D3-B are implemented and test-qualified as composable contracts and persistence primitives, but the production lifecycle request path still does not orchestrate them. **D3-C is the next task:** add a trusted API/application-service boundary that obtains principal identity only from `principal_resolver`, assembles the exact SCC context, maps it to the existing OPC typed contracts, invokes preparation, persists the evidence through the canonical store, and returns only the preparation reference/digest. It must not authorize or dispatch. Add endpoint-level tests for missing identity, foreign principal/session, stale plan revision, context tampering, duplicate request, persisted read-back and absence of CAYU enqueue side effects.
+
+Do not create a new API identity mechanism, parallel lifecycle orchestrator, database or queue. Reuse the existing SCC API principal resolver, context assembler, OPC preparation adapter and SCC SQLiteStore.
