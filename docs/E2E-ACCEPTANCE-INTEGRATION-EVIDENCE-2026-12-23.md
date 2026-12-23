@@ -380,3 +380,22 @@ This is a bounded source finding, not proof that no deployed external registry e
 | Production activation | DISABLED |
 
 No runtime code, secrets, production services, PR merge state or branch topology was changed by this audit.
+
+
+### Candidate canonical motor-binding implementation located
+
+The follow-up search located a concrete candidate in the separate legacy SCC repository's draft PR #15:
+- File: `src/scc_core/motor_registry.py`
+- Branch: `fix/scc-authenticated-workload-verifier-20261220`
+- The module contains SCC-owned `execution_motors` and `motor_workload_bindings` tables, unique active issuer/subject binding, active/revoked states, append-only registry events, motor suspension/revocation, and `resolve()` / `assert_principal_binding()` checks.
+- Its same module also contains `motor_dispatch_permits` and permit issue/consume operations. Those permit operations belong to the older dispatch-permit contract and must **not** be ported into the current intent/fencing protocol.
+
+Revised disposition:
+- Motor workload binding is no longer an unspecified design problem: there is an existing SCC implementation candidate to adapt.
+- It is not yet canonical in SCC-CAYU PR #27 because the module and API wiring are absent from that branch.
+- **ADAPT** the motor identity/binding lifecycle only (motor registration, workload binding, resolution, revocation/status and append-only audit), after removing all dispatch-permit behavior and integrating it with current SCC permissions and API conventions.
+- Keep the current `AuthenticatedPrincipal` source contract backward-compatible. If motor binding must travel with verified principal context, add `motor_id: str | None = None` as a backward-compatible optional field, then require a non-empty verified binding for worker routes. The persisted registry remains authoritative; a token claim alone is never sufficient.
+- Port the workload verifier separately, and adapt it to the current three-field-plus-optional-motor principal shape. Keep server-granted permissions in key configuration and retain durable one-time `jti` consumption.
+- Add tests against the current `ExecutionAuthorization` / `DispatchIntent` store, not the legacy permit API.
+
+This resolves the prior discovery question sufficiently to start a controlled port. It does **not** prove that the old SCC implementation can be copied without adaptation, nor that the current runtime is already provisioned with motor records.
