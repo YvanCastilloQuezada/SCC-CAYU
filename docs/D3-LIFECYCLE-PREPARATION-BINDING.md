@@ -223,3 +223,21 @@ This run includes the added tests that deny an authenticated principal lacking `
 Additional commit ledger:
 - `9cfcbd77f86e00c9b3fb813d38326c8d5a4e5da5` — least-privilege and changed-context idempotency tests.
 - `2e4f502836676567921c020fdd6fc0df5d48b8c4` — documentation update accompanying the qualified regression run.
+
+
+## D3-D — authoritative project profile discovery
+
+The follow-on source audit confirmed the missing authority data is not available in the current canonical records:
+
+- SCC `Project` persists only ID, name, description, status and creation time.
+- Project Director persists objective title/description, published plan revisions and task membership, not OPC classification.
+- OPC `ProjectContext` requires domain, software kind, product typology, industry, jurisdiction, phase and objectives.
+- OPC `AgentIntake` requires problem/outcome, request origin, knowledge/integration/data domains, constraints, exclusions and measurable success metrics.
+- `GovernedAgentPreparation` requires an explicit `ContextOverlay` for every selected agent and model/policy/tools references.
+- OPC catalog keyword matches are candidate discovery only. They are not an SCC-approved project classification or source of legal jurisdiction.
+
+No current SCC project-profile approval path was identified in the inspected API/service contracts. The existing `lifecycle:prepare` permission cannot be repurposed as permission to approve project classification or policy bundles.
+
+A design contract has therefore been added at `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md`. It specifies an immutable, versioned, provenance-bound SCC project profile and a separately governed preparation bundle. It reuses the existing SCC database and authority boundary; it does not introduce a second DB, runtime, selector, prompt director or approval system.
+
+**D3-D remains a design gate, not an implemented provider.** The next code change must reuse or extend the canonical SCC decision/approval mechanism after its exact contract and permissions are verified. No provider is configured and no productive preparation is enabled.
