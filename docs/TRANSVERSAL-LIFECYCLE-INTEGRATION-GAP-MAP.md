@@ -266,3 +266,26 @@ The complete workflow run `51264958041` on head `44d5a8ce2504984327fabed3627f0a7
 The warning is a Starlette TestClient/httpx deprecation warning; it did not fail the test suite. The workflow also emitted Node.js 20 deprecation notices for GitHub Actions dependencies; these are toolchain maintenance notices, not test failures.
 
 PR #23 remains open and draft. Its base is PR #22's feature branch. CI green qualifies the branch's automated tests; it does not prove persistence of the lifecycle preparation evidence envelope, controlled-host integration, GPU execution, or production acceptance.
+
+
+## 2026-12-23 — D3-B canonical preparation evidence persistence
+
+PR #23 was extended to persist preparation evidence through SCC's existing canonical `SQLiteStore.audit_events` table. No second database or parallel evidence store was created.
+
+### Changes on PR #23 branch
+
+- `LifecyclePreparationEvidence` now has a deterministic `preparation_id` derived from the complete prepared evidence envelope (including selected agents, prompt manifest digests, context digest and policy/model/tool references). A changed preparation result receives a different ID.
+- `SQLiteStore.record_lifecycle_preparation()` validates the envelope digest and required scope, requires stage `PREPARACION_ENCARGO`, and rejects any readiness other than `PREPARED_PENDING_SCC_APPROVAL` or any record that does not require SCC approval.
+- Persistence is append-only in the existing SCC `audit_events` stream, with a transactionally protected idempotency check. Replaying identical evidence returns the existing event; rebinding the same preparation ID to different evidence raises a conflict.
+- `SQLiteStore.get_lifecycle_preparation()` reads back the canonical event and independently verifies the evidence digest and preparation identity.
+- Added tests for exact read-back, idempotent replay, conflict on rebinding, rejection of authorization/incorrect lifecycle stage, and tamper detection.
+- The OPC preparation adapter is now restricted to the canonical `PREPARACION_ENCARGO` stage.
+
+### Qualification
+
+The previous PR #23 workflow run `51264958041` passed all three jobs before D3-B persistence was added:
+- OPC: 255 passed, 1 skipped.
+- SCC governance: 438 passed, 1 skipped, 31 subtests passed.
+- CAYU app: 45 passed, 1 warning; CAYU check passed; ArtifactStore adapter 4 passed.
+
+The D3-B commits have since advanced the branch, so the earlier green run does **not** qualify the new persistence changes. Record a new completed CI run before calling D3-B qualified.
