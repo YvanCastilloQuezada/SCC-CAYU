@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from scc_core.errors import AuthorizationError, ValidationError
+from scc_core.errors import AuthorizationError, ConflictError, ValidationError
 from scc_core.governance_decision_service import GovernanceDecisionService
 from scc_core.identity import AuthenticatedPrincipal
 from scc_core.store import SQLiteStore
@@ -150,5 +150,5 @@ def test_service_replay_with_changed_intent_conflicts(tmp_path):
     )
 
     service.record(principal(), payload())
-    with pytest.raises(Exception, match="request_id reused with different content"):
+    with pytest.raises(ConflictError, match="request_id reused with different content"):
         service.record(principal(), payload(reason="Changed after the first submission."))
