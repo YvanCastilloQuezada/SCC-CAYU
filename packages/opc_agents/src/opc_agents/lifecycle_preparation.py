@@ -120,6 +120,8 @@ def prepare_lifecycle_work(
     principal_id = _required(payload.get("principal_id"), "principal_id")
     request_id = _required(payload.get("request_id"), "request_id")
     stage_id = _required(payload.get("stage_id"), "stage_id")
+    if stage_id != "PREPARACION_ENCARGO":
+        raise LifecyclePreparationError("agent preparation is permitted only at PREPARACION_ENCARGO")
     project = payload.get("project")
     objective = payload.get("objective")
     plan = payload.get("plan_revision")
