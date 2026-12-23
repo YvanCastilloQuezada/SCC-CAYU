@@ -24,6 +24,9 @@ class LifecyclePreparationError(ValueError):
     """Raised when SCC lifecycle context cannot be bound to OPC preparation."""
 
 
+MAX_LIFECYCLE_CONTEXT_BYTES = 65536
+
+
 @dataclass(frozen=True)
 class LifecyclePreparationEvidence:
     schema_version: int
@@ -157,12 +160,16 @@ def prepare_lifecycle_work(
 
     # Include the complete canonical SCC context, including provenance-bearing memory
     # and scoped Copilot history. It is labelled untrusted data in the prompt layer.
-    evidence_segments = (
-        "SCC_LIFECYCLE_CONTEXT_JSON=" + json.dumps(
-            {key: value for key, value in payload.items() if key != "context_digest"},
-            ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
-        ),
+    lifecycle_context_json = json.dumps(
+        {key: value for key, value in payload.items() if key != "context_digest"},
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
     )
+    if len(lifecycle_context_json.encode("utf-8")) > MAX_LIFECYCLE_CONTEXT_BYTES:
+        raise LifecyclePreparationError(
+            "assembled lifecycle context exceeds the 64 KiB prompt-evidence limit; "
+            "reduce the selected memory/history window and assemble a new digest"
+        )
+    evidence_segments = ("SCC_LIFECYCLE_CONTEXT_JSON=" + lifecycle_context_json,)
     source_marker = f"scc:lifecycle-context-sha256:{claimed_digest}"
     bound_context = replace(
         project_context,
