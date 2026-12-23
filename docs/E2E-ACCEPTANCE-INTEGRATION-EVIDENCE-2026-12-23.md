@@ -749,3 +749,42 @@ The remaining test task is therefore precisely bounded: two independent processe
 The active execution-governance, governed-dispatch and CAYU opportunity files inspected in this pass contain `request_digest`, project/plan/task IDs, authorization ID and dispatch-intent ID, but no explicit `snapshot_id` or `snapshot_digest` field. The canonical E2E acceptance contract describes authorization for one operation/Snapshot. The harness must determine whether the exact Snapshot is already represented by an immutable request/plan artifact and its digest, or whether the canonical dispatch contract needs an explicit Snapshot reference. Do not silently equate a plan ID or generic request digest with a Snapshot identity without proving that equivalence.
 
 This is a contract-verification gate, not permission to create a second authorization or an alternate dispatch path.
+
+## Phase 3 follow-up — workload identity/deployment stack synchronized
+
+The PR #29–#32 chain was also based on the obsolete PR #27 branch. Its branches were compared:
+- PR #29 → PR #30: diverged; PR #30 was 8 commits behind the current PR #29 head.
+- PR #30 → PR #31: linear, 7 commits ahead / 0 behind.
+- PR #31 → PR #32: linear, 11 commits ahead / 0 behind.
+
+The bootstrap implementation had already been partially ported from PR #31 into PR #29. The final PR #32 source tree contains the remaining bootstrap/deployment updates; the synchronized successor carries that final implementation once, rather than adding a second MotorRegistry or bootstrap service.
+
+### PR #36 — synchronized successor
+
+[PR #36](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/36) was created on top of PR #34:
+- branch: feat/scc-workload-identity-stack-sync-20261223;
+- source snapshot: PR #32 head c2c074ec6a0e898d0ff60eb5457513e7145121a5;
+- head code commit: bb0601d116f6ac862697e7616e80dd2eff58cbdc;
+- 23 files carried forward from the PR #29–#32 line;
+- 1 commit ahead / 0 behind PR #34;
+- resource-revision source, tests and D3-D contract were verified byte-identical to PR #34 after the transfer.
+
+The original PR #29–#32 remain open/draft and unchanged as historical records. They must not be merged on top of the old PR #27 ancestry.
+
+### PR #36 CI
+
+Workflow Tests #766 completed with SUCCESS for commit bb0601d116f6ac862697e7616e80dd2eff58cbdc. All four jobs passed:
+- CAYU app: cayu check, pytest and OPC ArtifactStore adapter tests;
+- SCC governance: complete suite;
+- SCC container: image build and isolated liveness smoke;
+- OPC agents: unit and adapter tests.
+
+The only later PR #36 commit is documentation-only: accc31eaf09fe49acd5407a1960e2adf389ec388.
+
+### Exact boundary of the E2E proof
+
+The PR #32 cross-process test proves SCC HTTP/HMAC workload authentication in a separate SCC process, including invalid-token and JTI replay rejection. It does not execute the CAYU POST dispatcher, native worker, durable receipt or cross-service recovery. The new PR #36 synchronizes this capability but does not change that proof boundary.
+
+The source files inspected for execution governance and CAYU opportunity dispatch contain request_digest, project/plan/task IDs, authorization ID and dispatch-intent ID, but no explicit snapshot_id or snapshot_digest. The exact immutable Snapshot represented by the request must be identified and cryptographically bound before claiming the one-authorization-for-one-Snapshot requirement is satisfied. Do not assume plan ID or a generic request digest is an equivalent Snapshot identifier.
+
+**Current phase 3 status:** infrastructure and CI are synchronized/green; full SCC HTTP → CAYU HTTP → native worker → receipt/readback cross-process execution remains NOT PROVEN. The next implementation must add only the missing test harness and any narrowly demonstrated Snapshot binding, using the active entrypoints and stores already present.
