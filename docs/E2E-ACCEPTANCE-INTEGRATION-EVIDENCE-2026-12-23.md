@@ -688,3 +688,39 @@ Workflow run #755 (`Tests`) completed with `success` for code/test commit `01d46
 The only PR #34 commit after that tested code commit is the D3-D documentation correction `a16c1711c0a70751e7d58273ad3a2685f66fcddc`; no runtime code changed after the tested commit. PR #34 remains open and draft.
 
 PR #35 is documentation-only, open and draft. No PR was merged, no branch was deleted, no productive approval endpoint was exposed, and no production execution was enabled.
+
+## Phase 3 readiness — cross-process SCC/CAYU acceptance boundary
+
+A source-level inspection of the governed dispatch and worker paths confirms that the implementation contains the required control primitives:
+
+- SCC `ExecutionGovernanceStore`: one authorization bound to project, published plan, task, principal, request digest, limits and expiry; one idempotent dispatch intent; worker claims, leases and fencing tokens; explicit ambiguous-submission and reconciliation states.
+- SCC `GovernedDispatchCoordinator`: durable link between SCC operation, dispatch intent, project, idempotency key and request digest; recovery reuses the same operation identity and checks CAYU's receipt.
+- CAYU `opportunity_worker.py`: the native CAYU task worker verifies SCC authorization before workflow execution and writes the verified authorization, dispatch intent, runtime task ID, project, plan, SCC task, request digest and policy version into the durable task result.
+- CAYU worker contract: artifact readback checks task/project/plan/SCC task/request/authorization/dispatch-intent/digest/ArtifactStore identity, filename, content type and SHA-256; SCC independently verifies the returned artifact digest.
+- `SCCAuthorizationAdapter`: read-only HTTP client verifies the exact authorization and submitted dispatch intent, including scope, digest, runtime identity and fail-closed behavior.
+
+### Test evidence limitation
+
+The existing tests establish important unit and adapter properties, but the inspected tests are not a true cross-process acceptance run:
+- `test_scc_governed_dispatch.py` uses in-process `CountingRuntime` and `LostAcknowledgementRuntime` fakes.
+- `test_opportunity_worker.py` uses `FakeAuthorizationAdapter` and `FakeWorkflow`.
+- `test_scc_authorization.py` tests the HTTP client through mocked `urlopen`.
+- The governance/reconciliation worker tests exercise the in-process stores and adapters.
+
+Therefore the green CI does not prove that separately running SCC API, SCC dispatch worker, CAYU API, and native CAYU worker complete the full handshake against durable databases and real HTTP boundaries. This is the next acceptance gap, not a reason to rebuild the existing primitives.
+
+### Phase 3 acceptance run required
+
+Run one isolated, non-production integration environment with:
+1. A file-backed canonical SCC database and a separate file-backed CAYU database.
+2. SCC API and its governed dispatch/reconciliation workers as independent processes.
+3. CAYU 0.28.0 API and its native task worker as independent processes.
+4. A single published plan/task and one exact approved execution authorization; the dispatch must consume that authorization, not mint a second one.
+5. One idempotency key and one request digest carried unchanged through the SCC operation, dispatch intent, CAYU task input and durable CAYU result.
+6. Readback of the exact CAYU receipt/artifact and independent SHA-256 verification by SCC.
+7. Forced failure cases: lost dispatch acknowledgement, worker restart, expired claim/fencing-token replacement, SCC unavailable before execution, CAYU unavailable during submission, stale/revoked authorization and altered digest.
+8. Database readback proving one authorization, one dispatch intent, one CAYU task identity, exact executor identity, and complete terminal/reconciliation evidence.
+
+The run must capture process IDs/roles, HTTP request correlation, database row counts, event sequence, authorization ID, intent ID, CAYU task ID, request/snapshot digest, executor identity, fencing token and final receipt digest. Secrets must be redacted. It must not use production credentials or enable external side effects.
+
+**Current disposition:** the code architecture is ready for a controlled cross-process test harness, but end-to-end acceptance remains NOT PROVEN until that run and its failure injections pass. Preserve the existing implementation; do not introduce a second worker, queue, dispatcher, authorization, database or audit store.
