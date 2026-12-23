@@ -1,11 +1,11 @@
 # SCC–CAYU Integration Contract
 
-**Status:** Proposed — not implemented  
+**Status:** Historical logical contract — superseded for implementation status by the integrated SCC/CAYU code path documented in PR #32 and the root master plan  
 **Version:** 0.1.0-draft  
 **Date:** 2026-12-21  
 **Scope:** Governance-to-runtime boundary for SCC and CAYU 0.28.0
 
-> This document defines a target contract. It does not claim that the operations, endpoints, schemas, authentication mechanism, or event transport described here already exist in either codebase. Concrete bindings must be mapped to the supported public interfaces of the pinned CAYU 0.28.0 application and an approved SCC interface before implementation.
+ > **Precedence notice (2026-12-23):** this file records the original logical contract and is retained as design provenance. Its blanket “not implemented” status is obsolete. The current implementation/evidence baseline is the root `00-SCC-CAYU-REFINAL.md` and PR #32. Do not use this document to recreate a dispatcher, worker, registry, authorization flow, or task lifecycle. Where this contract's generic examples differ from the concrete integrated path, the concrete code and current acceptance evidence govern.
 
 ## 1. Purpose
 
@@ -254,3 +254,20 @@ The integration is not accepted until evidence demonstrates:
 | Security and failure acceptance | Not run |
 
 **Do not describe SCC–CAYU integration as operational until the relevant acceptance evidence exists.**
+
+
+## Current-state reconciliation (2026-12-23)
+
+The original draft status is historical. The project has since developed workload identity, governed dispatch, native CAYU worker integration, and receipt correlation in its consolidated implementation line. The current code path and validation boundary are recorded in PR #32 and in the root master plan.
+
+The enduring contract constraints remain:
+- SCC is the sole governance authority.
+- CAYU 0.28.0 is the sole operational engine.
+- Dispatch consumes the single existing authorization tied to the exact Snapshot/digest.
+- No second authorization is created during dispatch or recovery.
+- The native CAYU task/worker lifecycle remains authoritative.
+- Receipt evidence binds Snapshot, digest, authorization, intent, executor identity, native task and runtime execution.
+- Retry/recovery reconciles existing execution identity and must not create duplicate work.
+- The E2E acceptance boundary is not waived by this update; implementation status and production acceptance remain separate.
+
+The source mapping in this document is not a license to implement a second integration based on generic proposed operations. Follow the current root master plan and PR #32.
