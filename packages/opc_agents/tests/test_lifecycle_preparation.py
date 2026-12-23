@@ -13,7 +13,8 @@ from opc_agents.agent_lifecycle import AgentIntake
 from opc_agents.agent_need_assessment import AgentNeedAssessment
 from opc_agents.agent_preparation import GovernedAgentPreparation
 from opc_agents.lifecycle_preparation import (
-    LifecyclePreparationError, LifecyclePreparationInputs,\n    build_lifecycle_preparation_adapter, prepare_lifecycle_work,
+    LifecyclePreparationError, LifecyclePreparationInputs,
+    build_lifecycle_preparation_adapter, prepare_lifecycle_work,
 )
 
 
