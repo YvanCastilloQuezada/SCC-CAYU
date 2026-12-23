@@ -179,6 +179,11 @@ def create_app(
                 evidence = evidence_object.to_dict()
                 if not isinstance(evidence, dict):
                     raise ValidationError("lifecycle preparation evidence must be an object")
+                # Dataclass tuples are serialized as JSON arrays by the audit store.
+                # Normalize once so the persisted read-back comparison is structural.
+                evidence = json.loads(json.dumps(
+                    evidence, ensure_ascii=False, sort_keys=True, allow_nan=False,
+                ))
                 expected_scope = {
                     "principal_id": principal.principal_id,
                     "request_id": request_id,
