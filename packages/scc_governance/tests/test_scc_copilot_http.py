@@ -235,7 +235,7 @@ class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
         )
 
         self.assertEqual(status, '403 Forbidden')
-        self.assertIn('permission', payload.get('error', '').lower())
+        self.assertEqual(payload.get('error'), 'forbidden')
 
     def test_real_identity_cannot_access_another_principals_session(self):
         provider = self.make_provider()
