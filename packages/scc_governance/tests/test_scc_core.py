@@ -58,6 +58,10 @@ class FakeHTTPResponse:
 class SCCCoreTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.result_db = Path(self.temp.name) / "cayu.sqlite3"
+        self.env = patch.dict("os.environ", {"CAYU_DB_PATH": str(self.result_db)})
+        self.env.start()
+        self.addCleanup(self.env.stop)
         self.db = Path(self.temp.name) / "scc.sqlite3"
         self.store = SQLiteStore(self.db)
         self.project = self.store.create_project("test project")
