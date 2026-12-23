@@ -269,3 +269,14 @@ __all__ += [
     "LifecyclePreparationError", "LifecyclePreparationEvidence",
     "LifecyclePreparationResult", "prepare_lifecycle_work",
 ]
+
+
+from .lifecycle_preparation import (
+    LifecyclePreparationInputs,
+    build_lifecycle_preparation_adapter,
+)
+
+__all__ += [
+    "LifecyclePreparationInputs",
+    "build_lifecycle_preparation_adapter",
+]
