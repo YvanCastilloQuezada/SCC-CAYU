@@ -142,8 +142,12 @@ class GovernanceResourceStore:
                     event_id, aggregate_type, aggregate_id, event_type,
                     occurred_at, payload_json
                 ) VALUES(?,?,?,?,?,?)""",
-                (event_id, "governance_resource", resource_id,
-                 "governance.resource_revision.created", created_at,
+                (
+                    event_id,
+                    "governance_resource",
+                    f"{project_id}:{resource_type}:{resource_id}",
+                    "governance.resource_revision.created",
+                    created_at,
                  json.dumps(event_payload, sort_keys=True, separators=(",", ":"))),
             )
             conn.commit()
