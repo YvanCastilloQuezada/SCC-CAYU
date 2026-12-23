@@ -218,3 +218,25 @@ class TestLifecyclePreparationAPI:
         status, result = request(app, body=self.body())
         assert status["status"] == "409 Conflict"
         assert "context was mutated" in result["error"]
+
+
+    def test_same_principal_and_request_id_replays_without_reinvoking_opc_adapter(self, tmp_path):
+        self.setup(tmp_path)
+        calls = []
+
+        def adapter(context):
+            calls.append(context.context_digest)
+            return FakePreparationResult(FakeEvidence(evidence_for(context)))
+
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=adapter,
+        )
+        first_status, first = request(app, body=self.body())
+        second_status, second = request(app, body=self.body())
+        assert first_status["status"] == "201 Created"
+        assert second_status["status"] == "200 OK"
+        assert first["preparation_id"] == second["preparation_id"]
+        assert first["event_id"] == second["event_id"]
+        assert second["created"] is False
+        assert len(calls) == 1
