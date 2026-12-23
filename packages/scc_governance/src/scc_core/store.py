@@ -772,7 +772,7 @@ class SQLiteStore:
             value = payload[field]
             if not isinstance(value, str) or not value.strip() or len(value) > 2048:
                 raise ValidationError(f"{field} must be a non-empty bounded string")
-        if payload["resource_type"] not in {
+        if not isinstance(payload["resource_type"], str) or payload["resource_type"] not in {
             "project_profile_revision", "preparation_bundle_revision"
         }:
             raise ValidationError("unsupported governance decision resource_type")
@@ -782,12 +782,21 @@ class SQLiteStore:
             char not in "0123456789abcdef" for char in payload["content_digest"]
         ):
             raise ValidationError("content_digest must be a lowercase SHA-256 digest")
-        if payload["decision"] not in {"APPROVE", "REJECT", "REVOKE"}:
+        if not isinstance(payload["decision"], str) or payload["decision"] not in {"APPROVE", "REJECT", "REVOKE"}:
             raise ValidationError("unsupported governance decision")
-        if payload["expires_at"] is not None and (
-            not isinstance(payload["expires_at"], str) or not payload["expires_at"].strip()
-        ):
-            raise ValidationError("expires_at must be null or an ISO-8601 timestamp")
+        from datetime import datetime
+        for field in ("created_at", "expires_at"):
+            value = payload[field]
+            if value is None and field == "expires_at":
+                continue
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(f"{field} must be an ISO-8601 timestamp")
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValidationError(f"{field} must be an ISO-8601 timestamp") from exc
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValidationError(f"{field} must include a timezone")
         if payload["decision"] == "REVOKE":
             if not isinstance(payload["revokes_decision_id"], str) or not payload["revokes_decision_id"].strip():
                 raise ValidationError("REVOKE must identify the approval decision it revokes")
@@ -812,10 +821,17 @@ class SQLiteStore:
                 (record["principal_id"], record["request_id"]),
             ).fetchone()
             if existing is not None:
-                if existing["decision_digest"] != decision_digest:
+                existing_record = self._governance_decision(existing)
+                existing_payload = {
+                    key: value for key, value in existing_record.items()
+                    if key != "decision_digest"
+                }
+                if self.digest_payload(existing_payload) != existing_record["decision_digest"]:
+                    raise ValidationError("persisted governance decision digest is invalid")
+                if existing_record["decision_digest"] != decision_digest:
                     raise ConflictError("governance decision request_id reused with different content")
                 conn.commit()
-                return self._governance_decision(existing)
+                return existing_record
             if record["decision"] == "REVOKE":
                 target = conn.execute(
                     "SELECT * FROM governance_decisions WHERE decision_id=?",
@@ -872,10 +888,20 @@ class SQLiteStore:
         revision: int, content_digest: str,
     ) -> dict[str, Any] | None:
         """Resolve the latest exact-revision decision; return only a live APPROVE."""
-        if resource_type not in {"project_profile_revision", "preparation_bundle_revision"}:
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValidationError("project_id must be a non-empty string")
+        if not isinstance(resource_id, str) or not resource_id.strip():
+            raise ValidationError("resource_id must be a non-empty string")
+        if not isinstance(resource_type, str) or resource_type not in {
+            "project_profile_revision", "preparation_bundle_revision"
+        }:
             raise ValidationError("unsupported governance decision resource_type")
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
             raise ValidationError("revision must be a positive integer")
+        if not isinstance(content_digest, str) or len(content_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in content_digest
+        ):
+            raise ValidationError("content_digest must be a lowercase SHA-256 digest")
         with closing(self._connect()) as conn:
             row = conn.execute(
                 """SELECT * FROM governance_decisions
@@ -887,6 +913,11 @@ class SQLiteStore:
         if row is None or row["decision"] != "APPROVE":
             return None
         result = self._governance_decision(row)
+        digest_payload = {
+            key: value for key, value in result.items() if key != "decision_digest"
+        }
+        if self.digest_payload(digest_payload) != result["decision_digest"]:
+            raise ValidationError("governance decision digest is invalid")
         if result["expires_at"] is not None:
             from datetime import datetime, timezone
             try:
