@@ -57,3 +57,8 @@ Cayu 0.28.0 release notes say storage remains at revision 169 with compatibility
 - Do not mount SSH keys, Git credentials, Docker socket, or model credentials into coding sandboxes.
 - Coding execution is not a hostile-code security boundary merely because it uses Docker. Follow Cayu's coding product documentation and use trusted repositories only.
 - Any external side effect requires an explicit policy and approval.
+
+
+---
+
+> **Documento rector:** `00-SCC-CAYU-REFINAL.md` (edición 1.2.0). Este archivo es subordinado y debe interpretarse conforme a sus decisiones, ciclo general de nueve etapas, Ruta A/B y estándar AI Software Factory. Si existe una discrepancia, prevalece el documento 00; actualice este archivo en el mismo cambio documental.
