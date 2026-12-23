@@ -61,3 +61,14 @@ The SCC service bearer token remains a separate service-to-service credential. T
 This provider must not be enabled in production. The production deployment must replace it with a maintained identity provider / trusted verifier and explicit issuer, audience, signature/key-rotation, expiry, subject, permission-mapping, human-vs-service and project/resource-scope controls. Production composition must inject that provider's trusted resolver; it must not silently fall back to this development adapter.
 
 The adapter does not itself provide a browser login flow, password reset, MFA, federation, user lifecycle, key rotation or a production-grade credential store.
+
+
+## Interactive local token issuance
+
+No HTTP login route is exposed. With the development variables loaded into the local process environment, issue a token interactively:
+
+```bash
+PYTHONPATH=packages/scc_governance/src python -m scc_core.dev_identity
+```
+
+The command prompts for the username and reads the password without echoing it. It prints only the short-lived user token to standard output; the header guidance is written to standard error. Send that token in `X-SCC-User-Authorization: Bearer <token>` and keep the SCC service credential in `Authorization: Bearer <service-token>`. Do not paste tokens into shell history, logs, tickets or committed files. This CLI is a local development convenience, not a production login mechanism.
