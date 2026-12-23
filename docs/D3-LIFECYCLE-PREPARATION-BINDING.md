@@ -203,3 +203,6 @@ Accordingly, D3-C code is test-qualified, but productive lifecycle preparation r
 | `075d2d73d023bd2dcc8b363023f0dcaf12129c36` | Final D3-C qualification documentation |
 
 PR #23 remains a draft and is not merged.
+
+
+Additional API boundary tests now verify that a valid authenticated principal without `lifecycle:prepare` is denied before adapter invocation, and that reusing a request ID after project memory changes returns `409 Conflict` without invoking OPC a second time. These tests strengthen the least-privilege and stale-context guarantees.
