@@ -122,3 +122,6 @@ Corrected by rejecting any API request whose `stage_id` is not exactly `PREPARAC
 Run `51266636671` validated the API-stage guard correction: OPC 257 passed; SCC governance 449 passed, 1 skipped, 31 subtests passed. The CAYU app job was still in progress when this record was authored. This run predates the context-mutation and request-idempotency hardening, so it does not qualify those later commits.
 
 Run `51266714392` and the workflow for the current head must complete before D3-C hardening is marked green.
+
+
+- The API normalizes dataclass tuple collections to their canonical JSON-array representation before persistence/read-back comparison. The endpoint tests now use tuple-backed evidence, matching the actual frozen OPC evidence dataclass rather than only list-based test doubles.
