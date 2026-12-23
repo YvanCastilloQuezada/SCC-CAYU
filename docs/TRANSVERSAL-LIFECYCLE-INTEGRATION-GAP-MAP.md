@@ -289,3 +289,23 @@ The previous PR #23 workflow run `51264958041` passed all three jobs before D3-B
 - CAYU app: 45 passed, 1 warning; CAYU check passed; ArtifactStore adapter 4 passed.
 
 The D3-B commits have since advanced the branch, so the earlier green run does **not** qualify the new persistence changes. Record a new completed CI run before calling D3-B qualified.
+
+
+### D3-B final evidence — CI green
+
+The latest PR #23 implementation head before the documentation-only follow-up is `0e0a5c6d295174353de7d552af94e9e913a636f0`. Workflow run `51265772579` completed with conclusion `success`:
+
+- OPC agents: **255 passed, 1 skipped**.
+- SCC governance: **444 passed, 1 skipped, 31 subtests passed**.
+- CAYU app: **45 passed, 1 warning**.
+- CAYU check: PASS.
+- CAYU 0.28.0 OPC ArtifactStore adapter: **4 passed**.
+
+The first D3-B CI attempt exposed a type-validation defect: `plan_revision` is an integer, but the first store validator incorrectly treated it as a non-empty string. The failure was corrected by validating the integer with its own typed contract. The final successful run above includes that correction and the added hardening/tests.
+
+Canonical persistence uses the existing SCC `SQLiteStore.audit_events` table. The store verifies the complete evidence digest, deterministic preparation ID, aligned manifest/assignment/test collections, exact `PREPARACION_ENCARGO` stage and mandatory `PREPARED_PENDING_SCC_APPROVAL` state. It supports idempotent exact replay and verified read-back; no new database was created.
+
+A final documentation-only commit was then added to PR #23:
+- `2f3cc902524ad5684022637d1d316be5e03a991b` — D3-B design and CI qualification record.
+
+Because that commit changes documentation only, the recorded green run validates the immediately preceding implementation head. If code changes again, require a new CI run for that code head.
