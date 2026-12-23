@@ -65,6 +65,12 @@ def create_app(
 
     if principal_resolver is not None and not callable(principal_resolver):
         raise ValidationError("principal_resolver must be callable")
+
+    # Configured workload keys override injected resolvers, preventing a
+    # development resolver from shadowing production HMAC authentication.
+    if os.environ.get("SCC_WORKLOAD_TOKEN_KEYS", "").strip():
+        from .workload_auth import WorkloadTokenVerifier
+        principal_resolver = WorkloadTokenVerifier.from_environment(service.store.database).resolve
     if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
         raise ValidationError("lifecycle_preparation_adapter must be callable")
 
@@ -253,7 +259,7 @@ def create_app(
                     path == "/v1/operations/dispatch"
                     or (
                         path.startswith("/v1/execution-dispatch-intents/")
-                        and path.endswith(("/dispatch", "/reconcile"))
+                        and path.endswith(("/dispatch", "/reconcile", "/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
                     )
                 )
             ):
@@ -262,10 +268,15 @@ def create_app(
                 principal = principal_resolver(environ)
                 if not isinstance(principal, AuthenticatedPrincipal):
                     raise AuthorizationError("verified execution principal is missing")
+                worker_lifecycle = path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
                 required_permission = (
+                    "execution:worker" if worker_lifecycle else
                     _EXECUTION_RECONCILE_PERMISSION if path.endswith("/reconcile")
                     else _EXECUTION_DISPATCH_PERMISSION
                 )
+                if worker_lifecycle:
+                    from .motor_registry import MotorRegistry
+                    MotorRegistry(service.store.database).assert_principal_binding(principal)
                 if required_permission not in principal.permissions:
                     raise AuthorizationError("principal lacks required execution permission")
                 result, status = _route(
@@ -617,45 +628,44 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 )
                 return adapter.reconcile(intent_id), "200 OK"
             if method == "POST" and action in {"claim", "claim-submission-recovery"}:
-                if set(body) != {"worker_id", "lease_seconds"}:
-                    raise ValidationError(
-                        f"{action} requires worker_id and lease_seconds only"
-                    )
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("authenticated workload principal is required")
+                if set(body) != {"lease_seconds"}:
+                    raise ValidationError(f"{action} accepts lease_seconds only; worker identity comes from the signed credential")
+                worker_id = "workload:" + hashlib.sha256(
+                    (principal.issuer + chr(0) + principal.principal_id).encode("utf-8")
+                ).hexdigest()
                 if action == "claim":
                     intent = governance.claim_intent(
-                        intent_id, worker_id=body["worker_id"],
-                        lease_seconds=body["lease_seconds"],
+                        intent_id, worker_id=worker_id, lease_seconds=body["lease_seconds"],
                     )
                 else:
                     intent = governance.claim_submission_recovery(
-                        intent_id, worker_id=body["worker_id"],
-                        lease_seconds=body["lease_seconds"],
+                        intent_id, worker_id=worker_id, lease_seconds=body["lease_seconds"],
                     )
             elif method == "POST" and action == "submission-started":
-                if set(body) != {"worker_id", "fencing_token"}:
-                    raise ValidationError(
-                        "submission-started requires worker_id and fencing_token only"
-                    )
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("authenticated workload principal is required")
+                if set(body) != {"fencing_token"}:
+                    raise ValidationError("submission-started accepts fencing_token only; worker identity comes from the signed credential")
+                worker_id = "workload:" + hashlib.sha256(
+                    (principal.issuer + chr(0) + principal.principal_id).encode("utf-8")
+                ).hexdigest()
                 intent = governance.mark_submission_started(
-                    intent_id, worker_id=body["worker_id"],
-                    fencing_token=body["fencing_token"],
+                    intent_id, worker_id=worker_id, fencing_token=body["fencing_token"],
                 )
             elif method == "POST" and action == "runtime-submission":
-                required = {
-                    "worker_id", "fencing_token", "runtime_name",
-                    "runtime_execution_id", "status",
-                }
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("authenticated workload principal is required")
+                required = {"fencing_token", "runtime_name", "runtime_execution_id", "status"}
                 if set(body) != required:
-                    raise ValidationError(
-                        "runtime-submission requires worker_id, fencing_token, "
-                        "runtime_name, runtime_execution_id and status only"
-                    )
+                    raise ValidationError("runtime-submission accepts fencing_token, runtime_name, runtime_execution_id and status only")
+                worker_id = "workload:" + hashlib.sha256(
+                    (principal.issuer + chr(0) + principal.principal_id).encode("utf-8")
+                ).hexdigest()
                 intent = governance.record_runtime_submission(
-                    intent_id,
-                    worker_id=body["worker_id"],
-                    fencing_token=body["fencing_token"],
-                    runtime_name=body["runtime_name"],
-                    runtime_execution_id=body["runtime_execution_id"],
+                    intent_id, worker_id=worker_id, fencing_token=body["fencing_token"],
+                    runtime_name=body["runtime_name"], runtime_execution_id=body["runtime_execution_id"],
                     status=body["status"],
                 )
             else:
