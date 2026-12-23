@@ -26,9 +26,14 @@ def _b64e(raw: bytes) -> str:
 
 
 def _b64d(value: str) -> bytes:
-    if not isinstance(value, str) or not value or len(value) > 16384:
+    if (not isinstance(value, str) or not value or len(value) > 16384
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", value)):
         raise ValueError("invalid base64 value")
-    return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    decoded = base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    # Reject non-canonical encodings (including altered unused padding bits).
+    if _b64e(decoded) != value:
+        raise ValueError("non-canonical base64 value")
+    return decoded
 
 
 def _canonical(value: Any) -> bytes:
