@@ -125,3 +125,20 @@ Run `51266714392` and the workflow for the current head must complete before D3-
 
 
 - The API normalizes dataclass tuple collections to their canonical JSON-array representation before persistence/read-back comparison. The endpoint tests now use tuple-backed evidence, matching the actual frozen OPC evidence dataclass rather than only list-based test doubles.
+
+
+### D3-C — composition-root adapter wiring
+
+The existing SCC Copilot HTTP composition factory was identified as the canonical WSGI app composition root: `create_copilot_http_app()` and `create_copilot_http_app_from_env()` in `copilot_http.py`. Both now accept and forward the optional trusted lifecycle adapter into `create_app()`. No OPC dependency was added to the SCC Governance package.
+
+In OPC, `build_lifecycle_preparation_adapter()` and typed `LifecyclePreparationInputs` now provide the matching server-side adapter factory. The configured input provider must supply existing typed `AgentIntake`, `ProjectContext`, project overlays, model profile, policy and tool references from authoritative server-side sources. It cannot accept those classifications or policy references from the HTTP request. The factory delegates to the existing `prepare_lifecycle_work()`; it does not create another selector or prompt director.
+
+This closes the software composition seam while preserving independent package installation. **It does not mean a real domain input provider has been configured in a deployment.** The repository has no authoritative source yet identified for all OPC domain classification fields and overlays. Until one is explicitly wired by the deployment composition root, the API must remain unavailable for productive preparation.
+
+### Final safeguards in this iteration
+
+- API-level stage check happens before context assembly and adapter invocation.
+- Authenticated `(principal_id, request_id)` is the idempotency key. Exact retries return the original persisted evidence without re-running OPC; reuse with a changed plan/context conflicts and requires a new request ID.
+- Context digest is recomputed after the adapter returns to detect nested mutation.
+- Dataclass tuple evidence is normalized to canonical JSON arrays before store/read-back comparison.
+- No new queue, database, authorization record, CAYU task, or worker side effect is created.
