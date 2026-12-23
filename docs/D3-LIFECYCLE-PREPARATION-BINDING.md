@@ -142,3 +142,6 @@ This closes the software composition seam while preserving independent package i
 - Context digest is recomputed after the adapter returns to detect nested mutation.
 - Dataclass tuple evidence is normalized to canonical JSON arrays before store/read-back comparison.
 - No new queue, database, authorization record, CAYU task, or worker side effect is created.
+
+
+The SCC API composition now initializes the project-memory and Copilot-memory stores once at application startup, reusing the existing Copilot session memory when it is bound to the canonical SCC database. It rejects in-memory SQLite for this multi-store boundary and rejects a Copilot memory store pointing at another database. This avoids opening/initializing two new stores on every preparation request and prevents accidental cross-database context assembly.
