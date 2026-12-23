@@ -2,8 +2,13 @@
 from __future__ import annotations
 
 import asyncio
+import base64
+import hashlib
+import hmac
 import json
 import os
+import secrets
+import time
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
@@ -22,6 +27,12 @@ class SCCDispatchClient:
         bearer_token: str,
         timeout_seconds: float = 5.0,
         allow_insecure_internal_http: bool = False,
+        workload_key_id: str = "",
+        workload_secret: str = "",
+        workload_issuer: str = "",
+        workload_principal_id: str = "",
+        workload_motor_id: str = "",
+        workload_audience: str = "scc-workload-api",
     ) -> None:
         if not isinstance(base_url, str) or not base_url.strip():
             raise ValueError("SCC base_url is required")
@@ -40,6 +51,20 @@ class SCCDispatchClient:
         self.base_url = base_url.rstrip("/")
         self.bearer_token = bearer_token
         self.timeout_seconds = float(timeout_seconds)
+        self.workload_key_id = workload_key_id.strip()
+        self.workload_secret = workload_secret
+        self.workload_issuer = workload_issuer.strip()
+        self.workload_principal_id = workload_principal_id.strip()
+        self.workload_motor_id = workload_motor_id.strip()
+        self.workload_audience = workload_audience.strip() or "scc-workload-api"
+        credentials = (
+            self.workload_key_id, self.workload_secret, self.workload_issuer,
+            self.workload_principal_id, self.workload_motor_id,
+        )
+        if any(credentials) and not all(credentials):
+            raise ValueError("all SCC workload credential settings must be provided together")
+        if self.workload_secret and len(self.workload_secret.encode("utf-8")) < 32:
+            raise ValueError("SCC workload HMAC secret must contain at least 32 bytes")
 
     @classmethod
     def from_environment(cls) -> "SCCDispatchClient":
@@ -51,7 +76,37 @@ class SCCDispatchClient:
                 os.environ.get("SCC_API_ALLOW_INTERNAL_HTTP", "").strip().lower()
                 == "true"
             ),
+            workload_key_id=os.environ.get("SCC_WORKLOAD_KEY_ID", ""),
+            workload_secret=os.environ.get("SCC_WORKLOAD_HMAC_SECRET", ""),
+            workload_issuer=os.environ.get("SCC_WORKLOAD_ISSUER", ""),
+            workload_principal_id=os.environ.get("SCC_WORKLOAD_PRINCIPAL_ID", ""),
+            workload_motor_id=os.environ.get("SCC_WORKLOAD_MOTOR_ID", ""),
+            workload_audience=os.environ.get("SCC_WORKLOAD_TOKEN_AUDIENCE", "scc-workload-api"),
         )
+
+    def _workload_token(self) -> str:
+        if not self.workload_secret:
+            raise SCCDispatchAPIError("SCC workload identity is not configured")
+
+        def encode(raw: bytes) -> str:
+            return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+        header = {"alg": "HS256", "typ": "SCC-WORKLOAD", "kid": self.workload_key_id}
+        issued = int(time.time())
+        claims = {
+            "iss": self.workload_issuer, "sub": self.workload_principal_id,
+            "motor_id": self.workload_motor_id, "aud": self.workload_audience,
+            "iat": issued, "exp": issued + 60, "jti": secrets.token_urlsafe(24),
+        }
+        signing = encode(json.dumps(
+            header, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")) + "." + encode(json.dumps(
+            claims, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8"))
+        signature = hmac.new(
+            self.workload_secret.encode("utf-8"), signing.encode("ascii"), hashlib.sha256
+        ).digest()
+        return signing + "." + encode(signature)
 
     def _request(
         self, method: str, path: str, body: dict[str, Any] | None = None
@@ -63,6 +118,9 @@ class SCCDispatchClient:
             "Accept": "application/json",
             "Authorization": f"Bearer {self.bearer_token}",
         }
+        if path.endswith(("/claim", "/claim-submission-recovery",
+                          "/submission-started", "/runtime-submission")):
+            headers["X-SCC-Workload-Token"] = self._workload_token()
         if data is not None:
             headers["Content-Type"] = "application/json"
         request = Request(
@@ -105,7 +163,7 @@ class SCCDispatchClient:
     ) -> dict[str, Any]:
         return await self._async_request(
             "POST", f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/claim",
-            {"worker_id": worker_id, "lease_seconds": lease_seconds},
+            {"lease_seconds": lease_seconds},
         )
 
     async def claim_submission_recovery(
@@ -123,7 +181,7 @@ class SCCDispatchClient:
         return await self._async_request(
             "POST",
             f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/submission-started",
-            {"worker_id": worker_id, "fencing_token": fencing_token},
+            {"fencing_token": fencing_token},
         )
 
     async def record_runtime_submission(
@@ -140,7 +198,6 @@ class SCCDispatchClient:
             "POST",
             f"/v1/execution-dispatch-intents/{quote(intent_id, safe='')}/runtime-submission",
             {
-                "worker_id": worker_id,
                 "fencing_token": fencing_token,
                 "runtime_name": runtime_name,
                 "runtime_execution_id": runtime_execution_id,
