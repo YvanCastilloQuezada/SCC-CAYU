@@ -1,6 +1,6 @@
 # Gobierno SCC-CAYU
 
-**Documento normativo principal:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.2.0.
+**Documento normativo principal:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.3.0.
 
 ## Principios
 
