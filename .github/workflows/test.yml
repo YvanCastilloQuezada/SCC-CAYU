@@ -127,7 +127,7 @@ jobs:
             --tmpfs /var/lib/scc:rw,noexec,nosuid,nodev,uid=10002,gid=10002 \
             --env SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3 \
             --env SCC_API_BEARER_TOKEN=ci-only-bearer-token-not-for-production-32bytes \
-            --env 'SCC_WORKLOAD_TOKEN_KEYS={"ci":"ci-only-workload-key-not-for-production-32bytes"}' \
+            --env 'SCC_WORKLOAD_TOKEN_KEYS={"ci":{"secret":"ci-only-workload-key-not-for-production-32bytes","issuer":"scc-workloads","principal_id":"cayu-worker","motor_id":"cayu-028","permissions":["execution:worker"]}}' \
             scc-governance:ci
 
       - name: Verify SCC container liveness
