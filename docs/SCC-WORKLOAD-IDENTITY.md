@@ -108,22 +108,26 @@ gate.
 
 ## Validation evidence
 
-GitHub Actions run 610 completed successfully on the implementation head:
+GitHub Actions runs 616 (push) and 617 (pull request) completed successfully
+on the resolver-isolation revision:
 
-- SCC Governance: 521 passed, 1 skipped, 31 subtests passed (Python 3.14.8).
+- SCC Governance: 522 passed, 1 skipped, 31 subtests passed (Python 3.14.8).
 - CAYU 0.28.0 app: 45 passed; cayu check --fail-on warning passed; 4 OPC
   ArtifactStore adapter tests passed (Python 3.13).
-- OPC Agents unit-test job passed, including the workload client tests (Python
-  3.14).
+- OPC Agents: 264 passed, 1 skipped (Python 3.14).
 
 These results validate repository CI only. They do not establish a live service
 deployment, real credential provisioning, or cross-process operation.
 
 ## Acceptance gates still open
 
-1. Identify and test the actual production SCC service launcher. It must require
-   configured HMAC workload keys for worker routes and must not silently fall
-   back to a development/loopback resolver.
+1. There is currently no SCC service launcher in the repository deployment
+   topology: Compose defines only the CAYU application service, while SCC is
+   described as a later governance phase. Do not pretend the WSGI factory is
+   deployed. A separately governed SCC service entry point and deployment
+   definition must be established before production launcher tests are possible.
+   It must require configured HMAC workload keys for worker routes and must not
+   fall back to a development/loopback resolver.
 2. Provision the motor record and issuer/principal binding through a controlled
    SCC administrative bootstrap procedure. Do not seed production identity
    records by ad-hoc SQL.
