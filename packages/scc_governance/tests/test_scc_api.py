@@ -535,7 +535,7 @@ class SCCAPITests(unittest.TestCase):
         self.assertNotIn("principal_id", body)
         self.assertNotIn("revocation_reason", body)
 
-    def test_dispatch_intent_read_and_fenced_submission_lifecycle(self):
+    def test_dispatch_intent_read_and_worker_lifecycle_requires_authenticated_principal(self):
         _, _, _, authorization, intent = self._create_governed_intent("fenced")
         result, body = self.request(
             "GET", f"/v1/execution-dispatch-intents/{intent.intent_id}"
@@ -546,48 +546,31 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(body["state"], "PREPARED")
         self.assertIsNone(body["runtime_execution_id"])
 
-        claim_result, claim = self.request(
-            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
-            {"worker_id": "cayu-bridge-1", "lease_seconds": 60},
-        )
-        self.assertEqual(claim_result["status"], "200 OK")
-        self.assertEqual(claim["state"], "CLAIMED")
-        self.assertEqual(claim["fencing_token"], 1)
-
-        stale_start, _ = self.request(
-            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
-            {"worker_id": "stale-worker", "fencing_token": 1},
-        )
-        self.assertEqual(stale_start["status"], "409 Conflict")
-
-        started_result, started = self.request(
-            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
-            {"worker_id": "cayu-bridge-1", "fencing_token": 1},
-        )
-        self.assertEqual(started_result["status"], "200 OK")
-        self.assertEqual(started["state"], "SUBMISSION_STARTED")
-
-        stale_runtime, _ = self.request(
-            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
-            {
-                "worker_id": "stale-worker", "fencing_token": 1,
-                "runtime_name": "cayu", "runtime_execution_id": "stale-task",
+        lifecycle_requests = (
+            ("claim", {"worker_id": "spoofed-worker", "lease_seconds": 60}),
+            ("claim-submission-recovery", {"worker_id": "spoofed-worker", "lease_seconds": 60}),
+            ("submission-started", {"worker_id": "spoofed-worker", "fencing_token": 1}),
+            ("runtime-submission", {
+                "worker_id": "spoofed-worker", "fencing_token": 1,
+                "runtime_name": "cayu-0.28.0", "runtime_execution_id": "spoofed-task",
                 "status": "QUEUED",
-            },
+            }),
         )
-        self.assertEqual(stale_runtime["status"], "409 Conflict")
+        for action, payload in lifecycle_requests:
+            response, result = self.request(
+                "POST",
+                f"/v1/execution-dispatch-intents/{intent.intent_id}/{action}",
+                payload,
+            )
+            self.assertEqual(response["status"], "403 Forbidden", action)
+            self.assertEqual(result["error"], "forbidden", action)
 
-        runtime_result, recorded = self.request(
-            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
-            {
-                "worker_id": "cayu-bridge-1", "fencing_token": 1,
-                "runtime_name": "cayu", "runtime_execution_id": "cayu-task-001",
-                "status": "QUEUED",
-            },
+        # Read-only inspection remains available; no lifecycle state was mutated.
+        final_result, final_body = self.request(
+            "GET", f"/v1/execution-dispatch-intents/{intent.intent_id}"
         )
-        self.assertEqual(runtime_result["status"], "200 OK")
-        self.assertEqual(recorded["state"], "SUBMITTED")
-        self.assertEqual(recorded["runtime_execution_id"], "cayu-task-001")
+        self.assertEqual(final_result["status"], "200 OK")
+        self.assertEqual(final_body["state"], "PREPARED")
 
     def test_execution_dispatch_intent_machine_api_requires_bearer_token(self):
         result, body = self.request(
