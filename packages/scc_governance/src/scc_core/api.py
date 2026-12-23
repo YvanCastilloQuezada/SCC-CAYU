@@ -130,6 +130,37 @@ def create_app(
                     memory_query=body.get("memory_query"),
                     memory_limit=body.get("memory_limit", 20),
                 )
+                existing = service.store.find_lifecycle_preparation_request(
+                    principal_id=principal.principal_id, request_id=request_id,
+                )
+                if existing is not None:
+                    prior = existing["evidence"]
+                    expected_scope = {
+                        "principal_id": principal.principal_id,
+                        "request_id": request_id,
+                        "stage_id": "PREPARACION_ENCARGO",
+                        "project_id": body["project_id"],
+                        "objective_id": body["objective_id"],
+                        "plan_id": body["plan_id"],
+                        "plan_revision": assembled.plan_revision["revision"],
+                        "task_id": body["task_id"],
+                        "context_digest": assembled.context_digest,
+                        "readiness": "PREPARED_PENDING_SCC_APPROVAL",
+                        "requires_scc_approval": True,
+                    }
+                    if any(prior.get(key) != value for key, value in expected_scope.items()):
+                        raise ConflictError(
+                            "request_id already exists for a different lifecycle context; use a new request_id"
+                        )
+                    return _respond(start_response, "200 OK", {
+                        "preparation_id": prior["preparation_id"],
+                        "event_id": existing["event_id"],
+                        "context_digest": prior["context_digest"],
+                        "evidence_digest": prior["evidence_digest"],
+                        "readiness": prior["readiness"],
+                        "requires_scc_approval": prior["requires_scc_approval"],
+                        "created": False,
+                    })
                 prepared = lifecycle_preparation_adapter(assembled)
                 # The frozen context DTO contains nested mappings. Recompute its
                 # digest after the adapter returns to detect accidental or hostile
