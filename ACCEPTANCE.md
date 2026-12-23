@@ -1,5 +1,7 @@
 # Acceptance matrix
 
+**Alcance:** esta matriz conserva los checks del scaffold CAYU 0.28.0. No es la matriz de aceptación integral de SCC–CAYU. La E2E gobernada entre procesos, worker nativo, recibo, readback y recuperación se rige por [00-RUTA-COMPLETA-E2E-SCC-CAYU.md](00-RUTA-COMPLETA-E2E-SCC-CAYU.md) y por el documento rector [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md).
+
 | Gate | Test | Evidence required | State |
 |---|---|---|---|
 | Version | `uv run cayu version` | exact 0.28.0 | Not run |
