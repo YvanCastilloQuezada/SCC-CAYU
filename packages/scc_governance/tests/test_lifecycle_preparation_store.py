@@ -5,7 +5,7 @@ import sqlite3
 
 import pytest
 
-from scc_core.errors import ConflictError, ValidationError
+from scc_core.errors import ValidationError
 from scc_core.store import SQLiteStore
 
 
