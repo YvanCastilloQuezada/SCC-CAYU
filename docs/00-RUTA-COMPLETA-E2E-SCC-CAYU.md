@@ -446,3 +446,14 @@ La siguiente implementación debe cerrar dos integraciones relacionadas, en este
 5. Verificar readback y recuperación con procesos y stores temporales independientes.
 
 El harness debe usar las rutas activas, el worker nativo CAYU y ArtifactStore real. Solo la inferencia externa puede ser determinista/stub. No usar credenciales productivas, no habilitar side effects ni fusionar PRs automáticamente.
+
+### 14.8 CI inter-repositorios verificado
+
+Repositorio `YvanCastilloQuezada/SCC`:
+- PR #7 Snapshot source, head `fa8e5dca240242692f5bc536084cea3c1dff00d7`: workflow Tests run `50995886529` **SUCCESS**.
+- PR #13 dispatch/API line, observed run `51253965616`: **FAILURE**, 133 passed / 2 failed.
+  - `test_dispatch_intent_lifecycle_requires_authenticated_worker_identity`: intenta registrar un motor que ya existe y recibe `ConflictError: motor_id is already registered`.
+  - `test_opportunity_intent_dispatch_calls_cayu_only_after_scope_and_digest_checks`: esperaba `202 Accepted`, obtuvo `403 Forbidden`.
+- No se debe usar el CI verde de PR #7 para declarar verde el head de PR #13 ni asumir que ambas ramas están reconciliadas.
+
+Los fallos de PR #13 deben corregirse en la sucesora reconciliada, no mediante cambios oportunistas en la rama divergente. Mantener las pruebas de Snapshot v1 y añadir regresiones para autorización única, principal con ACL correcta, motor preexistente/idempotente y despacho del Snapshot persistido.
