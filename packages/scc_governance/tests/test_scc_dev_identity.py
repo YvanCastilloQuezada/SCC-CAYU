@@ -144,3 +144,42 @@ def test_duplicate_principal_ids_are_rejected():
                 'two': {'password': 'long-password-two', 'principal_id': 'same'},
             },
         )
+
+
+def test_interactive_cli_issues_token_only_when_development_is_enabled(monkeypatch, capsys):
+    import getpass
+    from scc_core import dev_identity
+
+    monkeypatch.setenv("SCC_ENVIRONMENT", "development")
+    monkeypatch.setenv("SCC_DEV_IDP_ENABLED", "true")
+    monkeypatch.setenv("SCC_DEV_IDP_SECRET", "development-only-secret-with-at-least-32-bytes")
+    monkeypatch.setenv(
+        "SCC_DEV_IDP_USERS_JSON",
+        json.dumps({"developer": {
+            "password": "local-development-password",
+            "principal_id": "dev:developer",
+            "permissions": ["copilot:use"],
+        }}),
+    )
+    monkeypatch.setattr("builtins.input", lambda _prompt: "developer")
+    monkeypatch.setattr(getpass, "getpass", lambda _prompt: "local-development-password")
+
+    dev_identity.main()
+
+    captured = capsys.readouterr()
+    token = captured.out.strip()
+    assert token.count(".") == 1
+    assert "X-SCC-User-Authorization" in captured.err
+    idp = DevelopmentIdentityProvider.from_env()
+    assert idp.resolve({"HTTP_X_SCC_USER_AUTHORIZATION": "Bearer " + token}) is not None
+
+
+def test_interactive_cli_fails_closed_outside_development(monkeypatch, capsys):
+    from scc_core import dev_identity
+
+    monkeypatch.setenv("SCC_ENVIRONMENT", "production")
+    monkeypatch.setenv("SCC_DEV_IDP_ENABLED", "true")
+    dev_identity.main()
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "not issued" in captured.err
