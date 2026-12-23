@@ -2,9 +2,9 @@
 ## Documento rector vivo: empresa, arquitectura, estado y plan integral de evolución
 
 **Identificador:** SCC-CAYU-00  
-**Versión:** 1.0.0  
+**Versión:** 1.1.0  
 **Fecha de corte inicial:** 2026-12-23  
-**Estado:** baseline rectora inicial; actualización continua  
+**Estado:** baseline rectora ampliada con guía de arranque y operación; actualización continua  
 **Repositorio:** `YvanCastilloQuezada/SCC-CAYU`  
 **Rama de esta versión:** `docs/00-scc-cayu-refinal-20261223`  
 **Propietario de las decisiones:** titular del proyecto SCC-CAYU  
@@ -534,3 +534,274 @@ SCC-CAYU no debe seguir creciendo como una colección de proyectos, agentes, fra
 La estrategia aceptada es **consolidar y hacer funcionar lo que ya existe**. El trabajo futuro no se medirá por la cantidad de código nuevo, sino por la cantidad de brechas reales cerradas, integraciones demostradas, productos aceptados y resultados operativos verificables.
 
 Este documento es la referencia inicial para continuar hasta lograr una empresa de software de calidad mundial.
+
+
+---
+
+# 15. Cómo preparar, iniciar y ejecutar SCC-CAYU
+
+Esta sección describe los requisitos reales y los modos de ejecución. **No se debe confundir el arranque de CAYU con el arranque de toda la plataforma integrada.**
+
+## 15.1 Componentes necesarios
+
+| Componente | Necesidad | Función en ejecución |
+|---|---|---|
+| Ubuntu/Linux | Entorno de referencia | Sistema operativo de desarrollo y servidor |
+| Python 3.14 | Recomendado y fijado como runtime de trabajo | Runtime Python del proyecto |
+| uv | Obligatorio | Entornos, dependencias, lockfile y ejecución |
+| Git | Obligatorio | Repositorio, ramas, commits y recuperación |
+| CAYU 0.28.0 | Obligatorio | Motor operativo |
+| SCC Governance | Obligatorio para trabajo gobernado | API, decisiones, identidad, autorización y auditoría |
+| Proveedor/modelo de IA | Obligatorio para inferencia real; no para checks sin credenciales | Generación, análisis y tareas con modelos |
+| Secretos de servicio | Obligatorios para servicios autenticados | Autenticación de operador y comunicación SCC↔CAYU |
+| Almacenamiento persistente | Obligatorio para operación durable | Tareas, sesiones, estado SCC, artefactos y evidencias |
+| Docker Engine + Compose | Opcional para ejecución contenerizada | Empaquetado, aislamiento y despliegue local |
+| Node.js/npm | Solo para desarrollar o compilar la interfaz web | Build del frontend; no necesario para servir el frontend ya compilado |
+| Playwright/Chromium | Solo para pruebas E2E de navegador | Smoke tests de la interfaz |
+
+### 15.1.1 Requisitos de infraestructura
+
+- CPU y RAM: dimensionar mediante mediciones de carga y concurrencia; no fijar un mínimo arbitrario.
+- GPU: no es requisito para el core si se utiliza un proveedor remoto. Sí se necesita una GPU compatible si el modelo se ejecuta localmente; el modelo, runtime, VRAM y concurrencia deben validarse por separado.
+- Red: acceso al proveedor de modelos y a servicios autorizados. En desarrollo, los servicios se mantienen en loopback. La exposición remota requiere TLS, autenticación, firewall y política de red.
+- Disco: espacio para bases de datos, artefactos, logs, modelos locales y respaldos. No compartir ni borrar stores para resolver errores.
+- Tiempo y sincronización: los servicios deben tener reloj sincronizado para expiración de credenciales, tokens, leases y auditoría.
+
+## 15.2 Requisitos de configuración
+
+### CAYU
+
+La aplicación generada está en `cayu-app/` y fija la dependencia `cayu==0.28.0`. El scaffold inicial declara proveedor `neutral` y ejecución `none`: permite inspección, checks y evaluaciones sin credenciales, pero **no realiza inferencia real ni habilita ejecución de código**.
+
+Antes de inferencia:
+1. Inspeccionar `cayu-app/configuration/settings.py`, `cayu-app/configuration/providers.py` y `cayu-app/pyproject.toml`.
+2. Elegir explícitamente un proveedor compatible.
+3. Seguir la guía del proveedor generada por CAYU 0.28.0.
+4. Configurar únicamente las variables que el código generado realmente lee.
+5. Guardar credenciales en `.env` ignorado por Git o en un gestor de secretos.
+6. Ejecutar una inferencia smoke real y guardar su evidencia.
+
+No se debe inventar un nombre de variable, modelo o endpoint de proveedor.
+
+### CAYU operador
+
+Para `cayu serve` autenticado, el preset usa:
+- `CAYU_OPERATOR_USERNAME`
+- `CAYU_OPERATOR_PASSWORD`
+
+El servidor sin `--dev` debe usar credenciales fuertes. `cayu serve --dev` es exclusivamente para desarrollo local confiable y loopback; nunca se expone a una red.
+
+### SCC y comunicación entre servicios
+
+La configuración del cliente de despacho SCC usa estos nombres de entorno en el código inspeccionado:
+- `SCC_API_BASE_URL`
+- `SCC_API_BEARER_TOKEN`
+- `SCC_API_TIMEOUT_SECONDS`
+- `SCC_API_ALLOW_INTERNAL_HTTP`
+- `SCC_WORKLOAD_KEY_ID`
+- `SCC_WORKLOAD_HMAC_SECRET`
+- `SCC_WORKLOAD_ISSUER`
+- `SCC_WORKLOAD_PRINCIPAL_ID`
+- `SCC_WORKLOAD_MOTOR_ID`
+- `SCC_WORKLOAD_TOKEN_AUDIENCE`
+
+El endpoint de entrada de CAYU requiere `CAYU_SCC_DISPATCH_TOKEN`. El secreto HMAC de workload debe tener al menos 32 bytes y los cinco campos de identidad de workload deben configurarse juntos. HTTP remoto sin TLS está rechazado salvo opt-in interno explícito; no habilitar esa excepción en despliegues públicos.
+
+El servicio SCC de despliegue localizado requiere:
+- `SCC_DATABASE_PATH`: ruta absoluta a una base de datos persistente, no `:memory:`.
+- `SCC_API_BEARER_TOKEN`: secreto de al menos 32 bytes.
+- `SCC_WORKLOAD_TOKEN_KEYS`: objeto JSON no vacío con claves de workload.
+
+**Límite importante:** el factory de despliegue SCC inspeccionado instancia `_UnavailableRuntime`. Por tanto, ese proceso puede exponer la superficie SCC configurada y fallar de forma cerrada, pero no constituye por sí mismo un adaptador de runtime productivo hacia CAYU. No se debe declarar el servicio integrado productivamente solo porque `/healthz` responda.
+
+## 15.3 Preparación del repositorio local
+
+Usar la copia canónica del repositorio dentro de `~/AGENT-COMPONENTS-LAB`; no clonar una segunda copia si ya existe. Antes de trabajar, comprobar rama, cambios locales, worktrees, respaldos y estado de los PRs.
+
+Desde la raíz del repositorio:
+
+```bash
+git status --short --branch
+git rev-parse HEAD
+python3.14 --version
+uv --version
+git --version
+```
+
+La versión Python preferida es 3.14; el entorno del propietario utiliza Python 3.14.4. No actualizar el runtime, lockfile ni CAYU sin revisar compatibilidad y ejecutar las pruebas.
+
+## 15.4 Modo 1 — Validar CAYU 0.28.0 sin arrancar servicios
+
+Este es el primer modo recomendado después de preparar el entorno. No requiere proveedor real ni credenciales de modelo.
+
+```bash
+cd cayu-app
+uv sync --locked
+uv run --no-sync cayu version
+uv run --no-sync cayu inspect --json
+uv run --no-sync cayu check --fail-on warning --json
+uv run --no-sync pytest -q
+uv run --no-sync cayu eval run
+```
+
+Criterio de salida:
+- versión exacta 0.28.0;
+- lockfile consistente;
+- inspección válida;
+- cero warnings/errores en el check exigido;
+- pruebas y evaluaciones terminadas con resultado conservado.
+
+Una ejecución exitosa de estos comandos no prueba inferencia en vivo, integración SCC, persistencia tras reinicio ni aceptación productiva.
+
+## 15.5 Modo 2 — Arrancar CAYU para desarrollo local
+
+Después de validar y configurar el proveedor si se necesita inferencia:
+
+```bash
+cd cayu-app
+uv run --no-sync cayu serve --dev
+```
+
+Abrir:
+- Aplicación del agente: `http://127.0.0.1:8000/`
+- Consola de desarrollo CAYU: `http://127.0.0.1:8000/cayu/`
+
+Mantener el servicio ligado a loopback. No usar `--dev` en una máquina expuesta ni en un servidor público.
+
+Para un servicio autenticado, configurar las credenciales de operador y ejecutar `uv run --no-sync cayu serve` sin `--dev`. Antes de exponerlo, verificar explícitamente bind, autenticación, TLS/proxy y firewall.
+
+## 15.6 Modo 3 — Ejecutar CAYU mediante Docker Compose
+
+Requisitos adicionales: Docker Engine y plugin Docker Compose.
+
+Desde la raíz del repositorio:
+
+```bash
+cp .env.example .env
+```
+
+Editar `.env`, establecer contraseña fuerte y configurar el proveedor con las variables realmente utilizadas por la aplicación. No subir `.env` al repositorio.
+
+Luego:
+
+```bash
+docker compose build
+docker compose run --rm cayu app-check
+docker compose up -d
+docker compose ps
+docker compose logs -f cayu
+```
+
+La publicación predeterminada es `127.0.0.1:8000`, no una interfaz pública. El volumen `cayu_data` se monta en `/opt/cayu/data`, donde el preset configura `data/cayu.db`. Antes de cualquier despliegue real se debe ejecutar y probar backup/restore de la base y de los artefactos; no basta con que el volumen exista.
+
+Para detener el servicio:
+
+```bash
+docker compose down
+```
+
+No usar `docker compose down -v` como limpieza rutinaria: elimina volúmenes persistentes. Solo borrar datos tras identificar su contenido, verificar respaldo y obtener autorización.
+
+## 15.7 Modo 4 — Integración SCC ↔ CAYU
+
+La integración gobernada no se inicia arrancando solo CAYU. Requiere ambos servicios, sus bases de datos y credenciales separadas.
+
+Orden lógico:
+1. Preparar y arrancar SCC Governance con base persistente, bearer de API y claves de workload.
+2. Verificar su health y sus endpoints autenticados; no exponer credenciales ni bases de datos.
+3. Preparar CAYU 0.28.0 con proveedor y almacenamiento persistente.
+4. Configurar en CAYU la URL SCC, bearer de servicio, credenciales HMAC de workload y token de entrada CAYU.
+5. Arrancar CAYU con su servidor autenticado; la ruta integrada vive bajo el router de la aplicación, no en el servidor HTTP histórico excluido.
+6. Crear o recuperar en SCC el Snapshot, digest, autorización e intent exactos.
+7. Enviar la solicitud por el endpoint CAYU gobernado existente.
+8. Ejecutar el worker nativo de CAYU y verificar readback, recibo, artefactos y correlación en SCC.
+9. Ante estado incierto, reconciliar; no volver a autorizar ni reenviar a ciegas.
+
+**No hay que arrancar un segundo worker HTTP, segundo dispatcher o servidor histórico.** El código inspeccionado conecta el endpoint `/app/internal/scc/opportunity-evaluations` con `submit_opportunity_evaluation()`, el task store nativo y el worker de CAYU. El estado exacto de despliegue de esa ruta debe confirmarse en el commit/PR que se ejecute.
+
+### Estado real del arranque integrado al corte
+
+- El README de `main` contiene el quick start de CAYU y todavía califica el contrato SCC–CAYU como propuesto/no implementado.
+- La rama de integración del PR #32 contiene el servicio SCC, identidad de workload, cliente de despacho y ruta de CAYU.
+- La prueba cross-process conocida valida transporte/autenticación de workload, token inválido y replay. No equivale a E2E completa con worker nativo, recibo durable y recuperación.
+- El servicio SCC de despliegue inspeccionado usa `_UnavailableRuntime`; no es el runtime integrado productivo.
+- No se ha verificado un único comando/launcher supervisor que levante, ordene, supervise y recupere SCC + CAYU + workers. No inventar uno ni lanzar servicios en un orden arbitrario.
+
+Por eso, a la fecha de esta versión, los modos 1–3 tienen instrucciones de ejecución en el repositorio. El modo 4 tiene contratos, código y un orden de arranque definido, pero su procedimiento reproducible completo debe quedar validado con la E2E integral antes de llamarse arranque productivo.
+
+## 15.8 Comprobaciones de salud y aceptación
+
+| Capa | Comprobación | Qué demuestra | Qué no demuestra |
+|---|---|---|---|
+| Instalación | `uv run --no-sync cayu version` | Versión instalada | Integración o inferencia |
+| Scaffold | `cayu inspect --json` | Manifiesto y estructura | Comportamiento correcto |
+| Configuración | `cayu check --fail-on warning --json` | Consistencia del proyecto | Proveedor en vivo |
+| Calidad | `pytest` y `cayu eval run` | Pruebas/evaluaciones ejecutadas | E2E de servicios |
+| Modelo | Inferencia smoke real | Conectividad y respuesta del proveedor | Calidad general del producto |
+| Persistencia | Reinicio y readback | Conservación de estado | Recuperación ante todos los fallos |
+| Gobierno | Prueba de autorización y side-effect gate | Efecto bloqueado sin aprobación | Aceptación productiva global |
+| Integración | SCC HTTP + CAYU HTTP + worker real | Flujo entre servicios | Operación sostenida |
+| Recuperación | Fallos inyectados y reconciliation | Idempotencia y continuidad probadas | Resiliencia ante cualquier desastre |
+| Producción | Seguridad, backup/restore, monitoreo y aprobación SCC | Alcance productivo específico | Calidad universal de todos los productos |
+
+Guardar por ejecución: commit SHA, versiones, entorno, comando, código de salida, logs, IDs de operación/tarea, resultado y limitaciones.
+
+# 16. Absorber, integrar y retirar rezagos
+
+La instrucción de evolución es **absorber e integrar primero; retirar después lo que ya no aporta**. No se deben conservar implementaciones paralelas solo por precaución, ni borrar antes de asegurar la transferencia.
+
+## 16.1 Procedimiento obligatorio
+
+1. **Inventariar:** identificar el componente, sus rutas, imports, entrypoints, procesos, configuración, datos, tests, dependencias, ramas y consumidores.
+2. **Determinar propiedad:** decidir si la función pertenece a SCC, CAYU, OpenCode o a un adaptador especializado. Aplicar el límite de autoridad.
+3. **Elegir destino canónico:** localizar la implementación nativa o integrada que debe conservarse.
+4. **Comparar cobertura:** identificar comportamiento único, contratos, datos, compatibilidad y pruebas que deban migrarse.
+5. **Absorber:** mover únicamente la lógica o datos necesarios al dueño canónico; conservar procedencia y trazabilidad.
+6. **Integrar:** conectar mediante interfaces públicas y contratos versionados; no copiar internals ni crear una capa paralela.
+7. **Probar:** unit, contract, integration, E2E y regresión según el impacto.
+8. **Migrar consumidores:** actualizar imports, configuración, documentación, scripts, CI, servicios y referencias.
+9. **Observar:** confirmar que la ruta canónica recibe el tráfico/trabajo esperado y que no hay consumidores del rezago.
+10. **Retirar:** eliminar el duplicado, entrypoint, dependencia o configuración obsoleta cuando la evidencia demuestre que ya no tiene consumidores ni datos únicos.
+11. **Registrar:** dejar constancia de qué se absorbió, destino, prueba, SHA y elementos retirados.
+
+## 16.2 Qué se retira y qué no
+
+Retirar:
+- duplicados de motores, dispatchers, workers, stores, registries, routers o ciclos;
+- entrypoints históricos sustituidos por rutas activas;
+- dependencias que ya no se importan ni son requeridas;
+- scripts y configuraciones que invocan rutas obsoletas;
+- documentos contradictorios que hayan sido reemplazados, conservando un enlace o nota de supersedencia cuando aporte contexto;
+- copias redundantes una vez confirmada la implementación canónica.
+
+No retirar sin una revisión explícita:
+- datos de negocio o ejecución;
+- bases SQLite/PostgreSQL, artefactos y recibos;
+- credenciales, claves y material de recuperación;
+- cambios locales no comprometidos;
+- trabajo único en ramas/worktrees;
+- backups y evidencia histórica;
+- componentes externos que todavía tengan consumidores activos.
+
+CAYU 0.27.0, sus dependencias operativas y el servidor HTTP histórico excluido no se reactivan. Si hay restos en el repositorio, deben identificarse y retirarse de la línea activa mediante una migración segura; no deben copiarse a CAYU 0.28.0.
+
+## 16.3 Criterio para eliminar un rezago
+
+Un rezago se puede eliminar solo si se demuestra:
+- función absorbida por un destino canónico;
+- cobertura de comportamiento preservada;
+- consumidores migrados o inexistentes;
+- datos únicos migrados o respaldados;
+- pruebas de regresión aprobadas;
+- rollback o recuperación razonable;
+- ausencia de referencias activas;
+- decisión registrada.
+
+La meta es **una implementación canónica por responsabilidad**, no un museo de versiones antiguas.
+
+# 17. Registro de cambios actualizado
+
+| Versión | Fecha | Cambio | Evidencia/Referencia |
+|---|---|---|---|
+| 1.0.0 | 2026-12-23 | Visión empresarial, arquitectura, rutas, ciclo, capacidades, estado y plan de evolución | PR #1, #17, #18, #23–#32 |
+| 1.1.0 | 2026-12-23 | Requisitos, configuración, modos de arranque, comandos de validación, ejecución local/Docker, límites del arranque SCC↔CAYU y política de absorción/eliminación de rezagos | README, OPERATIONS, ACCEPTANCE, SECURITY, compose.yaml, CAYU 0.28.0 pyproject, PR #32 y código SCCDispatchClient |
