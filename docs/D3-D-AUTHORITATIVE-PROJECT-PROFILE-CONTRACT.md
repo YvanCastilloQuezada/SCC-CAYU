@@ -98,3 +98,12 @@ Before implementation, identify or establish the canonical SCC decision/approval
 - No second approval system.
 - No implicit approval from project creation, plan publication, Copilot, or `lifecycle:prepare`.
 - No CAYU dispatch in D3-D.
+
+
+## 9. Existing execution governance is not a substitute for profile approval
+
+The repository does contain `ExecutionGovernanceStore`, `ExecutionAuthorization` and `DispatchIntent`. Their authorization contract is explicitly bound to one project, published plan, task, principal, request digest, execution limits and expiry. It is an execution authorization primitive, not a general project-profile or preparation-bundle approval record.
+
+Do not attach project classification approval to an execution authorization, create a dummy task authorization, or issue an execution permit merely to approve metadata. That would conflate preparation governance with execution authority and violate the single-authorization boundary.
+
+The next inspection must determine whether another SCC decision/approval service exists outside the inspected API/service modules. If none exists, SCC needs a narrowly scoped profile/bundle approval capability under its existing governance authority, with its own permission and append-only decision event, but still no second policy engine. This is a separate governance design decision and must be tested before any provider is activated.
