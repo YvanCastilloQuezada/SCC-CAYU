@@ -599,3 +599,49 @@ No evidence in this review authorizes a second database, approval endpoint, perm
 ### Next safe engineering operation
 
 Create a synchronized successor to PR #27 from the current PR #26 head, replaying only PR #27's three unique resource-registry commits (or applying their exact three-file change set), then run all governance tests and the full repository CI. Keep the original PR #27 branch intact until the successor is verified. After that, compare the resource registry against the canonical mechanisms and decide KEEP, ADAPT or DROP based on actual schema, digest, revision, approval, audit and consumer equivalence.
+
+## Phase 2 follow-up — synchronized resource foundation hardening (2026-12-23)
+
+### PR #34 CI and code review findings
+
+The initial synchronized PR #34 commit `3d87419d038126164e27af0bb03f4a8efc79764b` completed the repository Tests workflow successfully. All three jobs passed:
+- `opc_agents`: unit and adapter tests;
+- `cayu-app`: tests, `cayu check`, and OPC ArtifactStore adapter tests on CAYU 0.28.0;
+- `scc_governance`: complete SCC governance test suite.
+
+Code review of `GovernanceResourceStore` found that it opened a fresh SQLite connection for each operation but did not reject `:memory:`. Plain SQLite in-memory databases are connection-local, so this configuration could initialize one empty database and then fail to find the canonical `projects` table on the next connection. The store now explicitly requires a file-backed canonical database.
+
+The resource-store tests were strengthened to verify:
+- rejection of the unsupported in-memory configuration;
+- correlation of the immutable revision with its audit event and exact digest;
+- read-back detection of a persisted digest mismatch.
+
+Commits added to the PR #34 branch after its initial CI pass:
+- `5581f734a37027a75260ff13927f9c6f4a5fd9af` — reject in-memory resource registry;
+- `f9aec66c2c430d76645bf054e13e93f599ab13c7` — add storage, audit-correlation and integrity tests;
+- `9a99fe83b2d85fe88e6ccd9d5881e2fac992b0ce` — update D3-D status against the implemented service/store foundations.
+
+The above commits change the PR head; the initial CI result does not validate this later head. A fresh CI run on the final PR #34 head is required.
+
+### Canonical responsibility reconciliation
+
+The repository has four distinct records, not four competing stores:
+1. `GovernanceResourceStore`: immutable profile/bundle content revisions.
+2. `SQLiteStore.governance_decisions` + `GovernanceDecisionService`: authenticated, policy-injected decisions over exact resource revision/digest.
+3. `record_lifecycle_preparation` / `get_lifecycle_preparation`: idempotent evidence for one lifecycle preparation attempt, initially pending SCC approval.
+4. Existing execution authorization: separate authority over one exact governed execution.
+
+The lifecycle preparation evidence is not a profile registry. The resource registry is not an approval store. Approval is not execution authorization. Do not merge these responsibilities or create parallel copies.
+
+### Corrected status of D3-D
+
+The earlier D3-D audit correctly identified missing decision/approval capability at its audit point in time. The current PR #26/#34 stack now implements the internal append-only decision persistence, policy-injected application service and resource-revision persistence. The D3-D contract has been updated to distinguish that implementation from what remains unimplemented.
+
+Still not present/verified:
+- a production trusted issuer/verifier and reviewed claim-to-permission mapping;
+- an authenticated HTTP approval route composed with `GovernanceDecisionService`;
+- complete domain schemas and field provenance for project profiles and preparation bundles;
+- the read-only OPC provider that verifies exact approved revisions, revocation, expiry and every referenced artifact;
+- controlled-host read-back and end-to-end acceptance.
+
+No approval endpoint or production path is enabled by this follow-up.
