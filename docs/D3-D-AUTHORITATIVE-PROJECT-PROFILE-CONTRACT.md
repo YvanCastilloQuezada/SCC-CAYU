@@ -1,0 +1,100 @@
+# D3-D — Authoritative OPC project profile contract
+
+Date: 2026-12-23
+Status: design contract; implementation intentionally gated on an SCC-owned approval path.
+
+## 1. Evidence-based gap
+
+The current SCC canonical project record contains only:
+- `project_id`
+- `name`
+- `description`
+- `status`
+- `created_at`
+
+The Project Director records objective title/description, plan/task structure and publication state. They do not persist OPC classification fields.
+
+OPC `ProjectContext` requires non-empty `domain`, `software_kind`, `product_typology`, `industry`, `jurisdiction`, `project_phase`, and at least one objective. It also accepts scale, criticality, constraints, risks, assumptions, unknowns and authoritative source references.
+
+OPC additionally requires a typed `AgentIntake` with problem, expected outcome, request origin, required knowledge/integrations/data domains, constraints, out-of-scope and measurable success metrics. Prompt preparation requires an explicit `ContextOverlay` for every selected agent and model/policy/tools references.
+
+The OPC catalog contains domain specialist keywords. Those keywords are a discovery aid, not a verified project classification or an SCC decision. Project/task/objective descriptions and Copilot messages are user-originated or contextual evidence; they must not silently become approved profile attributes.
+
+## 2. Required canonical profile record
+
+Introduce a versioned project profile in the existing SCC canonical database, not a second database.
+
+Minimum immutable revision:
+- identity: `profile_id`, `project_id`, positive `revision`, `status`;
+- OPC classification: `domain`, `software_kind`, `product_typology`, `industry`, `jurisdiction`, `project_phase`;
+- scope: `objectives`, `user_groups`, `scale`, `criticality`, `constraints`, `risks`, `assumptions`, `unknowns`;
+- provenance: per-field source references, source digests where available, source type, author/principal, recorded time;
+- governance: approval decision reference, approving principal, policy reference, approval time, profile digest;
+- lifecycle: supersedes revision, revocation/suspension reason and event reference when applicable.
+
+Permitted states: `DRAFT`, `PENDING_APPROVAL`, `APPROVED`, `SUPERSEDED`, `REVOKED`. Only an immutable `APPROVED` revision can be consumed by the production OPC provider. Unknown values must be represented explicitly in `unknowns`; do not disguise missing data as a valid jurisdiction, industry or phase.
+
+## 3. Separate project classification from preparation controls
+
+Do not store agent overlays or runtime policy references as free-form project facts.
+
+A separately versioned preparation policy bundle must bind:
+- agent ID and catalog version;
+- overlay version and source references;
+- model profile reference;
+- SCC policy reference;
+- CAYU tool capability reference;
+- prompt validation policy/version;
+- effective interval and revocation state.
+
+The bundle must be approved by SCC and its exact revision/digest recorded in preparation evidence. A project profile approval must not imply approval of a model, tools, agent, prompt or execution.
+
+## 4. Trusted OPC input provider contract
+
+The deployment provider must:
+1. Load the exact approved project profile revision from SCC.
+2. Verify project scope, profile digest, approval event and current non-revoked state.
+3. Load the exact approved preparation bundle and verify every agent/overlay/model/policy/tools reference.
+4. Build `AgentIntake` from the authenticated request and persisted SCC request/task evidence, preserving provenance and marking user-originated content as untrusted data.
+5. Build `ProjectContext` only from approved profile fields and include explicit unknowns.
+6. Build overlays only from the approved preparation bundle.
+7. Bind the exact SCC request ID and project ID.
+8. Fail closed if any required field, source, approval, digest, catalog version or reference is absent/stale.
+9. Return typed `LifecyclePreparationInputs`; never accept authority-bearing fields from the HTTP request or model output.
+
+## 5. Governance/API work required before provider activation
+
+The current API has a trusted principal resolver and permission checks for lifecycle preparation, but no verified project-profile approval command/path was found in the inspected contracts. Do not invent an approval permission or treat `lifecycle:prepare` as authority to approve project profiles.
+
+Before implementation, identify or establish the canonical SCC decision/approval contract for profile and preparation-bundle revisions. The write path must be authenticated, least-privilege, append-only/audited, idempotent and support explicit revocation. Read access for the OPC provider must be read-only.
+
+## 6. Acceptance tests
+
+- Missing profile, DRAFT, PENDING_APPROVAL, SUPERSEDED or REVOKED profile is rejected.
+- Wrong project, stale revision, changed digest or missing approval decision is rejected.
+- Every required classification field has provenance or is explicitly recorded as unknown; required OPC fields cannot be filled by guessing.
+- Missing or revoked preparation bundle, overlay, model, policy or tool reference is rejected.
+- Agent ID not present in the exact catalog version is rejected.
+- Profile approval does not grant preparation, authorization or execution permissions.
+- User text and Copilot history cannot override profile, overlay, policy or tools.
+- Same approved profile/bundle revisions and same SCC context produce deterministic typed inputs.
+- Any profile/bundle revision change requires a new preparation request/context digest.
+- No test path enqueues CAYU work or creates an authorization.
+
+## 7. Implementation sequence
+
+1. Confirm the existing SCC approval/decision contract and principal permissions; reuse it.
+2. Add append-only profile revisions and audit events to the existing SCC database only if no equivalent store is found.
+3. Add the separately versioned preparation bundle under SCC governance.
+4. Add read-only resolver and typed provider implementation.
+5. Add API composition wiring through the existing `build_lifecycle_preparation_adapter()`.
+6. Test against a temporary canonical SCC DB, then run controlled-host read-back against the target SCC DB.
+7. Keep preparation/dispatch disabled until all above gates pass.
+
+## 8. Non-goals
+
+- No model-generated project classification as authority.
+- No new selector, Prompt Director, runtime, queue or database.
+- No second approval system.
+- No implicit approval from project creation, plan publication, Copilot, or `lifecycle:prepare`.
+- No CAYU dispatch in D3-D.
