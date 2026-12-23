@@ -159,3 +159,51 @@ No specific BasicAuth, API-key, OAuth, or mTLS choice is made by this mapping.
 - Runtime integration: **not tested**.
 
 This document is a source-grounded technical mapping, not a claim of deployment readiness.
+
+## 10. Additional source verification — 2026-12-23
+
+A second inspection of the pinned CAYU 0.28.0 source and this repository's generated application confirms the following implementation constraints.
+
+### 10.1 The resource router is not mounted by this application
+
+The current `cayu-app/app.py` composition root constructs `CayuApp`, registers the provider, environment, agents and verified-work handlers, but does not construct or mount `create_resource_router`.
+
+The configured `[tool.cayu.serve].routers` entry points to `integrations.http:build_router`. That router is the Agent's operator-facing `/app` UI and obtains its person identity from CAYU operator sign-in. It is not the SCC service-to-service resource API.
+
+Therefore, the existence of the upstream resource-router factory must not be described as a deployed SCC integration. A separate authenticated host router composition is still required.
+
+### 10.2 Do not share CAYU storage with SCC governance
+
+The SCC–CAYU boundary must use CAYU's public authenticated resource interfaces and SCC's own governance API. SCC must not open, mutate, or share CAYU's SQLite database, task store, session store, or private runtime modules. Likewise, a CAYU process must not open SCC's SQLite governance database.
+
+A MotorRegistry record or permit remains SCC-owned governance data. It cannot be consumed by direct cross-process SQLite access from CAYU. Any runtime enforcement must be mediated by an authenticated public boundary and the CAYU host's trusted policy callback.
+
+### 10.3 Resource policy is subject-scoped, not a task-specific permit callback
+
+In the pinned source, `ResourceAccessPolicy.resolve(subject)` receives the authenticated subject and returns a versioned `ResourceAccessDecision` / grant. The resource router then creates `ScopedCayuAccess`; task creation is checked against the task grant and access labels.
+
+This is a suitable native enforcement point for subject, resource, action, policy revision and expiry. It is not, by itself, a callback that receives SCC's `intent_id`, `authorization_id`, request digest or one-time MotorRegistry permit at the instant of task creation.
+
+Do not claim that a single-use SCC permit is consumed by CAYU merely because a permit reference is present in task metadata or labels. If the final design requires single-use consumption, it must be explicitly mediated at an authenticated admission boundary and proven atomic with native task creation/replay. Otherwise use the native CAYU admission/recovery contract and a bounded, versioned resource grant without inventing a second task engine.
+
+### 10.4 Task creation idempotency remains a separate proof obligation
+
+The pinned `TaskCreate` model exposes `task_id`, `event_id`, and `retry_key` fields with specific validation semantics. The `TaskStore` interface also exposes `create_task_operation(request, operation)` and a durable creation receipt contract. However, the scoped resource-router `POST /tasks` handler calls `handle.tasks.create(...)`; this inspection does not prove that the public endpoint maps a caller-stable SCC operation identifier to `create_task_operation` or provides the required replay semantics.
+
+Before any submission retry is enabled, inspect and test the exact native creation path used by the deployed host. A timeout followed by an unverified second `POST /tasks` is not acceptable.
+
+### 10.5 Updated verified state
+
+| Item | Verified state |
+|---|---|
+| Pinned CAYU 0.28.0 public resource router | Present in upstream source |
+| Resource router mounted in this generated app | Not mounted |
+| SCC-specific authenticate callback | Not implemented |
+| SCC-backed CAYU ResourceAccessPolicy | Not implemented |
+| Cross-database sharing | Prohibited |
+| Single-use permit consumed atomically with native task creation | Not established |
+| Public task-create replay contract for SCC idempotency | Not established |
+| End-to-end SCC → CAYU → durable evidence | Not implemented / not tested |
+
+These findings supersede any interpretation that the presence of an SCC-side MotorRegistry permit or a generic task-create endpoint already establishes native CAYU admission. The implementation must use the pinned public CAYU contract and preserve SCC/CAYU storage and authority separation.
+
