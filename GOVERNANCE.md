@@ -1,17 +1,28 @@
-# Governance principles
+# Gobierno SCC-CAYU
 
-1. **CAYU executes; SCC governs.** Do not duplicate native runtime capabilities in SCC.
-2. **Evidence over status labels.** No feature is green without an executable acceptance test and retained evidence.
-3. **Deny by default.** Unknown identity, project, tool, budget, or approval state must not authorize execution.
-4. **Separation of budgets.** Runtime token/compute budgets are not project financial budgets.
-5. **Human authority.** Product, financial, legal, production, and externally visible decisions remain gated until explicitly delegated under a bounded policy.
-6. **No hidden host access.** Workers and tools receive only the minimum workspace and credentials required.
-7. **Idempotent side effects.** External writes require stable idempotency keys and provider-side deduplication where supported.
-8. **Append-only evidence.** Governance decisions and acceptance evidence are retained separately from transient execution logs.
-9. **Independent operation.** CAYU must not depend on SCC for its own lifecycle; SCC must not depend on CAYU for persistence of governance decisions.
-10. **No speculative integration.** SCC integration begins only after Cayu API, auth, resource access, recovery, and persistence behavior have been exercised.
+**Documento normativo principal:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.2.0.
 
+## Principios
 
----
+1. **SCC gobierna; CAYU 0.28.0 ejecuta.** No duplicar capacidades runtime nativas.
+2. **Una autorización por operación.** El despacho consume la decisión ya aprobada para el Snapshot y digest exactos; no genera otra autorización independiente.
+3. **Identidad autenticada.** La identidad del worker se deriva de credenciales verificadas; nunca se confía en un identificador aportado por el body.
+4. **Mínimo privilegio.** Cada principal, agente, herramienta y componente recibe solo los permisos y recursos necesarios.
+5. **Evidencia sobre afirmaciones.** Distinguir implementación, pruebas unitarias, integración, E2E, operación y producción.
+6. **Fallo cerrado.** Identidad, autorización, alcance, digest, lease o fencing inválidos bloquean el efecto gobernado.
+7. **Idempotencia y recuperación.** Reintentos y acknowledgements perdidos se reconcilian; no generan una segunda operación.
+8. **Separación de presupuestos.** Presupuesto de ejecución y presupuesto financiero de proyecto son dominios distintos.
+9. **Aceptación independiente.** QCID y el verificador no certifican su propio trabajo; se registra cualquier excepción.
+10. **Evidencia durable y correlacionada.** Conservar referencias a Snapshot, digest, autorización, intent, ejecutor, tarea, ejecución, recibo y artefactos.
+11. **Autonomía con límites.** CAYU mantiene su ciclo operativo; SCC conserva decisiones aunque CAYU no esté disponible.
+12. **Sin reimplementación paralela.** No crear task engine, worker, registry, memory store, dispatcher o workflow alternativo.
 
-> **Documento rector:** `00-SCC-CAYU-REFINAL.md` (edición 1.2.0). Este archivo es subordinado y debe interpretarse conforme a sus decisiones, ciclo general de nueve etapas, Ruta A/B y estándar AI Software Factory. Si existe una discrepancia, prevalece el documento 00; actualice este archivo en el mismo cambio documental.
+## Autoridad y rutas
+
+SCC controla decisiones de negocio, políticas, aprobación y aceptación. El ciclo de nueve etapas es el marco general; Ruta A gobierna productos nuevos y Ruta B intervenciones sobre activos existentes. AI Software Factory aplica sus 14 etapas y 12 gates dentro de esas rutas.
+
+Las capacidades Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director y QCID se consideran integradas conforme a la matriz consolidada del propietario. Se verifica su comportamiento mediante pruebas concretas; no se reabren como iniciativas pendientes.
+
+## Cambios y efectos externos
+
+Ningún PR se fusiona ni se habilita producción por inferencia del asistente. Los efectos externos requieren autorización SCC correspondiente. Las decisiones, evidencias y aceptación deben quedar registradas y ser recuperables.
