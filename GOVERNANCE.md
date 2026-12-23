@@ -10,3 +10,8 @@
 8. **Append-only evidence.** Governance decisions and acceptance evidence are retained separately from transient execution logs.
 9. **Independent operation.** CAYU must not depend on SCC for its own lifecycle; SCC must not depend on CAYU for persistence of governance decisions.
 10. **No speculative integration.** SCC integration begins only after Cayu API, auth, resource access, recovery, and persistence behavior have been exercised.
+
+
+---
+
+> **Documento rector:** `00-SCC-CAYU-REFINAL.md` (edición 1.2.0). Este archivo es subordinado y debe interpretarse conforme a sus decisiones, ciclo general de nueve etapas, Ruta A/B y estándar AI Software Factory. Si existe una discrepancia, prevalece el documento 00; actualice este archivo en el mismo cambio documental.
