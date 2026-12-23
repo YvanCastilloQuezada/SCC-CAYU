@@ -269,4 +269,8 @@ def test_approval_cannot_be_revoked_twice_with_distinct_requests(tmp_path):
 
     events = store.get_events("governance_decision", "decision-revoke-001")
     assert len(events) == 1
-    assert store.get_governance_decision("decision-revoke-002") is None
+    with sqlite3.connect(store.database) as db:
+        assert db.execute(
+            "SELECT COUNT(*) FROM governance_decisions "
+            "WHERE decision_id='decision-revoke-002'"
+        ).fetchone()[0] == 0
