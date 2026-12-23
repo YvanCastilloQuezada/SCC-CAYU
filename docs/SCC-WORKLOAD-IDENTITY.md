@@ -139,3 +139,20 @@ deployment, real credential provisioning, or cross-process operation.
 
 No secrets, production configuration, service restart or productive execution
 were performed by this branch.
+
+## Controlled initial motor bootstrap
+
+The workload-identity branch now includes the one-time bootstrap capability in the same canonical `MotorRegistry` used by the worker API:
+
+- `MotorRegistry.bootstrap_motor_binding()` atomically creates the initial motor and issuer/subject binding in the canonical SCC database.
+- An immutable singleton `scc_bootstrap_guard` prevents a second initial bootstrap.
+- The motor registration and workload-binding audit events are committed in the same transaction.
+- The offline `scc-admin bootstrap-motor` command requires an absolute persistent `SCC_DATABASE_PATH` and verifies a one-time token supplied through a hidden prompt against `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256`.
+- The CLI is not an HTTP admin endpoint and does not grant dispatch authorization.
+- The `operator_id` is an asserted audit label, not proof of a human identity. Operational use must be controlled outside this CLI boundary.
+
+The implementation is covered by `test_scc_admin_bootstrap.py`: atomic creation, one-time rejection, immutable guard and denial before database mutation when the supplied token is wrong.
+
+The bootstrap method and CLI were ported from the separate PR #31 implementation into this PR #29 branch so the workload verifier and the initial motor setup use one registry implementation. Do not merge or retain a second `MotorRegistry` from PR #31; reconcile its remaining branch-specific changes before closing that draft line.
+
+CI for the bootstrap-port commit is still pending. This section describes the committed implementation and tests, not a passing result.
