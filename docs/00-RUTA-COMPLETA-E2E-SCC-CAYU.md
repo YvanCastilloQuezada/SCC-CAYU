@@ -372,3 +372,17 @@ Comprueba contra el router FastAPI real:
 **Alcance:** prueba de contrato HTTP in-process. El cliente SCC y el puente de despacho se sustituyen por dobles en esta prueba; no demuestra interacción HTTP real SCC↔CAYU, persistencia del task store ni ejecución del worker. No se debe contabilizar como E2E completa.
 
 **Estado de ejecución:** commit creado en GitHub; la prueba no se ha ejecutado en este entorno y no se ha lanzado GitHub Actions. El siguiente criterio sigue siendo la E2E multiproceso con SCC HTTP, cliente/dispatch reales, task store CAYU nativo, worker separado y recibo verificable.
+
+## 15. Prueba adicional: ciclo de despacho SCC en proceso HTTP independiente
+
+Se añadió `test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle` en `packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py`.
+
+La prueba prepara un proyecto, tarea y plan publicado; crea una autorización ALLOW y un único intent con digest de la solicitud. Después inicia un proceso SCC WSGI independiente y usa el `SCCDispatchClient` real para ejecutar por HTTP:
+
+1. lectura del intent PREPARED;
+2. claim autenticado con token HMAC de workload;
+3. transición SUBMISSION_STARTED con fencing token;
+4. registro del runtime CAYU y su ID determinista;
+5. lectura posterior desde la conexión SQLite del proceso de prueba para verificar estado, fencing token e identidad persistida.
+
+**Alcance preciso:** cubre el ciclo de gobierno y despacho SCC real entre procesos, incluido HMAC/JTI, lease/fencing y persistencia. No crea aún una tarea en el TaskStore real de CAYU ni arranca el worker real; por tanto no se declara E2E SCC→CAYU completa. No ejecutada localmente al registrar el commit; no se ha solicitado un workflow nuevo.
