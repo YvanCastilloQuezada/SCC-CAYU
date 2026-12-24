@@ -384,6 +384,14 @@ def test_real_scc_process_dispatches_one_native_cayu_task_over_http(tmp_path, mo
         request_digest=digest,
     )
     assert created is True
+    # The native worker lifecycle requires an active budget reservation before
+    # submission-started; seed the same canonical SCC ledger used in production.
+    from scc_core.budget_ledger import BudgetLedger
+    BudgetLedger(database).reserve(
+        intent.intent_id,
+        reserved_tokens=10000,
+        reserved_cost_microunits=None,
+    )
     payload.update({
         "authorization_ref": authorization.authorization_id,
         "dispatch_intent_ref": intent.intent_id,
