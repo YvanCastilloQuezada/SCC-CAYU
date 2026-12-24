@@ -117,3 +117,40 @@ Esta sección refina las filas con documentación primaria nueva. No modifica el
 - AgentShield: https://github.com/mkarvan/AgentShield
 - TraceBrain: https://github.com/ToolBrain/TraceBrain
 
+## 8. Segunda revisión: dirección de integración y nueva pista de AgentBench (23-12-2026)
+
+### 8.1 La dirección de conexión importa
+
+No todas las relaciones con OpenCode son del mismo tipo:
+
+- **Capacidad → OpenCode:** OpenCode consume una herramienta/servicio del componente (plugin, MCP, skill o CLI). Este es el sentido requerido para contar una conexión de las 23 capacidades complementarias.
+- **OpenCode → capacidad:** el componente inicia OpenCode como agente o proceso evaluado. Es una integración válida, pero inversa; no demuestra que OpenCode haya ganado acceso a las herramientas de ese componente.
+- **Capacidad que contiene MCP:** un proyecto puede consumir herramientas MCP internamente sin publicar un servidor MCP. Eso no lo convierte automáticamente en un MCP server para OpenCode.
+
+Por tanto, el conteo de conectividad debe registrar dirección, interfaz y prueba de invocación por separado.
+
+### 8.2 AgentBench: nueva pista, todavía sin atribución al artefacto instalado
+
+Se localizó un repositorio público llamado **AndreiLAB/AgentBench** que documenta:
+- instalación como Agent Skill compatible con OpenCode;
+- ejecución de su servidor MCP stdio desde una sesión OpenCode;
+- modo de benchmark con Harbor y ejecución de OpenCode como agente.
+
+Fuente: https://github.com/AndreiLAB/AgentBench
+
+Es evidencia de que existe al menos un proyecto AgentBench con interfaz explícita para OpenCode. No demuestra que sea el AgentBench/Core instalado históricamente en el entorno del usuario. Antes de actualizar el inventario canónico hay que comparar URL de origen, package metadata, commit y árbol local. No consolidar los dos nombres por coincidencia nominal.
+
+### 8.3 Regla de certificación por capacidad
+
+Registrar cuatro campos independientes:
+1. `upstream_interface`: interfaz publicada por el proyecto (plugin/MCP/skill/CLI/API/SDK).
+2. `host_configured`: evidencia de configuración presente en el entorno OpenCode.
+3. `runtime_discovered`: evidencia de que OpenCode la descubre sin error.
+4. `invocation_verified`: evidencia de una llamada real de prueba, sin ejecutar tareas sobre proyectos productivos.
+
+Solo el cuarto campo junto con los anteriores permite marcar `connected_verified`. `installed`, `configured` y `discovered` son estados intermedios, no sinónimos de conexión operativa.
+
+### Fuentes adicionales
+- AgentBench con Skill + MCP para OpenCode: https://github.com/AndreiLAB/AgentBench
+- OpenCode CLI y estado de servidores MCP: https://opencode.ai/docs/cli/
+- OpenCode configuración MCP: https://opencode.ai/docs/mcp-servers/
