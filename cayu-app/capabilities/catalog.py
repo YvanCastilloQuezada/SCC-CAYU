@@ -128,3 +128,14 @@ class CapabilitySelector:
             operation=request.operation,
             selected=candidates[0],
         )
+
+    def select_sequence(
+        self,
+        requests: Iterable[CapabilityRequest],
+        authorization: AuthorizationScope,
+    ) -> tuple[CapabilityPlan, ...]:
+        """Plan an ordered composition; any unauthorized step rejects the whole plan."""
+        steps = tuple(requests)
+        if not steps:
+            raise CapabilitySelectionError("a capability composition must contain at least one step")
+        return tuple(self.select(step, authorization) for step in steps)
