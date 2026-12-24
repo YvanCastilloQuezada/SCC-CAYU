@@ -225,3 +225,45 @@ The routes are not four task engines. A route may invoke another capability; for
 This document's source mapping of CAYU's resource-access interfaces remains valid, but those interfaces are not a capability registry or multi-route dispatcher. The feature branch now contains a CAYU-owned in-process catalog and deterministic selector that can plan ordered capability sequences within an explicitly supplied authorization projection. This is a planning primitive only: it is not populated from live adapters, is not wired to the authenticated SCC admission boundary, and does not dispatch or execute capabilities. The generated app still registers one default model provider per process; the IK_llama.cpp adapter enables explicit provider selection only. Do not describe dynamic executable routing or SCC-backed admission as operational.
 
 A future selector must be owned by CAYU and use supported public CAYU 0.28.0 APIs. SCC remains authoritative for business authorization; no provider, agent, framework, MCP server or OpenCode process may bypass that boundary. Child executions must be correlated to the parent CAYU operation, and retries must not duplicate side effects.
+
+## 12. Third source verification — 2026-12-24: native exact task-creation operation
+
+A direct inspection of the immutable upstream `v0.28.0` sources confirms an important distinction that was not fully captured in section 10.4.
+
+### 12.1 Native SDK operation and durable receipt
+
+The pinned public contracts include:
+
+- `CayuApp.create_task_operation(request, operation)`.
+- `TaskCreate`, which requires a caller-stable `task_id` for exact creation.
+- `TaskCreationOperation(operation_id, declaration, replay_source)`.
+- `TaskStore.create_task_operation(request, operation)`, whose contract requires atomic create/replay and retention of the exact creation receipt.
+- Native Memory, SQLite and PostgreSQL task stores implement the operation contract; a custom store must explicitly advertise and implement it. Unsupported stores must not fall back to ordinary `create_task`.
+
+The operation digest binds the task creation request, declared task type, operation and current resource/access context. A repeated exact operation can return its retained result; reuse with different content conflicts. The retained receipt survives task deletion, in which case replay reports a conflict rather than silently creating a replacement.
+
+The server's declared-task catalog implementation also calls `cayu_app.create_task_operation(...)`, derives a stable task identity from operation ID plus authenticated actor, and marks the invocation origin as server-verified. This is source evidence for CAYU's native exact-creation mechanism; it is not evidence that this SCC-CAYU generated app has mounted that server route or connected its authentication to SCC.
+
+### 12.2 Two distinct server surfaces; do not conflate them
+
+- The scoped resource router's `POST /resources/tasks` surface delegates through `ScopedCayuAccess`. Its presence alone does not prove it carries the declared-task `operation_id` and `TaskCreationOperation` contract.
+- The declared task-catalog server route uses the exact operation API. Its authentication and route dependencies are supplied by the host; they are not automatically SCC authentication.
+- A trusted in-process SCC adapter can call the public `CayuApp.create_task_operation` API after authenticating and validating the SCC decision, provided the task type is registered, the stable task ID and operation identity are derived deterministically, and the adapter does not accept caller-forged authorization projections.
+
+### 12.3 Updated conclusion
+
+The earlier statement that CAYU's public creation path has no established exact receipt contract is too broad if read as applying to every native API. The exact SDK creation contract is confirmed in CAYU 0.28.0. What remains unproven is whether the current generated application exposes a suitable authenticated SCC admission boundary and whether SCC's one-time authorization can be consumed atomically with this native operation.
+
+Do not build a second dispatch ledger merely to duplicate CAYU's exact task-creation receipt. First bind the SCC authorization identity, approved Snapshot/digest and stable operation identity to the native CAYU operation at one trusted admission boundary. If the SCC permit must be single-use, its consumption must be atomic or otherwise replay-safe across acknowledgement loss; the native CAYU receipt alone cannot consume an SCC-owned permit in a separate governance store.
+
+### 12.4 Evidence inspected
+
+Pinned upstream files:
+
+- `src/cayu/tasks/creation.py` — `TaskCreate` and trusted runtime invocation provenance.
+- `src/cayu/tasks/operations.py` — `TaskCreationOperation`, creation digest, replay conflict and receipt verification.
+- `src/cayu/tasks/store.py` — `TaskStore.create_task_operation` contract.
+- `src/cayu/server/_task_catalog_routes.py` — declared task creation through the native operation API and server-derived actor identity.
+- `src/cayu/resource_access.py` and `src/cayu/server/resource_access.py` — separate scoped resource access and host authentication boundary.
+
+All source references above are pinned to upstream tag `v0.28.0`; this is source inspection, not a runtime test.
