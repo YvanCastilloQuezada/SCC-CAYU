@@ -256,3 +256,70 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         assert body["artifact_id"] == "art-1"
         assert body["content_digest_sha256"] == content_digest
         assert base64.b64decode(body["content_base64"]) == content
+
+def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypatch):
+    from unittest.mock import AsyncMock
+
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+    from integrations.http import SCCDispatchClient
+
+    app = _app()
+    register_opportunity_evaluation_task_type(app)
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "machine-secret")
+
+    dispatch_client = object()
+    factory = AsyncMock(return_value=dispatch_client)
+    monkeypatch.setattr(
+        SCCDispatchClient, "from_environment", classmethod(lambda cls: dispatch_client)
+    )
+
+    task = SimpleNamespace(id="scc-opportunity-intent-1", type="scc.opportunity.evaluate")
+    submit = AsyncMock(return_value=task)
+    monkeypatch.setattr("integrations.http.submit_opportunity_evaluation", submit)
+
+    payload = {
+        "project_id": "project-1",
+        "plan_id": "plan-1",
+        "scc_task_id": "scc-task-1",
+        "request_id": "request-1",
+        "authorization_ref": "auth-1",
+        "dispatch_intent_ref": "intent-1",
+        "request_digest": "a" * 64,
+        "idea": "Evaluate the governed opportunity",
+        "context": {"source": "test"},
+    }
+
+    with _client(app, auth=_signed_in("admin")) as client:
+        denied = client.post(
+            "/app/internal/scc/opportunity-evaluations",
+            json=payload,
+            headers={"Authorization": "Bearer wrong"},
+        )
+        assert denied.status_code == 401
+
+        malformed = client.post(
+            "/app/internal/scc/opportunity-evaluations",
+            json={**payload, "untrusted_extra": True},
+            headers={"Authorization": "Bearer machine-secret"},
+        )
+        assert malformed.status_code == 422
+
+        accepted = client.post(
+            "/app/internal/scc/opportunity-evaluations",
+            json=payload,
+            headers={"Authorization": "Bearer machine-secret"},
+        )
+
+    assert accepted.status_code == 200, accepted.text
+    assert accepted.json() == {
+        "task_id": task.id,
+        "task_type": task.type,
+        "dispatch_intent_ref": "intent-1",
+        "status": "SUBMITTED",
+    }
+    submit.assert_awaited_once()
+    args = submit.await_args
+    assert args.args[0] is app
+    assert args.kwargs["request"] == payload
+    assert args.kwargs["scc_dispatch_client"] is dispatch_client
+    assert args.kwargs["worker_id"].startswith("cayu-scc-dispatch:")
