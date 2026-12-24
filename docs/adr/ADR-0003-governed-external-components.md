@@ -1,59 +1,67 @@
-# ADR-0003: Integración gobernada de componentes externos
+# ADR-0003: Integración gobernada de capacidades externas
 
-**Estado:** Propuesto para adopción  
-**Fecha:** 2026-12-21  
+**Estado:** Aceptado  
+**Fecha:** 2026-12-23  
 **Ámbito:** SCC-CAYU y AGENT-COMPONENTS-LAB
 
 ## Contexto
 
-El laboratorio AGENT-COMPONENTS-LAB centraliza herramientas y productos de agentes, memoria, evaluación, desarrollo y observabilidad. La presencia de estos productos en el laboratorio no les concede autoridad para ejecutar tareas ni implica que deban incorporarse al núcleo de CAYU.
-
-El repositorio SCC-CAYU establece que CAYU 0.28.0 es el motor operativo y SCC es la capa de gobierno. Esta decisión preserva esa frontera y evita crear un segundo runtime.
+El ecosistema adopta una arquitectura de tres niveles: SCC como gobierno, CAYU 0.28.0 como único motor operativo y un paquete de capacidades subordinadas. El inventario de componentes no concede autoridad ni implica integración automática.
 
 ## Decisión
 
-Los productos externos se tratarán como capacidades subordinadas y reemplazables, integradas mediante interfaces explícitas. No se les otorgará autoridad de gobierno ni acceso implícito a datos, credenciales o recursos.
+CAYU selecciona, combina y coordina las capacidades necesarias para cada tarea autorizada. Las capacidades son reemplazables y no compiten con CAYU como motor operativo ni con SCC como autoridad de gobierno.
 
 ### Responsabilidades
 
-- **SCC:** identidad de negocio/proyecto, políticas, autorizaciones, límites financieros, aprobaciones humanas, aceptación y auditoría de gobierno.
-- **CAYU 0.28.0:** agentes, tareas, sesiones, workers, proveedores de modelos, herramientas, memoria y ejecución.
-- **OpenCode:** mecanismos técnicos de extensión cuando sean necesarios: CLI, MCP, plugins, skills y adaptadores.
-- **AGENT-COMPONENTS-LAB:** inventario, entornos, versiones, dependencias, configuración y evidencia de los productos centralizados.
+- **SCC:** identidad, contexto de proyecto, políticas, autorizaciones, límites, aprobaciones de negocio, auditoría y aceptación.
+- **CAYU 0.28.0:** interpretación de tareas, selección y composición de capacidades, coordinación, ciclo operativo, ejecución y verificación.
+- **Paquete de capacidades:** proveedores/modelos, IK_llama.cpp, OpenCode, agentes, frameworks, skills, MCP, herramientas y servicios externos.
+- **AGENT-COMPONENTS-LAB:** inventario, entornos, versiones, dependencias, configuración y evidencia de los componentes.
+- **SCC-CAYU Cockpit:** interfaz de operación; no altera la separación de autoridad.
 
-### Reglas de incorporación
+### Rutas de capacidades
 
-1. **Necesidad demostrada:** incorporar un producto solo si resuelve una capacidad requerida que no está cubierta adecuadamente por CAYU u otra capacidad ya adoptada.
-2. **No duplicación:** no introducir un segundo orquestador, motor de tareas, almacén de memoria o sistema de políticas que compita con CAYU o SCC.
-3. **Adaptador aislado:** preferir adaptadores con contratos versionados antes que modificar el núcleo de SCC o CAYU.
-4. **Autoridad mínima:** cada adaptador recibe únicamente las credenciales, permisos, datos y recursos necesarios para su función.
-5. **Gobierno en SCC:** toda operación con impacto de negocio, financiero, legal, productivo o externo queda sometida a las políticas y aprobaciones de SCC.
-6. **Ejecución en CAYU:** las tareas y su ciclo de vida se gestionan mediante las interfaces públicas soportadas por CAYU; no se accede directamente a su base de datos ni a módulos privados.
-7. **Evidencia verificable:** instalación, disponibilidad, operación e integración son estados separados. Cada transición requiere evidencia conservada.
-8. **Reversibilidad:** una integración debe poder deshabilitarse o sustituirse sin comprometer el estado canónico de SCC ni el almacenamiento propio de CAYU.
-9. **Seguridad por defecto:** credenciales fuera del repositorio; sin acceso implícito al host, socket Docker, claves SSH o repositorios completos.
-10. **Compatibilidad explícita:** registrar versión, interfaz, propietario, límites, dependencias, procedimiento de actualización y recuperación.
+A. IK_llama.cpp para inferencia local.  
+B. OpenCode para coding, edición, terminal, MCP y herramientas de desarrollo.  
+C. Agentes y frameworks especializados.  
+D. Otros proveedores, APIs, servicios e integraciones externas.
+
+Las rutas pueden combinarse en una misma operación. OpenCode no es obligatorio para inferencia y IK_llama.cpp no es el único backend.
+
+## Reglas de incorporación
+
+1. CAYU es el único selector y coordinador operativo.
+2. SCC determina la autoridad y las restricciones; una capacidad no puede ampliarlas.
+3. Incorporar una capacidad solo con necesidad, contrato y evidencia.
+4. Reutilizar interfaces públicas y mecanismos nativos de CAYU 0.28.0.
+5. No crear un segundo motor de tareas, memoria, políticas o gobierno.
+6. No conceder permisos por mera instalación o registro.
+7. Cada capacidad declara funciones, versión, dependencias, requisitos, disponibilidad, límites y propietario.
+8. Aplicar mínimo privilegio, aislamiento, timeouts, cancelación e idempotencia.
+9. Mantener trazabilidad y correlación entre SCC, CAYU y la capacidad utilizada.
+10. Poder deshabilitar o sustituir una capacidad sin corromper el estado de SCC o CAYU.
 
 ## Ciclo de incorporación
 
-1. Registrar producto, versión, repositorio y licencia.
-2. Identificar la capacidad que aporta y comprobar solapamientos con CAYU, SCC y OpenCode.
-3. Definir datos de entrada/salida, identidad, autorización, errores, timeouts e idempotencia.
-4. Instalar en entorno aislado y fijar dependencias.
-5. Evaluar seguridad y límites de acceso.
-6. Validar operación e interoperabilidad en una fase autorizada.
-7. Registrar evidencia, responsable técnico y procedimiento de reversión.
-8. Aprobar su uso en producción mediante la autoridad correspondiente.
+1. Registrar componente, versión, origen y licencia.
+2. Identificar la capacidad aportada y solapamientos.
+3. Definir interfaz, identidad, autorización, entradas/salidas y errores.
+4. Instalar en entorno aislado.
+5. Verificar seguridad y límites.
+6. Registrar en el catálogo de capacidades de CAYU cuando exista integración real.
+7. Probar disponibilidad, operación, interoperabilidad y recuperación.
+8. Autorizar el uso productivo y conservar evidencia.
 
 ## Consecuencias
 
-- El inventario de 24 productos no equivale a 24 integraciones aprobadas.
-- Los productos pueden permanecer instalados sin estar habilitados para ejecución.
-- CAYU conserva la autoridad operativa sobre el ciclo de tareas.
-- SCC conserva la autoridad de gobierno y aceptación.
-- Los adaptadores reducen acoplamiento y facilitan sustitución.
-- Los productos duplicados o sin una necesidad demostrada no se integran por el mero hecho de estar disponibles.
+- Los productos instalados no son automáticamente capacidades integradas.
+- El registro no concede autorización.
+- CAYU decide qué capacidad usar y puede combinar varias.
+- SCC mantiene la autoridad de gobierno en todas las rutas.
+- No se mantienen motores ni routers paralelos.
+- Las rutas sin pruebas de extremo a extremo permanecen identificadas como no validadas.
 
 ## Fuera de alcance
 
-Esta ADR no autoriza despliegues, cambios de configuración, acceso a datos de producción, ejecución de agentes externos ni modificaciones de repositorios de terceros. Tampoco declara aprobados individualmente los productos del inventario.
+Esta ADR no autoriza cambios en el servidor, arranque/parada de servicios, sustitución de modelos, cambios de GPU, ni ejecución productiva de agentes externos. Esas acciones requieren reconciliación de la configuración del host y validación específica.
