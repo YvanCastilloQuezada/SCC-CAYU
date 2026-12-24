@@ -174,6 +174,12 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
         request_digest=digest,
     )
     assert created is True
+    from scc_core.budget_ledger import BudgetLedger
+    BudgetLedger(database).reserve(
+        intent.intent_id,
+        reserved_tokens=10000,
+        reserved_cost_microunits=None,
+    )
 
     MotorRegistry(database).bootstrap_motor_binding(
         "cayu-028", "cayu-0.28.0", "scc-workloads", "cayu-worker",
