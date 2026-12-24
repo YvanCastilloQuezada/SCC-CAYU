@@ -268,7 +268,6 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
     monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "machine-secret")
 
     dispatch_client = object()
-    factory = AsyncMock(return_value=dispatch_client)
     monkeypatch.setattr(
         SCCDispatchClient, "from_environment", classmethod(lambda cls: dispatch_client)
     )
