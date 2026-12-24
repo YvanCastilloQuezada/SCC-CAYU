@@ -125,7 +125,8 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
     from datetime import datetime, timedelta, timezone
 
     from scc_core.execution_governance import opportunity_request_digest
-    from opc_agents.scc_dispatch import SCCDispatchClient
+    from urllib.request import Request, urlopen
+    from scc_core.workload_auth import issue_workload_token
     from scc_core.execution_governance import ExecutionGovernanceStore
     from scc_core.planning import PlannedTask
     from scc_core.project_director import ProjectDirectorStore
@@ -217,46 +218,55 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
     base_url = f"http://127.0.0.1:{port}"
     try:
         _wait_for_health(base_url + "/healthz", process)
-        client = SCCDispatchClient(
-            base_url=base_url,
-            bearer_token=BEARER,
-            workload_key_id="cayu-key",
-            workload_secret=SECRET,
-            workload_issuer="scc-workloads",
-            workload_principal_id="cayu-worker",
-            workload_motor_id="cayu-028",
+        def request(method, path, body=None, *, workload=False):
+            headers = {
+                "Authorization": f"Bearer {BEARER}",
+                "Accept": "application/json",
+                "Content-Type": "application/json",
+            }
+            if workload:
+                headers["X-SCC-Workload-Token"] = issue_workload_token(
+                    key_id="cayu-key",
+                    secret=SECRET,
+                    issuer="scc-workloads",
+                    principal_id="cayu-worker",
+                    motor_id="cayu-028",
+                )
+            data = None if body is None else json.dumps(body).encode("utf-8")
+            req = Request(base_url + path, data=data, headers=headers, method=method)
+            with urlopen(req, timeout=2) as response:
+                return json.loads(response.read().decode("utf-8"))
+
+        current = request(
+            "GET", f"/v1/execution-dispatch-intents/{intent.intent_id}"
         )
-
-        async def dispatch_lifecycle():
-            current = await client.get_intent(intent.intent_id)
-            assert current["state"] == "PREPARED"
-            claimed = await client.claim_intent(
-                intent.intent_id, worker_id="not-transmitted", lease_seconds=30
-            )
-            assert claimed["state"] == "CLAIMED"
-            fencing_token = claimed["fencing_token"]
-            started = await client.mark_submission_started(
-                intent.intent_id,
-                worker_id="not-transmitted",
-                fencing_token=fencing_token,
-            )
-            assert started["state"] == "SUBMISSION_STARTED"
-            submitted = await client.record_runtime_submission(
-                intent.intent_id,
-                worker_id="not-transmitted",
-                fencing_token=fencing_token,
-                runtime_name="cayu",
-                runtime_execution_id=f"scc-opportunity-{intent.intent_id}",
-                status="QUEUED",
-            )
-            assert submitted["state"] == "SUBMITTED"
-            assert submitted["authorization_id"] == authorization.authorization_id
-            assert submitted["request_digest"] == digest
-            assert submitted["runtime_name"] == "cayu"
-            assert submitted["runtime_execution_id"] == f"scc-opportunity-{intent.intent_id}"
-            return submitted
-
-        submitted = asyncio.run(dispatch_lifecycle())
+        assert current["state"] == "PREPARED"
+        claimed = request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
+            {"lease_seconds": 30}, workload=True,
+        )
+        assert claimed["state"] == "CLAIMED"
+        fencing_token = claimed["fencing_token"]
+        started = request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
+            {"fencing_token": fencing_token}, workload=True,
+        )
+        assert started["state"] == "SUBMISSION_STARTED"
+        submitted = request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
+            {
+                "fencing_token": fencing_token,
+                "runtime_name": "cayu",
+                "runtime_execution_id": f"scc-opportunity-{intent.intent_id}",
+                "status": "QUEUED",
+            },
+            workload=True,
+        )
+        assert submitted["state"] == "SUBMITTED"
+        assert submitted["authorization_id"] == authorization.authorization_id
+        assert submitted["request_digest"] == digest
+        assert submitted["runtime_name"] == "cayu"
+        assert submitted["runtime_execution_id"] == f"scc-opportunity-{intent.intent_id}"
         # Read back from the parent process' SQLite connection: the independent SCC
         # HTTP process committed the same intent, runtime identity and digest.
         persisted = governance.get_intent(intent.intent_id)
