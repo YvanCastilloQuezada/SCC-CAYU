@@ -322,3 +322,174 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
     assert args.kwargs["request"] == payload
     assert args.kwargs["scc_dispatch_client"] is dispatch_client
     assert args.kwargs["worker_id"].startswith("cayu-scc-dispatch:")
+
+def test_real_scc_process_dispatches_one_native_cayu_task_over_http(tmp_path, monkeypatch):
+    """Exercise SCC HTTP governance and the real CAYU route/task store together."""
+    import json
+    import os
+    import socket
+    import subprocess
+    import sys
+    import time
+    import urllib.error
+    import urllib.request
+    from datetime import datetime, timedelta, timezone
+
+    from opc_agents.opportunity_digest import opportunity_request_digest
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+    from scc_core.execution_governance import ExecutionGovernanceStore
+    from scc_core.motor_registry import MotorRegistry
+    from scc_core.planning import PlannedTask
+    from scc_core.project_director import ProjectDirectorStore
+    from scc_core.store import SQLiteStore
+
+    secret = "cross-process-test-secret-with-at-least-32-bytes"
+    bearer = "cross-process-api-bearer-token-with-32-bytes"
+    dispatch_token = "cayu-machine-dispatch-token-with-32-bytes"
+    database = tmp_path / "scc-cayu-dispatch.sqlite3"
+    core = SQLiteStore(database)
+    project = core.create_project("SCC to CAYU HTTP dispatch")
+    scc_task = core.create_task(project.project_id, "Evaluate opportunity")
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Validate opportunity")
+    plan = director.create_plan_revision(
+        objective.objective_id, [PlannedTask(scc_task.task_id)]
+    )
+    published = director.publish_plan_revision(plan.plan_id)
+
+    payload = {
+        "project_id": project.project_id,
+        "plan_id": published.plan_id,
+        "scc_task_id": scc_task.task_id,
+        "request_id": "cayu-http-e2e-1",
+        "idea": "Evaluate a governed opportunity",
+        "context": {"source": "real-http-e2e"},
+    }
+    digest = opportunity_request_digest(payload)
+    governance = ExecutionGovernanceStore(database)
+    authorization = governance.authorize(
+        project_id=project.project_id,
+        plan_id=published.plan_id,
+        task_id=scc_task.task_id,
+        principal_id="operator:e2e",
+        decision="ALLOW",
+        policy_version="cayu-http-e2e-v1",
+        limits={"max_tokens": 10000, "max_concurrency": 1},
+        expires_at=(datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+        request_digest=digest,
+    )
+    intent, created = governance.create_intent(
+        authorization.authorization_id,
+        idempotency_key=payload["request_id"],
+        request_digest=digest,
+    )
+    assert created is True
+    payload.update({
+        "authorization_ref": authorization.authorization_id,
+        "dispatch_intent_ref": intent.intent_id,
+        "request_digest": digest,
+    })
+
+    MotorRegistry(database).bootstrap_motor_binding(
+        "cayu-028", "cayu-0.28.0", "scc-workloads", "cayu-worker",
+        created_by="operator:e2e-test",
+    )
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+
+    environment = os.environ.copy()
+    environment.update({
+        "SCC_DATABASE_PATH": str(database),
+        "SCC_API_BEARER_TOKEN": bearer,
+        "SCC_WORKLOAD_TOKEN_KEYS": json.dumps({
+            "cayu-key": {
+                "secret": secret,
+                "issuer": "scc-workloads",
+                "principal_id": "cayu-worker",
+                "motor_id": "cayu-028",
+                "permissions": ["execution:worker"],
+            }
+        }),
+        "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
+        "SCC_E2E_PORT": str(port),
+    })
+    source_root = str(Path(__file__).resolve().parents[2] / "packages" / "scc_governance" / "src")
+    environment["PYTHONPATH"] = source_root + os.pathsep + environment.get("PYTHONPATH", "")
+    server_code = (
+        "import os; from wsgiref.simple_server import make_server; "
+        "from scc_core.server import create_deployment_app; "
+        "server=make_server('127.0.0.1', int(os.environ['SCC_E2E_PORT']), "
+        "create_deployment_app()); server.serve_forever()"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", server_code],
+        env=environment,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    base_url = f"http://127.0.0.1:{port}"
+    try:
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            if process.poll() is not None:
+                raise AssertionError(f"SCC server exited with {process.returncode}")
+            try:
+                with urllib.request.urlopen(base_url + "/healthz", timeout=0.5) as response:
+                    if response.status == 200:
+                        break
+            except (OSError, urllib.error.URLError):
+                time.sleep(0.05)
+        else:
+            raise AssertionError("Independent SCC HTTP process did not become healthy")
+
+        monkeypatch.setenv("SCC_API_BASE_URL", base_url)
+        monkeypatch.setenv("SCC_API_BEARER_TOKEN", bearer)
+        monkeypatch.setenv("SCC_API_ALLOW_INTERNAL_HTTP", "true")
+        monkeypatch.setenv("SCC_WORKLOAD_KEY_ID", "cayu-key")
+        monkeypatch.setenv("SCC_WORKLOAD_HMAC_SECRET", secret)
+        monkeypatch.setenv("SCC_WORKLOAD_ISSUER", "scc-workloads")
+        monkeypatch.setenv("SCC_WORKLOAD_PRINCIPAL_ID", "cayu-worker")
+        monkeypatch.setenv("SCC_WORKLOAD_MOTOR_ID", "cayu-028")
+        monkeypatch.setenv("SCC_WORKLOAD_TOKEN_AUDIENCE", "scc-workload-api")
+        monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", dispatch_token)
+
+        cayu = _app()
+        register_opportunity_evaluation_task_type(cayu)
+        with _client(cayu, auth=_signed_in("admin")) as client:
+            response = client.post(
+                "/app/internal/scc/opportunity-evaluations",
+                json=payload,
+                headers={"Authorization": f"Bearer {dispatch_token}"},
+            )
+
+        assert response.status_code == 200, response.text
+        body = response.json()
+        expected_task_id = f"scc-opportunity-{intent.intent_id}"
+        assert body == {
+            "task_id": expected_task_id,
+            "task_type": "scc.opportunity.evaluate",
+            "dispatch_intent_ref": intent.intent_id,
+            "status": "SUBMITTED",
+        }
+
+        # The real CAYU TaskStore now contains exactly the identity SCC reserved first.
+        stored = cayu.task_store._tasks[expected_task_id]
+        assert stored.id == expected_task_id
+        assert stored.input["authorization_ref"] == authorization.authorization_id
+        assert stored.input["dispatch_intent_ref"] == intent.intent_id
+        assert stored.input["request_digest"] == digest
+
+        persisted = governance.get_intent(intent.intent_id)
+        assert persisted.state == "SUBMITTED"
+        assert persisted.runtime_name == "cayu"
+        assert persisted.runtime_execution_id == expected_task_id
+        assert persisted.request_digest == digest
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
