@@ -21,7 +21,7 @@ Las rutas se pueden combinar. Por ejemplo: CAYU → OpenCode → IK_llama.cpp, o
 
 La arquitectura objetivo no equivale a integración completa. El scaffold actual registra un proveedor de modelo por proceso; la conexión IK_llama.cpp se puede configurar mediante el adaptador genérico OpenAI-compatible de CAYU. La selección dinámica y composición entre rutas debe implementarse sobre interfaces públicas verificadas de CAYU 0.28.0, sin crear un segundo motor ni un router competidor.
 
-Consulta [Arquitectura SCC → CAYU → Capacidades](docs/ARCHITECTURE-SCC-CAYU-CAPABILITIES.md) para los límites, contratos y estado de cada ruta.
+Consulta [Arquitectura SCC → CAYU → Capacidades](docs/ARCHITECTURE-SCC-CAYU-CAPABILITIES.md) y [Configuración del proveedor IK_llama.cpp](docs/IK-LLAMA-PROVIDER.md).
 
 ## Versiones y entorno
 
@@ -44,6 +44,7 @@ Una validación del scaffold no demuestra inferencia real. La aceptación debe d
 ## Documentación principal
 
 - [Arquitectura SCC → CAYU → Capacidades](docs/ARCHITECTURE-SCC-CAYU-CAPABILITIES.md)
+- [Configuración del proveedor IK_llama.cpp](docs/IK-LLAMA-PROVIDER.md)
 - [ADR-0003: Integración gobernada de componentes](docs/adr/ADR-0003-governed-external-components.md)
 - [Contrato de integración SCC–CAYU](docs/SCC-CAYU-INTEGRATION-CONTRACT.md)
 - [Registro de instalación de componentes](docs/INSTALLATION-REGISTER-24-PRODUCTS.md)
