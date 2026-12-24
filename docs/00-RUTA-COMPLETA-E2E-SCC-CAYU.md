@@ -353,3 +353,22 @@ Ya no se debe trabajar en diseñar ni conectar el dispatcher. La siguiente prueb
 - No son inútiles: prueban reglas locales e idempotencia; simplemente no sustituyen el recorrido HTTP + SQLite + worker real.
 
 **Próximo punto de entrada técnico:** inspeccionar las pruebas existentes de integrations/http y SCCOpportunityReconciliationAdapter; construir la E2E sobre esos entrypoints, sin crear otro endpoint ni otro dispatcher.
+
+---
+
+## 14. Cobertura añadida — endpoint HTTP de despacho CAYU
+
+Se añadió en `cayu-app/tests/test_web_app.py` la prueba:
+
+`test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge`
+
+Comprueba contra el router FastAPI real:
+- rechazo del Bearer incorrecto (401);
+- rechazo del payload con campos adicionales (422);
+- aceptación del payload con el conjunto exacto de campos;
+- invocación de `submit_opportunity_evaluation` con la instancia CAYU, el payload, el cliente SCC configurado y una identidad de worker generada por el servidor;
+- respuesta con el task ID, task type, intent y estado SUBMITTED devueltos por el puente.
+
+**Alcance:** prueba de contrato HTTP in-process. El cliente SCC y el puente de despacho se sustituyen por dobles en esta prueba; no demuestra interacción HTTP real SCC↔CAYU, persistencia del task store ni ejecución del worker. No se debe contabilizar como E2E completa.
+
+**Estado de ejecución:** commit creado en GitHub; la prueba no se ha ejecutado en este entorno y no se ha lanzado GitHub Actions. El siguiente criterio sigue siendo la E2E multiproceso con SCC HTTP, cliente/dispatch reales, task store CAYU nativo, worker separado y recibo verificable.
