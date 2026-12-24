@@ -44,7 +44,7 @@ Una validación del scaffold no demuestra inferencia real. La aceptación debe d
 ## Documentación principal
 
 - [Arquitectura SCC → CAYU → Capacidades](docs/ARCHITECTURE-SCC-CAYU-CAPABILITIES.md)
-- [Configuración del proveedor IK_llama.cpp](docs/IK-LLAMA-PROVIDER.md)
+- [Selector y catálogo de capacidades CAYU](docs/CAYU-CAPABILITY-SELECTOR.md)\n- [Configuración del proveedor IK_llama.cpp](docs/IK-LLAMA-PROVIDER.md)
 - [ADR-0003: Integración gobernada de componentes](docs/adr/ADR-0003-governed-external-components.md)
 - [Contrato de integración SCC–CAYU](docs/SCC-CAYU-INTEGRATION-CONTRACT.md)
 - [Registro de instalación de componentes](docs/INSTALLATION-REGISTER-24-PRODUCTS.md)
