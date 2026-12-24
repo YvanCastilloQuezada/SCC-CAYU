@@ -119,3 +119,150 @@ def test_separate_scc_process_authenticates_real_workload_http_requests(tmp_path
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+
+def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
+    import asyncio
+    from datetime import datetime, timedelta, timezone
+
+    from opc_agents.opportunity_digest import opportunity_request_digest
+    from opc_agents.scc_dispatch import SCCDispatchClient
+    from scc_core.execution_governance import ExecutionGovernanceStore
+    from scc_core.planning import PlannedTask
+    from scc_core.project_director import ProjectDirectorStore
+    from scc_core.store import SQLiteStore
+
+    database = tmp_path / "scc-dispatch.sqlite3"
+    core = SQLiteStore(database)
+    project = core.create_project("Cross-process governed dispatch")
+    task = core.create_task(project.project_id, "Evaluate opportunity")
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Validate opportunity")
+    plan = director.create_plan_revision(
+        objective.objective_id, [PlannedTask(task.task_id)]
+    )
+    published = director.publish_plan_revision(plan.plan_id)
+
+    request = {
+        "project_id": project.project_id,
+        "plan_id": published.plan_id,
+        "scc_task_id": task.task_id,
+        "request_id": "cross-process-request-1",
+        "idea": "Evaluate the governed opportunity",
+        "context": {"source": "cross-process-e2e"},
+    }
+    digest = opportunity_request_digest(request)
+    governance = ExecutionGovernanceStore(database)
+    authorization = governance.authorize(
+        project_id=project.project_id,
+        plan_id=published.plan_id,
+        task_id=task.task_id,
+        principal_id="operator:e2e",
+        decision="ALLOW",
+        policy_version="cross-process-e2e-v1",
+        limits={"max_tokens": 10000, "max_concurrency": 1},
+        expires_at=(datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+        request_digest=digest,
+    )
+    intent, created = governance.create_intent(
+        authorization.authorization_id,
+        idempotency_key="cross-process-request-1",
+        request_digest=digest,
+    )
+    assert created is True
+
+    MotorRegistry(database).bootstrap_motor_binding(
+        "cayu-028", "cayu-0.28.0", "scc-workloads", "cayu-worker",
+        created_by="operator:e2e-test",
+    )
+    key_config = {
+        "cayu-key": {
+            "secret": SECRET,
+            "issuer": "scc-workloads",
+            "principal_id": "cayu-worker",
+            "motor_id": "cayu-028",
+            "permissions": ["execution:worker"],
+        }
+    }
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+
+    environment = os.environ.copy()
+    environment.update({
+        "SCC_DATABASE_PATH": str(database),
+        "SCC_API_BEARER_TOKEN": BEARER,
+        "SCC_WORKLOAD_TOKEN_KEYS": json.dumps(key_config),
+        "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
+        "SCC_E2E_PORT": str(port),
+    })
+    source_root = str(Path(__file__).resolve().parents[1] / "src")
+    environment["PYTHONPATH"] = source_root + os.pathsep + environment.get("PYTHONPATH", "")
+    server_code = (
+        "import os; from wsgiref.simple_server import make_server; "
+        "from scc_core.server import create_deployment_app; "
+        "server=make_server('127.0.0.1', int(os.environ['SCC_E2E_PORT']), "
+        "create_deployment_app()); server.serve_forever()"
+    )
+    process = subprocess.Popen(
+        [sys.executable, "-c", server_code],
+        env=environment,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    base_url = f"http://127.0.0.1:{port}"
+    try:
+        _wait_for_health(base_url + "/healthz", process)
+        client = SCCDispatchClient(
+            base_url=base_url,
+            bearer_token=BEARER,
+            workload_key_id="cayu-key",
+            workload_secret=SECRET,
+            workload_issuer="scc-workloads",
+            workload_principal_id="cayu-worker",
+            workload_motor_id="cayu-028",
+        )
+
+        async def dispatch_lifecycle():
+            current = await client.get_intent(intent.intent_id)
+            assert current["state"] == "PREPARED"
+            claimed = await client.claim_intent(
+                intent.intent_id, worker_id="not-transmitted", lease_seconds=30
+            )
+            assert claimed["state"] == "CLAIMED"
+            fencing_token = claimed["fencing_token"]
+            started = await client.mark_submission_started(
+                intent.intent_id,
+                worker_id="not-transmitted",
+                fencing_token=fencing_token,
+            )
+            assert started["state"] == "SUBMISSION_STARTED"
+            submitted = await client.record_runtime_submission(
+                intent.intent_id,
+                worker_id="not-transmitted",
+                fencing_token=fencing_token,
+                runtime_name="cayu",
+                runtime_execution_id=f"scc-opportunity-{intent.intent_id}",
+                status="QUEUED",
+            )
+            assert submitted["state"] == "SUBMITTED"
+            assert submitted["authorization_id"] == authorization.authorization_id
+            assert submitted["request_digest"] == digest
+            assert submitted["runtime_name"] == "cayu"
+            assert submitted["runtime_execution_id"] == f"scc-opportunity-{intent.intent_id}"
+            return submitted
+
+        submitted = asyncio.run(dispatch_lifecycle())
+        # Read back from the parent process' SQLite connection: the independent SCC
+        # HTTP process committed the same intent, runtime identity and digest.
+        persisted = governance.get_intent(intent.intent_id)
+        assert persisted.state == "SUBMITTED"
+        assert persisted.fencing_token == submitted["fencing_token"]
+        assert persisted.runtime_execution_id == submitted["runtime_execution_id"]
+    finally:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
