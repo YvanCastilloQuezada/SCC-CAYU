@@ -124,7 +124,7 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
     import asyncio
     from datetime import datetime, timedelta, timezone
 
-    from opc_agents.opportunity_digest import opportunity_request_digest
+    from scc_core.execution_governance import opportunity_request_digest
     from opc_agents.scc_dispatch import SCCDispatchClient
     from scc_core.execution_governance import ExecutionGovernanceStore
     from scc_core.planning import PlannedTask
@@ -150,7 +150,11 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
         "idea": "Evaluate the governed opportunity",
         "context": {"source": "cross-process-e2e"},
     }
-    digest = opportunity_request_digest(request)
+    digest = opportunity_request_digest(
+        project_id=request["project_id"], plan_id=request["plan_id"],
+        scc_task_id=request["scc_task_id"], request_id=request["request_id"],
+        idea=request["idea"], context=request["context"],
+    )
     governance = ExecutionGovernanceStore(database)
     authorization = governance.authorize(
         project_id=project.project_id,
