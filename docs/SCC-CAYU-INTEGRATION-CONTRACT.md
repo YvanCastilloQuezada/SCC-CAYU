@@ -113,7 +113,7 @@ Retries must preserve the same operation identity. Do not retry a submission aft
 
 The generated application currently registers one default model provider per application process and applies that provider to the registered agent. The explicit IK_llama.cpp configuration added in this branch uses CAYU's generic OpenAI-compatible Chat Completions provider.
 
-That change enables one explicitly selected IK_llama.cpp provider configuration. It does not implement dynamic selection among multiple providers, a common capability registry, OpenCode invocation, agent-framework adapters, or multi-route composition.
+That change enables one explicitly selected IK_llama.cpp provider configuration. It does not yet implement authenticated SCC authorization projection, catalog population from live adapters, dynamic selection among multiple executable providers, OpenCode invocation, agent-framework adapters, or multi-route composition.
 
 The pinned CAYU 0.28.0 public ResourceAccessPolicy and scoped resource router provide a potential authenticated enforcement seam, but the generated app does not currently mount the resource router or implement an SCC-backed policy callback. The presence of those upstream interfaces is not evidence of an operational SCC adapter.
 
@@ -126,7 +126,7 @@ Implementation must use verified public APIs. Do not depend on private CAYU inte
 | SCC → CAYU → Capabilities architecture | Accepted and documented |
 | Four composable capability routes | Defined; not all integrated |
 | Explicit IK_llama.cpp provider configuration | Added in this branch; tests not yet executed |
-| Common capability catalog and dynamic selector | Not implemented |
+| In-process capability catalog and deterministic scoped selector | Implemented as a planning primitive; not wired to authenticated SCC admission or dispatch |
 | OpenCode capability adapter | Not implemented/verified |
 | Agent/framework capability adapters | Not implemented/verified |
 | External provider capability composition | Not implemented/verified |
