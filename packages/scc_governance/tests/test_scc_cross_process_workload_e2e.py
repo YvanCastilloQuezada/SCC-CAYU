@@ -240,8 +240,14 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
                 )
             data = None if body is None else json.dumps(body).encode("utf-8")
             req = Request(base_url + path, data=data, headers=headers, method=method)
-            with urlopen(req, timeout=2) as response:
-                return json.loads(response.read().decode("utf-8"))
+            try:
+                with urlopen(req, timeout=2) as response:
+                    return json.loads(response.read().decode("utf-8"))
+            except HTTPError as exc:
+                detail = exc.read().decode("utf-8", errors="replace")
+                raise AssertionError(
+                    f"SCC {method} {path} returned HTTP {exc.code}: {detail}"
+                ) from None
 
         current = request(
             "GET", f"/v1/execution-dispatch-intents/{intent.intent_id}"
