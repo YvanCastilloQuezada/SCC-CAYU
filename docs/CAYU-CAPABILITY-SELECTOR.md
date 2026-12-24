@@ -4,7 +4,7 @@
 
 ## Responsibility
 
-The catalog and selector are owned by CAYU. SCC remains the authority that issues business authorization. The selector accepts an AuthorizationScope projection only after a future authenticated SCC adapter has validated the authorization. The projection is not a signature, credential or substitute for that adapter.
+The catalog and selector are owned by CAYU. SCC remains the authority that issues business authorization. The selector accepts an AuthorizationScope projection only after a trusted caller has validated the authorization through the authenticated SCC boundary. The dataclass itself is not cryptographically protected and performs no SCC lookup. It is not a signature, credential or substitute for that adapter. Until the adapter is wired, callers must not treat construction of this object as proof of authorization.
 
 ## Current implementation
 
