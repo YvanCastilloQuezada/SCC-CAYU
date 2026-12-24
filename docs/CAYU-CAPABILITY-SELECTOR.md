@@ -8,11 +8,11 @@ The catalog and selector are owned by CAYU. SCC remains the authority that issue
 
 ## Current implementation
 
-- cayu-app/capabilities/catalog.py defines capability descriptors, an in-process catalog, a bounded authorization projection, and deterministic single-operation selection.
+- cayu-app/capabilities/catalog.py defines capability descriptors, an in-process catalog, a bounded authorization projection, and deterministic single-operation selection and ordered composition planning.
 - Selection excludes disabled, unavailable, unregistered, unauthorized and operation-incompatible capabilities.
 - Route preferences are hints only; they never override the SCC allowlist.
 - Plans preserve the authorization reference and scope digest for later correlation.
-- No capability is invoked by the planner.
+- No capability is invoked by the planner. A sequence is accepted only when every step is individually authorized; all planned steps retain the same authorization reference and scope digest.
 
 ## Route descriptors
 
