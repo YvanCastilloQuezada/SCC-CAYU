@@ -386,3 +386,19 @@ La prueba prepara un proyecto, tarea y plan publicado; crea una autorización AL
 5. lectura posterior desde la conexión SQLite del proceso de prueba para verificar estado, fencing token e identidad persistida.
 
 **Alcance preciso:** cubre el ciclo de gobierno y despacho SCC real entre procesos, incluido HMAC/JTI, lease/fencing y persistencia. No crea aún una tarea en el TaskStore real de CAYU ni arranca el worker real; por tanto no se declara E2E SCC→CAYU completa. No ejecutada localmente al registrar el commit; no se ha solicitado un workflow nuevo.
+
+## 16. Prueba de integración SCC HTTP → endpoint CAYU → TaskStore nativo
+
+Se añadió `test_real_scc_process_dispatches_one_native_cayu_task_over_http` en `cayu-app/tests/test_web_app.py`.
+
+Esta prueba sube el nivel de integración anterior:
+- prepara en SQLite una tarea SCC, un plan publicado, una autorización ALLOW y un único intent;
+- inicia SCC como proceso WSGI independiente;
+- configura el endpoint CAYU y su `SCCDispatchClient` real contra ese proceso;
+- invoca el endpoint HTTP de máquina a máquina de CAYU;
+- permite que el puente real consulte, reclame y registre el intent mediante HMAC/JTI y fencing;
+- crea la tarea mediante `CayuApp.create_task` y el TaskStore nativo;
+- verifica por la API pública del TaskStore que la tarea conserva el ID determinista, autorización, intent y digest exactos;
+- verifica en SQLite que SCC persiste `SUBMITTED`, `runtime_name=cayu` y el mismo ID de tarea.
+
+**Límite:** la prueba cubre SCC real en proceso separado y despacho HTTP hacia el TaskStore CAYU real (en esta prueba, store en memoria). No arranca el worker nativo ni prueba todavía la ejecución del workflow, la publicación del artefacto o la reconciliación final. No se contabiliza como E2E completa. No se ha ejecutado localmente ni se ha iniciado un workflow adicional.
