@@ -457,16 +457,17 @@ def test_real_scc_process_dispatches_one_native_cayu_task_over_http(tmp_path, mo
 
         cayu = _app()
         register_opportunity_evaluation_task_type(cayu)
+        expected_task_id = f"scc-opportunity-{intent.intent_id}"
         with _client(cayu, auth=_signed_in("admin")) as client:
             response = client.post(
                 "/app/internal/scc/opportunity-evaluations",
                 json=payload,
                 headers={"Authorization": f"Bearer {dispatch_token}"},
             )
+            stored = client.portal.call(cayu.task_store.load_task, expected_task_id)
 
         assert response.status_code == 200, response.text
         body = response.json()
-        expected_task_id = f"scc-opportunity-{intent.intent_id}"
         assert body == {
             "task_id": expected_task_id,
             "task_type": "scc.opportunity.evaluate",
@@ -475,7 +476,7 @@ def test_real_scc_process_dispatches_one_native_cayu_task_over_http(tmp_path, mo
         }
 
         # The real CAYU TaskStore now contains exactly the identity SCC reserved first.
-        stored = cayu.task_store._tasks[expected_task_id]
+        assert stored is not None
         assert stored.id == expected_task_id
         assert stored.input["authorization_ref"] == authorization.authorization_id
         assert stored.input["dispatch_intent_ref"] == intent.intent_id
