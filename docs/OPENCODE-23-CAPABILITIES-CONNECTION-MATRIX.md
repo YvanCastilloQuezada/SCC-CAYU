@@ -171,3 +171,33 @@ La inspección de versión, configuración y estado debe ser de solo lectura. No
 
 La documentación oficial actual advierte además que las herramientas MCP consumen contexto y que los servidores locales se ejecutan como procesos administrados por OpenCode. Por eso no se debe conectar automáticamente las 23 capacidades mediante MCP: se debe usar el mecanismo nativo más estrecho y con menor superficie de permisos para cada una.
 
+## 10. Evidencia observada del host OpenCode (aportada por el usuario, 23-12-2026)
+
+Salida real del diagnóstico de solo lectura:
+
+- Versión: `opencode v2.1.0`.
+- Ejecutable: `/home/arki/.opencode/bin/opencode`.
+- `opencode mcp list`: `No MCP servers configured`.
+- Configuración detectada: `~/.config/opencode/opencode.json`, más perfiles `rtx3060.json`, `rtxa400.json`, `frontend.json` y `backend.json`.
+- Directorios detectados: `~/.config/opencode/plugins`, `~/.config/opencode/.opencode/commands` y `~/.config/opencode/.opencode/tools`.
+- No se detectó directorio `skills` en las rutas examinadas.
+- Búsqueda nominal de ECC/Superpowers/Claude-mem/SkillSpector bajo `~/SCC-CAYU` encontró objetos internos Git y el worktree `.git/worktrees/SCC-CAYU-ECC-INTEGRATION`; no es evidencia de plugin cargado.
+
+### Interpretación estricta
+
+1. No hay servidores MCP configurados en el contexto de OpenCode consultado. Por tanto, ninguna de las 23 capacidades puede marcarse como conectada por MCP.
+2. La presencia de directorios `plugins`, `.opencode/commands` y `.opencode/tools` solo demuestra que existen ubicaciones potenciales de integración. Falta inspeccionar su contenido y la configuración efectiva.
+3. Los cuatro perfiles JSON podrían contener configuraciones distintas; no asumir que `opencode.json` es el único punto de entrada ni que todos los perfiles son cargados simultáneamente.
+4. El worktree ECC es evidencia de trabajo de integración en Git, no de carga o invocación en runtime.
+5. No se han modificado archivos del host ni se ha ejecutado ningún instalador.
+
+### Estado provisional de conectividad
+
+- MCP: `none_configured` (observado por `opencode mcp list`).
+- Plugins: `unknown_contents_and_load_state`.
+- Commands/tools: `directories_present_contents_unknown`.
+- Skills: `not_found_in_examined_paths`.
+- ECC: `repository_worktree_present_runtime_unverified`.
+
+Esta evidencia no permite todavía calcular cuántas de las 23 capacidades están conectadas por plugins, comandos o tools. Se requiere inventario de nombres/archivos y lectura sanitizada de los cinco JSON de configuración, junto con comprobación de la precedencia de perfiles para OpenCode v2.1.0.
+
