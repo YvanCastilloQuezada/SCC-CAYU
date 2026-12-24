@@ -4,24 +4,40 @@
 **Directorio canónico:** `/home/arki/AGENT-COMPONENTS-LAB/`  
 **Fecha de corte:** 21 de diciembre de 2026
 
-## 1. Objetivo
+## 1. Objetivo y arquitectura de destino
 
-Centralizar los productos de infraestructura, agentes, orquestación, memoria, evaluación, desarrollo y observabilidad para preparar su integración controlada en el ecosistema SCC–CAYU–OpenCode.
+Centralizar los productos de infraestructura, agentes, orquestación, memoria, evaluación, desarrollo y observabilidad para su incorporación controlada al paquete de **Capacidades** de SCC-CAYU.
 
-**Control de integridad del inventario:** los nombres y evidencias actualmente disponibles permiten identificar 23 productos distintos. El inventario anterior mostraba 24 filas porque Forge Orchestrator y Forge aparecían por separado, aunque corresponden a un solo producto, y no se ha aportado evidencia de un producto adicional distinto. Por tanto, el producto número 24 queda pendiente de identificación; no se inventa ni se duplica para completar el conteo.
+La arquitectura del ecosistema es:
 
-## 2. Inventario maestro
+**SCC (gobierno) → CAYU 0.28.0 (motor operativo y selector) → Capacidades (ejecución especializada).**
+
+El laboratorio conserva inventario, versiones, dependencias, entornos, instalación y evidencia. No es un motor operativo ni una autoridad de gobierno.
+
+## 2. Integración: estados independientes
+
+Cada producto debe clasificarse en cinco estados que no se deben confundir:
+
+1. **Centralizado:** código y distribución ubicados en el laboratorio.
+2. **Instalado:** dependencias y entorno preparados.
+3. **Operativo:** CLI, API o servicio representativo funciona.
+4. **Integrado como capacidad:** CAYU lo invoca mediante un contrato/adaptador explícito y gobernado.
+5. **Validado:** pruebas de interoperabilidad, seguridad, recuperación y regresión completadas con evidencia.
+
+Instalar un producto no lo integra automáticamente a CAYU. Registrar una capacidad no concede permisos. SCC sigue gobernando el uso de todas las rutas.
+
+## 3. Inventario maestro
 
 | N.º | Producto | Estado documentado |
 |---:|---|---|
 | 1 | Kallam AgentRuntime | Instalado; versión 0.21.0 |
-| 2 | Forge Orchestrator / Forge | Instalado; versión 0.1.0b16. Se contabiliza como un solo producto. |
+| 2 | Forge Orchestrator / Forge | Instalado; versión 0.1.0b16; un solo producto |
 | 3 | Ruflo | Instalado; versión 3.88.0; CLI probada |
 | 4 | Animus Forge | Instalado; versión 1.8.0 |
 | 5 | AgentMesh AI | Instalado; versión 0.5.0 |
 | 6 | AgentBench Core | Instalado; versión 1.0.0 |
 | 7 | AgentBench | Repositorio centralizado y dependencias del frontend instaladas |
-| 8 | Coder Eval | Instalado; versión 0.11.7. CLI con incidencia de compatibilidad `click_type` |
+| 8 | Coder Eval | Instalado; versión 0.11.7; incidencia de compatibilidad `click_type` |
 | 9 | ToolBrain | Instalado; versión 0.1.4 |
 | 10 | Tigerless Agent Memory | Instalado; versión 0.1.0 |
 | 11 | Claude-mem | Código centralizado y dependencias de paquetes instaladas; carga efectiva pendiente |
@@ -37,91 +53,54 @@ Centralizar los productos de infraestructura, agentes, orquestación, memoria, e
 | 21 | AgentShield | Instalado; versión 1.2.4; binario centralizado |
 | 22 | Langfuse | Instalado y desplegado; siete contenedores y cinco volúmenes |
 | 23 | TraceBrain | Instalado; versión 0.2.3 |
-| 24 | Pendiente de identificar | No se ha proporcionado nombre, repositorio ni evidencia. No contabilizado como instalado. |
+| 24 | Pendiente de identificar | Sin nombre, repositorio ni evidencia; no contabilizado como instalado |
 
-## 3. Centralización
+El corte disponible identifica 23 productos distintos. No se duplica Forge para inflar el inventario ni se inventa un producto número 24.
 
-Directorio raíz:
+## 4. Centralización
 
-`/home/arki/AGENT-COMPONENTS-LAB/`
+Directorio raíz: `/home/arki/AGENT-COMPONENTS-LAB/`.
 
-La estructura organiza los productos por categorías funcionales, incluyendo:
+La estructura organiza componentes, repositorios, entornos, toolchains, binarios, registros, informes y manifiestos. Se conserva la ubicación canónica y se evitan copias o reinstalaciones innecesarias.
 
-- `components/`: componentes y repositorios organizados por categoría.
-- `repos/`: repositorios centralizados adicionales.
-- `environments/`: entornos y toolchains aislados.
-- `bin/`: ejecutables y accesos centralizados.
-- `shared/logs/`: registros de ejecución e instalación.
-- `reports/`: informes de avance.
-- `manifests/`: manifiestos y estados de los componentes.
+## 5. Rutas potenciales de capacidades
 
-La ubicación de cada repositorio debe conservarse conforme al inventario canónico. No se deben crear copias adicionales ni reinstalar dependencias que ya estén presentes.
+Los productos del inventario pueden aportar capacidades a una o más rutas:
 
-## 4. Despliegues y puntos de recuperación
+- **IK_llama.cpp:** inferencia local.
+- **OpenCode:** coding, edición, terminal, MCP y herramientas de desarrollo.
+- **Agentes y frameworks:** agentes especializados, skills y delegación.
+- **Otros proveedores e integraciones:** APIs, modelos, servicios y herramientas.
+
+CAYU selecciona y coordina; no se crean motores paralelos. Una herramienta puede participar en una composición de rutas, por ejemplo CAYU → agente especializado → OpenCode, o CAYU → agente → IK_llama.cpp.
+
+## 6. Criterios de incorporación a CAYU
+
+Antes de declarar un producto integrado:
+1. Identificar su función única y solapamientos con capacidades existentes.
+2. Confirmar versión, origen, licencia, dependencias y propietario.
+3. Definir entradas/salidas, identidad, permisos y efectos.
+4. Instalar o ejecutar en entorno aislado.
+5. Crear un adaptador explícito usando interfaces públicas soportadas.
+6. Aplicar límites, timeouts, cancelación, idempotencia y recuperación.
+7. Registrar la capacidad en el catálogo de CAYU solo cuando exista integración real.
+8. Comprobar que SCC gobierna la autorización.
+9. Ejecutar pruebas de extremo a extremo y conservar evidencia.
+10. Retirar duplicados solo después de verificar equivalencia, referencias y dependencias.
+
+## 7. Despliegues y puntos de recuperación
 
 ### Langfuse
-
-Se completó el despliegue de siete contenedores y cinco volúmenes. Los servicios incluyen PostgreSQL, Redis, ClickHouse, MinIO, Langfuse Web, Worker y AI Gateway.
-
-La disponibilidad de los servicios no equivale a una validación funcional de extremo a extremo.
+Se documentó un despliegue de siete contenedores y cinco volúmenes. La disponibilidad de los servicios no equivale a una validación funcional de extremo a extremo.
 
 ### AgentShield
-
-Se completó la instalación de la CLI 1.2.4 y su centralización en `bin/agentshield`.
+Se documentó la instalación de CLI 1.2.4 y su centralización en `bin/agentshield`.
 
 ### TencentDB Agent Memory
+Repositorio canónico: `components/memory/tencentdb`. Se documentó un commit preventivo `70944f52eb50b9b756348c3683f4beef60eed3ea` en la rama `feat/server_team`. La instalación de dependencias restantes estaba en curso al corte.
 
-Repositorio canónico:
+## 8. Regla de gobierno
 
-`components/memory/tencentdb`
+Ningún producto puede crear una autoridad de gobierno paralela a SCC, actuar como motor operativo alternativo a CAYU, ejecutar efectos externos por el solo hecho de estar instalado, leer o escribir directamente las bases privadas de SCC o CAYU, ni saltarse la autorización o los límites establecidos para una operación.
 
-Commit preventivo:
-
-`70944f52eb50b9b756348c3683f4beef60eed3ea`
-
-Rama: `feat/server_team`.
-
-El cambio del lockfile de MemoryProxy quedó preservado en ese commit. La instalación de dependencias restantes continúa mediante la macroorden 47.
-
-## 5. Criterios de clasificación
-
-Cada producto debe pasar por estas etapas:
-
-1. **Centralizado:** código y distribución ubicados en el laboratorio.
-2. **Instalado:** dependencias, paquetes y entorno necesarios preparados.
-3. **Operativo:** CLI, API o servicio representativo ejecuta correctamente.
-4. **Integrado:** conectado mediante contratos y adaptadores al ecosistema correspondiente.
-5. **Validado:** pruebas de interoperabilidad y regresión completadas, con evidencia registrada.
-
-La existencia de un repositorio o de un entorno instalado no demuestra por sí sola los estados posteriores.
-
-## 6. Arquitectura de integración
-
-La integración seguirá la separación de responsabilidades:
-
-- **SCC:** gobierno, autoridad, políticas, identidad y auditoría.
-- **CAYU 0.28.0:** motor operativo y orquestación.
-- **OpenCode:** entorno técnico, gateway, herramientas, plugins, skills y adaptadores.
-- **SCC-CAYU Cockpit:** interfaz unificada de operación.
-
-Los 23 productos identificados no se incorporarán indiscriminadamente al runtime de CAYU. Cada uno deberá justificar su función, autoridad, límites de acceso y contrato de integración. Se priorizarán las capacidades nativas de CAYU y se evitará duplicar funciones.
-
-## 7. Estado general y trabajo pendiente
-
-A la fecha de corte hay 23 productos distintos identificados y un elemento número 24 pendiente de identificación. Los estados individuales reflejan centralización, instalación o despliegue según la evidencia disponible; no significan que todos estén operativos e integrados.
-
-Incidencias y pendientes conocidos:
-
-- Coder Eval: incidencia de compatibilidad de CLI (`click_type`).
-- Claude-mem y Superpowers: carga efectiva pendiente.
-- Agent Browser: dashboard pendiente.
-- TencentDB: dependencias restantes en proceso.
-- Productos restantes: operación e integración sujetas a validación posterior.
-
-Por instrucción de ejecución, las pruebas funcionales, builds adicionales, comprobaciones de interoperabilidad y regresión se mantienen pospuestas hasta la fase correspondiente.
-
-## 8. Resultado esperado
-
-La meta del laboratorio sigue siendo alcanzar 24 productos centralizados, instalados, operativos e integrados, con dependencias controladas, entornos reproducibles, contratos de integración y evidencia verificable.
-
-El conteo de 24 solo se cerrará cuando se identifique el producto faltante y se documente su evidencia. Este registro no sustituye los informes individuales, logs ni evidencias de instalación.
+**Estado:** inventario y centralización documentados. La integración individual de cada producto debe basarse en evidencia de contrato, ejecución y pruebas, no en su mera presencia en el laboratorio.
