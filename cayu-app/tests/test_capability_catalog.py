@@ -71,3 +71,30 @@ def test_catalog_rejects_duplicate_ids():
 def test_authorization_scope_requires_explicit_allowlists():
     with pytest.raises(ValueError, match="explicitly allow"):
         _scope()
+
+
+def test_selector_plans_ordered_composition_and_preserves_one_authorization():
+    catalog = CapabilityCatalog([
+        CapabilityDescriptor("coder", "opencode", frozenset({"edit"}), "1"),
+        CapabilityDescriptor("model", "ik-llama.cpp", frozenset({"infer"}), "1"),
+    ])
+    authorization = _scope("coder", "model", operations=("edit", "infer"))
+    plans = CapabilitySelector(catalog).select_sequence(
+        [CapabilityRequest("edit"), CapabilityRequest("infer")],
+        authorization,
+    )
+    assert [plan.selected.capability_id for plan in plans] == ["coder", "model"]
+    assert {plan.authorization_ref for plan in plans} == {"scc-auth-001"}
+    assert {plan.scope_digest for plan in plans} == {"sha256:scope"}
+
+
+def test_selector_rejects_entire_composition_when_any_step_is_unauthorized():
+    catalog = CapabilityCatalog([
+        CapabilityDescriptor("coder", "opencode", frozenset({"edit"}), "1"),
+        CapabilityDescriptor("model", "ik-llama.cpp", frozenset({"infer"}), "1"),
+    ])
+    with pytest.raises(CapabilitySelectionError, match="outside SCC authorization"):
+        CapabilitySelector(catalog).select_sequence(
+            [CapabilityRequest("edit"), CapabilityRequest("delete")],
+            _scope("coder", "model", operations=("edit", "infer")),
+        )
