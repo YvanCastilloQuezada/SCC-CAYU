@@ -98,3 +98,34 @@ def test_selector_rejects_entire_composition_when_any_step_is_unauthorized():
             [CapabilityRequest("edit"), CapabilityRequest("delete")],
             _scope("coder", "model", operations=("edit", "infer")),
         )
+
+
+def test_selector_uses_priority_then_stable_id_for_equal_route_rank():
+    catalog = CapabilityCatalog([
+        CapabilityDescriptor("z-model", "external", frozenset({"infer"}), "1", priority=10),
+        CapabilityDescriptor("b-model", "external", frozenset({"infer"}), "1", priority=5),
+        CapabilityDescriptor("a-model", "external", frozenset({"infer"}), "1", priority=5),
+    ])
+    plan = CapabilitySelector(catalog).select(
+        CapabilityRequest("infer"),
+        _scope("z-model", "b-model", "a-model"),
+    )
+    assert plan.selected.capability_id == "a-model"
+
+
+def test_selector_can_narrow_candidates_without_widening_scc_allowlist():
+    catalog = CapabilityCatalog([
+        CapabilityDescriptor("local", "ik-llama.cpp", frozenset({"infer"}), "1"),
+        CapabilityDescriptor("remote", "external", frozenset({"infer"}), "1"),
+    ])
+    plan = CapabilitySelector(catalog).select(
+        CapabilityRequest("infer", required_capability_ids=frozenset({"remote"})),
+        _scope("local", "remote"),
+    )
+    assert plan.selected.capability_id == "remote"
+
+    with pytest.raises(CapabilitySelectionError, match="no enabled"):
+        CapabilitySelector(catalog).select(
+            CapabilityRequest("infer", required_capability_ids=frozenset({"remote"})),
+            _scope("local"),
+        )
