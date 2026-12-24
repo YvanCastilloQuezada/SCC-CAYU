@@ -201,3 +201,64 @@ Salida real del diagnóstico de solo lectura:
 
 Esta evidencia no permite todavía calcular cuántas de las 23 capacidades están conectadas por plugins, comandos o tools. Se requiere inventario de nombres/archivos y lectura sanitizada de los cinco JSON de configuración, junto con comprobación de la precedencia de perfiles para OpenCode v2.1.0.
 
+## 11. Auditoría de configuración local y compatibilidad OpenCode V2 (24-12-2026)
+
+### 11.1 Evidencia aportada por el host
+
+OpenCode instalado: `v2.1.0`, ejecutable `/home/arki/.opencode/bin/opencode`.
+
+Archivos de configuración:
+- Global principal: `~/.config/opencode/opencode.json`.
+- Perfiles separados: `rtx3060.json`, `rtxa400.json`, `frontend.json`, `backend.json`.
+- La salida compartida no demuestra que los cuatro perfiles se carguen automáticamente; se consideran archivos independientes hasta verificar el mecanismo que los invoca.
+
+Hallazgos en el archivo global:
+- `plugins` declara `superpowers@git+https://github.com/obra/superpowers.git`.
+- `mcp.servers.claude-mem` declara un proceso local Node en `/home/arki/.claude/plugins/marketplaces/thedotmack/plugin/scripts/mcp-server.cjs`.
+- Las credenciales `apiKey` fueron redactadas en el extracto compartido.
+
+Hallazgos en directorios:
+- `~/.config/opencode/plugins/claude-mem.js` existe.
+- `~/.config/opencode/.opencode/commands/skillspector.md` existe.
+- `~/.config/opencode/.opencode/tools/skillspector_scan.ts` y `skillspector_scan_lib.ts` existen.
+- No se encontró `~/.config/opencode/.opencode/skills`.
+- El worktree `~/SCC-CAYU-ECC-INTEGRATION` existe en estado detached en commit `2668b2129f440504eaff1747a58d402ba11e301f`, contiene `vendor/ECC`, `scripts/install-ecc-opencode.sh` y `scripts/ecc_library_manager.py`.
+
+### 11.2 Estados actualizados (sin inferir carga)
+
+| Capacidad | Evidencia local | Estado |
+|---|---|---|
+| Superpowers | Declarado en `plugins` del global config | `configured_unverified` |
+| Claude-mem | Entrada MCP + archivo de plugin local | `dual_path_configured_runtime_unverified` |
+| SkillSpector | Command Markdown + dos TS tools | `local_integration_files_present_runtime_unverified` |
+| ECC | Worktree, submódulo vendor y scripts específicos | `integration_worktree_present_runtime_unverified` |
+
+Los cuatro estados anteriores no certifican descubrimiento ni invocación. No se deben sumar todavía al conteo de capacidades conectadas.
+
+### 11.3 Compatibilidad crítica de OpenCode V2
+
+La documentación oficial de migración indica que los plugins V1 no se ejecutan en V2: la implementación debe migrarse al contrato V2 con exportación default de una definición que incluya `id` y `setup(ctx)`. La migración de configuración renombra `plugin` a `plugins`; esto no convierte el código del plugin V1 en V2.
+
+Fuentes oficiales:
+- Migración V1 → V2: https://opencode.ai/docs/migrate-v1/
+- Plugins V2: https://opencode.ai/docs/build/plugins/
+- MCP V2: https://opencode.ai/docs/mcp-servers/
+
+Esto es una alerta específica para:
+- `~/.config/opencode/plugins/claude-mem.js`: revisar exportación y API; no presumir compatibilidad.
+- ECC: el repositorio upstream tiene historial de incompatibilidad V2 para implementaciones V1. Revisar el código del submódulo y el instalador antes de activar cualquier plugin ECC. Fuente de incidencia upstream: https://github.com/affaan-m/ECC/issues/3537
+- Superpowers: la declaración en `plugins` no demuestra que el paquete y su implementación sean compatibles con OpenCode V2. Verificar la versión actual y su contrato de plugin antes de contarla.
+
+La documentación oficial de MCP V2 mantiene el esquema `mcp.servers`. Por ello, la discrepancia entre el bloque MCP declarado y el resultado `opencode mcp list` no se explica por un nombre de clave V1 obsoleto. La causa sigue sin aislarse: configuración realmente cargada, contexto de ejecución, validación del comando o fallo de arranque del proceso local. No se cambiará el JSON sin evidencia adicional.
+
+### 11.4 Duplicación a resolver, no a perpetuar
+
+Claude-mem aparece por dos superficies: plugin global `claude-mem.js` y MCP local declarado. Antes de conservar ambas, comparar su contenido y responsabilidad. Si una es wrapper de la otra o ambas exponen la misma capacidad, seleccionar una sola vía canónica después de verificarla; no borrar ninguna durante esta investigación.
+
+### 11.5 Conteo conservador
+
+- Conexiones verificadas por invocación: **0 demostradas con la evidencia disponible**.
+- Capacidades con alguna configuración/artefacto local: Superpowers, Claude-mem, SkillSpector y ECC.
+- Servidores MCP reconocidos por el comando aportado: **0**.
+- Esto no equivale a afirmar que no funcionen; significa que falta prueba de runtime e invocación.
+
