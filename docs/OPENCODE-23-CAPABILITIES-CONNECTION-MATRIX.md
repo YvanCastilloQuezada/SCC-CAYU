@@ -154,3 +154,20 @@ Solo el cuarto campo junto con los anteriores permite marcar `connected_verified
 - AgentBench con Skill + MCP para OpenCode: https://github.com/AndreiLAB/AgentBench
 - OpenCode CLI y estado de servidores MCP: https://opencode.ai/docs/cli/
 - OpenCode configuración MCP: https://opencode.ai/docs/mcp-servers/
+## 9. Compatibilidad de configuración por versión de OpenCode
+
+La documentación oficial actual consultada el 23-12-2026 describe la configuración MCP bajo `mcp.servers` y distingue `type: local` (proceso stdio) de `type: remote` (endpoint HTTP). También indica que `opencode mcp list` muestra el estado real de conexión y que la TUI permite revisar/autorizar conexiones remotas. Fuente: https://opencode.ai/docs/mcp-servers/
+
+Esto obliga a no copiar ejemplos antiguos sin comprobar primero la versión instalada. En documentación anterior aparecen ejemplos con nombres de servidores directamente bajo `mcp`; la forma actual documentada incorpora `mcp.servers`. No se debe mezclar el esquema estable anterior con OpenCode v2/beta ni asumir compatibilidad hacia atrás.
+
+Antes de preparar cualquier diff local se debe registrar:
+- `opencode --version`
+- ruta del ejecutable efectivo (`command -v opencode`)
+- ruta y precedencia de la configuración realmente cargada
+- resultado de `opencode mcp list`
+- resultado de `opencode plugin list` si el CLI instalado ofrece ese subcomando; si no, inspeccionar la configuración y los logs sin asumir que el comando existe.
+
+La inspección de versión, configuración y estado debe ser de solo lectura. No ejecutar `opencode mcp add`, `plugin add`, `auth`, ni modificar JSON antes de tener inventario, copia de seguridad y diff aprobado.
+
+La documentación oficial actual advierte además que las herramientas MCP consumen contexto y que los servidores locales se ejecutan como procesos administrados por OpenCode. Por eso no se debe conectar automáticamente las 23 capacidades mediante MCP: se debe usar el mecanismo nativo más estrecho y con menor superficie de permisos para cada una.
+
