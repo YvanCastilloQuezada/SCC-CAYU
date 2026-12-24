@@ -207,3 +207,21 @@ Before any submission retry is enabled, inspect and test the exact native creati
 
 These findings supersede any interpretation that the presence of an SCC-side MotorRegistry permit or a generic task-create endpoint already establishes native CAYU admission. The implementation must use the pinned public CAYU contract and preserve SCC/CAYU storage and authority separation.
 
+
+
+## 11. Capability-selection architecture clarification — 2026-12-23
+
+The accepted system architecture is now **SCC → CAYU → Capabilities**. SCC remains the governance authority. CAYU is the sole operational engine and must select and coordinate one or more execution capabilities within the SCC-authorized envelope.
+
+The capability package has four composable routes:
+
+1. IK_llama.cpp for local inference.
+2. OpenCode for coding, code editing, terminal, MCP and development tools.
+3. Specialist agents and frameworks.
+4. Other model providers, APIs, services and integrations.
+
+The routes are not four task engines. A route may invoke another capability; for example CAYU → OpenCode → IK_llama.cpp or CAYU → specialist agent → external provider. OpenCode is not mandatory for inference, and IK_llama.cpp is not the only provider.
+
+This document's source mapping of CAYU's resource-access interfaces remains valid, but those interfaces are not a capability registry or multi-route dispatcher. The current generated app still registers one default model provider per process. The IK_llama.cpp adapter added on the feature branch enables an explicit provider selection only. Dynamic capability discovery, selection, composition and SCC-backed admission remain unimplemented and must not be described as operational.
+
+A future selector must be owned by CAYU and use supported public CAYU 0.28.0 APIs. SCC remains authoritative for business authorization; no provider, agent, framework, MCP server or OpenCode process may bypass that boundary. Child executions must be correlated to the parent CAYU operation, and retries must not duplicate side effects.
