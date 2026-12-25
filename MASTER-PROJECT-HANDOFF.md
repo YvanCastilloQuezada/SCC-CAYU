@@ -284,3 +284,10 @@ No se crean bases de datos, catálogos, ledgers ni motores de ejecución paralel
 Se aplicaron dos capas de controles: validación estricta de parámetros y reglas de dominio en los cinco gestores; después, validación de integridad en el almacén append-only compartido (identidades, tipo/estado, JSON, evidencia y supersesión sin bifurcaciones). El simulador ahora exige planes publicados, cobertura exacta de tareas, dependencias válidas y números finitos. El portafolio valida metadatos y marca límites de lectura. Arquitectura/integración, deuda y lecciones rechazan registros incompletos o incoherentes. Se añadieron pruebas adversariales para entradas no finitas/booleanas, escenarios incompletos/no publicados y registros inválidos.
 
 Estado: código, pruebas y documentación publicados en PR #51. Las pruebas no se han ejecutado; no se declara PASS, CI, E2E ni producción. No se alteran autorizaciones, dispatch, aceptación ni gates.
+
+
+### Inteligencia de optimización: contrato de nueve pasos integrado — 2026-12-25
+
+Se completó en el ProjectRecommendationEngine existente el flujo problema → evidencia → impacto → alternativas → comparación tiempo/costo/calidad/riesgo → recomendación principal → confianza/supuestos → autorización SCC → resultado posterior a la decisión. La comparación declara explícitamente ausencia de datos cuando no hay métricas verificables; no inventa tiempo, costo ni calidad. El resultado posterior queda inicialmente pendiente y puede persistirse con decisión, resultado observado y referencias de evidencia en el ProjectDirectorRecordStore canónico; no se permite duplicar el outcome de una misma recomendación.
+
+En la misma intervención se corrigió el bucle de lectura de telemetría de tokens que no procesaba todos los eventos ni avanzaba el cursor; el recorrido ahora es paginado y usa la tupla completa, incluido runtime_execution_id. Se incorporaron pruebas del contrato, la telemetría y el resultado posterior. Las pruebas aún no se han ejecutado localmente; no se declara PASS, CI ni E2E.
