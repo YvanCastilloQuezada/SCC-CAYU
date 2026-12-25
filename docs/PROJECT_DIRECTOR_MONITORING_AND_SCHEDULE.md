@@ -759,3 +759,13 @@ Evidencia local recibida sobre `bbd48267bbe26bddc53e5fe849304bbc7ef143f6`: `comp
 Commits de corrección: `dfda3c0e4e3cd8f50817a5b790c878f5d190389a` (resultado de recomendación), `baf8494b217c9b560b0d8a6bcfad8ba5326ba849` (reserva presupuestaria en dispatch preaprobado) y `2efde5987bc3d7c17eb60141740e5cf9f61baee2` (vocabulario de decisión SCC).
 
 **Estado:** correcciones publicadas en la rama; falta ejecutar `compileall`, pruebas focalizadas y suite completa sobre el nuevo HEAD. No declarar PASS, E2E ni producción. Mantener `uv.lock` local sin seguimiento; PR #51 continúa Draft/abierto, sin merge ni Actions.
+
+## Validación posterior a las correcciones de recomendación y dispatch — 25/12/2026
+
+HEAD validado: `8d12db2dd96eb4a5e80242dc55d51ce0c2954711`.
+El usuario ejecutó desde `/tmp/SCC-CAYU-baseline-check/packages/scc_governance` con Python 3.14.4:
+- `uv run --python 3.14.4 --extra test python -m compileall -q src tests` — correcto, sin errores.
+- `uv run --python 3.14.4 --extra test python -m pytest -q tests/test_project_recommendations.py tests/test_scc_governed_dispatch.py` — **17 passed** en 0.46 s.
+- `uv run --python 3.14.4 --extra test python -m pytest -q` — **540 passed, 1 skipped, 34 subtests passed** en 6.35 s.
+Se confirma que los tres fallos reportados en la ejecución anterior no se reproducen en este HEAD. El worktree conserva `?? packages/scc_governance/uv.lock`; el archivo no fue modificado ni eliminado.
+Alcance: validación local completa del paquete `scc_governance`. No es prueba E2E contra un runtime CAYU 0.28.0 desplegado, ni valida por sí sola todos los paquetes del monorepo. No se ejecutó Actions, no se fusionó PR #51 y no se habilitó ejecución productiva.
