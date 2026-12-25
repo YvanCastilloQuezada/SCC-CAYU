@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 from dataclasses import dataclass
 from typing import Any, Protocol
 from urllib.error import HTTPError, URLError
@@ -225,7 +226,7 @@ class CayuOpportunityHTTPTransport:
         if (
             isinstance(timeout_seconds, bool)
             or not isinstance(timeout_seconds, (int, float))
-            or not __import__("math").isfinite(timeout_seconds)
+            or not math.isfinite(timeout_seconds)
             or timeout_seconds <= 0
             or type(max_response_bytes) is not int
             or max_response_bytes < 1
