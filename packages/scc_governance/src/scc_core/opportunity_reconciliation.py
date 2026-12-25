@@ -403,13 +403,18 @@ class PersistedSnapshotResolver:
             or request.payload.get("plan_id") != intent.plan_id
         ):
             raise ConflictError("Persisted OperationRequest identity does not match dispatch intent")
+        # dispatch_intent_ref is a post-allocation correlation field. It is
+        # intentionally excluded from the dispatch digest to avoid a circular
+        # dependency between intent identity and the digest stored on that intent.
+        digest_payload = dict(request.payload)
+        digest_payload.pop("dispatch_intent_ref", None)
         recomputed_request_digest = self.operation_store.digest_payload({
             "principal_id": request.actor_id,
             "project_id": request.project_id,
             "plan_id": request.payload.get("plan_id"),
             "task_id": request.task_id,
             "action": request.action,
-            "payload": request.payload,
+            "payload": digest_payload,
         })
         if recomputed_request_digest != row["request_digest"]:
             raise ConflictError("Persisted OperationRequest does not match durable dispatch request digest")
@@ -424,6 +429,11 @@ class PersistedSnapshotResolver:
         )
         if canonical_json(embedded) != canonical_json(snapshot):
             raise ConflictError("OperationRequest Snapshot differs from the immutable stored Snapshot")
+        if (
+            snapshot.get("snapshot_digest") != intent.approved_snapshot_digest
+            or snapshot.get("snapshot_digest") != request.payload.get("context", {}).get("snapshot_digest")
+        ):
+            raise ConflictError("Persisted Snapshot digest does not match the approved authorization evidence")
         context = request.payload.get("context")
         if (
             not isinstance(context, dict)
