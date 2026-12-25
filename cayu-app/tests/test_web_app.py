@@ -267,3 +267,72 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         assert body["snapshot_id"] == "pcs-1"
         assert body["snapshot_digest"] == "sha256:" + "b" * 64
         assert base64.b64decode(body["content_base64"]) == content
+
+
+
+def test_scc_machine_event_readback_is_authenticated_and_per_session(monkeypatch):
+    from types import SimpleNamespace
+
+    task = SimpleNamespace(
+        id="scc-task-events-1",
+        type="scc.opportunity.evaluate",
+        input={"dispatch_intent_ref": "intent-events-1", "authorization_ref": "auth-events-1",
+               "request_digest": "a" * 64},
+        metadata={"scc_dispatch_intent_id": "intent-events-1",
+                  "scc_authorization_id": "auth-events-1",
+                  "scc_request_digest": "a" * 64},
+    )
+    task_store = InMemoryTaskStore()
+
+    async def load_task(task_id):
+        return task if task_id == task.id else None
+
+    monkeypatch.setattr(task_store, "load_task", load_task)
+    app = _app(task_store=task_store)
+    observed = {}
+
+    async def query_events_bounded(query, *, max_bytes):
+        observed["query"] = query
+        observed["max_bytes"] = max_bytes
+        return [
+            SimpleNamespace(sequence=4, model_dump=lambda **_kwargs: {
+                "sequence": 4, "event": {"id": "event-4", "session_id": "session-1"}
+            }),
+            SimpleNamespace(sequence=5, model_dump=lambda **_kwargs: {
+                "sequence": 5, "event": {"id": "event-5", "session_id": "session-1"}
+            }),
+        ]
+
+    monkeypatch.setattr(app.session_store, "query_events_bounded", query_events_bounded)
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "machine-secret")
+
+    with _client(app, auth=_signed_in("admin")) as client:
+        path = "/app/internal/scc/opportunity-evaluations/scc-task-events-1/events"
+        denied = client.get(path, params={"session_id": "session-1"},
+                            headers={"Authorization": "Bearer wrong"})
+        assert denied.status_code == 401
+
+        response = client.get(
+            path,
+            params={"session_id": "session-1", "after_sequence": 3, "limit": 50},
+            headers={"Authorization": "Bearer machine-secret"},
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["task_id"] == task.id
+        assert body["session_id"] == "session-1"
+        assert body["after_sequence"] == 3
+        assert body["next_after_sequence"] == 5
+        assert [item["sequence"] for item in body["events"]] == [4, 5]
+        assert observed["query"].task_id == task.id
+        assert observed["query"].session_id == "session-1"
+        assert observed["query"].after_sequence == 3
+        assert observed["query"].limit == 50
+        assert observed["max_bytes"] == 1_048_576
+
+        invalid = client.get(
+            path,
+            params={"session_id": "session-1", "after_sequence": -1},
+            headers={"Authorization": "Bearer machine-secret"},
+        )
+        assert invalid.status_code == 422
