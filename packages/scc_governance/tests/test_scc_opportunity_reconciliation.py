@@ -423,3 +423,137 @@ def test_reconciliation_renews_live_fenced_claim_before_artifact_read():
     assert result.outcome == "RECONCILED"
     assert calls == [("reconciler-renew", 7, 90)]
 
+
+
+def _persisted_resolver_fixture(tmp_path):
+    import sqlite3
+    from scc_core.models import OperationRequest
+    from scc_core.project_context_snapshot import snapshot_digest
+    from scc_core.project_context_snapshot_store import ProjectContextSnapshotStore
+    from scc_core.store import SQLiteStore
+    from scc_core.opportunity_reconciliation import PersistedSnapshotResolver
+
+    database = str(tmp_path / "resolver.sqlite3")
+    store = SQLiteStore(database)
+    project = store.create_project("Resolver project")
+    task = store.create_task(project.project_id, "Evaluate opportunity")
+    snapshot = {
+        "contract": "scc.project_context_snapshot",
+        "version": "1.0",
+        "snapshot_id": "pcs-resolver-1",
+        "project": {"project_id": project.project_id, "plan_id": "plan-resolver-1"},
+        "request": {
+            "principal_id": "principal-resolver",
+            "task_id": task.task_id,
+            "idempotency_key": "idem-resolver-1",
+        },
+        "created_at": "2026-12-25T00:00:00+00:00",
+        "expires_at": "2026-12-25T01:00:00+00:00",
+    }
+    snapshot["snapshot_digest"] = snapshot_digest(snapshot)
+    ProjectContextSnapshotStore(database).save(snapshot)
+
+    payload = {
+        "plan_id": "plan-resolver-1",
+        "authorization_id": "auth-resolver-1",
+        "dispatch_intent_ref": "intent-resolver-1",
+        "project_context_snapshot": snapshot,
+        "context": {
+            "snapshot_id": snapshot["snapshot_id"],
+            "snapshot_digest": snapshot["snapshot_digest"],
+        },
+    }
+    request = OperationRequest(
+        operation_id="op-resolver-1",
+        idempotency_key="idem-resolver-1",
+        project_id=project.project_id,
+        task_id=task.task_id,
+        actor_id="principal-resolver",
+        action="opportunity.evaluate",
+        payload=payload,
+        payload_digest=store.digest_payload({
+            "project_id": project.project_id,
+            "task_id": task.task_id,
+            "actor_id": "principal-resolver",
+            "action": "opportunity.evaluate",
+            "payload": payload,
+        }),
+        created_at="2026-12-25T00:00:00+00:00",
+    )
+    store.create_operation(request)
+    dispatch_digest = store.digest_payload({
+        "principal_id": request.actor_id,
+        "project_id": request.project_id,
+        "plan_id": payload["plan_id"],
+        "task_id": request.task_id,
+        "action": request.action,
+        "payload": payload,
+    })
+    with sqlite3.connect(database) as conn:
+        conn.execute("""
+            CREATE TABLE dispatch_operation_links (
+                operation_id TEXT PRIMARY KEY,
+                intent_id TEXT NOT NULL UNIQUE,
+                project_id TEXT NOT NULL,
+                idempotency_key TEXT NOT NULL,
+                request_digest TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+        """)
+        conn.execute(
+            "INSERT INTO dispatch_operation_links VALUES(?,?,?,?,?,?)",
+            ("op-resolver-1", "intent-resolver-1", project.project_id,
+             "idem-resolver-1", dispatch_digest, "2026-12-25T00:00:00+00:00"),
+        )
+    intent = SimpleNamespace(
+        intent_id="intent-resolver-1",
+        authorization_id="auth-resolver-1",
+        project_id=project.project_id,
+        plan_id="plan-resolver-1",
+        task_id=task.task_id,
+        request_digest=dispatch_digest,
+        idempotency_key="idem-resolver-1",
+    )
+    return PersistedSnapshotResolver(database), intent, snapshot, database
+
+
+def test_persisted_snapshot_resolver_returns_exact_immutable_snapshot(tmp_path):
+    resolver, intent, expected, _database = _persisted_resolver_fixture(tmp_path)
+    assert resolver(intent) == expected
+
+
+@pytest.mark.parametrize("column,value", [
+    ("request_digest", "sha256:tampered"),
+    ("idempotency_key", "idem-other"),
+])
+def test_persisted_snapshot_resolver_rejects_durable_link_tampering(tmp_path, column, value):
+    import sqlite3
+    resolver, intent, _snapshot, database = _persisted_resolver_fixture(tmp_path)
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            f"UPDATE dispatch_operation_links SET {column}=? WHERE intent_id=?",
+            (value, intent.intent_id),
+        )
+    with pytest.raises(ConflictError, match="Persisted OperationRequest identity"):
+        resolver(intent)
+
+
+def test_persisted_snapshot_resolver_rejects_intent_digest_mismatch(tmp_path):
+    resolver, intent, _snapshot, _database = _persisted_resolver_fixture(tmp_path)
+    tampered_intent = SimpleNamespace(**{**intent.__dict__, "request_digest": "sha256:other"})
+    with pytest.raises(ConflictError, match="Persisted OperationRequest identity"):
+        resolver(tampered_intent)
+
+
+def test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch(tmp_path):
+    resolver, intent, _snapshot, database = _persisted_resolver_fixture(tmp_path)
+    import sqlite3
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "UPDATE operations SET actor_id=? WHERE operation_id=?",
+            ("another-principal", "op-resolver-1"),
+        )
+    # The operation's own persisted digest now fails before Snapshot scope is trusted.
+    from scc_core.errors import ValidationError
+    with pytest.raises(ValidationError, match="digest"):
+        resolver(intent)
