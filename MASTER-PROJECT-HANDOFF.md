@@ -416,3 +416,8 @@ La suite valida los controles fail-closed de alcance de autorización persistida
 Se endureció `PersistedSnapshotResolver`: un vínculo durable que apunta a una operación inexistente o a una OperationRequest persistida inválida ahora se clasifica como conflicto fail-closed. Se añadieron pruebas para (1) sustituir `dispatch_operation_links.operation_id` por un ID inexistente y (2) modificar el payload y recalcular correctamente su `payload_digest` interno, dejando intacto el digest canónico del despacho. La segunda prueba verifica la separación entre integridad de la fila OperationRequest y correlación de despacho.
 
 Commit de código: `0b6867060c23658f5258041bb36dbca41e78ed09`. Commit de pruebas: `c3fe46c0ee88a12f8dc03fe08d11fd435e616576`. Pruebas pendientes de ejecución; no se declara PASS para este incremento.
+
+
+### Ajuste de expectativa fail-closed en prueba de resolver — 2026-12-25
+
+La primera ejecución de las pruebas focalizadas después del hardening encontró una única discrepancia de expectativa: la prueba histórica `test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch` esperaba `ValidationError` directamente, pero el resolver ahora encapsula los errores de integridad/ausencia de la OperationRequest enlazada como `ConflictError` fail-closed. El comportamiento del resolver es intencional; se actualizó la prueba para exigir ese contrato público estable. No se modificó la lógica de validación. Cambio de prueba: commit `90eb826f25cb20e2a5d79c11c5405aef7d01847f`. La suite focalizada debe repetirse; el incremento aún no se declara PASS.
