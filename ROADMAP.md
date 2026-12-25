@@ -1,45 +1,45 @@
-# Roadmap
+# Roadmap — SCC-CAYU
 
-## F0 — Clean foundation (this commit)
-- [x] New repository, independent from SCC.
-- [x] Pin Cayu 0.28.0 and use the official generator.
-- [x] Deployment/bootstrap/validation scaffolding.
-- [x] Document ownership, security, and acceptance boundaries.
-- [ ] Run bootstrap on the target host and retain output.
-- [ ] Verify generated files and lockfile.
+This roadmap is a qualification and consolidation plan, not a declaration that previously implemented capabilities are missing. The consolidated owner matrix remains implemented; work below verifies evidence or closes concrete integration gaps only.
 
-## F1 — Cayu native operation
-- [ ] Choose and configure the primary model provider (local or remote).
-- [ ] Run Cayu provider diagnostics.
-- [ ] Execute a real agent inference request.
-- [ ] Prove task/session persistence across process restart.
-- [ ] Prove approval-required side effects remain paused until approved.
-- [ ] Verify recovery after interruption.
-- [ ] Verify resource-access policy for every actor and project boundary.
-- [ ] Run generated behavioral evaluations.
+## P0 — Canonical repository and documentation
 
-## F2 — Container deployment
-- [ ] Build and validate image.
-- [ ] Verify persistent volume and backup/restore.
-- [ ] Verify loopback-only exposure and operator authentication.
-- [ ] Verify sandbox network isolation and workspace scoping.
-- [ ] Run restart and failure-injection tests.
+- [x] Establish SCC as governance authority and CAYU 0.28.0 as sole operational engine.
+- [x] Establish SCC-CAYU Cockpit as interface, not another runtime.
+- [x] Record the six transversal capabilities and nine lifecycle stages as integrated according to the owner's consolidated matrix.
+- [ ] Reconcile open PRs and branch histories selectively; absorb unique changes once and retain historical evidence until verified.
+- [ ] Establish a single document index and mark superseded documentation without deleting unique evidence prematurely.
 
-## F3 — SCC governance integration
-- [ ] Define versioned API contract between SCC and Cayu.
-- [ ] Map SCC project identity to authenticated Cayu resource authorization.
-- [ ] Implement submit/status/cancel/result/artifact references through public APIs.
-- [ ] Persist SCC decisions and financial budgets in SCC-owned storage.
-- [ ] Test CAYU-offline and SCC-offline behavior.
-- [ ] Add governance acceptance and audit trail.
+## P1 — Evidence qualification of integrated capabilities
 
-## F4 — Production hardening
-- [ ] Backup/restore drills.
-- [ ] Upgrade/rollback runbook.
-- [ ] Observability and alerts.
-- [ ] Access review and incident response.
-- [ ] Capacity and cost limits validated with real workload data.
+- [x] Memory Manager, Copilot, Project Director, Agent Selector and Prompt Director integrated in lifecycle.
+- [x] QCID integrated as transversal quality and continuous-improvement function.
+- [x] Nine lifecycle stages integrated.
+- [ ] Verify concrete end-to-end seams only where a decision or change depends on them; do not redesign or reimplement these capabilities.
+- [x] Consolidated implementation matrix, including workload identity, governed dispatch, native worker, receipt correlation, UCE and scientific calculator pilot, treated as implemented per owner direction.
+
+## P2 — Runtime and capability qualification
+
+- [x] CAYU 0.28.0 is the sole active operational engine; 0.27.0 is quarantined.
+- [x] IK_llama.cpp explicit provider integration and capability-selection primitive are present on their feature branch.
+- [x] HTTP contract test against an isolated OpenAI-compatible server is present on the stacked test branch.
+- [ ] Qualify actual local inference separately from the HTTP mock contract.
+- [ ] Verify capability adapters and health/discovery behavior only where an operational consumer requires them.
+- [ ] Preserve native CAYU task/session/worker lifecycle; do not add a parallel dispatcher or runtime.
+
+## P3 — Cross-process acceptance evidence
+
+- [ ] Reconcile and retain exact evidence for SCC workload identity, one-time token use and replay rejection.
+- [ ] Qualify the full SCC authorization → CAYU native dispatch → worker → durable receipt/readback/recovery chain with exact correlation.
+- [ ] Demonstrate recovery without second authorization or duplicate task under ambiguous outcomes.
+- [ ] Keep Human Review tenant-isolation claims within the limits of the tests actually performed.
+
+## P4 — Operational hardening
+
+- [ ] Reconcile deployment, backup/restore, observability, security and incident runbooks with the actual deployed topology.
+- [ ] Validate production readiness only against explicit operational acceptance criteria.
+- [ ] Maintain Gitea-compatible local validation; do not add GitHub Actions as a default dependency.
 
 ## Completion rule
 
-A checkbox is not complete because code exists. It requires command output, test result, or a reproducible operational record.
+A checkbox is completed only with evidence appropriate to its scope. Do not reopen owner-confirmed implementation as missing work; verify a concrete seam when necessary. Do not claim production readiness from source presence or isolated tests.
