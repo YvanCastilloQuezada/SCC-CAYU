@@ -97,6 +97,7 @@ class DispatchIntent:
     task_id: str
     idempotency_key: str
     request_digest: str
+    approved_snapshot_digest: str
     state: str
     claim_owner: str | None
     claim_expires_at: str | None
@@ -111,7 +112,7 @@ class DispatchIntent:
 class ExecutionGovernanceStore:
     """SQLite persistence for authorization decisions and safe worker claims."""
 
-    SCHEMA_VERSION = 3
+    SCHEMA_VERSION = 4
     ALLOWED_LIMITS = {
         "max_concurrency", "max_task_count", "deadline_at",
         "max_wall_seconds", "max_tokens", "max_cost_microunits",
@@ -168,6 +169,7 @@ class ExecutionGovernanceStore:
                     task_id TEXT NOT NULL,
                     idempotency_key TEXT NOT NULL,
                     request_digest TEXT NOT NULL,
+                    approved_snapshot_digest TEXT NOT NULL DEFAULT '',
                     state TEXT NOT NULL CHECK(state IN (
                         'PREPARED','CLAIMED','SUBMISSION_STARTED','SUBMITTED',
                         'RECONCILING','UNKNOWN','SUCCEEDED','FAILED','CANCELLED'
@@ -220,7 +222,7 @@ class ExecutionGovernanceStore:
             version = int(conn.execute(
                 "SELECT value FROM governance_meta WHERE key='schema_version'"
             ).fetchone()["value"])
-            if version not in {1, 2, self.SCHEMA_VERSION}:
+            if version not in {1, 2, 3, self.SCHEMA_VERSION}:
                 raise RuntimeError(
                     f"Unsupported governance schema {version}; expected 1 or {self.SCHEMA_VERSION}"
                 )
@@ -239,6 +241,16 @@ class ExecutionGovernanceStore:
                         conn.execute(
                             f"ALTER TABLE dispatch_intents ADD COLUMN {name} {declaration}"
                         )
+            if version < 4:
+                columns = {
+                    row["name"] for row in conn.execute(
+                        "PRAGMA table_info(dispatch_intents)"
+                    ).fetchall()
+                }
+                if "approved_snapshot_digest" not in columns:
+                    conn.execute(
+                        "ALTER TABLE dispatch_intents ADD COLUMN approved_snapshot_digest TEXT NOT NULL DEFAULT ''"
+                    )
                 conn.execute(
                     "UPDATE governance_meta SET value=? WHERE key='schema_version'",
                     (str(self.SCHEMA_VERSION),),
@@ -268,7 +280,7 @@ class ExecutionGovernanceStore:
         return DispatchIntent(
             row["intent_id"], row["authorization_id"], row["project_id"],
             row["plan_id"], row["task_id"], row["idempotency_key"],
-            row["request_digest"], row["state"], row["claim_owner"],
+            row["request_digest"], row["approved_snapshot_digest"], row["state"], row["claim_owner"],
             row["claim_expires_at"], row["fencing_token"],
             row["attempt_number"], row["created_at"], row["updated_at"],
             row["runtime_name"], row["runtime_execution_id"],
@@ -407,6 +419,7 @@ class ExecutionGovernanceStore:
 
     def create_intent(
         self, authorization_id: str, *, idempotency_key: str, request_digest: str,
+        approved_snapshot_digest: str | None = None,
     ) -> tuple[DispatchIntent, bool]:
         if not idempotency_key.strip() or not request_digest.strip():
             raise ValidationError("idempotency_key and request_digest are required")
@@ -433,19 +446,21 @@ class ExecutionGovernanceStore:
                     raise ConflictError("Idempotency key reused with a different request")
                 conn.commit()
                 return self._intent(existing), False
-            if auth["request_digest"] != request_digest:
+            approved_digest = approved_snapshot_digest or request_digest
+            if auth["request_digest"] != approved_digest:
                 raise AuthorizationError(
-                    "Request digest does not match the authorization"
+                    "Approved Snapshot digest does not match the authorization"
                 )
             intent_id, now = new_id("int"), utc_now()
             conn.execute(
                 """INSERT INTO dispatch_intents(
                     intent_id,authorization_id,project_id,plan_id,task_id,
-                    idempotency_key,request_digest,state,claim_owner,claim_expires_at,
-                    fencing_token,attempt_number,created_at,updated_at
-                ) VALUES(?,?,?,?,?,?,?,'PREPARED',NULL,NULL,0,0,?,?)""",
+                    idempotency_key,request_digest,approved_snapshot_digest,
+                    state,claim_owner,claim_expires_at,fencing_token,attempt_number,
+                    created_at,updated_at
+                ) VALUES(?,?,?,?,?,?,?,?, 'PREPARED',NULL,NULL,0,0,?,?)""",
                 (intent_id, authorization_id, auth["project_id"], auth["plan_id"],
-                 auth["task_id"], idempotency_key, request_digest, now, now),
+                 auth["task_id"], idempotency_key, request_digest, approved_digest, now, now),
             )
             self._event(conn, "dispatch_intent", intent_id,
                         "execution.dispatch_intent_prepared", {
