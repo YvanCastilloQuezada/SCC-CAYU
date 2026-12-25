@@ -145,3 +145,21 @@ python -m pytest -q tests/test_project_access.py tests/test_project_context_snap
 Do not mark this integration PASS until the command exits zero and its output,
 Python version, environment and commit SHA are recorded. A live SCC↔CAYU 0.28.0
 execution remains a separate acceptance test.
+
+### Durable dispatch-link verification hardening — 2026-12-25
+
+`PersistedSnapshotResolver` now validates the complete durable correlation before loading the immutable Snapshot:
+
+- It reads the linked operation ID, project ID, idempotency key and dispatch request digest from `dispatch_operation_links`.
+- It compares project/task/action, authorization ID, dispatch intent ID, plan ID and idempotency key with the persisted `OperationRequest` and `DispatchIntent`.
+- It recomputes the dispatch-level request digest using the same canonical fields as `GovernedDispatchCoordinator.dispatch` (`principal_id`, `project_id`, `plan_id`, `task_id`, `action`, and `payload`) and requires equality with both the durable link and intent digest.
+- This digest is intentionally distinct from `OperationRequest.payload_digest`: the latter protects the persisted operation payload with a different canonical field set. The resolver verifies both through their respective existing contracts.
+
+Focused tests have been added for the valid resolver path, link digest tampering, link idempotency tampering, intent digest mismatch and actor/payload integrity failure. They are authored but have not been executed. The full command remains:
+
+```bash
+cd packages/scc_governance
+python -m pytest -q tests/test_project_access.py tests/test_project_context_snapshot.py tests/test_project_context_snapshot_store.py tests/test_scc_governed_dispatch.py tests/test_scc_opportunity_reconciliation.py tests/test_quality_director.py tests/test_qcid_copilot_integration.py
+```
+
+Do not mark the resolver hardening PASS until the tests run successfully and the output, environment, Python version and exact commit SHA are recorded.
