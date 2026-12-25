@@ -769,3 +769,10 @@ El usuario ejecutó desde `/tmp/SCC-CAYU-baseline-check/packages/scc_governance`
 - `uv run --python 3.14.4 --extra test python -m pytest -q` — **540 passed, 1 skipped, 34 subtests passed** en 6.35 s.
 Se confirma que los tres fallos reportados en la ejecución anterior no se reproducen en este HEAD. El worktree conserva `?? packages/scc_governance/uv.lock`; el archivo no fue modificado ni eliminado.
 Alcance: validación local completa del paquete `scc_governance`. No es prueba E2E contra un runtime CAYU 0.28.0 desplegado, ni valida por sí sola todos los paquetes del monorepo. No se ejecutó Actions, no se fusionó PR #51 y no se habilitó ejecución productiva.
+
+
+## Hallazgo de auditoría: digest de Snapshot frente a digest de despacho — 25/12/2026
+
+Inspección estática del HEAD `e81a3944750eb962c11bf27aa5413b04a6acf00a` detectó una brecha no cubierta por la suite aprobada: la ruta preaprobada de `GovernedDispatchCoordinator.dispatch()` reutiliza `authorization_request_digest` como digest del intent/link, mientras `PersistedSnapshotResolver` recomputa un digest distinto a partir de la solicitud operativa persistida. El resolver también exige `authorization_id` y `dispatch_intent_ref` en el payload final.
+
+Los 540 tests aprobados validan el paquete en ese HEAD, pero no prueban que la operación generada por dispatch pase por el resolver con una correlación completa. No se declara E2E ni correlación cerrada. La corrección requiere ordenar la generación/persistencia del intent y el payload final sin circularidad, separar ambos digests y añadir pruebas de integración sobre la operación real.
