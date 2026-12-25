@@ -461,3 +461,31 @@ Estado de evidencia:
 - La suite debe volver a ejecutarse contra el HEAD posterior a la corrección.
 - No se atribuye todavía PASS a esta prueba ni a la suite posterior al cambio.
 - No se ejecutó CI/Actions ni E2E.
+
+
+## Validación de SCC Governance y hardening del transporte HTTP CAYU — 2026-12-25
+
+**Validación recibida del usuario sobre el HEAD anterior** `7d1fb8d3198763eaae8b7e0744c866ce876fae9a`, en worktree aislado `/tmp/SCC-CAYU-PR51-hardening`, Python 3.14.4:
+- Pruebas focalizadas Project Director + Quality Director + QCID Copilot: **29 passed**.
+- Suite completa `packages/scc_governance`: **560 passed, 34 subtests passed**.
+- El worktree anterior `/tmp/SCC-CAYU-PR51-validation` y su `uv.lock` local se preservan sin modificación.
+
+Después de esa validación se endureció `CayuOpportunityHTTPTransport`:
+- Validación estricta de URL base: sin userinfo, query, fragmentos, controles ni puertos inválidos.
+- Rechazo de bearer tokens con whitespace/control characters.
+- Timeout finito y positivo; límite de bytes entero y positivo; rechazo explícito de booleanos.
+- Rechazo de redirecciones HTTP para impedir que el bearer SCC se reenvíe a un destino distinto.
+- Lectura de respuesta acotada y validación JSON existentes preservadas.
+
+Se añadió `packages/scc_governance/tests/test_cayu_opportunity_http_transport_security.py` para URLs ambiguas, tokens/límites inválidos, redirección sin seguir el destino y límite de tamaño. La documentación de contrato está en `docs/SCC_CAYU_OPPORTUNITY_WORKER.md`.
+
+Commits del incremento:
+- Tests: `72d685b8e4e628afbf1d9cc5d84f3fde60fc861c`.
+- Runtime: `e29ab7913b3685d4e0f68437d11d19f70a8b711e`.
+- Validación numérica explícita: `f658f383c652ea582985dd2c1efec53e3e4467c1`.
+- Ajuste de test: `10246586dd8f16ad558a79ebd8d6eba4e6f0de87`.
+- Runbook: `e44eae8a19936d086336b85ad0b54a62586797bf`.
+
+**Estado actual:** código, pruebas y documentación están en la rama PR #51; el nuevo hardening aún no ha sido ejecutado. No atribuir los 29/560 PASS al HEAD nuevo. Próximo paso: validar el HEAD exacto `e44eae8a19936d086336b85ad0b54a62586797bf` con compileall, módulo de seguridad, suite SCC Governance y suites CAYU/OPC si las dependencias congeladas lo permiten.
+
+No se ha demostrado identidad autenticada del executor CAYU ni E2E completa SCC→CAYU 0.28.0. PR #51 permanece abierto y Draft; sin Actions/CI, merge ni habilitación productiva.
