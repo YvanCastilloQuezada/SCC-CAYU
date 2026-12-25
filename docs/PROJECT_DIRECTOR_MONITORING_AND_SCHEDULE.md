@@ -1,7 +1,7 @@
 # Supervisión y cronograma del Project Director
 
 Fecha: 2026-12-25  
-Estado: primera proyección de supervisión de solo lectura añadida; asignaciones de especialistas y fechas de cronograma siguen sin modelo autoritativo.
+Estado: Project Director integrado con asignaciones autorizadas, cronograma versionado, registros de inteligencia y supervisión project-bound; ver matriz de estado actualizada al final.
 
 ## Responsabilidad
 
@@ -284,3 +284,45 @@ No se han ejecutado estas pruebas. No se declara PASS ni E2E.
 - Los contratos de escenarios, arquitectura, integración, deuda y lecciones ahora tienen un almacén append-only básico; no existe aún evaluación automática ni workflow de aprobación para cada tipo.
 - Portafolio sigue usando el catálogo canónico de proyectos SCC; no se crea un catálogo duplicado.
 - El cockpit visual/Gantt/Kanban no se ha modificado en esta fase; Copilot ya puede consultar la proyección canónica.
+
+
+## Estado actualizado de implementación — 2026-12-25
+
+La descripción inicial de este documento quedó desactualizada después de incorporar asignaciones, cronogramas y registros persistentes. La situación vigente es la siguiente.
+
+### Project Director como sistema inteligente de dirección y optimización
+
+El alcance funcional aprobado ya está distribuido en los componentes canónicos SCC-CAYU. No debe reconstruirse como una segunda plataforma ni concentrarse artificialmente en un único archivo:
+
+| Función de dirección | Implementación canónica | Estado verificable |
+|---|---|---|
+| Dirección estratégica | ProjectDirectorStore: objetivos, alcance de plan y revisiones; Project Intake/Route A-B | Base persistente de objetivos y planes; criterios estratégicos se formalizan en objetivos, tareas y registros |
+| Planificación inteligente | DependencyPlanner, plan revisions, CPM, ScheduleStore | DAG, dependencias/olas, revisiones de plan, CPM y cronograma versionado |
+| Dirección de especialistas | OPC Agent Director/Selector, Prompt Director, SpecialistAssignmentStore | Manifiestos y asignación SCC persistida con autorización exacta, catálogo y digest |
+| Coordinación de ejecución | SCC governed dispatch + CAYU runtime + event reconciler | Despacho gobernado y lectura/reconciliación de eventos; no significa automatización continua ni E2E validado |
+| Supervisión y control | ProjectMonitoringService + SQLiteStore + event projection | Proyección por tarea, dependencias, operación, asignación y programación; lectura sin mutación |
+| Optimización y recomendaciones | CPM, ResourceCapacityCheck, ProjectDirectorRecordStore | Ruta crítica, sobrecapacidad y recomendaciones registrables con evidencia; no es un solver multi-recurso |
+| Calidad y riesgos | QCID/QualityDirectorStore + ProjectDirectorRecordStore | Hallazgos, verificación, gates recomendados, riesgos, mitigaciones y evidencia |
+| Mejora continua | QCID ImprovementProposal + ProjectDirectorRecordStore LESSON | Propuestas de mejora y lecciones persistentes; aprobación/medición de impacto sigue bajo gobierno SCC |
+| Replanificación y continuidad | Plan revisions, schedule revisions, supersedes links, project memory | Revisión versionada y continuidad documental; toda replanificación operativa conserva autorización SCC |
+
+### Distinción de responsabilidades
+
+Project Director no sustituye a los componentes que ejecutan sus funciones especializadas:
+- Agent Director selecciona especialistas; Prompt Director compila encargos/manifiestos.
+- SCC registra la asignación autorizada y mantiene la autoridad de permisos.
+- CAYU coordina y ejecuta tareas; SCC no simula ser el worker CAYU.
+- QCID evalúa calidad y evidencia; su recomendación no es aceptación automática.
+- Copilot ofrece interacción y lectura coordinada; no es una segunda autoridad ni ejecutor.
+- Memory Manager conserva y recupera contexto.
+- SCC decide autorizaciones, gates, presupuesto y aceptación.
+
+### Estado de integración en este HEAD
+
+1. El snapshot Project Director ahora integra el registro de asignaciones, la última revisión de cronograma publicada y los registros de inteligencia del proyecto.
+2. Copilot inicializa los stores en la base SCC canónica y expone lectura project-bound para el snapshot y los registros.
+3. El filtro de registros de un plan incluye tanto registros ligados a ese plan como registros de ámbito general del proyecto.
+4. Se mantienen vacíos explícitos donde no existe evidencia suficiente: timestamps reales autenticados de CAYU, disponibilidad dinámica real de especialistas/modelos/GPU y aprobación automática de propuestas.
+5. Las pruebas nuevas siguen sin ejecución acreditada en este entorno; no se declara PASS.
+
+No se crea un nuevo Project Director paralelo. La integración consolida los módulos existentes y completa las proyecciones/persistencia faltantes detectadas durante la auditoría.
