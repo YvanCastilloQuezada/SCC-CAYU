@@ -343,3 +343,8 @@ Sobre el HEAD `bbd48267bbe26bddc53e5fe849304bbc7ef143f6`, la evidencia local con
 Commits: `dfda3c0e4e3cd8f50817a5b790c878f5d190389a`, `baf8494b217c9b560b0d8a6bcfad8ba5326ba849`, `2efde5987bc3d7c17eb60141740e5cf9f61baee2`, documentación `f8f6d497e4508a53779f9bdeac3046ec25b523d9`.
 
 Validación del nuevo HEAD pendiente. No declarar suite verde, E2E ni producción. PR #51 permanece Draft/abierto, sin merge ni Actions. Preservar `packages/scc_governance/uv.lock` local sin seguimiento.
+
+## Validación local confirmada de SCC Governance — 25/12/2026
+
+El usuario validó el HEAD `8d12db2dd96eb4a5e80242dc55d51ce0c2954711` con Python 3.14.4: `compileall` correcto; pruebas focalizadas Project Recommendations + Governed Dispatch: **17 passed**; suite completa de `packages/scc_governance`: **540 passed, 1 skipped, 34 subtests passed** en 6.35 s. Los tres fallos de la ejecución anterior quedaron corregidos y no se reproducen en este HEAD.
+Se preservó `packages/scc_governance/uv.lock` como archivo local sin seguimiento. Esta evidencia valida el paquete SCC Governance, no un E2E contra CAYU 0.28.0 ni todos los paquetes del monorepo. PR #51 permanece abierto y Draft, sin merge ni Actions; producción sigue deshabilitada.
