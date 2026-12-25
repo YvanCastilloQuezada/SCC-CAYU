@@ -35,7 +35,7 @@ class ProjectMonitoringTests(unittest.TestCase):
         self.assertEqual(snapshot["summary"]["task_count"], 2)
         self.assertEqual(snapshot["items"][0]["supervision_status"], "READY")
         self.assertEqual(snapshot["items"][1]["supervision_status"], "WAITING_DEPENDENCY")
-        self.assertEqual(snapshot["items"][0]["agent_assignment_status"], "UNMODELED")
+        self.assertEqual(snapshot["items"][0]["agent_assignment_status"], "UNASSIGNED")
         self.assertEqual(snapshot["items"][0]["schedule_status"], "NOT_SCHEDULED")
         self.assertEqual(self.store.get_task(self.first.task_id).status.value, "BACKLOG")
 
