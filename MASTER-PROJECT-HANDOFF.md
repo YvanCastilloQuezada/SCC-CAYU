@@ -300,3 +300,14 @@ En la misma intervención se corrigió el bucle de lectura de telemetría de tok
 - Se corrigió el bloque usando escapes `\\n`, preservando el contenido del mensaje y la serialización JSON. Commit de corrección: `14706b41ac7a96043aaaa72e86b10206b36cbb46`.
 - Estado de validación tras la corrección: **pendiente de nueva ejecución**. No se declara PASS, no se ejecutó CI nuevo y no se afirma validación local.
 - PR #51 permanece abierto, Draft y sin merge. La ejecución productiva continúa deshabilitada.
+
+
+### Seguimiento de validación local — corrección adicional QCID Copilot (25/12/2026)
+
+- Evidencia recibida desde el entorno local: el checkout del commit `86e2cbf04ff5138a82fe5a5430f6457317184c1d` ejecutó `compileall` y `pytest` en `packages/scc_governance` con Python 3.14.4.
+- La compilación detectó un segundo error en `src/scc_core/copilot.py:306`: `SyntaxError: '(' was never closed`. Los siete módulos de Copilot/QCID/API/model gateway fallaron durante la recolección por ese mismo error de importación; no son siete fallos funcionales independientes.
+- Causa inspeccionada: el registro de herramientas QCID contenía un segundo `**({` anidado dentro del diccionario condicional que ya agrupaba las herramientas QCID.
+- Corrección aplicada: ambos registros QCID quedan dentro de un único diccionario condicional. Se preservan nombres, esquemas, handlers y condición de disponibilidad.
+- Commit correctivo: `b4c92e9adeac6526c738bdfea707f4ba3662f626`.
+- Estado: corrección aplicada en la rama; todavía **no verificada** mediante `compileall` ni `pytest` sobre este nuevo HEAD. No declarar PASS ni iniciar GitHub Actions.
+- Siguiente verificación: repetir primero `compileall` y después `pytest -q` desde el worktree, apuntando al HEAD actualizado; registrar salida completa y corregir únicamente errores reproducibles.
