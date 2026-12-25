@@ -192,6 +192,33 @@ class ProjectMemoryStore:
             raise NotFoundError("Project memory item not found")
         return self._item(row)
 
+    def is_current_memory(self, *, project_id: str, memory_id: str) -> bool:
+        """Return whether a project memory item has not been superseded.
+
+        Supersession is append-only: the original item remains immutable, while
+        a newer item points to it through supersedes_memory_id.
+        """
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValidationError("project_id must be a non-empty string")
+        if not isinstance(memory_id, str) or not memory_id.strip():
+            raise ValidationError("memory_id must be a non-empty string")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT 1 FROM project_memory_items AS current
+                   WHERE current.project_id=? AND current.memory_id=?
+                     AND NOT EXISTS (
+                         SELECT 1 FROM project_memory_items AS newer
+                         WHERE newer.project_id=current.project_id
+                           AND newer.supersedes_memory_id=current.memory_id
+                     )""",
+                (project_id.strip(), memory_id.strip()),
+            ).fetchone()
+        if row is None:
+            # Distinguish an unknown/cross-project record from a superseded one.
+            self.get_memory(project_id=project_id.strip(), memory_id=memory_id.strip())
+            return False
+        return True
+
     def search_memory(
         self, *, project_id: str, query: str | None = None,
         category: str | None = None, limit: int = 20, offset: int = 0,
