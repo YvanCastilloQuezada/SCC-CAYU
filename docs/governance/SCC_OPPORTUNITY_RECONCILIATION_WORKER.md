@@ -499,3 +499,32 @@ La implementación concreta depende de la topología de ejecución y no se debe 
 No se introduce aún una implementación específica, porque la elección incorrecta de la raíz de confianza produciría una atestación circular: el mismo worker que afirma su identidad sería también quien controla la credencial usada para probarla.
 
 **Criterio de entrada a implementación:** documentar el supervisor/plataforma real, el límite de privilegios del worker, quién puede leer/emitir credenciales y cómo SCC verifica su origen. Después implementar un único proveedor de identidad para ese despliegue, con pruebas de falsificación, expiración, replay, sustitución de claim y correlación Snapshot/intent. No crear un segundo sistema de leases ni un bus paralelo de eventos.
+
+
+### Auditoría de topología de ejecución del worker CAYU — 2026-12-25
+
+Se inspeccionó la configuración efectiva del proyecto en el HEAD de esta rama, sin inferir una topología de despliegue que el repositorio no declara.
+
+**Evidencia inspeccionada:**
+
+- `cayu-app/pyproject.toml` registra un único entry point de worker para oportunidad: `operations.opportunity_worker:run_opportunity_worker`.
+- El mismo archivo declara `[tool.cayu.worker_processes]` con `opportunity = 1`. Esto limita el número de procesos configurados por el mecanismo de CAYU; no autentica el proceso, no prueba que esté activo y no acredita que el despliegue use esa configuración.
+- `cayu-app/app.py` construye el grafo de `CayuApp`, registra proveedor, entorno, agentes y tipo de tarea. No crea una raíz de confianza del sistema operativo ni configura un emisor de atestaciones de workload.
+- `cayu-app/operations/opportunity_worker.py` construye el identificador operativo con hostname, PID y sufijo. El valor se entrega al worker nativo CAYU; por el contrato upstream v0.28.0, sigue siendo un slot name, no una identidad autenticada.
+- `cayu-app/README.md` documenta el modo local de desarrollo y un ejemplo de servicio `cayu serve` con autenticación HTTP Basic para el Developer dashboard. También menciona despliegue en Cayu Cloud. Esa documentación no especifica cómo se inicia/supervisa el worker SCC-CAYU en el entorno real ni acredita una identidad de workload verificable por SCC.
+
+**Resultado de la inspección de configuración:**
+
+No se encontró evidencia en los archivos inspeccionados de una unidad systemd, manifiesto Docker/Compose, definición Kubernetes, configuración de supervisor ni un emisor/verificador de credenciales de workload para el worker de oportunidad. Esta conclusión se limita a los archivos y rutas inspeccionados; no afirma que no exista infraestructura externa al repositorio.
+
+**Decisión técnica:**
+
+1. No implementar todavía un proveedor systemd, Docker, Kubernetes ni Cayu Cloud: elegir uno sin conocer el runtime real inventaría la raíz de confianza.
+2. Mantener `worker_id` como identificador operativo y los leases/claim generation de CAYU como fencing nativo.
+3. Mantener la evidencia de executor como **UNVERIFIED** mientras no exista una atestación validada desde una frontera externa al payload de la tarea.
+4. No permitir que un campo declarativo, hostname/PID, variable de entorno o etiqueta del contenedor convierta esa evidencia en autenticada.
+5. Antes de habilitar aceptación basada en identidad de executor, el despliegue debe aportar un issuer verificable, un canal de validación y un vínculo fresco con task/session/intent/Snapshot/claim generation/lease. La identidad del productor de cada evento continúa siendo una dimensión separada.
+
+**Próxima prueba de aceptación de despliegue:** identificar en el host/plataforma real el comando/servicio que inicia `cayu worker`, su supervisor, usuario/UID efectivo, namespaces o aislamiento, acceso a credenciales y mecanismo de rotación. A partir de esa evidencia se seleccionará una sola raíz de confianza y se implementarán pruebas negativas de falsificación, expiración, replay y sustitución de claim.
+
+**Estado:** auditoría estática de configuración completada. No se modificó el runtime ni se añadió una atestación ficticia. No se ejecutó una prueba de despliegue, no se verificó un worker activo y no se declara E2E ni habilitación productiva.
