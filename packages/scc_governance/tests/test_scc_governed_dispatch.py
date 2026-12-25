@@ -279,6 +279,8 @@ class GovernedDispatchSafetyTests(unittest.TestCase):
         )
         intent = coordinator.get_intent_for_operation(operation.operation_id)
         self.assertEqual(intent.authorization_id, authorization.authorization_id)
+        self.assertEqual(intent.approved_snapshot_digest, approved_digest)
+        self.assertNotEqual(intent.request_digest, approved_digest)
         self.assertEqual(policy.calls, 0)
         self.assertEqual(self.runtime.submit_calls, 1)
         with sqlite3.connect(self.database) as connection:
