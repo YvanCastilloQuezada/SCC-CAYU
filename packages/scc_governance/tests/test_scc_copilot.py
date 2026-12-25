@@ -423,7 +423,7 @@ class SCCCopilotTests(unittest.TestCase):
         response = copilot.respond("Lista proyectos", project_id="project-a")
         exposed = {tool["name"] for tool in model.calls[0][1]}
         self.assertEqual(
-            exposed, {"scc.list_tasks", "scc.list_operations", "scc.list_objectives"}
+            exposed, {\n                "scc.list_tasks", "scc.list_operations", "scc.list_objectives",\n                "scc.list_plan_revisions", "scc.get_plan_tasks",\n                "scc.project_plan_monitoring", "scc.project_recommendations",\n                "scc.list_execution_observations", "scc.project_director_records",\n            }
         )
         self.assertEqual(response.tool_results[0]["error"], "tool_not_available_in_project_scope")
         self.service.store.list_projects.assert_not_called()
