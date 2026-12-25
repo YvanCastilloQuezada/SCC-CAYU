@@ -107,3 +107,42 @@ The same machine credential protects two read-only routes used after dispatch:
 The completed task result exposes the receipt and measured usage as top-level result fields. Usage is read from CAYU's durable session accounting for all five model sessions. If any session has missing or unmeasured model usage, the workflow blocks the SCC handoff before publishing the dossier. It never substitutes zero for unknown usage.
 
 SCC's readback transport decodes the artifact bytes and independently verifies their content digest. The complete reconciliation and budget settlement remain SCC responsibilities; these HTTP routes do not settle a reservation or accept the dossier.
+
+
+## Editable SCC dependency and frozen environment validation
+
+The generated `cayu-app` declares the local `scc-governance` package as an editable dependency. Keep that declaration synchronized with `cayu-app/uv.lock`; otherwise a frozen sync can omit `scc_core` and imports from `operations.scc_task_worker` fail even though the source package exists in the monorepo.
+
+Reproducible setup from the repository root:
+
+~~~bash
+cd cayu-app
+uv lock --python 3.14.4
+uv lock --check
+uv sync --frozen --python 3.14.4 --group dev
+
+uv run --frozen --no-sync python -c "import scc_core; print(scc_core.__file__)"
+uv run --frozen --no-sync python -c "import operations.scc_task_worker; print('SCC native worker import OK')"
+~~~
+
+Do not use a manually expanded `PYTHONPATH` to compensate for a missing editable dependency. The OPC test invocation below adds its source path only because the suite is launched from the CAYU app environment:
+
+~~~bash
+uv run --frozen --no-sync pytest -q -rs
+PYTHONPATH=../packages/opc_agents/src uv run --frozen --no-sync pytest -q -rs ../packages/opc_agents/tests
+~~~
+
+The SCC governance package has its own test extra and can be validated independently:
+
+~~~bash
+cd ../packages/scc_governance
+uv run --python 3.14.4 --extra test python -m pytest -q -rs
+~~~
+
+Local validation evidence recorded on 2026-12-25:
+- CAYU app: **47 passed**.
+- OPC Agents: **261 passed**.
+- SCC Governance: **559 passed, 34 subtests passed**.
+- The CAYU app test run emitted one Starlette/httpx deprecation warning; it did not fail a test.
+
+These are local package-suite results, not authenticated end-to-end proof of SCC dispatch through a deployed CAYU 0.28.0 worker, and they do not establish authenticated CAYU executor identity. No production worker was enabled as part of this validation.
