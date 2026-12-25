@@ -336,3 +336,55 @@ def test_scc_machine_event_readback_is_authenticated_and_per_session(monkeypatch
             headers={"Authorization": "Bearer machine-secret"},
         )
         assert invalid.status_code == 422
+
+
+
+def test_scc_machine_event_session_discovery_is_task_scoped_and_cursor_paged(monkeypatch):
+    from types import SimpleNamespace
+
+    task = SimpleNamespace(
+        id="scc-task-sessions-1",
+        type="scc.opportunity.evaluate",
+        input={"dispatch_intent_ref": "intent-sessions-1", "authorization_ref": "auth-sessions-1",
+               "request_digest": "a" * 64},
+        metadata={"scc_dispatch_intent_id": "intent-sessions-1",
+                  "scc_authorization_id": "auth-sessions-1",
+                  "scc_request_digest": "a" * 64},
+    )
+    task_store = InMemoryTaskStore()
+
+    async def load_task(task_id):
+        return task if task_id == task.id else None
+
+    monkeypatch.setattr(task_store, "load_task", load_task)
+    app = _app(task_store=task_store)
+    observed = {}
+
+    async def list_sessions(query):
+        observed["query"] = query
+        return SimpleNamespace(
+            sessions=[SimpleNamespace(
+                id="session-1",
+                status=SimpleNamespace(value="completed"),
+                updated_at=datetime.now(timezone.utc),
+            )],
+            next_cursor="next-session-page",
+        )
+
+    monkeypatch.setattr(app.session_store, "list_sessions", list_sessions)
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "machine-secret")
+
+    with _client(app, auth=_signed_in("admin")) as client:
+        path = "/app/internal/scc/opportunity-evaluations/scc-task-sessions-1/event-sessions"
+        response = client.get(
+            path, params={"limit": 100, "cursor": "previous-page"},
+            headers={"Authorization": "Bearer machine-secret"},
+        )
+        assert response.status_code == 200, response.text
+        body = response.json()
+        assert body["task_id"] == task.id
+        assert body["sessions"][0]["session_id"] == "session-1"
+        assert body["next_cursor"] == "next-session-page"
+        assert observed["query"].task_id == task.id
+        assert observed["query"].limit == 100
+        assert observed["query"].cursor == "previous-page"
