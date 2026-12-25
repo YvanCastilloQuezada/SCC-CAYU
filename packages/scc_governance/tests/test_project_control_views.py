@@ -91,6 +91,29 @@ class ProjectControlViewTests(unittest.TestCase):
         self.assertEqual(dashboard["indicators"]["tasks"], 3)
         self.assertEqual(dashboard["indicators"]["open_risks"], 1)
 
+    def test_resource_capacity_rejects_unit_mismatch_and_uses_latest_capacity(self):
+        records = ProjectDirectorRecordStore(self.database)
+        records.append(
+            project_id=self.project.project_id, plan_id=self.plan_id,
+            record_type="RESOURCE_CAPACITY",
+            payload={"resource_id": "gpu", "available_units": 4, "unit_name": "GB"},
+        )
+        records.append(
+            project_id=self.project.project_id, plan_id=self.plan_id,
+            record_type="RESOURCE_CAPACITY",
+            payload={"resource_id": "gpu", "available_units": 12, "unit_name": "GB"},
+        )
+        records.append(
+            project_id=self.project.project_id, plan_id=self.plan_id,
+            record_type="RESOURCE_DEMAND",
+            payload={"resource_id": "gpu", "task_id": self.a.task_id,
+                     "units": 8, "unit_name": "MB"},
+        )
+        result = self.views.resource_capacity(self.project.project_id, self.plan_id)
+        self.assertEqual(result["resources"][0]["available_units"], 12)
+        self.assertEqual(result["resources"][0]["status"], "UNIT_MISMATCH")
+        self.assertEqual(result["resources"][0]["unit_status"], "MISMATCH")
+
     def test_dependency_network_calculates_critical_path_from_published_schedule(self):
         self.director.publish_plan_revision(self.plan_id)
         schedules = ProjectScheduleStore(self.database)
