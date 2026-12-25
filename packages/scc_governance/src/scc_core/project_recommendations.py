@@ -50,6 +50,36 @@ class ProjectRecommendationEngine:
         self.schedules = schedules
         self.records = records
 
+    def record_decision_outcome(
+        self, *, plan_id: str, recommendation_id: str, decision_id: str,
+        outcome: str, observed_outcome: str, evidence_refs: tuple[str, ...],
+    ) -> dict[str, Any]:
+        """Persist an SCC decision outcome in the canonical recommendation ledger."""
+        if self.records is None:
+            raise ValueError("decision outcome persistence requires ProjectDirectorRecordStore")
+        plan = self.director.get_plan_revision(plan_id)
+        prefix = f"rec:{plan_id}:"
+        if not isinstance(recommendation_id, str) or not recommendation_id.startswith(prefix) or not recommendation_id[len(prefix):]:
+            raise ValueError("recommendation_id does not belong to the supplied plan")
+        if not isinstance(decision_id, str) or not decision_id.strip():
+            raise ValueError("decision_id must be a non-empty string")
+        if outcome not in {"APPROVED", "REJECTED"}:
+            raise ValueError("outcome must be APPROVED or REJECTED")
+        if not isinstance(observed_outcome, str) or not observed_outcome.strip():
+            raise ValueError("observed_outcome must be a non-empty result description")
+        if not isinstance(evidence_refs, tuple) or not evidence_refs:
+            raise ValueError("post-decision outcome requires evidence references")
+        existing = self.records.list_records(project_id=plan.project_id, plan_id=plan_id, record_type="RECOMMENDATION", limit=500)
+        if any(item.get("payload", {}).get("recommendation_id") == recommendation_id for item in existing):
+            raise ValueError("recommendation already has a recorded decision outcome")
+        return self.records.append(
+            project_id=plan.project_id, plan_id=plan_id, record_type="RECOMMENDATION", status=outcome,
+            payload={"recommendation_id": recommendation_id, "decision_id": decision_id,
+                     "problem": "Decision outcome for Project Director recommendation",
+                     "proposed_action": "SCC decision recorded; outcome observed and evidenced",
+                     "confidence": 1.0, "observed_outcome": observed_outcome.strip()},
+            evidence_refs=evidence_refs,
+        )
     def analyze(self, plan_id: str, *, token_warning_threshold: int = 100_000) -> dict[str, Any]:
         if type(token_warning_threshold) is not int or token_warning_threshold < 1:
             raise ValueError("token_warning_threshold must be a positive integer")
@@ -90,6 +120,12 @@ class ProjectRecommendationEngine:
                 cursor_record_id = page[-1]["record_id"]
         records = tuple(records_list)
         recommendations: list[dict[str, Any]] = []
+        decisions_by_recommendation: dict[str, dict[str, Any]] = {}
+        for record in records:
+            payload = record.get("payload", {})
+            recommendation_id = payload.get("recommendation_id") if isinstance(payload, dict) else None
+            if record.get("record_type") == "RECOMMENDATION" and isinstance(recommendation_id, str):
+                decisions_by_recommendation[recommendation_id] = record
 
         def add(code: str, severity: str, title: str, problem: str, action: str,
                 evidence: list[str], confidence: float, assumptions: list[str] | None = None,
@@ -107,8 +143,18 @@ class ProjectRecommendationEngine:
                  "is_recommended": False, "time_impact_minutes": None, "cost_impact": None,
                  "quality_impact": "NO_IMPROVEMENT_ASSUMED", "risk_level": severity}
             ]
+            recommendation_id = f"rec:{plan_id}:{code}"
+            decision_record = decisions_by_recommendation.get(recommendation_id)
+            post_decision = {"status": "AWAITING_SCC_DECISION", "decision_id": None,
+                             "observed_outcome": None, "evidence_refs": []}
+            if decision_record:
+                decision_payload = decision_record.get("payload", {})
+                post_decision = {"status": decision_record.get("status"),
+                                 "decision_id": decision_payload.get("decision_id"),
+                                 "observed_outcome": decision_payload.get("observed_outcome"),
+                                 "evidence_refs": decision_record.get("evidence_refs", [])}
             recommendations.append({
-                "recommendation_id": f"rec:{plan_id}:{code}",
+                "recommendation_id": recommendation_id,
                 "code": code, "severity": severity, "title": title,
                 "problem_detected": problem,
                 "evidence": {"references": refs, "verification_status": "SOURCE_REFERENCED",
