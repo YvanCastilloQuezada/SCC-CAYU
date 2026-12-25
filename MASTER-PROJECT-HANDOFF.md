@@ -930,3 +930,40 @@ QCID is independent of the implementation it evaluates. It cannot certify its ow
 The scientific calculator is a first acceptance product, not the definition of the software factory. Its requirements, architecture and implementation choices must be discovered and justified by the system. Acceptance requires source, reproducible build, requirement traceability, automated tests, independent quality/security review, performance/resource evidence, dependency provenance, documentation, rollback/operations instructions and the complete SCC authorization → CAYU execution → receipt/evidence → SCC acceptance chain.
 
 **Evidence boundary:** this is an approved target design recorded on the open PR #18 branch. It does not mean the six capabilities, QCID, all departments, gates or full lifecycle are already implemented. No code was changed by this documentation update.
+
+
+## 20. Owner clarification — project conformance director and SCC administrative organization (2026-12-24)
+
+This section reconciles the owner’s explicit operating model with the existing Project Director, OPC catalog, Copilot and QCID definitions. It supersedes any interpretation that treats Project Director as merely a planning document or merges it into QCID.
+
+### 20.1 Four distinct responsibilities
+
+- **Copilot — transversal owner interface:** accompanies the owner through every stage, recovers context, explains status and uncertainty, and supports permitted coordination. It is not the project controller or runtime.
+- **Project Director — transversal project conformance and direction:** maintains the approved route and project baseline, tracks every activity/work package, dependencies, milestones, deadlines, accountable owners, status and evidence; detects scope drift, skipped gates, delay, idle/duplicate work and agents acting outside their assignment; requests status, routes blockers, recommends pause/reassignment/replanning and escalates changes to SCC. It ensures work stays on the approved route.
+- **QCID — transversal independent quality and continuous improvement:** evaluates whether outputs and processes meet quality criteria, verifies evidence, tracks defects and quality indicators, recommends remediation and measurable improvement. It does not own schedule/route conformance and cannot approve its own changes.
+- **CAYU — operational project manager/foreman:** after receiving an authorized work package, decomposes it, selects and allocates agents/models/tools/frameworks, delegates to OpenCode or other approved capabilities, runs workers, monitors execution and returns results/evidence. It does not approve SCC scope, budget or external effects.
+
+SCC is the administrative and governance authority. Project Director monitors conformance to the SCC-approved plan; CAYU manages runtime execution. Neither creates a second scheduler or authority.
+
+### 20.2 SCC administrative organization
+
+The OPC catalog in PR #1 already defines the following organizational roles: opc.ceo, opc.chief_of_staff, opc.coo, opc.cfo, opc.accounting and opc.administration. They are role definitions and may be staffed on demand; they are not required to be six permanent agent processes.
+
+- CEO / General Manager: strategy, portfolio, executive priorities and accountability.
+- Chief of Staff: executive action follow-up, cross-functional coordination and escalation.
+- COO: administrative/operational processes, capacity and productivity.
+- CFO / Finance: budgets, cash flow, cost forecast, profitability and financial risk.
+- Accounting / Controller: accounting records, reconciliation, financial controls and reporting.
+- Administration: document and contract records, procurement workflow, supplier administration and organizational support.
+
+These functions must be connected to SCC's project, budget, approval, risk and audit records. Their reports are evidence and recommendations; an agent profile does not confer professional accreditation or statutory authority. Contracts, purchases, payments, hiring, financial commitments and external representations require the relevant SCC/human authority.
+
+### 20.3 Committee staffing rule for Route A and Route B
+
+The five roles in the dedicated opportunity workflow are the **minimum coordination structure**, not a fixed maximum staffing count. CAYU/Agent Selector may add 10, 15, 20 or more qualified specialists when complexity, jurisdiction, risk or domain requires them. The broader OPC catalog's discovery, market, business-model, financial, technical and domain roles provide specialist coverage. Red Team and Moderator remain distinct. No arbitrary cap may suppress required competence; resource/budget ceilings and SCC authorization still apply.
+
+For Route A, committee/study outputs feed the next dossier and SCC gate in order. For Route B, the committee evaluates the existing product's actual repository, behavior, users, data, dependencies and operating context before selecting the intervention strategy. Neither route may skip its own stage contracts or inherit the other route's dossier.
+
+### 20.4 Integration and evidence status
+
+The roles and route documents exist in open PR branches, including SCC-CAYU PR #1 and PR #18. The OPC catalog contains the administrative role identifiers above. The operating standard now explicitly separates Project Director from QCID and Copilot, and describes the SCC administrative roles. This is a documentation reconciliation, not proof that all role dispatches, finance/accounting workflows, activity tracking, route enforcement or full E2E integrations execute in the deployed system. Those require implementation and test evidence on the owning branches. Do not claim them production-integrated based solely on catalog entries or documentation.
