@@ -388,3 +388,13 @@ La primera ejecución encontró un error en la propia prueba: se intentaba acced
 El resultado anterior de 541 aprobadas y 1 omitida queda superado por esta ejecución del nuevo HEAD. La prueba bootstrap que reemplazó el skip se ejecutó dentro de la suite completa.
 
 **Límite de aceptación:** este resultado valida el paquete SCC Governance y su contrato local de construcción del adaptador. No demuestra E2E con un servicio CAYU 0.28.0 desplegado, autenticación real, ejecución de workers ni identidad autenticada del executor. Tampoco valida todos los paquetes del monorepo. Se mantienen deshabilitadas las ejecuciones productivas. PR #51 continúa abierto y Draft, sin merge ni CI/Actions.
+
+## Endurecimiento de alcance de autorización en reconciliación — 25/12/2026
+
+Se reforzó `SCCOpportunityReconciliationAdapter.reconcile()` para comparar el registro persistido de `ExecutionAuthorization` con el `DispatchIntent` antes de aceptar evidencia: ID de autorización, proyecto, plan, tarea y digest aprobado del Snapshot. Después de resolver el Snapshot inmutable, se exige que el principal de la autorización coincida con `snapshot.request.principal_id`.
+
+El digest comparado es `ExecutionAuthorization.request_digest` contra `DispatchIntent.approved_snapshot_digest`. No se compara contra `DispatchIntent.request_digest`, que representa el digest operativo del despacho.
+
+Se añadieron pruebas negativas para sustitución de esos cinco campos y para discrepancia del principal del Snapshot. **Pruebas añadidas, todavía no ejecutadas** en el momento de esta documentación. La reserva no se liquida si alguna comparación falla; permanece UNKNOWN para manejo gobernado.
+
+Esta comprobación acredita consistencia del principal SCC autorizado con el principal del Snapshot, no identidad autenticada del ejecutor CAYU. No se creó un registro de autorización paralelo ni se alteró el contrato de identidad del runtime. PR #51 sigue Draft/abierto, sin merge, CI/Actions ni producción.
