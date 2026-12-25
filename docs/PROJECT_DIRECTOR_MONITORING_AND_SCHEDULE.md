@@ -642,3 +642,49 @@ Conclusión: hay una brecha real entre el consumidor Snapshot y la persistencia 
 2. Conectar Snapshot al contrato y ejecutar primero el módulo de Snapshot; después ejecutar el paquete completo.
 3. Resolver las otras categorías una por una, distinguiendo defectos de implementación de pruebas desactualizadas y dobles incompletos.
 4. Actualizar esta evidencia con el SHA exacto validado y salidas reproducibles; no declarar PASS hasta que el comando termine con cero fallos.
+
+
+## Implementación del registro canónico de Project Baseline — 25/12/2026
+
+Se cerró la brecha de persistencia detectada entre `ProjectContextSnapshotBuilder` y `ProjectDirectorStore` mediante una implementación en el dueño canónico SCC, sin crear un almacén paralelo ni reutilizar incorrectamente `ProjectContextSnapshotStore`.
+
+### Cambios de código
+
+- `packages/scc_governance/src/scc_core/project_director.py`: se añadió el contrato inmutable `BaselineRevision` y la tabla aditiva `project_baseline_revisions` en la misma base SQLite de Project Director.
+- `create_baseline_revision()`: registra borradores por proyecto, asigna revisión incremental, valida JSON finito, conserva creador y calcula SHA-256 del contenido canónico.
+- `approve_baseline_revision()`: registra aprobación explícita, referencia de aprobación, principal aprobador y timestamp; el replay del mismo aprobador es idempotente y un aprobador distinto produce conflicto.
+- `get_approved_baseline()`: solo devuelve una revisión aprobada dentro del proyecto solicitado.
+- La lectura vuelve a calcular el digest y falla ante discrepancia. Triggers SQLite bloquean UPDATE y DELETE de revisiones aprobadas.
+- El cambio de esquema es aditivo mediante `CREATE TABLE/INDEX/TRIGGER IF NOT EXISTS`; no requiere borrar ni reconstruir tablas existentes. Se mantiene la versión 1 del esquema porque no se alteran tablas previas ni su contrato.
+- Se añadieron pruebas en `packages/scc_governance/tests/test_project_baseline.py` para aprobación explícita, aislamiento de proyecto, replay/conflicto de aprobador, inmutabilidad SQL y JSON no finito.
+- Las seis pruebas de `test_project_context_snapshot.py` pasan ahora a disponer de los métodos de baseline que su fixture invoca, pero esto no equivale a afirmar que ya pasen.
+
+### Validación y límites
+
+- Código y pruebas se incorporaron a la rama mediante commits GitHub; no se ejecutó Python/pytest en el entorno del usuario ni en un runner remoto.
+- Estado de pruebas: **escritas, todavía no ejecutadas**. No declarar PASS, CI, Actions, E2E ni producción.
+- No se cambió el builder Snapshot: consume el contrato ahora implementado mediante `get_approved_baseline(project_id, baseline_id)`.
+- No se modifica la autoridad del despacho: la aprobación de baseline es una aprobación de contexto de proyecto, no sustituye la autorización de ejecución gobernada.
+
+### Comandos de validación local pendientes
+
+Desde el worktree actualizado:
+
+```bash
+cd /home/arki/SCC-CAYU
+ git fetch origin integration/qcid-copilot-lifecycle-20261225
+ git worktree add --detach /tmp/SCC-CAYU-baseline-check origin/integration/qcid-copilot-lifecycle-20261225
+cd /tmp/SCC-CAYU-baseline-check/packages/scc_governance
+uv run --python 3.14.4 --extra test python -m compileall -q src tests
+uv run --python 3.14.4 --extra test python -m pytest -q tests/test_project_baseline.py tests/test_project_context_snapshot.py
+uv run --python 3.14.4 --extra test python -m pytest -q
+```
+
+Registrar SHA exacto, salida y duración. Si el worktree temporal ya existe, inspeccionarlo antes de reutilizarlo; no eliminarlo ni sobrescribir cambios locales.
+
+### Próximo orden
+
+1. Ejecutar compilación y pruebas focalizadas sobre el HEAD actual.
+2. Corregir cualquier fallo reproducible del nuevo contrato antes de continuar.
+3. Ejecutar el paquete completo y retomar las restantes categorías del informe de 20 fallos.
+4. Mantener PR #51 Draft, sin merge ni Actions, hasta resolver dependencia #22 y validar la rama.
