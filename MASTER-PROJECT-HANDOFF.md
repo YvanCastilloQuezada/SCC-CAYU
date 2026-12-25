@@ -498,3 +498,18 @@ Sobre HEAD aa3b48444abc625e14f302393b5ad53dcf53bee6, el usuario ejecutó compile
 Corrección: commit 3b6de74c63e24b94536b621fac87f53d98df1376 actualiza esos tres tests para simular build_opener().open(), conservando las verificaciones de URL, bearer y digest. El worktree aislado contiene además un uv.lock local sin seguimiento; debe preservarse.
 
 **Estado:** suite completa todavía pendiente de repetición sobre el nuevo HEAD. Los 13 tests adversariales y 58 focalizados no deben confundirse con una suite completa verde. Sin CI/Actions, merge ni producción.
+
+## Auditoría de identidad del worker CAYU y procedencia de eventos — 25/12/2026
+
+Sobre el HEAD previo `d77404d24ca283b546d87786acdbeb39d5e20a91` se inspeccionaron el worker nativo de oportunidad, el handler SCC, el composition root y el artefacto instalado CAYU 0.28.0.
+
+- `operations/opportunity_worker.py` deriva `worker_id` de hostname, PID y sufijo. CAYU lo usa para claim/lease y lo entrega al handler. Es un identificador operativo, no identidad autenticada.
+- `operations/scc_task_worker.py` reenvía el `worker_id` a `RunRequest.task_worker_id`; no acredita por separado el proceso ni el emisor de eventos.
+- `pyproject.toml` registra como worker configurado `operations.opportunity_worker:run_opportunity_worker`. `app.py:build_app()` no registra `handle_scc_task`; la existencia del módulo y de sus tests no demuestra que esté activado en el worker configurado.
+- El modelo `Event` de CAYU 0.28.0 no contiene identidad estructurada autenticada del workload/emisor. La cadena de eventos protege la integridad del contenido encadenado, pero no autentica al productor original.
+
+**Conclusión operativa:** mantener separadas cuatro identidades: principal SCC que autoriza, worker SCC que despacha/reconcilia, worker CAYU que reclama/ejecuta y actor que emite cada evento. Los campos actuales `worker_id`, `task_worker_id`, `agent_name` y `environment_name` no acreditan criptográficamente las dos últimas.
+
+No se añadió un campo declarativo `executor_id` ni se modificó el modelo de eventos. El siguiente incremento de código debe comenzar por una frontera de confianza del worker y una atestación verificable vinculada al task, sesión, intent, Snapshot digest y fencing/claim generation. La evidencia debe rechazarse si la identidad no se autentica o la correlación no coincide.
+
+**Validación del HEAD anterior:** 17 pruebas HTTP/seguridad y suite completa SCC Governance: **573 passed, 34 subtests passed**, cero fallos, confirmadas por el usuario sobre `d77404d24ca283b546d87786acdbeb39d5e20a91`. Esto no es E2E CAYU ni prueba de identidad autenticada. PR #51 sigue Draft y sin merge/producción.
