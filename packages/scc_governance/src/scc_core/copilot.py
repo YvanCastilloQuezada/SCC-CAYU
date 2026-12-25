@@ -18,6 +18,7 @@ from .models import OperationStatus, TaskStatus
 from .service import SCCService
 from .project_director import ProjectDirectorStore
 from .project_monitoring import ProjectMonitoringService
+from .specialist_assignments import SpecialistAssignmentStore
 from .project_memory import ProjectMemoryStore
 from .quality_director import QualityDirectorStore
 
@@ -131,9 +132,15 @@ class SCCCopilot:
             if isinstance(database, (str, Path)):
                 director_store = ProjectDirectorStore(database)
         self._director = director_store
+        self._specialist_assignments = None
+        database = getattr(service.store, "database", None)
+        if isinstance(database, (str, Path)):
+            self._specialist_assignments = SpecialistAssignmentStore(database)
         self._project_monitoring = (
-            ProjectMonitoringService(director=director_store, store=service.store)
-            if director_store is not None else None
+            ProjectMonitoringService(
+                director=director_store, store=service.store,
+                assignments=self._specialist_assignments,
+            ) if director_store is not None else None
         )
         if project_memory_store is None:
             database = getattr(service.store, "database", None)
