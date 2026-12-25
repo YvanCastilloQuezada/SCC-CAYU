@@ -63,13 +63,27 @@ class ProjectRecommendationEngine:
             raise ValueError("recommendation_id does not belong to the supplied plan")
         if not isinstance(decision_id, str) or not decision_id.strip():
             raise ValueError("decision_id must be a non-empty string")
-        if outcome not in {"APPROVED", "REJECTED"}:
+        if not isinstance(outcome, str) or outcome not in {"APPROVED", "REJECTED"}:
             raise ValueError("outcome must be APPROVED or REJECTED")
         if not isinstance(observed_outcome, str) or not observed_outcome.strip():
             raise ValueError("observed_outcome must be a non-empty result description")
         if not isinstance(evidence_refs, tuple) or not evidence_refs:
             raise ValueError("post-decision outcome requires evidence references")
-        existing = self.records.list_records(project_id=plan.project_id, plan_id=plan_id, record_type="RECOMMENDATION", limit=500)
+        known_recommendations = self.analyze(plan_id)["recommendations"]
+        if not any(item["recommendation_id"] == recommendation_id for item in known_recommendations):
+            raise ValueError("recommendation_id is not present in the current plan analysis")
+        existing = []
+        cursor_created_at = cursor_record_id = None
+        while True:
+            page = self.records.list_records(
+                project_id=plan.project_id, plan_id=plan_id,
+                record_type="RECOMMENDATION", limit=500,
+                after_created_at=cursor_created_at, after_record_id=cursor_record_id,
+            )
+            existing.extend(page)
+            if len(page) < 500:
+                break
+            cursor_created_at, cursor_record_id = page[-1]["created_at"], page[-1]["record_id"]
         if any(item.get("payload", {}).get("recommendation_id") == recommendation_id for item in existing):
             raise ValueError("recommendation already has a recorded decision outcome")
         return self.records.append(
