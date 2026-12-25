@@ -17,19 +17,7 @@ from .errors import ValidationError
 from .project_director import ProjectDirectorStore
 from .project_memory import ProjectMemoryStore
 from .store import SQLiteStore
-
-
-LIFECYCLE_STAGE_IDS = frozenset({
-    "RECEPCION_CONTINUIDAD",
-    "INVESTIGACION_CLASIFICACION",
-    "DEFINICION",
-    "PLANIFICACION",
-    "PREPARACION_ENCARGO",
-    "EJECUCION",
-    "SUPERVISION_VERIFICACION",
-    "ACEPTACION_ENTREGA",
-    "REPLANIFICACION_CONTINUIDAD",
-})
+from .lifecycle_stages import LIFECYCLE_STAGE_IDS, require_lifecycle_stage_id
 
 
 class LifecycleContextError(ValueError):
@@ -111,8 +99,10 @@ class LifecycleContextAssembler:
         plan_key = self._required(plan_id, "plan_id")
         task_key = self._required(task_id, "task_id")
         stage = self._required(stage_id, "stage_id")
-        if stage not in LIFECYCLE_STAGE_IDS:
-            raise LifecycleContextError("stage_id is not one of the nine canonical lifecycle stages")
+        try:
+            require_lifecycle_stage_id(stage, "stage_id")
+        except ValidationError as exc:
+            raise LifecycleContextError("stage_id is not one of the nine canonical lifecycle stages") from exc
         if isinstance(memory_limit, bool) or not isinstance(memory_limit, int) or not 1 <= memory_limit <= 100:
             raise LifecycleContextError("memory_limit must be between 1 and 100")
         if memory_query is not None and (
