@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Any
 
+from .errors import ConflictError
+
 from .project_control_views import ProjectControlViewService
 from .project_director import ProjectDirectorStore
 from .project_director_records import ProjectDirectorRecordStore
@@ -168,6 +170,17 @@ class ProjectDirectorEngines:
             },
             "read_only": True,
         }
+        # Draft revisions may still be edited. Re-read the canonical digest
+        # after all three projections and fail closed if the plan changed mid-read.
+        final_digest = self.director.plan_revision_digest(plan_id)
+        if final_digest != plan_digest:
+            raise ConflictError(
+                "Plan revision changed while the three Project Director engines were reading it"
+            )
         for engine_result in result["engines"].values():
             engine_result["plan_revision_digest_sha256"] = plan_digest
+        result["consistency"] = {
+            "plan_digest_verified_before_and_after": True,
+            "plan_revision_digest_sha256": plan_digest,
+        }
         return result
