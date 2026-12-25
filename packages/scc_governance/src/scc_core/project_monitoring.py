@@ -48,16 +48,18 @@ class ProjectMonitoringService:
         } if schedule else {}
         records_list = []
         if self.records:
-            offset = 0
+            cursor_created_at = cursor_record_id = None
             while True:
                 page = self.records.list_records(
                     project_id=plan.project_id, plan_id=plan.plan_id,
-                    limit=500, offset=offset,
+                    limit=500, after_created_at=cursor_created_at,
+                    after_record_id=cursor_record_id,
                 )
                 records_list.extend(page)
                 if len(page) < 500:
                     break
-                offset += len(page)
+                cursor_created_at = page[-1]["created_at"]
+                cursor_record_id = page[-1]["record_id"]
         records = tuple(records_list)
         items = []
         for planned_task in planned:
@@ -67,16 +69,22 @@ class ProjectMonitoringService:
             )
             latest = operations[0] if operations else None
             observation_count = 0
-            observation_offset = 0
+            cursor_projected_at = cursor_session_id = None
+            cursor_sequence = None
             while True:
                 observation_page = self.director.list_execution_observations(
                     plan.project_id, task.task_id, limit=500,
-                    offset=observation_offset,
+                    after_projected_at=cursor_projected_at,
+                    after_session_id=cursor_session_id,
+                    after_sequence=cursor_sequence,
                 )
                 observation_count += len(observation_page)
                 if len(observation_page) < 500:
                     break
-                observation_offset += len(observation_page)
+                last_observation = observation_page[-1]
+                cursor_projected_at = last_observation["projected_at"]
+                cursor_session_id = last_observation["session_id"]
+                cursor_sequence = last_observation["sequence"]
             dependency_states = [
                 tasks[item].status.value for item in planned_task.depends_on
             ]
