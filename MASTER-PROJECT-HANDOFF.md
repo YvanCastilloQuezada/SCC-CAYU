@@ -534,3 +534,25 @@ La inspección del tag no demuestra por sí sola que el wheel instalado/desplega
 ### Verificación de integridad del artefacto CAYU 0.28.0
 
 El SHA-256 del wheel declarado en `cayu-app/uv.lock` (`dd86a4c105606fdb05195a3c8a4b24dfc7f3f44f01903c220a976c484ac05e6e`) coincide con el checksum publicado por PyPI para `cayu-0.28.0-py3-none-any.whl`. PyPI muestra además atestación Trusted Publishing desde `cayu-dev/cayu`, commit de publicación `c170ae4f2f3c44dc1520885873f13407129ac50c`. Esto valida la referencia de artefacto fijada por el lock; no prueba que los archivos ya instalados en un host activo no hayan sido alterados. La comprobación de bytes instalados requiere ejecutarse en ese entorno.
+
+
+## 2026-12-25 — Enrutamiento de intake alineado con la secuencia completa de producto nuevo
+
+Se amplió el contrato existente `packages/opc_agents/src/opc_agents/project_intake.py`, sin crear un segundo ciclo ni un nuevo orquestador:
+
+- `ProjectIntake.lifecycle_phases` expone la secuencia ordenada de doce fases para Ruta A: recepción, discovery, prefactibilidad, factibilidad, decisión de inversión SCC, requisitos, UX/UI y arquitectura, seguridad/integración/pruebas, revisión formal, línea base, autorización/ejecución CAYU y verificación/aceptación/operación.
+- `ProjectIntake.execution_preconditions` declara las cinco condiciones previas al despacho de implementación: decisión de inversión registrada, revisión de diseño aprobada sin hallazgos bloqueantes, Design Package de once artefactos congelado, baseline ligada al Snapshot/digest y autorización SCC exacta activa.
+- Ruta B expone sus siete etapas propias y precondiciones de diagnóstico, baseline de intervención y autorización exacta.
+- Un intake sin `project_kind` continúa en `CLARIFICATION_REQUIRED`, sin fases ni asignaciones.
+- Se ampliaron `packages/opc_agents/tests/test_project_intake.py` para comprobar los contratos de ambas rutas y el estado de aclaración.
+- Se actualizó `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md` con secuencia, precondiciones, límites y siguiente cierre técnico.
+
+**Límite importante:** esto integra la secuencia en el contrato de enrutamiento OPC, pero todavía no constituye enforcement del despacho SCC. El propio módulo declara fases y precondiciones; no las persiste, no decide gates, no emite autorizaciones y no encola tareas CAYU. La revisión formal, inversión y autorización deben validarse en SCC contra el Snapshot exacto antes de que el dispatch admita una tarea de implementación. No se debe presentar el contrato de ruta como bloqueo runtime ya operativo.
+
+**Archivos modificados:**
+- `packages/opc_agents/src/opc_agents/project_intake.py`
+- `packages/opc_agents/tests/test_project_intake.py`
+- `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md`
+- `MASTER-PROJECT-HANDOFF.md`
+
+**Validación:** archivos releídos en la rama y contenido comprobado. Las pruebas fueron ampliadas, pero no ejecutadas en este entorno; no se declara PASS, CI, E2E ni producción. PR #51 continúa abierto/Draft; no se fusionó ni se habilitó ejecución productiva.
