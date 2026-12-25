@@ -4,9 +4,12 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from scc_core.errors import NotFoundError
 from scc_core.planning import PlannedTask
 from scc_core.project_director import ProjectDirectorStore
-from scc_core.project_monitoring import ProjectMonitoringService\nfrom scc_core.project_schedule import ProjectScheduleStore\nfrom scc_core.project_director_contracts import ScheduleEntry
+from scc_core.project_director_contracts import ScheduleEntry
+from scc_core.project_monitoring import ProjectMonitoringService
+from scc_core.project_schedule import ProjectScheduleStore
 from scc_core.store import SQLiteStore
 
 
@@ -40,14 +43,8 @@ class ProjectMonitoringTests(unittest.TestCase):
         self.assertEqual(self.store.get_task(self.first.task_id).status.value, "BACKLOG")
 
     def test_snapshot_rejects_unknown_plan(self):
-        from scc_core.errors import NotFoundError
         with self.assertRaises(NotFoundError):
             self.monitor.plan_snapshot("pln_missing")
-
-
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_snapshot_reads_published_schedule_without_inventing_actuals(self):
         schedules = ProjectScheduleStore(self.database)
@@ -75,3 +72,7 @@ if __name__ == "__main__":
         self.assertEqual(snapshot["items"][0]["planned_start"], "2026-12-25T09:00:00-05:00")
         self.assertIsNone(snapshot["items"][0]["actual_start"])
         self.assertIsNone(snapshot["items"][0]["actual_finish"])
+
+
+if __name__ == "__main__":
+    unittest.main()
