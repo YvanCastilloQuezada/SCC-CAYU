@@ -83,3 +83,8 @@ GPU inference qualification remains a separate acceptance activity.
 ### Snapshot correlation contract — 2026-12-25
 
 The CAYU opportunity workflow consumes `snapshot_id` and `snapshot_digest` from the SCC-provided `context` object. Both values are required to build the five-phase dossier, included in its canonical digest, copied into ArtifactStore metadata, returned in the published receipt, and echoed in the completed task result. CAYU does not create or approve a Snapshot; SCC remains the source of the immutable Snapshot and authorization. The SCC reconciler must independently compare these fields with its persisted Snapshot before settlement. The updated contract and tests are present in this PR; no runtime E2E result is claimed.
+
+
+### Snapshot-bound artifact readback — 2026-12-25
+
+The machine-only CAYU artifact readback route now enforces the same Snapshot identity across the persisted task input context, completed task result, publication receipt, and ArtifactStore metadata. It returns `snapshot_id` and `snapshot_digest` with the verified artifact projection. The HTTP readback test fixture now includes this identity and asserts both returned values. This closes the producer/readback contract gap only; SCC-side verification against the immutable persisted Snapshot remains required in `packages/scc_governance`. No Python test execution or cross-process E2E is claimed for this commit.
