@@ -326,3 +326,36 @@ Project Director no sustituye a los componentes que ejecutan sus funciones espec
 5. Las pruebas nuevas siguen sin ejecución acreditada en este entorno; no se declara PASS.
 
 No se crea un nuevo Project Director paralelo. La integración consolida los módulos existentes y completa las proyecciones/persistencia faltantes detectadas durante la auditoría.
+
+
+## Auditoría de vistas de gestión y control solicitadas — 2026-12-25
+
+Se inspeccionó el árbol completo del repositorio en el HEAD de PR #51, incluyendo `cayu-app/web/src`, los módulos SCC y los contratos de Project Director. No se encontró una aplicación frontend de cockpit SCC ni componentes de Gantt, Kanban, WBS jerárquica, red de dependencias, tablero ejecutivo o tendencias QCID. La interfaz web presente pertenece a CAYU y muestra el runtime/overview de CAYU; no se debe convertirla en la consola de gobierno SCC ni mezclar responsabilidades.
+
+### Matriz de auditoría
+
+| Capacidad solicitada | Evidencia que sí existe | Resultado |
+|---|---|---|
+| Gantt | `ProjectScheduleStore` persiste revisiones y fechas planificadas; `plan_snapshot` devuelve planned_start/finish | Datos backend disponibles; vista Gantt no implementada |
+| EDT/WBS | `ProjectDirectorStore` persiste planes y tareas ordenadas | Descomposición plana de tareas; jerarquía WBS padre/hijo, códigos EDT y paquetes de trabajo no acreditados |
+| Kanban | Estados canónicos de tareas y estado de supervisión en snapshot | Datos de estado disponibles; tablero/columnas/drag-and-drop no implementados |
+| Red de dependencias | `PlannedTask.depends_on`, DependencyPlanner y CPM | Grafo lógico y cálculo de ruta crítica presentes; visualización de red no implementada |
+| Capacidad y recursos | Contratos ResourceDemand/ResourceCapacity y `check_resource_capacity` | Comparación básica demanda-capacidad; asignación/optimización multiproyecto con calendarios, habilidades y turnos no implementada |
+| Riesgos | ProjectDirectorRecordStore admite RISK; QCID admite hallazgos y mitigaciones | Persistencia presente; panel de riesgo, matriz probabilidad-impacto y tendencias no implementados |
+| Tablero ejecutivo e indicadores | Snapshot por plan incluye contadores de tareas, asignaciones, programación y registros | Indicadores de un plan disponibles; dashboard ejecutivo de portafolio con KPIs agregados, semáforos y tendencias no implementado |
+| Registro de decisiones | Tipo ARCHITECTURE_DECISION persistido como registro versionado | Registro básico presente; vista/flujo de decisión y filtros no implementados |
+| Calidad, tendencias y evidencias | QCID persiste evaluaciones, hallazgos, verificaciones y propuestas; observaciones CAYU se proyectan | Evidencia y lecturas presentes; vista consolidada de calidad, series temporales y tendencias no implementada |
+
+### Decisión de arquitectura
+
+No se implementa ninguna de estas vistas dentro de `cayu-app/web`: esa interfaz es de CAYU y su modificación para administrar SCC mezclaría gobierno con runtime. Tampoco se declara que la existencia de datos backend equivalga a una vista funcional.
+
+La implementación pendiente debe ser un frontend de cockpit SCC separado, consumiendo contratos read-only de SCC. El primer incremento debe incluir:
+1. EDT/WBS jerárquica con IDs estables y enlaces a tareas SCC existentes (sin duplicar tareas).
+2. Kanban como proyección de estados canónicos, sin cambiar estado mediante drag-and-drop hasta definir comandos gobernados.
+3. Gantt basado exclusivamente en revisiones publicadas de `ProjectScheduleStore`; actuals ausentes se muestran como no disponibles.
+4. Red de dependencias derivada de `depends_on` y CPM.
+5. Dashboard ejecutivo de portafolio con indicadores calculados desde fuentes SCC canónicas, fecha de corte y procedencia.
+6. Vistas de capacidad/recursos, riesgos, decisiones y QCID con referencias a evidencias, historial y tendencia solo cuando existan muestras temporales suficientes.
+
+La UI no puede inferir datos, aceptar entregables, cambiar gates, reasignar especialistas, aprobar riesgos ni disparar ejecuciones. Toda mutación futura debe invocar comandos SCC autorizados. Hasta que el frontend SCC exista, estas vistas se clasifican como **no implementadas**, aunque parte de sus datos y contratos backend sí existan.
