@@ -394,6 +394,7 @@ class CayuEventReconciler:
         events_seen = 0
         events_inserted = 0
         session_cursor = None
+        seen_session_cursors: set[str] = set()
         while True:
             page = self.transport.list_event_sessions(
                 runtime_execution_id, cursor=session_cursor, limit=session_page_limit
@@ -436,9 +437,20 @@ class CayuEventReconciler:
                     after_sequence = next_sequence
                     if len(records) < event_page_limit:
                         break
-            session_cursor = page["next_cursor"]
-            if session_cursor is None:
+            next_session_cursor = page["next_cursor"]
+            if next_session_cursor is None:
                 break
+            if (
+                not isinstance(next_session_cursor, str)
+                or not next_session_cursor.strip()
+                or next_session_cursor in seen_session_cursors
+                or next_session_cursor == session_cursor
+            ):
+                raise RuntimeUnavailableError(
+                    "CAYU session pagination cursor is invalid or did not advance"
+                )
+            seen_session_cursors.add(next_session_cursor)
+            session_cursor = next_session_cursor
         return {
             "sessions_seen": sessions_seen,
             "events_seen": events_seen,
