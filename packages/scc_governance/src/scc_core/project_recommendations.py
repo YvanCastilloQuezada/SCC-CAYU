@@ -179,7 +179,8 @@ class ProjectRecommendationEngine:
         token_observable = False
         for task_id in plan.ordered_task_ids:
             for event in self.director.list_execution_observations(plan.project_id, task_id, limit=500):
-                payload = event.get("payload", {}) if isinstance(event, dict) else {}
+                envelope = event.get("event", event) if isinstance(event, dict) else {}
+                payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
                 usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
                 value = payload.get("total_tokens", payload.get("tokens"))
                 if value is None and isinstance(usage, dict):
@@ -209,7 +210,15 @@ class ProjectRecommendationEngine:
             if task.status not in {TaskStatus.DONE, TaskStatus.IN_REVIEW}:
                 continue
             observations = self.director.list_execution_observations(plan.project_id, task_id, limit=500)
-            if not observations and task_id not in evidence_tasks:
+            artifact_observations = []
+            for observation in observations:
+                envelope = observation.get("event", observation)
+                payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
+                if isinstance(payload, dict) and any(
+                    payload.get(key) for key in ("artifact_id", "artifact_ref", "evidence_ref", "evidence_refs", "sha256")
+                ):
+                    artifact_observations.append(observation)
+            if not artifact_observations and task_id not in evidence_tasks:
                 add("DELIVERABLE_WITHOUT_EVIDENCE", "HIGH",
                     "Exigir evidencia para entregables",
                     f"La tarea completada {task_id} no tiene observaciones CAYU ni referencias de evidencia registradas en el plan.",
