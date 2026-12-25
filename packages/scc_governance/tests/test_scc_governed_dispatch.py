@@ -417,3 +417,63 @@ def test_cayu_event_projection_is_idempotent_and_rejects_conflicting_replay(tmp_
     conflicting = {**args, "event": {**event, "payload": {"phase": "different"}}}
     with pytest.raises(ConflictError, match="replayed with different content"):
         store.project_cayu_event(**conflicting)
+
+
+
+def test_cayu_event_reconciler_uses_per_session_checkpoints_and_replays_safely(tmp_path):
+    from scc_core.runtime import CayuEventReconciler
+
+    store = SQLiteStore(tmp_path / "event-reconciler.sqlite3")
+    project = store.create_project("Reconciler project")
+    task = store.create_task(project.project_id, "Observe CAYU task")
+    sessions = {
+        "session-a": [
+            {"sequence": 1, "event": {
+                "id": "event-a-1", "session_id": "session-a", "type": "task.started",
+                "timestamp": "2026-12-25T00:00:00+00:00", "payload": {"status": "running"},
+            }},
+            {"sequence": 2, "event": {
+                "id": "event-a-2", "session_id": "session-a", "type": "task.completed",
+                "timestamp": "2026-12-25T00:01:00+00:00", "payload": {"status": "completed"},
+            }},
+        ],
+        "session-b": [
+            {"sequence": 1, "event": {
+                "id": "event-b-1", "session_id": "session-b", "type": "task.started",
+                "timestamp": "2026-12-25T00:00:30+00:00", "payload": {"status": "running"},
+            }},
+        ],
+    }
+
+    class Transport:
+        def list_event_sessions(self, _runtime_id, *, cursor=None, limit=250):
+            assert cursor is None
+            return {"sessions": [{"session_id": key} for key in sessions], "next_cursor": None}
+
+        def read_events(self, _runtime_id, *, session_id, after_sequence=0, limit=250):
+            records = [item for item in sessions[session_id] if item["sequence"] > after_sequence]
+            return {
+                "task_id": "runtime-task-1",
+                "session_id": session_id,
+                "after_sequence": after_sequence,
+                "next_after_sequence": records[-1]["sequence"] if records else after_sequence,
+                "events": records[:limit],
+            }
+
+    reconciler = CayuEventReconciler(Transport(), store)
+    first = reconciler.reconcile_task(
+        runtime_execution_id="runtime-task-1",
+        project_id=project.project_id,
+        task_id=task.task_id,
+    )
+    assert first == {"sessions_seen": 2, "events_seen": 3, "events_inserted": 3}
+    assert store.get_cayu_event_checkpoint("runtime-task-1", "session-a") == 2
+    assert store.get_cayu_event_checkpoint("runtime-task-1", "session-b") == 1
+
+    second = reconciler.reconcile_task(
+        runtime_execution_id="runtime-task-1",
+        project_id=project.project_id,
+        task_id=task.task_id,
+    )
+    assert second == {"sessions_seen": 2, "events_seen": 0, "events_inserted": 0}
+    assert len(store.get_events("project", project.project_id)) == 3
