@@ -106,6 +106,7 @@ class QualityDirectorStoreTests(unittest.TestCase):
             self.qcid.record_finding_mitigation(
                 finding_id=finding.finding_id, verifier_id="builder",
                 mitigation_evidence_ref="security-test:rerun",
+                mitigation_evidence={"rerun": "passed"},
             )
         blocked = self.qcid.assess_gate(
             project_id=self.project.project_id, gate="TESTING"
