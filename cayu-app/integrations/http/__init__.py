@@ -212,9 +212,13 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             or receipt.get("scc_task_id") != task.input.get("scc_task_id")
             or receipt.get("request_id") != task.input.get("request_id")
             or receipt.get("authorization_ref") != task.input.get("authorization_ref")
+            or receipt.get("snapshot_id") != (task.input.get("context") or {}).get("snapshot_id")
+            or receipt.get("snapshot_digest") != (task.input.get("context") or {}).get("snapshot_digest")
             or result.get("authorization_id") != task.input.get("authorization_ref")
             or result.get("dispatch_intent_id") != task.input.get("dispatch_intent_ref")
             or result.get("request_digest") != task.input.get("request_digest")
+            or result.get("snapshot_id") != (task.input.get("context") or {}).get("snapshot_id")
+            or result.get("snapshot_digest") != (task.input.get("context") or {}).get("snapshot_digest")
             or result.get("runtime_execution_id") != task.id
         ):
             raise HTTPException(status_code=409, detail="receipt-bound artifact identity mismatch")
@@ -237,6 +241,10 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             or content_digest != receipt.get("content_digest_sha256")
             or readback.metadata.metadata.get("dossier_digest_sha256")
                 != receipt.get("dossier_digest_sha256")
+            or readback.metadata.metadata.get("snapshot_id")
+                != receipt.get("snapshot_id")
+            or readback.metadata.metadata.get("snapshot_digest")
+                != receipt.get("snapshot_digest")
         ):
             raise HTTPException(status_code=409, detail="artifact readback integrity mismatch")
         return {
@@ -248,6 +256,8 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "size_bytes": len(readback.content),
             "content_digest_sha256": content_digest,
             "dossier_digest_sha256": receipt.get("dossier_digest_sha256"),
+            "snapshot_id": receipt.get("snapshot_id"),
+            "snapshot_digest": receipt.get("snapshot_digest"),
             "receipt": receipt,
             "content_base64": base64.b64encode(readback.content).decode("ascii"),
         }
