@@ -491,13 +491,17 @@ def _persisted_resolver_fixture(tmp_path):
         created_at="2026-12-25T00:00:00+00:00",
     )
     store.create_operation(request)
+    # dispatch_intent_ref is allocated after the dispatch digest and must
+    # therefore be excluded from the canonical pre-allocation digest.
+    digest_payload = dict(payload)
+    digest_payload.pop("dispatch_intent_ref", None)
     dispatch_digest = store.digest_payload({
         "principal_id": request.actor_id,
         "project_id": request.project_id,
         "plan_id": payload["plan_id"],
         "task_id": request.task_id,
         "action": request.action,
-        "payload": payload,
+        "payload": digest_payload,
     })
     with sqlite3.connect(database) as conn:
         conn.execute("""
