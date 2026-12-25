@@ -529,3 +529,8 @@ Resultado:
 Decisión: reutilizar la procedencia raíz de CAYU para identificar el origen/caller, sin confundirla con worker executor o event emitter. No agregar un `executor_id` declarativo ni aceptar metadata/payload como atestación. Antes de proyectar evidencia atribuible, exigir identidad del worker obtenida desde el host/plataforma confiable y una atestación verificable correlacionada con task, sesión, intent, Snapshot digest y claim generation/lease. Mantener actor emisor separado cuando sea distinto del worker.
 
 La inspección del tag no demuestra por sí sola que el wheel instalado/desplegado corresponda byte-a-byte a ese tag; la verificación de procedencia del artefacto queda pendiente de evidencia de build/hash del entorno real. No se hizo cambio de runtime, E2E, CI/Actions, merge ni habilitación productiva.
+
+
+### Verificación de integridad del artefacto CAYU 0.28.0
+
+El SHA-256 del wheel declarado en `cayu-app/uv.lock` (`dd86a4c105606fdb05195a3c8a4b24dfc7f3f44f01903c220a976c484ac05e6e`) coincide con el checksum publicado por PyPI para `cayu-0.28.0-py3-none-any.whl`. PyPI muestra además atestación Trusted Publishing desde `cayu-dev/cayu`, commit de publicación `c170ae4f2f3c44dc1520885873f13407129ac50c`. Esto valida la referencia de artefacto fijada por el lock; no prueba que los archivos ya instalados en un host activo no hayan sido alterados. La comprobación de bytes instalados requiere ejecutarse en ese entorno.
