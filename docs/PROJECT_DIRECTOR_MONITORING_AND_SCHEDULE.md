@@ -449,3 +449,20 @@ Se corrigieron tres riesgos concretos de integridad en las proyecciones del Proj
 - **Prueba fuente:** el archivo tests/test_project_control_views.py contenía secuencias literales \\n en código Python, que impedían interpretar correctamente varias líneas. Se reparó el formato y se añadió una prueba para ventanas con offsets distintos que representan intervalos no solapados.
 
 Estado de verificación: cambios y prueba añadidos a la rama; **no ejecutados** en un entorno Python. No se declara PASS. No se modifican autorizaciones, estados de tareas, planes publicados, dispatch ni ejecución CAYU.
+
+
+### Arquitectura explícita de los tres motores Project Director — 2026-12-25
+
+La auditoría distingue entre capacidades existentes y motores coordinados. Antes de este cambio existían los componentes funcionales —DependencyPlanner/ProjectScheduleStore, ProjectMonitoringService/ProjectControlViewService y ProjectRecommendationEngine—, pero no había un punto de composición explícito que los presentara y coordinara como tres motores del Project Director. Por tanto, no era correcto afirmar que ya existían tres motores integrados como unidades reconocibles.
+
+Se creó `scc_core.project_director_engines.ProjectDirectorEngines` como raíz de composición, reutilizando los stores SCC canónicos y sin crear almacenes, estados, workers ni autoridades adicionales:
+
+1. **PlanningSchedulingEngine:** inspecciona revisión de plan, tareas, olas, dependencias, CPM y última revisión publicada del cronograma. No publica ni modifica planes/cronogramas.
+2. **SupervisionControlEngine:** integra `ProjectMonitoringService` y las vistas Kanban para observar estados, operaciones, asignaciones, programación y observaciones. No despacha, reasigna, acepta entregables ni avanza gates.
+3. **IntelligenceOptimizationEngine:** integra el motor determinista de recomendaciones, capacidad de recursos y registro de riesgos. No aplica recomendaciones ni cambia modelos, recursos, planes o autorizaciones.
+
+Se añadió `GET /v1/plan-revisions/{plan_id}/engines` en la API SCC autenticada. Devuelve los tres resultados bajo un contrato coordinado `scc.project_director.three_engines.v1`, correlacionados con el mismo proyecto, plan y revisión. La respuesta es de solo lectura. SCC conserva gobierno y autorización; CAYU 0.28.0 conserva ejecución; Agent Director/Selector conserva selección de especialistas; QCID conserva verificación de calidad.
+
+También se endureció `ProjectMonitoringService`: ahora resuelve las tareas exactas de la revisión y valida pertenencia al proyecto, evitando truncamiento por la consulta fija de 500 tareas.
+
+Prueba añadida: `tests/test_project_director_engines.py`, que verifica presencia de los tres motores, correlación al mismo plan y ausencia de mutación de tareas. Estado: prueba escrita, no ejecutada. No se declara PASS ni E2E.
