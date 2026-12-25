@@ -419,3 +419,21 @@ Se añadieron pruebas para detectar checkpoint de integración incompleto, deuda
 6. La priorización de deuda es inicial; no estima automáticamente costo real, riesgo de cambio ni propagación de dependencias.
 7. El motor presenta propuestas. La autoridad y la aprobación permanecen en SCC; la verificación de calidad permanece en QCID.
 
+
+
+### Endurecimiento adicional de correlación y recursos — 2026-12-25
+
+Se endureció la integración entre el motor de recomendaciones, las vistas de recursos y SCC Copilot:
+
+- El motor de recomendaciones queda expuesto como herramienta project-bound `scc.project_recommendations`; el handler comprueba que el `plan_id` pertenece al `project_id` solicitado. La lista de herramientas permitidas para sesiones de proyecto incluye esta herramienta; no se expone en modo global.
+- Se añadió prueba de integración para lectura de recomendaciones desde Copilot y rechazo de acceso a un plan de otro proyecto.
+- La vista de capacidad conserva el registro de capacidad más reciente por recurso (la consulta de registros devuelve primero los más recientes).
+- Se valida consistencia de unidades entre demanda y capacidad. Si las unidades difieren o hay varias unidades de demanda para el mismo recurso, el estado es `UNIT_MISMATCH`; no se compara ni se calcula utilización como si fueran equivalentes.
+- El motor de recomendaciones solo declara presión de capacidad cuando demanda y capacidad tienen unidades declaradas iguales.
+- La memoria GPU se agrega como pico observado, no como suma de muestras, evitando una métrica físicamente incorrecta.
+
+Pruebas añadidas:
+- `test_resource_capacity_rejects_unit_mismatch_and_uses_latest_capacity`
+- `test_project_scoped_copilot_exposes_project_recommendations_without_cross_scope`
+
+No se han ejecutado las pruebas en este cambio. Se mantiene el principio de no repetir auditorías completas ni suites sin cambio de código o señal de regresión; esta actualización registra exactamente las nuevas verificaciones incorporadas y su estado pendiente de ejecución.
