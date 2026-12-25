@@ -489,3 +489,37 @@ Se eliminaron límites silenciosos de lectura que podían sesgar la supervisión
 - Se añadió la comprobación de consistencia al test unitario de composición.
 
 **Límite:** la doble lectura del digest detecta modificaciones de la revisión durante la operación, pero no constituye una transacción SQLite única que abarque todas las lecturas de tareas, asignaciones, registros, cronograma y eventos. Los stores mantienen sus transacciones de lectura individuales. Para una instantánea multialmacén estrictamente atómica se requeriría un contrato transaccional compartido más amplio; no se simula esa garantía.
+
+
+## Endurecimiento de paginación y gestores funcionales básicos — 2026-12-25
+
+### Paginación por cursor
+
+Se conserva offset únicamente por compatibilidad de llamadas existentes. Los recorridos completos de Project Director usan ahora cursores de clave:
+
+- Registros append-only: orden total created_at DESC, record_id ASC; la página siguiente filtra por created_at menor que el cursor, o igual con record_id mayor.
+- Observaciones CAYU: orden total projected_at ASC, session_id ASC, sequence ASC; la página siguiente usa la tupla completa como cursor.
+- ProjectMonitoringService y ProjectRecommendationEngine recorren registros mediante cursor. La supervisión y el análisis de telemetría CAYU recorren observaciones mediante cursor.
+- La inserción de nuevos registros al principio de la lista ya no desplaza el offset de páginas posteriores. El cursor no incorpora retroactivamente elementos insertados antes de la posición ya recorrida ni proporciona una transacción multialmacén atómica.
+
+Pruebas añadidas:
+- tests/test_project_director_records.py: inserción concurrente en cabeza entre páginas, sin duplicar ni omitir los registros preexistentes; validación de cursor incompleto.
+- tests/test_project_director_managers.py: recorrido de observaciones CAYU por cursor sin duplicados.
+
+### Cinco funciones adicionales: ubicación e integración básica
+
+Se incorpora scc_core.project_director_managers y se conecta desde ProjectDirectorEngines, reutilizando SQLiteStore, ProjectDirectorRecordStore y ProjectDirectorStore.
+
+1. ProjectPortfolioManager: lectura del registro canónico SCC de proyectos, estado y conteo de tareas; admite metadatos opcionales PORTFOLIO en el mismo almacén append-only. No crea un catálogo de portafolio paralelo ni inventa presupuesto/valor/capacidad.
+2. ArchitectureGovernanceIntegrationManager: fachadas de registro para ARCHITECTURE_DECISION e INTEGRATION_CHECKPOINT. La verificación QCID y la aceptación SCC siguen siendo decisiones externas al registro.
+3. TechnicalDebtManager: alta y consulta de deuda TECHNICAL_DEBT sobre el almacén canónico; la priorización inicial continúa en ProjectRecommendationEngine.
+4. KnowledgeLessonManager: alta y consulta de LESSON, con filtro básico de lecciones reutilizables. No entrena modelos ni sustituye Memory Manager.
+5. ScenarioSimulator: simulación determinista de ruta crítica usando duraciones por tarea suministradas explícitamente, multiplicador de duración y reserva de riesgo; estima esfuerzo y costo solo con tarifa explícita. No estima duraciones ausentes, no modela competencia por recursos/calendarios y no modifica planes, cronogramas, presupuesto ni ejecución.
+
+La raíz ProjectDirectorEngines expone los servicios portfolio, architecture_governance, technical_debt, knowledge_lessons y scenario_simulator. Los gestores de arquitectura, deuda y lecciones son fachadas básicas sobre registros ya existentes, no nuevos repositorios.
+
+Prueba añadida: tests/test_project_director_managers.py, que cubre lectura del portafolio canónico, persistencia de los tres dominios de registros y cálculo determinista de escenario con dependencias.
+
+### Estado de validación
+
+Los cambios y tests están escritos en la rama de PR #51. No se han ejecutado localmente ni mediante CI; por tanto, no se declara PASS. El simulador y los gestores son fundaciones funcionales, no herramientas de optimización validadas ni endpoints HTTP adicionales. PR #51 permanece Draft; no merge, Actions ni habilitación productiva.
