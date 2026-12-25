@@ -11,6 +11,11 @@ This roadmap is a qualification and consolidation plan, not a declaration that p
 - [ ] Reconcile open PRs and branch histories selectively; absorb unique changes once and retain historical evidence until verified.
 - [ ] Port lifecycle preparation from PR #23 onto the canonical base after dependency reconciliation; its current base is divergent from main.
 - [ ] Establish a single document index and mark superseded documentation without deleting unique evidence prematurely.
+- [x] Establish the common Software Design Standard for Routes A, B and C, with one 11-artifact Design Package and explicit review/approval gate; see SOFTWARE-DESIGN-STANDARD.md.
+- [x] Define the pre-investment study and feasibility decision before technical execution specification and CAYU dispatch; see SOFTWARE-DESIGN-STANDARD.md.
+- [x] Define Route C as a hybrid classification of new and existing scope, reusing the common standard rather than creating a parallel lifecycle.
+- [ ] Verify the actual runtime production of all 11 Design Package artifacts, their versioning and traceability to approved Snapshot/authorization; document evidence per artifact.
+- [ ] Verify whether existing design/quality/governance capabilities enforce the design gate in the live lifecycle; documentation alone does not prove enforcement.
 
 ## P1 — Evidence qualification of integrated capabilities
 
@@ -47,3 +52,11 @@ This roadmap is a qualification and consolidation plan, not a declaration that p
 ## Completion rule
 
 A checkbox is completed only with evidence appropriate to its scope. Do not reopen owner-confirmed implementation as missing work; verify a concrete seam when necessary. Do not claim production readiness from source presence or isolated tests.
+
+## Change record — 2026-12-25 — World-class software design standard
+
+- Added the common 11-artifact Design Package and nine critical control domains.
+- Added pre-investment discovery, prefeasibility, feasibility and investment decision before technical specification and governed CAYU execution.
+- Added hybrid Route C classification without a third engine or duplicate lifecycle.
+- Marked the standard's normative definition as documented, while leaving runtime artifact generation, traceability and enforcement as evidence-qualification work.
+- Detailed normative contract: [SOFTWARE-DESIGN-STANDARD.md](SOFTWARE-DESIGN-STANDARD.md).
