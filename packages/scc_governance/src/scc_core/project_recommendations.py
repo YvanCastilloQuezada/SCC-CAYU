@@ -197,13 +197,14 @@ class ProjectRecommendationEngine:
         token_observable = False
         for task_id in plan.ordered_task_ids:
             cursor_projected_at = cursor_session_id = None
-            cursor_sequence = None
+            cursor_sequence = cursor_runtime_execution_id = None
             while True:
                 event_page = self.director.list_execution_observations(
                     plan.project_id, task_id, limit=500,
                     after_projected_at=cursor_projected_at,
                     after_session_id=cursor_session_id,
                     after_sequence=cursor_sequence,
+                    after_runtime_execution_id=cursor_runtime_execution_id,
                 )
                 for event in event_page:
                     envelope = event.get("event", event) if isinstance(event, dict) else {}
@@ -384,6 +385,7 @@ class ProjectRecommendationEngine:
                 cursor_projected_at = last_event["projected_at"]
                 cursor_session_id = last_event["session_id"]
                 cursor_sequence = last_event["sequence"]
+                cursor_runtime_execution_id = last_event["runtime_execution_id"]
         if model_metrics:
             summary = "; ".join(
                 f"{model}: {int(values.get('total_tokens', values.get('prompt_tokens', 0) + values.get('completion_tokens', 0)))} tokens"
