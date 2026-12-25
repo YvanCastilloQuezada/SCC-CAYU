@@ -729,3 +729,21 @@ uv run --python 3.14.4 --extra test python -m pytest -q tests/test_project_basel
 uv run --python 3.14.4 --extra test python -m pytest -q
 ```
 Antes del checkout, inspeccionar y preservar cualquier cambio local del worktree. Registrar SHA exacto y salida completa. Si aparecen fallos nuevos, corregirlos en el contrato de producción o ajustar pruebas solo cuando contradigan el contrato documentado; repetir la suite completa.
+
+### Corrección de sintaxis detectada en la validación local — 25/12/2026
+
+La ejecución del usuario sobre HEAD `0f9f9f6c96277f9cb776a03c5b12a86590a59898` confirmó que las 10 pruebas de baseline/Snapshot pasan. Sin embargo, `compileall` y la colección de la suite completa fallaron por un error de sintaxis en `tests/test_scc_copilot.py:426`: la lista esperada de herramientas contenía secuencias literales `\n` en vez de saltos de línea Python. Se corrigió el bloque para que sea un set multilínea válido. Commit: `1ef79500c18a01ae30a3ded0a6840ecee4d01bc9`.
+
+El worktree del usuario informó `?? packages/scc_governance/uv.lock`; se debe preservar, no borrar ni sobrescribir. La corrección remota no altera ese archivo local. Estado: sintaxis corregida en la rama; todavía falta repetir `compileall` y suite completa sobre el nuevo HEAD. El resultado de 10 pruebas focalizadas (10 passed) corresponde al HEAD anterior y no debe atribuirse al commit correctivo.
+
+Comandos:
+```bash
+cd /home/arki/SCC-CAYU
+git fetch origin integration/qcid-copilot-lifecycle-20261225
+git -C /tmp/SCC-CAYU-baseline-check status --short
+git -C /tmp/SCC-CAYU-baseline-check fetch origin integration/qcid-copilot-lifecycle-20261225
+git -C /tmp/SCC-CAYU-baseline-check checkout --detach origin/integration/qcid-copilot-lifecycle-20261225
+cd /tmp/SCC-CAYU-baseline-check/packages/scc_governance
+uv run --python 3.14.4 --extra test python -m compileall -q src tests
+uv run --python 3.14.4 --extra test python -m pytest -q
+```
