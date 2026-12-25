@@ -52,7 +52,6 @@ No se usará el porcentaje para declarar que el sistema está listo. La evaluaci
 5. El estado operativo reside en CAYU según sus mecanismos nativos; la verdad de gobierno y aceptación reside en SCC.
 6. Preferir las capacidades nativas de CAYU y los mecanismos existentes de OpenCode. Crear adaptadores solo ante una brecha demostrada.
 7. No crear otro task engine, scheduler, worker pool, model router, memory store, registry, dispatch service ni ciclo de vida paralelo.
-8. CAYU 0.27.0 permanece en cuarentena. No reintroducir su código, runtime, dependencias ni entrypoints antiguos en la línea activa.
 9. No fusionar PRs, habilitar producción ni ejecutar efectos externos sin la autorización correspondiente.
 10. No borrar ramas, worktrees, respaldos o archivos locales sin identificar primero su contenido, dependencias y unicidad. Una vez confirmada la integración y ausencia de valor único, sí se eliminan duplicados y artefactos obsoletos para mantener una única implementación canónica.
 
@@ -247,7 +246,6 @@ Esta sección registra el punto de partida conocido al 2026-12-23. Es un baselin
 
 Se consideran desarrolladas e integradas, y no se volverán a listar como pendientes de implementación:
 - SCC/CAYU como separación de gobierno y operación.
-- CAYU 0.28.0 como motor operativo; CAYU 0.27.0 en cuarentena.
 - Matriz consolidada de identidad de workload, despacho gobernado, worker nativo, correlación de recibos y autoridad única.
 - Memory Manager/memorias, Copilot, Project Director, Agent Selector y Prompt Director.
 - QCID.
@@ -325,7 +323,6 @@ Los PRs son referencias de trabajo, no prueba de que sus cambios estén fusionad
 | PR #31 | Bootstrap de motor de una sola vez | Abierto/draft; evitar duplicar registro ya trasladado |
 | PR #32 | Integración y evidencia E2E SCC-CAYU | Abierto/draft |
 
-PR #7 y PR #13 se cerraron sin fusionar; sus piezas relevantes se absorbieron en la línea activa según el registro de integración. No se reabren como líneas paralelas. CAYU 0.27.0 y el servidor HTTP antiguo permanecen excluidos.
 
 ### 9.1 Registro consolidado de integración SCC-CAYU — 2026-12-25
 
@@ -345,7 +342,6 @@ La comparación revisada de la rama PR #6 con `main` mostró 213 rutas diferente
 **Reglas de integración:**
 1. Mantener SCC como autoridad de gobierno y CAYU 0.28.0 como único motor operativo.
 2. Reutilizar Project Director, Memory Manager, Copilot, Agent Selector, Prompt Director y QCID existentes; no crear equivalentes.
-3. Mantener CAYU 0.27.0 y cualquier vendor/entrypoint asociado en cuarentena.
 4. Conservar la distinción entre preparación, aprobación SCC, despacho CAYU, ejecución, artefacto/recibo y aceptación.
 5. No llamar E2E al recorrido hasta acreditar worker real, persistencia, recibo, readback y recuperación correlacionados.
 6. No fusionar automáticamente PR apilados ni ramas divergentes. Integrar selectivamente en una rama basada en `main`, con CI sobre cada commit propuesto.
@@ -380,7 +376,6 @@ Objetivo: mantener una línea única y una descripción coherente del estado rea
 - Reconciliar PRs y ramas sin duplicar implementaciones ni sobrescribir trabajo único.
 - Mantener el inventario canónico de capacidades, rutas, contratos, artefactos y pruebas.
 - Registrar qué documentos son normativos, cuáles son históricos y cuáles han sido supersedidos.
-- Asegurar que CAYU 0.27.0 y entrypoints antiguos no regresen a la línea activa.
 
 **Salida:** mapa único y actualizado de arquitectura, fuentes de verdad, PRs, documentos y responsables.
 
@@ -808,7 +803,6 @@ No retirar sin una revisión explícita:
 - backups y evidencia histórica;
 - componentes externos que todavía tengan consumidores activos.
 
-CAYU 0.27.0, sus dependencias operativas y el servidor HTTP histórico excluido no se reactivan. Si hay restos en el repositorio, deben identificarse y retirarse de la línea activa mediante una migración segura; no deben copiarse a CAYU 0.28.0.
 
 ## 16.3 Criterio para eliminar un rezago
 
@@ -957,7 +951,6 @@ ADR-0003 conserva el estado **Propuesto para adopción**; no se cambia a Aceptad
 3. Los ADR registran decisiones y su evolución; si una consecuencia histórica queda superada, se añade una nota de vigencia sin borrar el contexto original.
 4. El expediente E2E define la evidencia técnica de aceptación y no puede declarar PASS sin ejecución reproducible.
 5. Los registros de instalación y benchmarks son evidencia fechada. No deben describirse como estados actuales sin refrescar la fuente.
-6. Un documento especializado no puede reintroducir CAYU 0.27.0, un motor paralelo, una segunda autorización o una capacidad ya absorbida.
 
 ## 21.3 Resultado y límite
 
@@ -983,7 +976,7 @@ La rama `consolidation/scc-cayu-canonical-20261225` parte de `main` y consolida 
 - Las pruebas de Human Review tenant isolation y workload identity conservan sus límites de alcance declarados; no se extrapolan a garantías productivas no demostradas.
 - No se fusionan PRs, no se elimina código ni se declara CI aprobada por esta consolidación documental.
 
-**Regla de absorción:** un cambio se integra una sola vez en la rama canónica; sus ramas de origen se conservan hasta comprobar que no contienen cambios únicos, dependencias activas ni evidencia que deba archivarse. La retirada de duplicados se documenta con ruta, motivo y verificación de referencias.
+**Regla de absorción:** un cambio se integra una sola vez en la rama canónica; sus ramas de origen se conservan hasta comprobar que no contienen cambios únicos, dependencias activas ni evidencia que deba archivarse. La retirada de duplicados se registra en este documento con ruta, motivo y verificación de referencias.
 
 
 ## 21.5 Auditoría funcional de Ruta A, Ruta B y gobierno operativo — 2026-12-25
@@ -996,7 +989,6 @@ Resultado principal:
 - Los perfiles administrativos OPC están definidos, pero no se acredita aún su conexión runtime completa a identidad, capacidades y permisos SCC.
 - PR #23 acredita preparación de agentes y persistencia de evidencia para un HEAD concreto con CI SUCCESS; no acredita el recorrido completo lifecycle → dispatch → worker → artefacto → reconciliación.
 - PR #1 contiene la línea amplia de comité/rutas/worker, pero está no mergeable y no debe integrarse como bloque.
-- PR #19 de SCC contiene QCID, pero incorpora vendor CAYU 0.27.0; no debe fusionarse como bloque ni romper su cuarentena.
 - PR #32 aporta pruebas cross-process y de creación de tarea nativa; la CI SUCCESS citada corresponde a un commit anterior a los últimos tests añadidos.
 
 La siguiente integración se hará por absorción selectiva y pruebas de recorrido. No se crearán motores ni directores paralelos. No se declara aceptación E2E ni se habilita ejecución productiva por esta auditoría.

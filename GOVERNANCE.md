@@ -29,4 +29,3 @@
 16. CAYU retains its operational lifecycle and runtime persistence; SCC retains governance decisions and records.
 17. Runtime token/compute budgets and business/financial budgets are separate domains.
 18. No production activation or external side effect follows merely from documentation consolidation.
-19. CAYU 0.27.0 remains quarantined and must not return to the active line.

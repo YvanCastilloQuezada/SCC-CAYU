@@ -22,7 +22,7 @@ This roadmap is a qualification and consolidation plan, not a declaration that p
 
 ## P2 — Runtime and capability qualification
 
-- [x] CAYU 0.28.0 is the sole active operational engine; 0.27.0 is quarantined.
+- [x] CAYU 0.28.0 is the sole operational engine.
 - [x] IK_llama.cpp explicit provider integration and capability-selection primitive are present on their feature branch.
 - [x] HTTP contract test against an isolated OpenAI-compatible server is present on the stacked test branch.
 - [ ] Qualify actual local inference separately from the HTTP mock contract.

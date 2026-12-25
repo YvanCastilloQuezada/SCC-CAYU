@@ -68,7 +68,6 @@ La ausencia de un componente en el árbol de SCC-CAYU no prueba que no exista en
 4. Conservar temporalmente ramas históricas como evidencia; no confundir ramas abiertas con implementaciones activas.
 5. No fusionar PRs por lote ni cerrar PRs históricos sin reconciliar contenido y dependencias.
 6. No activar producción ni ejecutar efectos externos por una consolidación documental.
-7. Preservar CAYU 0.27.0 en cuarentena; no reintroducirlo en la línea activa.
 
 ## 8. Referencias
 
