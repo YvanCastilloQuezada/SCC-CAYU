@@ -334,3 +334,34 @@ class QualityDirectorStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_execution_evidence_bundle_is_read_only_and_task_scoped(self):
+        core_task = self.core.create_task(self.project.project_id, "CAYU execution")
+        event = {
+            "id": "qcid-event-1", "session_id": "qcid-session-1",
+            "type": "task.completed", "payload": {"result": "verified"},
+        }
+        self.core.project_cayu_event(
+            runtime_execution_id="qcid-runtime-1", session_id="qcid-session-1",
+            sequence=1, event_id="qcid-event-1",
+            project_id=self.project.project_id, task_id=core_task.task_id,
+            event=event,
+        )
+        bundle = self.qcid.execution_evidence_bundle(
+            project_id=self.project.project_id,
+            task_id=core_task.task_id,
+            gate="SUPERVISION_VERIFICACION",
+        )
+        self.assertEqual(bundle["project_id"], self.project.project_id)
+        self.assertEqual(bundle["task_id"], core_task.task_id)
+        self.assertEqual(bundle["observations"][0]["event"], event)
+        self.assertEqual(bundle["gate_assessment"].status, "REVIEW_REQUIRED")
+        self.assertFalse(bundle["assessment_created"])
+        with self.assertRaises(ValidationError):
+            self.qcid.execution_evidence_bundle(
+                project_id=self.project.project_id,
+                task_id=core_task.task_id,
+                gate="SUPERVISION_VERIFICACION",
+                limit=0,
+            )
