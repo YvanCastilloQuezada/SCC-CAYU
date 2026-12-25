@@ -421,3 +421,24 @@ Commit de código: `0b6867060c23658f5258041bb36dbca41e78ed09`. Commit de pruebas
 ### Ajuste de expectativa fail-closed en prueba de resolver — 2026-12-25
 
 La primera ejecución de las pruebas focalizadas después del hardening encontró una única discrepancia de expectativa: la prueba histórica `test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch` esperaba `ValidationError` directamente, pero el resolver ahora encapsula los errores de integridad/ausencia de la OperationRequest enlazada como `ConflictError` fail-closed. El comportamiento del resolver es intencional; se actualizó la prueba para exigir ese contrato público estable. No se modificó la lógica de validación. Cambio de prueba: commit `90eb826f25cb20e2a5d79c11c5405aef7d01847f`. La suite focalizada debe repetirse; el incremento aún no se declara PASS.
+
+
+## Validación integrada de dependencias y suites CAYU / OPC / SCC — 25/12/2026
+
+Se corrigió una inconsistencia reproducible entre `cayu-app/pyproject.toml` y `cayu-app/uv.lock`: el proyecto declaraba `scc-governance==0.1.0` como dependencia editable local, pero el lockfile no contenía ni la dependencia del proyecto ni el paquete editable. En consecuencia, el entorno congelado no instalaba `scc_core`; los imports del worker nativo fallaban sin un `PYTHONPATH` manual.
+
+Se regeneró el lockfile con `uv lock --python 3.14.4`. El cambio incorpora `scc-governance` como dependencia editable de `cayu-app`, con fuente `../packages/scc_governance` y sus metadatos de extras. Se verificó `uv lock --check` y se instaló con `uv sync --frozen --python 3.14.4 --group dev`.
+
+**Evidencia local aportada por el usuario** en `/tmp/SCC-CAYU-PR51-validation`:
+- `uv run --frozen --no-sync python -c "import scc_core; print(scc_core.__file__)"`: import correcto desde `packages/scc_governance/src/scc_core`.
+- `uv run --frozen --no-sync python -c "import operations.scc_task_worker; print('SCC native worker import OK')"`: import correcto.
+- Suite completa `cayu-app`: **47 passed**, 1 warning de deprecación Starlette/httpx, 17.45 s.
+- Suite completa `packages/opc_agents/tests`, con CAYU y SCC instalados: **261 passed**, 2.40 s.
+- Suite completa `packages/scc_governance`: **559 passed, 34 subtests passed**, 6.59 s.
+- No se reportaron fallos ni skips en las tres ejecuciones.
+
+La corrección elimina la necesidad de anteponer `packages/scc_governance/src` a `PYTHONPATH` para importar el paquete desde el entorno de `cayu-app`. La suite OPC se ejecutó con `PYTHONPATH=../packages/opc_agents/src` para hacer disponible el paquete editable OPC al invocar sus pruebas desde `cayu-app`; esto no sustituye la instalación SCC, que fue comprobada sin esa ruta.
+
+**Límite de evidencia:** estos resultados son suites locales de paquetes y comprobaciones de importación. No constituyen E2E autenticada de SCC → CAYU 0.28.0 → executor → reconciliación/QCID, ni prueban identidad autenticada del executor CAYU. No se ejecutó `compileall` en esta última tanda. La advertencia Starlette/httpx permanece como deuda de compatibilidad de test, no como fallo de prueba.
+
+PR #51 permanece abierto y Draft. No se ejecutó GitHub Actions, no se fusionó el PR y no se habilitó producción.
