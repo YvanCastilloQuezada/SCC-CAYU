@@ -238,3 +238,17 @@ Se añadió `GET /v1/plan-revisions/{plan_id}/engines` en la API SCC autenticada
 También se endureció `ProjectMonitoringService`: ahora resuelve las tareas exactas de la revisión y valida pertenencia al proyecto, evitando truncamiento por la consulta fija de 500 tareas.
 
 Prueba añadida: `tests/test_project_director_engines.py`, que verifica presencia de los tres motores, correlación al mismo plan y ausencia de mutación de tareas. Estado: prueba escrita, no ejecutada. No se declara PASS ni E2E.
+
+### Endurecimiento de completitud y correlación de los tres motores — 2026-12-25
+
+Se eliminaron límites silenciosos de lectura que podían sesgar la supervisión y las recomendaciones:
+
+- `ProjectDirectorRecordStore.list_records` admite ahora `offset` con validación estricta y orden determinista (`created_at DESC, record_id`). La consulta conserva el almacén append-only existente.
+- `ProjectDirectorStore.list_execution_observations` admite paginación por `offset`, validada con la misma regla de páginas (1–500).
+- `ProjectMonitoringService` recorre todas las páginas de registros del proyecto/plan y todas las páginas de observaciones por tarea. Expone `evidence_completeness`, cantidades leídas y `ALL_PAGES_READ`; no confunde una página de 500 con el conjunto completo.
+- `ProjectRecommendationEngine` recorre todas las páginas de registros antes de producir recomendaciones e informa `source_record_count` y `source_records_complete`.
+- `ProjectDirectorStore.plan_revision_digest` calcula SHA-256 determinista sobre la identidad de la revisión, orden de tareas, olas, dependencias y prioridades persistidas.
+- `ProjectDirectorEngines.inspect_plan` publica una única huella `plan_revision_digest_sha256` en el contrato conjunto y la replica en los tres resultados, haciendo verificable que planifican, supervisan y recomiendan sobre la misma revisión.
+- Se ampliaron `test_project_director_engines.py` para comprobar la huella común y completitud declarada; se añadió a `test_project_director_records.py` una prueba de paginación por offset y rechazo de offset negativo.
+
+**Validación:** los cambios y pruebas están incorporados a la rama. No se han ejecutado en un entorno Python; no se declara PASS ni E2E. La paginación usa lecturas secuenciales sobre el almacén canónico; no se ha añadido un ledger alternativo. La respuesta sigue siendo de solo lectura y no autoriza dispatch, reasignación, aceptación ni avance de gates. No se ejecutó CI/Actions, no se fusionó PR #51 ni se habilitó producción.
