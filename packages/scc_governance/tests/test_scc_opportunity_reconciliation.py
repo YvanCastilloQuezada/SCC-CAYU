@@ -52,6 +52,12 @@ def _fixture():
         "request": {"principal_id": "principal-1", "task_id": "scc-task-1", "idempotency_key": "request-1"},
     }
     snapshot["snapshot_digest"] = "sha256:" + _sha(_canonical(snapshot))
+    auth.project_id = "project-1"
+    auth.plan_id = "plan-1"
+    auth.task_id = "scc-task-1"
+    auth.principal_id = "principal-1"
+    auth.request_digest = snapshot["snapshot_digest"]
+    intent.approved_snapshot_digest = snapshot["snapshot_digest"]
     task_input = {
         "project_id": "project-1",
         "plan_id": "plan-1",
@@ -433,6 +439,113 @@ def test_reconciliation_renews_live_fenced_claim_before_artifact_read():
     assert result.outcome == "RECONCILED"
     assert calls == [("reconciler-renew", 7, 90)]
 
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("authorization_id", "auth-substituted"),
+        ("project_id", "project-substituted"),
+        ("plan_id", "plan-substituted"),
+        ("task_id", "task-substituted"),
+        ("principal_id", "principal-substituted"),
+        ("request_digest", "sha256:" + "0" * 64),
+    ],
+)
+def test_reconciliation_rejects_authorization_scope_substitution_before_settlement(
+    field, value
+):
+    auth, intent, raw, artifact, snapshot = _fixture()
+    tampered_auth = SimpleNamespace(**{**auth.__dict__, field: value})
+
+    class Governance:
+        def get_intent(self, _intent_id):
+            return SimpleNamespace(**{**intent.__dict__, "state": "SUBMITTED"})
+
+        def claim_reconciliation(self, _intent_id, *, worker_id, lease_seconds):
+            return intent
+
+        def get_runtime_submission_recorded_at(
+            self, _intent_id, *, runtime_name, runtime_execution_id
+        ):
+            return "2026-12-19T12:00:00+00:00"
+
+        def get_authorization(self, _authorization_id):
+            return tampered_auth
+
+    class Budget:
+        def __init__(self):
+            self.settled = False
+
+        def mark_unknown(self, _intent_id, *, reason):
+            pass
+
+        def reconcile_execution(self, *_args, **_kwargs):
+            self.settled = True
+
+    class Runtime:
+        def inspect_task(self, _runtime_id):
+            return raw
+
+        def read_artifact(self, _runtime_id, _artifact_id):
+            return artifact
+
+    budget = Budget()
+    adapter = SCCOpportunityReconciliationAdapter(
+        runtime=Runtime(), governance=Governance(), budget=budget,
+        worker_id="reconciler-authorization-scope",
+        snapshot_resolver=lambda _intent: snapshot,
+    )
+    with pytest.raises(ConflictError):
+        adapter.reconcile("intent-1")
+    assert budget.settled is False
+
+
+def test_reconciliation_rejects_snapshot_principal_not_authorized_before_settlement():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    auth.principal_id = "different-authorized-principal"
+
+    class Governance:
+        def get_intent(self, _intent_id):
+            return SimpleNamespace(**{**intent.__dict__, "state": "SUBMITTED"})
+
+        def claim_reconciliation(self, _intent_id, *, worker_id, lease_seconds):
+            return intent
+
+        def get_runtime_submission_recorded_at(
+            self, _intent_id, *, runtime_name, runtime_execution_id
+        ):
+            return "2026-12-19T12:00:00+00:00"
+
+        def get_authorization(self, _authorization_id):
+            return auth
+
+    class Budget:
+        def __init__(self):
+            self.settled = False
+
+        def mark_unknown(self, _intent_id, *, reason):
+            pass
+
+        def reconcile_execution(self, *_args, **_kwargs):
+            self.settled = True
+
+    class Runtime:
+        def inspect_task(self, _runtime_id):
+            return raw
+
+        def read_artifact(self, _runtime_id, _artifact_id):
+            return artifact
+
+    budget = Budget()
+    adapter = SCCOpportunityReconciliationAdapter(
+        runtime=Runtime(), governance=Governance(), budget=budget,
+        worker_id="reconciler-authorization-principal",
+        snapshot_resolver=lambda _intent: snapshot,
+    )
+    with pytest.raises(ConflictError, match="principal"):
+        adapter.reconcile("intent-1")
+    assert budget.settled is False
 
 
 def _persisted_resolver_fixture(tmp_path):
