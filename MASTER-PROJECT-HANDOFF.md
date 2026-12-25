@@ -442,3 +442,22 @@ La corrección elimina la necesidad de anteponer `packages/scc_governance/src` a
 **Límite de evidencia:** estos resultados son suites locales de paquetes y comprobaciones de importación. No constituyen E2E autenticada de SCC → CAYU 0.28.0 → executor → reconciliación/QCID, ni prueban identidad autenticada del executor CAYU. No se ejecutó `compileall` en esta última tanda. La advertencia Starlette/httpx permanece como deuda de compatibilidad de test, no como fallo de prueba.
 
 PR #51 permanece abierto y Draft. No se ejecutó GitHub Actions, no se fusionó el PR y no se habilitó producción.
+
+
+## 2026-12-25 — Corrección de descubrimiento de prueba
+
+Durante el endurecimiento del PR #51 se detectó que
+`test_project_director_reads_task_scoped_cayu_observations_without_plan_mutation`
+había quedado después del bloque `if __name__ == "__main__"`, con indentación dentro
+de dicho bloque. Pytest no descubre esa función como método de
+`ProjectDirectorPersistenceTests`.
+
+Corrección aplicada en el commit
+`4b494115a894a3653f6acad9e8cc94d9cd540d85`: el método se reubicó dentro de la
+clase de pruebas y antes del bloque de ejecución directa del módulo.
+
+Estado de evidencia:
+- Corrección de ubicación integrada en la rama del PR.
+- La suite debe volver a ejecutarse contra el HEAD posterior a la corrección.
+- No se atribuye todavía PASS a esta prueba ni a la suite posterior al cambio.
+- No se ejecutó CI/Actions ni E2E.
