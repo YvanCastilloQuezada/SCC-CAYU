@@ -216,6 +216,8 @@ class ProjectControlViewService:
         task_refs: dict[str, list[str]] = defaultdict(list)
         units: dict[str, str] = {}
         windows: dict[str, list[tuple[str, str, float]]] = defaultdict(list)
+        demand_counts: dict[str, int] = defaultdict(int)
+        window_counts: dict[str, int] = defaultdict(int)
         invalid_window_resources: set[str] = set()
         for record in demands:
             payload = record["payload"]
@@ -226,6 +228,7 @@ class ProjectControlViewService:
                 or amount < 0):
                 continue
             totals[resource_id] += float(amount)
+            demand_counts[resource_id] += 1
             task_refs[resource_id].append(str(payload.get("task_id", "")))
             if isinstance(unit, str):
                 units[resource_id] = unit
@@ -240,6 +243,7 @@ class ProjectControlViewService:
                     or finish_dt <= start_dt):
                     raise ValueError
                 windows[resource_id].append((start_dt.isoformat(), finish_dt.isoformat(), float(amount)))
+                window_counts[resource_id] += 1
             except (TypeError, ValueError):
                 invalid_window_resources.add(resource_id)
         rows = []
@@ -251,7 +255,8 @@ class ProjectControlViewService:
             demand = totals.get(resource_id, 0.0)
             intervals = windows.get(resource_id, [])
             peak_demand = None
-            if intervals and resource_id not in invalid_window_resources:
+            if (intervals and resource_id not in invalid_window_resources
+                and window_counts[resource_id] == demand_counts[resource_id]):
                 points = []
                 for start, finish, amount in intervals:
                     points.append((start, 1, amount))
