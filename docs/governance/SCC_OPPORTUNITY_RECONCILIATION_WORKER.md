@@ -88,3 +88,36 @@ The CAYU opportunity workflow consumes `snapshot_id` and `snapshot_digest` from 
 ### Snapshot-bound artifact readback — 2026-12-25
 
 The machine-only CAYU artifact readback route now enforces the same Snapshot identity across the persisted task input context, completed task result, publication receipt, and ArtifactStore metadata. It returns `snapshot_id` and `snapshot_digest` with the verified artifact projection. The HTTP readback test fixture now includes this identity and asserts both returned values. This closes the producer/readback contract gap only; SCC-side verification against the immutable persisted Snapshot remains required in `packages/scc_governance`. No Python test execution or cross-process E2E is claimed for this commit.
+
+
+### QCID and Copilot integration — 2026-12-25
+
+The SCC governance package now carries the canonical QCID evidence store and
+its project-scoped read-only Copilot query:
+
+- `packages/scc_governance/src/scc_core/quality_director.py` stores append-only
+  assessments, findings, independent verifications, mitigation evidence,
+  gate recommendations and improvement proposals in the SCC SQLite database.
+- `SCCCopilot` obtains the QCID store from the same canonical database unless
+  an explicit store is injected. The `scc.qcid_assess_gate` tool is exposed
+  only to project-bound Copilot sessions; unbound sessions cannot query it,
+  and cross-project arguments are rejected by the existing scope guard.
+- QCID remains a recommendation/evidence function. It does not authorize
+  dispatch, settle budget, change policy or accept a deliverable.
+- The nine-stage identifier contract is reused from
+  `lifecycle_stages.py`; QCID retains exact legacy-label lookup for historical
+  records and uses canonical IDs for new lifecycle evidence.
+
+The tests ported with this integration cover QCID persistence, independent
+verification, gate recommendations, canonical stage IDs, unbound Copilot
+rejection and cross-project isolation. They are authored but have not been
+executed against this branch.
+
+This integration does **not** yet establish automatic continuous invocation
+of Copilot, Project Director and QCID for every CAYU event. Project Director
+continues to own objectives and immutable plans; CAYU continues to own task
+execution and runtime events. The next integration boundary must consume
+CAYU's persisted task/result evidence and map it to SCC lifecycle transitions
+without adding a second scheduler, event store or task engine. Until that
+bridge and its cross-process tests are implemented, the three transversal
+functions must not be described as runtime-verified end-to-end.
