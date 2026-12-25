@@ -206,3 +206,81 @@ Los contratos anteriores son modelos de dominio y validadores básicos, no una a
 - SCC Copilot construye el store sobre la misma base SQLite canónica y lo inyecta en la proyección de monitorización. La lectura sigue siendo project-bound y read-only.
 - La ausencia de asignación se representa como `UNASSIGNED`, no como una identidad inventada.
 - Se actualizó el test de monitorización para reflejar el estado explícito. No se ejecutó pytest.
+
+
+## Persistencia funcional básica — cronograma y registros de dirección — 2026-12-25
+
+### Cronograma versionado
+
+Nuevo módulo: `scc_core.project_schedule.ProjectScheduleStore`.
+
+- Persiste revisiones en la misma base SQLite canónica SCC.
+- Exige que el plan exista, pertenezca al proyecto y esté publicado.
+- Exige que cada tarea programada pertenezca al plan; valida duplicados, intervalos y timestamps con zona horaria.
+- Soporta revisiones DRAFT/PUBLISHED, publicación idempotente y vínculo `supersedes_schedule_id` para replanificación.
+- Las revisiones publicadas no se pueden actualizar ni borrar mediante triggers SQLite.
+- ProjectMonitoringService lee la última revisión publicada y presenta fechas planificadas por tarea.
+- Copilot obtiene esta información por `scc.project_plan_monitoring`; no se añade una base de datos de Gantt separada.
+
+### Registros de inteligencia del proyecto
+
+Nuevo módulo: `scc_core.project_director_records.ProjectDirectorRecordStore`.
+
+Registra de forma append-only, con versión y referencias de evidencia:
+- RISK
+- RECOMMENDATION
+- SCENARIO
+- ARCHITECTURE_DECISION
+- INTEGRATION_CHECKPOINT
+- TECHNICAL_DEBT
+- LESSON
+- RESOURCE_DEMAND
+- RESOURCE_CAPACITY
+
+Cada registro pertenece a un proyecto SCC; cuando incluye plan, se valida que el plan pertenezca al mismo proyecto. Las nuevas versiones enlazan el registro anterior mediante `supersedes_record_id`. Las recomendaciones requieren problema, acción propuesta, confianza válida y referencias de evidencia. Un registro no autoriza ejecución ni sustituye la decisión SCC.
+
+La supervisión incorpora contadores y lista de registros del plan. Copilot expone `scc.project_director_records` con aislamiento por proyecto.
+
+### Ruta crítica y capacidad
+
+Se incorporan `calculate_critical_path` y `check_resource_capacity` en `project_director_contracts.py`.
+
+- CPM determinista sobre un DAG de tareas y duraciones estimadas.
+- Calcula inicio/fin temprano, inicio/fin tardío, holgura y tareas críticas.
+- Rechaza IDs duplicados, duraciones inválidas, dependencias desconocidas y ciclos.
+- Compara demanda con capacidad declarada y devuelve WITHIN_CAPACITY, OVER_CAPACITY, NO_CAPACITY o ZERO_DEMAND.
+
+Estas funciones son deterministas y explicables. No son todavía un optimizador multi-recurso con calendario, turnos, dependencias de skills, costos de GPU ni asignación automática. Las duraciones siguen siendo estimaciones de entrada.
+
+### Actuals y verificación
+
+El modelo mantiene `actual_start` y `actual_finish` como null en la supervisión actual. El esquema durable de dispatch existente no ofrece timestamps separados y autenticados de inicio/fin de CAYU que permitan probar esos hitos. No se reutiliza `updated_at` como sustituto. La desviación se calcula únicamente cuando se aporta una fuente verificable y su referencia de evidencia.
+
+### Pruebas añadidas
+
+- `tests/test_project_schedule.py`: creación/publicación, pertenencia al plan/proyecto, timezone, revisión enlazada e inmutabilidad.
+- `tests/test_project_director_records.py`: persistencia, alcance, evidencia de recomendaciones, versionado e inmutabilidad.
+- Actualización de `tests/test_project_director_contracts.py`: CPM, ciclos y capacidad.
+- Actualización de `tests/test_project_monitoring.py`: lectura de cronograma y ausencia de actuals fabricados.
+
+Comando local previsto:
+```bash
+cd packages/scc_governance
+python -m pytest -q \
+  tests/test_project_director_contracts.py \
+  tests/test_project_schedule.py \
+  tests/test_project_director_records.py \
+  tests/test_project_monitoring.py \
+  tests/test_scc_specialist_assignments.py \
+  tests/test_qcid_copilot_integration.py
+```
+
+No se han ejecutado estas pruebas. No se declara PASS ni E2E.
+
+### Estado de integración
+
+- ProjectScheduleStore está conectado a ProjectMonitoringService y SCC Copilot.
+- ProjectDirectorRecordStore está conectado al snapshot y a la herramienta project-bound `scc.project_director_records`.
+- Los contratos de escenarios, arquitectura, integración, deuda y lecciones ahora tienen un almacén append-only básico; no existe aún evaluación automática ni workflow de aprobación para cada tipo.
+- Portafolio sigue usando el catálogo canónico de proyectos SCC; no se crea un catálogo duplicado.
+- El cockpit visual/Gantt/Kanban no se ha modificado en esta fase; Copilot ya puede consultar la proyección canónica.
