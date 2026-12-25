@@ -331,3 +331,28 @@ Resultado informado por el entorno local: **24 passed in 0.41s**, sin fallos; co
 La prueba `test_real_governed_dispatch_resolves_exact_persisted_snapshot` crea un Snapshot persistido, registra una autorización preaprobada ligada al digest exacto, ejecuta `GovernedDispatchCoordinator.dispatch()`, recupera el intent mediante `get_intent_for_operation()` y resuelve el Snapshot mediante `PersistedSnapshotResolver`. Verifica igualdad exacta del Snapshot, digest aprobado y una única llamada de submit al runtime simulado. No construye manualmente el vínculo durable de dispatch.
 
 Esta evidencia valida el flujo integrado SCC Coordinator → OperationRequest persistida → DispatchIntent → PersistedSnapshotResolver bajo runtime simulado. **No es E2E contra CAYU 0.28.0**, no verifica identidad autenticada del executor CAYU y no habilita ejecución productiva. Las pruebas de otros módulos/paquetes del PR no quedan cubiertas por este resultado focalizado. PR #51 continúa Draft y abierto, sin merge ni CI/Actions.
+
+
+### Validación completa de SCC Governance y contrato bootstrap CAYU 0.28.0 — 2026-12-25
+
+La prueba de bootstrap heredada que dependía de importar CAYU 0.27.0 y quedaba omitida por `skipif` fue sustituida por una prueba del contrato vigente del adaptador CAYU 0.28.0. La prueba construye `build_cayu_scc_integration()` con configuración de entorno, comprueba el runtime `cayu`, verifica que el transporte está configurado y confirma que el dispatch permanece deshabilitado bajo `DenyByDefaultExecutionPolicy`. La construcción no inicia workers ni realiza llamadas de red. No se reintrodujo código ni dependencia operativa de CAYU 0.27.0.
+
+La primera ejecución reveló una aserción de prueba inválida: intentaba leer `integration.runtime.transport`, atributo que no forma parte de `CayuRuntimeAdapter`. Se corrigió la prueba para inspeccionar el atributo de transporte realmente mantenido por el adaptador (`_transport`); no se modificó el runtime para acomodar la prueba.
+
+**Validación local confirmada por el usuario:** rama `integration/qcid-copilot-lifecycle-20261225`, commit `c5e5c1f4a63f836539f6fae56364fea77aa3c44e`, Python 3.14.4.
+
+Comandos ejecutados desde `packages/scc_governance`:
+
+```bash
+python3.14 -m compileall -q src tests
+
+uv run --no-project \\
+  --python 3.14.4 \\
+  --with pytest \\
+  --with pypdf \\
+  python -m pytest -q -rs
+```
+
+Resultado: **542 passed, 34 subtests passed in 6.50s; 0 failed y 0 skipped**. La compilación terminó correctamente. La sustitución del test elimina el skip legado y el contrato actual de bootstrap queda cubierto por una prueba ejecutada.
+
+Alcance: validación completa del paquete `scc_governance` en ese commit. No es una ejecución E2E contra un despliegue CAYU 0.28.0; no valida conectividad real, workers productivos ni identidad autenticada del executor CAYU. La identidad del principal SCC que autoriza y el worker SCC que despacha/reconcilia no prueban la identidad del executor CAYU. PR #51 permanece abierto y Draft, sin merge, sin activar CI/Actions ni habilitar producción.
