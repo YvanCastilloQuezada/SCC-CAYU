@@ -550,3 +550,22 @@ Se realizaron dos capas independientes de endurecimiento antes de continuar con 
 - Se conserva la cobertura previa de portafolio, persistencia canónica, simulación y cursores.
 
 **Estado:** cambios y pruebas publicados en PR #51. No se han ejecutado localmente ni mediante CI; no se declara PASS. La validación de ejecución sigue siendo necesaria. Los gestores no autorizan despacho, aceptación, cambio de plan ni avance de gates.
+
+
+### Contrato de inteligencia de optimización y ciclo de decisión — 2026-12-25
+
+Se verificó el motor ProjectRecommendationEngine y se integró el contrato de nueve pasos en cada recomendación, reutilizando el motor y el almacén ProjectDirectorRecordStore existentes; no se creó un motor paralelo:
+
+1. Problema detectado (`problem_detected`).
+2. Evidencia y referencias (`evidence.references`), sin convertir una referencia en verificación QCID.
+3. Impacto sobre el proyecto (`project_impact`).
+4. Alternativas (`alternatives`), incluyendo acción propuesta y continuidad de la situación actual.
+5. Comparación explícita en tiempo, costo, calidad y riesgo (`comparison`). Las cifras se dejan sin cuantificar cuando no existen datos comparables; no se fabrican estimaciones.
+6. Recomendación principal (`primary_recommendation`).
+7. Confianza y supuestos (`confidence`, `assumptions`).
+8. Autorización SCC requerida y estado pendiente (`authorization`).
+9. Resultado posterior (`post_decision_result`): inicia como `AWAITING_SCC_DECISION` y se completa al registrar decisión/outcome con evidencia en el ledger canónico de recomendaciones. `record_decision_outcome` rechaza segunda decisión para la misma recomendación.
+
+Durante esta revisión también se corrigió un defecto de paginación en la lectura de telemetría de tokens: el procesamiento estaba fuera del bucle de eventos y no avanzaba el cursor ni terminaba correctamente. Ahora procesa cada evento dentro de su página y avanza por el cursor completo, incluyendo `runtime_execution_id`. Se alineó también el cursor de telemetría de modelos con la clave de orden total.
+
+Pruebas añadidas para el contrato de nueve pasos, el recorrido/terminación de telemetría y la persistencia/lectura del resultado posterior a decisión. Estado: código y pruebas publicados; aún no ejecutados. La comparación de tiempo/costo/calidad/riesgo permanece explícitamente no cuantificada si las fuentes no aportan estimaciones comparables. SCC conserva la autorización; el motor no ejecuta ni aplica recomendaciones.
