@@ -72,7 +72,7 @@ class ProjectControlViewTests(unittest.TestCase):
         records.append(project_id=self.project.project_id, plan_id=self.plan_id,
                        record_type="RESOURCE_DEMAND",
                        payload={"resource_id": "gpu", "task_id": self.a.task_id,
-                                "units": 8, "unit_name": "GB"})
+                                "units": 8, "unit_name": "GB",\n                                "window_start_at": "2026-12-25T09:00:00-05:00",\n                                "window_finish_at": "2026-12-25T10:00:00-05:00"})
         records.append(project_id=self.project.project_id, plan_id=self.plan_id,
                        record_type="RESOURCE_CAPACITY",
                        payload={"resource_id": "gpu", "available_units": 6,
@@ -83,7 +83,7 @@ class ProjectControlViewTests(unittest.TestCase):
                                 "impact": 4, "mitigation": "Reserve capacity"})
         self.director.publish_plan_revision(self.plan_id)
         capacity = self.views.resource_capacity(self.project.project_id, self.plan_id)
-        self.assertEqual(capacity["resources"][0]["status"], "OVER_CAPACITY")
+        self.assertEqual(capacity["resources"][0]["status"], "OVER_CAPACITY")\n        self.assertEqual(capacity["resources"][0]["peak_concurrent_demand_units"], 8)
         risks = self.views.risk_register(self.project.project_id, self.plan_id)
         self.assertEqual(risks["summary"]["critical"], 1)
         dashboard = self.views.executive_dashboard(self.project.project_id)
