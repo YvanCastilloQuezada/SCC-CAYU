@@ -416,6 +416,57 @@ class QualityDirectorStore:
                           item.status, item.author_id, item.created_at))
         return item
 
+    def execution_evidence_bundle(
+        self, *, project_id: str, task_id: str, gate: str, limit: int = 250
+    ) -> dict:
+        """Read scoped CAYU evidence alongside the existing QCID gate recommendation.
+
+        This is evidence retrieval only: it never creates an assessment, finding,
+        verification or disposition, and never changes gate state.
+        """
+        project = _text(project_id, "project_id")
+        task = _text(task_id, "task_id")
+        gate_name = _text(gate, "gate")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValidationError("limit must be between 1 and 500")
+        with closing(self._connect()) as conn:
+            if not conn.execute(
+                "SELECT 1 FROM projects WHERE project_id=?", (project,)
+            ).fetchone():
+                raise NotFoundError("Project not found")
+            has_projection = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='cayu_event_projection'"
+            ).fetchone()
+            if has_projection is None:
+                observations = ()
+            else:
+                rows = conn.execute(
+                    """SELECT runtime_execution_id,session_id,sequence,event_id,
+                              payload_digest,payload_json,projected_at
+                       FROM cayu_event_projection
+                       WHERE project_id=? AND task_id=?
+                       ORDER BY projected_at,session_id,sequence LIMIT ?""",
+                    (project, task, limit),
+                ).fetchall()
+                observations = tuple({
+                    "runtime_execution_id": row["runtime_execution_id"],
+                    "session_id": row["session_id"],
+                    "sequence": row["sequence"],
+                    "event_id": row["event_id"],
+                    "payload_digest": row["payload_digest"],
+                    "event": json.loads(row["payload_json"]),
+                    "projected_at": row["projected_at"],
+                } for row in rows)
+        return {
+            "project_id": project,
+            "task_id": task,
+            "gate": gate_name,
+            "observations": observations,
+            "gate_assessment": self.assess_gate(project_id=project, gate=gate_name),
+            "assessment_created": False,
+        }
+
     def assess_gate(self, *, project_id: str, gate: str) -> GateAssessment:
         gate_name = _text(gate, "gate")
         stage_column = "lifecycle_stage_id" if gate_name in LIFECYCLE_STAGE_IDS else "lifecycle_stage"
