@@ -475,3 +475,27 @@ La frontera futura debe mantener separadas:
 No se añade `executor_id` al evento ni se acepta metadata/payload declarativo como atestación. Antes de aceptar evidencia atribuida al executor, la atestación debe proceder del host/plataforma confiable y quedar ligada a task ID, session ID, dispatch intent, Snapshot digest, claim generation y contexto de lease/fencing. La identidad del emisor de un evento puede ser distinta y debe conservarse como tal.
 
 **Estado:** inspección fuente CAYU 0.28.0 y verificación local de consistencia de instalación documentadas. No se ha implementado todavía una atestación de workload ni se ha probado un despliegue real. No se declara E2E ni habilitación productiva.
+
+### Contrato de atestación de workload — diseño previo a implementación
+
+La identidad autenticada del executor no se obtiene de `worker_id`, hostname, PID, `task_worker_id`, etiquetas, metadata de Task/RunRequest ni payload de evento. Esos valores pueden formar parte de la correlación, pero no son raíces de confianza.
+
+El contrato mínimo de atestación que deberá verificarse en SCC es:
+
+1. **Issuer confiable:** identidad emitida por el supervisor/plataforma o por un canal autenticado cuya credencial no sea elegida por la tarea.
+2. **Workload subject:** identidad estable del servicio/proceso autorizado para ejecutar el worker CAYU.
+3. **Execution binding:** task ID CAYU, session ID, SCC task ID, dispatch intent ID y digest del Snapshot aprobado.
+4. **Claim binding:** claim generation y contexto de lease/fencing obtenidos del TaskStore CAYU al reclamar la tarea.
+5. **Freshness/replay protection:** emisión, expiración, nonce o identificador único y rechazo de atestaciones repetidas fuera de la misma ejecución autorizada.
+6. **Integrity:** firma verificable o canal autenticado con protección de integridad; nunca confiar en un objeto JSON que el worker envíe sin autenticación.
+7. **Event attribution:** el emisor del evento se registra por separado. Un evento producido por un agente, herramienta o servicio no hereda automáticamente la identidad del proceso worker.
+8. **Fail-closed:** falta de identidad, firma inválida, lease vencido, claim generation diferente, Snapshot/intent sustituido o replay deja la evidencia en estado no verificable/UNKNOWN y bloquea la liquidación.
+
+La implementación concreta depende de la topología de ejecución y no se debe seleccionar por intuición:
+
+- **Proceso local bajo systemd:** evaluar identidad de servicio y credenciales entregadas por systemd, con un verificador local protegido; si se usa socket Unix, comprobar credenciales del peer en el servidor y limitar permisos del socket. Un secreto estático compartido dentro de variables de entorno no basta por sí solo para distinguir procesos que pueden leerlo.
+- **Contenedor/plataforma:** usar identidad de workload y credenciales de corta duración emitidas por el runtime/plataforma, preferentemente mTLS o un mecanismo equivalente verificable por SCC. No confiar en variables de entorno o labels autodeclarados por el contenedor como prueba.
+
+No se introduce aún una implementación específica, porque la elección incorrecta de la raíz de confianza produciría una atestación circular: el mismo worker que afirma su identidad sería también quien controla la credencial usada para probarla.
+
+**Criterio de entrada a implementación:** documentar el supervisor/plataforma real, el límite de privilegios del worker, quién puede leer/emitir credenciales y cómo SCC verifica su origen. Después implementar un único proveedor de identidad para ese despliegue, con pruebas de falsificación, expiración, replay, sustitución de claim y correlación Snapshot/intent. No crear un segundo sistema de leases ni un bus paralelo de eventos.
