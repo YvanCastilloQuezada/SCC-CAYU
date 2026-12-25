@@ -147,10 +147,12 @@ class ProjectDirectorEngines:
 
     def inspect_plan(self, plan_id: str, *, token_warning_threshold: int = 100_000) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
+        plan_digest = self.director.plan_revision_digest(plan_id)
         result = {
             "contract": "scc.project_director.three_engines.v1",
             "project_id": plan.project_id, "plan_id": plan_id,
             "plan_revision": plan.revision,
+            "plan_revision_digest_sha256": plan_digest,
             "engines": {
                 "planning_scheduling": self.planning.inspect(plan_id),
                 "supervision_control": self.supervision.inspect(plan_id),
@@ -166,4 +168,6 @@ class ProjectDirectorEngines:
             },
             "read_only": True,
         }
+        for engine_result in result["engines"].values():
+            engine_result["plan_revision_digest_sha256"] = plan_digest
         return result
