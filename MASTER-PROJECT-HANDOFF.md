@@ -252,3 +252,9 @@ Se eliminaron límites silenciosos de lectura que podían sesgar la supervisión
 - Se ampliaron `test_project_director_engines.py` para comprobar la huella común y completitud declarada; se añadió a `test_project_director_records.py` una prueba de paginación por offset y rechazo de offset negativo.
 
 **Validación:** los cambios y pruebas están incorporados a la rama. No se han ejecutado en un entorno Python; no se declara PASS ni E2E. La paginación usa lecturas secuenciales sobre el almacén canónico; no se ha añadido un ledger alternativo. La respuesta sigue siendo de solo lectura y no autoriza dispatch, reasignación, aceptación ni avance de gates. No se ejecutó CI/Actions, no se fusionó PR #51 ni se habilitó producción.
+
+### Consistencia y API de los tres motores Project Director — 2026-12-25
+
+La composición de los tres motores ahora calcula la huella SHA-256 de la revisión antes y después de las proyecciones. Si un plan DRAFT cambia durante la consulta, la operación falla cerrada en vez de asociar salidas de revisiones distintas. La respuesta declara `consistency.plan_digest_verified_before_and_after`. Se añadió prueba HTTP autenticada para `GET /v1/plan-revisions/{plan_id}/engines`, verificando el contrato y la misma huella en los tres motores.
+
+Límite explícito: esta comprobación no convierte todas las lecturas de tareas, asignaciones, registros, cronograma y observaciones en una única transacción SQLite. No se afirma snapshot multialmacén atómico. Pruebas escritas, aún no ejecutadas; sin CI/Actions, merge ni producción.
