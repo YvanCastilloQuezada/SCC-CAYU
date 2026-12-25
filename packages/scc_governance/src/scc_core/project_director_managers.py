@@ -27,8 +27,10 @@ class ProjectPortfolioManager:
         items = []
         for project in projects:
             tasks = self.store.list_tasks(project_id=project.project_id, limit=500, offset=0)
-            records = self.records.list_records(project_id=project.project_id, limit=500)
-            portfolio = next((item for item in records if item["record_type"] == "PORTFOLIO"), None)
+            records = self.records.list_records(
+                project_id=project.project_id, record_type="PORTFOLIO", limit=10
+            )
+            portfolio = records[0] if records else None
             payload = portfolio["payload"] if portfolio else {}
             items.append({
                 "project_id": project.project_id,
@@ -153,8 +155,18 @@ class TechnicalDebtManager:
         )
 
     def list_open(self, *, project_id: str, plan_id: str | None = None):
-        rows = self.records.list_records(project_id=project_id, plan_id=plan_id, record_type="TECHNICAL_DEBT")
-        return tuple(row for row in rows if row["status"] == "OPEN")
+        rows = []
+        created_at = record_id = None
+        while True:
+            page = self.records.list_records(
+                project_id=project_id, plan_id=plan_id, record_type="TECHNICAL_DEBT",
+                limit=500, after_created_at=created_at, after_record_id=record_id,
+            )
+            rows.extend(row for row in page if row["status"] == "OPEN")
+            if len(page) < 500:
+                break
+            created_at, record_id = page[-1]["created_at"], page[-1]["record_id"]
+        return tuple(rows)
 
 
 class KnowledgeLessonManager:
@@ -171,8 +183,15 @@ class KnowledgeLessonManager:
         )
 
     def reusable_lessons(self, *, project_id: str):
-        return tuple(
-            row for row in self.records.list_records(
-                project_id=project_id, record_type="LESSON"
-            ) if row["payload"].get("reusable") is True
-        )
+        reusable = []
+        created_at = record_id = None
+        while True:
+            page = self.records.list_records(
+                project_id=project_id, record_type="LESSON", limit=500,
+                after_created_at=created_at, after_record_id=record_id,
+            )
+            reusable.extend(row for row in page if row["payload"].get("reusable") is True)
+            if len(page) < 500:
+                break
+            created_at, record_id = page[-1]["created_at"], page[-1]["record_id"]
+        return tuple(reusable)
