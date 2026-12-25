@@ -17,6 +17,21 @@ def test_new_project_selects_route_a_and_opportunity_committee():
     assert result.initial_stage_name == "preliminary_study"
     assert result.initial_agents == ("sdlc.discovery", "sdlc.customer_discovery")
     assert result.committee_required is True
+    assert result.lifecycle_phases == (
+        "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
+        "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+        "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+        "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
+        "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
+        "VERIFICACION_ACEPTACION_OPERACION",
+    )
+    assert result.execution_preconditions == (
+        "INVESTMENT_DECISION_RECORDED",
+        "DESIGN_REVIEW_APPROVED_NO_BLOCKING_FINDINGS",
+        "ELEVEN_ARTIFACT_DESIGN_PACKAGE_FROZEN",
+        "IMPLEMENTATION_BASELINE_SNAPSHOT_DIGEST_VERIFIED",
+        "EXACT_SCC_AUTHORIZATION_ACTIVE",
+    )
 
 
 def test_existing_project_selects_route_b_without_forcing_committee():
@@ -32,6 +47,13 @@ def test_existing_project_selects_route_b_without_forcing_committee():
     assert result.initial_stage_name == "diagnosis_and_discovery"
     assert result.committee_required is False
     assert "sdlc.security" in result.initial_agents
+    assert result.lifecycle_phases == (
+        "DIAGNOSTICO_DESCUBRIMIENTO", "EVALUACION_ESTADO_FACTIBILIDAD",
+        "ESTRATEGIA_INTERVENCION", "ARQUITECTURA_PLAN_OBJETIVO",
+        "EJECUCION_CONTROLADA", "VALIDACION_ACEPTACION",
+        "OPERACION_EVOLUCION",
+    )
+    assert "EXACT_SCC_AUTHORIZATION_ACTIVE" in result.execution_preconditions
 
 
 def test_existing_project_can_request_committee_at_feasibility_gate():
@@ -56,6 +78,8 @@ def test_missing_project_kind_requires_clarification_and_assigns_nobody():
     assert result.lifecycle_route == "UNDECIDED"
     assert result.initial_agents == ()
     assert result.initial_stage == 0
+    assert result.lifecycle_phases == ()
+    assert result.execution_preconditions == ()
 
 
 def test_project_identity_is_mandatory():
