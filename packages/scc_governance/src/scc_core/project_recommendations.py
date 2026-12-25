@@ -299,7 +299,15 @@ class ProjectRecommendationEngine:
             capacity_record = capacity_by_resource.get(resource_id)
             amount = payload.get("units")
             available = capacity_record.get("payload", {}).get("available_units") if capacity_record else None
-            if (isinstance(amount, (int, float)) and not isinstance(amount, bool)
+            demand_unit = payload.get("unit_name")
+            capacity_unit = capacity_record.get("payload", {}).get("unit_name") if capacity_record else None
+            units_compatible = (
+                isinstance(demand_unit, str) and demand_unit.strip()
+                and isinstance(capacity_unit, str) and capacity_unit.strip()
+                and demand_unit.strip() == capacity_unit.strip()
+            )
+            if (units_compatible
+                and isinstance(amount, (int, float)) and not isinstance(amount, bool)
                 and isinstance(available, (int, float)) and not isinstance(available, bool)
                 and amount > available):
                 overloaded.append((item, capacity_record))
@@ -329,6 +337,9 @@ class ProjectRecommendationEngine:
                 for key in ("total_tokens", "prompt_tokens", "completion_tokens", "latency_ms", "gpu_memory_mb"):
                     value = payload.get(key, usage.get(key))
                     if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                        if key == "gpu_memory_mb":
+                        metrics[key] = max(metrics[key], float(value))
+                    else:
                         metrics[key] += float(value)
                 model_event_refs[model_id].append(str(event.get("event_id", "cayu-event")))
         if model_metrics:
@@ -386,6 +397,8 @@ class ProjectRecommendationEngine:
                 "Specialist load is approximated by active assignment count, not measured effort.",
                 "Equivalent work and external dependencies are keyword/heuristic signals requiring specialist review.",
                 "Token/model analysis is omitted when explicit usage telemetry is unavailable.",
+                "GPU memory is aggregated as peak observed memory, not summed across events.",
+                "Resource pressure recommendations compare only matching declared units.",
                 "Model optimization requires comparable quality benchmarks; no model is switched automatically.",
                 "Performance learning surfaces recorded lessons; it does not fine-tune models.",
                 "No task, assignment, schedule, lifecycle gate or authorization is changed.",
