@@ -197,13 +197,19 @@ class ProjectRecommendationEngine:
                 token_evidence[:50], 0.95)
 
         # 7. Completed deliverables without traceable evidence.
-        evidence_records = [ref for record in records for ref in record.get("evidence_refs", [])]
+        evidence_tasks = {
+            str(record.get("payload", {}).get("task_id"))
+            for record in records
+            if isinstance(record.get("payload"), dict)
+            and record.get("evidence_refs")
+            and record["payload"].get("task_id")
+        }
         for task_id in plan.ordered_task_ids:
             task = tasks[task_id]
             if task.status not in {TaskStatus.DONE, TaskStatus.IN_REVIEW}:
                 continue
             observations = self.director.list_execution_observations(plan.project_id, task_id, limit=500)
-            if not observations and not evidence_records:
+            if not observations and task_id not in evidence_tasks:
                 add("DELIVERABLE_WITHOUT_EVIDENCE", "HIGH",
                     "Exigir evidencia para entregables",
                     f"La tarea completada {task_id} no tiene observaciones CAYU ni referencias de evidencia registradas en el plan.",
