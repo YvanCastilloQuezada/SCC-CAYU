@@ -311,7 +311,7 @@ class ProjectControlViewService:
             if plan is None:
                 continue
             board = self.kanban(plan.plan_id)
-                counts = board["counts"]
+            counts = board["counts"]
             records = self.records.list_records(project_id=project_id, plan_id=plan.plan_id, limit=500)
             row = {"objective_id": objective.objective_id, "plan_id": plan.plan_id,
                    "revision": plan.revision, "task_count": len(plan.ordered_task_ids),
