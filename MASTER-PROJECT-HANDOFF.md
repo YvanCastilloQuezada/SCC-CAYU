@@ -105,7 +105,22 @@ Estos contratos son una base de dominio. No se debe confundir su existencia con 
 - Vistas cockpit Gantt/Kanban/portfolio y herramientas Copilot project-bound.
 - Integración E2E, pruebas de aislamiento, migraciones y pruebas de regresión.
 
-## 8. Pruebas y evidencia
+
+
+## 8.1. Avance funcional adicional — cronograma, registros y algoritmos
+
+Implementado en la rama de integración:
+
+- `ProjectScheduleStore`: persistencia de cronogramas DRAFT/PUBLISHED, validación de plan/proyecto/tareas, fechas ISO-8601 con zona horaria, revisiones enlazadas y triggers de inmutabilidad.
+- `ProjectMonitoringService`: consulta la última revisión publicada y proyecta fechas planificadas; no fabrica fechas reales.
+- `ProjectDirectorRecordStore`: persistencia append-only/versionada para riesgos, recomendaciones, escenarios, decisiones de arquitectura, checkpoints de integración, deuda técnica, lecciones, demanda y capacidad de recursos.
+- SCC Copilot: `scc.project_plan_monitoring` muestra el cronograma y el resumen; `scc.project_director_records` permite lectura project-bound de registros.
+- Algoritmos deterministas: CPM básico con holgura/ruta crítica y comprobación demanda/capacidad.
+- Pruebas añadidas para cronograma, registros, CPM, capacidad y monitorización.
+
+Los timestamps reales de inicio/fin siguen sin informarse: falta un contrato de ejecución CAYU que los pruebe de forma autenticada. Los registros append-only no equivalen a aprobaciones automáticas. El portafolio sigue reutilizando proyectos SCC, no una base paralela.
+
+## 9. Pruebas y evidencia
 
 Prueba nueva: `packages/scc_governance/tests/test_project_director_contracts.py`.
 
@@ -117,7 +132,7 @@ python -m pytest -q tests/test_project_director_contracts.py tests/test_project_
 
 Las pruebas añadidas no se han ejecutado en este cambio. No declarar PASS, CI, Actions, E2E o despliegue hasta disponer de evidencia.
 
-## 9. Próxima secuencia de endurecimiento
+## 10. Próxima secuencia de endurecimiento
 
 1. Persistencia versionada de cronogramas y validación de pertenencia al plan.
 2. Integración read-only de asignaciones y cronogramas en ProjectMonitoringService.
@@ -128,6 +143,6 @@ Las pruebas añadidas no se han ejecutado en este cambio. No declarar PASS, CI, 
 7. Exposición project-bound en Copilot y cockpit.
 8. Pruebas unitarias, migración, aislamiento, regresión y E2E con CAYU 0.28.0.
 
-## 10. Estado de PR y operación
+## 11. Estado de PR y operación
 
 PR #51 permanece Draft y abierto. No se fusiona, no se habilita ejecución productiva y no se ejecutan GitHub Actions como parte de este trabajo. Los cambios se mantienen en la rama de integración para revisión y endurecimiento posterior.
