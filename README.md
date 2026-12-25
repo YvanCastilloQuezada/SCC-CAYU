@@ -49,6 +49,7 @@ The development server is for trusted local use only. Do not expose it to a netw
 The integration uses CAYU 0.28.0 native tasks, one recoverable worker and ArtifactStore behind one authenticated HTTP machine route. It does not add a second task engine or governance database.
 
 - [Opportunity worker and authority boundary](docs/SCC_CAYU_OPPORTUNITY_WORKER.md)
+- [Governed reconciliation, QCID event evidence and executor-identity boundary](docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md)
 - [Dual-GPU five-agent runbook](docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md)
 - Task type: `scc.opportunity.evaluate`
 - Five agents: Strategy, Technical Feasibility, Financial Feasibility, Red Team and Integrator.
