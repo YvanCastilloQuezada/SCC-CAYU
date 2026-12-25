@@ -280,7 +280,7 @@ class SCCCopilot:
                 ),
                 "scc.project_plan_monitoring": _Tool(
                     "scc.project_plan_monitoring",
-                    "Read the project-scoped Project Director monitoring snapshot for a plan. Reports dependencies, task/operation status and explicit gaps in specialist assignment and scheduling. Read-only.",
+                    "Read the project-scoped Project Director monitoring snapshot for a plan, including dependencies, task/operation status, authorized specialist assignment metadata, published schedule dates and project intelligence records. Actual execution timestamps remain null unless authenticated evidence exists. Read-only.",
                     {"type": "object", "properties": {
                         "project_id": {"type": "string"},
                         "plan_id": {"type": "string"},
