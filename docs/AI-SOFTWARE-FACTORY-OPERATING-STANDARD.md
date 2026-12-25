@@ -50,9 +50,14 @@ The software-production organization includes these functional domains:
 
 | Functional domain | Primary responsibility |
 |---|---|
-| General Management / Product Direction | Strategy, portfolio, outcomes, priorities and cross-area decisions |
+| General Management / CEO | Corporate direction, strategy, portfolio, objectives, priorities, executive decisions and accountability |
+| Chief of Staff / Executive Coordination | Cross-functional coordination, priority follow-up, executive action register and escalation; does not replace the Project Director |
+| Operations Management / COO | Administrative and operational processes, capacity, productivity, service levels and resource coordination |
+| Finance / CFO | Financial planning, project budgets, cash flow, cost control, profitability, financial risk and reporting |
+| Accounting / Controller | Accounting records, reconciliation, financial controls, tax/compliance coordination and traceable financial reporting |
+| Administration | Contracts and document control, procurement workflow, supplier records, administrative support and organizational services; external commitments require SCC authorization |
 | Product Management / Business Analysis | Customer problem, product discovery, value, scope and requirements |
-| Project & Program Management | Plans, dependencies, schedule, resources, risks, changes and delivery |
+| Project & Program Management | Project direction, plans, dependencies, schedule, resources, risks, changes and delivery |
 | Requirements Engineering | Functional/non-functional requirements, traceability and acceptance criteria |
 | Software Architecture & Design | System boundaries, interfaces, data, technology decisions and architecture records |
 | Engineering / Development | Implementation, code review, maintainability and technical documentation |
@@ -67,6 +72,8 @@ The software-production organization includes these functional domains:
 Departments are durable responsibilities. Project teams are temporary, multidisciplinary assignments assembled for a specific product or change. Each work package has one accountable owner, contributors, reviewers, dependencies and acceptance evidence.
 
 ## 4. Six transversal capabilities
+
+The six cross-lifecycle capabilities are separate responsibilities: Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director and QCID. Project Director is not absorbed into QCID. Project Director controls project direction and conformance to the approved route; QCID independently controls quality and improvement. CAYU remains the operational manager/foreman for execution. SCC remains the administrative and governance authority.
 
 These capabilities participate across the lifecycle. They are logical responsibilities and may be fulfilled by existing SCC/CAYU components, qualified agents or bounded workflows. They do not imply six new runtimes or six always-on model calls.
 
@@ -86,7 +93,21 @@ Accompanies the owner throughout the lifecycle; recovers context, explains state
 
 ### 4.3 Project Director
 
-Maintains project/product direction: charter, outcomes, scope, requirements and architecture baselines, work breakdown, dependencies, milestones, resources, risks, issues, assumptions, decisions, change impact, acceptance criteria, evidence-linked status and next justified actions. It directs through SCC governance and CAYU native operations; it does not control workers directly.
+The Project Director is a distinct transversal project-control responsibility, not the Copilot and not QCID. It maintains the authoritative project direction and continuously checks that all work remains aligned with the approved objective, route, stage, scope, plan, dependencies, milestones, budget envelope, risks and acceptance criteria.
+
+Responsibilities:
+- maintain the project charter, outcomes, scope, requirements and architecture baselines;
+- maintain the work breakdown, work packages, dependency graph, critical path, schedule, milestones, resource/agent plan, risks, issues, assumptions and decision register;
+- track every activity from assignment through completion, including accountable owner, contributors, due date, predecessor/successor, status, evidence and blockers;
+- compare actual progress with the approved plan and forecast; detect delays, idle work, duplicated work, unauthorized scope drift, skipped gates, dependency violations and agents working outside their assigned package;
+- require status/evidence updates and route blockers to the responsible party; recommend pause, reassignment, replanning or escalation when work deviates;
+- keep CAYU operational task state reconciled with the SCC project baseline and approved schedule;
+- maintain change-impact analysis and submit scope, schedule, resource or budget changes to SCC for the required decision;
+- prepare stage-readiness and delivery recommendations, with evidence-linked status and next justified actions.
+
+Authority boundary: SCC owns the authoritative baseline, policy, budget, approvals and acceptance. The Project Director is accountable for project direction and conformance monitoring, but cannot create permissions, approve its own changes, authorize spending or production side effects. CAYU is the operational project foreman: it decomposes authorized work, allocates runtime agents/models/tools, dispatches tasks, monitors workers and returns execution evidence. The Project Director does not directly control workers or create a competing scheduler; it directs through SCC governance and CAYU native coordination interfaces.
+
+The Project Director's conformance control is distinct from QCID: it asks **“Are we doing the approved work, in the right sequence, within scope, schedule and dependencies?”** QCID asks **“Does the work and its process meet quality standards, and how can measurable outcomes improve?”** The Copilot asks **“What does the owner need to understand or decide, and how can the request/context be coordinated?”**
 
 ### 4.4 Agent Selector
 
@@ -118,6 +139,19 @@ Independence and authority:
 - The agent/workflow that implements an improvement must be distinct from the reviewer/verifier that certifies it. Where staffing constraints prevent full separation, record the limitation and require a stronger independent or human review.
 - Recommendations become changes only through the existing Project Director, SCC change-control/authorization and CAYU execution path.
 - Optimization must preserve security, correctness, maintainability and reproducibility. Faster or cheaper is not automatically better.
+
+## 4.7 SCC administrative and corporate-management functions
+
+SCC's governance boundary includes the administrative organization, not only technical authorization APIs. The OPC organizational catalog already defines opc.ceo, opc.chief_of_staff, opc.coo, opc.cfo, opc.accounting and opc.administration. These are governed roles/responsibilities; they need not each be a permanently running agent.
+
+- **General Manager / CEO:** corporate objectives, strategy, portfolio priorities and executive accountability.
+- **Chief of Staff:** follows executive priorities and cross-area actions, coordinates escalations and maintains the management action register.
+- **COO:** administrative/operational process coordination, capacity and productivity.
+- **CFO / Finance:** budgets, cash flow, cost forecasts, profitability, financial risk and financial reporting.
+- **Accounting / Controller:** accounting records, reconciliations, controls and compliance evidence.
+- **Administration:** document and contract records, procurement workflow, supplier administration and organizational support.
+
+These functions participate according to project risk and stage. A project may require all of them or only a subset. Financial, legal, procurement and contractual opinions must be evidenced by qualified roles; the existence of an agent profile does not confer professional accreditation or statutory authority. SCC persists decisions, budgets, approvals and audit records. CAYU may prepare calculations or draft documents but cannot approve budgets, sign contracts, place orders, pay invoices or commit the company without the required SCC/human authorization.
 
 ## 5. Standard software-product lifecycle and quality gates
 
