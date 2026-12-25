@@ -206,3 +206,13 @@ python -m pytest -q tests/test_web_app.py
 ```
 
 Operational limitation: `CayuEventReconciler.reconcile_task` is an explicit pull/reconcile operation. It is not a background daemon, scheduler, or always-on event consumer. It can be called by the existing reconciliation worker; automatic cadence/trigger wiring is intentionally not claimed until that worker's lifecycle is verified.
+
+### Event contract hardening — 2026-12-25
+
+A source inspection of the public CAYU repository's current `main` branch confirms that its public `Event` model carries `id`, `session_id`, `type` and object-valued `payload`; `EventRecord` carries the per-session `sequence` and the `event`. The event consumer now rejects malformed event identity/type/payload before attempting SQLite projection, rather than allowing missing fields to surface as an unclassified `KeyError`.
+
+The reconciler also rejects a repeated, blank or non-advancing session-list cursor. This prevents a malformed transport response from trapping a reconciliation call in an unbounded pagination loop.
+
+**Version qualification:** the upstream GitHub repository did not resolve a `0.28.0` tag/ref during this inspection. The source-shape observation above is therefore evidence from upstream `main`, not proof against the deployed/pinned CAYU 0.28.0 artifact. Exact version compatibility remains unverified and must be checked against the actual pinned source/package before production enablement.
+
+The hardening is code-reviewed at the repository level only. No Python tests, integration tests or cross-process E2E were executed in this environment.
