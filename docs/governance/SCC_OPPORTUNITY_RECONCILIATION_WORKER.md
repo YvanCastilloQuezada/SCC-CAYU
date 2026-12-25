@@ -356,3 +356,17 @@ uv run --no-project \\
 Resultado: **542 passed, 34 subtests passed in 6.50s; 0 failed y 0 skipped**. La compilación terminó correctamente. La sustitución del test elimina el skip legado y el contrato actual de bootstrap queda cubierto por una prueba ejecutada.
 
 Alcance: validación completa del paquete `scc_governance` en ese commit. No es una ejecución E2E contra un despliegue CAYU 0.28.0; no valida conectividad real, workers productivos ni identidad autenticada del executor CAYU. La identidad del principal SCC que autoriza y el worker SCC que despacha/reconcilia no prueban la identidad del executor CAYU. PR #51 permanece abierto y Draft, sin merge, sin activar CI/Actions ni habilitar producción.
+
+### Correlación explícita de autorización persistida — 2026-12-25
+
+Se endureció `SCCOpportunityReconciliationAdapter.reconcile()` para no aceptar una autorización únicamente porque su ID coincide:
+
+- Compara `authorization_id` recuperado con el intent previo y el intent reclamado.
+- Compara `project_id`, `plan_id` y `task_id` de la autorización persistida con el `DispatchIntent`.
+- Compara `ExecutionAuthorization.request_digest` con `DispatchIntent.approved_snapshot_digest`; no con el digest operativo del dispatch.
+- Tras resolver el Snapshot inmutable, compara `ExecutionAuthorization.principal_id` con `snapshot.request.principal_id`.
+- Ante cualquier discrepancia lanza `ConflictError` antes de la verificación final de evidencia y antes de liquidar la reserva. La reserva permanece en estado UNKNOWN para tratamiento gobernado.
+
+Se añadieron pruebas negativas parametrizadas para sustitución de autorización, proyecto, plan, tarea, principal y digest aprobado, además de una prueba específica de discrepancia entre principal autorizado y principal del Snapshot.
+
+**Estado de validación:** código y pruebas añadidos en la rama `integration/qcid-copilot-lifecycle-20261225`; la suite aún no se ha ejecutado sobre estos commits. No declarar PASS hasta recibir compileall, pruebas focalizadas y suite completa. La comprobación del principal vincula el principal SCC autorizado al Snapshot; no acredita la identidad autenticada del executor CAYU. PR #51 sigue abierto/Draft, sin merge, CI/Actions ni habilitación productiva.
