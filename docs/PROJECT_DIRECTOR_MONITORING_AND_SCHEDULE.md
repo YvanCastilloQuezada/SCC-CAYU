@@ -480,3 +480,12 @@ Se eliminaron límites silenciosos de lectura que podían sesgar la supervisión
 - Se ampliaron `test_project_director_engines.py` para comprobar la huella común y completitud declarada; se añadió a `test_project_director_records.py` una prueba de paginación por offset y rechazo de offset negativo.
 
 **Validación:** los cambios y pruebas están incorporados a la rama. No se han ejecutado en un entorno Python; no se declara PASS ni E2E. La paginación usa lecturas secuenciales sobre el almacén canónico; no se ha añadido un ledger alternativo. La respuesta sigue siendo de solo lectura y no autoriza dispatch, reasignación, aceptación ni avance de gates. No se ejecutó CI/Actions, no se fusionó PR #51 ni se habilitó producción.
+
+### Consistencia durante la lectura y contrato HTTP de los tres motores — 2026-12-25
+
+- La raíz de composición calcula el digest de la revisión antes de ejecutar las tres proyecciones y vuelve a calcularlo al terminar. Si la revisión cambia durante la lectura (posible en un plan DRAFT), falla de forma cerrada con `ConflictError`; no etiqueta resultados de distintas versiones con una huella común.
+- La respuesta incorpora `consistency.plan_digest_verified_before_and_after` y la huella SHA-256 comprobada.
+- Se añadió una prueba de API autenticada que crea y publica un plan, consulta `GET /v1/plan-revisions/{plan_id}/engines` y verifica contrato, huella y correlación en las tres salidas.
+- Se añadió la comprobación de consistencia al test unitario de composición.
+
+**Límite:** la doble lectura del digest detecta modificaciones de la revisión durante la operación, pero no constituye una transacción SQLite única que abarque todas las lecturas de tareas, asignaciones, registros, cronograma y eventos. Los stores mantienen sus transacciones de lectura individuales. Para una instantánea multialmacén estrictamente atómica se requeriría un contrato transaccional compartido más amplio; no se simula esa garantía.
