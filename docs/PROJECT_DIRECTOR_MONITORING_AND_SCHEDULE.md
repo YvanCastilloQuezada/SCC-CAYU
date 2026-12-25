@@ -101,3 +101,99 @@ La escritura `approve_assignment()` es transaccional (`BEGIN IMMEDIATE`) y exige
 ### Pruebas incorporadas (pendientes de ejecución)
 
 `packages/scc_governance/tests/test_scc_specialist_assignments.py` cubre autorización ALLOW/denegada/expirada, enlace de proyecto-plan-tarea y principal, replay idempotente, conflicto de re-asignación, formato de digest y protección append-only. No se declara PASS hasta ejecutar el suite en el entorno del repositorio.
+
+
+## Ampliación integral del Project Director — contratos básicos
+
+Fecha: 2026-12-25  
+Estado: contratos de dominio básicos incorporados; persistencia y automatización de varias capacidades quedan deliberadamente para la fase de endurecimiento.
+
+### Modelo de responsabilidad
+
+Project Director es el sistema de dirección, planificación, supervisión y optimización del proyecto. No es solamente un Gantt. Mantiene el modelo lógico del trabajo y produce recomendaciones fundamentadas. SCC conserva autoridad, presupuesto, políticas, autorizaciones y gates. Agent Director selecciona especialistas; Prompt Director prepara encargos; CAYU ejecuta tareas autorizadas; QCID verifica evidencia y calidad; Copilot presenta y coordina capacidades.
+
+### Contrato base incorporado
+
+Módulo: `packages/scc_governance/src/scc_core/project_director_contracts.py`
+
+Incluye contratos inmutables de:
+- `ScheduleEntry`, `ScheduleRevision`, `TaskActuals`, `ScheduleVariance`: programación por tarea, revisiones, fechas reales y desviaciones.
+- `ResourceDemand`, `ResourceCapacity`: demanda y capacidad de especialistas/recursos computacionales.
+- `RiskRecord`: probabilidad, impacto, puntuación, mitigación y evidencia.
+- `Recommendation`: problema, evidencias, alternativas, acción propuesta, impacto esperado, riesgo, confianza, supuestos y estado de aprobación.
+- `Scenario`: escenarios comparables de tiempo, costo, riesgo y restricciones de calidad.
+- `ArchitectureDecision`: decisiones arquitectónicas, alternativas, consecuencias y evidencia.
+- `IntegrationCheckpoint`: componentes, contratos, pruebas, evidencias y aceptación SCC.
+- `TechnicalDebtItem`: impacto, costo de remediación y priorización inicial.
+- `LessonRecord`: observación, causa raíz, prevención y reutilización.
+- `PortfolioProject`: prioridad estratégica, valor, riesgo y dependencias entre proyectos.
+- `ProjectControlSnapshot`: resumen común para supervisión ejecutiva.
+
+Funciones básicas:
+- Validación de zona horaria ISO-8601 y rangos temporales.
+- Validación de pertenencia de tareas al plan y rechazo de entradas duplicadas.
+- Cálculo de desviaciones solo cuando los actuals están marcados VERIFIED y contienen referencia de evidencia.
+- Validación de recomendaciones: confianza entre 0 y 1, problema/acción y evidencia obligatoria.
+- Puntuación inicial de riesgo y priorización de deuda/portafolio.
+
+### Ubicación funcional
+
+| Capacidad | Dueño del contrato | Integración prevista |
+|---|---|---|
+| Objetivos, EDT y revisiones de plan | ProjectDirectorStore | SCC |
+| Dependencias, olas y tareas listas | DependencyPlanner | Project Director |
+| Asignaciones autorizadas | SpecialistAssignmentStore | Agent Director + SCC |
+| Cronograma y Gantt | ScheduleRevision | Project Director; persistencia por endurecer |
+| Recursos y carga | ResourceDemand / ResourceCapacity | Agent Director + runtime/IA-LAB como fuentes |
+| Riesgos y mitigaciones | RiskRecord | Project Director + QCID |
+| Recomendaciones y escenarios | Recommendation / Scenario | Project Director; aprobación SCC cuando afecte autoridad |
+| Decisiones arquitectónicas | ArchitectureDecision | Project Director + especialistas |
+| Integración y aceptación | IntegrationCheckpoint | CAYU aporta resultados; QCID verifica; SCC acepta |
+| Deuda técnica | TechnicalDebtItem | especialistas técnicos + QCID |
+| Lecciones y conocimiento | LessonRecord | Project Memory/Memory Manager |
+| Portafolio | PortfolioProject | SCC governance |
+
+### Reglas de integridad
+
+1. Una vista Gantt, Kanban o de portafolio debe proyectarse desde contratos y registros canónicos, nunca mantener copias divergentes de tareas.
+2. Los planes publicados y sus cronogramas publicados son inmutables; los cambios producen una nueva revisión enlazada a la anterior.
+3. Fechas reales solo se calculan a partir de registros durables y evidencia verificada. Mensajes de agentes y eventos no correlacionados no prueban inicio ni finalización.
+4. Capacidad declarada no equivale a disponibilidad real; cada medida debe incluir instante y fuente.
+5. Una recomendación no es una autorización. Ninguna recomendación cambia plan, asignación, presupuesto, permiso, gate o dispatch por sí misma.
+6. El paralelismo solo se propone si la dependencia técnica y el aislamiento de cambios lo permiten.
+7. Las decisiones arquitectónicas, deuda e integración requieren referencias de evidencia y trazabilidad.
+8. Las métricas de modelo/token/GPU deben proceder de telemetría disponible y no de estimaciones presentadas como consumo real.
+9. La predicción de retrasos queda deshabilitada conceptualmente hasta acumular historial suficiente y evaluar calibración.
+10. La priorización básica es heurística y explicable; no es un optimizador matemático de recursos ni una predicción validada.
+
+### Pruebas añadidas
+
+Archivo: `packages/scc_governance/tests/test_project_director_contracts.py`
+
+Cubre:
+- zona horaria y rango de programación;
+- pertenencia al plan y duplicidad de tareas programadas;
+- rechazo de actuals no verificados y cálculo con evidencia verificada;
+- evidencia/confianza en recomendaciones;
+- validación y puntuación inicial de riesgos y deuda.
+
+Comando de validación:
+```bash
+cd packages/scc_governance
+python -m pytest -q tests/test_project_director_contracts.py tests/test_project_monitoring.py tests/test_scc_specialist_assignments.py
+```
+
+No se ejecutaron pruebas en este cambio. No se declara PASS, CI, Actions, E2E ni producción.
+
+### Límites explícitos para la siguiente fase
+
+Los contratos anteriores son modelos de dominio y validadores básicos, no una afirmación de que todos los módulos ya tienen persistencia, API, UI o automatización. En particular:
+- ScheduleRevision aún requiere almacenamiento transaccional append-only, vínculo a plan publicado y versionado.
+- TaskActuals debe alimentarse desde timestamps de despacho/reconciliación verificables; no desde mensajes.
+- ResourceDemand/Capacity necesita fuentes reales y una política de ventanas de disponibilidad.
+- Riesgos, decisiones, deuda, lecciones y recomendaciones requieren repositorios/eventos canónicos y ACL de proyecto antes de habilitar escrituras.
+- Scenario necesita simulación reproducible; las estimaciones deben distinguirse de resultados reales.
+- Portfolio debe reutilizar el registro de proyectos SCC, no crear otro catálogo.
+- La integración con cockpit y herramientas Copilot debe exponer lecturas project-bound; las mutaciones requieren contratos y autorizaciones SCC.
+- No se creó un motor alternativo de ejecución ni un segundo sistema de tareas.
+
