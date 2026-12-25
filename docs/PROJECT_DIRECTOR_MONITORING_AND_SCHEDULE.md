@@ -747,3 +747,15 @@ cd /tmp/SCC-CAYU-baseline-check/packages/scc_governance
 uv run --python 3.14.4 --extra test python -m compileall -q src tests
 uv run --python 3.14.4 --extra test python -m pytest -q
 ```
+
+
+## Corrección de tres fallos de validación — 25/12/2026
+
+Evidencia local recibida sobre `bbd48267bbe26bddc53e5fe849304bbc7ef143f6`: `compileall` terminó correctamente; `pytest -q` produjo 537 passed, 1 skipped, 34 subtests passed y 3 failed.
+
+1. `ProjectRecommendationEngine.analyze()` calculaba `post_decision` desde el registro persistido, pero el objeto de recomendación devolvía un bloque fijo `AWAITING_SCC_DECISION`. Se conectó el resultado calculado y se expone `payload.decision_outcome` (`APPROVED`/`REJECTED`) en lugar del estado interno del ledger (`ACCEPTED`/`RESOLVED`).
+2. El dispatch preaprobado no inicializaba `policy_decision`, pero el bloque de presupuesto lo consultaba. Se separó la reserva según el origen de la autorización: la ruta evaluada por política usa sus importes reservados; la ruta preaprobada reserva conservadoramente el techo completo de `max_tokens` y/o `max_cost_microunits` persistido en la autorización antes del envío. No se vuelve a evaluar la política ni se crea una segunda autorización.
+
+Commits de corrección: `dfda3c0e4e3cd8f50817a5b790c878f5d190389a` (resultado de recomendación), `baf8494b217c9b560b0d8a6bcfad8ba5326ba849` (reserva presupuestaria en dispatch preaprobado) y `2efde5987bc3d7c17eb60141740e5cf9f61baee2` (vocabulario de decisión SCC).
+
+**Estado:** correcciones publicadas en la rama; falta ejecutar `compileall`, pruebas focalizadas y suite completa sobre el nuevo HEAD. No declarar PASS, E2E ni producción. Mantener `uv.lock` local sin seguimiento; PR #51 continúa Draft/abierto, sin merge ni Actions.
