@@ -1,0 +1,262 @@
+"""Basic deterministic Project Director recommendation engine.
+
+The engine detects planning/control signals from canonical SCC data and emits
+proposals with evidence and confidence. It does not mutate plans, assignments,
+task states, approvals, or CAYU execution.
+"""
+from __future__ import annotations
+
+import re
+from collections import Counter, defaultdict
+from typing import Any
+
+from .errors import NotFoundError
+from .models import TaskStatus
+from .project_director import ProjectDirectorStore
+from .project_director_records import ProjectDirectorRecordStore
+from .project_schedule import ProjectScheduleStore
+from .specialist_assignments import SpecialistAssignmentStore
+from .store import SQLiteStore
+
+
+_STOP = {
+    "the", "and", "for", "with", "from", "into", "task", "work", "project",
+    "de", "la", "el", "los", "las", "para", "con", "del", "una", "uno",
+    "por", "que", "y", "en", "al", "se", "un",
+}
+
+
+def _tokens(value: str) -> set[str]:
+    return {word for word in re.findall(r"[a-z0-9]{3,}", value.lower()) if word not in _STOP}
+
+
+def _similarity(left: str, right: str) -> float:
+    a, b = _tokens(left), _tokens(right)
+    return len(a & b) / len(a | b) if a and b else 0.0
+
+
+class ProjectRecommendationEngine:
+    """Read-only, explainable rules over one published or draft plan revision."""
+
+    def __init__(
+        self, *, director: ProjectDirectorStore, store: SQLiteStore,
+        assignments: SpecialistAssignmentStore | None = None,
+        schedules: ProjectScheduleStore | None = None,
+        records: ProjectDirectorRecordStore | None = None,
+    ):
+        self.director = director
+        self.store = store
+        self.assignments = assignments
+        self.schedules = schedules
+        self.records = records
+
+    def analyze(self, plan_id: str, *, token_warning_threshold: int = 100_000) -> dict[str, Any]:
+        if type(token_warning_threshold) is not int or token_warning_threshold < 1:
+            raise ValueError("token_warning_threshold must be a positive integer")
+        plan = self.director.get_plan_revision(plan_id)
+        planned = self.director.get_plan_tasks(plan_id)
+        task_rows = self.store.list_tasks(project_id=plan.project_id, limit=500)
+        tasks = {task.task_id: task for task in task_rows}
+        if set(plan.ordered_task_ids) - tasks.keys():
+            raise NotFoundError("plan tasks are missing from canonical SCC task store")
+        successors: dict[str, list[str]] = defaultdict(list)
+        for item in planned:
+            for dependency in item.depends_on:
+                successors[dependency].append(item.task_id)
+        assignments = (
+            self.assignments.list_for_plan(plan.project_id, plan_id)
+            if self.assignments else ()
+        )
+        assignment_by_task = {item.task_id: item for item in assignments}
+        schedule = self.schedules.latest_published(plan.project_id, plan_id) if self.schedules else None
+        schedule_by_task = {entry.task_id: entry for entry in schedule.entries} if schedule else {}
+        records = self.records.list_records(project_id=plan.project_id, plan_id=plan_id, limit=500) if self.records else ()
+        recommendations: list[dict[str, Any]] = []
+
+        def add(code: str, severity: str, title: str, problem: str, action: str,
+                evidence: list[str], confidence: float, assumptions: list[str] | None = None):
+            recommendations.append({
+                "recommendation_id": f"rec:{plan_id}:{code}",
+                "code": code, "severity": severity, "title": title,
+                "problem": problem, "proposed_action": action,
+                "evidence_refs": evidence, "confidence": round(confidence, 2),
+                "assumptions": assumptions or [],
+                "requires_scc_authorization": True,
+                "status": "PROPOSED",
+            })
+
+        # 1. Bottlenecks: one predecessor gates six or more downstream tasks.
+        for task_id, downstream in successors.items():
+            if len(downstream) >= 6:
+                add("DEPENDENCY_BOTTLENECK", "HIGH",
+                    "Reducir el cuello de botella de dependencias",
+                    f"La tarea {task_id} bloquea {len(downstream)} tareas posteriores.",
+                    "Dividir el entregable bloqueante, identificar resultados parciales "
+                    "y evaluar dependencias que puedan desacoplarse sin romper criterios de aceptación.",
+                    [f"task:{task_id}"] + [f"task:{item}" for item in sorted(downstream)],
+                    0.96)
+
+        # 2. Independent work that could be parallelized.
+        independent = [
+            item.task_id for item in planned
+            if not item.depends_on and not successors.get(item.task_id)
+            and tasks[item.task_id].status not in {TaskStatus.DONE, TaskStatus.CANCELLED}
+        ]
+        if len(independent) >= 2:
+            add("INDEPENDENT_TASKS", "MEDIUM",
+                "Evaluar ejecución paralela de tareas independientes",
+                f"Se detectaron {len(independent)} tareas sin dependencias entrantes ni salientes.",
+                "Revisar capacidad y especialistas; agruparlas en una ola paralela cuando "
+                "no compartan recursos exclusivos ni criterios de integración incompatibles.",
+                [f"task:{item}" for item in sorted(independent)], 0.88,
+                ["La independencia se deriva del grafo de dependencias declarado; "
+                 "no prueba ausencia de conflictos de recursos o integración."])
+
+        # 3. Specialist saturation from authorized assignments and active task state.
+        by_agent: dict[str, list[str]] = defaultdict(list)
+        for assignment in assignments:
+            task = tasks.get(assignment.task_id)
+            if task and task.status in {
+                TaskStatus.ASSIGNED, TaskStatus.IN_PROGRESS, TaskStatus.BLOCKED,
+                TaskStatus.WAITING_APPROVAL, TaskStatus.WAITING_INPUT,
+            }:
+                by_agent[assignment.specialist_agent_id].append(assignment.task_id)
+        for agent_id, task_ids in by_agent.items():
+            if len(task_ids) >= 3:
+                add("SPECIALIST_SATURATION", "HIGH",
+                    "Revisar saturación del especialista",
+                    f"{agent_id} tiene {len(task_ids)} tareas activas o bloqueadas asignadas.",
+                    "Revisar carga, prioridad y fechas; proponer redistribución a otro especialista "
+                    "competente mediante Agent Director y nueva autorización SCC.",
+                    [f"assignment:{assignment_by_task[item].assignment_id}" for item in task_ids],
+                    0.9, ["La carga se aproxima por número de tareas; no hay telemetría "
+                          "de horas disponibles ni esfuerzo restante."])
+
+        # 4. Equivalent work, conservative lexical similarity.
+        task_ids = list(plan.ordered_task_ids)
+        for index, first_id in enumerate(task_ids):
+            first = tasks[first_id]
+            first_text = f"{first.title} {first.description}"
+            for second_id in task_ids[index + 1:]:
+                second = tasks[second_id]
+                score = _similarity(first_text, f"{second.title} {second.description}")
+                if score >= 0.78:
+                    add("POSSIBLE_DUPLICATE_WORK", "MEDIUM",
+                        "Verificar posible trabajo equivalente",
+                        f"Las tareas {first_id} y {second_id} presentan similitud textual {score:.2f}.",
+                        "Comparar alcance, entregables y criterios de aceptación; consolidar o "
+                        "diferenciar explícitamente antes de asignar más trabajo.",
+                        [f"task:{first_id}", f"task:{second_id}"], min(0.9, score),
+                        ["La similitud textual es una señal, no una prueba de duplicidad funcional."])
+
+        # 5. Tests scheduled at the end of the project.
+        test_tasks = [
+            item.task_id for item in planned
+            if re.search(r"\b(test|testing|qa|quality assurance|prueba|pruebas|validaci[oó]n)\b",
+                         f"{tasks[item.task_id].title} {tasks[item.task_id].description}", re.I)
+        ]
+        implementation_tasks = [
+            item.task_id for item in planned
+            if re.search(r"\b(implement|development|develop|build|integraci[oó]n|desarrollo)\b",
+                         f"{tasks[item.task_id].title} {tasks[item.task_id].description}", re.I)
+        ]
+        if test_tasks and implementation_tasks and schedule_by_task:
+            latest_impl = max((schedule_by_task[x].planned_finish_at for x in implementation_tasks
+                               if x in schedule_by_task), default=None)
+            earliest_test = min((schedule_by_task[x].planned_start_at for x in test_tasks
+                                 if x in schedule_by_task), default=None)
+            if latest_impl and earliest_test and earliest_test >= latest_impl:
+                add("TESTING_AT_PROJECT_END", "HIGH",
+                    "Adelantar pruebas y verificación continua",
+                    "Las pruebas programadas comienzan después de finalizar la implementación.",
+                    "Introducir pruebas unitarias, integración y validación por incremento; "
+                    "mantener una etapa final de regresión, no concentrar toda la verificación al cierre.",
+                    [f"task:{x}" for x in test_tasks + implementation_tasks], 0.9)
+
+        # 6. Excessive token consumption, only when usage is explicitly present in event payloads.
+        token_total = 0
+        token_evidence: list[str] = []
+        token_observable = False
+        for task_id in plan.ordered_task_ids:
+            for event in self.director.list_execution_observations(plan.project_id, task_id, limit=500):
+                payload = event.get("payload", {}) if isinstance(event, dict) else {}
+                usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
+                value = payload.get("total_tokens", payload.get("tokens"))
+                if value is None and isinstance(usage, dict):
+                    value = usage.get("total_tokens")
+                if type(value) is int and value >= 0:
+                    token_observable = True
+                    token_total += value
+                    token_evidence.append(str(event.get("event_id", event.get("id", "cayu-event"))))
+        if token_observable and token_total > token_warning_threshold:
+            add("TOKEN_CONSUMPTION_HIGH", "HIGH",
+                "Optimizar consumo de tokens",
+                f"El consumo observado suma {token_total} tokens, por encima del umbral {token_warning_threshold}.",
+                "Analizar prompts repetidos, contexto redundante, tamaño de salida y selección de modelo; "
+                "aplicar límites por tarea y reutilización de contexto validado.",
+                token_evidence[:50], 0.95)
+
+        # 7. Completed deliverables without traceable evidence.
+        evidence_records = [ref for record in records for ref in record.get("evidence_refs", [])]
+        for task_id in plan.ordered_task_ids:
+            task = tasks[task_id]
+            if task.status not in {TaskStatus.DONE, TaskStatus.IN_REVIEW}:
+                continue
+            observations = self.director.list_execution_observations(plan.project_id, task_id, limit=500)
+            if not observations and not evidence_records:
+                add("DELIVERABLE_WITHOUT_EVIDENCE", "HIGH",
+                    "Exigir evidencia para entregables",
+                    f"La tarea completada {task_id} no tiene observaciones CAYU ni referencias de evidencia registradas en el plan.",
+                    "Solicitar artefacto verificable, digest, pruebas y referencia de evidencia; "
+                    "mantener la aceptación bajo decisión SCC/QCID.",
+                    [f"task:{task_id}"], 0.94,
+                    ["La ausencia de registros en las fuentes consultadas no demuestra que no exista evidencia fuera de SCC."])
+
+        # 8. Uncertain external dependencies.
+        external_pattern = re.compile(
+            r"\b(external|third.party|vendor|provider|supplier|api externa|servicio externo|proveedor|tercero|dependencia externa)\b",
+            re.I,
+        )
+        risks = [item for item in records if item.get("record_type") == "RISK"]
+        for item in planned:
+            task = tasks[item.task_id]
+            text = f"{task.title} {task.description}"
+            if external_pattern.search(text) and not any(
+                item["record_type"] == "RISK" and
+                any(word in str(item["payload"]).lower() for word in ("external", "vendor", "proveedor", "tercero"))
+                for item in risks
+            ):
+                add("EXTERNAL_DEPENDENCY_UNCERTAIN", "MEDIUM",
+                    "Validar dependencia externa",
+                    f"La tarea {item.task_id} menciona una dependencia externa sin riesgo correlacionado.",
+                    "Confirmar responsable externo, disponibilidad, SLA, fecha comprometida, alternativa "
+                    "y plan de contingencia; registrar el riesgo y evidencia de confirmación.",
+                    [f"task:{item.task_id}"], 0.76,
+                    ["La detección depende de términos explícitos en título y descripción."])
+
+        recommendations.sort(key=lambda item: (
+            {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}.get(item["severity"], 4),
+            item["code"], item["recommendation_id"],
+        ))
+        return {
+            "contract": "scc.project_director.recommendations.v1",
+            "project_id": plan.project_id, "plan_id": plan_id,
+            "plan_revision": plan.revision,
+            "analysis_mode": "DETERMINISTIC_HEURISTICS",
+            "recommendation_count": len(recommendations),
+            "recommendations": recommendations,
+            "coverage": {
+                "independent_tasks": True, "dependency_bottlenecks": True,
+                "specialist_saturation": self.assignments is not None,
+                "equivalent_work": True, "testing_timing": bool(schedule_by_task),
+                "token_consumption": token_observable,
+                "deliverable_evidence": True, "external_dependencies": True,
+            },
+            "limitations": [
+                "Recommendations are proposals, not decisions or execution instructions.",
+                "Specialist load is approximated by active assignment count, not measured effort.",
+                "Equivalent work and external dependencies are keyword/heuristic signals requiring specialist review.",
+                "Token analysis is omitted when explicit usage telemetry is unavailable.",
+                "No task, assignment, schedule, lifecycle gate or authorization is changed.",
+            ],
+        }
