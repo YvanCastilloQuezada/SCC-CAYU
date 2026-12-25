@@ -370,3 +370,21 @@ Sobre el commit `b6b74d026001048c1ca5d0bb27191c1bfb8df2f6`, el entorno local eje
 La prueba integrada recorre la operación real de `GovernedDispatchCoordinator.dispatch()`, recupera el intent vinculado a la operación y resuelve el Snapshot inmutable desde `PersistedSnapshotResolver`. Comprueba igualdad exacta del Snapshot persistido, correlación del digest aprobado y una sola llamada de submit al runtime simulado. No usa un vínculo de operación construido manualmente.
 
 Alcance: prueba integrada SCC con runtime simulado. No equivale a E2E con CAYU 0.28.0, no autentica al executor CAYU y no valida la suite completa del monorepo. La validación de 24 pruebas tampoco debe confundirse con la suite completa de `scc_governance`. PR #51 permanece Draft/abierto, sin merge, CI/Actions ni habilitación productiva.
+
+
+## Validación completa SCC Governance y sustitución del bootstrap legado CAYU — 25/12/2026
+
+Se sustituyó `packages/scc_governance/tests/test_scc_cayu_bootstrap.py`: la prueba antigua dependía de CAYU 0.27.0 y se omitía cuando ese paquete no estaba en `PYTHONPATH`. La nueva prueba valida el bootstrap del adaptador actual mediante `build_cayu_scc_integration()`, sin importar ni recuperar CAYU 0.27.0. Verifica runtime `cayu`, transporte configurado, ejecución deshabilitada y política `DenyByDefaultExecutionPolicy`. No inicia workers ni hace solicitudes de red.
+
+La primera ejecución encontró un error en la propia prueba: se intentaba acceder a `integration.runtime.transport`, propiedad inexistente en `CayuRuntimeAdapter`. La prueba se corrigió para comprobar `integration.runtime._transport`, que corresponde al atributo real del adaptador. No fue necesario modificar el runtime.
+
+**Evidencia local aportada por el usuario:**
+- Rama: `integration/qcid-copilot-lifecycle-20261225`.
+- HEAD validado: `c5e5c1f4a63f836539f6fae56364fea77aa3c44e`.
+- Python: 3.14.4.
+- `python3.14 -m compileall -q src tests`: correcto.
+- Suite completa de `packages/scc_governance`: **542 passed, 34 subtests passed in 6.50s**, cero fallos y cero omitidas (`pytest -q -rs`).
+
+El resultado anterior de 541 aprobadas y 1 omitida queda superado por esta ejecución del nuevo HEAD. La prueba bootstrap que reemplazó el skip se ejecutó dentro de la suite completa.
+
+**Límite de aceptación:** este resultado valida el paquete SCC Governance y su contrato local de construcción del adaptador. No demuestra E2E con un servicio CAYU 0.28.0 desplegado, autenticación real, ejecución de workers ni identidad autenticada del executor. Tampoco valida todos los paquetes del monorepo. Se mantienen deshabilitadas las ejecuciones productivas. PR #51 continúa abierto y Draft, sin merge ni CI/Actions.
