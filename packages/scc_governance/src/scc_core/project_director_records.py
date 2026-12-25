@@ -138,11 +138,15 @@ class ProjectDirectorRecordStore:
     def list_records(
         self, *, project_id: str, record_type: str | None = None,
         plan_id: str | None = None, limit: int = 100, offset: int = 0,
+        after_created_at: str | None = None, after_record_id: str | None = None,
     ) -> tuple[dict[str, Any], ...]:
+        """List records by stable keyset cursor; offset remains for compatibility."""
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValidationError("limit must be between 1 and 500")
         if type(offset) is not int or offset < 0:
             raise ValidationError("offset must be a non-negative integer")
+        if (after_created_at is None) != (after_record_id is None):
+            raise ValidationError("both record cursor fields must be supplied together")
         clauses = ["project_id=?"]
         params: list[Any] = [project_id]
         if record_type:
@@ -151,11 +155,19 @@ class ProjectDirectorRecordStore:
         if plan_id:
             clauses.append("(plan_id IS NULL OR plan_id=?)")
             params.append(plan_id)
-        params.extend([limit, offset])
+        if after_created_at is not None:
+            clauses.append("(created_at < ? OR (created_at = ? AND record_id > ?))")
+            params.extend([after_created_at, after_created_at, after_record_id])
+        params.append(limit)
+        if after_created_at is None:
+            params.append(offset)
+            paging = " LIMIT ? OFFSET ?"
+        else:
+            paging = " LIMIT ?"
         with closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM project_director_records WHERE " + " AND ".join(clauses)
-                + " ORDER BY created_at DESC,record_id LIMIT ? OFFSET ?", params,
+                + " ORDER BY created_at DESC,record_id ASC" + paging, params,
             ).fetchall()
         return tuple({
             "record_id": row["record_id"], "project_id": row["project_id"],
