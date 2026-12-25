@@ -76,16 +76,18 @@ class ProjectRecommendationEngine:
         schedule_by_task = {entry.task_id: entry for entry in schedule.entries} if schedule else {}
         records_list = []
         if self.records:
-            offset = 0
+            cursor_created_at = cursor_record_id = None
             while True:
                 page = self.records.list_records(
                     project_id=plan.project_id, plan_id=plan_id,
-                    limit=500, offset=offset,
+                    limit=500, after_created_at=cursor_created_at,
+                    after_record_id=cursor_record_id,
                 )
                 records_list.extend(page)
                 if len(page) < 500:
                     break
-                offset += len(page)
+                cursor_created_at = page[-1]["created_at"]
+                cursor_record_id = page[-1]["record_id"]
         records = tuple(records_list)
         recommendations: list[dict[str, Any]] = []
 
@@ -194,8 +196,17 @@ class ProjectRecommendationEngine:
         token_evidence: list[str] = []
         token_observable = False
         for task_id in plan.ordered_task_ids:
-            for event in self.director.list_execution_observations(plan.project_id, task_id, limit=500):
-                envelope = event.get("event", event) if isinstance(event, dict) else {}
+            cursor_projected_at = cursor_session_id = None
+            cursor_sequence = None
+            while True:
+                event_page = self.director.list_execution_observations(
+                    plan.project_id, task_id, limit=500,
+                    after_projected_at=cursor_projected_at,
+                    after_session_id=cursor_session_id,
+                    after_sequence=cursor_sequence,
+                )
+                for event in event_page:
+                    envelope = event.get("event", event) if isinstance(event, dict) else {}
                 payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
                 usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
                 value = payload.get("total_tokens", payload.get("tokens"))
@@ -357,7 +368,13 @@ class ProjectRecommendationEngine:
                         metrics[key] = max(metrics[key], float(value))
                     else:
                         metrics[key] += float(value)
-                model_event_refs[model_id].append(str(event.get("event_id", "cayu-event")))
+                    model_event_refs[model_id].append(str(event.get("event_id", "cayu-event")))
+                if len(event_page) < 500:
+                    break
+                last_event = event_page[-1]
+                cursor_projected_at = last_event["projected_at"]
+                cursor_session_id = last_event["session_id"]
+                cursor_sequence = last_event["sequence"]
         if model_metrics:
             summary = "; ".join(
                 f"{model}: {int(values.get('total_tokens', values.get('prompt_tokens', 0) + values.get('completion_tokens', 0)))} tokens"
