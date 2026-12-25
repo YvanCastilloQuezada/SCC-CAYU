@@ -397,7 +397,9 @@ class ProjectDirectorStore:
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
     def list_execution_observations(
-        self, project_id: str, task_id: str, *, limit: int = 250, offset: int = 0
+        self, project_id: str, task_id: str, *, limit: int = 250, offset: int = 0,
+        after_projected_at: str | None = None, after_session_id: str | None = None,
+        after_sequence: int | None = None,
     ) -> tuple[dict, ...]:
         """Read task-scoped CAYU evidence without mutating objectives or plans.
 
@@ -410,6 +412,11 @@ class ProjectDirectorStore:
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValidationError("task_id cannot be empty")
         self._validate_page(limit, offset)
+        cursor_values = (after_projected_at, after_session_id, after_sequence)
+        if any(value is None for value in cursor_values) and not all(value is None for value in cursor_values):
+            raise ValidationError("all observation cursor fields must be supplied together")
+        if after_sequence is not None and (type(after_sequence) is not int or after_sequence < 0):
+            raise ValidationError("after_sequence must be a non-negative integer")
         with closing(self._connect()) as conn:
             if conn.execute(
                 "SELECT 1 FROM projects WHERE project_id=?", (project_id,)
@@ -421,15 +428,23 @@ class ProjectDirectorStore:
             ).fetchone()
             if table is None:
                 return ()
-            rows = conn.execute(
-                """SELECT runtime_execution_id,session_id,sequence,event_id,
-                          payload_digest,payload_json,projected_at
-                   FROM cayu_event_projection
-                   WHERE project_id=? AND task_id=?
-                   ORDER BY projected_at,session_id,sequence
-                   LIMIT ? OFFSET ?""",
-                (project_id, task_id, limit, offset),
-            ).fetchall()
+            query = """SELECT runtime_execution_id,session_id,sequence,event_id,
+                               payload_digest,payload_json,projected_at
+                        FROM cayu_event_projection
+                        WHERE project_id=? AND task_id=?"""
+            params: list = [project_id, task_id]
+            if after_projected_at is not None:
+                query += """ AND (projected_at > ?
+                    OR (projected_at = ? AND session_id > ?)
+                    OR (projected_at = ? AND session_id = ? AND sequence > ?))"""
+                params.extend([after_projected_at, after_projected_at, after_session_id,
+                               after_projected_at, after_session_id, after_sequence])
+                query += " ORDER BY projected_at,session_id,sequence LIMIT ?"
+                params.append(limit)
+            else:
+                query += " ORDER BY projected_at,session_id,sequence LIMIT ? OFFSET ?"
+                params.extend([limit, offset])
+            rows = conn.execute(query, params).fetchall()
         return tuple({
             "runtime_execution_id": row["runtime_execution_id"],
             "session_id": row["session_id"],
