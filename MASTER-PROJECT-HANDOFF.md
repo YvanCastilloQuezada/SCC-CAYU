@@ -258,3 +258,22 @@ Se eliminaron límites silenciosos de lectura que podían sesgar la supervisión
 La composición de los tres motores ahora calcula la huella SHA-256 de la revisión antes y después de las proyecciones. Si un plan DRAFT cambia durante la consulta, la operación falla cerrada en vez de asociar salidas de revisiones distintas. La respuesta declara `consistency.plan_digest_verified_before_and_after`. Se añadió prueba HTTP autenticada para `GET /v1/plan-revisions/{plan_id}/engines`, verificando el contrato y la misma huella en los tres motores.
 
 Límite explícito: esta comprobación no convierte todas las lecturas de tareas, asignaciones, registros, cronograma y observaciones en una única transacción SQLite. No se afirma snapshot multialmacén atómico. Pruebas escritas, aún no ejecutadas; sin CI/Actions, merge ni producción.
+
+
+### Continuidad — cursores estables y cinco gestores Project Director (2026-12-25)
+
+Se sustituyeron los recorridos internos por LIMIT/OFFSET por paginación keyset:
+- Registros: cursor compuesto created_at DESC, record_id ASC.
+- Observaciones CAYU: cursor compuesto projected_at ASC, session_id ASC, sequence ASC.
+- Monitorización y recomendaciones usan cursores; los parámetros offset se conservan solo por compatibilidad. Esto evita que inserciones nuevas en la cabecera desplacen páginas posteriores. No se declara snapshot multialmacén atómico.
+
+Se incorporó scc_core.project_director_managers y se conectó a ProjectDirectorEngines:
+- ProjectPortfolioManager: proyección del catálogo SCC existente y metadatos PORTFOLIO opcionales.
+- ArchitectureGovernanceIntegrationManager: fachadas sobre ARCHITECTURE_DECISION e INTEGRATION_CHECKPOINT.
+- TechnicalDebtManager: alta/consulta de TECHNICAL_DEBT; priorización inicial existente en recomendaciones.
+- KnowledgeLessonManager: alta/consulta de LESSON y filtro reusable; Memory Manager conserva la gestión de memoria.
+- ScenarioSimulator: estimación determinista de ruta crítica, esfuerzo y costo con duraciones/tarifa suministradas; no modela recursos/calendarios ni muta estado.
+
+Se añadió tests/test_project_director_managers.py para portafolio, gestores de registros, simulación y paginación de observaciones. Se amplió tests/test_project_director_records.py para cursor estable frente a inserción concurrente en cabeza. Estado: pruebas escritas, no ejecutadas. No se declara PASS.
+
+No se crean bases de datos, catálogos, ledgers ni motores de ejecución paralelos. SCC mantiene gobierno; CAYU 0.28.0, ejecución; QCID, verificación; Memory Manager, memoria. PR #51 continúa Draft y abierto, sin merge, Actions ni producción.
