@@ -168,7 +168,7 @@ class ProjectRecommendationEngine:
                              "observed_outcome": None, "evidence_refs": []}
             if decision_record:
                 decision_payload = decision_record.get("payload", {})
-                post_decision = {"status": decision_record.get("status"),
+                post_decision = {"status": decision_payload.get("decision_outcome", decision_record.get("status")),
                                  "decision_id": decision_payload.get("decision_id"),
                                  "observed_outcome": decision_payload.get("observed_outcome"),
                                  "evidence_refs": decision_record.get("evidence_refs", [])}
