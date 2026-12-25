@@ -328,7 +328,7 @@ class SCCCopilot:
                 tool for tool in tools
                 if tool.name in {
                     "scc.list_tasks", "scc.list_operations", "scc.list_objectives",
-                    "scc.list_plan_revisions", "scc.get_plan_tasks", "scc.project_plan_monitoring",
+                    "scc.list_plan_revisions", "scc.get_plan_tasks", "scc.project_plan_monitoring",\n                    "scc.project_director_records",
                     "scc.list_execution_observations", "scc.qcid_execution_evidence",
                     "scc.qcid_assess_gate",
                 }
