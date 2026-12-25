@@ -222,6 +222,18 @@ class SCCCopilot:
                         offset=args.get("offset", 0),
                     ),
                 ),
+                "scc.list_execution_observations": _Tool(
+                    "scc.list_execution_observations",
+                    "Read CAYU execution observations for one task in the bound project. Does not modify plans.",
+                    {"type": "object", "properties": {
+                        "project_id": {"type": "string"},
+                        "task_id": {"type": "string"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 250},
+                    }, "required": ["project_id", "task_id"], "additionalProperties": False},
+                    lambda args: self._director.list_execution_observations(
+                        args["project_id"], args["task_id"], limit=args.get("limit", 100),
+                    ),
+                ),
                 "scc.get_plan_tasks": _Tool(
                     "scc.get_plan_tasks",
                     "Get ordered tasks and dependencies for one plan revision. Read-only.",
@@ -231,6 +243,21 @@ class SCCCopilot:
                     lambda args: self._director.get_plan_tasks(args["plan_id"]),
                 ),
             } if self._director is not None else {}),
+            **({
+                "scc.qcid_execution_evidence": _Tool(
+                    "scc.qcid_execution_evidence",
+                    "Read task-scoped CAYU execution evidence and the existing QCID gate recommendation. Read-only; does not create assessments.",
+                    {"type": "object", "properties": {
+                        "project_id": {"type": "string"},
+                        "task_id": {"type": "string"},
+                        "gate": {"type": "string"},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 250},
+                    }, "required": ["project_id", "task_id", "gate"], "additionalProperties": False},
+                    lambda args: self._quality_director.execution_evidence_bundle(
+                        project_id=args["project_id"], task_id=args["task_id"],
+                        gate=args["gate"], limit=args.get("limit", 100),
+                    ),
+                ),
             **({
                 "scc.qcid_assess_gate": _Tool(
                     "scc.qcid_assess_gate",
@@ -254,7 +281,7 @@ class SCCCopilot:
                 tool for tool in tools
                 if tool.name in {
                     "scc.list_tasks", "scc.list_operations", "scc.list_objectives",
-                    "scc.list_plan_revisions", "scc.get_plan_tasks", "scc.qcid_assess_gate",
+                    "scc.list_plan_revisions", "scc.get_plan_tasks", "scc.list_execution_observations",\n                    "scc.qcid_execution_evidence", "scc.qcid_assess_gate",
                 }
             )
         else:
@@ -299,7 +326,7 @@ class SCCCopilot:
         if set(call.arguments) - allowed:
             return {"call_id": call.call_id, "name": call.name, "error": "unknown_arguments"}
         arguments = dict(call.arguments)
-        if tool.name == "scc.qcid_assess_gate" and project_id is None:
+        if tool.name in {"scc.qcid_assess_gate", "scc.qcid_execution_evidence"} and project_id is None:
             return {"call_id": call.call_id, "name": call.name, "error": "project_scope_required"}
         if project_id is not None:
             if "project_id" in allowed:
