@@ -306,24 +306,25 @@ class ProjectControlViewService:
         plans = []
         totals = defaultdict(int)
         for objective in objectives:
-            for plan in self.director.list_plan_revisions(objective.objective_id, limit=500):
-                if plan.status != "PUBLISHED":
-                    continue
-                board = self.kanban(plan.plan_id)
+            revisions = self.director.list_plan_revisions(objective.objective_id, limit=500)
+            plan = next((item for item in revisions if item.status == "PUBLISHED"), None)
+            if plan is None:
+                continue
+            board = self.kanban(plan.plan_id)
                 counts = board["counts"]
-                records = self.records.list_records(project_id=project_id, plan_id=plan.plan_id, limit=500)
-                row = {"objective_id": objective.objective_id, "plan_id": plan.plan_id,
-                       "revision": plan.revision, "task_count": len(plan.ordered_task_ids),
-                       "status_counts": counts,
-                       "risk_count": sum(x["record_type"] == "RISK" for x in records),
-                       "open_risk_count": sum(x["record_type"] == "RISK" and x["status"] == "OPEN" for x in records)}
-                plans.append(row)
-                totals["plans"] += 1
-                totals["tasks"] += row["task_count"]
-                totals["risks"] += row["risk_count"]
-                totals["open_risks"] += row["open_risk_count"]
-                for status, count in counts.items():
-                    totals["tasks_" + status.lower()] += count
+            records = self.records.list_records(project_id=project_id, plan_id=plan.plan_id, limit=500)
+            row = {"objective_id": objective.objective_id, "plan_id": plan.plan_id,
+                   "revision": plan.revision, "task_count": len(plan.ordered_task_ids),
+                   "status_counts": counts,
+                   "risk_count": sum(x["record_type"] == "RISK" for x in records),
+                   "open_risk_count": sum(x["record_type"] == "RISK" and x["status"] == "OPEN" for x in records)}
+            plans.append(row)
+            totals["plans"] += 1
+            totals["tasks"] += row["task_count"]
+            totals["risks"] += row["risk_count"]
+            totals["open_risks"] += row["open_risk_count"]
+            for status, count in counts.items():
+                totals["tasks_" + status.lower()] += count
         return {"project_id": project_id, "plans": plans, "indicators": dict(totals),
                 "source": "canonical_scc_project_director_and_task_stores",
                 "limitations": ["Portfolio values reflect published plan revisions and canonical task states.",
