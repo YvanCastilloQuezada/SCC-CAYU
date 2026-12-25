@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from cayu import CayuApp
 from cayu.server.app_errors import AppErrorRoute
 from cayu.server.operator_sign_in import operator_person_dependency, operator_roles
-from cayu.sessions import EventQuery
+from cayu.sessions import EventQuery, SessionQuery
 from configuration.settings import configured_cloud_application
 from integrations.http.fixed_settings import fixed_settings
 from integrations.http.generated import Person, build_generated_router
@@ -190,6 +190,39 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "created_at": task.created_at.isoformat(),
             "started_at": task.started_at.isoformat() if task.started_at else None,
             "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        }
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}/event-sessions")
+    async def list_scc_opportunity_event_sessions(
+        task_id: str,
+        request: Request,
+        cursor: str | None = None,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """Discover sessions owned by this task; session event cursors remain independent."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise HTTPException(status_code=422, detail="invalid opportunity event session limit")
+        if app.session_store is None:
+            raise HTTPException(status_code=503, detail="CAYU session store unavailable")
+        try:
+            page = await app.session_store.list_sessions(
+                SessionQuery(task_id=task.id, limit=limit, cursor=cursor)
+            )
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="invalid opportunity event session cursor") from None
+        return {
+            "task_id": task.id,
+            "sessions": [
+                {
+                    "session_id": session.id,
+                    "status": session.status.value,
+                    "updated_at": session.updated_at.isoformat(),
+                }
+                for session in page.sessions
+            ],
+            "next_cursor": page.next_cursor,
         }
 
     @router.get("/internal/scc/opportunity-evaluations/{task_id}/events")
