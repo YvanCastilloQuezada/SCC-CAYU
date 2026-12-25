@@ -372,6 +372,51 @@ class ProjectDirectorStore:
             for task_id in ordered_ids
         )
 
+    def list_execution_observations(
+        self, project_id: str, task_id: str, *, limit: int = 250
+    ) -> tuple[dict, ...]:
+        """Read task-scoped CAYU evidence without mutating objectives or plans.
+
+        The projection ledger is owned by the canonical SCC SQLiteStore and
+        shares this database. Absence of that schema is treated as no available
+        integration, not as permission to fall back to an unscoped event scan.
+        """
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValidationError("project_id cannot be empty")
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise ValidationError("task_id cannot be empty")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValidationError("limit must be between 1 and 500")
+        with closing(self._connect()) as conn:
+            if conn.execute(
+                "SELECT 1 FROM projects WHERE project_id=?", (project_id,)
+            ).fetchone() is None:
+                raise NotFoundError(f"Project not found: {project_id}")
+            table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' "
+                "AND name='cayu_event_projection'"
+            ).fetchone()
+            if table is None:
+                return ()
+            rows = conn.execute(
+                """SELECT runtime_execution_id,session_id,sequence,event_id,
+                          payload_digest,payload_json,projected_at
+                   FROM cayu_event_projection
+                   WHERE project_id=? AND task_id=?
+                   ORDER BY projected_at,session_id,sequence
+                   LIMIT ?""",
+                (project_id, task_id, limit),
+            ).fetchall()
+        return tuple({
+            "runtime_execution_id": row["runtime_execution_id"],
+            "session_id": row["session_id"],
+            "sequence": row["sequence"],
+            "event_id": row["event_id"],
+            "payload_digest": row["payload_digest"],
+            "event": json.loads(row["payload_json"]),
+            "projected_at": row["projected_at"],
+        } for row in rows)
+
     @staticmethod
     def _validate_page(limit: int, offset: int) -> None:
         if not 1 <= limit <= 500:
