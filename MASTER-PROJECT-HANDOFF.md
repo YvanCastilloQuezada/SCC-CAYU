@@ -311,3 +311,8 @@ En la misma intervención se corrigió el bucle de lectura de telemetría de tok
 - Commit correctivo: `b4c92e9adeac6526c738bdfea707f4ba3662f626`.
 - Estado: corrección aplicada en la rama; todavía **no verificada** mediante `compileall` ni `pytest` sobre este nuevo HEAD. No declarar PASS ni iniciar GitHub Actions.
 - Siguiente verificación: repetir primero `compileall` y después `pytest -q` desde el worktree, apuntando al HEAD actualizado; registrar salida completa y corregir únicamente errores reproducibles.
+
+
+## Continuidad de validación y brecha Snapshot baseline — 25/12/2026
+
+Se incorporó la auditoría detallada de los 20 fallos y la ausencia del contrato persistente de baseline en `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`. Evidencia local aportada: `compileall` correcto y `pytest`: 20 failed, 516 passed, 1 skipped, 34 subtests passed, sobre SHA `4aff0fce954f59e606e63cfc5dd350f0ce7788a9`. No se debe atribuir ese resultado a otro SHA. El builder Snapshot consume `ProjectDirectorStore.get_approved_baseline()`, pero el store inspeccionado solo implementa objetivos y revisiones de plan; las pruebas llaman métodos de baseline inexistentes. El SnapshotStore no es dueño de baseline. No se modificaron código ni pruebas en esta auditoría. Próximo paso: implementar un único contrato SCC persistente, con migración compatible, digest, aprobación por principal, alcance por proyecto e inmutabilidad; luego validar Snapshot y paquete completo. PR #51 sigue Draft/abierto y depende de #22. Sin Actions, merge, E2E ni producción.
