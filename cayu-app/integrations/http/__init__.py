@@ -31,6 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from cayu import CayuApp
 from cayu.server.app_errors import AppErrorRoute
 from cayu.server.operator_sign_in import operator_person_dependency, operator_roles
+from cayu.sessions import EventQuery
 from configuration.settings import configured_cloud_application
 from integrations.http.fixed_settings import fixed_settings
 from integrations.http.generated import Person, build_generated_router
@@ -189,6 +190,51 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "created_at": task.created_at.isoformat(),
             "started_at": task.started_at.isoformat() if task.started_at else None,
             "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        }
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}/events")
+    async def read_scc_opportunity_events(
+        task_id: str,
+        request: Request,
+        session_id: str,
+        after_sequence: int = 0,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """Read one task session's bounded event page using its own sequence cursor."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        if (
+            not isinstance(session_id, str) or not session_id.strip()
+            or type(after_sequence) is not int or after_sequence < 0
+            or type(limit) is not int or not 1 <= limit <= 500
+        ):
+            raise HTTPException(status_code=422, detail="invalid opportunity event query")
+        if app.session_store is None:
+            raise HTTPException(status_code=503, detail="CAYU session store unavailable")
+        try:
+            records = await app.session_store.query_events_bounded(
+                EventQuery(
+                    task_id=task.id,
+                    session_id=session_id,
+                    after_sequence=after_sequence,
+                    limit=limit,
+                ),
+                max_bytes=1_048_576,
+            )
+        except NotImplementedError:
+            raise HTTPException(
+                status_code=501, detail="CAYU session store does not support bounded event queries"
+            ) from None
+        except ValueError:
+            raise HTTPException(status_code=422, detail="invalid opportunity event query") from None
+        return {
+            "task_id": task.id,
+            "session_id": session_id,
+            "after_sequence": after_sequence,
+            "next_after_sequence": (
+                max((record.sequence for record in records), default=after_sequence)
+            ),
+            "events": [record.model_dump(mode="json") for record in records],
         }
 
     @router.get("/internal/scc/opportunity-evaluations/{task_id}/artifacts/{artifact_id}")
