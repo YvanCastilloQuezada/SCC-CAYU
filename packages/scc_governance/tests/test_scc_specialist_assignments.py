@@ -59,11 +59,10 @@ class SpecialistAssignmentTests(unittest.TestCase):
         denied = self.authorize("DENY")
         with self.assertRaises(AuthorizationError):
             self.assignments.approve_assignment(**self.payload(denied.authorization_id))
-        expired = self.authorize(
-            expires=(datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
-        )
-        with self.assertRaises(AuthorizationError):
-            self.assignments.approve_assignment(**self.payload(expired.authorization_id))
+        with self.assertRaisesRegex(ValidationError, "expiry must be in the future"):
+            self.authorize(
+                expires=(datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat()
+            )
 
     def test_assignment_binds_exact_project_plan_task_and_authorizing_principal(self):
         auth = self.authorize()
