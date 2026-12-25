@@ -162,3 +162,14 @@ The SCC CayuOpportunityHTTPTransport read-only client now applies stricter input
 Adversarial regression coverage is in packages/scc_governance/tests/test_cayu_opportunity_http_transport_security.py: URL ambiguity, token/limit validation, redirect refusal (including proving the redirect target is not requested), and response-size enforcement.
 
 **Validation status:** tests have been added; execution against the updated branch HEAD is pending. Do not claim this hardening validated until the focused test module and complete SCC Governance suite pass on the exact reported SHA. These checks do not establish CAYU executor identity or live SCC-to-CAYU E2E execution.
+
+
+## Ajuste de compatibilidad de pruebas tras introducir rechazo de redirecciones — 2026-12-25
+
+La validación del nuevo transporte confirmó 13 pruebas de seguridad y 58 pruebas focalizadas aprobadas. La suite completa encontró tres pruebas de transporte existentes que seguían simulando la antigua llamada directa a urlopen. El transporte ahora usa un opener con handler que rechaza redirecciones, por lo que esos mocks ya no interceptaban la llamada.
+
+Se actualizaron los tres tests en test_cayu_opportunity_http_transport.py para simular urllib.request.build_opener().open(), manteniendo las comprobaciones de cabecera Bearer, ruta de lectura de tarea, bytes de artefacto y rechazo de digest incorrecto.
+
+Commit: 3b6de74c63e24b94536b621fac87f53d98df1376.
+
+**Validación pendiente:** repetir el módulo HTTP completo y la suite completa SCC Governance en el HEAD que incluya esta corrección. No declarar suite verde hasta disponer de ese resultado.
