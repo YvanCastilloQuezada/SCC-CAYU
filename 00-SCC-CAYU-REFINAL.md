@@ -992,3 +992,154 @@ Resultado principal:
 - PR #32 aporta pruebas cross-process y de creación de tarea nativa; la CI SUCCESS citada corresponde a un commit anterior a los últimos tests añadidos.
 
 La siguiente integración se hará por absorción selectiva y pruebas de recorrido. No se crearán motores ni directores paralelos. No se declara aceptación E2E ni se habilita ejecución productiva por esta auditoría.
+
+
+# 22. Estándar canónico de diseño de software — 2026-12-25
+
+**Este capítulo integra y sustituye la propuesta de estándar de diseño documentada durante esta sesión. Es la única fuente canónica de este tema.** No mantener otro archivo paralelo con el mismo estándar.
+
+## 22.1 Propósito y límite de responsabilidades
+
+SCC-CAYU convierte una necesidad en un producto viable, aprobado, técnicamente especificado, verificable y operable antes de despachar implementación a CAYU.
+
+- **SCC gobierna:** oportunidad, inversión, alcance, requisitos, decisiones de arquitectura, riesgos, presupuesto, aprobaciones, autorizaciones y aceptación.
+- **CAYU 0.28.0 ejecuta:** el paquete técnico aprobado, mediante sus tareas, workflows y workers nativos.
+- CAYU no decide qué producto necesita el negocio ni sustituye el estudio de mercado, prefactibilidad, factibilidad o aprobación de inversión.
+- Un documento o salida de agente no equivale a aprobación.
+- La línea base aprobada es versionada e inmutable, ligada al Snapshot/digest y a la autorización SCC exacta.
+- No crear managers, motores, ciclos de vida, dispatchers ni state machines paralelos. Reutilizar Project Director, Agent Selector, Prompt Director, QCID, Memory Manager, Copilot y gobierno SCC existentes.
+
+## 22.2 Ruta completa desde la necesidad hasta la operación
+
+### Fase 0 — Recepción y clasificación
+Capturar problema/oportunidad, sponsor, usuarios, resultados esperados, límites, restricciones, sistemas y datos afectados, dependencias, incertidumbres y autoridad de decisión. Clasificar Ruta A, B o C. Salida: mandato de discovery, responsable accountable, límites y plan de investigación. No autoriza producción.
+
+### Fase 1 — Product discovery y estudios preliminares
+Investigar usuarios/clientes, entrevistas, observación de flujos, problema, jobs-to-be-done, alternativas (comprar, asociarse, construir o no hacer), mercado, competencia, propuesta de valor, hipótesis de éxito, journeys, service blueprint y prototipos de bajo costo cuando reduzcan incertidumbre. Hacer cribado técnico, legal, privacidad, seguridad, accesibilidad y regulación. Salida: Product Brief, evidencia, hipótesis, incertidumbres y recomendación de continuar o detener.
+
+### Fase 2 — Preinversión: prefactibilidad y factibilidad
+Evaluar proporcionalmente:
+- comercial/mercado: segmentos, demanda, competencia, posicionamiento, canales, precio/ingresos y adopción;
+- técnica: opciones de arquitectura, madurez tecnológica, datos, integraciones, rendimiento, habilidades, complejidad y proveedores;
+- financiera: costo de desarrollo y operación, TCO, inversión, ingresos/ahorros, escenarios, sensibilidad, punto de equilibrio/retorno cuando aplique y downside;
+- operativa: ownership, soporte, dotación, despliegue, mantenimiento, continuidad e incidentes;
+- legal/compliance: propiedad intelectual, licencias, contratos, privacidad, residencia de datos, accesibilidad y regulación;
+- seguridad/riesgo: amenazas, dependencias críticas, abuso, supply chain y mitigaciones;
+- calendario/recursos: capacidad, ruta crítica, adquisiciones y restricciones.
+
+La prefactibilidad elimina opciones débiles y enfoca el estudio profundo. Registrar fuentes, supuestos, rangos y confianza; no fabricar precisión. **Gate de inversión SCC:** rechazar/detener, aplazar por evidencia, autorizar experimento acotado, autorizar siguiente diseño o aprobar inversión con condiciones. Registrar decisor, motivo, presupuesto, restricciones, riesgos aceptados y fecha de revisión. Una propuesta rechazada o aplazada no pasa a especificación de producción.
+
+### Fase 3 — Definición del producto y requisitos
+Definir alcance, resultados, usuarios, journeys, funciones, exclusiones, reglas de negocio y criterios de aceptación. Los NFR deben incluir objetivo medible, contexto/carga, método de medición, responsable y punto de verificación. Cubrir disponibilidad/SLO, percentiles de latencia, throughput/concurrencia, RTO/RPO, durabilidad, seguridad, accesibilidad, portabilidad, mantenibilidad, observabilidad, costo y entornos soportados según aplique. “Rápido”, “seguro” o “escalable” sin medida no es requisito suficiente. Incluir clasificación/propiedad/ciclo de vida/retención de datos, privacidad, localización, compliance, prioridades, dependencias y trazabilidad. Salida: baseline aprobada de requisitos funcionales y no funcionales.
+
+### Fase 4 — Diseño UX/UI y arquitectura
+Diseñar journeys, arquitectura de información, flujos, wireframes/prototipos, estados e interacción accesible; contexto y componentes del sistema, despliegue, límites de confianza, dominios, datos, estados/transiciones, ownership, APIs/eventos, errores, versionado, idempotencia, compatibilidad, atributos de calidad, alternativas build/buy/reuse, capacidad, resiliencia, backup y recovery. Salida: diseño revisable y suficientemente detallado.
+
+### Fase 5 — ADR, threat model y contratos de integración
+Registrar decisiones materiales en ADR: contexto, alternativas, decisión, consecuencias, estado, responsable, fecha y supersedes. Threat model: activos, límites de confianza, actores, entry points, amenazas/abuso, probabilidad/impacto, mitigaciones, riesgo residual y dueño; STRIDE es una técnica posible, no un sustituto del análisis de dominio. Contratos de integración: schemas, APIs/eventos, authN/authZ, scopes, timeouts, retries, idempotencia, orden, errores, compatibilidad, rate limits, clasificación de datos y contract tests. Incluir supply chain, dependencias, secretos y procedencia. Salida: artefactos revisados y riesgos residuales aceptados por autoridad SCC o bloqueados.
+
+### Fase 6 — Estrategia de pruebas y diseño operativo
+Pruebas según riesgo: unitarias, componente, contrato, integración, sistema, E2E, regresión, migración, carga/rendimiento, seguridad, accesibilidad, resiliencia/recuperación y aceptación. Definir datos/entornos, aislamiento, fixtures, observabilidad, retención de evidencia, mapeo requisito-riesgo-prueba, casos negativos y de fallo, entry/exit criteria y severidad. QCID revisa independientemente; evitar autocertificación.
+
+Diseño operativo: ownership, soporte/escalamiento, incidentes, SLI/SLO, dashboards, alertas, logs, traces, auditoría, despliegue/configuración/secretos/feature flags, rollback, backup/restore, DR, RTO/RPO, continuidad, capacidad/costo, retención/borrado, accesos, runbooks, mantenimiento y fin de vida. Salida: estrategia de pruebas y operación revisadas; ninguna brecha crítica implícita.
+
+### Fase 7 — Revisión y aprobación formal del diseño
+Convocar según riesgo a producto/negocio, arquitectura, ingeniería, integración, seguridad/privacidad, operaciones/SRE, finanzas/legal y calidad independiente. Revisar evidencia de valor, factibilidad, condiciones de inversión, requisitos/NFR medibles, UX, arquitectura, ADR, threat model, contratos, pruebas, operabilidad, costo, calendario, recursos y hallazgos críticos/altos. El Design Review Record registra identidades/roles, versiones, observaciones, disposiciones, excepciones, riesgos aceptados, decisión y fecha. Estados: Approved, Approved with conditions, Rework required, Rejected, Deferred. Toda condición tiene dueño y fecha; una condición bloqueante impide despacho hasta cierre y re-aprobación.
+
+### Fase 8 — Especificación técnica y línea base de implementación
+Empaquetar versiones aprobadas de producto, requisitos, UX, arquitectura, ADR, threat model y contratos; descomposición de trabajo, dependencias, secuencia, responsables, especificación técnica, interfaces/schemas/estados, Definition of Done, pruebas de aceptación, entornos/datos/evidencias, despliegue/rollback/runbooks, presupuesto de tiempo/costo/recursos, herramientas/capacidades permitidas, riesgos y excepciones. Vincular Snapshot ID, digest, revisión, aprobador y timestamp. Congelar la línea base. Cambio material de alcance, requisito, arquitectura, seguridad o costo exige análisis de impacto, nueva revisión y aprobación SCC. Salida: contrato de ejecución exacto y consistente.
+
+### Fase 9 — Despacho y ejecución gobernada CAYU
+Solo después de la aprobación del diseño y baseline: SCC valida Snapshot/digest, alcance y autorización; el dispatch intent consume esa autorización única; CAYU recibe el paquete delimitado y ejecuta con su ciclo nativo. Tareas, artefactos, recibos e identidad autenticada del ejecutor deben correlacionarse con autorización y baseline. Cambios de alcance regresan a SCC; CAYU no los amplía autónomamente.
+
+### Fase 10 — Verificación, aceptación, release y operación
+Verificar contra baseline y trazabilidad; ejecutar QCID independiente y pruebas; resolver defectos o registrar aceptación autorizada de riesgo; confirmar release readiness, rollback, monitoreo, soporte y ownership. SCC acepta/rechaza; un mensaje de finalización de agente no es aceptación. Desplegar solo con autorización explícita. Medir resultados, SLO, costo, adopción, seguridad e incidentes y alimentar evolución.
+
+## 22.3 Design Package único: once artefactos
+
+| # | Artefacto | Contenido mínimo |
+|---|---|---|
+| 1 | Product Brief | Problema, usuarios, resultados, valor, evidencia, alcance, supuestos y alternativas |
+| 2 | Requirements Specification | Requisitos funcionales/NFR, reglas, prioridad, aceptación y trazabilidad |
+| 3 | UX/UI Design | Journeys, flujos, arquitectura de información, prototipos, interacción y accesibilidad |
+| 4 | Architecture Design | Contexto, componentes, datos, despliegue, atributos de calidad, interfaces y trade-offs |
+| 5 | ADR Register | Decisiones, contexto, alternativas, consecuencias, estado y supersession |
+| 6 | Threat Model | Activos, límites, amenazas/abuso, mitigaciones y riesgo residual |
+| 7 | Integration Contracts | Schemas/API/eventos, autenticación, errores, retries, idempotencia, compatibilidad y contract tests |
+| 8 | Test Strategy | Niveles, cobertura por riesgo, entornos, datos, evidencia, gates y aceptación |
+| 9 | Operational Design | SLI/SLO, observabilidad, despliegue, rollback, backup, recovery, soporte y costo |
+| 10 | Design Review Record | Revisores, versiones, hallazgos, disposiciones, riesgos aceptados y decisión formal |
+| 11 | Implementation Baseline | Paquete congelado, WBS/paquetes, especificación técnica, aceptación y vínculo Snapshot/digest/autorización |
+
+Un archivo existente no se considera completo solo por existir. Cada artefacto debe tener owner, versión, estado, fuentes/evidencia, resultado de revisión y vínculos con requisitos, riesgos, decisiones y paquetes de trabajo. Se puede combinar documentación de bajo riesgo si todos los contenidos y revisiones siguen identificables; alto riesgo exige artefactos revisables en profundidad.
+
+## 22.4 Nueve controles críticos obligatorios
+
+1. **Product discovery y UX:** evidencia de usuario/problema, Product Brief y journeys validados; o justificación de no aplicabilidad.
+2. **NFR:** objetivos medibles, contexto/carga, método y responsable de verificación.
+3. **ADR:** decisiones materiales, alternativas, consecuencias y estado accepted/rejected/superseded.
+4. **Threat modeling:** activos, trust boundaries, amenazas, mitigaciones y disposición de riesgo residual.
+5. **Contratos de integración:** interfaces/schemas versionados, auth, errores, retries, idempotencia, compatibilidad y pruebas.
+6. **Estrategia de pruebas:** mapeo requisito/riesgo-prueba, niveles, entry/exit criteria y revisión independiente.
+7. **Operatividad desde diseño:** SLI/SLO, telemetría, ownership, runbooks, despliegue/rollback y backup/recovery.
+8. **Aprobación formal:** revisores, autoridad, decisión, condiciones y versiones exactas.
+9. **Trazabilidad integral:** necesidad → resultado → requisito → diseño/ADR/riesgo/contrato → paquete de trabajo → tarea/ejecución CAYU → test → evidencia → decisión/aceptación → resultado operativo.
+
+Un control solo puede marcarse N/A con justificación y disposición de revisor autorizado; nunca por omisión silenciosa.
+
+## 22.5 Aplicación por rutas
+
+**Ruta A — Nuevo producto:** discovery de problema/usuario/mercado; prefactibilidad y factibilidad antes de comprometer inversión de desarrollo; Product Brief, requisitos y UX nuevos; arquitectura objetivo; once artefactos; aprobación formal; baseline congelada antes de CAYU.
+
+**Ruta B — Producto existente:** diagnóstico inicial de solo lectura y baseline as-is; inspección de código, arquitectura, dependencias, datos, contratos, operación, usuarios, incidentes, seguridad y deuda; separar hechos de supuestos; evaluar continuar, reparar, modernizar, transformar, reemplazar o retirar; incluir migración, compatibilidad, integridad, rollback y coexistencia; conservar decisiones válidas y superseder por ADR cuando corresponda; mismo Design Package con arquitectura as-is/to-be.
+
+**Ruta C — Híbrido:** para producto/capacidad nueva que modifica o depende de plataforma, subsistema, datos o interfaces existentes. Separar alcance en workstreams nuevo, existente y compartido/interfaz. Aplicar discovery/factibilidad de A a la propuesta nueva y diagnóstico/intervención de B a cada activo existente. Crear arquitectura, contratos, seguridad y trazabilidad cruzados; un Design Package coherente con evidencias y aceptación diferenciadas donde cambie el riesgo. Ruta C es clasificación híbrida, no tercer motor ni ciclo independiente.
+
+## 22.6 Gates de control y handoff a CAYU
+
+- G0 Intake aceptado: sponsor, problema, ownership y límites.
+- G1 Discovery validado: evidencia y oportunidad revisadas.
+- G2 Factibilidad/inversión: decisión SCC go/no-go/condicional.
+- G3 Baseline de requisitos: requisitos funcionales y NFR medibles aprobados.
+- G4 Diseño completo: artefactos aplicables listos para revisión.
+- G5 Diseño aprobado: revisión formal y hallazgos bloqueantes cerrados.
+- G6 Baseline de implementación congelada: especificación, paquetes, trazabilidad, Snapshot/digest exactos.
+- G7 Ejecución autorizada: autorización SCC ligada al baseline; recién entonces despacho a CAYU.
+- G8 Verificación aceptada: evidencia satisface requisitos y revisión independiente.
+- G9 Release/operación aprobados: readiness y autoridad de release.
+- G10 Revisión de resultados: resultados, costo, calidad e incidentes alimentan mejora.
+
+Mapear semánticamente estos gates a los G0–G11 existentes del AI Software Factory y a las nueve etapas; no crear otra state machine. **Hard stop:** no dispatch de implementación antes de G2 cuando corresponda inversión, G5 y G6/G7. Prototipos/experimentos previos solo pueden ejecutarse como encargos separados, acotados en tiempo/costo, con autorización SCC explícita y sin implicar aprobación productiva.
+
+## 22.7 Control de cambios
+
+Cambio material si altera resultado, alcance, requisito/NFR, frontera de arquitectura, clasificación de datos, trust boundary, contrato, riesgo, presupuesto, calendario, despliegue o aceptación. Registrar solicitud; analizar impactos en requisitos, arquitectura, ADR, threat model, integración, pruebas, operación, costo y riesgo; identificar artefactos/paquetes afectados; obtener decisión SCC; emitir nueva versión/baseline y Snapshot/digest; despachar solo alcance autorizado; conservar vínculo con baseline supersedida y evidencia previa. Correcciones editoriales no materiales siguen versionado controlado sin reabrir inversión si no cambian significado/alcance.
+
+## 22.8 Responsables existentes
+
+- Copilot: elicita/aclara necesidad y coordina dentro de autoridad.
+- Memory Manager: contexto, procedencia y continuidad.
+- Project Director: objetivos, plan, dependencias, decisiones y coordinación de baseline.
+- Agent Selector: especialistas y revisores según competencia.
+- Prompt Director: instrucciones acotadas y versionadas desde paquete aprobado.
+- QCID: calidad, evidencia, conformidad y mejora; no autocertifica.
+- SCC: inversión, riesgos, diseño, alcance, autorización y aceptación.
+- CAYU 0.28.0: ejecución autorizada y evidencia operativa nativa.
+
+No crear un agente permanente por cada rol. Revisiones de alto riesgo requieren independencia; si no es posible, declarar conflicto y exigir revisión compensatoria.
+
+## 22.9 Estado de adopción: norma documentada vs enforcement real
+
+Este capítulo establece el estándar normativo. **No declara que el runtime ya genere, almacene, valide o bloquee automáticamente todos los artefactos y gates.** Las rutas A/B, las 14 etapas/12 gates de la fábrica, las nueve etapas y capacidades transversales ya están documentadas/confirmadas según el baseline vigente. La aplicación efectiva del estándar requiere evidencia concreta para:
+- generación/versionado de artefactos por capacidades existentes;
+- verificación de completitud en revisión de diseño;
+- aprobación formal consumida como precondición real de dispatch;
+- trazabilidad persistida de necesidad a pruebas y aceptación;
+- binding del manifiesto de artefactos al Snapshot/digest y payload;
+- clasificación Ruta C y evidencias por workstream en workflow real.
+
+Cerrar esas brechas extendiendo contratos/gobierno SCC y capacidades existentes; no crear gestores, ciclos, registros o servicios de aprobación paralelos. La documentación no equivale a enforcement ni a E2E.
+
+## 22.10 Registro de modificación — 2026-12-25
+
+Se consolidó en este documento rector la definición completa del estándar de diseño: discovery, prefactibilidad/factibilidad, decisión de inversión, once artefactos, nueve controles, rutas A/B/C, gates, handoff a CAYU, cambio controlado, responsables y límites de evidencia. La propuesta se absorbe aquí para evitar un segundo documento canónico sobre el mismo tema.
