@@ -6,6 +6,8 @@ from scc_core.project_director_contracts import (
     EvidenceStatus, Recommendation, RiskLevel, ScheduleEntry, TaskActuals,
     calculate_schedule_variance, validate_recommendation,
     validate_schedule_revision, RiskRecord, TechnicalDebtItem,
+    CriticalPathTask, calculate_critical_path, ResourceDemand, ResourceCapacity,
+    check_resource_capacity,
 )
 
 
