@@ -552,6 +552,16 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 return views.executive_dashboard(project_id), "200 OK"
 
     if method == "GET" and path.startswith("/v1/plan-revisions/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "plan-revisions"] and parts[3] == "engines":
+            from .project_director_engines import ProjectDirectorEngines
+            engines = ProjectDirectorEngines(service.store.database, store=service.store)
+            return engines.inspect_plan(
+                parts[2],
+                token_warning_threshold=_int_query(query, "token_warning_threshold", 100000),
+            ), "200 OK"
+
+    if method == "GET" and path.startswith("/v1/plan-revisions/"):
         from .project_recommendations import ProjectRecommendationEngine
         parts = path.strip("/").split("/")
         if len(parts) == 4 and parts[0:2] == ["v1", "plan-revisions"] and parts[3] == "recommendations":
