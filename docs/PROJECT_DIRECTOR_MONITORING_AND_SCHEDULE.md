@@ -30,7 +30,7 @@ Estados de supervisión: estado terminal de tarea, BLOCKED, estado de operación
 ## Límites deliberados
 
 La auditoría del esquema actual confirmó que `plan_tasks` solo enlaza plan, task y prioridad. No persiste `agent_id`, versión de especialista, manifiesto/Prompt Director, fechas planificadas ni fechas reales. Por tanto:
-- `agent_assignment_status=UNMODELED` se devuelve explícitamente;
+- `agent_assignment_status=UNASSIGNED when the assignment store is connected; UNMODELED only when that integration is absent` se devuelve explícitamente;
 - `schedule_status=NOT_SCHEDULED` se devuelve explícitamente;
 - no se inventan fechas, duración ni identidad de agente a partir de operaciones;
 - las observaciones CAYU no prueban por sí solas quién ejecutó la tarea ni que el entregable haya sido aceptado;
@@ -197,3 +197,12 @@ Los contratos anteriores son modelos de dominio y validadores básicos, no una a
 - La integración con cockpit y herramientas Copilot debe exponer lecturas project-bound; las mutaciones requieren contratos y autorizaciones SCC.
 - No se creó un motor alternativo de ejecución ni un segundo sistema de tareas.
 
+
+
+### Integración de asignaciones en supervisión — 2026-12-25
+
+- `ProjectMonitoringService` acepta el `SpecialistAssignmentStore` y consulta la asignación por el ámbito exacto proyecto/plan/tarea.
+- El snapshot muestra especialista, assignment ID, autorización, catálogo y Prompt Manifest/digest. La asignación autorizada no se presenta como prueba de ejecución ni como identidad del executor CAYU.
+- SCC Copilot construye el store sobre la misma base SQLite canónica y lo inyecta en la proyección de monitorización. La lectura sigue siendo project-bound y read-only.
+- La ausencia de asignación se representa como `UNASSIGNED`, no como una identidad inventada.
+- Se actualizó el test de monitorización para reflejar el estado explícito. No se ejecutó pytest.
