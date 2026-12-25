@@ -393,3 +393,21 @@ Estas dos pruebas y el ajuste del resolver están escritos en la rama. **Todaví
 ### Ajuste de expectativa fail-closed en prueba de resolver — 2026-12-25
 
 La primera ejecución de las pruebas focalizadas después del hardening encontró una única discrepancia de expectativa: la prueba histórica `test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch` esperaba `ValidationError` directamente, pero el resolver ahora encapsula los errores de integridad/ausencia de la OperationRequest enlazada como `ConflictError` fail-closed. El comportamiento del resolver es intencional; se actualizó la prueba para exigir ese contrato público estable. No se modificó la lógica de validación. Cambio de prueba: commit `90eb826f25cb20e2a5d79c11c5405aef7d01847f`. La suite focalizada debe repetirse; el incremento aún no se declara PASS.
+
+### Auditoría de frontera del worker y procedencia de eventos — 2026-12-25
+
+Se inspeccionó el código del HEAD `d77404d24ca283b546d87786acdbeb39d5e20a91` y el artefacto instalado CAYU `0.28.0`, sin modificar el contrato de eventos.
+
+**Hallazgos verificables en el repositorio:**
+
+- `cayu-app/operations/opportunity_worker.py` construye `worker_id` como `{hostname}-{pid}-scc-opportunity`. El valor se pasa a `run_task_worker`, y el handler lo entrega a `OpportunityEvaluationWorkflow` como `task_worker_id`. Esto identifica operativamente el worker que reclama la tarea, pero hostname/PID/sufijo no son una credencial ni una atestación criptográfica.
+- `cayu-app/operations/scc_task_worker.py` recibe el `worker_id` que entrega el runtime y lo copia a `RunRequest.task_worker_id`; no obtiene ni valida una identidad de proceso autenticada independiente. El handler extrae eventos de `app.run()` y los serializa para guardarlos en SCC. La presencia de este módulo y sus pruebas no demuestra por sí sola que sea el worker activo de la aplicación.
+- En este HEAD, `cayu-app/pyproject.toml` registra `operations.opportunity_worker:run_opportunity_worker` en `[tool.cayu.workers]`. `cayu-app/app.py:build_app()` registra proveedores, entorno, agentes y tipos de tarea, pero no registra `handle_scc_task`. Por tanto, no se debe presentar ese handler SCC como worker activado por la configuración actual.
+- El modelo CAYU `Event` inspeccionado en la distribución instalada 0.28.0 contiene tipo, sesión, interacción, ID, timestamp, nombres de agente/entorno/workflow/tool y payload; no expone un campo estructurado de identidad autenticada del workload/emisor.
+- Las interfaces de persistencia examinadas reciben eventos y contexto de sesión/orden/epoch. La cadena SHA-256 encadena el contenido del evento y metadatos, pero no autentica al productor que entregó el evento. Un valor falso puede quedar íntegramente encadenado si entra por una frontera que lo admite.
+
+**Conclusión:** hay fencing y control de concurrencia de tareas, y hay integridad de eventos persistidos. No hay evidencia suficiente para afirmar identidad autenticada del proceso CAYU que ejecutó ni del actor que emitió cada evento. `worker_id`, `task_worker_id`, `agent_name`, `environment_name` y el principal SCC no deben promocionarse a esa categoría.
+
+**Decisión fail-closed:** no se añade un campo `executor_id` declarativo al modelo `Event` ni se acepta una identidad enviada dentro del payload como prueba. Antes de cambiar código se requiere definir una frontera de confianza en el proceso worker (por ejemplo, identidad de workload autenticada por el canal/host de ejecución), emitir una atestación vinculada a task ID, session ID, dispatch intent, Snapshot digest, claim generation y lease/fencing token, y verificarla antes de aceptar/proyectar evidencia. La identidad del emisor del evento debe distinguirse de la identidad del ejecutor de la tarea cuando sean actores distintos.
+
+**Validación:** el usuario confirmó sobre el SHA exacto `d77404d24ca283b546d87786acdbeb39d5e20a91` 17 pruebas HTTP/seguridad aprobadas y la suite completa `packages/scc_governance` con **573 passed y 34 subtests passed**, cero fallos. Esta suite no demuestra identidad autenticada ni E2E CAYU. No se ejecutó CI/Actions, no se fusionó el PR ni se habilitó producción.
