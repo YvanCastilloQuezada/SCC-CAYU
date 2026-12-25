@@ -102,7 +102,10 @@ class ProjectRecommendationEngine:
             alternatives = alternatives or [
                 {"option_id": "A1", "description": action, "is_recommended": True,
                  "time_impact_minutes": None, "cost_impact": None,
-                 "quality_impact": "PENDING_VALIDATION", "risk_level": severity}
+                 "quality_impact": "PENDING_VALIDATION", "risk_level": severity},
+                {"option_id": "A2", "description": "Mantener la situación actual y aceptar el impacto detectado.",
+                 "is_recommended": False, "time_impact_minutes": None, "cost_impact": None,
+                 "quality_impact": "NO_IMPROVEMENT_ASSUMED", "risk_level": severity}
             ]
             recommendations.append({
                 "recommendation_id": f"rec:{plan_id}:{code}",
