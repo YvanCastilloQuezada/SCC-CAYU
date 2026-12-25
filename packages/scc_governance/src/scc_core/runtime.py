@@ -195,18 +195,42 @@ class CayuOpportunityHTTPTransport:
     ) -> None:
         from urllib.parse import urlsplit
 
-        parsed = urlsplit(base_url.rstrip("/"))
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            raise ValidationError("CAYU opportunity base_url must be absolute HTTP(S)")
-        loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+        try:
+            parsed = urlsplit(base_url.rstrip("/"))
+            hostname = parsed.hostname
+            parsed.port  # Validate malformed and out-of-range ports eagerly.
+        except (AttributeError, TypeError, ValueError):
+            raise ValidationError("CAYU opportunity base_url is invalid") from None
+        if (
+            parsed.scheme not in {"http", "https"}
+            or not hostname
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.query
+            or parsed.fragment
+            or any(ord(char) < 32 or ord(char) == 127 for char in base_url)
+        ):
+            raise ValidationError("CAYU opportunity base_url must be an unambiguous absolute HTTP(S) URL")
+        loopback = hostname.lower() in {"localhost", "127.0.0.1", "::1"}
         if parsed.scheme == "http" and not (
             loopback or allow_insecure_internal_http
         ):
             raise ValidationError("Remote CAYU readback requires HTTPS or explicit internal HTTP opt-in")
-        if not isinstance(bearer_token, str) or not bearer_token.strip():
-            raise ValidationError("CAYU opportunity bearer token is required")
-        if timeout_seconds <= 0 or max_response_bytes < 1:
-            raise ValidationError("CAYU HTTP limits must be positive")
+        if (
+            not isinstance(bearer_token, str)
+            or not bearer_token.strip()
+            or any(ord(char) < 33 or ord(char) == 127 for char in bearer_token)
+        ):
+            raise ValidationError("CAYU opportunity bearer token is invalid")
+        if (
+            isinstance(timeout_seconds, bool)
+            or not isinstance(timeout_seconds, (int, float))
+            or not __import__("math").isfinite(timeout_seconds)
+            or timeout_seconds <= 0
+            or type(max_response_bytes) is not int
+            or max_response_bytes < 1
+        ):
+            raise ValidationError("CAYU HTTP limits must be finite positive timeout and positive integer byte limit")
         self._base_url = base_url.rstrip("/")
         self._token = bearer_token
         self._timeout = float(timeout_seconds)
@@ -222,7 +246,15 @@ class CayuOpportunityHTTPTransport:
             method="GET",
         )
         try:
-            with urlopen(request, timeout=self._timeout) as response:
+            # Refuse redirects: the SCC bearer credential must never reach another host.
+            from urllib.request import HTTPRedirectHandler, build_opener
+
+            class RejectRedirects(HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    return None
+
+            opener = build_opener(RejectRedirects)
+            with opener.open(request, timeout=self._timeout) as response:
                 raw = response.read(self._max_response_bytes + 1)
         except HTTPError as exc:
             raise RuntimeUnavailableError(
