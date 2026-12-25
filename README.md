@@ -10,6 +10,7 @@ Este repositorio contiene la línea de integración SCC-CAYU, la aplicación CAY
 2. [ARCHITECTURE.md](ARCHITECTURE.md) — arquitectura maestra y límites entre gobierno, ejecución, capacidades y evidencia.
 3. [GOVERNANCE.md](GOVERNANCE.md) — reglas de autoridad, seguridad y evidencia.
 4. [ROADMAP.md](ROADMAP.md) — evolución y calificación sin reconstruir capacidades ya integradas.
+5. [Auditoría de integración de Ruta A y Ruta B](docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md) — revisión de tres pasadas sobre rutas, comité, dirección operativa, Project Director, QCID, administración OPC, identidad y evidencia E2E.
 
 ## Responsabilidades
 
