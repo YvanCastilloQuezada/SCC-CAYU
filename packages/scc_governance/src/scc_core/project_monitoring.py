@@ -31,12 +31,13 @@ class ProjectMonitoringService:
     def plan_snapshot(self, plan_id: str) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
         planned = self.director.get_plan_tasks(plan_id)
-        tasks = {
-            task.task_id: task
-            for task in self.store.list_tasks(project_id=plan.project_id, limit=500)
-        }
-        if set(plan.ordered_task_ids) - tasks.keys():
-            raise NotFoundError("Plan references tasks missing from the canonical SCC task store")
+        # Resolve exact plan task IDs; project-wide pagination must not omit tasks.
+        tasks = {}
+        for task_id in plan.ordered_task_ids:
+            task = self.store.get_task(task_id)
+            if task.project_id != plan.project_id:
+                raise NotFoundError("Plan task is outside the canonical SCC project scope")
+            tasks[task_id] = task
 
         schedule = (
             self.schedules.latest_published(plan.project_id, plan.plan_id)
