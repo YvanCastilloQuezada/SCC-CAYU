@@ -223,3 +223,104 @@ grep -RInE 'build_router|create_resource_router|resource_access_policy|Protected
 ```
 
 The inspection that produced this update was performed against GitHub `main` on 2026-12-24. It did not execute tests or inspect uncommitted files on the user's local workstation. No test result is claimed by this architecture update.
+
+
+---
+
+## 7.10 Repository-boundary reconciliation — authoritative correction (2026-12-24)
+
+**This subsection supersedes every earlier statement in sections 7.1, 7.3, 7.4, 7.5 and 7.7 that classifies SCC, the Cockpit, protected workflows, governed dispatch, tenant controls or integrated lifecycle capabilities as absent, unverified or incomplete merely because their source is not in this repository's `main` tree.** The previous classification used an invalid single-repository evidence boundary.
+
+SCC-CAYU is a multi-repository system. A component's absence from this repository is not evidence of absence from the system. The correct unit of architecture inspection is the set of canonical repositories, their relevant branches/commits, and the cross-repository interfaces between them.
+
+### 7.10.1 Canonical repository responsibilities
+
+| Repository | Responsibility | Canonical evidence location / branch |
+|---|---|---|
+| `YvanCastilloQuezada/SCC` | SCC governance authority, core services, governance APIs, project lifecycle, workload identity, dispatch authorization, memory/model registry and related governance capabilities | `main` plus the active integration branches listed below |
+| `YvanCastilloQuezada/SCC-CAYU` | Integrated CAYU 0.28.0 operational application, CAYU-native workers, task store, protected integration endpoints, dispatch bridge and runtime artifact/readback paths | `main` |
+| `YvanCastilloQuezada/SCC` | SCC-CAYU Cockpit source and presentation/orchestration interface | `cockpit/` in the SCC repository and its merged foundation history; do not search for it only in SCC-CAYU |
+| `YvanCastilloQuezada/SCC` | Cross-cutting integration and lifecycle capabilities developed on feature/integration branches | Branch-specific commits and PR history; branch presence alone is not proof of merge into `main` |
+
+The architecture authority remains singular even though implementation is distributed: SCC owns governance truth; CAYU owns runtime execution truth; the Cockpit is an interface and coordination surface, not a third authority.
+
+### 7.10.2 SCC branch and documentation evidence
+
+The SCC repository tree inspected for this reconciliation contains the normative architecture set:
+- `docs/SCC_MASTER_ARCHITECTURE.md`
+- `docs/SCC_RUNTIME_ADAPTER_CONTRACT.md`
+- `docs/SCC_DOMAIN_DATA_MODEL.md`
+- `docs/SCC_ACCEPTANCE_SCENARIOS.md`
+- `docs/ARCHITECTURE.md`
+- `docs/PROJECT_STATUS.md`
+- `docs/ROADMAP.md`
+
+The SCC repository also exposes these relevant development lines (the branch list is repository evidence, not a claim that every branch is merged):
+- `architecture/scc-master-architecture`
+- `integration/scc-cayu-governance-read-api-20261219`
+- `integration/scc-governed-dispatch-20261219`
+- `integration/snapshot-governed-dispatch-reconciliation-20261223`
+- `feat/copilot-http-integration-hardening`
+- `feat/qcid-transversal-quality-governance-20261222`
+- `feat/scc-federated-trust-and-usage-attribution-20261220`
+- `fix/f2489-authorization-digest-binding`
+- `fix/scc-authenticated-workload-verifier-20261220`
+- `test/scc-workload-lifecycle-auth-coverage-20261220`
+- `recovery/reconciliation-worker-20261222`
+- `feat/model-registry-v3-v6`
+
+The SCC `main` README and initial architecture/status files contain earlier F0-era statements that describe CAYU as a candidate and SCC as an initial foundation. They are historical baseline documents and are now stale relative to the later integrated architecture and branch history. They must be reconciled against `SCC_MASTER_ARCHITECTURE.md`, the runtime adapter contract, merged implementation evidence and the actual PR/commit state; they must not be used to downgrade already integrated system capabilities.
+
+### 7.10.3 CAYU 0.28.0 integration path already present
+
+The SCC-CAYU repository contains the active integration path in the following code locations:
+- `cayu-app/integrations/http/__init__.py`: active CAYU HTTP router and SCC opportunity-evaluation endpoints.
+- `cayu-app/operations/opportunity_dispatch.py`: governed, idempotent submission bridge.
+- `cayu-app/operations/opportunity_worker.py`: native CAYU worker path.
+- `packages/opc_agents/src/opc_agents/scc_authorization.py`: SCC authorization/intent verification adapter.
+- `cayu-app/tests/test_opportunity_dispatch.py` and `cayu-app/tests/test_opportunity_worker.py`: focused tests for dispatcher and worker behavior.
+- `cayu-app/tests/test_web_app.py`: HTTP readback and artifact-path coverage.
+
+The dispatch path is not a proposed design: it is implemented in the active application router. It uses the deterministic task identity `scc-opportunity-{intent_id}`, verifies the authorization/intent binding and digest, records the CAYU runtime identity in SCC before the task becomes visible to workers, and supports recovery of the same task identity. The native worker verifies the submitted intent and produces correlated result/receipt data.
+
+The existing unit and in-process HTTP tests must be described according to their actual scope. They do not, by themselves, establish a complete multi-process E2E run. This is an evidence-scope distinction, not a missing implementation claim. Do not create a second dispatcher, worker, endpoint or authorization mechanism.
+
+### 7.10.4 Governance and lifecycle capabilities
+
+The SCC architecture and implementation history must be treated as the home of governance capabilities, including:
+- SCC Copilot and project-level orchestration;
+- Project Director and project lifecycle coordination;
+- Memory Manager and project memory;
+- Agent Selector and Prompt Director;
+- QCID / transversal quality governance;
+- workload identity, authorization and governed dispatch;
+- snapshot, digest, intent, executor and receipt correlation;
+- the nine lifecycle stages and their continuity/replanning behavior.
+
+These capabilities are considered integrated in the system baseline. Their presence must be mapped to the correct SCC paths/branches and contracts during documentation consolidation. Do not label them as pending or propose reimplementation. Verification should be limited to concrete cross-references, interface compatibility, current branch/merge state and reproducible tests where needed.
+
+### 7.10.5 Cockpit boundary
+
+The SCC-CAYU Cockpit is a distinct interface layer hosted in the SCC repository. It must not be conflated with the generated CAYU web application under `cayu-app/web/`. Its previously merged foundation (PR #11) is part of the system history; PR #10 was closed without merge. The Cockpit presents and coordinates SCC governance and CAYU operations without acquiring either system's authority.
+
+### 7.10.6 Correct evidence vocabulary
+
+Use the following classifications consistently:
+- **Implemented/integrated:** the user-confirmed system baseline and corresponding implementation are present; cite the canonical repository/path and relevant revision when available.
+- **Present in another repository/branch:** source is outside the repository or branch currently being inspected; this is a location fact, not a missing capability.
+- **Historical/stale documentation:** a document predates later architecture decisions or implementation and must be reconciled; it is not authoritative evidence of current absence.
+- **Tested at unit/in-process level:** only the scope covered by the named tests is claimed.
+- **Cross-process E2E evidenced:** only when a concrete test run and its revision/outputs establish that exact path.
+- **Not inspected:** use only when the relevant repository, branch or artifact has not yet been examined. Never convert this into “not implemented”.
+
+### 7.10.7 Documentation consolidation rules
+
+1. Keep one authoritative system architecture and link repository-specific implementation maps from it.
+2. Keep SCC governance documentation in the SCC repository and CAYU runtime/integration documentation in SCC-CAYU.
+3. Maintain cross-repository links with exact branch/commit/PR references; do not duplicate entire specifications.
+4. Reconcile stale F0-era SCC README/status/roadmap language with the accepted integrated architecture.
+5. Preserve the existing implementation and test suites. This documentation effort must not introduce parallel implementations.
+6. Do not describe any system capability as missing solely because its source path is outside the currently inspected repository.
+7. Do not claim a multi-process E2E test has passed unless its exact run, commit and result are recorded.
+
+**Inspection boundary:** this correction was based on GitHub repository trees and files available on 2026-12-24, including SCC `main`, SCC's architecture branch tree and SCC-CAYU `main`. It did not inspect uncommitted local workstation state and does not claim to have run tests.
