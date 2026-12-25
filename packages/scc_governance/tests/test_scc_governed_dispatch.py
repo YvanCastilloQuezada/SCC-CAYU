@@ -477,3 +477,90 @@ def test_cayu_event_reconciler_uses_per_session_checkpoints_and_replays_safely(t
     assert second == {"sessions_seen": 2, "events_seen": 0, "events_inserted": 0}
     assert len([item for item in store.get_events("project", project.project_id)
                 if item["event_type"] == "cayu.execution_event.projected"]) == 3
+
+def test_real_governed_dispatch_resolves_exact_persisted_snapshot(tmp_path):
+    from scc_core.execution_governance import ExecutionGovernanceStore
+    from scc_core.opportunity_reconciliation import PersistedSnapshotResolver
+    from scc_core.project_context_snapshot import snapshot_digest
+    from scc_core.project_context_snapshot_store import ProjectContextSnapshotStore
+
+    database = tmp_path / "dispatch-snapshot-integration.sqlite3"
+    store = SQLiteStore(database)
+    project = store.create_project("Dispatch Snapshot integration")
+    task = store.create_task(project.project_id, "Evaluate governed opportunity")
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Evaluate opportunity")
+    draft = director.create_plan_revision(
+        objective.objective_id, [PlannedTask(task.task_id)]
+    )
+    plan = director.publish_plan_revision(draft.plan_id)
+
+    principal_id = "snapshot-owner"
+    idempotency_key = "snapshot-dispatch-integration-001"
+    snapshot = {
+        "contract": "scc.project_context_snapshot",
+        "contract_version": "1.0",
+        "snapshot_id": "pcs-dispatch-integration-001",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+        "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+        "project": {"project_id": project.project_id, "plan_id": plan.plan_id},
+        "request": {
+            "principal_id": principal_id,
+            "task_id": task.task_id,
+            "idempotency_key": idempotency_key,
+        },
+        "context_items": [],
+    }
+    snapshot["snapshot_digest"] = snapshot_digest(snapshot)
+    ProjectContextSnapshotStore(database).save(snapshot)
+
+    governance = ExecutionGovernanceStore(database)
+    authorization = governance.authorize(
+        project_id=project.project_id,
+        plan_id=plan.plan_id,
+        task_id=task.task_id,
+        principal_id=principal_id,
+        decision="ALLOW",
+        policy_version="snapshot-integration-v1",
+        limits={
+            "allowed_actions": ["opportunity.evaluate"],
+            "allowed_motor_ids": ["cayu-opportunity"],
+        },
+        expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+        request_digest=snapshot["snapshot_digest"],
+    )
+    runtime = CountingRuntime()
+    coordinator = GovernedDispatchCoordinator(
+        store=store,
+        runtime=runtime,
+        governance=governance,
+        policy=DenyPolicy(),
+        execution_enabled=True,
+    )
+    operation = coordinator.dispatch(
+        principal_id=principal_id,
+        project_id=project.project_id,
+        plan_id=plan.plan_id,
+        task_id=task.task_id,
+        action="opportunity.evaluate",
+        payload={
+            "authorization_ref": authorization.authorization_id,
+            "project_context_snapshot": snapshot,
+            "context": {
+                "snapshot_id": snapshot["snapshot_id"],
+                "snapshot_digest": snapshot["snapshot_digest"],
+            },
+        },
+        idempotency_key=idempotency_key,
+        authorization_id=authorization.authorization_id,
+        authorization_request_digest=snapshot["snapshot_digest"],
+        motor_id="cayu-opportunity",
+    )
+
+    intent = coordinator.get_intent_for_operation(operation.operation_id)
+    resolved = PersistedSnapshotResolver(str(database))(intent)
+
+    assert resolved == snapshot
+    assert intent.approved_snapshot_digest == snapshot["snapshot_digest"]
+    assert runtime.submit_calls == 1
+
