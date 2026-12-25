@@ -338,3 +338,82 @@ Localizar la estructura real del paquete —la búsqueda anterior sobre `cayu/` 
 - Pruebas de lógica simulada: **aprobadas**.
 - Aislamiento multiusuario de producción: **no demostrado**.
 - Cierre de la verificación de tenant: **no autorizado todavía**.
+
+## 13. Reconciliación del punto de integración HTTP activo
+
+Fecha de inspección: 2026-12-25.
+
+### Entry point operativo confirmado
+
+La aplicación CAYU 0.28.0 no debe integrarse mediante el servidor histórico
+`cayu-app/scripts/run_cayu_http_server.py`. El entry point HTTP documentado
+en la configuración activa es `cayu serve`, con:
+
+- `cayu-app/pyproject.toml`: `[tool.cayu.serve]`
+- `auth = "cayu.server.environment_auth:OPERATOR_BASIC_AUTH"`
+- `routers = ["integrations.http:build_router"]`
+- `cayu-app/integrations/http/__init__.py`: `build_router(app, ...)`
+
+Evidencia GitHub inspeccionada:
+- `main` — `cayu-app/pyproject.toml`, blob
+  `836d3aa6cf2bb4ebf3050d0af4e0c028a0e149bf`.
+- `main` — `cayu-app/integrations/http/__init__.py`, blob
+  `3da2f54b4433d7c88e03fa8e2f58552b3e87b030`.
+- La ruta de integración de oportunidad se encuentra también en la línea
+  de PR #32, blob `f42df8318e495a5cef7b585864061baa49500aea`.
+
+### Separación de identidades comprobada
+
+El router activo utiliza `operator_person_dependency` y
+`operator_roles` para la superficie de operadores de la aplicación.
+La ruta `/app/internal/scc/opportunity-evaluations` es una ruta
+machine-to-machine protegida por `CAYU_SCC_DISPATCH_TOKEN`.
+
+Estos mecanismos tienen finalidades diferentes:
+- autenticación de operadores del panel CAYU;
+- autenticación del servicio SCC ante CAYU;
+- identidad de la persona que revisa una aprobación Human Review;
+- ámbito tenant de la sesión y de la decisión Human Review.
+
+No se debe tratar el token SCC de servicio como identidad humana ni inferir
+un tenant a partir del payload de despacho. Tampoco se debe considerar que
+un `AuthContext.subject` de operador, por sí solo, demuestra un tenant
+de usuario final.
+
+### Estado de integración de Human Review
+
+La inspección de `main` confirma que `build_app()` no compone una
+`ResourceAccessPolicy` de CAYU ni inyecta una política de acceso por tenant.
+El router activo tampoco monta explícitamente
+`cayu.server.resource_access.create_resource_router(...)`.
+
+El mapeo de interfaces `docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md`
+describe correctamente las primitivas nativas y la obligación del host
+de proporcionar autenticación confiable y un subject globalmente único
+cuando se utiliza `ProductPrincipal`. Esa documentación es un contrato
+de integración, no evidencia de que el router esté conectado en esta
+aplicación.
+
+### Decisión para la siguiente integración
+
+1. Mantener `cayu serve` y `integrations.http:build_router` como
+   entry point operativo; no recuperar el servidor HTTP histórico.
+2. Reutilizar los contratos nativos de CAYU 0.28.0; no crear una segunda
+   implementación de ResourceAccessPolicy, ScopedCayuAccess o Inbox.
+3. Resolver de forma explícita qué proveedor autentica a los revisores
+   humanos y cómo entrega un principal autenticado con tenant confiable.
+4. Construir el subject compuesto de manera no ambigua y vincularlo al
+   ámbito de sesión persistido. El tenant no puede proceder de metadatos
+   editables por el cliente.
+5. Integrar el control en las rutas reales de Human Review y probar
+   inspect/decide contra sesiones SQLite persistidas, con dos tenants.
+6. Conservar separada la ruta machine-to-machine SCC y su autorización
+   de ejecución.
+
+### Estado y límites de esta actualización
+
+Esta sección corrige el mapa del entry point y distingue los tres límites
+de confianza. No afirma que el aislamiento multi-tenant esté implementado.
+No se modificó código de producción ni se ejecutaron pruebas nuevas en el
+servidor del usuario. La prueba simulada de la sección 12 conserva su
+alcance original y no se eleva a evidencia de producción.
