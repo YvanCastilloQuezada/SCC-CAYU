@@ -120,7 +120,14 @@ class ProjectControlViewService:
             ).fetchone()["n"]
             if existing:
                 raise ConflictError("WBS already exists for this plan revision")
-            for task_id, (code, parent, package) in normalized.items():
+            def depth(task_id: str) -> int:
+                level, parent = 0, normalized[task_id][1]
+                while parent is not None:
+                    level += 1
+                    parent = normalized[parent][1]
+                return level
+            for task_id in sorted(normalized, key=lambda key: (depth(key), normalized[key][0])):
+                code, parent, package = normalized[task_id]
                 conn.execute(
                     "INSERT INTO plan_task_wbs(plan_id,task_id,wbs_code,parent_task_id,work_package) VALUES(?,?,?,?,?)",
                     (plan_id, task_id, code, parent, int(package)),
@@ -130,7 +137,7 @@ class ProjectControlViewService:
 
     def wbs(self, plan_id: str) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
-        tasks = {x.task_id: x for x in self.store.list_tasks(project_id=plan.project_id, limit=5000)}
+        tasks = {x.task_id: x for x in self.store.list_tasks(project_id=plan.project_id, limit=500)}
         with closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM plan_task_wbs WHERE plan_id=? ORDER BY wbs_code,task_id",
