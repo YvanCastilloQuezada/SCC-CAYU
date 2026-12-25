@@ -348,3 +348,10 @@ Validación del nuevo HEAD pendiente. No declarar suite verde, E2E ni producció
 
 El usuario validó el HEAD `8d12db2dd96eb4a5e80242dc55d51ce0c2954711` con Python 3.14.4: `compileall` correcto; pruebas focalizadas Project Recommendations + Governed Dispatch: **17 passed**; suite completa de `packages/scc_governance`: **540 passed, 1 skipped, 34 subtests passed** en 6.35 s. Los tres fallos de la ejecución anterior quedaron corregidos y no se reproducen en este HEAD.
 Se preservó `packages/scc_governance/uv.lock` como archivo local sin seguimiento. Esta evidencia valida el paquete SCC Governance, no un E2E contra CAYU 0.28.0 ni todos los paquetes del monorepo. PR #51 permanece abierto y Draft, sin merge ni Actions; producción sigue deshabilitada.
+
+
+## Bloqueo de correlación detectado tras suite verde — 25/12/2026
+
+Después de validar `scc_governance` (540 passed, 1 skipped, 34 subtests), la inspección estática de `GovernedDispatchCoordinator.dispatch()` frente a `PersistedSnapshotResolver` identificó una brecha: el flujo preaprobado usa el digest de autorización/Snapshot como digest del dispatch intent/link, pero el resolver recomputa el digest de la solicitud operativa persistida. Además, el resolver requiere `authorization_id` y `dispatch_intent_ref` en el payload final; el dispatch no acredita que los incorpore de manera canónica. Los tests actuales de preaprobación no ejecutan el resolver contra la operación resultante.
+
+Estado: suite de paquete verde, integración Snapshot→autorización→intent→OperationRequest→resolver no demostrada. Próximo cambio debe separar Snapshot digest y dispatch request digest, resolver la dependencia de identidad intent/payload sin circularidad, e incluir pruebas de corrupción/replay. La identidad autenticada del executor CAYU sigue sin contrato verificado; no confundirla con principal/worker SCC. No habilitar producción ni fusionar PR #51.
