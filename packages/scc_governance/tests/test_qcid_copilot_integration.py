@@ -7,6 +7,7 @@ from unittest.mock import Mock
 
 from scc_core.copilot import CopilotToolCall, ModelTurn, SCCCopilot
 from scc_core.quality_director import QualityDirectorStore
+from scc_core.project_director import ProjectDirectorStore
 from scc_core.store import SQLiteStore
 
 
@@ -140,6 +141,56 @@ class QCIDCopilotIntegrationTests(unittest.TestCase):
             self.assertEqual(
                 response.tool_results[0]["result"]["gate"], "DEFINICION"
             )
+
+
+    def test_project_scoped_copilot_reads_execution_evidence_without_creating_qcid_assessment(self):
+        with tempfile.TemporaryDirectory() as temp:
+            database = Path(temp) / "scc.sqlite3"
+            core = SQLiteStore(database)
+            project = core.create_project("Copilot execution evidence")
+            task = core.create_task(project.project_id, "Runtime task")
+            event = {
+                "id": "copilot-event-1", "session_id": "copilot-session-1",
+                "type": "task.completed", "payload": {"status": "completed"},
+            }
+            core.project_cayu_event(
+                runtime_execution_id="copilot-runtime-1",
+                session_id="copilot-session-1", sequence=1,
+                event_id="copilot-event-1", project_id=project.project_id,
+                task_id=task.task_id, event=event,
+            )
+            service = Mock()
+            service.store = core
+            quality = QualityDirectorStore(database)
+            copilot = SCCCopilot(
+                service=service, model=FakeModel(),
+                project_director_store=ProjectDirectorStore(database),
+                quality_director_store=quality,
+            )
+            names = {item["name"] for item in copilot._tool_specs(project.project_id)}
+            self.assertIn("scc.list_execution_observations", names)
+            self.assertIn("scc.qcid_execution_evidence", names)
+            result = copilot._run_tool(
+                CopilotToolCall(
+                    "execution-evidence", "scc.qcid_execution_evidence",
+                    {"project_id": project.project_id, "task_id": task.task_id,
+                     "gate": "SUPERVISION_VERIFICACION"},
+                ),
+                project_id=project.project_id,
+            )
+            self.assertEqual(result["result"]["observations"][0]["event"], event)
+            self.assertFalse(result["result"]["assessment_created"])
+            self.assertEqual(
+                result["result"]["gate_assessment"].status, "REVIEW_REQUIRED"
+            )
+            unbound = copilot._run_tool(
+                CopilotToolCall(
+                    "unbound-execution-evidence", "scc.qcid_execution_evidence",
+                    {"project_id": project.project_id, "task_id": task.task_id,
+                     "gate": "SUPERVISION_VERIFICACION"},
+                )
+            )
+            self.assertEqual(unbound["error"], "project_scope_required")
 
 
 if __name__ == "__main__":
