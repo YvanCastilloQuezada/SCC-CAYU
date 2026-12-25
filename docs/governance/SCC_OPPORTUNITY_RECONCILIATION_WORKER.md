@@ -381,3 +381,10 @@ La validación se ejecutó en el worktree aislado `/tmp/SCC-CAYU-PR51-validation
 - Suite completa del paquete `packages/scc_governance`: **557 passed, 34 subtests passed** en 6.45 s; cero fallos y cero skips.
 
 La cobertura incluye sustitución de campos de alcance de autorización y discrepancia entre el principal autorizado y el principal del Snapshot inmutable. Esta evidencia valida la suite del paquete en el commit indicado; no equivale a una prueba E2E contra un CAYU 0.28.0 desplegado ni acredita identidad autenticada del ejecutor CAYU.
+
+
+### Integridad de la referencia OperationRequest — 2026-12-25
+
+El resolver ahora convierte en conflicto fail-closed los casos en que un vínculo durable apunta a una operación inexistente o cuya solicitud persistida no supera su validación estructural/digest. Se añadieron dos pruebas adversariales: sustitución de `dispatch_operation_links.operation_id` por una operación inexistente y modificación del payload de la operación acompañada de un recálculo válido de su propio `payload_digest`, pero sin modificar el digest canónico de despacho. Así se comprueba que validar solo el digest interno de OperationRequest no basta: también debe coincidir el digest del despacho enlazado.
+
+Estas dos pruebas y el ajuste del resolver están escritos en la rama. **Todavía no ejecutados** al registrar esta nota. Ejecutar primero las pruebas focalizadas y después la suite completa antes de declarar validado este incremento.
