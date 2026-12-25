@@ -137,7 +137,12 @@ class ProjectControlViewService:
 
     def wbs(self, plan_id: str) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
-        tasks = {x.task_id: x for x in self.store.list_tasks(project_id=plan.project_id, limit=500)}
+        tasks = {}
+        for task_id in plan.ordered_task_ids:
+            task = self.store.get_task(task_id)
+            if task.project_id != plan.project_id:
+                raise NotFoundError("plan task is outside the canonical SCC project scope")
+            tasks[task_id] = task
         with closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM plan_task_wbs WHERE plan_id=? ORDER BY wbs_code,task_id",
@@ -165,7 +170,12 @@ class ProjectControlViewService:
 
     def kanban(self, plan_id: str) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
-        tasks = {x.task_id: x for x in self.store.list_tasks(project_id=plan.project_id, limit=5000)}
+        tasks = {}
+        for task_id in plan.ordered_task_ids:
+            task = self.store.get_task(task_id)
+            if task.project_id != plan.project_id:
+                raise NotFoundError("plan task is outside the canonical SCC project scope")
+            tasks[task_id] = task
         columns: dict[str, list[dict[str, Any]]] = {
             status.value: [] for status in TaskStatus
         }
