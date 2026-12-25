@@ -14,6 +14,10 @@ from .errors import ConflictError
 from .project_control_views import ProjectControlViewService
 from .project_director import ProjectDirectorStore
 from .project_director_records import ProjectDirectorRecordStore
+from .project_director_managers import (
+    ArchitectureGovernanceIntegrationManager, KnowledgeLessonManager,
+    ProjectPortfolioManager, ScenarioSimulator, TechnicalDebtManager,
+)
 from .project_monitoring import ProjectMonitoringService
 from .project_recommendations import ProjectRecommendationEngine
 from .project_schedule import ProjectScheduleStore
@@ -137,6 +141,11 @@ class ProjectDirectorEngines:
             assignments=self.assignments, schedules=self.schedules,
             records=self.records,
         )
+        self.portfolio = ProjectPortfolioManager(store=self.store, records=self.records)
+        self.architecture_governance = ArchitectureGovernanceIntegrationManager(self.records)
+        self.technical_debt = TechnicalDebtManager(self.records)
+        self.knowledge_lessons = KnowledgeLessonManager(self.records)
+        self.scenario_simulator = ScenarioSimulator(director=self.director)
         self.planning = PlanningSchedulingEngine(
             director=self.director, schedules=self.schedules, views=self.views
         )
