@@ -249,3 +249,36 @@ The durable CAYU event projection now has two explicit, read-only consumers. Bot
 QCID's read-only execution evidence bundle now classifies each projected event using only an explicit `payload.lifecycle_stage_id` field. The value must match one of the nine canonical identifiers in `lifecycle_stages.py`. Events without that field are returned as `UNMAPPED`; their event type, task status or wording is never used to infer a lifecycle stage. An explicitly supplied but unknown identifier raises validation failure rather than being silently accepted or treated as unmapped.
 
 This is an evidence classification only. It does not advance the lifecycle, update Project Director plans, create QCID assessments, authorize dispatch or accept deliverables. A canonical stage ID alone does not prove Snapshot, authorization, artifact or executor correlation; those identities still require explicit verified evidence before any governed transition can be considered. Tests have been authored for unmapped, explicit-valid and invalid-stage observations; they have not been executed in this environment.
+
+### Governed correlation audit: projected events versus reconciled execution — 2026-12-25
+
+A follow-up source audit traced the durable execution-governance records and the opportunity evidence verifier. The result is deliberately split into what SCC can prove today and what remains absent from the event envelope.
+
+**Authoritative records inspected**
+
+- `ExecutionGovernanceStore.get_intent(intent_id)` returns the durable dispatch intent, including authorization, project, plan, SCC task, request digest, runtime name and runtime execution ID.
+- `get_authorization(authorization_id)` returns the corresponding durable authorization and principal identity.
+- `record_runtime_submission(...)` persists the runtime name and runtime execution ID only while the caller owns the active submission claim and fencing token. It does not record the identity of a CAYU worker or agent that later executes individual workflow steps.
+- `complete_reconciliation(...)` persists the terminal state and non-empty `reconciliation_evidence_digest` only under the active reconciliation claim/fencing token. The opportunity adapter reaches the atomic budget/intent settlement path through `BudgetLedger.reconcile_execution(...)` after `verify_cayu_opportunity_evidence()` succeeds.
+- `verify_cayu_opportunity_evidence()` verifies the persisted authorization and intent against the task, Snapshot, receipt, dossier, ArtifactStore metadata and exact artifact bytes. Its evidence digest binds authorization ID, intent ID, project/plan/SCC task, runtime execution ID, request digest, Snapshot ID/digest, artifact ID/content digest, dossier digest and usage digest.
+
+**What this establishes**
+
+The durable dispatch intent is the authoritative join point between SCC authorization and the submitted CAYU runtime execution. A projected event can be associated with that execution only when its `runtime_execution_id`, `project_id` and `task_id` match the exact persisted intent and the intent has reached a terminal reconciled state with a valid persisted reconciliation evidence digest. The event projection itself remains an observation ledger; it is not a substitute for the reconciliation verifier.
+
+**Identity limitation — do not overstate executor authentication**
+
+The inspected `DispatchIntent` schema and `record_runtime_submission()` persist the SCC submission worker's claim identity only as part of the governance event/claim lifecycle; the durable intent does not expose a separately authenticated CAYU executor principal. The current projected CAYU event envelope validates event ID/type/payload and runtime/session/task sequencing, but does not establish a cryptographically or otherwise trusted actor identity for the worker/agent that emitted the event. The authorization's `principal_id` identifies the authorizing SCC principal, not the CAYU executor. These identities must not be conflated.
+
+Accordingly, a future correlation read model must distinguish at least:
+
+- `PROJECTED_ONLY`: event exists in the SCC projection, but no matching terminal reconciled intent/evidence digest has been proven.
+- `RECONCILIATION_VERIFIED`: exact runtime execution, project and SCC task match a terminal intent whose reconciliation evidence digest is persisted. This proves execution-level governance correlation, not the individual event emitter's authenticated identity.
+- `EXECUTOR_IDENTITY_UNVERIFIED`: execution-level governance correlation exists, but no trusted CAYU executor identity is bound to the event.
+- `CORRELATION_CONFLICT`: an identity field conflicts with the authoritative intent; fail closed rather than downgrade the conflict to an unmapped observation.
+
+No code currently promotes an event to a fully executor-authenticated evidence status. No lifecycle transition or stage acceptance may rely on a claim that the current event envelope proves the executor identity. A future implementation must first define and verify a CAYU-side trusted actor contract (not infer it from task ownership, event type, session metadata or SCC's submission worker ID), then add focused tests for matching/mismatching runtime IDs, project/task mismatch, absent reconciliation digest, terminal state, digest shape and missing/untrusted executor identity.
+
+**Scope and validation**
+
+This update records a source-level contract audit only. It does not add a second authority table, Snapshot store, event bus, scheduler or executor identity. No code was changed in this audit step; no tests were run. The branch's previously authored tests remain unexecuted, and no CI, E2E, production enablement or merge is claimed.
