@@ -8,7 +8,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from typing import Any, Mapping
 
-from .errors import AuthorizationError, ConflictError, ValidationError
+from .errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
 from .execution_governance import DispatchIntent, ExecutionAuthorization, ExecutionGovernanceStore
 from .budget_ledger import BudgetLedger
 from .reconciliation import ReconciliationResult, VerifiedExecutionEvidence
@@ -390,7 +390,12 @@ class PersistedSnapshotResolver:
             ).fetchone()
         if row is None or row["project_id"] != intent.project_id:
             raise ConflictError("Dispatch intent has no matching durable OperationRequest link")
-        request = self.operation_store.get_operation_request(row["operation_id"])
+        try:
+            request = self.operation_store.get_operation_request(row["operation_id"])
+        except (NotFoundError, ValidationError) as exc:
+            raise ConflictError(
+                "Durable dispatch link does not resolve to a valid persisted OperationRequest"
+            ) from exc
         if (
             request.project_id != intent.project_id
             or request.task_id != intent.task_id
