@@ -321,3 +321,14 @@ The resolver contract is SCC-side. Deployed worker receipt echo and live end-to-
 - The standard defines functional domains, project teams, 14 lifecycle stages, risk-based gates, balanced metrics, controlled optimization, evidence chain, scientific calculator acceptance, and D0–D7 implementation sequence.
 - The standard is normative design only. Do not mark any department, QCID workflow, gate or E2E lifecycle implemented without source/test/CI/host evidence.
 - Next step after documentation review: D1 evidence-backed capability inventory/gap map across SCC, CAYU 0.28.0, OpenCode and UCE. Do not begin feature coding before this mapping and the D2 governance/execution blockers are understood.
+
+
+## 20. Owner clarification — Project Director, QCID and SCC administrative roles (2026-12-24)
+
+The canonical operating standard now distinguishes four responsibilities: Copilot (owner-facing transversal interface), Project Director (route/scope/schedule/dependency/activity conformance), QCID (independent quality and measurable continuous improvement), and CAYU (operational project manager/foreman that allocates and monitors execution). Do not collapse Project Director into QCID or Copilot, and do not make Project Director a second worker scheduler.
+
+The OPC catalog on SCC-CAYU PR #1 already contains opc.ceo, opc.chief_of_staff, opc.coo, opc.cfo, opc.accounting and opc.administration. These represent SCC-governed corporate/administrative roles; their catalog presence does not prove active runtime dispatch or complete accounting/procurement workflows. The operating standard now maps their responsibilities and authority boundaries.
+
+The dedicated five-agent committee is a minimum role structure, not a maximum team size. Additional market, legal, operational, financial, technical and domain specialists are selected according to project complexity and risk. Red Team and Moderator remain separate roles.
+
+**Change evidence:** SCC-CAYU PR #18 branch docs/project-direction-and-memory-architecture-20261221; operating-standard update commit e3ff76f5a68c2ca56d3af384b097e7991563dbad. The handoff and index addenda record this reconciliation. Documentation-only; no runtime code or tests changed. PR #1 remains a separate open implementation candidate and must not be described as merged or production-qualified.
