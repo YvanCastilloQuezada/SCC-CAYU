@@ -1,30 +1,27 @@
-"""Read-only Project Director monitoring projection over canonical SCC records.
-
-This projection deliberately does not invent agent assignments or schedule dates.
-Those become visible only when authoritative assignment and schedule records exist.
-"""
+"""Read-only Project Director monitoring over canonical SCC records."""
 from __future__ import annotations
 
 from dataclasses import asdict
 from typing import Any
 
-from .errors import NotFoundError, ValidationError
+from .errors import NotFoundError
 from .models import OperationStatus, TaskStatus
-from .planning import DependencyPlanner
 from .project_director import ProjectDirectorStore
-from .store import SQLiteStore
-from .specialist_assignments import SpecialistAssignmentStore
-from .project_schedule import ProjectScheduleStore
 from .project_director_records import ProjectDirectorRecordStore
+from .project_schedule import ProjectScheduleStore
+from .specialist_assignments import SpecialistAssignmentStore
+from .store import SQLiteStore
 
 
 class ProjectMonitoringService:
-    """Build a plan/task/operation/evidence snapshot without mutating authority."""
+    """Read-only plan/task/assignment/schedule/record projection."""
 
-    def __init__(self, *, director: ProjectDirectorStore, store: SQLiteStore,
-                 assignments: SpecialistAssignmentStore | None = None,
-                 schedules: ProjectScheduleStore | None = None,
-                 records: ProjectDirectorRecordStore | None = None):
+    def __init__(
+        self, *, director: ProjectDirectorStore, store: SQLiteStore,
+        assignments: SpecialistAssignmentStore | None = None,
+        schedules: ProjectScheduleStore | None = None,
+        records: ProjectDirectorRecordStore | None = None,
+    ):
         self.director = director
         self.store = store
         self.assignments = assignments
@@ -34,12 +31,24 @@ class ProjectMonitoringService:
     def plan_snapshot(self, plan_id: str) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
         planned = self.director.get_plan_tasks(plan_id)
-        tasks = {task.task_id: task for task in self.store.list_tasks(
-            project_id=plan.project_id, limit=500
-        )}
+        tasks = {
+            task.task_id: task
+            for task in self.store.list_tasks(project_id=plan.project_id, limit=500)
+        }
         if set(plan.ordered_task_ids) - tasks.keys():
             raise NotFoundError("Plan references tasks missing from the canonical SCC task store")
 
+        schedule = (
+            self.schedules.latest_published(plan.project_id, plan.plan_id)
+            if self.schedules else None
+        )
+        schedule_by_task = {
+            entry.task_id: entry for entry in schedule.entries
+        } if schedule else {}
+        records = (
+            self.records.list_records(project_id=plan.project_id, plan_id=plan.plan_id, limit=500)
+            if self.records else ()
+        )
         items = []
         for planned_task in planned:
             task = tasks[planned_task.task_id]
@@ -50,8 +59,9 @@ class ProjectMonitoringService:
             observations = self.director.list_execution_observations(
                 plan.project_id, task.task_id, limit=500
             )
-            ready = not planned_task.depends_on
-            dependency_states = [tasks[item].status.value for item in planned_task.depends_on]
+            dependency_states = [
+                tasks[item].status.value for item in planned_task.depends_on
+            ]
             ready = all(state == TaskStatus.DONE.value for state in dependency_states)
             if task.status in {TaskStatus.DONE, TaskStatus.FAILED, TaskStatus.CANCELLED}:
                 supervision = task.status.value
@@ -76,8 +86,8 @@ class ProjectMonitoringService:
                         plan.project_id, plan.plan_id, task.task_id
                     )
                 except NotFoundError:
-                    assignment = None
-
+                    pass
+            scheduled = schedule_by_task.get(task.task_id)
             items.append({
                 "task_id": task.task_id,
                 "title": task.title,
@@ -95,9 +105,11 @@ class ProjectMonitoringService:
                 "authorization_id": assignment.authorization_id if assignment else None,
                 "catalog_version": assignment.catalog_version if assignment else None,
                 "prompt_manifest_id": assignment.prompt_manifest_id if assignment else None,
-                "prompt_manifest_digest_sha256": assignment.prompt_manifest_digest_sha256 if assignment else None,
-                "planned_start": None,
-                "planned_finish": None,
+                "prompt_manifest_digest_sha256": (
+                    assignment.prompt_manifest_digest_sha256 if assignment else None
+                ),
+                "planned_start": scheduled.planned_start_at if scheduled else None,
+                "planned_finish": scheduled.planned_finish_at if scheduled else None,
                 "actual_start": None,
                 "actual_finish": None,
                 "schedule_status": "SCHEDULED" if scheduled else "NOT_SCHEDULED",
@@ -112,13 +124,24 @@ class ProjectMonitoringService:
             "plan_revision": plan.revision,
             "plan_status": plan.status,
             "published_at": plan.published_at,
+            "schedule": ({
+                "schedule_id": schedule.schedule_id,
+                "revision": schedule.revision,
+                "status": schedule.status,
+                "published_at": schedule.published_at,
+            } if schedule else None),
             "items": items,
+            "director_records": list(records),
             "summary": {
                 "task_count": len(items),
                 "ready": sum(x["supervision_status"] == "READY" for x in items),
-                "running": sum(x["supervision_status"] in {"RUNNING", "IN_PROGRESS"} for x in items),
+                "running": sum(
+                    x["supervision_status"] in {"RUNNING", "IN_PROGRESS"} for x in items
+                ),
                 "blocked": sum(x["supervision_status"] == "BLOCKED" for x in items),
-                "waiting_dependency": sum(x["supervision_status"] == "WAITING_DEPENDENCY" for x in items),
+                "waiting_dependency": sum(
+                    x["supervision_status"] == "WAITING_DEPENDENCY" for x in items
+                ),
                 "done": sum(x["supervision_status"] == "DONE" for x in items),
                 "assigned_tasks": sum(
                     x["agent_assignment_status"] == "AUTHORIZED_ASSIGNED" for x in items
@@ -126,11 +149,29 @@ class ProjectMonitoringService:
                 "unassigned_tasks": sum(
                     x["agent_assignment_status"] == "UNASSIGNED" for x in items
                 ),
-                "scheduled_tasks": sum(x["schedule_status"] == "SCHEDULED" for x in items),\n                "risks": sum(x["record_type"] == "RISK" for x in records),\n                "recommendations": sum(x["record_type"] == "RECOMMENDATION" for x in records),\n                "architecture_decisions": sum(x["record_type"] == "ARCHITECTURE_DECISION" for x in records),\n                "integration_checkpoints": sum(x["record_type"] == "INTEGRATION_CHECKPOINT" for x in records),\n                "technical_debt_items": sum(x["record_type"] == "TECHNICAL_DEBT" for x in records),\n                "lessons": sum(x["record_type"] == "LESSON" for x in records),\n                "unscheduled_tasks": sum(x["schedule_status"] == "NOT_SCHEDULED" for x in items),
+                "scheduled_tasks": sum(
+                    x["schedule_status"] == "SCHEDULED" for x in items
+                ),
+                "unscheduled_tasks": sum(
+                    x["schedule_status"] == "NOT_SCHEDULED" for x in items
+                ),
+                "risks": sum(x["record_type"] == "RISK" for x in records),
+                "recommendations": sum(
+                    x["record_type"] == "RECOMMENDATION" for x in records
+                ),
+                "architecture_decisions": sum(
+                    x["record_type"] == "ARCHITECTURE_DECISION" for x in records
+                ),
+                "integration_checkpoints": sum(
+                    x["record_type"] == "INTEGRATION_CHECKPOINT" for x in records
+                ),
+                "technical_debt_items": sum(
+                    x["record_type"] == "TECHNICAL_DEBT" for x in records
+                ),
+                "lessons": sum(x["record_type"] == "LESSON" for x in records),
             },
             "limitations": [
-                "Specialist assignments are visible only when the optional SCC assignment store is connected; absence is reported as UNASSIGNED.",
-                "Actual start/finish timestamps remain unavailable until verified execution-time evidence is implemented; planned dates are read from the latest published schedule revision.",
+                "Actual start/finish timestamps remain unavailable until authenticated execution-time evidence is implemented.",
                 "Execution observations are evidence, not proof of agent identity or deliverable acceptance.",
                 "This endpoint is read-only and does not dispatch, reassign, reschedule or advance lifecycle gates.",
             ],
