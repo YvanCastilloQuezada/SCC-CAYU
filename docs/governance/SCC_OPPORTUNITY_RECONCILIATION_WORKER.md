@@ -282,3 +282,18 @@ No code currently promotes an event to a fully executor-authenticated evidence s
 **Scope and validation**
 
 This update records a source-level contract audit only. It does not add a second authority table, Snapshot store, event bus, scheduler or executor identity. No code was changed in this audit step; no tests were run. The branch's previously authored tests remain unexecuted, and no CI, E2E, production enablement or merge is claimed.
+
+
+### Dispatch/Snapshot digest separation audit — 2026-12-25
+
+Una revisión del flujo real `GovernedDispatchCoordinator.dispatch()` frente a `PersistedSnapshotResolver.__call__()` encontró una brecha no cubierta por los tests unitarios existentes.
+
+**Hallazgo 1 — digest conflado.** En la ruta preaprobada, `dispatch()` asigna `digest = authorization_request_digest`. Ese mismo valor se persiste como `DispatchIntent.request_digest` y `dispatch_operation_links.request_digest`. En cambio, `PersistedSnapshotResolver` recomputa el digest de despacho a partir de `principal_id`, `project_id`, `plan_id`, `task_id`, `action` y el payload persistido, y exige que coincida con ambos registros. El digest de Snapshot y el digest de despacho son contratos distintos y no deben reutilizarse como si fueran equivalentes.
+
+**Hallazgo 2 — referencias de correlación.** El resolver exige que el `OperationRequest.payload` incluya `authorization_id` y `dispatch_intent_ref`, además de `plan_id` y el Snapshot embebido. `dispatch()` no demuestra en su construcción que esos vínculos se incorporen de forma canónica antes de calcular y persistir el digest. Las pruebas `test_dispatch_consumes_exact_preapproved_authorization_without_policy_or_second_auth` y pruebas de motor/reintento verifican reutilización de autorización y ausencia de segunda evaluación, pero no invocan el `PersistedSnapshotResolver` con la operación resultante.
+
+**Estado:** brecha de integración confirmada por inspección estática; no es un fallo observado en la suite 540/540. No modificar el código mediante una sustitución superficial: `dispatch_intent_ref` depende del intent que se crea y el digest debe cubrir la forma final exacta del payload. El siguiente cambio debe definir un orden de construcción sin circularidad: reservar/generar identidad del intent, ensamblar payload final con `authorization_id`, `dispatch_intent_ref`, Snapshot inmutable y contexto, calcular un digest de despacho canónico, persistirlo en intent y link, y persistir la misma solicitud. Mantener el digest del Snapshot separado y verificar que coincide con `authorization.request_digest` y el Snapshot embebido.
+
+**Pruebas requeridas antes de cerrar:** (1) preaprobación con Snapshot real persistido; (2) resolver exitoso sobre la `OperationRequest` creada por `dispatch()`; (3) alteración individual de Snapshot ID/digest, autorización, intent ID, principal, plan, task, action, payload e idempotency key debe fallar; (4) retry exacto idempotente sin nueva autorización; (5) payload cambiado con la misma idempotency key debe fallar; (6) prueba de que el digest de Snapshot nunca se copia como digest de despacho. La suite actual no demuestra estos casos.
+
+**Identidad del executor:** permanece como límite independiente. `principal_id` prueba el principal SCC que autorizó; `worker_id` prueba el worker SCC que presentó/reconcilió; ninguno autentica al worker/agent CAYU que ejecutó. No elevar estado de evidencia a executor-authenticated hasta existir contrato CAYU confiable y prueba de extremo a extremo.
