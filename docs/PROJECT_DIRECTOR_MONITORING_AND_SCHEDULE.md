@@ -70,3 +70,34 @@ Se corrigió el contrato de `AgentAssignment`:
 Límite: esto fortalece la identidad del artefacto OPC, pero no crea todavía una asignación aprobada por SCC ni autoriza ejecución. El registro SCC debe enlazar, en una misma operación transaccional, proyecto, revisión de plan, tarea canónica, especialista/catalog version, Prompt Manifest ID/digest y autorización SCC. El principal SCC que autoriza no se debe confundir con el especialista ni con el worker/runtime executor CAYU.
 
 Prueba añadida/actualizada: `packages/opc_agents/tests/test_agent_director.py::test_compile_creates_digest_bound_manifest_and_assignment`. No ejecutada en este entorno.
+
+
+## Registro SCC de asignación autorizada de especialista — 2026-12-25
+
+Se incorpora `scc_core.specialist_assignments.SpecialistAssignmentStore` como registro aditivo y append-only. No reemplaza Agent Director, Prompt Director, ExecutionGovernanceStore ni los registros de tareas/planes.
+
+### Contrato persistido
+
+Cada asignación queda ligada a una autorización SCC existente y a su ámbito exacto:
+- `project_id`, `plan_id`, `task_id`;
+- `authorization_id` y `authorizing_principal_id`;
+- `specialist_agent_id`, `catalog_version`;
+- `prompt_manifest_id`, `prompt_manifest_digest_sha256`;
+- `context_digest_sha256`, `policy_ref`, `tools_ref`;
+- `assigned_at`.
+
+La escritura `approve_assignment()` es transaccional (`BEGIN IMMEDIATE`) y exige una autorización vigente, no revocada y con decisión `ALLOW`. La FK compuesta obliga a que la autorización, proyecto, plan y tarea sean exactamente los mismos. Cada autorización solo puede respaldar una asignación. Repetir exactamente la misma solicitud devuelve el registro existente; intentar cambiar especialista o artefactos bajo esa autorización produce conflicto. Triggers impiden UPDATE y DELETE.
+
+### Fronteras de identidad y autoridad
+
+- Agent Director recomienda/identifica especialista y genera el artefacto de asignación.
+- Prompt Director/Agent Director aporta el Prompt Manifest y sus digests.
+- SCC conserva la decisión de autorización y registra la asignación gobernada.
+- El principal que autoriza no se convierte en el especialista.
+- El worker SCC que reclama el dispatch no se convierte en el especialista.
+- El executor CAYU autenticado no se deduce del assignment ni del evento.
+- Registrar la asignación no inicia dispatch, no activa un worker y no declara el trabajo completado.
+
+### Pruebas incorporadas (pendientes de ejecución)
+
+`packages/scc_governance/tests/test_scc_specialist_assignments.py` cubre autorización ALLOW/denegada/expirada, enlace de proyecto-plan-tarea y principal, replay idempotente, conflicto de re-asignación, formato de digest y protección append-only. No se declara PASS hasta ejecutar el suite en el entorno del repositorio.
