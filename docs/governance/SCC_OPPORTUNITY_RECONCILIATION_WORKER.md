@@ -388,3 +388,8 @@ La cobertura incluye sustitución de campos de alcance de autorización y discre
 El resolver ahora convierte en conflicto fail-closed los casos en que un vínculo durable apunta a una operación inexistente o cuya solicitud persistida no supera su validación estructural/digest. Se añadieron dos pruebas adversariales: sustitución de `dispatch_operation_links.operation_id` por una operación inexistente y modificación del payload de la operación acompañada de un recálculo válido de su propio `payload_digest`, pero sin modificar el digest canónico de despacho. Así se comprueba que validar solo el digest interno de OperationRequest no basta: también debe coincidir el digest del despacho enlazado.
 
 Estas dos pruebas y el ajuste del resolver están escritos en la rama. **Todavía no ejecutados** al registrar esta nota. Ejecutar primero las pruebas focalizadas y después la suite completa antes de declarar validado este incremento.
+
+
+### Ajuste de expectativa fail-closed en prueba de resolver — 2026-12-25
+
+La primera ejecución de las pruebas focalizadas después del hardening encontró una única discrepancia de expectativa: la prueba histórica `test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch` esperaba `ValidationError` directamente, pero el resolver ahora encapsula los errores de integridad/ausencia de la OperationRequest enlazada como `ConflictError` fail-closed. El comportamiento del resolver es intencional; se actualizó la prueba para exigir ese contrato público estable. No se modificó la lógica de validación. Cambio de prueba: commit `90eb826f25cb20e2a5d79c11c5405aef7d01847f`. La suite focalizada debe repetirse; el incremento aún no se declara PASS.
