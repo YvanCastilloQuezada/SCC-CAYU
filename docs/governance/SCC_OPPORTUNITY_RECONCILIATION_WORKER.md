@@ -440,3 +440,38 @@ Se contrastó el hash SHA-256 del wheel fijado en `cayu-app/uv.lock` con la fich
 - PyPI muestra atestación de procedencia del wheel mediante Trusted Publishing; el publicador es el repositorio `cayu-dev/cayu` y la procedencia identifica el commit `c170ae4f2f3c44dc1520885873f13407129ac50c`.
 
 Esto confirma que el artefacto declarado por el lock coincide criptográficamente con el wheel publicado por PyPI y respalda la inspección del código fuente versionado. **No demuestra por sí solo que los bytes instalados en una máquina activa sigan intactos**; para eso se debe calcular el hash del wheel/caché usado en la instalación o verificar los archivos instalados frente al wheel extraído en el entorno de ejecución. Fuente consultada: ficha PyPI `cayu 0.28.0`, sección Release files / Provenance.
+
+### Verificación de integridad local de CAYU 0.28.0 — 2026-12-25
+
+El usuario ejecutó la verificación de los archivos de la distribución instalada en:
+
+`/tmp/SCC-CAYU-PR51-hardening/cayu-app/.venv/lib/python3.14/site-packages`
+
+Entorno: Python 3.14.4; distribución `cayu==0.28.0`.
+
+El script leyó `cayu-0.28.0.dist-info/RECORD`, recalculó cada hash registrado y comprobó la existencia de cada archivo:
+
+- Archivos con hash verificados: **2.272**.
+- Archivos ausentes: **0**.
+- Discrepancias de hash: **0**.
+- Archivos sin hash: **1**, identificado como `cayu-0.28.0.dist-info/RECORD` (el propio registro, que no puede contener un hash de sí mismo).
+
+Resultado informado: **PASS**.
+
+Alcance: esto demuestra consistencia de los archivos instalados con el registro local `RECORD`; no es una comparación byte-a-byte con el wheel original ni una prueba de que el registro local no haya sido alterado. El hash del wheel fijado en `uv.lock` coincide por separado con el hash publicado en PyPI y su atestación de procedencia.
+
+### Semántica explícita de worker_id en CAYU v0.28.0
+
+La inspección del archivo upstream `src/cayu/tasks/worker.py` en el tag exacto `v0.28.0` confirma que el propio código documenta `worker_id` como un nombre de slot y no como identidad de ejecución (`worker_id is a slot name, not an execution identity`). Los nombres pueden reutilizarse entre slots/continuaciones; las mutaciones de tarea se protegen con lease, claim generation y fencing, incluyendo vigencia del lease.
+
+Esta semántica confirma que SCC no debe interpretar `worker_id` ni `task_worker_id` como identidad autenticada del proceso. CAYU ya proporciona el control de propiedad/fencing de la tarea; SCC no debe duplicarlo. La autenticación de workload requiere una fuente de identidad confiable fuera de los campos declarados por la propia tarea o worker.
+
+La frontera futura debe mantener separadas:
+- principal SCC que autorizó;
+- worker SCC que despacha/reconcilia;
+- workload CAYU que reclama/ejecuta;
+- actor/emisor que produce cada evento.
+
+No se añade `executor_id` al evento ni se acepta metadata/payload declarativo como atestación. Antes de aceptar evidencia atribuida al executor, la atestación debe proceder del host/plataforma confiable y quedar ligada a task ID, session ID, dispatch intent, Snapshot digest, claim generation y contexto de lease/fencing. La identidad del emisor de un evento puede ser distinta y debe conservarse como tal.
+
+**Estado:** inspección fuente CAYU 0.28.0 y verificación local de consistencia de instalación documentadas. No se ha implementado todavía una atestación de workload ni se ha probado un despliegue real. No se declara E2E ni habilitación productiva.
