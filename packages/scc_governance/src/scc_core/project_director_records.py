@@ -68,17 +68,31 @@ class ProjectDirectorRecordStore:
         evidence_refs: tuple[str, ...] = (), plan_id: str | None = None,
         status: str = "OPEN", supersedes_record_id: str | None = None,
     ) -> dict[str, Any]:
-        record_type = record_type.upper()
+        if not isinstance(record_type, str) or not record_type.strip():
+            raise ValidationError("record_type must be a non-empty string")
+        record_type = record_type.strip().upper()
         if record_type not in _ALLOWED_TYPES:
             raise ValidationError("unsupported Project Director record_type")
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValidationError("project_id must be a non-empty string")
+        if plan_id is not None and (not isinstance(plan_id, str) or not plan_id.strip()):
+            raise ValidationError("plan_id must be a non-empty string when supplied")
         if not isinstance(payload, dict) or not payload:
             raise ValidationError("payload must be a non-empty object")
         if not isinstance(evidence_refs, tuple) or any(
             not isinstance(ref, str) or not ref.strip() for ref in evidence_refs
         ):
             raise ValidationError("evidence_refs must be a tuple of non-empty references")
+        evidence_refs = tuple(ref.strip() for ref in evidence_refs)
         if len(set(evidence_refs)) != len(evidence_refs):
             raise ValidationError("evidence_refs must not contain duplicates")
+        allowed_statuses = {"OPEN", "IN_PROGRESS", "RESOLVED", "ACCEPTED", "SUPERSEDED"}
+        if not isinstance(status, str) or status not in allowed_statuses:
+            raise ValidationError("unsupported Project Director record status")
+        if supersedes_record_id is not None and (
+            not isinstance(supersedes_record_id, str) or not supersedes_record_id.strip()
+        ):
+            raise ValidationError("supersedes_record_id must be a non-empty string")
         try:
             payload_json = json.dumps(
                 payload, sort_keys=True, ensure_ascii=False,
@@ -107,13 +121,21 @@ class ProjectDirectorRecordStore:
                     raise ValidationError("recommendation confidence must be between 0 and 1")
             if supersedes_record_id:
                 previous = conn.execute(
-                    "SELECT project_id,record_type FROM project_director_records WHERE record_id=?",
+                    "SELECT project_id,plan_id,record_type FROM project_director_records WHERE record_id=?",
                     (supersedes_record_id,),
                 ).fetchone()
                 if previous is None:
                     raise NotFoundError("superseded record not found")
                 if previous["project_id"] != project_id or previous["record_type"] != record_type:
                     raise ValidationError("superseded record must match project and record type")
+                if previous["plan_id"] != plan_id:
+                    raise ValidationError("superseded record must match plan scope")
+                successor = conn.execute(
+                    "SELECT 1 FROM project_director_records WHERE supersedes_record_id=? LIMIT 1",
+                    (supersedes_record_id,),
+                ).fetchone()
+                if successor is not None:
+                    raise ConflictError("record already has a successor; branching is not allowed")
             version = conn.execute(
                 """SELECT COALESCE(MAX(record_version),0)+1 AS n
                    FROM project_director_records WHERE project_id=? AND record_type=?""",
@@ -149,9 +171,14 @@ class ProjectDirectorRecordStore:
             raise ValidationError("both record cursor fields must be supplied together")
         clauses = ["project_id=?"]
         params: list[Any] = [project_id]
-        if record_type:
+        if record_type is not None:
+            if not isinstance(record_type, str) or not record_type.strip():
+                raise ValidationError("record_type must be a non-empty string")
+            normalized_type = record_type.strip().upper()
+            if normalized_type not in _ALLOWED_TYPES:
+                raise ValidationError("unsupported Project Director record_type")
             clauses.append("record_type=?")
-            params.append(record_type.upper())
+            params.append(normalized_type)
         if plan_id:
             clauses.append("(plan_id IS NULL OR plan_id=?)")
             params.append(plan_id)
