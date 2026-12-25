@@ -177,3 +177,32 @@ This branch does not invent a second event bus or claim continuous Project Direc
 ### Runtime boundary terminology
 
 The runtime module's stale version-specific transport description has been removed. Its task API is now explicitly documented as an expected deployment contract that must be verified against the configured CAYU 0.28.0 deployment before enablement; this documentation change is not a compatibility test.
+
+### Authenticated CAYU event readback and idempotent SCC projection — 2026-12-25
+
+The existing machine-to-machine `/app/internal/scc/opportunity-evaluations/{task_id}` surface now has two read-only event endpoints:
+
+- `GET .../{task_id}/event-sessions?cursor=&limit=` discovers sessions whose CAYU session metadata is associated with the exact task, using CAYU's native `SessionQuery(task_id=...)` and its opaque page cursor.
+- `GET .../{task_id}/events?session_id=&after_sequence=&limit=` reads a bounded event page for one discovered session. It applies both the exact task ID and session ID to CAYU's native `EventQuery`, with a 1 MiB response budget and a maximum page size of 500.
+
+Both endpoints reuse `CAYU_SCC_DISPATCH_TOKEN`, revalidate the persisted opportunity task's dispatch/authorization/digest identity, and do not expose general session access. Event sequence cursors are per session and must never be merged into one task-global cursor.
+
+SCC's `CayuOpportunityHTTPTransport` validates the returned task/session identities and monotonic sequence. `CayuEventReconciler` discovers all task sessions, reads from each session's own durable checkpoint, and projects source events into the existing SCC SQLite governance store. The additive `cayu_event_projection` table is a consumer deduplication/checkpoint ledger, not a second event bus. Projection and the corresponding `audit_events` append occur in one SQLite transaction. Exact replay is a no-op; replay of the same source key with different content is rejected.
+
+Each projected audit event is scoped to the SCC project and carries the CAYU runtime task, SCC task, source session, source sequence, source event ID, type and original event payload. This makes the evidence available through the existing project audit stream. It does not yet auto-create QCID assessments or mutate Project Director plan state; those are governed decisions and must remain explicit, evidence-bound operations rather than side effects of arbitrary event ingestion.
+
+New tests cover authenticated event session discovery, per-session event readback, invalid cursors, projection deduplication, conflicting replay and repeat reconciliation. They are authored but remain unexecuted in this environment. No live CAYU host or SCC deployment was contacted.
+
+Focused test command (from `packages/scc_governance`):
+
+```bash
+python -m pytest -q tests/test_scc_governed_dispatch.py tests/test_scc_opportunity_reconciliation.py
+```
+
+CAYU app tests (from `cayu-app`):
+
+```bash
+python -m pytest -q tests/test_web_app.py
+```
+
+Operational limitation: `CayuEventReconciler.reconcile_task` is an explicit pull/reconcile operation. It is not a background daemon, scheduler, or always-on event consumer. It can be called by the existing reconciliation worker; automatic cadence/trigger wiring is intentionally not claimed until that worker's lifecycle is verified.
