@@ -429,16 +429,13 @@ class PersistedSnapshotResolver:
         )
         if canonical_json(embedded) != canonical_json(snapshot):
             raise ConflictError("OperationRequest Snapshot differs from the immutable stored Snapshot")
+        context = request.payload.get("context")
+        if not isinstance(context, dict):
+            raise ConflictError("Persisted OperationRequest context does not bind the exact Snapshot")
         if (
             snapshot.get("snapshot_digest") != intent.approved_snapshot_digest
-            or snapshot.get("snapshot_digest") != request.payload.get("context", {}).get("snapshot_digest")
-        ):
-            raise ConflictError("Persisted Snapshot digest does not match the approved authorization evidence")
-        context = request.payload.get("context")
-        if (
-            not isinstance(context, dict)
+            or snapshot.get("snapshot_digest") != context.get("snapshot_digest")
             or context.get("snapshot_id") != snapshot_id
-            or context.get("snapshot_digest") != snapshot["snapshot_digest"]
             or snapshot["request"].get("principal_id") != request.actor_id
             or snapshot["request"].get("task_id") != intent.task_id
             or snapshot["project"].get("plan_id") != intent.plan_id
