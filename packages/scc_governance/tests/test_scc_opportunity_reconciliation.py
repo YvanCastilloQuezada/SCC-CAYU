@@ -526,6 +526,7 @@ def _persisted_resolver_fixture(tmp_path):
         plan_id="plan-resolver-1",
         task_id=task.task_id,
         request_digest=dispatch_digest,
+        approved_snapshot_digest=snapshot["snapshot_digest"],
         idempotency_key="idem-resolver-1",
     )
     return PersistedSnapshotResolver(database), intent, snapshot, database
