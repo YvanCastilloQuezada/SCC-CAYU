@@ -70,8 +70,7 @@ class ProjectPortfolioManager:
             records = self.records.list_records(
                 project_id=project.project_id, record_type="PORTFOLIO", limit=2
             )
-            if len(records) > 1:
-                raise ConflictError("multiple portfolio metadata heads exist for one project")
+            # Records are append-only versions; the first row is the newest snapshot.
             portfolio = records[0] if records else None
             payload = portfolio["payload"] if portfolio else {}
             if not isinstance(payload, dict):
@@ -89,7 +88,10 @@ class ProjectPortfolioManager:
             if priority is not None and (type(priority) is not int or not 0 <= priority <= 100):
                 raise ValidationError("portfolio priority must be an integer from 0 to 100")
             risk_level = payload.get("risk_level")
-            if risk_level is not None and risk_level not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}:
+            if risk_level is not None and (
+                not isinstance(risk_level, str)
+                or risk_level not in {"LOW", "MEDIUM", "HIGH", "CRITICAL"}
+            ):
                 raise ValidationError("portfolio risk_level is invalid")
             strategic_value = payload.get("strategic_value")
             if strategic_value is not None:
@@ -217,7 +219,8 @@ class ArchitectureGovernanceIntegrationManager:
             not isinstance(ref, str) or not ref.strip() for ref in refs
         ) or len(set(refs)) != len(refs):
             raise ValidationError("integration checkpoint requires unique component_refs")
-        if payload.get("evidence_status") not in {"MISSING", "PARTIAL", "VERIFIED"}:
+        evidence_status = payload.get("evidence_status")
+        if not isinstance(evidence_status, str) or evidence_status not in {"MISSING", "PARTIAL", "VERIFIED"}:
             raise ValidationError("integration checkpoint evidence_status is invalid")
         return self.records.append(project_id=project_id, plan_id=plan_id,
             record_type="INTEGRATION_CHECKPOINT", payload=payload, evidence_refs=evidence_refs)
@@ -241,7 +244,8 @@ class TechnicalDebtManager:
         if type(impact) is not int or not 1 <= impact <= 5:
             raise ValidationError("technical debt impact must be an integer from 1 to 5")
         _finite_number(remediation_cost, "remediation_cost", minimum=0, exclusive_minimum=True)
-        if payload.get("status", "OPEN") not in {"OPEN", "IN_PROGRESS", "RESOLVED", "ACCEPTED"}:
+        debt_status = payload.get("status", "OPEN")
+        if not isinstance(debt_status, str) or debt_status not in {"OPEN", "IN_PROGRESS", "RESOLVED", "ACCEPTED"}:
             raise ValidationError("technical debt status is invalid")
         return self.records.append(project_id=project_id, plan_id=plan_id,
             record_type="TECHNICAL_DEBT", payload=payload, evidence_refs=evidence_refs)
