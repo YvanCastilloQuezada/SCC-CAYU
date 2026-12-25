@@ -151,6 +151,21 @@ class SQLiteStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_events_aggregate
                     ON audit_events(aggregate_type, aggregate_id, occurred_at);
+                CREATE TABLE IF NOT EXISTS cayu_event_projection (
+                    runtime_execution_id TEXT NOT NULL,
+                    session_id TEXT NOT NULL,
+                    sequence INTEGER NOT NULL CHECK(sequence > 0),
+                    project_id TEXT NOT NULL REFERENCES projects(project_id),
+                    task_id TEXT NOT NULL REFERENCES tasks(task_id),
+                    event_id TEXT NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    projected_at TEXT NOT NULL,
+                    PRIMARY KEY(runtime_execution_id, session_id, sequence),
+                    UNIQUE(runtime_execution_id, session_id, event_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_cayu_event_projection_project_task
+                    ON cayu_event_projection(project_id, task_id, projected_at);
             """)
             conn.execute(
                 "INSERT OR IGNORE INTO schema_meta(key, value) VALUES('schema_version', ?)",
@@ -470,6 +485,81 @@ class SQLiteStore:
             conn.execute("BEGIN IMMEDIATE")
             self._insert_event(conn, aggregate_type, aggregate_id, event_type, payload)
             conn.commit()
+
+    def project_cayu_event(
+        self,
+        *,
+        runtime_execution_id: str,
+        session_id: str,
+        sequence: int,
+        event_id: str,
+        project_id: str,
+        task_id: str,
+        event: dict[str, Any],
+    ) -> bool:
+        """Atomically project one CAYU source event; exact retries are no-ops."""
+        required = (runtime_execution_id, session_id, event_id, project_id, task_id)
+        if any(not isinstance(value, str) or not value.strip() for value in required):
+            raise ValidationError("CAYU event projection identities must be non-empty strings")
+        if type(sequence) is not int or sequence < 1:
+            raise ValidationError("CAYU event sequence must be a positive integer")
+        if not isinstance(event, dict):
+            raise ValidationError("CAYU event payload must be an object")
+        if event.get("id") != event_id or event.get("session_id") != session_id:
+            raise ValidationError("CAYU event identity does not match its envelope")
+        payload_json = json.dumps(event, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        payload_digest = hashlib.sha256(payload_json.encode("utf-8")).hexdigest()
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                """SELECT project_id,task_id,event_id,payload_digest
+                   FROM cayu_event_projection
+                   WHERE runtime_execution_id=? AND session_id=? AND sequence=?""",
+                (runtime_execution_id, session_id, sequence),
+            ).fetchone()
+            if existing is not None:
+                if (
+                    existing["project_id"] != project_id
+                    or existing["task_id"] != task_id
+                    or existing["event_id"] != event_id
+                    or existing["payload_digest"] != payload_digest
+                ):
+                    raise ConflictError("CAYU source event identity was replayed with different content")
+                conn.commit()
+                return False
+            conn.execute(
+                """INSERT INTO cayu_event_projection
+                   (runtime_execution_id,session_id,sequence,project_id,task_id,event_id,
+                    payload_digest,payload_json,projected_at)
+                   VALUES(?,?,?,?,?,?,?,?,?)""",
+                (runtime_execution_id, session_id, sequence, project_id, task_id,
+                 event_id, payload_digest, payload_json, utc_now()),
+            )
+            self._insert_event(
+                conn, "project", project_id, "cayu.execution_event.projected",
+                {
+                    "runtime_execution_id": runtime_execution_id,
+                    "session_id": session_id,
+                    "sequence": sequence,
+                    "event_id": event_id,
+                    "task_id": task_id,
+                    "source_event_type": event.get("type"),
+                    "source_event": event,
+                },
+            )
+            conn.commit()
+            return True
+
+    def get_cayu_event_checkpoint(
+        self, runtime_execution_id: str, session_id: str
+    ) -> int:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT MAX(sequence) AS sequence FROM cayu_event_projection
+                   WHERE runtime_execution_id=? AND session_id=?""",
+                (runtime_execution_id, session_id),
+            ).fetchone()
+        return 0 if row is None or row["sequence"] is None else int(row["sequence"])
 
     def get_events(self, aggregate_type: str, aggregate_id: str) -> list[dict[str, Any]]:
         with closing(self._connect()) as conn:
