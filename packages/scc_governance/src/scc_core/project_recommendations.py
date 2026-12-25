@@ -86,14 +86,19 @@ class ProjectRecommendationEngine:
             cursor_created_at, cursor_record_id = page[-1]["created_at"], page[-1]["record_id"]
         if any(item.get("payload", {}).get("recommendation_id") == recommendation_id for item in existing):
             raise ValueError("recommendation already has a recorded decision outcome")
+        # Record lifecycle status is distinct from the SCC decision vocabulary.
+        record_status = "ACCEPTED" if outcome == "APPROVED" else "RESOLVED"
         return self.records.append(
-            project_id=plan.project_id, plan_id=plan_id, record_type="RECOMMENDATION", status=outcome,
+            project_id=plan.project_id, plan_id=plan_id, record_type="RECOMMENDATION",
+            status=record_status,
             payload={"recommendation_id": recommendation_id, "decision_id": decision_id,
+                     "decision_outcome": outcome,
                      "problem": "Decision outcome for Project Director recommendation",
                      "proposed_action": "SCC decision recorded; outcome observed and evidenced",
                      "confidence": 1.0, "observed_outcome": observed_outcome.strip()},
             evidence_refs=evidence_refs,
         )
+
     def analyze(self, plan_id: str, *, token_warning_threshold: int = 100_000) -> dict[str, Any]:
         if type(token_warning_threshold) is not int or token_warning_threshold < 1:
             raise ValueError("token_warning_threshold must be a positive integer")
