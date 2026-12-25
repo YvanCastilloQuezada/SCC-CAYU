@@ -138,10 +138,18 @@ class SCCCopilot:
         database = getattr(service.store, "database", None)
         if isinstance(database, (str, Path)):
             self._specialist_assignments = SpecialistAssignmentStore(database)
+        self._project_schedules = (
+            ProjectScheduleStore(database) if isinstance(database, (str, Path)) else None
+        )
+        self._project_director_records = (
+            ProjectDirectorRecordStore(database) if isinstance(database, (str, Path)) else None
+        )
         self._project_monitoring = (
             ProjectMonitoringService(
                 director=director_store, store=service.store,
                 assignments=self._specialist_assignments,
+                schedules=self._project_schedules,
+                records=self._project_director_records,
             ) if director_store is not None else None
         )
         if project_memory_store is None:
