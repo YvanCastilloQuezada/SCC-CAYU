@@ -3,6 +3,7 @@ from __future__ import annotations
 import sqlite3
 import tempfile
 import unittest
+import pytest
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -379,3 +380,40 @@ class GovernedDispatchSafetyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+
+def test_cayu_event_projection_is_idempotent_and_rejects_conflicting_replay(tmp_path):
+    from scc_core.errors import ConflictError
+
+    store = SQLiteStore(tmp_path / "event-projection.sqlite3")
+    project = store.create_project("Event projection")
+    task = store.create_task(project.project_id, "Track CAYU execution")
+    event = {
+        "id": "cayu-event-001",
+        "session_id": "cayu-session-001",
+        "type": "task.phase.completed",
+        "timestamp": "2026-12-25T00:00:00+00:00",
+        "payload": {"phase": "implementation", "status": "completed"},
+    }
+    args = {
+        "runtime_execution_id": "cayu-task-001",
+        "session_id": "cayu-session-001",
+        "sequence": 7,
+        "event_id": "cayu-event-001",
+        "project_id": project.project_id,
+        "task_id": task.task_id,
+        "event": event,
+    }
+
+    assert store.project_cayu_event(**args) is True
+    assert store.project_cayu_event(**args) is False
+    assert store.get_cayu_event_checkpoint("cayu-task-001", "cayu-session-001") == 7
+    projected = store.get_events("project", project.project_id)
+    assert len(projected) == 1
+    assert projected[0]["event_type"] == "cayu.execution_event.projected"
+    assert projected[0]["payload"]["event_id"] == "cayu-event-001"
+
+    conflicting = {**args, "event": {**event, "payload": {"phase": "different"}}}
+    with pytest.raises(ConflictError, match="replayed with different content"):
+        store.project_cayu_event(**conflicting)
