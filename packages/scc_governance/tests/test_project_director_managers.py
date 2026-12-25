@@ -93,6 +93,7 @@ class ProjectDirectorManagerTests(unittest.TestCase):
             after_projected_at=last["projected_at"],
             after_session_id=last["session_id"],
             after_sequence=last["sequence"],
+            after_runtime_execution_id=last["runtime_execution_id"],
         )
         ids = [item["event_id"] for item in first_page + second_page]
         self.assertEqual(ids, ["event-1", "event-2", "event-3"])
