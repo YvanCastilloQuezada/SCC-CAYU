@@ -193,6 +193,51 @@ class QCIDCopilotIntegrationTests(unittest.TestCase):
             self.assertEqual(unbound["error"], "project_scope_required")
 
 
+    def test_project_scoped_copilot_exposes_project_recommendations_without_cross_scope(self):
+        from scc_core.planning import PlannedTask
+        from scc_core.project_director_records import ProjectDirectorRecordStore
+        with tempfile.TemporaryDirectory() as temp:
+            database = Path(temp) / "scc.sqlite3"
+            core = SQLiteStore(database)
+            project_a = core.create_project("Recommendation project A")
+            project_b = core.create_project("Recommendation project B")
+            task_a = core.create_task(project_a.project_id, "Integration checkpoint")
+            task_b = core.create_task(project_b.project_id, "Other task")
+            director = ProjectDirectorStore(database)
+            objective_a = director.create_objective(project_a.project_id, "A objective")
+            objective_b = director.create_objective(project_b.project_id, "B objective")
+            plan_a = director.create_plan_revision(
+                objective_a.objective_id, [PlannedTask(task_a.task_id)]
+            )
+            plan_b = director.create_plan_revision(
+                objective_b.objective_id, [PlannedTask(task_b.task_id)]
+            )
+            records = ProjectDirectorRecordStore(database)
+            records.append(
+                project_id=project_a.project_id, plan_id=plan_a.plan_id,
+                record_type="INTEGRATION_CHECKPOINT",
+                payload={"required_test_refs": ["test:contract"],
+                         "evidence_status": "MISSING", "accepted_by_scc": False},
+            )
+            service = Mock()
+            service.store = core
+            copilot = SCCCopilot(
+                service=service, model=FakeModel(), director_store=director,
+            )
+            names = {item["name"] for item in copilot._tool_specs(project_a.project_id)}
+            self.assertIn("scc.project_recommendations", names)
+            result = copilot._run_tool(CopilotToolCall(
+                "project-recommendations", "scc.project_recommendations",
+                {"project_id": project_a.project_id, "plan_id": plan_a.plan_id},
+            ), project_id=project_a.project_id)
+            codes = {item["code"] for item in result["result"]["recommendations"]}
+            self.assertIn("INTEGRATION_EVIDENCE_GAP", codes)
+            cross_project = copilot._run_tool(CopilotToolCall(
+                "cross-project-recommendations", "scc.project_recommendations",
+                {"project_id": project_b.project_id, "plan_id": plan_b.plan_id},
+            ), project_id=project_a.project_id)
+            self.assertEqual(cross_project["error"], "project_scope_mismatch")
+
     def test_project_scoped_copilot_reads_plan_monitoring_and_rejects_cross_project_plan(self):
         from scc_core.planning import PlannedTask
         with tempfile.TemporaryDirectory() as temp:
