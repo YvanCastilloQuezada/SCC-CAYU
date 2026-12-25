@@ -112,6 +112,49 @@ class ProjectRecommendationTests(unittest.TestCase):
         self.assertEqual(before.status, after.status)
         self.assertEqual(self.director.get_plan_revision(plan.plan_id).status, "DRAFT")
 
+    def test_recommendation_contains_nine_step_decision_intelligence_contract(self):
+        first = self.store.create_task(self.project.project_id, "Prepare API")
+        second = self.store.create_task(self.project.project_id, "Prepare database")
+        objective = self.director.create_objective(self.project.project_id, "Decision intelligence")
+        plan = self.director.create_plan_revision(
+            objective.objective_id, (PlannedTask(first.task_id), PlannedTask(second.task_id))
+        )
+        result = self._engine().analyze(plan.plan_id)
+        recommendation = next(
+            item for item in result["recommendations"] if item["code"] == "INDEPENDENT_TASKS"
+        )
+        self.assertTrue(recommendation["problem_detected"])
+        self.assertTrue(recommendation["evidence"]["references"])
+        self.assertIn("project_impact", recommendation)
+        self.assertGreaterEqual(len(recommendation["alternatives"]), 2)
+        self.assertEqual(
+            recommendation["comparison"]["dimensions"], ["time", "cost", "quality", "risk"]
+        )
+        self.assertTrue(recommendation["primary_recommendation"])
+        self.assertGreaterEqual(recommendation["confidence"], 0)
+        self.assertIn("assumptions", recommendation)
+        self.assertTrue(recommendation["authorization"]["required"])
+        self.assertEqual(
+            recommendation["post_decision_result"]["status"], "AWAITING_SCC_DECISION"
+        )
+
+    def test_token_telemetry_is_processed_and_event_cursor_terminates(self):
+        task = self.store.create_task(self.project.project_id, "Run model evaluation")
+        objective = self.director.create_objective(self.project.project_id, "Token audit")
+        plan = self.director.create_plan_revision(objective.objective_id, (PlannedTask(task.task_id),))
+        self.store.project_cayu_event(
+            runtime_execution_id="runtime-token-1", session_id="session-token-1",
+            sequence=1, event_id="event-token-1", project_id=self.project.project_id,
+            task_id=task.task_id,
+            event={"id": "event-token-1", "session_id": "session-token-1",
+                   "type": "model.completed", "payload": {"total_tokens": 1200}},
+        )
+        result = self._engine().analyze(plan.plan_id, token_warning_threshold=1000)
+        recommendation = next(
+            item for item in result["recommendations"] if item["code"] == "TOKEN_CONSUMPTION_HIGH"
+        )
+        self.assertIn("event-token-1", recommendation["evidence_refs"])
+
 
 if __name__ == "__main__":
     unittest.main()
