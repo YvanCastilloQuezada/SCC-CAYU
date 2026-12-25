@@ -1107,7 +1107,7 @@ Un control solo puede marcarse N/A con justificación y disposición de revisor 
 - G11 Release/operación: autorización de lanzamiento, readiness, rollback, monitoreo y soporte.
 - G12 Resultados y mejora: resultados, costo, calidad e incidentes alimentan evolución.
 
-Mapear semánticamente estos gates a los G0–G11 existentes del AI Software Factory y a las nueve etapas; no crear otra state machine. **Hard stop:** no dispatch de implementación antes de G2 cuando corresponda inversión, G5 y G6/G7. Prototipos/experimentos previos solo pueden ejecutarse como encargos separados, acotados en tiempo/costo, con autorización SCC explícita y sin implicar aprobación productiva.
+Mapear semánticamente estos gates a los G0–G11 existentes del AI Software Factory y a las nueve etapas; no crear otra state machine ni sustituir los gates corporativos por una segunda máquina de estados. **Hard stop:** no dispatch de implementación completa antes de G4 (decisión de inversión cuando aplique), G7 (revisión formal aprobada), G8 (baseline congelada) y G9 (autorización SCC exacta). Un piloto/prototipo previo solo puede ejecutarse como encargo separado, con alcance, tiempo, costo, datos, usuarios y efectos limitados, autorización SCC explícita y criterios de salida; no implica aprobación productiva ni inversión completa.
 
 ## 22.7 Control de cambios
 
