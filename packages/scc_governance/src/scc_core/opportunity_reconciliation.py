@@ -504,6 +504,17 @@ class SCCOpportunityReconciliationAdapter:
         authorization = self.governance.get_authorization(claim.authorization_id)
         if authorization.decision != "ALLOW":
             raise AuthorizationError("CAYU execution was not authorized by an ALLOW decision")
+        if (
+            authorization.authorization_id != before.authorization_id
+            or authorization.authorization_id != claim.authorization_id
+            or authorization.project_id != before.project_id
+            or authorization.plan_id != before.plan_id
+            or authorization.task_id != before.task_id
+            or authorization.request_digest != before.approved_snapshot_digest
+        ):
+            raise ConflictError(
+                "Persisted execution authorization does not match dispatch intent scope or approved Snapshot"
+            )
         try:
             submitted_at_text = self.governance.get_runtime_submission_recorded_at(
                 intent_id,
@@ -554,6 +565,14 @@ class SCCOpportunityReconciliationAdapter:
             return self.runtime.read_artifact(task_id, artifact_id)
 
         snapshot = self.snapshot_resolver(before)
+        snapshot_request = snapshot.get("request") if isinstance(snapshot, dict) else None
+        if (
+            not isinstance(snapshot_request, dict)
+            or authorization.principal_id != snapshot_request.get("principal_id")
+        ):
+            raise ConflictError(
+                "Persisted authorization principal does not match the immutable Snapshot principal"
+            )
         verified = verify_cayu_opportunity_evidence(
             raw,
             authorization=authorization,
