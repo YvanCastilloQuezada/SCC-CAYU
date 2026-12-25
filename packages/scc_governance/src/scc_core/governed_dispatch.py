@@ -404,6 +404,9 @@ class GovernedDispatchCoordinator:
         action: str,
         payload: dict[str, Any],
         idempotency_key: str,
+        authorization_id: str | None = None,
+        authorization_request_digest: str | None = None,
+        motor_id: str | None = None,
     ):
         if not self.execution_enabled:
             raise AuthorizationError(
@@ -433,7 +436,37 @@ class GovernedDispatchCoordinator:
             "action": action,
             "payload": payload,
         }
-        digest = self.store.digest_payload(request_data)
+        if authorization_id is not None:
+            if not isinstance(authorization_id, str) or not authorization_id.strip():
+                raise ValidationError("authorization_id is required when supplied")
+            if not isinstance(authorization_request_digest, str) or not authorization_request_digest.strip():
+                raise AuthorizationError("Preapproved dispatch requires the exact authorization request digest")
+            if not isinstance(motor_id, str) or not motor_id.strip():
+                raise AuthorizationError("Preapproved dispatch requires an explicit execution motor identity")
+            authorization = self.governance.get_authorization(authorization_id)
+            if (
+                authorization.project_id != project_id
+                or authorization.plan_id != plan_id
+                or authorization.task_id != task_id
+                or authorization.principal_id != principal_id
+            ):
+                raise AuthorizationError("Preapproved authorization scope does not match dispatch request")
+            if authorization.decision != "ALLOW" or authorization.revoked_at is not None:
+                raise AuthorizationError("Preapproved authorization is not active")
+            if authorization.request_digest != authorization_request_digest:
+                raise AuthorizationError("Preapproved authorization does not match the exact Snapshot digest")
+            if payload.get("authorization_ref") not in (None, authorization_id):
+                raise AuthorizationError("Payload authorization reference does not match dispatch authorization")
+            limits = authorization.limits
+            if action not in limits.get("allowed_actions", []):
+                raise AuthorizationError("Preapproved authorization does not allow this action")
+            if motor_id not in limits.get("allowed_motor_ids", []):
+                raise AuthorizationError("Preapproved authorization does not allow this execution motor")
+            digest = authorization_request_digest
+        else:
+            if authorization_request_digest is not None or motor_id is not None:
+                raise ValidationError("authorization digest and motor identity require authorization_id")
+            digest = self.store.digest_payload(request_data)
 
         # Resolve an existing logical operation before creating another authorization.
         # Stable retries are read-only; ambiguous submissions may only be repeated
@@ -471,27 +504,27 @@ class GovernedDispatchCoordinator:
                 )
             return existing_operation
 
-        policy_decision = self._evaluate_policy(
-            principal_id=principal_id,
-            project_id=project_id,
-            plan_id=plan_id,
-            task_id=task_id,
-            action=action,
-            payload=payload,
-            digest=digest,
-        )
-
-        authorization = self.governance.authorize(
-            project_id=project_id,
-            plan_id=plan_id,
-            task_id=task_id,
-            principal_id=principal_id,
-            decision=policy_decision.decision,
-            policy_version=policy_decision.policy_version,
-            limits=policy_decision.limits,
-            expires_at=policy_decision.expires_at,
-            request_digest=digest,
-        )
+        if authorization_id is None:
+            policy_decision = self._evaluate_policy(
+                principal_id=principal_id,
+                project_id=project_id,
+                plan_id=plan_id,
+                task_id=task_id,
+                action=action,
+                payload=payload,
+                digest=digest,
+            )
+            authorization = self.governance.authorize(
+                project_id=project_id,
+                plan_id=plan_id,
+                task_id=task_id,
+                principal_id=principal_id,
+                decision=policy_decision.decision,
+                policy_version=policy_decision.policy_version,
+                limits=policy_decision.limits,
+                expires_at=policy_decision.expires_at,
+                request_digest=digest,
+            )
 
         intent, created = self.governance.create_intent(
             authorization.authorization_id,
