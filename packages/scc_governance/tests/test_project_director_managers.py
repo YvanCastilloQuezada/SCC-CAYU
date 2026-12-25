@@ -8,6 +8,7 @@ from scc_core.planning import PlannedTask
 from scc_core.project_director import ProjectDirectorStore
 from scc_core.project_director_engines import ProjectDirectorEngines
 from scc_core.store import SQLiteStore
+from scc_core.errors import ValidationError
 
 
 class ProjectDirectorManagerTests(unittest.TestCase):
@@ -115,6 +116,51 @@ class ProjectDirectorManagerTests(unittest.TestCase):
         self.assertEqual(result["estimate"]["estimated_cost"], 180.0)
         self.assertTrue(result["read_only"])
         self.assertEqual(self.store.get_task(self.first.task_id).status.value, "BACKLOG")
+
+    def test_scenario_rejects_non_finite_and_boolean_numeric_inputs(self):
+        for value in (float("nan"), float("inf"), True):
+            with self.subTest(value=value):
+                with self.assertRaises(ValidationError):
+                    self.engines.scenario_simulator.simulate(
+                        self.plan.plan_id,
+                        task_durations_minutes={self.first.task_id: 30, self.second.task_id: 45},
+                        duration_multiplier=value,
+                    )
+
+    def test_scenario_rejects_incomplete_durations_and_unpublished_plan(self):
+        with self.assertRaises(ValidationError):
+            self.engines.scenario_simulator.simulate(
+                self.plan.plan_id, task_durations_minutes={self.first.task_id: 30},
+            )
+        objective = self.director.create_objective(self.project.project_id, "Draft scenario")
+        draft = self.director.create_plan_revision(
+            objective.objective_id, (PlannedTask(self.first.task_id),)
+        )
+        with self.assertRaises(ValidationError):
+            self.engines.scenario_simulator.simulate(
+                draft.plan_id, task_durations_minutes={self.first.task_id: 10},
+            )
+
+    def test_managers_reject_malformed_domain_records_before_persistence(self):
+        with self.assertRaises(ValidationError):
+            self.engines.architecture_governance.register_decision(
+                project_id=self.project.project_id, payload={"title": "Missing decision"},
+            )
+        with self.assertRaises(ValidationError):
+            self.engines.architecture_governance.register_checkpoint(
+                project_id=self.project.project_id,
+                payload={"component_refs": ["scc", "scc"], "evidence_status": "VERIFIED"},
+            )
+        with self.assertRaises(ValidationError):
+            self.engines.technical_debt.register(
+                project_id=self.project.project_id,
+                payload={"title": "Bad debt", "impact": True, "remediation_cost": 2},
+            )
+        with self.assertRaises(ValidationError):
+            self.engines.knowledge_lessons.register(
+                project_id=self.project.project_id,
+                payload={"root_cause": "No evidence", "reusable": True},
+            )
 
 
 if __name__ == "__main__":
