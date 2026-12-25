@@ -334,3 +334,12 @@ La última ejecución local conocida sobre SHA `340e33c6a56d70c54dfdaa910fcc7bf6
 ## Corrección de sintaxis de test Copilot — 25/12/2026
 
 La ejecución local sobre `0f9f9f6c96277f9cb776a03c5b12a86590a59898` confirmó 10/10 pruebas focalizadas de baseline/Snapshot, pero `compileall` y la suite completa se detuvieron al importar `tests/test_scc_copilot.py:426`: una lista de herramientas esperaba saltos de línea, pero el archivo contenía secuencias literales `\\n`. Corregido en commit `1ef79500c18a01ae30a3ded0a6840ecee4d01bc9`. El worktree local contiene `?? packages/scc_governance/uv.lock`; preservarlo. La suite completa todavía no está validada. El detalle y comandos están en `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`.
+
+
+## Seguimiento de validación SCC Governance — 25/12/2026
+
+Sobre el HEAD `bbd48267bbe26bddc53e5fe849304bbc7ef143f6`, la evidencia local confirmó compilación correcta y suite con 537 passed, 1 skipped, 34 subtests y 3 fallos. Se corrigieron los dos defectos raíz: proyección del resultado de decisión persistido en Project Recommendation Engine y lectura no inicializada de `policy_decision` en dispatch con autorización preaprobada. La ruta preaprobada reserva el techo presupuestario aprobado antes de enviar; no reevalúa política ni genera otra autorización.
+
+Commits: `dfda3c0e4e3cd8f50817a5b790c878f5d190389a`, `baf8494b217c9b560b0d8a6bcfad8ba5326ba849`, `2efde5987bc3d7c17eb60141740e5cf9f61baee2`, documentación `f8f6d497e4508a53779f9bdeac3046ec25b523d9`.
+
+Validación del nuevo HEAD pendiente. No declarar suite verde, E2E ni producción. PR #51 permanece Draft/abierto, sin merge ni Actions. Preservar `packages/scc_governance/uv.lock` local sin seguimiento.
