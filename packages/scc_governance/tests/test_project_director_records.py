@@ -71,6 +71,34 @@ class ProjectDirectorRecordStoreTests(unittest.TestCase):
                     (first["record_id"],),
                 )
 
+
+    def test_list_records_supports_stable_offset_pagination(self):
+        created = []
+        for index in range(3):
+            created.append(self.records.append(
+                project_id=self.project.project_id,
+                record_type="LESSON",
+                payload={"lesson": f"lesson-{index}"},
+            ))
+        first_page = self.records.list_records(
+            project_id=self.project.project_id, record_type="LESSON",
+            limit=2, offset=0,
+        )
+        second_page = self.records.list_records(
+            project_id=self.project.project_id, record_type="LESSON",
+            limit=2, offset=2,
+        )
+        self.assertEqual(len(first_page), 2)
+        self.assertEqual(len(second_page), 1)
+        self.assertEqual(
+            {row["record_id"] for row in first_page + second_page},
+            {row["record_id"] for row in created},
+        )
+        with self.assertRaises(ValidationError):
+            self.records.list_records(
+                project_id=self.project.project_id, offset=-1,
+            )
+
     def test_project_scope_is_enforced_for_plan_binding(self):
         with self.assertRaises(ValidationError):
             self.records.append(
