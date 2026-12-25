@@ -71,6 +71,33 @@ class ProjectDirectorManagerTests(unittest.TestCase):
             project_id=self.project.project_id
         )[0]["record_id"], lesson["record_id"])
 
+    def test_execution_observation_keyset_cursor_reads_each_existing_event_once(self):
+        for sequence in range(1, 4):
+            event_id = f"event-{sequence}"
+            self.store.project_cayu_event(
+                runtime_execution_id="runtime-1",
+                session_id="session-1",
+                sequence=sequence,
+                event_id=event_id,
+                project_id=self.project.project_id,
+                task_id=self.first.task_id,
+                event={"id": event_id, "session_id": "session-1", "type": "progress"},
+            )
+        first_page = self.director.list_execution_observations(
+            self.project.project_id, self.first.task_id, limit=2,
+        )
+        self.assertEqual(len(first_page), 2)
+        last = first_page[-1]
+        second_page = self.director.list_execution_observations(
+            self.project.project_id, self.first.task_id, limit=2,
+            after_projected_at=last["projected_at"],
+            after_session_id=last["session_id"],
+            after_sequence=last["sequence"],
+        )
+        ids = [item["event_id"] for item in first_page + second_page]
+        self.assertEqual(ids, ["event-1", "event-2", "event-3"])
+        self.assertEqual(len(ids), len(set(ids)))
+
     def test_scenario_simulator_calculates_dependency_path_without_mutation(self):
         result = self.engines.scenario_simulator.simulate(
             self.plan.plan_id,
