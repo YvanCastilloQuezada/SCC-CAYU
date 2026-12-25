@@ -55,7 +55,7 @@ class CayuHTTPTransport:
     register the configured task type and run its worker before this transport
     can be enabled. Supports Bearer or HTTP Basic authentication. Credentials
     are held only in memory and are never included in exceptions.
-    ""
+    """
 
     def __init__(
         self,
