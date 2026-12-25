@@ -155,3 +155,27 @@ class ProjectDirectorPersistenceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_project_director_reads_task_scoped_cayu_observations_without_plan_mutation(self):
+        event = {
+            "id": "cayu-event-1", "session_id": "session-1",
+            "type": "task.completed", "payload": {"status": "completed"},
+        }
+        self.core.project_cayu_event(
+            runtime_execution_id="runtime-1", session_id="session-1",
+            sequence=1, event_id="cayu-event-1",
+            project_id=self.project.project_id, task_id=self.task_a.task_id,
+            event=event,
+        )
+        observations = self.director.list_execution_observations(
+            self.project.project_id, self.task_a.task_id
+        )
+        self.assertEqual(len(observations), 1)
+        self.assertEqual(observations[0]["event"], event)
+        self.assertEqual(observations[0]["runtime_execution_id"], "runtime-1")
+        self.assertEqual(
+            self.director.list_execution_observations(
+                self.project.project_id, self.task_b.task_id
+            ), ()
+        )
