@@ -484,20 +484,22 @@ class GovernedDispatchCoordinator:
                 or intent.idempotency_key != idempotency_key
                 or intent.request_digest != digest
                 or existing_operation.operation_id != existing_link["operation_id"]
+                or (authorization_id is not None and intent.authorization_id != authorization_id)
             ):
                 raise ConflictError("Operation and dispatch intent correlation mismatch")
             if intent.runtime_execution_id is None and intent.state in {
                 "SUBMISSION_STARTED", "UNKNOWN"
             }:
-                self._evaluate_policy(
-                    principal_id=principal_id,
-                    project_id=project_id,
-                    plan_id=plan_id,
-                    task_id=task_id,
-                    action=action,
-                    payload=payload,
-                    digest=digest,
-                )
+                if authorization_id is None:
+                    self._evaluate_policy(
+                        principal_id=principal_id,
+                        project_id=project_id,
+                        plan_id=plan_id,
+                        task_id=task_id,
+                        action=action,
+                        payload=payload,
+                        digest=digest,
+                    )
                 return self._recover_ambiguous_submission(
                     intent=intent,
                     operation=existing_operation,
