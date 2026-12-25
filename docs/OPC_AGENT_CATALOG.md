@@ -49,3 +49,15 @@ Each gate produces a decision dossier with sources, assumptions, calculations, r
 ## Integration status
 
 The package now contains the catalog, registry, deterministic specialist selector, committee engine, invocation policy, CAYU enqueue/handler seams and unit tests. The exact CAYU 0.28.0 generated-app extension point has not yet been inspected in this branch. Do not claim auto-invocation in the running CAYU application until the native task registration hook is connected and an end-to-end execution test passes.
+
+## Project intake and two-route assignment — 2026-12-25
+
+The canonical intake contract is now documented in `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md` and implemented as `packages/opc_agents/src/opc_agents/project_intake.py`.
+
+- Explicit `project_kind=NEW` selects Route A; `EXISTING` selects Route B. Missing/invalid classification requires clarification and produces no agent assignments.
+- Route A starts with Discovery and Customer Discovery. Route B starts with a read-only diagnostic team: Discovery, Solution Architect, Security, QA and Documentation.
+- The five-agent opportunity committee remains a separate conditional review workflow (Strategy, Technical Feasibility, Financial Feasibility, Red Team and Integrator). It is not the permanent delivery team for all project stages.
+- Project Director, Memory Manager, Copilot, Agent Selector/Director, Prompt Director and QCID are transversal governance/orchestration capabilities; they are not interchangeable with the specialist agents that CAYU executes.
+- The new intake module returns a deterministic route/initial-assignment proposal. It does not enqueue CAYU tasks or start agents. The native CAYU registration/dispatch seam and full Route A/B stage execution still require integration and E2E verification.
+
+Focused tests were added in `packages/opc_agents/tests/test_project_intake.py`; they have not been run in this environment.
