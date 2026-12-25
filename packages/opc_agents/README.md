@@ -192,3 +192,7 @@ request, verify its authorization receipt, and only then call the CAYU enqueue
 adapter. The enqueue function is not an authorization mechanism and must not be
 exposed directly to untrusted HTTP callers. See
 docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md and docs/SCC_CAYU_OPPORTUNITY_WORKER.md.
+
+## Project intake and route selection
+
+See the canonical [SCC–OPC–CAYU project intake and agent routing contract](../../docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md). The intake router explicitly selects Route A for new projects and Route B for existing products; ambiguous inputs require clarification. It creates an initial assignment proposal only and does not dispatch CAYU tasks.
