@@ -489,3 +489,12 @@ Commits del incremento:
 **Estado actual:** código, pruebas y documentación están en la rama PR #51; el nuevo hardening aún no ha sido ejecutado. No atribuir los 29/560 PASS al HEAD nuevo. Próximo paso: validar el HEAD exacto `e44eae8a19936d086336b85ad0b54a62586797bf` con compileall, módulo de seguridad, suite SCC Governance y suites CAYU/OPC si las dependencias congeladas lo permiten.
 
 No se ha demostrado identidad autenticada del executor CAYU ni E2E completa SCC→CAYU 0.28.0. PR #51 permanece abierto y Draft; sin Actions/CI, merge ni habilitación productiva.
+
+
+## Seguimiento de pruebas del transporte HTTP CAYU — 2026-12-25
+
+Sobre HEAD aa3b48444abc625e14f302393b5ad53dcf53bee6, el usuario ejecutó compileall correctamente, 13 pruebas adversariales HTTP y 58 pruebas focalizadas de gobernanza (ambas suites focalizadas pasaron). La suite completa obtuvo **570 passed, 34 subtests passed y 3 failed**. Los tres fallos eran tests preexistentes de transporte que parcheaban scc_core.runtime.urlopen, pero el nuevo control de redirecciones usa urllib.request.build_opener. El cambio de seam de transporte hizo que los mocks antiguos no interceptaran las llamadas; no se observó un fallo en las aserciones funcionales de digest/lectura cuando se adapta el mock al opener.
+
+Corrección: commit 3b6de74c63e24b94536b621fac87f53d98df1376 actualiza esos tres tests para simular build_opener().open(), conservando las verificaciones de URL, bearer y digest. El worktree aislado contiene además un uv.lock local sin seguimiento; debe preservarse.
+
+**Estado:** suite completa todavía pendiente de repetición sobre el nuevo HEAD. Los 13 tests adversariales y 58 focalizados no deben confundirse con una suite completa verde. Sin CI/Actions, merge ni producción.
