@@ -351,23 +351,32 @@ class ProjectRecommendationEngine:
         model_metrics: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
         model_event_refs: dict[str, list[str]] = defaultdict(list)
         for task_id in plan.ordered_task_ids:
-            for event in self.director.list_execution_observations(plan.project_id, task_id, limit=500):
-                envelope = event.get("event", event)
-                payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
-                if not isinstance(payload, dict):
-                    continue
-                model_id = payload.get("model_id") or payload.get("model")
-                if not isinstance(model_id, str) or not model_id.strip():
-                    continue
-                usage = payload.get("usage", {}) if isinstance(payload.get("usage"), dict) else {}
-                metrics = model_metrics[model_id]
-                for key in ("total_tokens", "prompt_tokens", "completion_tokens", "latency_ms", "gpu_memory_mb"):
-                    value = payload.get(key, usage.get(key))
-                    if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
-                        if key == "gpu_memory_mb":
-                        metrics[key] = max(metrics[key], float(value))
-                    else:
-                        metrics[key] += float(value)
+            cursor_projected_at = cursor_session_id = None
+            cursor_sequence = None
+            while True:
+                event_page = self.director.list_execution_observations(
+                    plan.project_id, task_id, limit=500,
+                    after_projected_at=cursor_projected_at,
+                    after_session_id=cursor_session_id,
+                    after_sequence=cursor_sequence,
+                )
+                for event in event_page:
+                    envelope = event.get("event", event)
+                    payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
+                    if not isinstance(payload, dict):
+                        continue
+                    model_id = payload.get("model_id") or payload.get("model")
+                    if not isinstance(model_id, str) or not model_id.strip():
+                        continue
+                    usage = payload.get("usage", {}) if isinstance(payload.get("usage"), dict) else {}
+                    metrics = model_metrics[model_id]
+                    for key in ("total_tokens", "prompt_tokens", "completion_tokens", "latency_ms", "gpu_memory_mb"):
+                        value = payload.get(key, usage.get(key))
+                        if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                            if key == "gpu_memory_mb":
+                                metrics[key] = max(metrics[key], float(value))
+                            else:
+                                metrics[key] += float(value)
                     model_event_refs[model_id].append(str(event.get("event_id", "cayu-event")))
                 if len(event_page) < 500:
                     break
