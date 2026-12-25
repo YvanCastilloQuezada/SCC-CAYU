@@ -31,6 +31,27 @@ La clasificación exige un dato explícito `project_kind`. No se infiere por len
 
 Ruta A tiene diez etapas. Ruta B tiene siete. Son expedientes, decisiones y criterios distintos; no se mezclan ni se renumeran entre sí.
 
+## Secuencia obligatoria de Ruta A — producto nuevo
+
+La salida de `build_project_intake` ahora incluye `lifecycle_phases` y `execution_preconditions`. Seleccionar Ruta A no autoriza ejecución; devuelve la secuencia ordenada que debe gobernar el expediente:
+
+1. Recepción de la necesidad.
+2. Discovery del producto.
+3. Prefactibilidad.
+4. Factibilidad.
+5. Decisión de inversión SCC: aprobar, rechazar, aplazar o autorizar piloto limitado.
+6. Definición del producto y requisitos.
+7. Diseño UX/UI y arquitectura.
+8. Seguridad, integración y pruebas.
+9. Revisión formal del diseño.
+10. Especificación técnica y línea base.
+11. Autorización SCC y ejecución CAYU 0.28.0.
+12. Verificación, aceptación y operación.
+
+Antes del despacho de implementación, el contrato de intake declara estas precondiciones: decisión de inversión registrada; revisión formal aprobada sin hallazgos bloqueantes; Design Package de once artefactos congelado; Implementation Baseline vinculada al Snapshot/digest exactos; autorización SCC activa para ese alcance. Son precondiciones declaradas por la ruta, no una afirmación de que el runtime ya las haga cumplir automáticamente.
+
+Ruta B expone sus siete etapas propias y no se renumera como Ruta A. Si el tipo de proyecto no está definido, la salida sigue siendo aclaración requerida y no incluye fases ni asignaciones.
+
 ## Asignación inicial
 
 ### Ruta A — Producto nuevo
@@ -120,6 +141,7 @@ Los tests fueron añadidos al repositorio, pero no ejecutados durante este cambi
 2. Persistir el plan de ruta/etapa/agentes en el registro canónico SCC, con digest e idempotencia; no crear una autoridad paralela.
 3. Resolver agentes y perfiles aprobados mediante Agent Director y política SCC; Prompt Director compila manifiestos exactos.
 4. Traducir cada asignación aprobada a tareas CAYU nativas con identidad de proyecto, etapa, tarea, Snapshot, autorización y límites.
-5. Recibir resultados/artefactos; Project Director actualiza observaciones, QCID evalúa evidencia y Copilot comunica bloqueos/decisiones.
-6. Avanzar solo mediante el gate SCC existente y aceptación del expediente exacto. Nunca por la mera finalización de una tarea CAYU.
-7. Probar Ruta A y Ruta B en escenarios independientes, incluyendo rechazo, aclaración, reintento, recuperación y aislamiento entre proyectos.
+5. Hacer que el gate de inversión y la revisión formal de diseño se resuelvan en SCC y se comprueben como precondiciones del despacho de implementación, reutilizando autorización/Snapshot existentes.
+6. Recibir resultados/artefactos; Project Director actualiza observaciones, QCID evalúa evidencia y Copilot comunica bloqueos/decisiones.
+7. Avanzar solo mediante el gate SCC existente y aceptación del expediente exacto. Nunca por la mera finalización de una tarea CAYU.
+8. Probar Ruta A y Ruta B en escenarios independientes, incluyendo rechazo, aclaración, reintento, recuperación y aislamiento entre proyectos.
