@@ -325,8 +325,15 @@ class CayuOpportunityHTTPTransport:
                 or record["sequence"] <= previous
                 or not isinstance(record.get("event"), dict)
                 or record["event"].get("session_id") != session_id
+                or not isinstance(record["event"].get("id"), str)
+                or not record["event"]["id"].strip()
+                or not isinstance(record["event"].get("type"), str)
+                or not record["event"]["type"].strip()
+                or not isinstance(record["event"].get("payload", {}), dict)
             ):
-                raise RuntimeUnavailableError("CAYU event page has invalid session sequence ordering")
+                raise RuntimeUnavailableError(
+                    "CAYU event page has invalid identity, payload or session sequence ordering"
+                )
             previous = record["sequence"]
         if result.get("next_after_sequence") != previous:
             raise RuntimeUnavailableError("CAYU event page cursor does not match its last event")
