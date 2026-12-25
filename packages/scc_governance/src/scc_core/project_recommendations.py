@@ -92,13 +92,44 @@ class ProjectRecommendationEngine:
         recommendations: list[dict[str, Any]] = []
 
         def add(code: str, severity: str, title: str, problem: str, action: str,
-                evidence: list[str], confidence: float, assumptions: list[str] | None = None):
+                evidence: list[str], confidence: float, assumptions: list[str] | None = None,
+                *, impact: dict[str, Any] | None = None,
+                alternatives: list[dict[str, Any]] | None = None,
+                comparison_basis: str | None = None):
+            refs = list(dict.fromkeys(str(ref) for ref in evidence if isinstance(ref, str) and ref.strip()))
+            if not refs:
+                raise ValueError(f"recommendation {code} requires traceable evidence")
+            alternatives = alternatives or [
+                {"option_id": "A1", "description": action, "is_recommended": True,
+                 "time_impact_minutes": None, "cost_impact": None,
+                 "quality_impact": "PENDING_VALIDATION", "risk_level": severity}
+            ]
             recommendations.append({
                 "recommendation_id": f"rec:{plan_id}:{code}",
                 "code": code, "severity": severity, "title": title,
-                "problem": problem, "proposed_action": action,
-                "evidence_refs": evidence, "confidence": round(confidence, 2),
+                "problem_detected": problem,
+                "evidence": {"references": refs, "verification_status": "SOURCE_REFERENCED",
+                             "limitations": ["La referencia identifica la fuente; no implica verificación QCID automática."]},
+                "project_impact": impact or {
+                    "schedule": "POTENTIAL", "cost": "NOT_QUANTIFIED",
+                    "quality": "REQUIRES_ASSESSMENT", "risk": severity,
+                },
+                "alternatives": alternatives,
+                "comparison": {
+                    "dimensions": ["time", "cost", "quality", "risk"],
+                    "basis": comparison_basis or "No hay estimaciones comparables verificadas en las fuentes actuales.",
+                    "quantified": False,
+                },
+                "primary_recommendation": action,
+                "proposed_action": action,
+                "confidence": round(max(0.0, min(1.0, confidence)), 2),
                 "assumptions": assumptions or [],
+                "authorization": {"required": True, "authority": "SCC",
+                                  "status": "PENDING", "authorization_id": None},
+                "post_decision_result": {"status": "AWAITING_SCC_DECISION",
+                                         "decision_id": None, "observed_outcome": None,
+                                         "evidence_refs": []},
+                "evidence_refs": refs,
                 "requires_scc_authorization": True,
                 "status": "PROPOSED",
             })
@@ -208,15 +239,22 @@ class ProjectRecommendationEngine:
                 )
                 for event in event_page:
                     envelope = event.get("event", event) if isinstance(event, dict) else {}
-                payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
-                usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
-                value = payload.get("total_tokens", payload.get("tokens"))
-                if value is None and isinstance(usage, dict):
-                    value = usage.get("total_tokens")
-                if type(value) is int and value >= 0:
-                    token_observable = True
-                    token_total += value
-                    token_evidence.append(str(event.get("event_id", event.get("id", "cayu-event"))))
+                    payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
+                    usage = payload.get("usage", {}) if isinstance(payload, dict) else {}
+                    value = payload.get("total_tokens", payload.get("tokens"))
+                    if value is None and isinstance(usage, dict):
+                        value = usage.get("total_tokens")
+                    if type(value) is int and value >= 0:
+                        token_observable = True
+                        token_total += value
+                        token_evidence.append(str(event.get("event_id", event.get("id", "cayu-event"))))
+                if len(event_page) < 500:
+                    break
+                last_event = event_page[-1]
+                cursor_projected_at = last_event["projected_at"]
+                cursor_session_id = last_event["session_id"]
+                cursor_sequence = last_event["sequence"]
+                cursor_runtime_execution_id = last_event["runtime_execution_id"]
         if token_observable and token_total > token_warning_threshold:
             add("TOKEN_CONSUMPTION_HIGH", "HIGH",
                 "Optimizar consumo de tokens",
@@ -353,13 +391,14 @@ class ProjectRecommendationEngine:
         model_event_refs: dict[str, list[str]] = defaultdict(list)
         for task_id in plan.ordered_task_ids:
             cursor_projected_at = cursor_session_id = None
-            cursor_sequence = None
+            cursor_sequence = cursor_runtime_execution_id = None
             while True:
                 event_page = self.director.list_execution_observations(
                     plan.project_id, task_id, limit=500,
                     after_projected_at=cursor_projected_at,
                     after_session_id=cursor_session_id,
                     after_sequence=cursor_sequence,
+                    after_runtime_execution_id=cursor_runtime_execution_id,
                 )
                 for event in event_page:
                     envelope = event.get("event", event)
