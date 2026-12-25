@@ -181,3 +181,20 @@ Estado real:
 - Calidad/evidencias: QCID y evidencias persistentes presentes; dashboard de tendencias y series temporales no implementado.
 
 La documentación especializada `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md` contiene la matriz de auditoría y los límites. Próximo incremento de interfaz: cockpit SCC independiente, de solo lectura, conectado a contratos SCC canónicos. No modificar la web de CAYU para convertirla en consola de gobierno.
+
+
+## Actualización de continuidad — ingeniería, integración, deuda, optimización y aprendizaje (2026-12-25)
+
+Estado vigente de Project Director: las capacidades básicas de ingeniería de dependencias, gestión de integración, deuda técnica, optimización de recursos/modelos y aprendizaje del rendimiento quedan conectadas a los componentes existentes. Esta actualización prevalece sobre listas anteriores que las describan como contratos aislados o trabajo aún no integrado.
+
+- **Dependencias:** ProjectDirectorStore + DependencyPlanner + ProjectControlViewService; grafo, WBS, CPM y análisis de bloqueos/trabajo independiente.
+- **Integración:** ProjectDirectorRecordStore (`INTEGRATION_CHECKPOINT`) conectado a QCID/SCC; el motor detecta pruebas/evidencias faltantes, pero no acepta entregables.
+- **Deuda técnica:** ProjectDirectorRecordStore (`TECHNICAL_DEBT`) conectado al motor de recomendaciones; priorización inicial por impacto/costo.
+- **Recursos/modelos:** RESOURCE_DEMAND/RESOURCE_CAPACITY y telemetría CAYU explícita consumidas por Project Director; detecta presión de capacidad y presenta métricas disponibles para análisis de eficiencia. No cambia modelos ni configuración GPU.
+- **Aprendizaje:** registros LESSON conectados a Project Director y Memory Manager; se identifican causas raíz repetidas y se proponen acciones preventivas. No implica entrenamiento automático de modelos.
+- **Interfaz de coordinación:** API de recomendaciones y herramienta project-bound `scc.project_recommendations` en SCC Copilot, con validación proyecto/plan.
+
+Motor: `packages/scc_governance/src/scc_core/project_recommendations.py`. Pruebas añadidas: `packages/scc_governance/tests/test_project_recommendations.py`. Documentación técnica canónica: `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`.
+
+No se han ejecutado pruebas en esta actualización. No declarar PASS ni repetir auditorías/pruebas sin un cambio de código, una falla concreta o nueva evidencia que lo justifique. Los límites de heurísticas, telemetría y autoridad están descritos en el documento técnico.
+
