@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 from .errors import RuntimeUnavailableError, ValidationError
 from .models import OperationRequest
 from .cayu_result_store import get_execution
+from .store import SQLiteStore
 
 
 @dataclass(frozen=True, slots=True)
@@ -351,6 +352,90 @@ class CayuOpportunityHTTPTransport:
         if result.get("content_digest_sha256") != digest:
             raise RuntimeUnavailableError("CAYU artifact response digest mismatch")
         return {**result, "content_bytes": content}
+
+class CayuEventReconciler:
+    """Pull and durably project CAYU task events using per-session checkpoints."""
+
+    def __init__(self, transport: CayuOpportunityHTTPTransport, store: SQLiteStore) -> None:
+        if not isinstance(transport, CayuOpportunityHTTPTransport):
+            raise TypeError("CAYU event reconciliation requires CayuOpportunityHTTPTransport")
+        if not isinstance(store, SQLiteStore):
+            raise TypeError("CAYU event reconciliation requires SQLiteStore")
+        self.transport = transport
+        self.store = store
+
+    def reconcile_task(
+        self,
+        *,
+        runtime_execution_id: str,
+        project_id: str,
+        task_id: str,
+        session_page_limit: int = 250,
+        event_page_limit: int = 250,
+        max_pages_per_session: int = 20,
+    ) -> dict[str, int]:
+        """Project currently available events; safe to repeat after interruption."""
+        if not all(isinstance(value, str) and value.strip() for value in (
+            runtime_execution_id, project_id, task_id
+        )):
+            raise ValidationError("CAYU event reconciliation identities are required")
+        if not 1 <= max_pages_per_session <= 100:
+            raise ValidationError("max_pages_per_session must be between 1 and 100")
+        sessions_seen = 0
+        events_seen = 0
+        events_inserted = 0
+        session_cursor = None
+        while True:
+            page = self.transport.list_event_sessions(
+                runtime_execution_id, cursor=session_cursor, limit=session_page_limit
+            )
+            sessions = page["sessions"]
+            for session in sessions:
+                session_id = session["session_id"]
+                sessions_seen += 1
+                after_sequence = self.store.get_cayu_event_checkpoint(
+                    runtime_execution_id, session_id
+                )
+                for _ in range(max_pages_per_session):
+                    event_page = self.transport.read_events(
+                        runtime_execution_id,
+                        session_id=session_id,
+                        after_sequence=after_sequence,
+                        limit=event_page_limit,
+                    )
+                    records = event_page["events"]
+                    if not records:
+                        break
+                    for record in records:
+                        event = record["event"]
+                        inserted = self.store.project_cayu_event(
+                            runtime_execution_id=runtime_execution_id,
+                            session_id=session_id,
+                            sequence=record["sequence"],
+                            event_id=event["id"],
+                            project_id=project_id,
+                            task_id=task_id,
+                            event=event,
+                        )
+                        events_seen += 1
+                        events_inserted += int(inserted)
+                    next_sequence = event_page["next_after_sequence"]
+                    if next_sequence <= after_sequence:
+                        raise RuntimeUnavailableError(
+                            "CAYU event cursor did not advance; refusing an infinite replay loop"
+                        )
+                    after_sequence = next_sequence
+                    if len(records) < event_page_limit:
+                        break
+            session_cursor = page["next_cursor"]
+            if session_cursor is None:
+                break
+        return {
+            "sessions_seen": sessions_seen,
+            "events_seen": events_seen,
+            "events_inserted": events_inserted,
+        }
+
 
 class CayuRuntimeAdapter:
     """Maps Cayu durable task records into SCC's provider-neutral operation model."""
