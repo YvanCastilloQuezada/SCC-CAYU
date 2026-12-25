@@ -198,3 +198,14 @@ Motor: `packages/scc_governance/src/scc_core/project_recommendations.py`. Prueba
 
 No se han ejecutado pruebas en esta actualización. No declarar PASS ni repetir auditorías/pruebas sin un cambio de código, una falla concreta o nueva evidencia que lo justifique. Los límites de heurísticas, telemetría y autoridad están descritos en el documento técnico.
 
+
+
+### Endurecimiento del motor Project Director — continuación 2026-12-25
+
+- La herramienta project-bound `scc.project_recommendations` está conectada a SCC Copilot y valida el vínculo exacto entre proyecto y plan.
+- La lectura de capacidad conserva la última declaración por recurso y rechaza comparaciones entre unidades diferentes.
+- Las recomendaciones de presión de recursos requieren unidades compatibles.
+- La memoria GPU se resume como pico observado y no como suma de muestras.
+- Pruebas añadidas para aislamiento de Copilot, revisiones de capacidad y unidades incompatibles. Estado: escritas, aún no ejecutadas.
+
+Documentación técnica y límites: `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`. No se crea motor paralelo, no se cambia la autoridad SCC y no se ejecutan acciones automáticas sobre modelos, recursos o gates.
