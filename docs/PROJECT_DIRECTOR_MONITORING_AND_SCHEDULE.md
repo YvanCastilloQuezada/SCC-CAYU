@@ -693,3 +693,39 @@ Registrar SHA exacto, salida y duración. Si el worktree temporal ya existe, ins
 ### Corrección de integridad del archivo tras incorporar el contrato — 25/12/2026
 
 Durante la relectura del archivo completo se detectó que la unión de dos segmentos recuperados para la actualización había concatenado la firma de `_objective()` con su primera instrucción. Se corrigió el salto de línea en `packages/scc_governance/src/scc_core/project_director.py` mediante el commit `e6f7b7cc29b0ba4f76f68cf311347f460a10c4df`. Una inspección posterior confirmó la separación correcta del método, la tabla y los tres métodos de baseline, y que el archivo de pruebas contiene cuatro funciones de test completas. Esta es una inspección textual, no una compilación: `compileall` y `pytest` siguen pendientes y no se declara PASS.
+
+## Correcciones tras la ejecución de 17 fallos — 25/12/2026
+
+### Correcciones posteriores al resultado local — 25/12/2026
+
+**Evidencia de entrada:** el usuario ejecutó sobre SHA `340e33c6a56d70c54dfdaa910fcc7bf6e619cc7b`: compilación correcta; suite completa con 17 fallos, 523 pasadas, 1 omitida y 34 subtests. Las pruebas focalizadas baseline/Snapshot reportaron 3 fallos y 7 pasadas. Los tres fallos focalizados convergían en la ausencia de `ProjectMemoryStore.is_current_memory()`.
+
+**Correcciones de código incorporadas después de ese SHA:**
+- `ProjectMemoryStore.is_current_memory()`: determina si una memoria sigue vigente mediante la relación append-only `supersedes_memory_id`, con alcance estricto de proyecto y diferenciación entre registro inexistente y registro sustituido. Commit `020f80ff235cf68c61ede70050ca81976a51e022`.
+- `ProjectRecommendationEngine.record_decision_outcome()`: traduce `APPROVED` a estado de registro `ACCEPTED` y `REJECTED` a `RESOLVED`, guardando el resultado de decisión original en `payload.decision_outcome`. Commit `dce779c2be20bfe51c9adac08dd537f37c67202c`.
+- Autorización por motor: se añadió `allowed_motor_ids` a los límites canónicos, validado como lista no vacía de identidades únicas. Commit `9dff08ac2d2341eefe772fe812b3a7e7d77e1fdf`.
+- Despacho preaprobado: `GovernedDispatchCoordinator.dispatch()` admite `authorization_id`, `authorization_request_digest` y `motor_id`; comprueba principal, proyecto, plan, tarea, decisión ALLOW, digest exacto del Snapshot, acción permitida y motor permitido. Esta ruta consume la autorización existente y no crea una segunda ni vuelve a consultar la política. La recuperación de un envío ambiguo conserva la misma autorización y no ejecuta una evaluación de política adicional para la ruta preaprobada. Commits `11faa865e4f9ae66df31131d1e57977578fa4b9c` y `d32a784356f4613c4cf2f465a293661268194995`.
+
+**Ajustes de pruebas al contrato vigente (sin relajar controles):**
+- Copilot/QCID: resultado JSON se comprueba como diccionario; estado de asignación no modelada se expresa como `UNASSIGNED`; la lista de herramientas de sesión vinculada al proyecto incluye herramientas de lectura de Project Director dentro del aislamiento de proyecto. Commits `0dcd4d13885a6fa8cb89907fa72355a437866c29` y `598fc4f5422158b7a40f364838cba652f271b1bd`.
+- QCID: la prueba suministra el argumento obligatorio con la evidencia exacta de mitigación. Commit `a808c718c000550a41c36f2dbe99f872bf6eb980`.
+- Despacho: las pruebas usan `principal_id` como identidad autenticada/autoridad de la autorización; la proyección de eventos filtra por `event_type=cayu.execution_event.projected` sin borrar eventos de auditoría. Commits `ac58b4f71897ff0cae8b61911142ab674cd4831c` y `1701f2c2b0b76113f5349a92a200f87bb5a3852a`.
+- Asignación especialista: la expiración vencida se rechaza al crear la autorización, no se persiste para rechazarla después. Commit `740e139d2a5aa4f9aaae9a1f7d1167f8c5b24fec`.
+- Reconciliación: dobles de pruebas implementan renovación de lease con fencing token; se corrigió la duplicación accidental del método en el primer doble. Commits `184fa784c8415a30064c3ca893bbbc68a4121d62` y `2fe4a291f54dbbdd86b079cf0dc0a58b78869605`.
+
+**Estado honesto:** las modificaciones anteriores están incorporadas en la rama remota, pero aún no hay una nueva ejecución de `compileall` ni `pytest` sobre el HEAD que las contiene. Por tanto, no se declara que los 17 fallos estén resueltos ni que el PR esté validado. Mantener PR #51 Draft, no fusionar y no iniciar GitHub Actions.
+
+**Validación local obligatoria sobre el HEAD actualizado:**
+```bash
+cd /home/arki/SCC-CAYU
+git fetch origin integration/qcid-copilot-lifecycle-20261225
+git rev-parse origin/integration/qcid-copilot-lifecycle-20261225
+git -C /tmp/SCC-CAYU-baseline-check status --short
+git -C /tmp/SCC-CAYU-baseline-check fetch origin integration/qcid-copilot-lifecycle-20261225
+git -C /tmp/SCC-CAYU-baseline-check checkout --detach origin/integration/qcid-copilot-lifecycle-20261225
+cd /tmp/SCC-CAYU-baseline-check/packages/scc_governance
+uv run --python 3.14.4 --extra test python -m compileall -q src tests
+uv run --python 3.14.4 --extra test python -m pytest -q tests/test_project_baseline.py tests/test_project_context_snapshot.py
+uv run --python 3.14.4 --extra test python -m pytest -q
+```
+Antes del checkout, inspeccionar y preservar cualquier cambio local del worktree. Registrar SHA exacto y salida completa. Si aparecen fallos nuevos, corregirlos en el contrato de producción o ajustar pruebas solo cuando contradigan el contrato documentado; repetir la suite completa.
