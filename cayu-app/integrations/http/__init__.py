@@ -31,7 +31,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from cayu import CayuApp
 from cayu.server.app_errors import AppErrorRoute
 from cayu.server.operator_sign_in import operator_person_dependency, operator_roles
-from cayu.sessions import EventQuery, SessionQuery
+from cayu.sessions import EventQuery, EventQueryResultTooLarge, SessionQuery
 from configuration.settings import configured_cloud_application
 from integrations.http.fixed_settings import fixed_settings
 from integrations.http.generated import Person, build_generated_router
@@ -257,6 +257,10 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
         except NotImplementedError:
             raise HTTPException(
                 status_code=501, detail="CAYU session store does not support bounded event queries"
+            ) from None
+        except EventQueryResultTooLarge:
+            raise HTTPException(
+                status_code=413, detail="CAYU event page exceeds the configured byte limit"
             ) from None
         except ValueError:
             raise HTTPException(status_code=422, detail="invalid opportunity event query") from None
