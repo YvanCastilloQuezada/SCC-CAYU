@@ -11,7 +11,7 @@ This roadmap is a qualification and consolidation plan, not a declaration that p
 - [ ] Reconcile open PRs and branch histories selectively; absorb unique changes once and retain historical evidence until verified.
 - [ ] Port lifecycle preparation from PR #23 onto the canonical base after dependency reconciliation; its current base is divergent from main.
 - [ ] Establish a single document index and mark superseded documentation without deleting unique evidence prematurely.
-- [x] Establish the common Software Design Standard for Routes A, B and C, with one 11-artifact Design Package and explicit review/approval gate; see SOFTWARE-DESIGN-STANDARD.md.
+- [x] Establish the common Software Design Standard for Routes A, B and C, with one 11-artifact Design Package and explicit review/approval gate; see section 22 of 00-SCC-CAYU-REFINAL.md.
 - [x] Define the pre-investment study and feasibility decision before technical execution specification and CAYU dispatch; see SOFTWARE-DESIGN-STANDARD.md.
 - [x] Define Route C as a hybrid classification of new and existing scope, reusing the common standard rather than creating a parallel lifecycle.
 - [ ] Verify the actual runtime production of all 11 Design Package artifacts, their versioning and traceability to approved Snapshot/authorization; document evidence per artifact.
