@@ -14,7 +14,7 @@ Este repositorio contiene la línea de integración SCC-CAYU, la aplicación CAY
 2. [ARCHITECTURE.md](ARCHITECTURE.md) — arquitectura maestra y límites entre gobierno, ejecución, capacidades y evidencia.
 3. [GOVERNANCE.md](GOVERNANCE.md) — reglas de autoridad, seguridad y evidencia.
 4. [ROADMAP.md](ROADMAP.md) — evolución y calificación sin reconstruir capacidades ya integradas.
-5. [SOFTWARE-DESIGN-STANDARD.md](SOFTWARE-DESIGN-STANDARD.md) — estándar normativo de diseño para las rutas A, B y C; once artefactos, estudios de prefactibilidad/factibilidad, revisión formal y línea base de ejecución.
+5. Sección 22 de [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md) — estándar normativo de diseño para las rutas A, B y C; once artefactos, estudios de prefactibilidad/factibilidad, revisión formal y línea base de ejecución.
 
 ## Responsabilidades
 
