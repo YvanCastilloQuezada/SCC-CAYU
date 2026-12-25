@@ -224,7 +224,8 @@ class ProjectDirectorStore:
                 )
 
     @staticmethod
-    def _objective(row: sqlite3.Row) -> Objective:        return Objective(row["objective_id"], row["project_id"], row["title"],
+    def _objective(row: sqlite3.Row) -> Objective:
+        return Objective(row["objective_id"], row["project_id"], row["title"],
                          row["description"], row["status"], row["created_at"])
 
     @staticmethod
