@@ -171,6 +171,33 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(result["status"], "200 OK")
         self.assertEqual(published["status"], "PUBLISHED")
 
+
+    def test_project_director_three_engines_api_returns_one_verified_plan_digest(self):
+        _, project = self.request("POST", "/v1/projects", {"name": "Three engines API"})
+        _, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": "Deliver"
+        })
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Build"
+        })
+        _, revision = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [{"task_id": task["task_id"]}]},
+        )
+        self.request("POST", f"/v1/plan-revisions/{revision['plan_id']}/publish", {})
+        response, body = self.request(
+            "GET", f"/v1/plan-revisions/{revision['plan_id']}/engines"
+        )
+        self.assertEqual(response["status"], "200 OK")
+        self.assertEqual(body["contract"], "scc.project_director.three_engines.v1")
+        self.assertTrue(body["consistency"]["plan_digest_verified_before_and_after"])
+        digest = body["plan_revision_digest_sha256"]
+        self.assertEqual(len(digest), 64)
+        self.assertTrue(all(
+            item["plan_revision_digest_sha256"] == digest
+            for item in body["engines"].values()
+        ))
+
     def test_project_director_requires_project_id_and_valid_task_array(self):
         result, body = self.request("GET", "/v1/objectives")
         self.assertEqual(result["status"], "400 Bad Request")
