@@ -208,36 +208,78 @@ class ProjectControlViewService:
         capacities = [r for r in records if r["record_type"] == "RESOURCE_CAPACITY"]
         cap_by_id: dict[str, dict[str, Any]] = {}
         for record in capacities:
-            p = record["payload"]
-            rid = p.get("resource_id")
-            if isinstance(rid, str) and rid:
-                cap_by_id[rid] = {**p, "record_id": record["record_id"]}
+            payload = record["payload"]
+            resource_id = payload.get("resource_id")
+            if isinstance(resource_id, str) and resource_id:
+                cap_by_id[resource_id] = {**payload, "record_id": record["record_id"]}
         totals: dict[str, float] = defaultdict(float)
         task_refs: dict[str, list[str]] = defaultdict(list)
         units: dict[str, str] = {}
+        windows: dict[str, list[tuple[str, str, float]]] = defaultdict(list)
+        invalid_window_resources: set[str] = set()
         for record in demands:
-            p = record["payload"]
-            rid, amount, unit = p.get("resource_id"), p.get("units"), p.get("unit_name")
-            if isinstance(rid, str) and rid and isinstance(amount, (int, float)) and not isinstance(amount, bool) and amount >= 0:
-                totals[rid] += float(amount)
-                task_refs[rid].append(str(p.get("task_id", "")))
-                if isinstance(unit, str): units[rid] = unit
+            payload = record["payload"]
+            resource_id = payload.get("resource_id")
+            amount, unit = payload.get("units"), payload.get("unit_name")
+            if (not isinstance(resource_id, str) or not resource_id
+                or not isinstance(amount, (int, float)) or isinstance(amount, bool)
+                or amount < 0):
+                continue
+            totals[resource_id] += float(amount)
+            task_refs[resource_id].append(str(payload.get("task_id", "")))
+            if isinstance(unit, str):
+                units[resource_id] = unit
+            start, finish = payload.get("window_start_at"), payload.get("window_finish_at")
+            if start is None and finish is None:
+                continue
+            try:
+                from datetime import datetime
+                start_dt = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
+                finish_dt = datetime.fromisoformat(str(finish).replace("Z", "+00:00"))
+                if (start_dt.tzinfo is None or finish_dt.tzinfo is None
+                    or finish_dt <= start_dt):
+                    raise ValueError
+                windows[resource_id].append((start_dt.isoformat(), finish_dt.isoformat(), float(amount)))
+            except (TypeError, ValueError):
+                invalid_window_resources.add(resource_id)
         rows = []
-        for rid in sorted(set(totals) | set(cap_by_id)):
-            cap = cap_by_id.get(rid, {})
-            available = cap.get("available_units")
-            available = float(available) if isinstance(available, (int, float)) and not isinstance(available, bool) else None
-            demand = totals.get(rid, 0.0)
+        for resource_id in sorted(set(totals) | set(cap_by_id)):
+            capacity = cap_by_id.get(resource_id, {})
+            raw_available = capacity.get("available_units")
+            available = (float(raw_available) if isinstance(raw_available, (int, float))
+                         and not isinstance(raw_available, bool) and raw_available >= 0 else None)
+            demand = totals.get(resource_id, 0.0)
+            intervals = windows.get(resource_id, [])
+            peak_demand = None
+            if intervals and resource_id not in invalid_window_resources:
+                points = []
+                for start, finish, amount in intervals:
+                    points.append((start, 1, amount))
+                    points.append((finish, 0, -amount))
+                current = peak = 0.0
+                for _, is_start, delta in sorted(points, key=lambda point: (point[0], point[1])):
+                    current += delta
+                    peak = max(peak, current)
+                peak_demand = peak
+            measured_demand = peak_demand if peak_demand is not None else demand
+            if available is None:
+                status = "CAPACITY_UNKNOWN"
+            elif peak_demand is None and demand:
+                status = "WINDOW_DATA_INCOMPLETE"
+            elif available == 0:
+                status = "NO_CAPACITY" if measured_demand else "ZERO_DEMAND"
+            else:
+                status = "OVER_CAPACITY" if measured_demand > available else "WITHIN_CAPACITY"
             rows.append({
-                "resource_id": rid, "unit_name": units.get(rid, cap.get("unit_name")),
-                "demand_units": demand, "available_units": available,
-                "utilization_ratio": demand / available if available and available > 0 else None,
-                "status": ("NO_CAPACITY" if available == 0 and demand else
-                           "ZERO_DEMAND" if available == 0 else
-                           "CAPACITY_UNKNOWN" if available is None else
-                           "OVER_CAPACITY" if demand > available else "WITHIN_CAPACITY"),
-                "task_ids": sorted(set(filter(None, task_refs.get(rid, [])))),
-                "capacity_record_id": cap.get("record_id"),
+                "resource_id": resource_id, "unit_name": units.get(resource_id, capacity.get("unit_name")),
+                "total_demand_units": demand, "peak_concurrent_demand_units": peak_demand,
+                "available_units": available,
+                "utilization_ratio": measured_demand / available if available and available > 0 else None,
+                "status": status, "task_ids": sorted(set(filter(None, task_refs.get(resource_id, [])))),
+                "capacity_record_id": capacity.get("record_id"),
+                "window_data_status": "INVALID" if resource_id in invalid_window_resources
+                                      else "COMPLETE" if peak_demand is not None
+                                      else "MISSING",
             })
         return {"project_id": project_id, "plan_id": plan_id, "resources": rows}
 
