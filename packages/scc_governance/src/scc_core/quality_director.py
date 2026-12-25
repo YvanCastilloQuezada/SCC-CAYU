@@ -16,7 +16,9 @@ from typing import Any
 
 from .errors import ConflictError, NotFoundError, ValidationError
 from .models import new_id, utc_now
-from .lifecycle_stages import (\n    LIFECYCLE_STAGE_IDS, classify_execution_observation, require_lifecycle_stage_id,\n)
+from .lifecycle_stages import (
+    LIFECYCLE_STAGE_IDS, classify_execution_observation, require_lifecycle_stage_id,
+)
 
 _SEVERITIES = {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
 _STATUSES = {"OPEN", "MITIGATED", "ACCEPTED_RISK"}
