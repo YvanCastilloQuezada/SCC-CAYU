@@ -210,7 +210,8 @@ class ProjectControlViewService:
         for record in capacities:
             payload = record["payload"]
             resource_id = payload.get("resource_id")
-            if isinstance(resource_id, str) and resource_id:
+            # list_records is newest-first; retain the latest declared capacity.
+            if isinstance(resource_id, str) and resource_id and resource_id not in cap_by_id:
                 cap_by_id[resource_id] = {**payload, "record_id": record["record_id"]}
         totals: dict[str, float] = defaultdict(float)
         task_refs: dict[str, list[str]] = defaultdict(list)
@@ -219,6 +220,7 @@ class ProjectControlViewService:
         demand_counts: dict[str, int] = defaultdict(int)
         window_counts: dict[str, int] = defaultdict(int)
         invalid_window_resources: set[str] = set()
+        demand_units: dict[str, set[str]] = defaultdict(set)
         for record in demands:
             payload = record["payload"]
             resource_id = payload.get("resource_id")
@@ -230,8 +232,8 @@ class ProjectControlViewService:
             totals[resource_id] += float(amount)
             demand_counts[resource_id] += 1
             task_refs[resource_id].append(str(payload.get("task_id", "")))
-            if isinstance(unit, str):
-                units[resource_id] = unit
+            if isinstance(unit, str) and unit.strip():
+                demand_units[resource_id].add(unit.strip())
             start, finish = payload.get("window_start_at"), payload.get("window_finish_at")
             if start is None and finish is None:
                 continue
@@ -267,7 +269,16 @@ class ProjectControlViewService:
                     peak = max(peak, current)
                 peak_demand = peak
             measured_demand = peak_demand if peak_demand is not None else demand
-            if available is None:
+            capacity_unit = capacity.get("unit_name")
+            declared_units = demand_units.get(resource_id, set())
+            unit_mismatch = (
+                len(declared_units) > 1
+                or (declared_units and isinstance(capacity_unit, str)
+                    and capacity_unit.strip() and capacity_unit.strip() not in declared_units)
+            )
+            if unit_mismatch:
+                status = "UNIT_MISMATCH"
+            elif available is None:
                 status = "CAPACITY_UNKNOWN"
             elif peak_demand is None and demand:
                 status = "WINDOW_DATA_INCOMPLETE"
@@ -276,12 +287,13 @@ class ProjectControlViewService:
             else:
                 status = "OVER_CAPACITY" if measured_demand > available else "WITHIN_CAPACITY"
             rows.append({
-                "resource_id": resource_id, "unit_name": units.get(resource_id, capacity.get("unit_name")),
+                "resource_id": resource_id, "unit_name": (next(iter(declared_units)) if len(declared_units) == 1 else capacity_unit),
                 "total_demand_units": demand, "peak_concurrent_demand_units": peak_demand,
                 "available_units": available,
                 "utilization_ratio": measured_demand / available if available and available > 0 else None,
                 "status": status, "task_ids": sorted(set(filter(None, task_refs.get(resource_id, [])))),
                 "capacity_record_id": capacity.get("record_id"),
+                "unit_status": "MISMATCH" if unit_mismatch else "CONSISTENT",
                 "window_data_status": "INVALID" if resource_id in invalid_window_resources
                                       else "COMPLETE" if peak_demand is not None
                                       else "MISSING",
