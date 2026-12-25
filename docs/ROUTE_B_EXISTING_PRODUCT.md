@@ -136,10 +136,28 @@ Debe registrar la versión aceptada, configuración de referencia, dependencias,
 - No autoaprobación: el autor/ejecutor de un entregable no puede emitir la aceptación SCC.
 - Auditoría: decisiones, cambios, resultados, fallos, excepciones y aprobaciones deben persistirse en SCC.
 
-## Alcance de la implementación
+## Estado de implementación y límites de integración
 
-Este documento define el proceso objetivo de Ruta B. No declara que sus contratos de software, persistencia, workers, herramientas de diagnóstico o integración CAYU ya estén implementados. La implementación debe añadirse en un módulo independiente (route_b.py) y pruebas propias, sin alterar los contratos de Ruta A.
+El contrato de expedientes/revisiones de Ruta B está implementado en
+`packages/opc_agents/src/opc_agents/route_b.py`, con constructores,
+verificadores y registro verificable de revisiones. La selección inicial de
+Ruta B para un proyecto existente está en
+`packages/opc_agents/src/opc_agents/project_intake.py`.
 
+Esto **no** significa que todo el proceso B1–B7 esté automatizado:
+- B1–B7 tienen contratos de expediente y revisión, no un conjunto completo
+  de herramientas autónomas de diagnóstico, ejecución y operación.
+- `LifecycleGovernanceService` verifica y persiste transiciones; no ejecuta
+  los trabajos de cada etapa ni crea por sí mismo las asignaciones CAYU.
+- La asignación inicial B1 es una propuesta de cobertura de solo lectura.
+  No inicia agentes, concede permisos ni modifica activos existentes.
+- La conexión autenticada de intake SCC, Agent Director/Prompt Director,
+  tareas CAYU nativas y lectura de entregables por Project Director/QCID
+  requiere integración y pruebas E2E específicas.
+- Ruta B mantiene contratos y persistencia separados de Ruta A.
+
+La matriz de recepción y responsabilidades se mantiene en el documento
+canónico `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md`.
 
 ## Additional verifier invariants
 
