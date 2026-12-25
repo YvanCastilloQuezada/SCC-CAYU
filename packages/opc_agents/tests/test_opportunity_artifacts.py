@@ -28,6 +28,7 @@ def _dossier(*, idea="Plataforma de gestión"):
         scc_task_id="SCC-TASK-ARTIFACT-1",
         request_id="REQUEST-ARTIFACT-1",
         authorization_ref="SCC-AUTH-ARTIFACT-1",
+        snapshot_id="pcs-artifact-1", snapshot_digest="sha256:" + "d" * 64,
         idea=idea,
         opinions_raw=opinions,
         red_team_raw={
@@ -64,6 +65,8 @@ def test_publishes_verified_dossier_and_reads_back_exact_bytes(tmp_path):
         page = await store.read_bytes(result["artifact_id"])
         assert page.metadata.metadata["verification_status"] == "VERIFIED"
         assert page.metadata.metadata["human_decision_required"] is True
+        assert page.metadata.metadata["snapshot_id"] == "pcs-artifact-1"
+        assert page.metadata.metadata["snapshot_digest"] == "sha256:" + "d" * 64
 
     asyncio.run(scenario())
 

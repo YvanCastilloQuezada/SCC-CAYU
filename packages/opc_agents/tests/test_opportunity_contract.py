@@ -41,6 +41,7 @@ def sample_dossier():
     return build_opportunity_dossier(
         project_id="P-1", plan_id="PLAN-1", scc_task_id="SCC-TASK-1",
         request_id="R-1", authorization_ref="SCC-AUTH-1",
+        snapshot_id="pcs-1", snapshot_digest="sha256:" + "a" * 64,
         idea="Plataforma de gestión", opinions_raw=opinions, red_team_raw=red_team,
         integrator_raw=integrator,
         session_refs={
@@ -87,6 +88,7 @@ def test_red_team_questions_and_risks_cannot_be_erased_by_integrator():
     dossier = build_opportunity_dossier(
         project_id="P-2", plan_id="PLAN-2", scc_task_id="SCC-TASK-2",
         request_id="R-2", authorization_ref="AUTH-2", idea="Idea",
+        snapshot_id="pcs-2", snapshot_digest="sha256:" + "b" * 64,
         opinions_raw=opinions, red_team_raw=red_team, integrator_raw=integrator,
         session_refs={key: f"session-{key}" for key in
                       ("strategic", "technical", "financial", "red_team", "integrator")},
@@ -139,6 +141,7 @@ def test_wrong_red_team_agent_identity_is_rejected():
         build_opportunity_dossier(
             project_id="P", plan_id="PLAN", scc_task_id="SCC-TASK",
             request_id="R", authorization_ref="AUTH", idea="Idea",
+            snapshot_id="pcs-3", snapshot_digest="sha256:" + "c" * 64,
             opinions_raw=opinions,
             red_team_raw={"agent_id": "opc.audit", "summary": "No", "objections": [],
                           "unresolved_questions": [], "risks": [], "affected_opinions": []},

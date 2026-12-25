@@ -209,6 +209,15 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             raise RuntimeError("SCC max_tokens is too small for the five-phase workflow")
         ctx = self.context(session_id)
         project_id, request_id, authorization_ref, idea = (request[key] for key in required)
+        snapshot_context = request.get("context")
+        if not isinstance(snapshot_context, Mapping):
+            raise ValueError("SCC Snapshot context is required")
+        snapshot_id = snapshot_context.get("snapshot_id")
+        snapshot_digest = snapshot_context.get("snapshot_digest")
+        if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+            raise ValueError("SCC Snapshot ID is required")
+        if not isinstance(snapshot_digest, str) or not snapshot_digest.strip():
+            raise ValueError("SCC Snapshot digest is required")
         yield await ctx.start({
             "contract": "scc.opportunity.evaluation.v1",
             "project_id": project_id,
@@ -331,6 +340,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         dossier = build_opportunity_dossier(
             project_id=project_id, plan_id=plan_id, scc_task_id=scc_task_id,
             request_id=request_id, authorization_ref=authorization_ref, idea=idea,
+            snapshot_id=snapshot_id, snapshot_digest=snapshot_digest,
             opinions_raw=opinions, red_team_raw=red_team,
             integrator_raw=integrator, session_refs=session_refs,
         )
@@ -357,6 +367,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "scc_task_id": scc_task_id,
             "request_id": request_id,
             "authorization_ref": authorization_ref,
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
             "workflow_session_id": session_id,
             "artifact_store_id": artifact_ref["store_id"],
             "artifact_id": artifact_ref["artifact_id"],
@@ -390,6 +402,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "task_id": request.get("task_id"),
             "request_id": request_id,
             "authorization_ref": authorization_ref,
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
             "dossier_digest": dossier["digest_sha256"],
             "artifact_id": artifact_ref["artifact_id"],
             "artifact_store_id": artifact_ref["store_id"],

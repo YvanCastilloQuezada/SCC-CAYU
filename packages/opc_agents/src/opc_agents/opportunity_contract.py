@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 import hashlib
 import json
+import re
 
 CONTRACT_ID = "scc.opportunity.evaluation.v1"
 RECOMMENDATIONS = {"GO", "NO_GO", "PIVOT"}
@@ -85,6 +86,7 @@ def _validate_opinion(role: str, raw: Mapping[str, Any]) -> dict[str, Any]:
 def build_opportunity_dossier(
     *, project_id: str, plan_id: str, scc_task_id: str, request_id: str,
     authorization_ref: str, idea: str,
+    snapshot_id: str, snapshot_digest: str,
     opinions_raw: Mapping[str, Mapping[str, Any]],
     red_team_raw: Mapping[str, Any], integrator_raw: Mapping[str, Any],
     session_refs: Mapping[str, str],
@@ -96,6 +98,10 @@ def build_opportunity_dossier(
     request_id = _text(request_id, "request_id")
     authorization_ref = _text(authorization_ref, "authorization_ref")
     idea = _text(idea, "idea")
+    snapshot_id = _text(snapshot_id, "snapshot_id")
+    snapshot_digest = _text(snapshot_digest, "snapshot_digest")
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", snapshot_digest):
+        raise OpportunityContractError("snapshot_digest must be a lowercase SHA-256 digest")
     if not isinstance(opinions_raw, Mapping) or set(opinions_raw) != set(REQUIRED_OPINIONS):
         raise OpportunityContractError("exactly three independent opinions are required")
     if not isinstance(session_refs, Mapping):
@@ -155,7 +161,8 @@ def build_opportunity_dossier(
     body = {
         "contract": CONTRACT_ID, "project_id": project_id, "plan_id": plan_id,
         "scc_task_id": scc_task_id, "request_id": request_id,
-        "authorization_ref": authorization_ref, "idea": idea, "opinions": opinions,
+        "authorization_ref": authorization_ref, "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest, "idea": idea, "opinions": opinions,
         "red_team": red_team, "integrator": integrator,
         "phase_status": {
             "1_independent_assessments": "COMPLETED",
@@ -184,8 +191,10 @@ def verify_opportunity_dossier(dossier: Mapping[str, Any]) -> bool:
         raise OpportunityContractError("contract or verification status invalid")
     if body.get("human_decision_required") is not True:
         raise OpportunityContractError("human SCC decision must remain mandatory")
-    for key in ("project_id", "plan_id", "scc_task_id", "request_id", "authorization_ref", "idea"):
+    for key in ("project_id", "plan_id", "scc_task_id", "request_id", "authorization_ref", "snapshot_id", "snapshot_digest", "idea"):
         _text(body.get(key), key)
+    if not re.fullmatch(r"sha256:[0-9a-f]{64}", body["snapshot_digest"]):
+        raise OpportunityContractError("snapshot_digest must be a lowercase SHA-256 digest")
     opinions = body.get("opinions")
     if not isinstance(opinions, Mapping) or set(opinions) != set(REQUIRED_OPINIONS):
         raise OpportunityContractError("exactly three independent opinions are required")
