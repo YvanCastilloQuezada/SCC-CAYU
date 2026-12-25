@@ -370,3 +370,14 @@ Se endureció `SCCOpportunityReconciliationAdapter.reconcile()` para no aceptar 
 Se añadieron pruebas negativas parametrizadas para sustitución de autorización, proyecto, plan, tarea, principal y digest aprobado, además de una prueba específica de discrepancia entre principal autorizado y principal del Snapshot.
 
 **Estado de validación:** código y pruebas añadidos en la rama `integration/qcid-copilot-lifecycle-20261225`; la suite aún no se ha ejecutado sobre estos commits. No declarar PASS hasta recibir compileall, pruebas focalizadas y suite completa. La comprobación del principal vincula el principal SCC autorizado al Snapshot; no acredita la identidad autenticada del executor CAYU. PR #51 sigue abierto/Draft, sin merge, CI/Actions ni habilitación productiva.
+
+
+### Validación de alcance de autorización persistida — 2026-12-25
+
+La validación se ejecutó en el worktree aislado `/tmp/SCC-CAYU-PR51-validation`, sobre el commit `a3d5c0e36d62ddc17b8c30d841c95371c31d012e`, con Python 3.14.4:
+
+- `python3.14 -m compileall -q src tests`: correcto.
+- `pytest -q tests/test_scc_opportunity_reconciliation.py tests/test_scc_governed_dispatch.py`: **39 passed** en 0.51 s.
+- Suite completa del paquete `packages/scc_governance`: **557 passed, 34 subtests passed** en 6.45 s; cero fallos y cero skips.
+
+La cobertura incluye sustitución de campos de alcance de autorización y discrepancia entre el principal autorizado y el principal del Snapshot inmutable. Esta evidencia valida la suite del paquete en el commit indicado; no equivale a una prueba E2E contra un CAYU 0.28.0 desplegado ni acredita identidad autenticada del ejecutor CAYU.
