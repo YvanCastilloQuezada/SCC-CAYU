@@ -726,9 +726,8 @@ def test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch(tmp_p
             "UPDATE operations SET actor_id=? WHERE operation_id=?",
             ("another-principal", "op-resolver-1"),
         )
-    # The operation's own persisted digest now fails before Snapshot scope is trusted.
-    from scc_core.errors import ValidationError
-    with pytest.raises(ValidationError, match="digest"):
+    # The resolver classifies an invalid linked OperationRequest as a fail-closed conflict.
+    with pytest.raises(ConflictError, match="does not resolve"):
         resolver(intent)
 
 @pytest.mark.parametrize(
