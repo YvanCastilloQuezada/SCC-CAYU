@@ -291,6 +291,16 @@ def test_reconciliation_settles_only_after_verified_evidence():
         def claim_reconciliation(self, _intent_id, *, worker_id, lease_seconds):
             return intent
 
+        def renew_reconciliation_claim(self, _intent_id, *, worker_id, fencing_token, lease_seconds):
+            assert worker_id == "reconciler-1"
+            assert fencing_token == intent.fencing_token
+            return intent
+
+        def renew_reconciliation_claim(self, _intent_id, *, worker_id, fencing_token, lease_seconds):
+            assert worker_id == "reconciler-1"
+            assert fencing_token == intent.fencing_token
+            return intent
+
         def get_runtime_submission_recorded_at(self, _intent_id, *, runtime_name, runtime_execution_id):
             assert runtime_name == "cayu"
             assert runtime_execution_id == "cayu-task-1"
