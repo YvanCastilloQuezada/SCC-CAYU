@@ -688,3 +688,8 @@ Registrar SHA exacto, salida y duración. Si el worktree temporal ya existe, ins
 2. Corregir cualquier fallo reproducible del nuevo contrato antes de continuar.
 3. Ejecutar el paquete completo y retomar las restantes categorías del informe de 20 fallos.
 4. Mantener PR #51 Draft, sin merge ni Actions, hasta resolver dependencia #22 y validar la rama.
+
+
+### Corrección de integridad del archivo tras incorporar el contrato — 25/12/2026
+
+Durante la relectura del archivo completo se detectó que la unión de dos segmentos recuperados para la actualización había concatenado la firma de `_objective()` con su primera instrucción. Se corrigió el salto de línea en `packages/scc_governance/src/scc_core/project_director.py` mediante el commit `e6f7b7cc29b0ba4f76f68cf311347f460a10c4df`. Una inspección posterior confirmó la separación correcta del método, la tabla y los tres métodos de baseline, y que el archivo de pruebas contiene cuatro funciones de test completas. Esta es una inspección textual, no una compilación: `compileall` y `pytest` siguen pendientes y no se declara PASS.
