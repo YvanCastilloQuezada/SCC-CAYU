@@ -428,13 +428,16 @@ class GovernedDispatchCoordinator:
             task_id=task_id,
         )
 
+        dispatch_payload = dict(payload)
+        if authorization_id is not None:
+            dispatch_payload["authorization_id"] = authorization_id
         request_data = {
             "principal_id": principal_id,
             "project_id": project_id,
             "plan_id": plan_id,
             "task_id": task_id,
             "action": action,
-            "payload": payload,
+            "payload": dispatch_payload,
         }
         if authorization_id is not None:
             if not isinstance(authorization_id, str) or not authorization_id.strip():
@@ -462,7 +465,7 @@ class GovernedDispatchCoordinator:
                 raise AuthorizationError("Preapproved authorization does not allow this action")
             if motor_id not in limits.get("allowed_motor_ids", []):
                 raise AuthorizationError("Preapproved authorization does not allow this execution motor")
-            digest = authorization_request_digest
+            digest = self.store.digest_payload(request_data)
         else:
             if authorization_request_digest is not None or motor_id is not None:
                 raise ValidationError("authorization digest and motor identity require authorization_id")
@@ -532,6 +535,9 @@ class GovernedDispatchCoordinator:
             authorization.authorization_id,
             idempotency_key=idempotency_key,
             request_digest=digest,
+            approved_snapshot_digest=(
+                authorization_request_digest if authorization_id is not None else digest
+            ),
         )
 
         existing_link = self._existing_link(
@@ -571,6 +577,7 @@ class GovernedDispatchCoordinator:
                 reserved_cost_microunits=reserved_cost_microunits,
             )
 
+        dispatch_payload["dispatch_intent_ref"] = intent.intent_id
         request = OperationRequest(
             operation_id=new_id("op"),
             idempotency_key=idempotency_key,
@@ -578,13 +585,13 @@ class GovernedDispatchCoordinator:
             task_id=task_id,
             actor_id=principal_id,
             action=action,
-            payload=payload,
+            payload=dispatch_payload,
             payload_digest=self.store.digest_payload({
                 "project_id": project_id,
                 "task_id": task_id,
                 "actor_id": principal_id,
                 "action": action,
-                "payload": payload,
+                "payload": dispatch_payload,
             }),
             created_at="",
         )
