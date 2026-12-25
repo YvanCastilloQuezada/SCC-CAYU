@@ -216,3 +216,27 @@ The reconciler also rejects a repeated, blank or non-advancing session-list curs
 **Version qualification:** the upstream GitHub repository did not resolve a `0.28.0` tag/ref during this inspection. The source-shape observation above is therefore evidence from upstream `main`, not proof against the deployed/pinned CAYU 0.28.0 artifact. Exact version compatibility remains unverified and must be checked against the actual pinned source/package before production enablement.
 
 The hardening is code-reviewed at the repository level only. No Python tests, integration tests or cross-process E2E were executed in this environment.
+
+### Project Director and QCID evidence consumption — 2026-12-25
+
+The durable CAYU event projection now has two explicit, read-only consumers. Both query the existing `cayu_event_projection` ledger by exact `project_id` and SCC `task_id`; neither scans global audit history or changes CAYU execution state.
+
+**Project Director**
+- `ProjectDirectorStore.list_execution_observations(project_id, task_id, limit)` returns the projected event envelope, runtime execution ID, session ID, per-session sequence, event ID, payload digest and projection timestamp.
+- This is an observation/read path only. It does not rewrite objectives, plan revisions, task dependencies, task status or progress percentages. The published plan remains immutable.
+
+**QCID**
+- `QualityDirectorStore.execution_evidence_bundle(project_id, task_id, gate, limit)` returns task-scoped execution observations alongside the existing QCID gate recommendation.
+- It explicitly returns `assessment_created: false`; reading runtime events does not create an assessment, finding, independent verification or mitigation.
+- Gate evidence still has to be assessed against an identified lifecycle gate and artifact by the existing QCID assessment workflow. Runtime event presence alone is not a quality PASS.
+
+**Copilot**
+- Project-bound Copilot now exposes `scc.list_execution_observations` and `scc.qcid_execution_evidence` in addition to the existing `scc.qcid_assess_gate`.
+- The project scope guard applies to both new tools. Unbound sessions cannot call the QCID evidence tool, and a caller cannot override the bound project ID.
+- Copilot can inspect the same durable evidence that Project Director and QCID read; it does not gain authority to alter plans, authorize dispatch or accept deliverables.
+
+**Verification added (not executed):**
+- `test_scc_project_director.py`: exact project/task scoping and read-only observation retrieval.
+- `test_quality_director.py`: QCID evidence bundle, existing gate recommendation and no automatic assessment creation.
+
+**Remaining boundary:** this is a read-side integration, not automatic lifecycle progression. There is no event-type-to-stage transition map, no implicit plan mutation, and no automatic QCID assessment. Those require a governed decision/evidence contract, not heuristics over arbitrary CAYU events. The reconciler remains explicitly invoked; this change does not add a daemon or scheduler.
