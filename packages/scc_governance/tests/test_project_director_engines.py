@@ -35,6 +35,7 @@ class ProjectDirectorEnginesTests(unittest.TestCase):
         ).inspect_plan(self.plan.plan_id)
         self.assertEqual(result["contract"], "scc.project_director.three_engines.v1")
         self.assertEqual(result["project_id"], self.project.project_id)
+        self.assertTrue(result["consistency"]["plan_digest_verified_before_and_after"])
         digest = result["plan_revision_digest_sha256"]
         self.assertEqual(len(digest), 64)
         self.assertTrue(all(
