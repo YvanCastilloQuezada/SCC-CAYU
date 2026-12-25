@@ -240,3 +240,5 @@ The durable CAYU event projection now has two explicit, read-only consumers. Bot
 - `test_quality_director.py`: QCID evidence bundle, existing gate recommendation and no automatic assessment creation.
 
 **Remaining boundary:** this is a read-side integration, not automatic lifecycle progression. There is no event-type-to-stage transition map, no implicit plan mutation, and no automatic QCID assessment. Those require a governed decision/evidence contract, not heuristics over arbitrary CAYU events. The reconciler remains explicitly invoked; this change does not add a daemon or scheduler.
+
+**Copilot verification coverage added (not executed):** `test_qcid_copilot_integration.py` now exercises project-bound access to the QCID execution evidence tool, verifies the returned evidence and read-only gate status, and confirms an unbound session is rejected. The test uses the existing Project Director and QCID stores on the same SCC database; no parallel data store is introduced.
