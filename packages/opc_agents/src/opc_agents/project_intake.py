@@ -43,6 +43,8 @@ class ProjectIntake:
     committee_reason: str
     status: IntakeStatus
     missing_information: tuple[str, ...]
+    lifecycle_phases: tuple[str, ...]
+    execution_preconditions: tuple[str, ...]
 
 
 # These are initial-stage roles, not a permanent fixed team. The Agent
@@ -62,6 +64,41 @@ _TRANSVERSAL_FUNCTIONS = (
     "OPC Agent Director / Agent Selector",
     "OPC Prompt Director",
     "QCID — Calidad Total y Mejora Continua",
+)
+
+# Route A is a product lifecycle contract, not an execution schedule. These
+# phases describe the ordered work; SCC remains responsible for each decision
+# and CAYU receives work only after the exact implementation baseline is
+# authorized. No phase is auto-approved by selecting the route.
+_ROUTE_A_PHASES = (
+    "RECEPCION_NECESIDAD",
+    "DISCOVERY_PRODUCTO",
+    "PREFactIBILIDAD",
+    "FACTIBILIDAD",
+    "DECISION_INVERSION_SCC",
+    "DEFINICION_PRODUCTO_REQUISITOS",
+    "DISENO_UX_UI_ARQUITECTURA",
+    "SEGURIDAD_INTEGRACION_PRUEBAS",
+    "REVISION_FORMAL_DISENO",
+    "ESPECIFICACION_LINEA_BASE",
+    "AUTORIZACION_SCC_EJECUCION_CAYU",
+    "VERIFICACION_ACEPTACION_OPERACION",
+)
+_ROUTE_A_EXECUTION_PRECONDITIONS = (
+    "INVESTMENT_DECISION_RECORDED",
+    "DESIGN_REVIEW_APPROVED_NO_BLOCKING_FINDINGS",
+    "ELEVEN_ARTIFACT_DESIGN_PACKAGE_FROZEN",
+    "IMPLEMENTATION_BASELINE_SNAPSHOT_DIGEST_VERIFIED",
+    "EXACT_SCC_AUTHORIZATION_ACTIVE",
+)
+_ROUTE_B_PHASES = (
+    "DIAGNOSTICO_DESCUBRIMIENTO",
+    "EVALUACION_ESTADO_FACTIBILIDAD",
+    "ESTRATEGIA_INTERVENCION",
+    "ARQUITECTURA_PLAN_OBJETIVO",
+    "EJECUCION_CONTROLADA",
+    "VALIDACION_ACEPTACION",
+    "OPERACION_EVOLUCION",
 )
 
 
@@ -105,6 +142,8 @@ def build_project_intake(
             committee_reason="project_kind_missing_or_invalid",
             status=IntakeStatus.CLARIFICATION_REQUIRED,
             missing_information=("project_kind: NEW or EXISTING",),
+            lifecycle_phases=(),
+            execution_preconditions=(),
         )
 
     route = "A" if kind is ProjectKind.NEW else "B"
@@ -141,6 +180,12 @@ def build_project_intake(
         committee_reason=trigger.reason,
         status=IntakeStatus.ROUTE_SELECTED,
         missing_information=(),
+        lifecycle_phases=_ROUTE_A_PHASES if route == "A" else _ROUTE_B_PHASES,
+        execution_preconditions=(
+            _ROUTE_A_EXECUTION_PRECONDITIONS if route == "A" else
+            ("READ_ONLY_DIAGNOSIS_COMPLETE", "INTERVENTION_BASELINE_APPROVED",
+             "EXACT_SCC_AUTHORIZATION_ACTIVE")
+        ),
     )
 
 
