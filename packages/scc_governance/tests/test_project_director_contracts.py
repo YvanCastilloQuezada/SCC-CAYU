@@ -69,3 +69,28 @@ def test_risk_and_debt_contracts_validate_prioritization_inputs():
     assert risk.score == 20
     debt = TechnicalDebtItem("debt-1", "prj-1", "Duplicate adapter", "Two adapters", 4, 2)
     assert debt.priority_score() == 200
+
+
+def test_critical_path_and_resource_capacity_are_deterministic():
+    result = calculate_critical_path((
+        CriticalPathTask("A", 60),
+        CriticalPathTask("B", 120, ("A",)),
+        CriticalPathTask("C", 30, ("A",)),
+        CriticalPathTask("D", 30, ("B", "C")),
+    ))
+    assert result.project_duration_minutes == 210
+    assert result.critical_task_ids == ("A", "B", "D")
+    assert result.total_float_minutes["C"] == 90
+    demand = ResourceDemand("agent:python", "B", 2, "agents")
+    capacity = ResourceCapacity("agent:python", 1, "agents", "2026-12-25T09:00:00Z", "capacity:registry")
+    checked = check_resource_capacity(demand, capacity)
+    assert checked.status == "OVER_CAPACITY"
+    assert checked.utilization_ratio == 2.0
+
+
+def test_critical_path_rejects_cycles():
+    with pytest.raises(ValueError, match="cycle"):
+        calculate_critical_path((
+            CriticalPathTask("A", 10, ("B",)),
+            CriticalPathTask("B", 10, ("A",)),
+        ))
