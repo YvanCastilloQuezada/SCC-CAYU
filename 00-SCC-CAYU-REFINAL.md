@@ -327,6 +327,31 @@ Los PRs son referencias de trabajo, no prueba de que sus cambios estén fusionad
 
 PR #7 y PR #13 se cerraron sin fusionar; sus piezas relevantes se absorbieron en la línea activa según el registro de integración. No se reabren como líneas paralelas. CAYU 0.27.0 y el servidor HTTP antiguo permanecen excluidos.
 
+### 9.1 Registro consolidado de integración SCC-CAYU — 2026-12-25
+
+Este registro absorbe la continuidad de la revisión de rutas A/B y dependencias de integración. El documento rector es la única fuente de estado; los PR y sus CI conservan la evidencia primaria.
+
+**Dependencia de ramas identificada en SCC-CAYU:** PR #1 (catálogo OPC y rutas) → PR #5 (worker gobernado) → PR #6 (consolidación SCC/CAYU) → PR #22 (contexto de ciclo de vida) → PR #23 (preparación de agentes). Son ramas apiladas, no PR independientes que puedan fusionarse directamente a `main`.
+
+- PR #1: 358 commits, 90 archivos, draft/no mergeable al corte. Contiene catálogo OPC, contratos de Ruta A/B y worker de oportunidad. Su contenido no se integra como bloque.
+- PR #5: depende de PR #1; CI SUCCESS run 50536148167 para el HEAD revisado.
+- PR #6: depende de PR #5; CI SUCCESS run 51262851185 para el HEAD revisado.
+- PR #22: depende de PR #6; CI SUCCESS run 51265006749 para el HEAD revisado.
+- PR #23: depende de PR #22; CI SUCCESS run 51269505278 para el HEAD revisado.
+- Los resultados CI acreditan exclusivamente los SHA ejecutados; no acreditan por sí mismos la integración de la cadena en `main` ni un E2E productivo.
+
+La comparación revisada de la rama PR #6 con `main` mostró 213 rutas diferentes: 198 añadidas y 15 modificadas. Las 15 modificaciones afectan, entre otros, composition root, registro de agentes, almacenamiento, entorno local, HTTP, workers, políticas, tests y lockfile de CAYU. Por ello, la absorción debe hacerse por grupos coherentes, reconciliando cada modificación con la línea actual de CAYU 0.28.0 y el proveedor IK_llama; no se permite sobrescritura masiva.
+
+**Reglas de integración:**
+1. Mantener SCC como autoridad de gobierno y CAYU 0.28.0 como único motor operativo.
+2. Reutilizar Project Director, Memory Manager, Copilot, Agent Selector, Prompt Director y QCID existentes; no crear equivalentes.
+3. Mantener CAYU 0.27.0 y cualquier vendor/entrypoint asociado en cuarentena.
+4. Conservar la distinción entre preparación, aprobación SCC, despacho CAYU, ejecución, artefacto/recibo y aceptación.
+5. No llamar E2E al recorrido hasta acreditar worker real, persistencia, recibo, readback y recuperación correlacionados.
+6. No fusionar automáticamente PR apilados ni ramas divergentes. Integrar selectivamente en una rama basada en `main`, con CI sobre cada commit propuesto.
+
+**Estado de la revisión:** análisis estático de GitHub y CI publicada; no se ejecutaron pruebas nuevas ni se accedió a servidores locales. No se habilitó producción. Esta entrada reemplaza el documento de auditoría separado como registro de continuidad; la evidencia primaria permanece en los PR, commits y workflows enlazados.
+
 ### Documentos canónicos de referencia
 
 - `docs/strategy/README.md` — mapa estratégico.

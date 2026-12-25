@@ -4,13 +4,16 @@
 
 Este repositorio contiene la línea de integración SCC-CAYU, la aplicación CAYU 0.28.0, contratos, despliegue, configuración y evidencia técnica. SCC y Cockpit pueden residir en sus repositorios correspondientes; su ausencia en este árbol no implica que no formen parte del sistema.
 
+## Fuente única de continuidad
+
+`00-SCC-CAYU-REFINAL.md` es el documento rector para arquitectura, decisiones, estado, evidencias y continuidad. Los demás documentos se consultan solo cuando contienen contratos, estándares o procedimientos técnicos especializados; no deben duplicar el historial.
+
 ## Lectura obligatoria
 
 1. [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md) — documento rector vivo: arquitectura, organización, ciclo de vida, rutas, estado y plan.
 2. [ARCHITECTURE.md](ARCHITECTURE.md) — arquitectura maestra y límites entre gobierno, ejecución, capacidades y evidencia.
 3. [GOVERNANCE.md](GOVERNANCE.md) — reglas de autoridad, seguridad y evidencia.
 4. [ROADMAP.md](ROADMAP.md) — evolución y calificación sin reconstruir capacidades ya integradas.
-5. [Auditoría de integración de Ruta A y Ruta B](docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md) — revisión de tres pasadas sobre rutas, comité, dirección operativa, Project Director, QCID, administración OPC, identidad y evidencia E2E.
 
 ## Responsabilidades
 
