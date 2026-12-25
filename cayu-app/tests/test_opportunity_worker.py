@@ -64,6 +64,7 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
             "dispatch_intent_ref": "intent-1",
             "request_digest": "a" * 64,
             "idea": "Evaluate an opportunity",
+            "context": {"snapshot_id": "pcs-1", "snapshot_digest": "sha256:" + "a" * 64},
         },
         lease_expires_at=datetime(2099, 1, 1, tzinfo=timezone.utc),
     )
@@ -202,6 +203,7 @@ def test_authorization_denial_prevents_workflow_and_task_completion():
             "dispatch_intent_ref": "intent-1",
             "request_digest": "a" * 64,
             "idea": "Evaluate an opportunity",
+            "context": {"snapshot_id": "pcs-1", "snapshot_digest": "sha256:" + "a" * 64},
         },
         lease_expires_at=datetime(2099, 1, 1, tzinfo=timezone.utc),
     )

@@ -78,3 +78,8 @@ it as an unattended service, verify on the target host:
    the evidence digest is persisted.
 
 GPU inference qualification remains a separate acceptance activity.
+
+
+### Snapshot correlation contract — 2026-12-25
+
+The CAYU opportunity workflow consumes `snapshot_id` and `snapshot_digest` from the SCC-provided `context` object. Both values are required to build the five-phase dossier, included in its canonical digest, copied into ArtifactStore metadata, returned in the published receipt, and echoed in the completed task result. CAYU does not create or approve a Snapshot; SCC remains the source of the immutable Snapshot and authorization. The SCC reconciler must independently compare these fields with its persisted Snapshot before settlement. The updated contract and tests are present in this PR; no runtime E2E result is claimed.

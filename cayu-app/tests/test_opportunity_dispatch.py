@@ -84,7 +84,7 @@ def valid_request():
         "authorization_ref": "auth-1",
         "dispatch_intent_ref": "intent-1",
         "idea": "Evaluate a new service",
-        "context": {"sector": "software"},
+        "context": {"sector": "software", "snapshot_id": "pcs-1", "snapshot_digest": "sha256:" + "a" * 64},
     }
     request["request_digest"] = opportunity_request_digest(request)
     return request

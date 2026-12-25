@@ -64,6 +64,16 @@ def test_builds_verified_five_phase_dossier():
     assert dossier["scc_task_id"] == "SCC-TASK-1"
 
 
+def test_snapshot_digest_must_be_canonical_sha256():
+    dossier = sample_dossier()
+    dossier["snapshot_digest"] = "not-a-digest"
+    body = dict(dossier)
+    body.pop("digest_sha256")
+    dossier["digest_sha256"] = canonical_digest(body)
+    with pytest.raises(OpportunityContractError, match="snapshot_digest"):
+        verify_opportunity_dossier(dossier)
+
+
 def test_red_team_questions_and_risks_cannot_be_erased_by_integrator():
     opinions = {
         role: {
