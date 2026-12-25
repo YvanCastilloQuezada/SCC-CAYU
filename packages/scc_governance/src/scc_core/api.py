@@ -551,6 +551,26 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             if method == "GET" and view_name in {"dashboard", "executive-dashboard"}:
                 return views.executive_dashboard(project_id), "200 OK"
 
+    if method == "GET" and path.startswith("/v1/plan-revisions/"):
+        from .project_recommendations import ProjectRecommendationEngine
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "plan-revisions"] and parts[3] == "recommendations":
+            from .project_director import ProjectDirectorStore
+            from .project_director_records import ProjectDirectorRecordStore
+            from .project_schedule import ProjectScheduleStore
+            from .specialist_assignments import SpecialistAssignmentStore
+            engine = ProjectRecommendationEngine(
+                director=ProjectDirectorStore(service.store.database),
+                store=service.store,
+                assignments=SpecialistAssignmentStore(service.store.database),
+                schedules=ProjectScheduleStore(service.store.database),
+                records=ProjectDirectorRecordStore(service.store.database),
+            )
+            return engine.analyze(
+                parts[2],
+                token_warning_threshold=_int_query(query, "token_warning_threshold", 100000),
+            ), "200 OK"
+
     if method == "GET" and path == "/health":
         return {"status": "ok", "service": "scc"}, "200 OK"
 
