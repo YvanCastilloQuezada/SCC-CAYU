@@ -556,13 +556,19 @@ class GovernedDispatchCoordinator:
             lease_seconds=self.lease_seconds,
         )
 
-        if "max_tokens" in policy_decision.limits or (
-            "max_cost_microunits" in policy_decision.limits
-        ):
+        if authorization_id is None:
+            reserved_tokens = policy_decision.reserved_tokens
+            reserved_cost_microunits = policy_decision.reserved_cost_microunits
+        else:
+            # Preapproved authorizations carry ceilings, not reservation amounts.
+            # Conservatively reserve each full approved ceiling before submission.
+            reserved_tokens = limits.get("max_tokens")
+            reserved_cost_microunits = limits.get("max_cost_microunits")
+        if reserved_tokens is not None or reserved_cost_microunits is not None:
             self.budget.reserve(
                 intent.intent_id,
-                reserved_tokens=policy_decision.reserved_tokens,
-                reserved_cost_microunits=policy_decision.reserved_cost_microunits,
+                reserved_tokens=reserved_tokens,
+                reserved_cost_microunits=reserved_cost_microunits,
             )
 
         request = OperationRequest(
