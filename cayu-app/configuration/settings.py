@@ -21,6 +21,7 @@ _SUPPORTED_PROVIDERS = {
     "cayu-gateway",
     "openai-subscription",
     "openai_chat",
+    "ik-llama",
 }
 _PROVIDER_NAMES = {
     "openai": "openai",
@@ -30,14 +31,15 @@ _PROVIDER_NAMES = {
     "cayu-gateway": "cayu_gateway",
     "openai-subscription": "openai_subscription",
     "openai_chat": "openai_chat",
+    "ik-llama": "ik_llama",
 }
 _DEFAULT_MODELS = {
     "openai": "gpt-5.6-luna",
     "anthropic": "claude-sonnet-4-6",
     "openai-subscription": "gpt-6-luna",
-    # The "primary" model slot's default; Cayu Cloud binds the slot to an approved model.
     "cayu-gateway": "bedrock/claude-sonnet-4-5",
     "openai_chat": "provider-model-unconfigured",
+    "ik-llama": "local-model-unconfigured",
 }
 
 
@@ -73,16 +75,12 @@ def configured_model() -> str:
 _UNCONFIGURED_MODELS = (
     "provider-model-unconfigured",
     "openrouter-model-unconfigured",
+    "local-model-unconfigured",
 )
 
 
 def resolve_configured_agent(agent: AgentSpec) -> AgentSpec:
-    """Apply provider and model settings that were set after the agent was imported.
-
-    Agent modules are imported before the application is built. An agent declared
-    while no provider was selected carries a placeholder model; resolving it again
-    at build time makes CAYU_PROVIDER and CAYU_MODEL set before build_app() apply.
-    """
+    """Apply provider and model settings that were set after the agent was imported."""
 
     if agent.model not in _UNCONFIGURED_MODELS:
         return agent
@@ -95,12 +93,7 @@ def resolve_configured_agent(agent: AgentSpec) -> AgentSpec:
 
 
 def configured_model_override() -> str:
-    """Return CAYU_MODEL, a fallback default kept until the model slots replace it.
-
-    The starter agent's model is the default of its "primary" model slot, so a
-    deployed Agent's model is bound in Cayu Cloud, which overrides this default.
-    Locally, set the model in agents/agent.py.
-    """
+    """Return CAYU_MODEL, a fallback default kept until the model slots replace it."""
 
     return (os.environ.get("CAYU_MODEL") or "").strip()
 
@@ -113,18 +106,28 @@ def configured_chat_base_url() -> str | None:
     return os.environ.get("CAYU_BASE_URL") or None
 
 
+def configured_ik_llama_base_url() -> str | None:
+    """OpenAI-compatible base URL of a local or remote IK_llama.cpp server."""
+
+    return os.environ.get("IK_LLAMA_BASE_URL") or None
+
+
+def configured_ik_llama_api_key() -> str | None:
+    """Optional API key; local loopback servers commonly do not require one."""
+
+    return os.environ.get("IK_LLAMA_API_KEY") or None
+
+
 def configured_openai_api_key() -> str | None:
     return os.environ.get("OPENAI_API_KEY")
 
 
 def configured_openai_base_url() -> str | None:
-    """Return OPENAI_BASE_URL, which the OpenAI SDK also reads (with or without /v1)."""
-
     return os.environ.get("OPENAI_BASE_URL") or None
 
 
 def openai_base_url_is_local(base_url: str) -> bool:
-    """Plain http is accepted only for a server on this machine, such as a local proxy."""
+    """Plain http is accepted only for loopback hosts."""
 
     return urlsplit(base_url).hostname in {"localhost", "127.0.0.1", "::1"}
 
@@ -168,12 +171,7 @@ def configured_public_authority_alias_codec() -> PublicAuthorityAliasCodec | Non
 
 
 def configured_memory_evidence_key() -> str:
-    """Resolve private memory-key material at the configuration boundary.
-
-    A deployment needs CAYU_MEMORY_EVIDENCE_KEY, because the local key file is
-    git-ignored and never reaches a deployed copy of the project. Cayu Cloud sets it
-    for each deployed Agent; any other deployment must set it to a stable secret.
-    """
+    """Resolve private memory-key material at the configuration boundary."""
 
     key = os.environ.get("CAYU_MEMORY_EVIDENCE_KEY")
     if key is not None:
@@ -183,15 +181,12 @@ def configured_memory_evidence_key() -> str:
     except OSError as exc:
         raise RuntimeError(
             "automatic memory requires CAYU_MEMORY_EVIDENCE_KEY or the private "
-            "data/memory-evidence.key created by `cayu new`. That file is git-ignored, so "
-            "a fresh checkout such as a CI job has none: there, set CAYU_MEMORY_EVIDENCE_KEY "
-            "to a throwaway value of at least 32 bytes, for example the output of "
-            "`python -c 'import secrets; print(secrets.token_urlsafe(48))'`. A deployment "
-            "needs its own stable key; Cayu Cloud sets it for a deployed Agent"
+            "data/memory-evidence.key created by `cayu new`. That file is git-ignored; "
+            "a deployment needs its own stable key"
         ) from exc
 
 
 def configured_cloud_application() -> str | None:
-    """The application Cayu Cloud runs this Agent as (CAYU_CLOUD_APPLICATION_ID), if it says."""
+    """The application Cayu Cloud runs this Agent as, if it says."""
 
     return os.environ.get("CAYU_CLOUD_APPLICATION_ID", "").strip() or None

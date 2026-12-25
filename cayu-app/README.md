@@ -82,8 +82,8 @@ with `BasicAuth.from_environment(...)` (`uv run --no-sync cayu guide references#
 ## Run with a live provider
 
 Provider intent is explicit. This scaffold defaults to `no live provider`;
-override it with `CAYU_PROVIDER=openai`, `anthropic`, `openrouter`, `cayu-gateway`, or
-`openai-subscription`. API-key variables authenticate that choice and never
+override it with `CAYU_PROVIDER=openai`, `anthropic`, `openrouter`, `cayu-gateway`,
+`openai-subscription`, `openai-chat`, or `ik-llama`. API-key variables authenticate that choice and never
 select it automatically.
 
 `configuration/settings.py` reads these variables from the process environment;
@@ -93,7 +93,11 @@ the project doesn't load a `.env` file itself. To keep them in `.env`, which
 Variables already set in the shell take precedence.
 
 OpenRouter is a first-class scaffold choice. Fireworks, Baseten, OpenCode Go,
-and other compatible endpoints work through Cayu's generic adapter. Run
+and other compatible endpoints work through Cayu's generic adapter. IK_llama.cpp
+is also configured through that adapter using its OpenAI-compatible Chat
+Completions API; see [the repository provider setup](../docs/IK-LLAMA-PROVIDER.md).
+This setting selects one default provider for this app process; it is not yet a
+dynamic multi-capability router. Run
 `uv run --no-sync cayu guide providers#compatible-chat-completions` for exact setup.
 
 OpenAI Platform API:

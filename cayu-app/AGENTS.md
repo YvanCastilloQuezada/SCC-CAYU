@@ -15,6 +15,23 @@ Cayu is Python only and is not a graph DSL: agents, tools and workflows are ordi
 
 The registered specialist identity is `cayu-app`.
 
+## SCC-CAYU architecture boundary
+
+This application is the CAYU 0.28.0 operational engine within the canonical
+**SCC → CAYU → Capabilities** architecture. SCC owns governance and business
+authorization. CAYU selects and coordinates capabilities. Providers, IK_llama.cpp,
+OpenCode, specialist agents/frameworks, MCP tools and external services are
+execution capabilities; none becomes a second task engine or governance
+authority.
+
+The current scaffold registers one default model provider per app process.
+The explicit `ik-llama` choice uses CAYU's generic OpenAI-compatible Chat
+Completions adapter. Do not describe this as dynamic selection or composition
+across all capability routes. Do not add a competing router or use OpenCode as
+a mandatory inference gateway. Any future capability dispatcher must use
+verified public CAYU 0.28.0 interfaces, preserve SCC's authorization boundary,
+and correlate child execution evidence to the parent CAYU operation.
+
 Edit the existing agent, test, and eval to implement the user's first requested
 job. Do not retain the starter and add a second agent. Tools are registered in
 `agents/registration.py`; change their policies deliberately. Do not create echo,
