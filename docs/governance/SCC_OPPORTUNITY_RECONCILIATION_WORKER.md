@@ -242,3 +242,10 @@ The durable CAYU event projection now has two explicit, read-only consumers. Bot
 **Remaining boundary:** this is a read-side integration, not automatic lifecycle progression. There is no event-type-to-stage transition map, no implicit plan mutation, and no automatic QCID assessment. Those require a governed decision/evidence contract, not heuristics over arbitrary CAYU events. The reconciler remains explicitly invoked; this change does not add a daemon or scheduler.
 
 **Copilot verification coverage added (not executed):** `test_qcid_copilot_integration.py` now exercises project-bound access to the QCID execution evidence tool, verifies the returned evidence and read-only gate status, and confirms an unbound session is rejected. The test uses the existing Project Director and QCID stores on the same SCC database; no parallel data store is introduced.
+
+
+### Explicit lifecycle-stage classification of CAYU observations — 2026-12-25
+
+QCID's read-only execution evidence bundle now classifies each projected event using only an explicit `payload.lifecycle_stage_id` field. The value must match one of the nine canonical identifiers in `lifecycle_stages.py`. Events without that field are returned as `UNMAPPED`; their event type, task status or wording is never used to infer a lifecycle stage. An explicitly supplied but unknown identifier raises validation failure rather than being silently accepted or treated as unmapped.
+
+This is an evidence classification only. It does not advance the lifecycle, update Project Director plans, create QCID assessments, authorize dispatch or accept deliverables. A canonical stage ID alone does not prove Snapshot, authorization, artifact or executor correlation; those identities still require explicit verified evidence before any governed transition can be considered. Tests have been authored for unmapped, explicit-valid and invalid-stage observations; they have not been executed in this environment.
