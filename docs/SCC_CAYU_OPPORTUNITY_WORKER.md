@@ -146,3 +146,19 @@ Local validation evidence recorded on 2026-12-25:
 - The CAYU app test run emitted one Starlette/httpx deprecation warning; it did not fail a test.
 
 These are local package-suite results, not authenticated end-to-end proof of SCC dispatch through a deployed CAYU 0.28.0 worker, and they do not establish authenticated CAYU executor identity. No production worker was enabled as part of this validation.
+
+
+## SCC readback HTTP transport hardening — 2026-12-25
+
+The SCC CayuOpportunityHTTPTransport read-only client now applies stricter input and network-boundary validation:
+
+- Rejects base URLs containing user information, query strings, fragments, control characters, malformed ports or invalid absolute HTTP(S) structure.
+- Preserves the existing HTTPS requirement for non-loopback hosts unless the explicit internal-HTTP opt-in is enabled.
+- Rejects bearer tokens containing whitespace/control characters that could alter HTTP header framing.
+- Requires a finite positive numeric timeout (booleans are not accepted as numbers) and a positive integer response-byte limit (booleans and fractional values are rejected).
+- Refuses HTTP redirects rather than forwarding the SCC bearer token to a redirect target.
+- Retains bounded response reads and JSON-object validation.
+
+Adversarial regression coverage is in packages/scc_governance/tests/test_cayu_opportunity_http_transport_security.py: URL ambiguity, token/limit validation, redirect refusal (including proving the redirect target is not requested), and response-size enforcement.
+
+**Validation status:** tests have been added; execution against the updated branch HEAD is pending. Do not claim this hardening validated until the focused test module and complete SCC Governance suite pass on the exact reported SHA. These checks do not establish CAYU executor identity or live SCC-to-CAYU E2E execution.
