@@ -359,3 +359,63 @@ La implementación pendiente debe ser un frontend de cockpit SCC separado, consu
 6. Vistas de capacidad/recursos, riesgos, decisiones y QCID con referencias a evidencias, historial y tendencia solo cuando existan muestras temporales suficientes.
 
 La UI no puede inferir datos, aceptar entregables, cambiar gates, reasignar especialistas, aprobar riesgos ni disparar ejecuciones. Toda mutación futura debe invocar comandos SCC autorizados. Hasta que el frontend SCC exista, estas vistas se clasifican como **no implementadas**, aunque parte de sus datos y contratos backend sí existan.
+
+
+
+## Capacidades de ingeniería, integración, deuda, optimización y aprendizaje — 2026-12-25
+
+Esta sección actualiza la matriz anterior y prevalece cuando exista una diferencia de estado. Se reutilizan los registros y contratos canónicos existentes; no se crea otro almacén de tareas, deuda, integración ni memoria.
+
+### Componentes y responsabilidades
+
+| Capacidad | Componente dueño | Conexión realizada | Alcance actual y límite |
+|---|---|---|---|
+| Ingeniería de dependencias | `ProjectDirectorStore`, `DependencyPlanner`, `ProjectControlViewService` | Grafo, dependencias, WBS, CPM y lectura de red de dependencias desde el plan canónico | Detecta cuello de botella y tareas independientes; no cambia dependencias ni replanifica automáticamente |
+| Gestión de integración | `ProjectDirectorRecordStore` (`INTEGRATION_CHECKPOINT`) + QCID + SCC | Motor revisa pruebas requeridas, evidencia y aceptación declarada; emite brecha de integración | No declara aceptación; QCID verifica y SCC conserva la decisión |
+| Gestión de deuda técnica | `ProjectDirectorRecordStore` (`TECHNICAL_DEBT`) + Project Director | Priorización básica por impacto/costo de remediación y referencias al registro | No cierra deuda ni altera backlog; remediación requiere planificación y gobierno |
+| Optimización de modelos y recursos | `ProjectRecommendationEngine`, `ProjectControlViewService`, `RESOURCE_DEMAND`/`RESOURCE_CAPACITY` y telemetría CAYU | Detecta presión de capacidad; lee tokens/latencia/memoria GPU/modelo solo cuando el evento aporta métricas explícitas | No cambia modelo ni configuración GPU; una sustitución exige benchmark comparable de calidad, latencia, memoria y costo |
+| Aprendizaje del rendimiento | `ProjectDirectorRecordStore` (`LESSON`) + Project Memory/Memory Manager + QCID | Detecta lecciones y causas raíz repetidas; propone reutilizarlas en planificación y Prompt Director | No entrena ni ajusta modelos automáticamente; las lecciones deben tener evidencia y validación |
+
+### Motor de recomendaciones y conexión Copilot
+
+Módulo: `packages/scc_governance/src/scc_core/project_recommendations.py`.
+
+El motor determinista de solo lectura ahora incluye señales para:
+- dependencia bloqueante y trabajo independiente;
+- saturación aproximada por cantidad de asignaciones activas;
+- posible trabajo equivalente;
+- pruebas planificadas al final;
+- consumo de tokens con telemetría explícita;
+- entregables sin evidencia de artefacto;
+- dependencia externa sin riesgo correlacionado;
+- checkpoint de integración sin pruebas/evidencia verificadas y aceptación SCC;
+- deuda técnica abierta priorizada por impacto/costo;
+- presión de capacidad de recursos;
+- métricas explícitas de modelo para evaluación de eficiencia;
+- lecciones registradas y causas raíz repetidas.
+
+Conexiones:
+- API: `GET /v1/plan-revisions/{plan_id}/recommendations`.
+- SCC Copilot project-bound: `scc.project_recommendations(project_id, plan_id, token_warning_threshold)`.
+- Copilot valida que el plan pertenece al proyecto de la sesión.
+- Registros de deuda, integración, capacidad y lecciones se leen desde `ProjectDirectorRecordStore`; no se crean registros duplicados.
+- Las propuestas no autorizan dispatch, reasignación, cambios de plan, selección de modelo, presupuesto ni gates.
+
+### Evidencia de código y pruebas
+
+- `packages/scc_governance/src/scc_core/project_recommendations.py`
+- `packages/scc_governance/src/scc_core/copilot.py`
+- `packages/scc_governance/tests/test_project_recommendations.py`
+
+Se añadieron pruebas para detectar checkpoint de integración incompleto, deuda técnica abierta, aprendizaje por lecciones, cuello de botella, tareas independientes, duplicidad posible y no mutación de planes/tareas. Las pruebas están escritas, pero **no ejecutadas en este cambio**. No se afirma PASS, CI, E2E ni despliegue.
+
+### Limitaciones que no deben ocultarse
+
+1. La saturación se aproxima por cantidad de asignaciones activas; faltan horas disponibles y esfuerzo restante.
+2. La detección de trabajo equivalente y dependencias externas es heurística y requiere validación de especialistas.
+3. El análisis de modelos se omite cuando CAYU no entrega telemetría explícita; no se inventan tokens, latencia ni VRAM.
+4. La comparación de modelos no puede recomendar sustitución definitiva sin benchmarks de calidad equivalentes.
+5. El aprendizaje reutiliza lecciones persistidas; no es entrenamiento automático ni fine-tuning.
+6. La priorización de deuda es inicial; no estima automáticamente costo real, riesgo de cambio ni propagación de dependencias.
+7. El motor presenta propuestas. La autoridad y la aprobación permanecen en SCC; la verificación de calidad permanece en QCID.
+
