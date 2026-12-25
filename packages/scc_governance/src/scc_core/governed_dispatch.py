@@ -429,6 +429,9 @@ class GovernedDispatchCoordinator:
         )
 
         dispatch_payload = dict(payload)
+        if dispatch_payload.get("plan_id") not in (None, plan_id):
+            raise ConflictError("Payload plan_id does not match dispatch plan")
+        dispatch_payload["plan_id"] = plan_id
         if authorization_id is not None:
             dispatch_payload["authorization_id"] = authorization_id
         request_data = {
