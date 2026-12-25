@@ -248,6 +248,49 @@ class CayuOpportunityHTTPTransport:
             f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
         )
 
+    def read_events(
+        self,
+        runtime_execution_id: str,
+        *,
+        session_id: str,
+        after_sequence: int = 0,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """Read one CAYU task session's event page; sequence cursors are session-local."""
+        if not isinstance(runtime_execution_id, str) or not runtime_execution_id.strip():
+            raise ValidationError("runtime_execution_id cannot be empty")
+        if not isinstance(session_id, str) or not session_id.strip():
+            raise ValidationError("session_id cannot be empty")
+        if type(after_sequence) is not int or after_sequence < 0:
+            raise ValidationError("after_sequence must be a non-negative integer")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValidationError("event limit must be between 1 and 500")
+        result = self._get(
+            f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}/events"
+            f"?session_id={quote(session_id, safe='')}&after_sequence={after_sequence}&limit={limit}"
+        )
+        if (
+            result.get("task_id") != runtime_execution_id
+            or result.get("session_id") != session_id
+            or result.get("after_sequence") != after_sequence
+            or not isinstance(result.get("events"), list)
+        ):
+            raise RuntimeUnavailableError("CAYU event readback identity or shape mismatch")
+        previous = after_sequence
+        for record in result["events"]:
+            if (
+                not isinstance(record, dict)
+                or type(record.get("sequence")) is not int
+                or record["sequence"] <= previous
+                or not isinstance(record.get("event"), dict)
+                or record["event"].get("session_id") != session_id
+            ):
+                raise RuntimeUnavailableError("CAYU event page has invalid session sequence ordering")
+            previous = record["sequence"]
+        if result.get("next_after_sequence") != previous:
+            raise RuntimeUnavailableError("CAYU event page cursor does not match its last event")
+        return result
+
     def read_artifact(self, runtime_execution_id: str, artifact_id: str) -> dict[str, Any]:
         if not isinstance(runtime_execution_id, str) or not runtime_execution_id.strip():
             raise ValidationError("runtime_execution_id cannot be empty")
