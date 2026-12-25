@@ -277,3 +277,10 @@ Se incorporó scc_core.project_director_managers y se conectó a ProjectDirector
 Se añadió tests/test_project_director_managers.py para portafolio, gestores de registros, simulación y paginación de observaciones. Se amplió tests/test_project_director_records.py para cursor estable frente a inserción concurrente en cabeza. Estado: pruebas escritas, no ejecutadas. No se declara PASS.
 
 No se crean bases de datos, catálogos, ledgers ni motores de ejecución paralelos. SCC mantiene gobierno; CAYU 0.28.0, ejecución; QCID, verificación; Memory Manager, memoria. PR #51 continúa Draft y abierto, sin merge, Actions ni producción.
+
+
+### Endurecimiento doble de los cinco gestores Project Director — 2026-12-25
+
+Se aplicaron dos capas de controles: validación estricta de parámetros y reglas de dominio en los cinco gestores; después, validación de integridad en el almacén append-only compartido (identidades, tipo/estado, JSON, evidencia y supersesión sin bifurcaciones). El simulador ahora exige planes publicados, cobertura exacta de tareas, dependencias válidas y números finitos. El portafolio valida metadatos y marca límites de lectura. Arquitectura/integración, deuda y lecciones rechazan registros incompletos o incoherentes. Se añadieron pruebas adversariales para entradas no finitas/booleanas, escenarios incompletos/no publicados y registros inválidos.
+
+Estado: código, pruebas y documentación publicados en PR #51. Las pruebas no se han ejecutado; no se declara PASS, CI, E2E ni producción. No se alteran autorizaciones, dispatch, aceptación ni gates.
