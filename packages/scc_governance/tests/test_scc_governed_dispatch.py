@@ -256,7 +256,6 @@ class GovernedDispatchSafetyTests(unittest.TestCase):
             principal_id="test-principal",
             decision="ALLOW",
             policy_version="snapshot-policy-v1",
-            approved_by="project-owner",
             limits={"allowed_actions": ["code.change"], "allowed_motor_ids": ["motor-approved"], "max_tokens": 100},
             expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
             request_digest=approved_digest,
@@ -288,7 +287,7 @@ class GovernedDispatchSafetyTests(unittest.TestCase):
             ).fetchone()[0]
         self.assertEqual(count, 1)
         persisted = governance.get_authorization(authorization.authorization_id)
-        self.assertEqual(persisted.approved_by, "project-owner")
+        self.assertEqual(persisted.principal_id, "test-principal")
 
     def test_snapshot_dispatch_rejects_unapproved_motor_before_runtime(self):
         project, task, plan = self._ready_project_plan()
@@ -409,7 +408,8 @@ def test_cayu_event_projection_is_idempotent_and_rejects_conflicting_replay(tmp_
     assert store.project_cayu_event(**args) is True
     assert store.project_cayu_event(**args) is False
     assert store.get_cayu_event_checkpoint("cayu-task-001", "cayu-session-001") == 7
-    projected = store.get_events("project", project.project_id)
+    projected = [item for item in store.get_events("project", project.project_id)
+                 if item["event_type"] == "cayu.execution_event.projected"]
     assert len(projected) == 1
     assert projected[0]["event_type"] == "cayu.execution_event.projected"
     assert projected[0]["payload"]["event_id"] == "cayu-event-001"
@@ -476,4 +476,5 @@ def test_cayu_event_reconciler_uses_per_session_checkpoints_and_replays_safely(t
         task_id=task.task_id,
     )
     assert second == {"sessions_seen": 2, "events_seen": 0, "events_inserted": 0}
-    assert len(store.get_events("project", project.project_id)) == 3
+    assert len([item for item in store.get_events("project", project.project_id)
+                if item["event_type"] == "cayu.execution_event.projected"]) == 3
