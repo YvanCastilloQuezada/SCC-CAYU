@@ -297,3 +297,17 @@ Una revisión del flujo real `GovernedDispatchCoordinator.dispatch()` frente a `
 **Pruebas requeridas antes de cerrar:** (1) preaprobación con Snapshot real persistido; (2) resolver exitoso sobre la `OperationRequest` creada por `dispatch()`; (3) alteración individual de Snapshot ID/digest, autorización, intent ID, principal, plan, task, action, payload e idempotency key debe fallar; (4) retry exacto idempotente sin nueva autorización; (5) payload cambiado con la misma idempotency key debe fallar; (6) prueba de que el digest de Snapshot nunca se copia como digest de despacho. La suite actual no demuestra estos casos.
 
 **Identidad del executor:** permanece como límite independiente. `principal_id` prueba el principal SCC que autorizó; `worker_id` prueba el worker SCC que presentó/reconcilió; ninguno autentica al worker/agent CAYU que ejecutó. No elevar estado de evidencia a executor-authenticated hasta existir contrato CAYU confiable y prueba de extremo a extremo.
+
+
+### Separación de digest aprobado y digest de despacho — implementación inicial 2026-12-25
+
+Se implementó una separación aditiva en el código de governance:
+- `ExecutionAuthorization.request_digest` conserva el digest del contenido aprobado.
+- `DispatchIntent.request_digest` representa el digest de la solicitud de despacho.
+- `DispatchIntent.approved_snapshot_digest` conserva por separado el digest aprobado.
+- La migración de esquema incrementa `SCHEMA_VERSION` a 4 y agrega `approved_snapshot_digest` con default vacío para registros históricos; no reescribe evidencia previa.
+- `GovernedDispatchCoordinator` incorpora `authorization_id` y `plan_id` al payload canónico, calcula el digest de despacho por separado y agrega `dispatch_intent_ref` después de crear el intent.
+- `PersistedSnapshotResolver` excluye únicamente `dispatch_intent_ref` del recálculo del digest para evitar circularidad y compara el Snapshot persistido con `approved_snapshot_digest`.
+- Los reintentos de `create_intent` ahora comparan digest de despacho, digest aprobado e ID de autorización.
+
+**Validación:** se añadió una aserción para diferenciar los dos digests en el test de preaprobación. Estos cambios aún no han sido ejecutados por pytest ni por compileall en esta etapa. No declarar PASS hasta correr al menos `tests/test_scc_governed_dispatch.py`, `tests/test_scc_opportunity_reconciliation.py` y luego la suite completa `packages/scc_governance`. La integración real con CAYU 0.28.0 y la identidad autenticada del executor siguen sin demostrarse.
