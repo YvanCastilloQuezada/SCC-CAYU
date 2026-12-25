@@ -519,6 +519,38 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                     "updated_at": intent.updated_at,
                 }, "200 OK"
 
+    # Project Director read models: WBS, Kanban, dependency network, resources and risks.
+    if path.startswith("/v1/plan-revisions/"):
+        from .project_control_views import ProjectControlViewService
+        views = ProjectControlViewService(service.store.database)
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "plan-revisions"]:
+            plan_id, view_name = parts[2], parts[3]
+            if method == "GET" and view_name == "wbs":
+                return views.wbs(plan_id), "200 OK"
+            if method == "POST" and view_name == "wbs":
+                raw_entries = body.get("entries")
+                if not isinstance(raw_entries, list):
+                    raise ValidationError("entries must be a JSON array")
+                return views.define_wbs(plan_id, tuple(raw_entries)), "201 Created"
+            if method == "GET" and view_name == "kanban":
+                return views.kanban(plan_id), "200 OK"
+            if method == "GET" and view_name in {"dependencies", "dependency-network"}:
+                return views.dependency_network(plan_id), "200 OK"
+
+    if path.startswith("/v1/projects/"):
+        from .project_control_views import ProjectControlViewService
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "projects"]:
+            project_id, view_name = parts[2], parts[3]
+            views = ProjectControlViewService(service.store.database)
+            if method == "GET" and view_name == "resources":
+                return views.resource_capacity(project_id, query.get("plan_id", [None])[0]), "200 OK"
+            if method == "GET" and view_name == "risks":
+                return views.risk_register(project_id, query.get("plan_id", [None])[0]), "200 OK"
+            if method == "GET" and view_name in {"dashboard", "executive-dashboard"}:
+                return views.executive_dashboard(project_id), "200 OK"
+
     if method == "GET" and path == "/health":
         return {"status": "ok", "service": "scc"}, "200 OK"
 
