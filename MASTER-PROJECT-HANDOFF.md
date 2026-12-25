@@ -398,3 +398,14 @@ El digest comparado es `ExecutionAuthorization.request_digest` contra `DispatchI
 Se añadieron pruebas negativas para sustitución de esos cinco campos y para discrepancia del principal del Snapshot. **Pruebas añadidas, todavía no ejecutadas** en el momento de esta documentación. La reserva no se liquida si alguna comparación falla; permanece UNKNOWN para manejo gobernado.
 
 Esta comprobación acredita consistencia del principal SCC autorizado con el principal del Snapshot, no identidad autenticada del ejecutor CAYU. No se creó un registro de autorización paralelo ni se alteró el contrato de identidad del runtime. PR #51 sigue Draft/abierto, sin merge, CI/Actions ni producción.
+
+
+## Validación de alcance de autorización persistida — 25/12/2026
+
+En el worktree aislado `/tmp/SCC-CAYU-PR51-validation`, sobre HEAD `a3d5c0e36d62ddc17b8c30d841c95371c31d012e`, con Python 3.14.4, se ejecutó:
+
+- `python3.14 -m compileall -q src tests`: correcto.
+- Pruebas focalizadas de reconciliación y despacho gobernado: **39 passed** en 0.51 s.
+- Suite completa de `packages/scc_governance`: **557 passed, 34 subtests passed** en 6.45 s; cero fallos y cero skips.
+
+La suite valida los controles fail-closed de alcance de autorización persistida y correspondencia del principal con el Snapshot. Es validación del paquete SCC Governance, no una E2E con CAYU 0.28.0 desplegado. La identidad autenticada del ejecutor CAYU continúa sin demostración mediante un contrato confiable de identidad de runtime. PR #51 permanece abierto y Draft; no se ejecutó Actions/CI, no se fusionó y no se habilitó producción.
