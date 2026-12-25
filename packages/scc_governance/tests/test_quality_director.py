@@ -356,6 +356,8 @@ if __name__ == "__main__":
         self.assertEqual(bundle["project_id"], self.project.project_id)
         self.assertEqual(bundle["task_id"], core_task.task_id)
         self.assertEqual(bundle["observations"][0]["event"], event)
+        self.assertEqual(bundle["observations"][0]["stage_status"], "UNMAPPED")
+        self.assertIsNone(bundle["observations"][0]["lifecycle_stage_id"])
         self.assertEqual(bundle["gate_assessment"].status, "REVIEW_REQUIRED")
         self.assertFalse(bundle["assessment_created"])
         with self.assertRaises(ValidationError):
@@ -364,4 +366,42 @@ if __name__ == "__main__":
                 task_id=core_task.task_id,
                 gate="SUPERVISION_VERIFICACION",
                 limit=0,
+            )
+
+
+    def test_execution_evidence_stage_requires_explicit_canonical_identity(self):
+        task = self.core.create_task(self.project.project_id, "Stage evidence")
+        event = {
+            "id": "stage-event-1", "session_id": "stage-session-1",
+            "type": "task.completed",
+            "payload": {"lifecycle_stage_id": "EJECUCION", "result": "done"},
+        }
+        self.core.project_cayu_event(
+            runtime_execution_id="stage-runtime-1", session_id="stage-session-1",
+            sequence=1, event_id="stage-event-1", project_id=self.project.project_id,
+            task_id=task.task_id, event=event,
+        )
+        bundle = self.qcid.execution_evidence_bundle(
+            project_id=self.project.project_id, task_id=task.task_id, gate="EJECUCION",
+        )
+        observation = bundle["observations"][0]
+        self.assertEqual(observation["stage_status"], "EXPLICIT")
+        self.assertEqual(observation["lifecycle_stage_id"], "EJECUCION")
+        self.assertFalse(bundle["assessment_created"])
+
+    def test_execution_evidence_rejects_unknown_explicit_stage(self):
+        task = self.core.create_task(self.project.project_id, "Invalid stage evidence")
+        event = {
+            "id": "stage-event-invalid", "session_id": "stage-session-invalid",
+            "type": "task.completed",
+            "payload": {"lifecycle_stage_id": "STAGE_99"},
+        }
+        self.core.project_cayu_event(
+            runtime_execution_id="stage-runtime-invalid", session_id="stage-session-invalid",
+            sequence=1, event_id="stage-event-invalid", project_id=self.project.project_id,
+            task_id=task.task_id, event=event,
+        )
+        with self.assertRaisesRegex(ValidationError, "nine canonical lifecycle stage IDs"):
+            self.qcid.execution_evidence_bundle(
+                project_id=self.project.project_id, task_id=task.task_id, gate="EJECUCION",
             )
