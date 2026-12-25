@@ -181,7 +181,7 @@ class QCIDCopilotIntegrationTests(unittest.TestCase):
             self.assertEqual(result["result"]["observations"][0]["event"], event)
             self.assertFalse(result["result"]["assessment_created"])
             self.assertEqual(
-                result["result"]["gate_assessment"].status, "REVIEW_REQUIRED"
+                result["result"]["gate_assessment"]["status"], "REVIEW_REQUIRED"
             )
             unbound = copilot._run_tool(
                 CopilotToolCall(
@@ -267,7 +267,7 @@ class QCIDCopilotIntegrationTests(unittest.TestCase):
             ), project_id=project_a.project_id)
             self.assertEqual(result["result"]["project_id"], project_a.project_id)
             self.assertEqual(result["result"]["summary"]["ready"], 1)
-            self.assertEqual(result["result"]["items"][0]["agent_assignment_status"], "UNMODELED")
+            self.assertEqual(result["result"]["items"][0]["agent_assignment_status"], "UNASSIGNED")
             cross_project = copilot._run_tool(CopilotToolCall(
                 "cross-project-plan", "scc.project_plan_monitoring",
                 {"project_id": project_b.project_id, "plan_id": plan_b.plan_id},
