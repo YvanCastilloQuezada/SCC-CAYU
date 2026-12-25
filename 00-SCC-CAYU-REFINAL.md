@@ -959,3 +959,19 @@ La rama `consolidation/scc-cayu-canonical-20261225` parte de `main` y consolida 
 - No se fusionan PRs, no se elimina código ni se declara CI aprobada por esta consolidación documental.
 
 **Regla de absorción:** un cambio se integra una sola vez en la rama canónica; sus ramas de origen se conservan hasta comprobar que no contienen cambios únicos, dependencias activas ni evidencia que deba archivarse. La retirada de duplicados se documenta con ruta, motivo y verificación de referencias.
+
+
+## 21.5 Auditoría funcional de Ruta A, Ruta B y gobierno operativo — 2026-12-25
+
+Se realizó una revisión en tres pasadas de los repositorios SCC y SCC-CAYU, contrastando código, contratos, PRs, dependencias y resultados CI publicados. El detalle y las decisiones están en [docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md](docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md).
+
+Resultado principal:
+- Las rutas A1–A10 y B1–B7, el comité mínimo ampliable, el catálogo de especialistas, la preparación gobernada, QCID y perfiles administrativos OPC existen en código/documentación de ramas de trabajo.
+- Project Director conserva objetivos, planes versionados, tareas y dependencias; no se encontró evidencia suficiente de consumo continuo de eventos CAYU para seguimiento de hitos y desviaciones.
+- Los perfiles administrativos OPC están definidos, pero no se acredita aún su conexión runtime completa a identidad, capacidades y permisos SCC.
+- PR #23 acredita preparación de agentes y persistencia de evidencia para un HEAD concreto con CI SUCCESS; no acredita el recorrido completo lifecycle → dispatch → worker → artefacto → reconciliación.
+- PR #1 contiene la línea amplia de comité/rutas/worker, pero está no mergeable y no debe integrarse como bloque.
+- PR #19 de SCC contiene QCID, pero incorpora vendor CAYU 0.27.0; no debe fusionarse como bloque ni romper su cuarentena.
+- PR #32 aporta pruebas cross-process y de creación de tarea nativa; la CI SUCCESS citada corresponde a un commit anterior a los últimos tests añadidos.
+
+La siguiente integración se hará por absorción selectiva y pruebas de recorrido. No se crearán motores ni directores paralelos. No se declara aceptación E2E ni se habilita ejecución productiva por esta auditoría.
