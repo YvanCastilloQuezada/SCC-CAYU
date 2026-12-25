@@ -46,10 +46,19 @@ class ProjectMonitoringService:
         schedule_by_task = {
             entry.task_id: entry for entry in schedule.entries
         } if schedule else {}
-        records = (
-            self.records.list_records(project_id=plan.project_id, plan_id=plan.plan_id, limit=500)
-            if self.records else ()
-        )
+        records_list = []
+        if self.records:
+            offset = 0
+            while True:
+                page = self.records.list_records(
+                    project_id=plan.project_id, plan_id=plan.plan_id,
+                    limit=500, offset=offset,
+                )
+                records_list.extend(page)
+                if len(page) < 500:
+                    break
+                offset += len(page)
+        records = tuple(records_list)
         items = []
         for planned_task in planned:
             task = tasks[planned_task.task_id]
@@ -57,9 +66,17 @@ class ProjectMonitoringService:
                 project_id=plan.project_id, task_id=task.task_id, limit=100
             )
             latest = operations[0] if operations else None
-            observations = self.director.list_execution_observations(
-                plan.project_id, task.task_id, limit=500
-            )
+            observation_count = 0
+            observation_offset = 0
+            while True:
+                observation_page = self.director.list_execution_observations(
+                    plan.project_id, task.task_id, limit=500,
+                    offset=observation_offset,
+                )
+                observation_count += len(observation_page)
+                if len(observation_page) < 500:
+                    break
+                observation_offset += len(observation_page)
             dependency_states = [
                 tasks[item].status.value for item in planned_task.depends_on
             ]
@@ -99,7 +116,7 @@ class ProjectMonitoringService:
                 "depends_on": list(planned_task.depends_on),
                 "dependency_states": dependency_states,
                 "latest_operation": asdict(latest) if latest else None,
-                "execution_observation_count": len(observations),
+                "execution_observation_count": observation_count,
                 "agent_assignment_status": "AUTHORIZED_ASSIGNED" if assignment else "UNASSIGNED",
                 "agent_id": assignment.specialist_agent_id if assignment else None,
                 "assignment_id": assignment.assignment_id if assignment else None,
@@ -123,6 +140,7 @@ class ProjectMonitoringService:
             "objective_id": plan.objective_id,
             "plan_id": plan.plan_id,
             "plan_revision": plan.revision,
+            "plan_revision_digest_sha256": self.director.plan_revision_digest(plan_id),
             "plan_status": plan.status,
             "published_at": plan.published_at,
             "schedule": ({
@@ -133,6 +151,13 @@ class ProjectMonitoringService:
             } if schedule else None),
             "items": items,
             "director_records": list(records),
+            "evidence_completeness": {
+                "director_records_complete": True,
+                "execution_observations_complete": True,
+                "record_count": len(records),
+                "observation_count": sum(item["execution_observation_count"] for item in items),
+                "pagination": "ALL_PAGES_READ",
+            },
             "summary": {
                 "task_count": len(items),
                 "ready": sum(x["supervision_status"] == "READY" for x in items),
