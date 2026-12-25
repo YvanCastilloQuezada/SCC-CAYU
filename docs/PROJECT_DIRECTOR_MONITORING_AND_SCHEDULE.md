@@ -523,3 +523,30 @@ Prueba añadida: tests/test_project_director_managers.py, que cubre lectura del 
 ### Estado de validación
 
 Los cambios y tests están escritos en la rama de PR #51. No se han ejecutado localmente ni mediante CI; por tanto, no se declara PASS. El simulador y los gestores son fundaciones funcionales, no herramientas de optimización validadas ni endpoints HTTP adicionales. PR #51 permanece Draft; no merge, Actions ni habilitación productiva.
+
+
+### Doble endurecimiento de los cinco gestores — 2026-12-25
+
+Se realizaron dos capas independientes de endurecimiento antes de continuar con el resto del trabajo:
+
+**Capa 1 — contratos de entrada y reglas de dominio**
+- ProjectPortfolioManager valida límites/offset, estructura de metadatos, prioridad, valor estratégico, nivel de riesgo y dependencias declaradas; marca conteos de tareas limitados.
+- ScenarioSimulator exige revisión publicada, cobertura exacta de IDs de tarea, identidad íntegra de la lista persistida, dependencias sin duplicados y orden topológico válido. Rechaza booleanos, NaN, infinito, negativos y resultados no finitos.
+- ArchitectureGovernanceIntegrationManager exige decisión/título y checkpoints con componentes únicos y estado de evidencia permitido.
+- TechnicalDebtManager valida título, impacto entero 1–5, costo finito positivo y estado de dominio.
+- KnowledgeLessonManager exige causa raíz, booleano explícito de reutilización y referencias de evidencia.
+
+**Capa 2 — integridad del almacén compartido**
+- Normaliza y valida project_id, plan_id, record_type, estado y referencias antes de persistir.
+- Rechaza JSON no canónico, valores numéricos no finitos y referencias de evidencia vacías/duplicadas.
+- La supersesión exige mismo proyecto, tipo y ámbito de plan; impide bifurcar una cadena cuando un registro ya tiene sucesor.
+- La consulta de registros valida record_type antes de construir el filtro.
+- Los cinco gestores siguen utilizando los stores SCC existentes; no se introduce un registro alternativo ni autoridad nueva.
+
+**Pruebas adversariales añadidas**
+- Rechazo de NaN, infinito y booleanos como números.
+- Rechazo de escenarios con duraciones incompletas o plan no publicado.
+- Rechazo de decisiones/checkpoints/deuda/lecciones con campos de dominio inválidos.
+- Se conserva la cobertura previa de portafolio, persistencia canónica, simulación y cursores.
+
+**Estado:** cambios y pruebas publicados en PR #51. No se han ejecutado localmente ni mediante CI; no se declara PASS. La validación de ejecución sigue siendo necesaria. Los gestores no autorizan despacho, aceptación, cambio de plan ni avance de gates.
