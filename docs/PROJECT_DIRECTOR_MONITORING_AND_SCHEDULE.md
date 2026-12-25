@@ -589,3 +589,56 @@ Pruebas añadidas para el contrato de nueve pasos, el recorrido/terminación de 
 - Commit correctivo: `b4c92e9adeac6526c738bdfea707f4ba3662f626`.
 - Estado: corrección aplicada en la rama; todavía **no verificada** mediante `compileall` ni `pytest` sobre este nuevo HEAD. No declarar PASS ni iniciar GitHub Actions.
 - Siguiente verificación: repetir primero `compileall` y después `pytest -q` desde el worktree, apuntando al HEAD actualizado; registrar salida completa y corregir únicamente errores reproducibles.
+
+
+## Auditoría de continuidad — fallos de validación y contrato de línea base Snapshot (25/12/2026)
+
+### Evidencia de validación aportada desde el entorno local
+
+En el worktree temporal `/tmp/SCC-CAYU-PR51-86e2`, sobre el commit `4aff0fce954f59e606e63cfc5dd350f0ce7788a9`, se ejecutó con Python 3.14.4:
+
+```bash
+cd /tmp/SCC-CAYU-PR51-86e2/packages/scc_governance
+uv run --python 3.14.4 --extra test python -m compileall -q src tests
+uv run --python 3.14.4 --extra test python -m pytest -q
+```
+
+Resultado comunicado: `compileall` terminó sin errores; `pytest` terminó con **20 failed, 516 passed, 1 skipped, 34 subtests passed in 6.29s**. No es una validación PASS del paquete. Esta ejecución se hizo sobre el SHA indicado; no debe atribuirse automáticamente a commits posteriores.
+
+### Hallazgo estructural: fuente de baseline aprobada
+
+La inspección de la rama `integration/qcid-copilot-lifecycle-20261225` confirma:
+
+- `ProjectContextSnapshotBuilder.build()` llama a `ProjectDirectorStore.get_approved_baseline(project_id, baseline_id)`.
+- `ProjectDirectorStore` persiste objetivos y revisiones de plan, pero su esquema/implementación inspeccionados no contienen tablas ni métodos para revisiones de baseline, aprobación o consulta de baseline aprobada.
+- `test_project_context_snapshot.py` invoca `create_baseline_revision()` y `approve_baseline_revision()`, métodos ausentes del store inspeccionado.
+- El árbol de la rama no contiene un módulo de baseline independiente identificado por nombre; tampoco se encontró una fuente alternativa conectada al builder.
+- `ProjectContextSnapshotStore` persiste Snapshots inmutables; no es la fuente de baseline y no debe asumir ese rol.
+
+Conclusión: hay una brecha real entre el consumidor Snapshot y la persistencia de baseline. No se corrigió cambiando expectativas de tests ni añadiendo un alias superficial. Antes de implementar, el contrato debe quedar en un único dueño canónico SCC, reutilizando la misma base SQLite y con revisión, contenido/digest, estado, principal creador, aprobación explícita/principal, alcance de proyecto, consulta de solo baseline aprobado e inmutabilidad tras aprobación. La migración del esquema existente debe ser compatible con bases SCC ya creadas. No se debe crear un segundo registro de autoridad.
+
+### Clasificación de los 20 fallos
+
+- Snapshot/baseline: 6; bloqueados por la ausencia del contrato persistente de baseline y sus validaciones asociadas.
+- Recomendaciones Project Director: 1; el motor intenta persistir `APPROVED/REJECTED`, mientras el store de registros acepta otro conjunto de estados. Resolver contrato de estado sin degradar trazabilidad.
+- Copilot/QCID: 3; revisar contrato JSON de herramientas, estado canónico de asignación y listas de herramientas; conservar aislamiento project-bound.
+- Mitigación QCID: 1; el test no sigue el flujo actual de verificación independiente requerido antes de registrar mitigación.
+- Copilot project scope: 1; discrepancia entre herramientas expuestas y expectativas de la prueba; no relajar el control de ámbito.
+- Dispatch gobernado: 4; discrepancia de argumentos/identidad de autorización y validaciones de snapshot/motor. Mantener autorización única, identidad del principal y fail-closed.
+- Proyección/reconciliación de eventos: 2; las consultas de auditoría incluyen eventos adicionales válidos. Los tests deben filtrar el tipo proyectado, sin borrar auditoría.
+- Reconciliación de oportunidades: 2; los dobles de prueba no implementan renovación de lease/fencing. Mantener la renovación.
+- Asignación de especialista: 1; la prueba intenta crear una autorización ya expirada, operación que debe seguir siendo rechazada.
+
+### Estado y límites
+
+- Se corrigieron previamente dos errores de sintaxis de Copilot (commits `14706b41ac7a96043aaaa72e86b10206b36cbb46` y `b4c92e9adeac6526c738bdfea707f4ba3662f626`), pero la evidencia local de 20 fallos corresponde al SHA `4aff0fce954f59e606e63cfc5dd350f0ce7788a9`; hace falta ejecutar sobre el HEAD actual para certificar el estado posterior.
+- PR #51 permanece abierto y Draft, depende de PR #22; no fusionar ni habilitar producción por esta evidencia.
+- No se ejecutó GitHub Actions ni se afirma E2E.
+- No se alteraron garantías de seguridad: expiración de autorizaciones, renovación de lease/fencing, verificación independiente de mitigaciones, aislamiento por proyecto y auditoría append-only.
+
+### Próximo orden técnico
+
+1. Diseñar e implementar el contrato persistente de baseline en el dueño canónico SCC, con migración compatible, identidad de aprobación, digest y pruebas de integridad/ámbito/inmutabilidad.
+2. Conectar Snapshot al contrato y ejecutar primero el módulo de Snapshot; después ejecutar el paquete completo.
+3. Resolver las otras categorías una por una, distinguiendo defectos de implementación de pruebas desactualizadas y dobles incompletos.
+4. Actualizar esta evidencia con el SHA exacto validado y salidas reproducibles; no declarar PASS hasta que el comando termine con cero fallos.
