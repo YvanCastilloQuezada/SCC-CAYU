@@ -101,12 +101,10 @@ def test_opportunity_transport_keeps_response_size_limit():
 
     from unittest.mock import patch
 
-    with patch("scc_core.runtime.build_opener", create=True):
-        # Exercise the response-size boundary through a minimal opener substitute.
-        class Opener:
-            def open(self, *_args, **_kwargs):
-                return Response()
+    class Opener:
+        def open(self, *_args, **_kwargs):
+            return Response()
 
-        with patch("urllib.request.build_opener", return_value=Opener()):
-            with pytest.raises(RuntimeUnavailableError, match="response limit"):
-                transport._get("/response")
+    with patch("urllib.request.build_opener", return_value=Opener()):
+        with pytest.raises(RuntimeUnavailableError, match="response limit"):
+            transport._get("/response")
