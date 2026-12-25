@@ -135,6 +135,8 @@ class AgentAssignment:
     agent_id: str
     context_digest_sha256: str
     prompt_manifest_id: str
+    prompt_manifest_digest_sha256: str
+    catalog_version: str
     policy_ref: str
     tools_ref: str
 
@@ -206,8 +208,11 @@ class AgentDirector:
     def compile_prompt(self, context: ProjectContext, agent_id: str,
                        overlay: ContextOverlay, task_description: str,
                        *, model_profile_ref: str, policy_ref: str,
-                       tools_ref: str) -> tuple[PromptManifest, AgentAssignment, PromptTestResult]:
+                       tools_ref: str, task_id: str | None = None
+                       ) -> tuple[PromptManifest, AgentAssignment, PromptTestResult]:
         task_description = _required(task_description, "task_description")
+        if task_id is not None:
+            task_id = _required(task_id, "task_id")
         model_profile_ref = _required(model_profile_ref, "model_profile_ref")
         policy_ref = _required(policy_ref, "policy_ref")
         tools_ref = _required(tools_ref, "tools_ref")
@@ -293,9 +298,10 @@ class AgentDirector:
             failures.append("manifest_digest_mismatch")
         result = PromptTestResult(not failures, checks, tuple(failures))
         assignment = AgentAssignment(
-            context.project_id, context.request_id, f"task:{context.request_id}:{agent_id}",
+            context.project_id, context.request_id,
+            task_id or f"task:{context.request_id}:{agent_id}",
             agent_id, _canonical_digest(asdict(context)), manifest.manifest_id,
-            policy_ref, tools_ref,
+            manifest.digest_sha256, self.registry.version, policy_ref, tools_ref,
         )
         return manifest, assignment, result
 
