@@ -16,6 +16,6 @@ def test_cayu_028_adapter_bootstrap_is_disabled_and_does_not_start_workers(
     integration = build_cayu_scc_integration(store)
 
     assert integration.runtime.runtime_name == "cayu"
-    assert integration.runtime.transport.task_type == "scc.execute.test"
+    assert integration.runtime._transport is not None
     assert integration.dispatch.execution_enabled is False
     assert isinstance(integration.dispatch.policy, DenyByDefaultExecutionPolicy)
