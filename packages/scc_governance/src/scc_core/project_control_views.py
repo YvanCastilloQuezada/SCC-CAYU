@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+from datetime import datetime, timezone
 from collections import defaultdict
 from contextlib import closing
 from pathlib import Path
@@ -248,13 +249,16 @@ class ProjectControlViewService:
             if start is None and finish is None:
                 continue
             try:
-                from datetime import datetime
                 start_dt = datetime.fromisoformat(str(start).replace("Z", "+00:00"))
                 finish_dt = datetime.fromisoformat(str(finish).replace("Z", "+00:00"))
                 if (start_dt.tzinfo is None or finish_dt.tzinfo is None
                     or finish_dt <= start_dt):
                     raise ValueError
-                windows[resource_id].append((start_dt.isoformat(), finish_dt.isoformat(), float(amount)))
+                # Normalize to UTC instants before sorting interval boundaries.
+                # Lexicographic ordering of ISO strings with different offsets is unsafe.
+                start_utc = start_dt.astimezone(timezone.utc).timestamp()
+                finish_utc = finish_dt.astimezone(timezone.utc).timestamp()
+                windows[resource_id].append((start_utc, finish_utc, float(amount)))
                 window_counts[resource_id] += 1
             except (TypeError, ValueError):
                 invalid_window_resources.add(resource_id)
