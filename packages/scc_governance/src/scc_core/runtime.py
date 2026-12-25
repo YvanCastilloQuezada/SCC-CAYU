@@ -248,6 +248,46 @@ class CayuOpportunityHTTPTransport:
             f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
         )
 
+    def list_event_sessions(
+        self,
+        runtime_execution_id: str,
+        *,
+        cursor: str | None = None,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """Discover task-owned sessions; each session has its own event sequence."""
+        if not isinstance(runtime_execution_id, str) or not runtime_execution_id.strip():
+            raise ValidationError("runtime_execution_id cannot be empty")
+        if cursor is not None and (not isinstance(cursor, str) or not cursor.strip()):
+            raise ValidationError("cursor must be a non-empty string or None")
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise ValidationError("session limit must be between 1 and 500")
+        suffix = f"?limit={limit}"
+        if cursor is not None:
+            suffix += f"&cursor={quote(cursor, safe='')}"
+        result = self._get(
+            f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
+            f"/event-sessions{suffix}"
+        )
+        if (
+            result.get("task_id") != runtime_execution_id
+            or not isinstance(result.get("sessions"), list)
+            or (result.get("next_cursor") is not None
+                and not isinstance(result.get("next_cursor"), str))
+        ):
+            raise RuntimeUnavailableError("CAYU event session page identity or shape mismatch")
+        seen: set[str] = set()
+        for session in result["sessions"]:
+            if (
+                not isinstance(session, dict)
+                or not isinstance(session.get("session_id"), str)
+                or not session["session_id"]
+                or session["session_id"] in seen
+            ):
+                raise RuntimeUnavailableError("CAYU event session page contains invalid identities")
+            seen.add(session["session_id"])
+        return result
+
     def read_events(
         self,
         runtime_execution_id: str,
