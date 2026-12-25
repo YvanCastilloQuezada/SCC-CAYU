@@ -6,6 +6,7 @@ same SQLite database as the SCC core. It does not dispatch or execute tasks.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import sqlite3
 from contextlib import closing
@@ -372,8 +373,31 @@ class ProjectDirectorStore:
             for task_id in ordered_ids
         )
 
+    def plan_revision_digest(self, plan_id: str) -> str:
+        """Return a deterministic SHA-256 for the exact persisted plan revision."""
+        plan = self.get_plan_revision(plan_id)
+        tasks = self.get_plan_tasks(plan_id)
+        payload = {
+            "contract": "scc.project_director.plan_revision_digest.v1",
+            "plan_id": plan.plan_id,
+            "objective_id": plan.objective_id,
+            "project_id": plan.project_id,
+            "revision": plan.revision,
+            "status": plan.status,
+            "ordered_task_ids": list(plan.ordered_task_ids),
+            "waves": [list(wave) for wave in plan.waves],
+            "dependency_count": plan.dependency_count,
+            "tasks": [
+                {"task_id": item.task_id, "depends_on": list(item.depends_on),
+                 "priority": item.priority}
+                for item in tasks
+            ],
+        }
+        encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
     def list_execution_observations(
-        self, project_id: str, task_id: str, *, limit: int = 250
+        self, project_id: str, task_id: str, *, limit: int = 250, offset: int = 0
     ) -> tuple[dict, ...]:
         """Read task-scoped CAYU evidence without mutating objectives or plans.
 
@@ -385,8 +409,7 @@ class ProjectDirectorStore:
             raise ValidationError("project_id cannot be empty")
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValidationError("task_id cannot be empty")
-        if type(limit) is not int or not 1 <= limit <= 500:
-            raise ValidationError("limit must be between 1 and 500")
+        self._validate_page(limit, offset)
         with closing(self._connect()) as conn:
             if conn.execute(
                 "SELECT 1 FROM projects WHERE project_id=?", (project_id,)
@@ -404,8 +427,8 @@ class ProjectDirectorStore:
                    FROM cayu_event_projection
                    WHERE project_id=? AND task_id=?
                    ORDER BY projected_at,session_id,sequence
-                   LIMIT ?""",
-                (project_id, task_id, limit),
+                   LIMIT ? OFFSET ?""",
+                (project_id, task_id, limit, offset),
             ).fetchall()
         return tuple({
             "runtime_execution_id": row["runtime_execution_id"],
