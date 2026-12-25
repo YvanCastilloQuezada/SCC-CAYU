@@ -7,7 +7,9 @@ This roadmap is a qualification and consolidation plan, not a declaration that p
 - [x] Establish SCC as governance authority and CAYU 0.28.0 as sole operational engine.
 - [x] Establish SCC-CAYU Cockpit as interface, not another runtime.
 - [x] Record the six transversal capabilities and nine lifecycle stages as integrated according to the owner's consolidated matrix.
+- [x] Complete three-pass GitHub audit of Route A/B, OPC committee, Project Director, QCID, administrative profiles, workload identity and available CI evidence; see docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md.
 - [ ] Reconcile open PRs and branch histories selectively; absorb unique changes once and retain historical evidence until verified.
+- [ ] Port lifecycle preparation from PR #23 onto the canonical base after dependency reconciliation; its current base is divergent from main.
 - [ ] Establish a single document index and mark superseded documentation without deleting unique evidence prematurely.
 
 ## P1 — Evidence qualification of integrated capabilities
@@ -30,12 +32,14 @@ This roadmap is a qualification and consolidation plan, not a declaration that p
 ## P3 — Cross-process acceptance evidence
 
 - [ ] Reconcile and retain exact evidence for SCC workload identity, one-time token use and replay rejection.
-- [ ] Qualify the full SCC authorization → CAYU native dispatch → worker → durable receipt/readback/recovery chain with exact correlation.
+- [ ] Qualify the full SCC authorization → CAYU native dispatch → worker → durable receipt/readback/recovery chain with exact correlation; PR #32 currently proves only a bounded cross-process/HTTP and native-task-creation slice.
 - [ ] Demonstrate recovery without second authorization or duplicate task under ambiguous outcomes.
 - [ ] Keep Human Review tenant-isolation claims within the limits of the tests actually performed.
 
 ## P4 — Operational hardening
 
+- [ ] Connect Project Director monitoring to durable CAYU task/workflow state using existing SCC evidence persistence; preserve immutable published plan revisions.
+- [ ] Bind OPC administrative profiles to authenticated SCC principals, scoped capabilities, policy limits and audited operations; profile names alone grant no authority.
 - [ ] Reconcile deployment, backup/restore, observability, security and incident runbooks with the actual deployed topology.
 - [ ] Validate production readiness only against explicit operational acceptance criteria.
 - [ ] Maintain Gitea-compatible local validation; do not add GitHub Actions as a default dependency.
