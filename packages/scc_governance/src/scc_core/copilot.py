@@ -20,6 +20,7 @@ from .project_director import ProjectDirectorStore
 from .project_monitoring import ProjectMonitoringService
 from .specialist_assignments import SpecialistAssignmentStore
 from .project_schedule import ProjectScheduleStore
+from .project_director_records import ProjectDirectorRecordStore
 from .project_memory import ProjectMemoryStore
 from .quality_director import QualityDirectorStore
 
