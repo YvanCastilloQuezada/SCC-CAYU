@@ -6,7 +6,7 @@ from pathlib import Path
 
 from scc_core.planning import PlannedTask
 from scc_core.project_director import ProjectDirectorStore
-from scc_core.project_monitoring import ProjectMonitoringService
+from scc_core.project_monitoring import ProjectMonitoringService\nfrom scc_core.project_schedule import ProjectScheduleStore\nfrom scc_core.project_director_contracts import ScheduleEntry
 from scc_core.store import SQLiteStore
 
 
@@ -47,3 +47,31 @@ class ProjectMonitoringTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_snapshot_reads_published_schedule_without_inventing_actuals(self):
+        schedules = ProjectScheduleStore(self.database)
+        schedule = schedules.create_revision(
+            project_id=self.project.project_id,
+            plan_id=self.plan.plan_id,
+            entries=(
+                ScheduleEntry(
+                    self.first.task_id, "2026-12-25T09:00:00-05:00",
+                    "2026-12-25T10:00:00-05:00", 60, False, "America/Lima"
+                ),
+                ScheduleEntry(
+                    self.second.task_id, "2026-12-25T10:00:00-05:00",
+                    "2026-12-25T12:00:00-05:00", 120, False, "America/Lima"
+                ),
+            ),
+        )
+        schedules.publish(schedule.schedule_id)
+        monitor = ProjectMonitoringService(
+            director=self.director, store=self.store, schedules=schedules
+        )
+        snapshot = monitor.plan_snapshot(self.plan.plan_id)
+        self.assertEqual(snapshot["schedule"]["schedule_id"], schedule.schedule_id)
+        self.assertEqual(snapshot["summary"]["scheduled_tasks"], 2)
+        self.assertEqual(snapshot["items"][0]["planned_start"], "2026-12-25T09:00:00-05:00")
+        self.assertIsNone(snapshot["items"][0]["actual_start"])
+        self.assertIsNone(snapshot["items"][0]["actual_finish"])
