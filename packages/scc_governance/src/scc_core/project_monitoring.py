@@ -70,13 +70,14 @@ class ProjectMonitoringService:
             latest = operations[0] if operations else None
             observation_count = 0
             cursor_projected_at = cursor_session_id = None
-            cursor_sequence = None
+            cursor_sequence = cursor_runtime_execution_id = None
             while True:
                 observation_page = self.director.list_execution_observations(
                     plan.project_id, task.task_id, limit=500,
                     after_projected_at=cursor_projected_at,
                     after_session_id=cursor_session_id,
                     after_sequence=cursor_sequence,
+                    after_runtime_execution_id=cursor_runtime_execution_id,
                 )
                 observation_count += len(observation_page)
                 if len(observation_page) < 500:
@@ -85,6 +86,7 @@ class ProjectMonitoringService:
                 cursor_projected_at = last_observation["projected_at"]
                 cursor_session_id = last_observation["session_id"]
                 cursor_sequence = last_observation["sequence"]
+                cursor_runtime_execution_id = last_observation["runtime_execution_id"]
             dependency_states = [
                 tasks[item].status.value for item in planned_task.depends_on
             ]
