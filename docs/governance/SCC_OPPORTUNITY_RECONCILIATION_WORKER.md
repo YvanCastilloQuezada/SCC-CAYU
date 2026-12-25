@@ -311,3 +311,23 @@ Se implementó una separación aditiva en el código de governance:
 - Los reintentos de `create_intent` ahora comparan digest de despacho, digest aprobado e ID de autorización.
 
 **Validación:** se añadió una aserción para diferenciar los dos digests en el test de preaprobación. Estos cambios aún no han sido ejecutados por pytest ni por compileall en esta etapa. No declarar PASS hasta correr al menos `tests/test_scc_governed_dispatch.py`, `tests/test_scc_opportunity_reconciliation.py` y luego la suite completa `packages/scc_governance`. La integración real con CAYU 0.28.0 y la identidad autenticada del executor siguen sin demostrarse.
+
+### Validación local Dispatch → Snapshot Resolver — 2026-12-25
+
+Se ejecutó la validación focalizada en el worktree aislado `/tmp/SCC-CAYU-PR51-validation`, con Python 3.14.4, sobre el commit `b6b74d026001048c1ca5d0bb27191c1bfb8df2f6`.
+
+Comandos:
+
+```bash
+python3.14 -m compileall -q src tests
+uv run --no-project --python 3.14.4 --with pytest --with pypdf \
+  python -m pytest -q \
+  tests/test_scc_governed_dispatch.py \
+  tests/test_scc_opportunity_reconciliation.py
+```
+
+Resultado informado por el entorno local: **24 passed in 0.41s**, sin fallos; compilación correcta.
+
+La prueba `test_real_governed_dispatch_resolves_exact_persisted_snapshot` crea un Snapshot persistido, registra una autorización preaprobada ligada al digest exacto, ejecuta `GovernedDispatchCoordinator.dispatch()`, recupera el intent mediante `get_intent_for_operation()` y resuelve el Snapshot mediante `PersistedSnapshotResolver`. Verifica igualdad exacta del Snapshot, digest aprobado y una única llamada de submit al runtime simulado. No construye manualmente el vínculo durable de dispatch.
+
+Esta evidencia valida el flujo integrado SCC Coordinator → OperationRequest persistida → DispatchIntent → PersistedSnapshotResolver bajo runtime simulado. **No es E2E contra CAYU 0.28.0**, no verifica identidad autenticada del executor CAYU y no habilita ejecución productiva. Las pruebas de otros módulos/paquetes del PR no quedan cubiertas por este resultado focalizado. PR #51 continúa Draft y abierto, sin merge ni CI/Actions.
