@@ -147,7 +147,7 @@ class ProjectDirectorRecordStore:
             clauses.append("record_type=?")
             params.append(record_type.upper())
         if plan_id:
-            clauses.append("plan_id=?")
+            clauses.append("(plan_id IS NULL OR plan_id=?)")
             params.append(plan_id)
         params.append(limit)
         with closing(self._connect()) as conn:
