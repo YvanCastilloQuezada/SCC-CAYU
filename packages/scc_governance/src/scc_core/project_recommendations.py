@@ -55,10 +55,14 @@ class ProjectRecommendationEngine:
             raise ValueError("token_warning_threshold must be a positive integer")
         plan = self.director.get_plan_revision(plan_id)
         planned = self.director.get_plan_tasks(plan_id)
-        task_rows = self.store.list_tasks(project_id=plan.project_id, limit=500)
-        tasks = {task.task_id: task for task in task_rows}
-        if set(plan.ordered_task_ids) - tasks.keys():
-            raise NotFoundError("plan tasks are missing from canonical SCC task store")
+        # Resolve the exact task set from the immutable plan instead of a capped
+        # project-wide page. A valid plan may contain more than 500 project tasks.
+        tasks = {}
+        for task_id in plan.ordered_task_ids:
+            task = self.store.get_task(task_id)
+            if task.project_id != plan.project_id:
+                raise NotFoundError("plan task is outside the canonical SCC project scope")
+            tasks[task_id] = task
         successors: dict[str, list[str]] = defaultdict(list)
         for item in planned:
             for dependency in item.depends_on:
