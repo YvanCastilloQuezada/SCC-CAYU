@@ -99,6 +99,43 @@ class ProjectDirectorRecordStoreTests(unittest.TestCase):
                 project_id=self.project.project_id, offset=-1,
             )
 
+    def test_keyset_cursor_does_not_skip_records_when_new_head_record_arrives(self):
+        created = []
+        for index in range(3):
+            created.append(self.records.append(
+                project_id=self.project.project_id,
+                record_type="LESSON",
+                payload={"lesson": f"lesson-{index}"},
+            ))
+        first_page = self.records.list_records(
+            project_id=self.project.project_id, record_type="LESSON", limit=2,
+        )
+        self.assertEqual(len(first_page), 2)
+        # A concurrent insert at the head must not shift the next page.
+        self.records.append(
+            project_id=self.project.project_id, record_type="LESSON",
+            payload={"lesson": "concurrent-new-head"},
+        )
+        last = first_page[-1]
+        second_page = self.records.list_records(
+            project_id=self.project.project_id, record_type="LESSON", limit=2,
+            after_created_at=last["created_at"], after_record_id=last["record_id"],
+        )
+        self.assertEqual(
+            {row["record_id"] for row in first_page + second_page},
+            {row["record_id"] for row in created},
+        )
+        self.assertFalse(
+            {row["record_id"] for row in first_page}
+            & {row["record_id"] for row in second_page}
+        )
+
+    def test_keyset_cursor_requires_both_cursor_fields(self):
+        with self.assertRaises(ValidationError):
+            self.records.list_records(
+                project_id=self.project.project_id, after_created_at="2026-12-25T00:00:00Z",
+            )
+
     def test_project_scope_is_enforced_for_plan_binding(self):
         with self.assertRaises(ValidationError):
             self.records.append(
