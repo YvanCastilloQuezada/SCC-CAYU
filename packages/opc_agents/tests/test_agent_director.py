@@ -48,11 +48,15 @@ def test_compile_creates_digest_bound_manifest_and_assignment():
         model_profile_ref="model-profile:local-coder",
         policy_ref="scc-policy:project-HOSP-01",
         tools_ref="cayu-toolset:read-only",
+        task_id="tsk-canonical-123",
     )
     assert result.passed
     assert director.verify_manifest(manifest)
     assert assignment.project_id == "HOSP-01"
+    assert assignment.task_id == "tsk-canonical-123"
     assert assignment.prompt_manifest_id == manifest.manifest_id
+    assert assignment.prompt_manifest_digest_sha256 == manifest.digest_sha256
+    assert assignment.catalog_version == manifest.catalog_version
     assert "no permissions" in manifest.prompt_text
 
 
