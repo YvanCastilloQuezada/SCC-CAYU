@@ -16,7 +16,7 @@ from typing import Any
 
 from .errors import ConflictError, NotFoundError, ValidationError
 from .models import new_id, utc_now
-from .lifecycle_stages import LIFECYCLE_STAGE_IDS, require_lifecycle_stage_id
+from .lifecycle_stages import (\n    LIFECYCLE_STAGE_IDS, classify_execution_observation, require_lifecycle_stage_id,\n)
 
 _SEVERITIES = {"INFO", "LOW", "MEDIUM", "HIGH", "CRITICAL"}
 _STATUSES = {"OPEN", "MITIGATED", "ACCEPTED_RISK"}
@@ -456,6 +456,7 @@ class QualityDirectorStore:
                     "event_id": row["event_id"],
                     "payload_digest": row["payload_digest"],
                     "event": json.loads(row["payload_json"]),
+                    **classify_execution_observation(json.loads(row["payload_json"])),
                     "projected_at": row["projected_at"],
                 } for row in rows)
         return {
