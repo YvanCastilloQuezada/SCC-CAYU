@@ -429,3 +429,14 @@ Archivos y contratos inspeccionados:
 **Diseño requerido antes de implementar:** la frontera de ejecución debe obtener identidad desde el host/plataforma de ejecución confiable (no desde campos de Task, RunRequest, metadata o payload controlables por el caller); producir una atestación firmada o verificable por canal autenticado que incluya como mínimo task ID, sesión, intent ID, digest del Snapshot aprobado, claim generation y lease/fencing context; y validar vigencia, emisor y correlación antes de proyectar eventos como evidencia atribuible. Si el emisor de un evento es un subagente, herramienta o servicio distinto del worker, registrar esa relación como actor/emisor separado y no atribuirle automáticamente la identidad del worker.
 
 **Estado:** auditoría de código exacto del tag upstream `v0.28.0` completada. No se modificó el modelo CAYU ni se añadió una identidad ficticia. No se ha demostrado todavía que el wheel instalado en el entorno de despliegue sea byte-a-byte el artefacto construido desde ese tag; esa comprobación de procedencia del paquete queda separada de la inspección del código versionado. Sin E2E, CI/Actions, merge ni producción.
+
+
+### Concordancia del wheel fijado con el artefacto publicado en PyPI — 2026-12-25
+
+Se contrastó el hash SHA-256 del wheel fijado en `cayu-app/uv.lock` con la ficha oficial de PyPI para `cayu==0.28.0`:
+
+- Hash del wheel en el lock del proyecto: `dd86a4c105606fdb05195a3c8a4b24dfc7f3f44f01903c220a976c484ac05e6e`.
+- SHA-256 publicado por PyPI para `cayu-0.28.0-py3-none-any.whl`: el mismo valor.
+- PyPI muestra atestación de procedencia del wheel mediante Trusted Publishing; el publicador es el repositorio `cayu-dev/cayu` y la procedencia identifica el commit `c170ae4f2f3c44dc1520885873f13407129ac50c`.
+
+Esto confirma que el artefacto declarado por el lock coincide criptográficamente con el wheel publicado por PyPI y respalda la inspección del código fuente versionado. **No demuestra por sí solo que los bytes instalados en una máquina activa sigan intactos**; para eso se debe calcular el hash del wheel/caché usado en la instalación o verificar los archivos instalados frente al wheel extraído en el entorno de ejecución. Fuente consultada: ficha PyPI `cayu 0.28.0`, sección Release files / Provenance.
