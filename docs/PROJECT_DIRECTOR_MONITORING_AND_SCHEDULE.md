@@ -55,3 +55,18 @@ python -m pytest -q tests/test_project_monitoring.py tests/test_scc_project_dire
 ```
 
 Las pruebas están añadidas, no ejecutadas en este cambio. No se declara PASS, E2E, CI, Actions ni despliegue.
+
+
+## Vinculación OPC de especialista con tarea canónica — 2026-12-25
+
+La auditoría del Agent Director encontró que `compile_prompt()` ya produce un `AgentAssignment` y un `PromptManifest` con digest, pero su `task_id` anterior era sintético (`task:{request_id}:{agent_id}`). Ese identificador no puede usarse como FK ni como identidad de una tarea SCC/CAYU.
+
+Se corrigió el contrato de `AgentAssignment`:
+- `compile_prompt(..., task_id=...)` acepta el identificador canónico de tarea SCC y lo conserva literalmente.
+- El assignment incorpora `prompt_manifest_digest_sha256` y `catalog_version`, además del `prompt_manifest_id`.
+- El test de Agent Director verifica igualdad exacta entre tarea canónica, digest del manifiesto y versión de catálogo.
+- Se mantiene compatibilidad de llamadas existentes sin `task_id`, que continúan generando el identificador sintético heredado. Ese fallback es únicamente para compatibilidad y **no es apto para despacho gobernado**; los flujos SCC/CAYU deben pasar siempre el `task_id` real de la tarea incluida en la revisión de plan.
+
+Límite: esto fortalece la identidad del artefacto OPC, pero no crea todavía una asignación aprobada por SCC ni autoriza ejecución. El registro SCC debe enlazar, en una misma operación transaccional, proyecto, revisión de plan, tarea canónica, especialista/catalog version, Prompt Manifest ID/digest y autorización SCC. El principal SCC que autoriza no se debe confundir con el especialista ni con el worker/runtime executor CAYU.
+
+Prueba añadida/actualizada: `packages/opc_agents/tests/test_agent_director.py::test_compile_creates_digest_bound_manifest_and_assignment`. No ejecutada en este entorno.
