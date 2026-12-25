@@ -438,10 +438,6 @@ class ExecutionGovernanceStore:
             if _timestamp(auth["expires_at"]) <= _now():
                 raise AuthorizationError("Authorization has expired")
             approved_digest = approved_snapshot_digest or request_digest
-            if auth["request_digest"] != approved_digest:
-                raise AuthorizationError(
-                    "Approved Snapshot digest does not match the authorization"
-                )
             existing = conn.execute(
                 "SELECT * FROM dispatch_intents WHERE project_id=? AND idempotency_key=?",
                 (auth["project_id"], idempotency_key),
@@ -453,8 +449,16 @@ class ExecutionGovernanceStore:
                     or existing["authorization_id"] != authorization_id
                 ):
                     raise ConflictError("Idempotency key reused with different dispatch or approval evidence")
+                if auth["request_digest"] != approved_digest:
+                    raise AuthorizationError(
+                        "Approved Snapshot digest does not match the authorization"
+                    )
                 conn.commit()
                 return self._intent(existing), False
+            if auth["request_digest"] != approved_digest:
+                raise AuthorizationError(
+                    "Approved Snapshot digest does not match the authorization"
+                )
             intent_id, now = new_id("int"), utc_now()
             conn.execute(
                 """INSERT INTO dispatch_intents(
