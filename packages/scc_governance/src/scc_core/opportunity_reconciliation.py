@@ -384,7 +384,8 @@ class PersistedSnapshotResolver:
         with closing(sqlite3.connect(self.database, timeout=10.0)) as conn:
             conn.row_factory = sqlite3.Row
             row = conn.execute(
-                "SELECT operation_id,project_id FROM dispatch_operation_links WHERE intent_id=?",
+                """SELECT operation_id,project_id,idempotency_key,request_digest
+                   FROM dispatch_operation_links WHERE intent_id=?""",
                 (intent.intent_id,),
             ).fetchone()
         if row is None or row["project_id"] != intent.project_id:
@@ -394,10 +395,24 @@ class PersistedSnapshotResolver:
             request.project_id != intent.project_id
             or request.task_id != intent.task_id
             or request.action != "opportunity.evaluate"
+            or request.idempotency_key != row["idempotency_key"]
+            or request.idempotency_key != intent.idempotency_key
+            or row["request_digest"] != intent.request_digest
             or request.payload.get("authorization_id") != intent.authorization_id
             or request.payload.get("dispatch_intent_ref") != intent.intent_id
+            or request.payload.get("plan_id") != intent.plan_id
         ):
             raise ConflictError("Persisted OperationRequest identity does not match dispatch intent")
+        recomputed_request_digest = self.operation_store.digest_payload({
+            "principal_id": request.actor_id,
+            "project_id": request.project_id,
+            "plan_id": request.payload.get("plan_id"),
+            "task_id": request.task_id,
+            "action": request.action,
+            "payload": request.payload,
+        })
+        if recomputed_request_digest != row["request_digest"]:
+            raise ConflictError("Persisted OperationRequest does not match durable dispatch request digest")
         embedded = request.payload.get("project_context_snapshot")
         if not isinstance(embedded, dict) or not verify_snapshot_digest(embedded):
             raise ValidationError("Persisted OperationRequest omitted a valid Project Context Snapshot")
