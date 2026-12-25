@@ -357,8 +357,10 @@ class CayuEventReconciler:
     """Pull and durably project CAYU task events using per-session checkpoints."""
 
     def __init__(self, transport: CayuOpportunityHTTPTransport, store: SQLiteStore) -> None:
-        if not isinstance(transport, CayuOpportunityHTTPTransport):
-            raise TypeError("CAYU event reconciliation requires CayuOpportunityHTTPTransport")
+        if not callable(getattr(transport, "list_event_sessions", None)) or not callable(
+            getattr(transport, "read_events", None)
+        ):
+            raise TypeError("CAYU event reconciliation requires the event transport contract")
         if not isinstance(store, SQLiteStore):
             raise TypeError("CAYU event reconciliation requires SQLiteStore")
         self.transport = transport
