@@ -52,6 +52,7 @@ No se usará el porcentaje para declarar que el sistema está listo. La evaluaci
 5. El estado operativo reside en CAYU según sus mecanismos nativos; la verdad de gobierno y aceptación reside en SCC.
 6. Preferir las capacidades nativas de CAYU y los mecanismos existentes de OpenCode. Crear adaptadores solo ante una brecha demostrada.
 7. No crear otro task engine, scheduler, worker pool, model router, memory store, registry, dispatch service ni ciclo de vida paralelo.
+8. CAYU 0.27.0 y sus entrypoints, dependencias y artefactos operativos asociados están retirados de la línea activa; no reintroducirlos. La cuarentena es una restricción de exclusión, no una versión operativa alternativa. La evidencia histórica de Git puede conservarse, pero no se copia ni ejecuta en la línea activa.
 9. No fusionar PRs, habilitar producción ni ejecutar efectos externos sin la autorización correspondiente.
 10. No borrar ramas, worktrees, respaldos o archivos locales sin identificar primero su contenido, dependencias y unicidad. Una vez confirmada la integración y ausencia de valor único, sí se eliminan duplicados y artefactos obsoletos para mantener una única implementación canónica.
 
