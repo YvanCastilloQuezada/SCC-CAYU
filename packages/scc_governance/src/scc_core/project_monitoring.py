@@ -15,6 +15,7 @@ from .project_director import ProjectDirectorStore
 from .store import SQLiteStore
 from .specialist_assignments import SpecialistAssignmentStore
 from .project_schedule import ProjectScheduleStore
+from .project_director_records import ProjectDirectorRecordStore
 
 
 class ProjectMonitoringService:
@@ -22,11 +23,13 @@ class ProjectMonitoringService:
 
     def __init__(self, *, director: ProjectDirectorStore, store: SQLiteStore,
                  assignments: SpecialistAssignmentStore | None = None,
-                 schedules: ProjectScheduleStore | None = None):
+                 schedules: ProjectScheduleStore | None = None,
+                 records: ProjectDirectorRecordStore | None = None):
         self.director = director
         self.store = store
         self.assignments = assignments
         self.schedules = schedules
+        self.records = records
 
     def plan_snapshot(self, plan_id: str) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
@@ -123,7 +126,7 @@ class ProjectMonitoringService:
                 "unassigned_tasks": sum(
                     x["agent_assignment_status"] == "UNASSIGNED" for x in items
                 ),
-                "scheduled_tasks": sum(x["schedule_status"] == "SCHEDULED" for x in items),\n                "unscheduled_tasks": sum(x["schedule_status"] == "NOT_SCHEDULED" for x in items),
+                "scheduled_tasks": sum(x["schedule_status"] == "SCHEDULED" for x in items),\n                "risks": sum(x["record_type"] == "RISK" for x in records),\n                "recommendations": sum(x["record_type"] == "RECOMMENDATION" for x in records),\n                "architecture_decisions": sum(x["record_type"] == "ARCHITECTURE_DECISION" for x in records),\n                "integration_checkpoints": sum(x["record_type"] == "INTEGRATION_CHECKPOINT" for x in records),\n                "technical_debt_items": sum(x["record_type"] == "TECHNICAL_DEBT" for x in records),\n                "lessons": sum(x["record_type"] == "LESSON" for x in records),\n                "unscheduled_tasks": sum(x["schedule_status"] == "NOT_SCHEDULED" for x in items),
             },
             "limitations": [
                 "Specialist assignments are visible only when the optional SCC assignment store is connected; absence is reported as UNASSIGNED.",
