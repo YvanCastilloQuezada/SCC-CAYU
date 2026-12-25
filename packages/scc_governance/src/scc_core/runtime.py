@@ -1,4 +1,4 @@
-"""Provider-neutral runtime port and verified Cayu 0.27 HTTP boundary."""
+"""Provider-neutral runtime port and CAYU task/readback boundaries."""
 
 from __future__ import annotations
 
@@ -41,20 +41,20 @@ class CayuTransport(Protocol):
 
 
 class CayuHTTPTransport:
-    """HTTP transport for Cayu's declared-task API.
+    """HTTP transport for the configured CAYU declared-task API.
 
-    Cayu 0.27.0 contract:
+    Expected transport contract:
       POST {api_prefix}/tasks
         {"operation_id": "...", "type": "...", "input": {...}}
         -> {"task_id": "..."}
       GET {api_prefix}/tasks/{task_id}
         -> task detail with id/status.
 
-    The Cayu application must register the configured task type and start its
-    worker. Supports either Bearer authentication (for a configured trusted
-    identity provider) or HTTP Basic authentication (for Cayu BasicAuth).
-    Credentials are held only in memory and are never included in exceptions.
-    """
+    The configured CAYU 0.28.0 deployment must expose this exact task API,
+    register the configured task type and run its worker before this transport
+    can be enabled. Supports Bearer or HTTP Basic authentication. Credentials
+    are held only in memory and are never included in exceptions.
+    ""
 
     def __init__(
         self,
