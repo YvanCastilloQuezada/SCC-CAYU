@@ -163,3 +163,21 @@ El Project Director no es un Gantt ni un único módulo. Su función de Sistema 
 - Replanificación/continuidad: nuevas revisiones de plan y cronograma enlazadas, memoria de proyecto y continuidad.
 
 Esta es la arquitectura integrada; no se debe duplicar en un segundo Project Director. La implementación de los módulos se considera presente en esta línea, con límites operativos explícitos: actuals de CAYU requieren timestamps autenticados; disponibilidad dinámica requiere telemetría real; CPM y capacidad no son aún un solver de recursos multi-restricción; la aprobación y los gates siguen siendo decisiones SCC. Las pruebas de los últimos cambios se han escrito pero no se han ejecutado en este entorno.
+
+
+## 8.3. Auditoría de cockpit, Gantt, WBS, Kanban y tableros
+
+La inspección del árbol de PR #51 confirma que no existe todavía un frontend de cockpit SCC. Los módulos web encontrados bajo `cayu-app/web` pertenecen a la interfaz de CAYU y no se reutilizarán para gobierno SCC.
+
+Estado real:
+- Gantt: backend de cronogramas y fechas planificadas presente; vista visual no implementada.
+- EDT/WBS: planes y tareas ordenadas presentes; jerarquía padre/hijo, códigos EDT y paquetes de trabajo no acreditados.
+- Kanban: estados de tareas disponibles; tablero visual no implementado.
+- Red de dependencias: relaciones `depends_on`, DependencyPlanner y CPM presentes; vista de red no implementada.
+- Capacidad/recursos: contratos y comparación básica presentes; optimizador multi-recurso no implementado.
+- Riesgos: registros persistentes presentes; panel/matriz y tendencias no implementados.
+- Tablero ejecutivo: snapshot de indicadores por plan presente; dashboard agregado de portafolio no implementado.
+- Decisiones: registros de decisiones de arquitectura presentes; vista de registro no implementada.
+- Calidad/evidencias: QCID y evidencias persistentes presentes; dashboard de tendencias y series temporales no implementado.
+
+La documentación especializada `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md` contiene la matriz de auditoría y los límites. Próximo incremento de interfaz: cockpit SCC independiente, de solo lectura, conectado a contratos SCC canónicos. No modificar la web de CAYU para convertirla en consola de gobierno.
