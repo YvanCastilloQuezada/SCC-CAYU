@@ -137,10 +137,12 @@ class ProjectDirectorRecordStore:
 
     def list_records(
         self, *, project_id: str, record_type: str | None = None,
-        plan_id: str | None = None, limit: int = 100,
+        plan_id: str | None = None, limit: int = 100, offset: int = 0,
     ) -> tuple[dict[str, Any], ...]:
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValidationError("limit must be between 1 and 500")
+        if type(offset) is not int or offset < 0:
+            raise ValidationError("offset must be a non-negative integer")
         clauses = ["project_id=?"]
         params: list[Any] = [project_id]
         if record_type:
@@ -149,11 +151,11 @@ class ProjectDirectorRecordStore:
         if plan_id:
             clauses.append("(plan_id IS NULL OR plan_id=?)")
             params.append(plan_id)
-        params.append(limit)
+        params.extend([limit, offset])
         with closing(self._connect()) as conn:
             rows = conn.execute(
                 "SELECT * FROM project_director_records WHERE " + " AND ".join(clauses)
-                + " ORDER BY created_at DESC,record_id LIMIT ?", params,
+                + " ORDER BY created_at DESC,record_id LIMIT ? OFFSET ?", params,
             ).fetchall()
         return tuple({
             "record_id": row["record_id"], "project_id": row["project_id"],
