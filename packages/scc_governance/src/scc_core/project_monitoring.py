@@ -14,16 +14,19 @@ from .planning import DependencyPlanner
 from .project_director import ProjectDirectorStore
 from .store import SQLiteStore
 from .specialist_assignments import SpecialistAssignmentStore
+from .project_schedule import ProjectScheduleStore
 
 
 class ProjectMonitoringService:
     """Build a plan/task/operation/evidence snapshot without mutating authority."""
 
     def __init__(self, *, director: ProjectDirectorStore, store: SQLiteStore,
-                 assignments: SpecialistAssignmentStore | None = None):
+                 assignments: SpecialistAssignmentStore | None = None,
+                 schedules: ProjectScheduleStore | None = None):
         self.director = director
         self.store = store
         self.assignments = assignments
+        self.schedules = schedules
 
     def plan_snapshot(self, plan_id: str) -> dict[str, Any]:
         plan = self.director.get_plan_revision(plan_id)
@@ -94,7 +97,7 @@ class ProjectMonitoringService:
                 "planned_finish": None,
                 "actual_start": None,
                 "actual_finish": None,
-                "schedule_status": "NOT_SCHEDULED",
+                "schedule_status": "SCHEDULED" if scheduled else "NOT_SCHEDULED",
                 "verification_status": "NOT_ESTABLISHED",
             })
 
@@ -120,11 +123,11 @@ class ProjectMonitoringService:
                 "unassigned_tasks": sum(
                     x["agent_assignment_status"] == "UNASSIGNED" for x in items
                 ),
-                "unscheduled_tasks": sum(x["schedule_status"] == "NOT_SCHEDULED" for x in items),
+                "scheduled_tasks": sum(x["schedule_status"] == "SCHEDULED" for x in items),\n                "unscheduled_tasks": sum(x["schedule_status"] == "NOT_SCHEDULED" for x in items),
             },
             "limitations": [
                 "Specialist assignments are visible only when the optional SCC assignment store is connected; absence is reported as UNASSIGNED.",
-                "No planned or actual schedule timestamps are currently persisted for plan tasks.",
+                "Actual start/finish timestamps remain unavailable until verified execution-time evidence is implemented; planned dates are read from the latest published schedule revision.",
                 "Execution observations are evidence, not proof of agent identity or deliverable acceptance.",
                 "This endpoint is read-only and does not dispatch, reassign, reschedule or advance lifecycle gates.",
             ],
