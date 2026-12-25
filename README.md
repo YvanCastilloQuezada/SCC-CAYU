@@ -1,104 +1,47 @@
 # SCC-CAYU
 
-**CAYU 0.28.0 is the operational engine. SCC is the governance layer.**
+**SCC es la autoridad de gobierno. CAYU 0.28.0 es el único motor operativo. SCC-CAYU Cockpit es la interfaz unificada.**
 
-This repository starts a clean implementation. It does not copy the former SCC execution engine. It uses the upstream Cayu scaffold and runtime, and adds only deployment, configuration, acceptance, and future governance integration around documented Cayu interfaces.
+Este repositorio contiene la línea de integración SCC-CAYU, la aplicación CAYU 0.28.0, contratos, despliegue, configuración y evidencia técnica. SCC y Cockpit pueden residir en sus repositorios correspondientes; su ausencia en este árbol no implica que no formen parte del sistema.
 
-## Architectural boundary
+## Lectura obligatoria
 
-- **CAYU** owns agents, model providers, tasks, sessions, tools, workers, knowledge, memory, approvals, recovery, evaluations, and execution.
-- **SCC** (future integration) owns business/project governance: portfolio, lifecycle stages, budgets, decisions, approvals, acceptance, and oversight.
-- SCC must not reimplement CAYU runtime capabilities or access Cayu's internal database directly.
-- CAYU remains operable if SCC is unavailable. SCC retains governance records if CAYU is unavailable.
+1. [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md) — documento rector vivo: arquitectura, organización, ciclo de vida, rutas, estado y plan.
+2. [ARCHITECTURE.md](ARCHITECTURE.md) — arquitectura maestra y límites entre gobierno, ejecución, capacidades y evidencia.
+3. [GOVERNANCE.md](GOVERNANCE.md) — reglas de autoridad, seguridad y evidencia.
+4. [ROADMAP.md](ROADMAP.md) — evolución y calificación sin reconstruir capacidades ya integradas.
 
-## Version policy
+## Responsabilidades
 
-- Cayu is pinned to `0.28.0`.
-- Do not upgrade without an explicit change, review of release notes, dependency lock update, tests, and storage/profile compatibility assessment.
-- Python 3.14 is the preferred host runtime for this deployment. The project declares Python >=3.11 to match upstream.
-- The generated app is built by the installed 0.28.0 CLI, not by hand-copying framework internals.
+- **SCC:** gobierno, identidad, políticas, autorización, proyectos, decisiones, auditoría y aceptación.
+- **CAYU 0.28.0:** único motor de tareas, sesiones, workers, agentes, herramientas, proveedores, ejecución y recuperación.
+- **OpenCode:** capacidad subordinada de ingeniería.
+- **IK_llama.cpp y otros proveedores:** capacidades de inferencia conectadas a CAYU.
+- **SCC-CAYU Cockpit:** interfaz de supervisión y operación, sin autoridad propia.
 
-## Quick start (Ubuntu)
+## Ciclo de vida
 
-Requirements: Python 3.14, `uv`, Git, Docker Engine and Docker Compose plugin for the container route.
+El ciclo general tiene nueve etapas. Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director y QCID son capacidades transversales integradas conforme a la matriz consolidada del propietario. No se deben reimplementar como motores paralelos.
 
-```bash
-git clone https://github.com/YvanCastilloQuezada/SCC-CAYU.git
-cd SCC-CAYU
-bash scripts/bootstrap.sh
-```
+## CAYU 0.28.0
 
-Configure a provider in `cayu-app/configuration/settings.py` using the generated Cayu 0.28.0 settings interface. The initial provider-neutral scaffold does not perform live inference. Set only the provider variables actually read by the generated code in `.env` (never commit it).
+CAYU se mantiene fijado en 0.28.0. CAYU 0.27.0 permanece en cuarentena. Los cambios sobre la aplicación generada deben respetar las interfaces públicas de upstream y conservar evidencia de validación.
 
-Run local validation:
+## Validación
 
-```bash
-bash scripts/validate.sh
-```
+Una prueba verde solo acredita lo que realmente ejercita. Distinguir:
+- pruebas unitarias;
+- contratos HTTP con servicios simulados;
+- pruebas multiproceso;
+- E2E correlacionado de autorización, despacho, worker y recibo;
+- aceptación operativa/productiva.
 
-Run locally after configuration:
+No declarar inferencia local por una prueba HTTP simulada ni E2E completo por pruebas de identidad aisladas.
 
-```bash
-uv run cayu serve --dev
-```
+## Desarrollo local
 
-The development server is for trusted local use only. Do not expose it to a network. For an authenticated deployment, configure the operator credentials and run `cayu serve` without `--dev`.
+Consultar los scripts y runbooks vigentes del repositorio antes de ejecutar bootstrap, validación o despliegue. No exponer el servidor de desarrollo a redes no confiables. Los secretos se inyectan por entorno y nunca se versionan.
 
-## Docker
+## Política de cambios
 
-```bash
-cp .env.example .env
-# Edit .env and set a strong CAYU operator password and provider credentials.
-docker compose build
-docker compose run --rm cayu app-check
-docker compose up -d
-```
-
-The container listens on host loopback by default and requires `CAYU_OPERATOR_USERNAME` and `CAYU_OPERATOR_PASSWORD` for the generated operator BasicAuth. Configure the model provider separately; do not bake credentials into images. The named volume `cayu_data` persists the generated agent preset's `data/cayu.db`. Docker coding execution is a separate, no-network sandbox; see the security docs before mounting any repository into it.
-
-## Initial acceptance
-
-A green scaffold check is not proof of a live model call. Acceptance is divided into:
-1. generated application structure and dependency consistency;
-2. Cayu checks, unit tests, and packaged evaluations;
-3. provider configuration and an actual inference smoke test;
-4. restart/persistence and authorization tests;
-5. Docker runtime and network-isolation verification.
-
-Never report a stage as passed unless its evidence exists. Provider smoke tests are intentionally blocked until a provider has been configured.
-
-## Project records
-
-- [24-product installation register](docs/INSTALLATION-REGISTER-24-PRODUCTS.md) — inventory and evidence status for the centralized external components. The register currently distinguishes 23 identified products from one unresolved inventory slot.
-- [ADR-0003: Governed external components](docs/adr/ADR-0003-governed-external-components.md) — rules for integrating external capabilities without duplicating SCC or CAYU responsibilities.
-- [SCC–CAYU Integration Contract](docs/SCC-CAYU-INTEGRATION-CONTRACT.md) — proposed governance/runtime boundary, authorization envelope, lifecycle projection, idempotency, evidence, and acceptance criteria. The contract is not implemented.
-- [CAYU 0.28.0 interface mapping](docs/CAYU-0.28.0-SCC-INTERFACE-MAPPING.md) — source-inspected scoped resource router, policy hook, task operations, and unresolved implementation gaps.
-
-## Repository layout
-
-- `cayu-app/`: generated application from the official Cayu 0.28.0 scaffold.
-- `scripts/`: repeatable bootstrap, validation, provider smoke, and operations helpers.
-- `deploy/`: Docker entrypoint and healthcheck.
-- `docs/`: architecture, operations, security, and acceptance contracts.
-
-## Scope exclusions
-
-This first iteration does not add an SCC API, a second agent framework, a custom model router, a custom memory store, a custom task engine, or a privileged host executor. Those would duplicate or bypass Cayu before its native capabilities have been demonstrated.
-
-## Arquitectura (CAYU / SCC)
-
-- **CAYU 0.28.0** = motor operativo.
-- **SCC** = gobierno (autorizacion, correlacion, verificacion, liquidacion).
-
-Ver docs/adr/ADR-0001-cayu-motor-scc-gobierno.md y
-docs/adr/ADR-0002-e2e-acceptance.md.
-
-### Como correr los checks
-
-    cd cayu-app
-    uv run --no-sync cayu inspect --json
-    uv run --no-sync cayu check --fail-on warning --json
-    uv run --no-sync pytest
-    uv run --no-sync cayu eval run
-    uv run --no-sync cayu serve --dev
-    # abrir http://127.0.0.1:8000/cayu/
+No crear un segundo motor, task engine, scheduler, worker pool, model router, memory store, registry o dispatcher. Absorber cambios únicos y retirar duplicados solo después de comprobar dependencias y referencias. No fusionar PRs ni activar producción sin los controles de aceptación aplicables.

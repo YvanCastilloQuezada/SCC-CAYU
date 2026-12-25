@@ -1,59 +1,78 @@
-# Architecture Decision Record: CAYU as the operational core
+# Arquitectura maestra SCC-CAYU
 
-Status: Accepted as the initial architecture  
-Cayu target: 0.28.0
+**Versión:** 1.4.0  
+**Fecha:** 2026-12-25  
+**Autoridad de gobierno:** SCC  
+**Motor operativo único:** CAYU 0.28.0  
+**Interfaz:** SCC-CAYU Cockpit
 
-## 1. System responsibilities
+## 1. Modelo de autoridad
 
-### CAYU (operational authority)
+- **SCC gobierna:** organización, portafolio, proyectos, ciclo de vida, identidad, políticas, autorización, presupuestos de negocio, decisiones, auditoría y aceptación.
+- **CAYU ejecuta:** tareas, sesiones, agentes, workers, workflows, herramientas, proveedores de modelos, memoria operativa, recuperación, artefactos y telemetría.
+- **OpenCode** es una capacidad subordinada de ejecución técnica; no es autoridad ni motor de gobierno.
+- **IK_llama.cpp** y otros proveedores son capacidades de inferencia conectadas a CAYU; no constituyen runtimes operativos alternativos.
+- **SCC-CAYU Cockpit** es la interfaz unificada; no reemplaza ni fusiona la autoridad SCC con la ejecución CAYU.
 
-Cayu is the sole owner of model inference, agents, task/session lifecycle, worker execution, tools, knowledge, memory, approvals, recovery, runtime budgets, evaluations, and execution environments.
+## 2. Capacidades transversales y ciclo de vida
 
-The generated upstream application is the source of truth for its own application composition. This repository must not fork framework internals.
+Se consideran integradas, conforme a la matriz consolidada del propietario: Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director y QCID. Atraviesan las nueve etapas: recepción y continuidad; investigación y clasificación; definición; planificación; preparación del encargo; ejecución; supervisión y verificación; aceptación y entrega; replanificación y continuidad.
 
-### SCC (governance authority; later phase)
+No se deben reconstruir como plataformas o motores independientes. La verificación futura se limita a interfaces y recorridos concretos que requieran evidencia adicional.
 
-SCC will own business concepts and decisions: portfolio, opportunity, project, business case, lifecycle gates, stakeholder decisions, financial budgets, schedule commitments, acceptance, and operational oversight.
+## 3. Flujo de ejecución gobernada
 
-SCC will communicate with Cayu over authenticated, versioned public interfaces. It will not import Cayu's private Python modules or read/write Cayu's database.
+1. SCC establece proyecto, alcance, política y decisión.
+2. El Snapshot aprobado y su digest delimitan la operación.
+3. La autorización exacta se consume una sola vez en el despacho gobernado.
+4. La identidad de workload se autentica y aplica privilegios mínimos.
+5. CAYU recibe y ejecuta el trabajo mediante su ciclo nativo.
+6. El worker nativo registra resultado y recibo durable.
+7. SCC correlaciona Snapshot, digest, autorización, intent, tarea, recibo y ejecutor.
+8. SCC verifica y decide aceptación; la respuesta del agente no equivale a aceptación empresarial.
 
-## 2. Fault and ownership boundaries
+La recuperación reconcilia la operación existente. No debe emitir una segunda autorización ni crear un despacho duplicado ante un resultado incierto.
 
-- Cayu can continue authorized work when SCC is offline.
-- SCC retains its own governance records when Cayu is offline.
-- A request from SCC is a request, not a grant of unlimited authority.
-- Identity, project scope, resource grants, budget limits, tool policy, and human approval are checked at the execution boundary.
-- Runtime budget and business/financial budget are separate domains.
-- A successful agent response is not automatically a governance approval or project acceptance.
+## 4. Selección de capacidades y proveedores
 
-## 3. Deployment topology
+El catálogo/selector de capacidades de CAYU es una primitiva determinista de planificación. Filtra por operación, disponibilidad, estado habilitado y alcance de autorización proyectado. No autentica por sí mismo la autorización SCC, no concede permisos y no ejecuta ni despacha capacidades.
 
-Initial topology is deliberately small:
-- one Cayu application service;
-- Cayu's generated web application/dashboard;
-- persistent Cayu storage;
-- optionally one or more separately managed Cayu workers when the generated app explicitly configures them;
-- an isolated Docker coding sandbox only when the app requires coding execution.
+IK_llama.cpp se integra como proveedor OpenAI-compatible configurado explícitamente. La prueba HTTP contra servidor simulado valida el contrato de transporte y la respuesta del proveedor; no demuestra inferencia real sobre GPU, pesos locales o servicio llama.cpp.
 
-No database container is added without a verified need. SQLite is retained for a single-node initial deployment if generated project defaults support it. A multi-node deployment requires a deliberate PostgreSQL design and tested migration path.
+No crear otro model router, capability registry, scheduler, task engine, worker pool, memory store ni dispatch service.
 
-## 4. Repository strategy
+## 5. Evidencia y límites
 
-- `cayu-app/` is generated from the exact pinned upstream release.
-- `scripts/` and `deploy/` contain deployment glue only.
-- No GitHub Actions workflow is enabled by default; local validation is canonical, and Gitea compatibility is preferred.
-- Generated application changes are reviewed and must continue to pass the upstream `cayu check` contract.
+La evidencia se clasifica sin extrapolación:
+- Prueba unitaria: valida el componente y los casos cubiertos.
+- HTTP en proceso/proceso separado: valida la frontera y los casos efectivamente ejercitados.
+- E2E: requiere demostrar la cadena completa y correlacionada, no solo endpoints aislados.
+- Producción: requiere configuración, identidad, seguridad, operación, recuperación y aceptación en el entorno real.
 
-## 5. Version and migration policy
+Las pruebas de aislamiento Human Review y workload identity conservan sus límites documentados. No implican automáticamente aislamiento multiusuario productivo ni E2E completo de despacho y worker.
 
-Cayu 0.28.0 release notes say storage remains at revision 169 with compatibility floor 161 and no storage migration is required for 0.27.0 -> 0.28.0. Built-in ModelCompactor and PromptCacheCompactor execution-profile material moved from version 3 to 4; sessions using them require execution-profile adoption or a new session. This clean project creates new sessions and does not import historical sessions.
+## 6. Repositorios y fuentes de verdad
 
-## 6. Security boundary
+- Repositorio SCC-CAYU: integración, CAYU 0.28.0, contratos, despliegue y documentación de esta línea.
+- Repositorio SCC: autoridad y componentes de gobierno.
+- Repositorio/ubicación SCC-CAYU Cockpit: interfaz unificada.
+- CAYU upstream: fuente de verdad del framework y sus interfaces nativas.
 
-- Bind public ingress to loopback until authenticated reverse-proxy/TLS deployment is configured.
-- `--dev` is local trusted development only.
-- Secrets are environment-injected and never committed.
-- Do not mount the whole host home directory.
-- Do not mount SSH keys, Git credentials, Docker socket, or model credentials into coding sandboxes.
-- Coding execution is not a hostile-code security boundary merely because it uses Docker. Follow Cayu's coding product documentation and use trusted repositories only.
-- Any external side effect requires an explicit policy and approval.
+La ausencia de un componente en el árbol de SCC-CAYU no prueba que no exista en SCC o en el Cockpit. Toda afirmación de integración debe identificar repositorio, ruta, commit y evidencia.
+
+## 7. Política de consolidación
+
+1. Una única implementación canónica por responsabilidad.
+2. Absorber cambios únicos; no copiar componentes equivalentes.
+3. Antes de retirar duplicados, verificar imports, referencias, pruebas, configuración y consumidores.
+4. Conservar temporalmente ramas históricas como evidencia; no confundir ramas abiertas con implementaciones activas.
+5. No fusionar PRs por lote ni cerrar PRs históricos sin reconciliar contenido y dependencias.
+6. No activar producción ni ejecutar efectos externos por una consolidación documental.
+7. Preservar CAYU 0.27.0 en cuarentena; no reintroducirlo en la línea activa.
+
+## 8. Referencias
+
+- Documento rector: [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md).
+- Principios de gobierno: [GOVERNANCE.md](GOVERNANCE.md).
+- Plan de evolución y calificación: [ROADMAP.md](ROADMAP.md).
+- Contratos y pruebas especializadas: consultar el índice del documento rector y los expedientes técnicos correspondientes.
