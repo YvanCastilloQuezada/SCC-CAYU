@@ -310,3 +310,90 @@ def portfolio_priority(project: PortfolioProject) -> tuple[int, int, str]:
     if not 1 <= project.priority <= 100 or not 1 <= project.strategic_value <= 5:
         raise ValueError("portfolio priority must be 1..100 and strategic_value 1..5")
     return (-project.priority, -project.strategic_value, project.project_id)
+
+
+@dataclass(frozen=True, slots=True)
+class CriticalPathTask:
+    task_id: str
+    duration_minutes: int
+    depends_on: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class CriticalPathResult:
+    project_duration_minutes: int
+    critical_task_ids: tuple[str, ...]
+    earliest_start_minutes: dict[str, int]
+    earliest_finish_minutes: dict[str, int]
+    latest_start_minutes: dict[str, int]
+    latest_finish_minutes: dict[str, int]
+    total_float_minutes: dict[str, int]
+
+
+def calculate_critical_path(tasks: tuple[CriticalPathTask, ...]) -> CriticalPathResult:
+    """Deterministic CPM for a finite task DAG; durations are estimates, not actuals."""
+    by_id = {task.task_id: task for task in tasks}
+    if not tasks or len(by_id) != len(tasks):
+        raise ValueError("critical path requires non-empty unique task IDs")
+    for task in tasks:
+        if not task.task_id.strip() or type(task.duration_minutes) is not int or task.duration_minutes <= 0:
+            raise ValueError("task IDs and positive integer durations are required")
+        if len(set(task.depends_on)) != len(task.depends_on):
+            raise ValueError("duplicate task dependency")
+        if set(task.depends_on) - by_id.keys() or task.task_id in task.depends_on:
+            raise ValueError("missing or self-referential task dependency")
+    remaining = set(by_id)
+    order: list[str] = []
+    while remaining:
+        ready = sorted(
+            task_id for task_id in remaining
+            if set(by_id[task_id].depends_on).issubset(order)
+        )
+        if not ready:
+            raise ValueError("dependency cycle detected")
+        order.extend(ready)
+        remaining.difference_update(ready)
+    es: dict[str, int] = {}
+    ef: dict[str, int] = {}
+    successors: dict[str, list[str]] = {task_id: [] for task_id in by_id}
+    for task_id in order:
+        task = by_id[task_id]
+        es[task_id] = max((ef[parent] for parent in task.depends_on), default=0)
+        ef[task_id] = es[task_id] + task.duration_minutes
+        for parent in task.depends_on:
+            successors[parent].append(task_id)
+    duration = max(ef.values())
+    lf: dict[str, int] = {}
+    ls: dict[str, int] = {}
+    for task_id in reversed(order):
+        lf[task_id] = min((ls[child] for child in successors[task_id]), default=duration)
+        ls[task_id] = lf[task_id] - by_id[task_id].duration_minutes
+    slack = {task_id: ls[task_id] - es[task_id] for task_id in by_id}
+    critical = tuple(task_id for task_id in order if slack[task_id] == 0)
+    return CriticalPathResult(duration, critical, es, ef, ls, lf, slack)
+
+
+@dataclass(frozen=True, slots=True)
+class ResourceCapacityCheck:
+    resource_id: str
+    demand_units: float
+    available_units: float
+    utilization_ratio: float | None
+    status: str
+
+
+def check_resource_capacity(
+    demand: ResourceDemand, capacity: ResourceCapacity,
+) -> ResourceCapacityCheck:
+    if demand.resource_id != capacity.resource_id or demand.unit_name != capacity.unit_name:
+        raise ValueError("resource identity and units must match")
+    if demand.units < 0 or capacity.available_units < 0:
+        raise ValueError("resource units cannot be negative")
+    if capacity.available_units == 0:
+        return ResourceCapacityCheck(demand.resource_id, demand.units, 0.0, None,
+                                     "NO_CAPACITY" if demand.units else "ZERO_DEMAND")
+    ratio = demand.units / capacity.available_units
+    return ResourceCapacityCheck(
+        demand.resource_id, demand.units, capacity.available_units, ratio,
+        "OVER_CAPACITY" if ratio > 1 else "WITHIN_CAPACITY",
+    )
