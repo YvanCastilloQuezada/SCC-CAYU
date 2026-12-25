@@ -437,3 +437,15 @@ Pruebas añadidas:
 - `test_project_scoped_copilot_exposes_project_recommendations_without_cross_scope`
 
 No se han ejecutado las pruebas en este cambio. Se mantiene el principio de no repetir auditorías completas ni suites sin cambio de código o señal de regresión; esta actualización registra exactamente las nuevas verificaciones incorporadas y su estado pendiente de ejecución.
+
+
+### Endurecimiento de integridad de consultas y ventanas de recursos — 2026-12-25
+
+Se corrigieron tres riesgos concretos de integridad en las proyecciones del Project Director:
+
+- **Resolución exacta de tareas:** recomendaciones y WBS/Kanban ya resuelven las tareas enumeradas por la revisión del plan mediante el identificador canónico de cada tarea. Se elimina la dependencia de una página fija de 500 tareas; el Kanban anterior solicitaba 5.000 aunque el almacén solo admite páginas de hasta 500, lo que podía producir un error de validación.
+- **Aislamiento de proyecto:** cada tarea recuperada se comprueba contra el identificador de proyecto de la revisión. Una referencia fuera del proyecto se rechaza y no se incorpora a la proyección.
+- **Ventanas temporales de recursos:** las fechas con zona horaria se normalizan a instantes UTC antes de ordenar los límites de intervalos. Esto evita que cadenas ISO-8601 con offsets diferentes alteren el cálculo de concurrencia.
+- **Prueba fuente:** el archivo tests/test_project_control_views.py contenía secuencias literales \\n en código Python, que impedían interpretar correctamente varias líneas. Se reparó el formato y se añadió una prueba para ventanas con offsets distintos que representan intervalos no solapados.
+
+Estado de verificación: cambios y prueba añadidos a la rama; **no ejecutados** en un entorno Python. No se declara PASS. No se modifican autorizaciones, estados de tareas, planes publicados, dispatch ni ejecución CAYU.
