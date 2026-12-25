@@ -1,0 +1,133 @@
+# MASTER PROJECT HANDOFF — SCC-CAYU
+
+Fecha de actualización: 2026-12-25  
+Línea de trabajo: `integration/qcid-copilot-lifecycle-20261225`  
+PR de integración: [#51](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/51)  
+Estado: Draft, abierto, no fusionado.
+
+## 1. Decisión arquitectónica vigente
+
+- **SCC** es la autoridad de gobierno: identidad, alcance, políticas, permisos, presupuesto, autorizaciones, decisiones, gates, auditoría y aceptación.
+- **CAYU 0.28.0** es el único motor operativo: agentes, tareas, sesiones, workers, herramientas, workflows y recuperación.
+- **Project Director** dirige el proyecto: objetivos, descomposición, planificación, programación, supervisión, riesgos y optimización.
+- **Agent Director/Selector** selecciona especialistas; **Prompt Director** prepara encargos y manifiestos.
+- **Memory Manager** administra contexto y conocimiento; **Copilot** es la interfaz conversacional y coordinador.
+- **QCID** verifica calidad y evidencia, y conduce mejora continua.
+- Ninguna de estas funciones sustituye la autoridad de SCC ni duplica el motor CAYU.
+
+## 2. Project Director — alcance funcional aprobado
+
+Project Director se define como Sistema Inteligente de Dirección y Optimización de Proyectos. No se limita a un cronograma/Gantt.
+
+Capacidades:
+1. Dirección estratégica: objetivos, alcance, entregables, criterios de aceptación.
+2. Planificación: EDT/WBS, tareas, dependencias, ruta crítica, olas, hitos y revisiones.
+3. Dirección de especialistas: selección mediante Agent Director, asignación autorizada, capacidad y seguimiento.
+4. Coordinación: secuenciación, paralelismo seguro, preparación de encargos y coordinación de entregas.
+5. Supervisión: planificado frente a real, progreso por tarea, bloqueos, desviaciones y evidencias.
+6. Optimización: cuellos de botella, reasignación propuesta, alternativas, costos, tiempo, calidad y riesgo.
+7. Calidad y riesgos: riesgos, mitigaciones, arquitectura, integración, deuda técnica y lecciones.
+8. Continuidad: replanificación versionada, recuperación y portafolio.
+
+## 3. Contratos básicos incorporados
+
+Módulo: `packages/scc_governance/src/scc_core/project_director_contracts.py`.
+
+Incluye contratos inmutables para:
+- ScheduleEntry, ScheduleRevision, TaskActuals y ScheduleVariance.
+- ResourceDemand y ResourceCapacity.
+- RiskRecord y Recommendation.
+- Scenario y ArchitectureDecision.
+- IntegrationCheckpoint y TechnicalDebtItem.
+- LessonRecord y PortfolioProject.
+- ProjectControlSnapshot.
+
+Incluye validaciones iniciales de timestamps ISO-8601 con zona horaria, intervalos, pertenencia de tareas al plan, actuals verificados, evidencia obligatoria en recomendaciones y puntuaciones básicas de riesgo/deuda.
+
+Estos contratos son una base de dominio. No se debe confundir su existencia con persistencia completa, API, UI, optimizador validado ni ejecución autónoma.
+
+## 4. Componentes existentes reutilizados
+
+- `ProjectDirectorStore`: objetivos y revisiones inmutables de planes.
+- `DependencyPlanner`: validación DAG, orden y olas de ejecución.
+- `SQLiteStore`: tareas y operaciones canónicas.
+- `cayu_event_projection`: evidencia de observaciones CAYU correlacionadas.
+- `SpecialistAssignmentStore`: asignaciones append-only ligadas a autorización ALLOW vigente y al ámbito exacto proyecto/plan/tarea.
+- `ProjectMonitoringService`: proyección de solo lectura para supervisión.
+- Copilot project-bound: herramientas de lectura de monitorización y evidencias.
+- QCID: evaluación de calidad y evidencias, sin convertir eventos en PASS automático.
+
+## 5. Distribución de responsabilidades
+
+| Dominio | Responsable | Regla |
+|---|---|---|
+| Gobierno, permisos, presupuesto, gates | SCC | Autoridad exclusiva |
+| Objetivos y plan de proyecto | Project Director | Plan versionado |
+| Especialistas | Agent Director/Selector | Selección; SCC registra autorización |
+| Encargos y manifiestos | Prompt Director | Digest y contexto trazables |
+| Ejecución | CAYU 0.28.0 | Solo tareas autorizadas |
+| Memoria | Memory Manager | Contexto y conocimiento |
+| Interacción | Copilot | Coordinación, no autoridad |
+| Evidencia/calidad | QCID | Verificación independiente |
+| Portafolio | SCC + Project Director | Reutilizar catálogo canónico de proyectos |
+
+## 6. Reglas de integridad no negociables
+
+- Un único registro canónico de proyectos, tareas, planes, asignaciones, autorizaciones y operaciones.
+- Gantt, Kanban, ruta crítica y dashboards son vistas; no son bases de datos paralelas.
+- Los planes publicados y cronogramas publicados son inmutables. Replanificar crea una revisión nueva.
+- Una recomendación no autoriza ni ejecuta cambios.
+- No inferir fechas reales, identidad de agente, identidad del ejecutor CAYU ni aceptación desde texto de agentes.
+- Las fechas reales requieren evidencia durable verificada.
+- No ejecutar paralelismo si existen dependencias técnicas o conflictos de escritura.
+- Medidas de tokens/GPU/costos requieren telemetría identificable; no inventar consumo.
+- Predicción de retrasos solo después de disponer de historial suficiente y calibración.
+- No crear un motor de ejecución alternativo a CAYU ni una segunda autoridad a SCC.
+
+## 7. Estado de implementación
+
+### Existente en la línea de integración
+- Objetivos y planes versionados.
+- Dependencias, orden y olas.
+- Proyección de supervisión de solo lectura.
+- Asignaciones autorizadas de especialistas ligadas a SCC.
+- Evidencia de eventos CAYU proyectada y consultas acotadas.
+- Herramientas Copilot project-bound de monitorización/evidencia.
+- Contratos básicos de programación, recursos, riesgos, recomendaciones, escenarios, arquitectura, integración, deuda, lecciones y portafolio.
+
+### Pendiente de endurecimiento
+- Persistencia transaccional y append-only de ScheduleRevision.
+- Vincular asignaciones y cronogramas con la proyección de supervisión.
+- Derivar actual_start/actual_finish solo desde timestamps durables y reconciliación verificada.
+- Repositorios y ACL para riesgos, recomendaciones, decisiones, deuda y lecciones.
+- Simulador reproducible de escenarios y cálculo de ruta crítica con duración/recursos.
+- Fuentes reales de disponibilidad de agentes, modelos, GPU y presupuesto.
+- Vistas cockpit Gantt/Kanban/portfolio y herramientas Copilot project-bound.
+- Integración E2E, pruebas de aislamiento, migraciones y pruebas de regresión.
+
+## 8. Pruebas y evidencia
+
+Prueba nueva: `packages/scc_governance/tests/test_project_director_contracts.py`.
+
+Comando previsto:
+```bash
+cd packages/scc_governance
+python -m pytest -q tests/test_project_director_contracts.py tests/test_project_monitoring.py tests/test_scc_specialist_assignments.py
+```
+
+Las pruebas añadidas no se han ejecutado en este cambio. No declarar PASS, CI, Actions, E2E o despliegue hasta disponer de evidencia.
+
+## 9. Próxima secuencia de endurecimiento
+
+1. Persistencia versionada de cronogramas y validación de pertenencia al plan.
+2. Integración read-only de asignaciones y cronogramas en ProjectMonitoringService.
+3. Reconciliación de actuals con fuentes de tiempo confiables.
+4. Repositorios gobernados para riesgos, recomendaciones y decisiones.
+5. Motor determinista de ruta crítica, capacidad y escenarios.
+6. Contratos de integración, deuda técnica y lecciones con evidencia.
+7. Exposición project-bound en Copilot y cockpit.
+8. Pruebas unitarias, migración, aislamiento, regresión y E2E con CAYU 0.28.0.
+
+## 10. Estado de PR y operación
+
+PR #51 permanece Draft y abierto. No se fusiona, no se habilita ejecución productiva y no se ejecutan GitHub Actions como parte de este trabajo. Los cambios se mantienen en la rama de integración para revisión y endurecimiento posterior.
