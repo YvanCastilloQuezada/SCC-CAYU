@@ -362,3 +362,11 @@ Estado: suite de paquete verde, integración Snapshot→autorización→intent�
 Se aplicó en la rama de integración una migración aditiva de governance schema v4 para persistir `DispatchIntent.approved_snapshot_digest` sin alterar registros históricos. `ExecutionAuthorization.request_digest` sigue representando la evidencia aprobada; `DispatchIntent.request_digest` pasa a representar la solicitud operativa. El dispatch normaliza `plan_id` y `authorization_id`, calcula el digest operativo y añade `dispatch_intent_ref` después de crear el intent. El resolver excluye ese campo de correlación del recálculo y valida el digest aprobado contra el Snapshot persistido. Los reintentos comparan ambas evidencias y la autorización exacta.
 
 Se añadió una aserción al test de despacho preaprobado. **Estado: implementación escrita, no validada por ejecución.** Pendiente ejecutar compileall, pruebas enfocadas y suite completa; registrar SHA y salida. No inferir compatibilidad E2E con CAYU 0.28.0 ni autenticación del executor a partir de estos cambios.
+
+## Validación integrada de despacho y Snapshot — 25/12/2026
+
+Sobre el commit `b6b74d026001048c1ca5d0bb27191c1bfb8df2f6`, el entorno local ejecutó `compileall` con Python 3.14 y la suite focalizada de despacho/reconciliación: **24 passed, 0 failed, 0.41 s**.
+
+La prueba integrada recorre la operación real de `GovernedDispatchCoordinator.dispatch()`, recupera el intent vinculado a la operación y resuelve el Snapshot inmutable desde `PersistedSnapshotResolver`. Comprueba igualdad exacta del Snapshot persistido, correlación del digest aprobado y una sola llamada de submit al runtime simulado. No usa un vínculo de operación construido manualmente.
+
+Alcance: prueba integrada SCC con runtime simulado. No equivale a E2E con CAYU 0.28.0, no autentica al executor CAYU y no valida la suite completa del monorepo. La validación de 24 pruebas tampoco debe confundirse con la suite completa de `scc_governance`. PR #51 permanece Draft/abierto, sin merge, CI/Actions ni habilitación productiva.
