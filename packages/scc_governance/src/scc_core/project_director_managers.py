@@ -41,6 +41,7 @@ class ProjectPortfolioManager:
                 "risk_level": payload.get("risk_level"),
                 "dependency_project_ids": payload.get("dependency_project_ids", []),
                 "task_count": len(tasks),
+                "task_count_truncated": len(tasks) == 500,
                 "open_task_count": sum(task.status.value not in {"DONE", "CANCELLED"} for task in tasks),
                 "portfolio_metadata_status": "DECLARED" if portfolio else "NOT_DECLARED",
             })
