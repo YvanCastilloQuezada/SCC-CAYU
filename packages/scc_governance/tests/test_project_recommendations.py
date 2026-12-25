@@ -65,6 +65,43 @@ class ProjectRecommendationTests(unittest.TestCase):
         self.assertEqual(result["analysis_mode"], "DETERMINISTIC_HEURISTICS")
         self.assertTrue(all(item["requires_scc_authorization"] for item in result["recommendations"]))
 
+    def test_integration_debt_and_learning_are_connected_to_canonical_records(self):
+        task = self.store.create_task(self.project.project_id, "Deliver integration checkpoint")
+        objective = self.director.create_objective(self.project.project_id, "Delivery")
+        plan = self.director.create_plan_revision(
+            objective.objective_id, (PlannedTask(task.task_id),)
+        )
+        from scc_core.project_director_records import ProjectDirectorRecordStore
+        records = ProjectDirectorRecordStore(self.database)
+        records.append(
+            project_id=self.project.project_id, plan_id=plan.plan_id,
+            record_type="INTEGRATION_CHECKPOINT",
+            payload={"required_test_refs": ["test:contract"], "evidence_status": "MISSING",
+                     "accepted_by_scc": False},
+        )
+        records.append(
+            project_id=self.project.project_id, plan_id=plan.plan_id,
+            record_type="TECHNICAL_DEBT",
+            payload={"title": "Remove legacy adapter", "impact": 5, "remediation_cost": 2},
+        )
+        records.append(
+            project_id=self.project.project_id, plan_id=plan.plan_id,
+            record_type="LESSON",
+            payload={"root_cause": "missing integration contract",
+                     "recommended_prevention": "add contract test", "reusable": True},
+        )
+        result = ProjectRecommendationEngine(
+            director=self.director, store=self.store,
+            schedules=ProjectScheduleStore(self.database), records=records,
+        ).analyze(plan.plan_id)
+        codes = {item["code"] for item in result["recommendations"]}
+        self.assertIn("INTEGRATION_EVIDENCE_GAP", codes)
+        self.assertIn("TECHNICAL_DEBT_PRIORITIZATION", codes)
+        self.assertIn("PERFORMANCE_LEARNING", codes)
+        self.assertTrue(result["coverage"]["integration_management"])
+        self.assertTrue(result["coverage"]["technical_debt_management"])
+        self.assertTrue(result["coverage"]["performance_learning"])
+
     def test_recommendations_do_not_mutate_tasks_or_plan(self):
         task = self.store.create_task(self.project.project_id, "Implement API")
         objective = self.director.create_objective(self.project.project_id, "Delivery")
