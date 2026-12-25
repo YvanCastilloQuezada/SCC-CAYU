@@ -36,7 +36,7 @@ La auditoría del esquema actual confirmó que `plan_tasks` solo enlaza plan, ta
 - las observaciones CAYU no prueban por sí solas quién ejecutó la tarea ni que el entregable haya sido aceptado;
 - no se despacha, reasigna, reprograma ni avanza ningún gate.
 
-Esta proyección es una base verificable para el cockpit, no un Gantt completo. La siguiente evolución requiere contratos SCC gobernados para asignación exacta de especialista/versión/digest y programación con zona horaria, hitos y revisiones; luego deberá enlazarse con autorización y despacho existentes.
+El Copilot project-bound expone el contrato de solo lectura `scc.project_plan_monitoring`; valida que el plan pertenezca al proyecto de la sesión. Esta proyección es una base verificable para el cockpit, no un Gantt completo. La siguiente evolución requiere contratos SCC gobernados para asignación exacta de especialista/versión/digest y programación con zona horaria, hitos y revisiones; luego deberá enlazarse con autorización y despacho existentes.
 
 ## Pruebas añadidas
 
@@ -46,6 +46,7 @@ Esta proyección es una base verificable para el cockpit, no un Gantt completo. 
 - estado no mutante;
 - exposición explícita de asignación no modelada y cronograma no programado;
 - rechazo de plan inexistente.
+- exposición al Copilot con ámbito de proyecto y rechazo de un plan de otro proyecto (`test_qcid_copilot_integration.py`).
 
 Comando:
 ```bash
