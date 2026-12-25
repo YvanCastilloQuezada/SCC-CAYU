@@ -513,3 +513,19 @@ Sobre el HEAD previo `d77404d24ca283b546d87786acdbeb39d5e20a91` se inspeccionaro
 No se añadió un campo declarativo `executor_id` ni se modificó el modelo de eventos. El siguiente incremento de código debe comenzar por una frontera de confianza del worker y una atestación verificable vinculada al task, sesión, intent, Snapshot digest y fencing/claim generation. La evidencia debe rechazarse si la identidad no se autentica o la correlación no coincide.
 
 **Validación del HEAD anterior:** 17 pruebas HTTP/seguridad y suite completa SCC Governance: **573 passed, 34 subtests passed**, cero fallos, confirmadas por el usuario sobre `d77404d24ca283b546d87786acdbeb39d5e20a91`. Esto no es E2E CAYU ni prueba de identidad autenticada. PR #51 sigue Draft y sin merge/producción.
+
+
+## 2026-12-25 — Verificación del contrato de identidad en CAYU 0.28.0
+
+Se completó una inspección adicional contra el tag upstream exacto `v0.28.0` de `cayu-dev/cayu` (no solo contra `main`). La nota detallada está en `docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md`.
+
+Resultado:
+- CAYU 0.28.0 mantiene heartbeat del lease y fencing mediante worker ID + claim generation al completar/fallar tareas.
+- El propio contrato de `RunRequest` advierte que `task_worker_id` puede reutilizarse tras expirar un lease y no es autoridad por sí solo.
+- CAYU diferencia procedencia raíz `SERVER_VERIFIED`, `HOST_ASSERTED` y `UNATTRIBUTED`. `InvocationOriginClaim` es una afirmación del host para llamadas SDK; no es identidad autenticada del proceso worker.
+- `AuthContext` sí representa caller verificado en la frontera HTTP, pero no convierte ese caller en el executor de la tarea.
+- El modelo `Event` no contiene identidad autenticada del worker ni del productor del evento.
+
+Decisión: reutilizar la procedencia raíz de CAYU para identificar el origen/caller, sin confundirla con worker executor o event emitter. No agregar un `executor_id` declarativo ni aceptar metadata/payload como atestación. Antes de proyectar evidencia atribuible, exigir identidad del worker obtenida desde el host/plataforma confiable y una atestación verificable correlacionada con task, sesión, intent, Snapshot digest y claim generation/lease. Mantener actor emisor separado cuando sea distinto del worker.
+
+La inspección del tag no demuestra por sí sola que el wheel instalado/desplegado corresponda byte-a-byte a ese tag; la verificación de procedencia del artefacto queda pendiente de evidencia de build/hash del entorno real. No se hizo cambio de runtime, E2E, CI/Actions, merge ni habilitación productiva.
