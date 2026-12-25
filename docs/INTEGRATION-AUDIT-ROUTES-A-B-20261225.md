@@ -104,3 +104,35 @@ Conclusión:
 - CI SUCCESS del PR #32 corresponde al commit anterior señalado en su descripción; los tests añadidos después no tienen resultado CI acreditado.
 - No se ejecutaron pruebas nuevas en esta revisión.
 - No se fusionó ni cerró ningún PR, no se eliminó ninguna rama y no se habilitó producción.
+
+
+## Addendum — Dependencias reales de las ramas y CI publicada
+
+Fecha de ampliación: 2026-12-25.
+
+La inspección de metadatos de los PR confirma la siguiente cadena de dependencias en SCC-CAYU:
+
+`main` → PR #1 (catálogo OPC) → PR #5 (worker gobernado) → PR #6 (consolidación del núcleo SCC) → PR #22 (ensamblador de contexto de ciclo de vida) → PR #23 (preparación de agentes vinculada al contexto).
+
+Esta cadena es una dependencia de ramas, no una serie de PRs independientes:
+- PR #1: base `main`; 358 commits, 90 archivos, draft, no mergeable. No se encontró workflow run para su HEAD consultado.
+- PR #5: base `feature/opc-agent-catalog-v1` (PR #1); 58 commits, 28 archivos, draft, mergeable. CI SUCCESS en run 50536148167 para su HEAD consultado.
+- PR #6: base `integration/scc-cayu-single-governed-worker-20261219` (PR #5); 51 commits, 114 archivos, draft, mergeable. CI SUCCESS en run 51262851185 para su HEAD consultado.
+- PR #22: base `architecture/scc-governance-consolidation-20261219` (PR #6); 3 commits, 3 archivos, draft, mergeable. CI SUCCESS en run 51265006749 para su HEAD consultado.
+- PR #23: base `feat/scc-lifecycle-context-assembler-20261223` (PR #22); 67 commits, 14 archivos, draft, mergeable. CI SUCCESS en run 51269505278 para su HEAD consultado.
+
+Los resultados CI son evidencia válida solo para los SHA de cada HEAD consultado. No demuestran que la cadena completa esté integrada en `main`, ni que el último código en otras ramas tenga el mismo resultado.
+
+Comparación de `architecture/scc-governance-consolidation-20261219` con `main`:
+- 464 commits ahead y 35 behind.
+- 213 rutas diferentes: 198 archivos añadidos y 15 modificados.
+- No hay eliminaciones en ese diff.
+- Los 15 archivos modificados afectan workflow, README, configuración, composition root de CAYU, registro de agentes, transporte HTTP, workers, políticas, tests y lockfile.
+
+Implicación:
+- No se debe fusionar PR #23 directamente contra `main`: perdería dependencias de PR #22, #6, #5 y #1.
+- Tampoco es correcto afirmar que los PR #5, #6, #22 y #23 estén integrados en la rama principal solo porque sus pruebas fueron satisfactorias en sus respectivos HEADs.
+- La absorción requiere resolver la divergencia con `main`, integrar las 198 rutas nuevas por grupos de dependencia y reconciliar manualmente los 15 archivos modificados con los cambios posteriores de CAYU 0.28.0, IK_llama y la documentación canónica.
+- El primer bloqueo de la cadena está en PR #1: es una rama grande y no mergeable, sin CI run visible para su HEAD consultado. Antes de incorporar sus dependencias se debe calificar y reconciliar ese contenido.
+
+No se modifica código en este addendum. No se declara una integración funcional nueva ni se altera la matriz de capacidades que el propietario ya ha confirmado como implementada.
