@@ -116,3 +116,63 @@ class ScenarioSimulator:
             ],
             "read_only": True,
         }
+
+
+class ArchitectureGovernanceIntegrationManager:
+    """Basic registry/query facade for architecture decisions and integration checkpoints."""
+
+    def __init__(self, records: ProjectDirectorRecordStore):
+        self.records = records
+
+    def register_decision(self, *, project_id: str, payload: dict[str, Any],
+                          evidence_refs: tuple[str, ...] = (), plan_id: str | None = None):
+        return self.records.append(
+            project_id=project_id, plan_id=plan_id, record_type="ARCHITECTURE_DECISION",
+            payload=payload, evidence_refs=evidence_refs,
+        )
+
+    def register_checkpoint(self, *, project_id: str, payload: dict[str, Any],
+                            evidence_refs: tuple[str, ...] = (), plan_id: str | None = None):
+        return self.records.append(
+            project_id=project_id, plan_id=plan_id, record_type="INTEGRATION_CHECKPOINT",
+            payload=payload, evidence_refs=evidence_refs,
+        )
+
+
+class TechnicalDebtManager:
+    """Basic append-only technical debt intake and priority projection."""
+
+    def __init__(self, records: ProjectDirectorRecordStore):
+        self.records = records
+
+    def register(self, *, project_id: str, payload: dict[str, Any],
+                 evidence_refs: tuple[str, ...] = (), plan_id: str | None = None):
+        return self.records.append(
+            project_id=project_id, plan_id=plan_id, record_type="TECHNICAL_DEBT",
+            payload=payload, evidence_refs=evidence_refs,
+        )
+
+    def list_open(self, *, project_id: str, plan_id: str | None = None):
+        rows = self.records.list_records(project_id=project_id, plan_id=plan_id, record_type="TECHNICAL_DEBT")
+        return tuple(row for row in rows if row["status"] == "OPEN")
+
+
+class KnowledgeLessonManager:
+    """Basic project lesson registry; reusable lessons remain evidence-linked records."""
+
+    def __init__(self, records: ProjectDirectorRecordStore):
+        self.records = records
+
+    def register(self, *, project_id: str, payload: dict[str, Any],
+                 evidence_refs: tuple[str, ...] = (), plan_id: str | None = None):
+        return self.records.append(
+            project_id=project_id, plan_id=plan_id, record_type="LESSON",
+            payload=payload, evidence_refs=evidence_refs,
+        )
+
+    def reusable_lessons(self, *, project_id: str):
+        return tuple(
+            row for row in self.records.list_records(
+                project_id=project_id, record_type="LESSON"
+            ) if row["payload"].get("reusable") is True
+        )
