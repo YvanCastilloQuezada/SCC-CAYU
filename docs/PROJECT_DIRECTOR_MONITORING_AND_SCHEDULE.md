@@ -569,3 +569,12 @@ Se verificó el motor ProjectRecommendationEngine y se integró el contrato de n
 Durante esta revisión también se corrigió un defecto de paginación en la lectura de telemetría de tokens: el procesamiento estaba fuera del bucle de eventos y no avanzaba el cursor ni terminaba correctamente. Ahora procesa cada evento dentro de su página y avanza por el cursor completo, incluyendo `runtime_execution_id`. Se alineó también el cursor de telemetría de modelos con la clave de orden total.
 
 Pruebas añadidas para el contrato de nueve pasos, el recorrido/terminación de telemetría y la persistencia/lectura del resultado posterior a decisión. Estado: código y pruebas publicados; aún no ejecutados. La comparación de tiempo/costo/calidad/riesgo permanece explícitamente no cuantificada si las fuentes no aportan estimaciones comparables. SCC conserva la autorización; el motor no ejecuta ni aplica recomendaciones.
+
+## Validación de PR #51 — corrección de sintaxis de Copilot (2026-12-25)
+
+- Se inspeccionó el workflow existente `51772328045` (run 1303) del PR #51; no se inició un workflow nuevo.
+- Los jobs `cayu-app` y `opc_agents` finalizaron correctamente. El job `scc_governance` falló durante la colección de pytest: siete módulos no pudieron importarse por `SyntaxError: unterminated string literal` en `src/scc_core/copilot.py:513`.
+- La causa estaba en el bloque que construye el contexto de recuperación de memoria de proyecto: saltos de línea literales dentro de cadenas entrecomilladas.
+- Se corrigió el bloque usando escapes `\\n`, preservando el contenido del mensaje y la serialización JSON. Commit de corrección: `14706b41ac7a96043aaaa72e86b10206b36cbb46`.
+- Estado de validación tras la corrección: **pendiente de nueva ejecución**. No se declara PASS, no se ejecutó CI nuevo y no se afirma validación local.
+- PR #51 permanece abierto, Draft y sin merge. La ejecución productiva continúa deshabilitada.
