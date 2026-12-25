@@ -163,3 +163,13 @@ python -m pytest -q tests/test_project_access.py tests/test_project_context_snap
 ```
 
 Do not mark the resolver hardening PASS until the tests run successfully and the output, environment, Python version and exact commit SHA are recorded.
+
+### Runtime lifecycle event boundary — 2026-12-25
+
+Inspection of the canonical governance package confirms that the current `RuntimeAdapter` protocol exposes `submit` and `inspect`; the opportunity-specific CAYU transport exposes task inspection and artifact readback. It does not expose a durable event cursor, subscription, or replay contract. The CAYU opportunity workflow emits phase-completion and dossier-ready custom events, but the current SCC transport does not consume those events.
+
+Therefore this branch does not invent a second event bus or claim continuous Project Director/QCID invocation. The next lifecycle bridge must first establish a versioned, replayable CAYU event/read model and idempotent SCC projection semantics against the actual CAYU 0.28.0 interface. Existing `audit_events` is append-only but `record_event` currently generates a fresh event ID on every call; using it as an idempotent consumer without a stable source-event key would duplicate observations on retries.
+
+### Runtime boundary terminology
+
+The runtime module's stale version-specific transport description has been removed. Its task API is now explicitly documented as an expected deployment contract that must be verified against the configured CAYU 0.28.0 deployment before enablement; this documentation change is not a compatibility test.
