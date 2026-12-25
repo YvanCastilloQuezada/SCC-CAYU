@@ -29,7 +29,7 @@ El ciclo general tiene nueve etapas. Memory Manager, Copilot, Project Director, 
 
 ## CAYU 0.28.0
 
-CAYU se mantiene fijado en 0.28.0. CAYU 0.27.0 permanece en cuarentena. Los cambios sobre la aplicación generada deben respetar las interfaces públicas de upstream y conservar evidencia de validación.
+CAYU 0.28.0 es la única versión operativa. Los cambios sobre la aplicación generada deben respetar las interfaces públicas de upstream y conservar evidencia de validación.
 
 ## Validación
 
