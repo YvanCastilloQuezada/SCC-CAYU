@@ -278,6 +278,19 @@ class SCCCopilot:
                         record_type=args.get("record_type"), limit=args.get("limit", 100),
                     ) if self._project_director_records is not None else (),
                 ),
+                "scc.project_recommendations": _Tool(
+                    "scc.project_recommendations",
+                    "Analyze one project plan and return read-only, evidence-linked Project Director recommendations for dependencies, integration, technical debt, resources/models, and performance learning. Recommendations do not authorize or execute changes.",
+                    {"type": "object", "properties": {
+                        "project_id": {"type": "string"},
+                        "plan_id": {"type": "string"},
+                        "token_warning_threshold": {"type": "integer", "minimum": 1},
+                    }, "required": ["project_id", "plan_id"], "additionalProperties": False},
+                    lambda args: self._project_recommendations(
+                        args["project_id"], args["plan_id"],
+                        token_warning_threshold=args.get("token_warning_threshold", 100000),
+                    ),
+                ),
                 "scc.project_plan_monitoring": _Tool(
                     "scc.project_plan_monitoring",
                     "Read the project-scoped Project Director monitoring snapshot for a plan, including dependencies, task/operation status, authorized specialist assignment metadata, published schedule dates and project intelligence records. Actual execution timestamps remain null unless authenticated evidence exists. Read-only.",
@@ -320,6 +333,23 @@ class SCCCopilot:
             } if self._quality_director is not None else {}),
         }
 
+    def _project_recommendations(
+        self, project_id: str, plan_id: str, *, token_warning_threshold: int = 100000
+    ) -> dict[str, Any]:
+        if self._director is None:
+            raise ValidationError("Project Director is not configured")
+        plan = self._director.get_plan_revision(plan_id)
+        if plan.project_id != project_id:
+            raise ValidationError("plan does not belong to the requested project")
+        from .project_recommendations import ProjectRecommendationEngine
+        engine = ProjectRecommendationEngine(
+            director=self._director, store=self._service.store,
+            assignments=self._specialist_assignments,
+            schedules=self._project_schedules,
+            records=self._project_director_records,
+        )
+        return engine.analyze(plan_id, token_warning_threshold=token_warning_threshold)
+
     def _project_plan_monitoring(self, project_id: str, plan_id: str) -> dict[str, Any]:
         if self._project_monitoring is None:
             raise ValidationError("Project Director monitoring is not configured")
@@ -337,7 +367,7 @@ class SCCCopilot:
                 if tool.name in {
                     "scc.list_tasks", "scc.list_operations", "scc.list_objectives",
                     "scc.list_plan_revisions", "scc.get_plan_tasks", "scc.project_plan_monitoring",
-                    "scc.project_director_records",
+                    "scc.project_director_records", "scc.project_recommendations",
                     "scc.list_execution_observations", "scc.qcid_execution_evidence",
                     "scc.qcid_assess_gate",
                 }
