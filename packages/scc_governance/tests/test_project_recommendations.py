@@ -155,6 +155,39 @@ class ProjectRecommendationTests(unittest.TestCase):
         )
         self.assertIn("event-token-1", recommendation["evidence_refs"])
 
+    def test_decision_outcome_is_persisted_and_returned_on_next_analysis(self):
+        task_a = self.store.create_task(self.project.project_id, "Prepare API")
+        task_b = self.store.create_task(self.project.project_id, "Prepare database")
+        objective = self.director.create_objective(self.project.project_id, "Decision result")
+        plan = self.director.create_plan_revision(objective.objective_id, (
+            PlannedTask(task_a.task_id), PlannedTask(task_b.task_id),
+        ))
+        from scc_core.project_director_records import ProjectDirectorRecordStore
+        records = ProjectDirectorRecordStore(self.database)
+        engine = ProjectRecommendationEngine(
+            director=self.director, store=self.store, records=records,
+        )
+        proposed = engine.analyze(plan.plan_id)
+        rec = next(item for item in proposed["recommendations"] if item["code"] == "INDEPENDENT_TASKS")
+        self.assertEqual(rec["post_decision_result"]["status"], "AWAITING_SCC_DECISION")
+        engine.record_decision_outcome(
+            plan_id=plan.plan_id, recommendation_id=rec["recommendation_id"],
+            decision_id="decision-001", outcome="APPROVED",
+            observed_outcome="Parallel execution reduced the planned duration.",
+            evidence_refs=("artifact:post-decision-report",),
+        )
+        after = engine.analyze(plan.plan_id)
+        observed = next(item for item in after["recommendations"] if item["code"] == "INDEPENDENT_TASKS")
+        self.assertEqual(observed["post_decision_result"]["status"], "APPROVED")
+        self.assertEqual(observed["post_decision_result"]["decision_id"], "decision-001")
+        self.assertEqual(observed["post_decision_result"]["evidence_refs"], ["artifact:post-decision-report"])
+        with self.assertRaises(ValueError):
+            engine.record_decision_outcome(
+                plan_id=plan.plan_id, recommendation_id=rec["recommendation_id"],
+                decision_id="decision-002", outcome="APPROVED",
+                observed_outcome="Duplicate", evidence_refs=("artifact:duplicate",),
+            )
+
 
 if __name__ == "__main__":
     unittest.main()
