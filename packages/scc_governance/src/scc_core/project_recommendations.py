@@ -249,6 +249,115 @@ class ProjectRecommendationEngine:
                     [f"task:{item.task_id}"], 0.76,
                     ["La detección depende de términos explícitos en título y descripción."])
 
+        # 9. Integration management: checkpoints with missing tests/evidence or acceptance.
+        checkpoints = [item for item in records if item.get("record_type") == "INTEGRATION_CHECKPOINT"]
+        for checkpoint in checkpoints:
+            payload = checkpoint.get("payload", {})
+            required_tests = payload.get("required_test_refs", [])
+            evidence_refs = checkpoint.get("evidence_refs", [])
+            evidence_status = payload.get("evidence_status", "MISSING")
+            accepted = payload.get("accepted_by_scc") is True or checkpoint.get("status") == "ACCEPTED"
+            if not accepted and (not required_tests or not evidence_refs or evidence_status != "VERIFIED"):
+                add("INTEGRATION_EVIDENCE_GAP", "HIGH",
+                    "Cerrar brecha de evidencia de integración",
+                    f"El checkpoint {checkpoint['record_id']} no tiene pruebas/evidencia verificadas y aceptación SCC completas.",
+                    "Completar pruebas contractuales y E2E aplicables, adjuntar evidencias trazables y solicitar verificación QCID y decisión SCC.",
+                    [f"checkpoint:{checkpoint['record_id']}"] + [str(x) for x in required_tests],
+                    0.93, ["La aceptación se reconoce solo cuando el registro declara aceptación SCC explícita."])
+
+        # 10. Technical debt: prioritize persisted open items; do not create a second debt ledger.
+        debt_items = [item for item in records if item.get("record_type") == "TECHNICAL_DEBT"
+                      and item.get("status") == "OPEN"]
+        debt_ranked = []
+        for debt in debt_items:
+            payload = debt.get("payload", {})
+            impact, cost = payload.get("impact"), payload.get("remediation_cost")
+            score = (impact * 100 // cost) if type(impact) is int and 1 <= impact <= 5 and type(cost) is int and cost > 0 else None
+            debt_ranked.append((score, debt))
+        debt_ranked.sort(key=lambda pair: (pair[0] is None, -(pair[0] or 0), pair[1]["record_id"]))
+        if debt_ranked:
+            unscored = sum(score is None for score, _ in debt_ranked)
+            add("TECHNICAL_DEBT_PRIORITIZATION", "MEDIUM",
+                "Priorizar deuda técnica por impacto y costo",
+                f"Hay {len(debt_ranked)} elementos de deuda abiertos; {unscored} carecen de datos válidos para puntuación.",
+                "Ordenar remediación por impacto/costo, dependencias y riesgo; completar estimaciones faltantes y vincular cada cierre con evidencia QCID.",
+                [f"debt:{item['record_id']}" for _, item in debt_ranked[:30]],
+                0.9 if not unscored else 0.72)
+
+        # 11. Resource optimization: flag explicit capacity pressure, without guessing GPU availability.
+        resource_demands = [item for item in records if item.get("record_type") == "RESOURCE_DEMAND"]
+        resource_capacities = [item for item in records if item.get("record_type") == "RESOURCE_CAPACITY"]
+        capacity_by_resource = {}
+        for item in resource_capacities:
+            resource_id = item.get("payload", {}).get("resource_id")
+            if isinstance(resource_id, str) and resource_id and resource_id not in capacity_by_resource:
+                capacity_by_resource[resource_id] = item
+        overloaded = []
+        for item in resource_demands:
+            payload = item.get("payload", {})
+            resource_id = payload.get("resource_id")
+            capacity_record = capacity_by_resource.get(resource_id)
+            amount = payload.get("units")
+            available = capacity_record.get("payload", {}).get("available_units") if capacity_record else None
+            if (isinstance(amount, (int, float)) and not isinstance(amount, bool)
+                and isinstance(available, (int, float)) and not isinstance(available, bool)
+                and amount > available):
+                overloaded.append((item, capacity_record))
+        if overloaded:
+            add("RESOURCE_CAPACITY_PRESSURE", "HIGH",
+                "Optimizar asignación de recursos",
+                f"Se detectaron {len(overloaded)} demandas individuales superiores a la capacidad declarada.",
+                "Revisar ventanas concurrentes, unidades y alternativas de ejecución; reducir concurrencia o reprogramar mediante una nueva revisión aprobada por SCC.",
+                [f"resource-demand:{item['record_id']}" for item, _ in overloaded]
+                + [f"resource-capacity:{cap['record_id']}" for _, cap in overloaded],
+                0.88, ["La detección compara demandas individuales; el cálculo concurrente detallado está en ProjectControlViewService."])
+
+        # 12. Model optimization: only use explicit model/token/latency/GPU telemetry.
+        model_metrics: dict[str, dict[str, float]] = defaultdict(lambda: defaultdict(float))
+        model_event_refs: dict[str, list[str]] = defaultdict(list)
+        for task_id in plan.ordered_task_ids:
+            for event in self.director.list_execution_observations(plan.project_id, task_id, limit=500):
+                envelope = event.get("event", event)
+                payload = envelope.get("payload", envelope) if isinstance(envelope, dict) else {}
+                if not isinstance(payload, dict):
+                    continue
+                model_id = payload.get("model_id") or payload.get("model")
+                if not isinstance(model_id, str) or not model_id.strip():
+                    continue
+                usage = payload.get("usage", {}) if isinstance(payload.get("usage"), dict) else {}
+                metrics = model_metrics[model_id]
+                for key in ("total_tokens", "prompt_tokens", "completion_tokens", "latency_ms", "gpu_memory_mb"):
+                    value = payload.get(key, usage.get(key))
+                    if isinstance(value, (int, float)) and not isinstance(value, bool) and value >= 0:
+                        metrics[key] += float(value)
+                model_event_refs[model_id].append(str(event.get("event_id", "cayu-event")))
+        if model_metrics:
+            summary = "; ".join(
+                f"{model}: {int(values.get('total_tokens', values.get('prompt_tokens', 0) + values.get('completion_tokens', 0)))} tokens"
+                for model, values in sorted(model_metrics.items())
+            )
+            add("MODEL_RESOURCE_OPTIMIZATION", "MEDIUM",
+                "Evaluar eficiencia de modelos y recursos",
+                f"Se dispone de telemetría explícita para {len(model_metrics)} modelos ({summary}).",
+                "Comparar calidad verificada por tarea, latencia, tokens y memoria GPU; proponer modelo/contexto alternativo solo con benchmark equivalente y evidencia de calidad.",
+                [ref for refs in model_event_refs.values() for ref in refs][:50],
+                0.8, ["No se recomienda sustituir modelos sin benchmark de calidad, compatibilidad y coste."])
+
+        # 13. Performance learning: surface persisted lessons and repeated root causes.
+        lessons = [item for item in records if item.get("record_type") == "LESSON"]
+        root_causes = Counter(
+            str(item.get("payload", {}).get("root_cause", "")).strip().lower()
+            for item in lessons if str(item.get("payload", {}).get("root_cause", "")).strip()
+        )
+        repeated_causes = {cause: count for cause, count in root_causes.items() if count >= 2}
+        if lessons:
+            add("PERFORMANCE_LEARNING", "LOW",
+                "Incorporar lecciones al siguiente ciclo",
+                f"Hay {len(lessons)} lecciones registradas; {len(repeated_causes)} causas raíz aparecen más de una vez.",
+                "Reutilizar lecciones marcadas como reutilizables en planificación y Prompt Director; convertir causas recurrentes en acciones preventivas, criterios QCID o riesgos explícitos.",
+                [f"lesson:{item['record_id']}" for item in lessons[:30]],
+                0.85, ["El aprendizaje se basa en lecciones registradas; no implica entrenamiento automático de modelos."])
+
         recommendations.sort(key=lambda item: (
             {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}.get(item["severity"], 4),
             item["code"], item["recommendation_id"],
@@ -266,12 +375,19 @@ class ProjectRecommendationEngine:
                 "equivalent_work": True, "testing_timing": bool(schedule_by_task),
                 "token_consumption": token_observable,
                 "deliverable_evidence": True, "external_dependencies": True,
+                "integration_management": bool(checkpoints),
+                "technical_debt_management": bool(debt_items),
+                "model_optimization": bool(model_metrics),
+                "resource_optimization": bool(resource_demands or resource_capacities),
+                "performance_learning": bool(lessons),
             },
             "limitations": [
                 "Recommendations are proposals, not decisions or execution instructions.",
                 "Specialist load is approximated by active assignment count, not measured effort.",
                 "Equivalent work and external dependencies are keyword/heuristic signals requiring specialist review.",
-                "Token analysis is omitted when explicit usage telemetry is unavailable.",
+                "Token/model analysis is omitted when explicit usage telemetry is unavailable.",
+                "Model optimization requires comparable quality benchmarks; no model is switched automatically.",
+                "Performance learning surfaces recorded lessons; it does not fine-tune models.",
                 "No task, assignment, schedule, lifecycle gate or authorization is changed.",
             ],
         }
