@@ -666,6 +666,51 @@ def test_persisted_snapshot_resolver_rejects_durable_link_tampering(tmp_path, co
         resolver(intent)
 
 
+
+def test_persisted_snapshot_resolver_rejects_link_to_missing_operation(tmp_path):
+    import sqlite3
+    resolver, intent, _snapshot, database = _persisted_resolver_fixture(tmp_path)
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "UPDATE dispatch_operation_links SET operation_id=? WHERE intent_id=?",
+            ("op-does-not-exist", intent.intent_id),
+        )
+    with pytest.raises(ConflictError, match="does not resolve"):
+        resolver(intent)
+
+
+def test_persisted_snapshot_resolver_rejects_rehashed_operation_payload_substitution(tmp_path):
+    import json
+    import sqlite3
+    from scc_core.store import SQLiteStore
+
+    resolver, intent, _snapshot, database = _persisted_resolver_fixture(tmp_path)
+    store = SQLiteStore(database)
+    with sqlite3.connect(database) as conn:
+        row = conn.execute(
+            "SELECT payload_json,project_id,task_id,actor_id,action "
+            "FROM operations WHERE operation_id=?",
+            ("op-resolver-1",),
+        ).fetchone()
+        payload = json.loads(row[0])
+        payload["unapproved_substitution"] = {"changed": True}
+        payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        payload_digest = store.digest_payload({
+            "project_id": row[1],
+            "task_id": row[2],
+            "actor_id": row[3],
+            "action": row[4],
+            "payload": payload,
+        })
+        conn.execute(
+            "UPDATE operations SET payload_json=?,payload_digest=? WHERE operation_id=?",
+            (payload_json, payload_digest, "op-resolver-1"),
+        )
+
+    with pytest.raises(ConflictError, match="durable dispatch request digest"):
+        resolver(intent)
+
+
 def test_persisted_snapshot_resolver_rejects_intent_digest_mismatch(tmp_path):
     resolver, intent, _snapshot, _database = _persisted_resolver_fixture(tmp_path)
     tampered_intent = SimpleNamespace(**{**intent.__dict__, "request_digest": "sha256:other"})
