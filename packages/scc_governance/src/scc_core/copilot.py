@@ -256,6 +256,20 @@ class SCCCopilot:
                     }, "required": ["plan_id"], "additionalProperties": False},
                     lambda args: self._director.get_plan_tasks(args["plan_id"]),
                 ),
+                "scc.project_director_records": _Tool(
+                    "scc.project_director_records",
+                    "List append-only Project Director risks, recommendations, scenarios, architecture decisions, integration checkpoints, technical debt, lessons and resource records for one project. Read-only and project-scoped.",
+                    {"type": "object", "properties": {
+                        "project_id": {"type": "string"},
+                        "plan_id": {"type": ["string", "null"]},
+                        "record_type": {"type": ["string", "null"]},
+                        "limit": {"type": "integer", "minimum": 1, "maximum": 250},
+                    }, "required": ["project_id"], "additionalProperties": False},
+                    lambda args: self._project_director_records.list_records(
+                        project_id=args["project_id"], plan_id=args.get("plan_id"),
+                        record_type=args.get("record_type"), limit=args.get("limit", 100),
+                    ) if self._project_director_records is not None else (),
+                ),
                 "scc.project_plan_monitoring": _Tool(
                     "scc.project_plan_monitoring",
                     "Read the project-scoped Project Director monitoring snapshot for a plan. Reports dependencies, task/operation status and explicit gaps in specialist assignment and scheduling. Read-only.",
