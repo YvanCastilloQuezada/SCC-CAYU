@@ -153,10 +153,6 @@ class ProjectDirectorPersistenceTests(unittest.TestCase):
             self.director.create_plan_revision("obj_unknown", [PlannedTask(self.task_a.task_id)])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_project_director_reads_task_scoped_cayu_observations_without_plan_mutation(self):
         event = {
             "id": "cayu-event-1", "session_id": "session-1",
@@ -179,3 +175,7 @@ if __name__ == "__main__":
                 self.project.project_id, self.task_b.task_id
             ), ()
         )
+
+
+if __name__ == "__main__":
+    unittest.main()
