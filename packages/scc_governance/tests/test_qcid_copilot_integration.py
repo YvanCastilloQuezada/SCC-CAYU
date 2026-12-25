@@ -164,7 +164,7 @@ class QCIDCopilotIntegrationTests(unittest.TestCase):
             quality = QualityDirectorStore(database)
             copilot = SCCCopilot(
                 service=service, model=FakeModel(),
-                project_director_store=ProjectDirectorStore(database),
+                director_store=ProjectDirectorStore(database),
                 quality_director_store=quality,
             )
             names = {item["name"] for item in copilot._tool_specs(project.project_id)}
