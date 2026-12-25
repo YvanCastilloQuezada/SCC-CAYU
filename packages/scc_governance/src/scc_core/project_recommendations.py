@@ -74,7 +74,19 @@ class ProjectRecommendationEngine:
         assignment_by_task = {item.task_id: item for item in assignments}
         schedule = self.schedules.latest_published(plan.project_id, plan_id) if self.schedules else None
         schedule_by_task = {entry.task_id: entry for entry in schedule.entries} if schedule else {}
-        records = self.records.list_records(project_id=plan.project_id, plan_id=plan_id, limit=500) if self.records else ()
+        records_list = []
+        if self.records:
+            offset = 0
+            while True:
+                page = self.records.list_records(
+                    project_id=plan.project_id, plan_id=plan_id,
+                    limit=500, offset=offset,
+                )
+                records_list.extend(page)
+                if len(page) < 500:
+                    break
+                offset += len(page)
+        records = tuple(records_list)
         recommendations: list[dict[str, Any]] = []
 
         def add(code: str, severity: str, title: str, problem: str, action: str,
