@@ -87,7 +87,7 @@ The CAYU opportunity workflow consumes `snapshot_id` and `snapshot_digest` from 
 
 ### Snapshot-bound artifact readback — 2026-12-25
 
-The machine-only CAYU artifact readback route now enforces the same Snapshot identity across the persisted task input context, completed task result, publication receipt, and ArtifactStore metadata. It returns `snapshot_id` and `snapshot_digest` with the verified artifact projection. The HTTP readback test fixture now includes this identity and asserts both returned values. This closes the producer/readback contract gap only; SCC-side verification against the immutable persisted Snapshot remains required in `packages/scc_governance`. No Python test execution or cross-process E2E is claimed for this commit.
+The machine-only CAYU artifact readback route enforces the same Snapshot identity across the persisted task input context, completed task result, publication receipt, and ArtifactStore metadata. It returns `snapshot_id` and `snapshot_digest` with the verified artifact projection. The HTTP readback fixture asserts both values. The SCC-side immutable Snapshot verifier is now present in the integration branch described below; neither Python execution nor cross-process E2E is claimed for that branch.
 
 
 ### QCID and Copilot integration — 2026-12-25
@@ -121,3 +121,27 @@ CAYU's persisted task/result evidence and map it to SCC lifecycle transitions
 without adding a second scheduler, event store or task engine. Until that
 bridge and its cross-process tests are implemented, the three transversal
 functions must not be described as runtime-verified end-to-end.
+
+### Persisted Snapshot reconciliation integration — 2026-12-25
+
+The integration branch now contains the SCC-side Snapshot verification path:
+
+- `project_access.py`: explicit project ACL used by Snapshot construction.
+- `project_context_snapshot.py`: deterministic Snapshot builder, canonical digest and digest verifier.
+- `project_context_snapshot_store.py`: immutable, project/principal-scoped Snapshot persistence.
+- `opportunity_reconciliation.py`: requires an injected `PersistedSnapshotResolver`; rehydrates the exact persisted `OperationRequest` through `dispatch_operation_links`, verifies its payload digest through the existing store, loads the immutable Snapshot and compares its canonical content with the embedded Snapshot.
+- The evidence verifier compares Snapshot ID/digest across task input context, task result, publication receipt, artifact metadata and dossier. A request digest is not accepted as a substitute for Snapshot identity.
+- `execution_governance.py` now supports renewal of a live reconciliation lease under the same worker ID and fencing token. The adapter renews before artifact readback.
+
+This reuses the existing `governed_dispatch.py` durable operation↔intent link and `store.py` OperationRequest persistence. It does not create another dispatch-link registry.
+
+The corresponding Snapshot, ACL, dispatch and reconciliation tests are present in
+`packages/scc_governance/tests/`. They have not been executed in this integration branch. Run from `packages/scc_governance`:
+
+```bash
+python -m pytest -q tests/test_project_access.py tests/test_project_context_snapshot.py tests/test_project_context_snapshot_store.py tests/test_scc_governed_dispatch.py tests/test_scc_opportunity_reconciliation.py
+```
+
+Do not mark this integration PASS until the command exits zero and its output,
+Python version, environment and commit SHA are recorded. A live SCC↔CAYU 0.28.0
+execution remains a separate acceptance test.
