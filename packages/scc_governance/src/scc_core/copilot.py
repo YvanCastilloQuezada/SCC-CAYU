@@ -17,6 +17,7 @@ from .errors import SCCError, ValidationError
 from .models import OperationStatus, TaskStatus
 from .service import SCCService
 from .project_director import ProjectDirectorStore
+from .project_monitoring import ProjectMonitoringService
 from .project_memory import ProjectMemoryStore
 from .quality_director import QualityDirectorStore
 
@@ -130,6 +131,10 @@ class SCCCopilot:
             if isinstance(database, (str, Path)):
                 director_store = ProjectDirectorStore(database)
         self._director = director_store
+        self._project_monitoring = (
+            ProjectMonitoringService(director=director_store, store=service.store)
+            if director_store is not None else None
+        )
         if project_memory_store is None:
             database = getattr(service.store, "database", None)
             if isinstance(database, (str, Path)):
@@ -242,6 +247,17 @@ class SCCCopilot:
                     }, "required": ["plan_id"], "additionalProperties": False},
                     lambda args: self._director.get_plan_tasks(args["plan_id"]),
                 ),
+                "scc.project_plan_monitoring": _Tool(
+                    "scc.project_plan_monitoring",
+                    "Read the project-scoped Project Director monitoring snapshot for a plan. Reports dependencies, task/operation status and explicit gaps in specialist assignment and scheduling. Read-only.",
+                    {"type": "object", "properties": {
+                        "project_id": {"type": "string"},
+                        "plan_id": {"type": "string"},
+                    }, "required": ["project_id", "plan_id"], "additionalProperties": False},
+                    lambda args: self._project_plan_monitoring(
+                        args["project_id"], args["plan_id"]
+                    ),
+                ),
             } if self._director is not None else {}),
             **({
                 "scc.qcid_execution_evidence": _Tool(
@@ -273,6 +289,14 @@ class SCCCopilot:
             } if self._quality_director is not None else {}),
         }
 
+    def _project_plan_monitoring(self, project_id: str, plan_id: str) -> dict[str, Any]:
+        if self._project_monitoring is None:
+            raise ValidationError("Project Director monitoring is not configured")
+        snapshot = self._project_monitoring.plan_snapshot(plan_id)
+        if snapshot["project_id"] != project_id:
+            raise ValidationError("plan does not belong to the requested project")
+        return snapshot
+
     def _tool_specs(self, project_id: str | None = None) -> tuple[dict[str, Any], ...]:
         tools = self._tools.values()
         if project_id is not None:
@@ -281,7 +305,9 @@ class SCCCopilot:
                 tool for tool in tools
                 if tool.name in {
                     "scc.list_tasks", "scc.list_operations", "scc.list_objectives",
-                    "scc.list_plan_revisions", "scc.get_plan_tasks", "scc.list_execution_observations",\n                    "scc.qcid_execution_evidence", "scc.qcid_assess_gate",
+                    "scc.list_plan_revisions", "scc.get_plan_tasks", "scc.project_plan_monitoring",
+                    "scc.list_execution_observations", "scc.qcid_execution_evidence",
+                    "scc.qcid_assess_gate",
                 }
             )
         else:
