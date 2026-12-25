@@ -572,3 +572,26 @@ def test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch(tmp_p
     from scc_core.errors import ValidationError
     with pytest.raises(ValidationError, match="digest"):
         resolver(intent)
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("intent_id", "intent-substituted"),
+        ("authorization_id", "authorization-substituted"),
+        ("project_id", "project-substituted"),
+        ("plan_id", "plan-substituted"),
+        ("task_id", "task-substituted"),
+        ("idempotency_key", "idempotency-substituted"),
+        ("request_digest", "sha256:" + "0" * 64),
+        ("approved_snapshot_digest", "sha256:" + "0" * 64),
+    ],
+)
+def test_persisted_snapshot_resolver_rejects_dispatch_intent_identity_substitution(
+    tmp_path, field, value
+):
+    resolver, intent, _snapshot, _database = _persisted_resolver_fixture(tmp_path)
+    tampered_intent = SimpleNamespace(**{**intent.__dict__, field: value})
+
+    with pytest.raises(ConflictError):
+        resolver(tampered_intent)
+
