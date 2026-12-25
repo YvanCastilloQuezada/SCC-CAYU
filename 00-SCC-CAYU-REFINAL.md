@@ -1000,3 +1000,18 @@ Resultado principal:
 - PR #32 aporta pruebas cross-process y de creación de tarea nativa; la CI SUCCESS citada corresponde a un commit anterior a los últimos tests añadidos.
 
 La siguiente integración se hará por absorción selectiva y pruebas de recorrido. No se crearán motores ni directores paralelos. No se declara aceptación E2E ni se habilita ejecución productiva por esta auditoría.
+
+
+## 21.6 Contrato técnico compartido de las nueve etapas y QCID — 2026-12-25
+
+Se centralizaron los nueve identificadores generales en `packages/scc_governance/src/scc_core/lifecycle_stages.py`. El módulo expone `LIFECYCLE_STAGE_IDS` y `require_lifecycle_stage_id()`. `lifecycle_context.py` importa el contrato en lugar de mantener una segunda definición local. La prueba existente de rechazo de identificadores no canónicos permanece asociada al ensamblador de contexto.
+
+La línea SCC (PR #23, rama `integration/qcid-snapshot-governance-reconciliation-20261225`) incorpora el mismo contrato en `src/scc_core/lifecycle_stages.py` para sus stores de gobierno:
+- QCID añade el campo nullable `lifecycle_stage_id` a las evaluaciones. Las nuevas evaluaciones pueden vincularse a uno de los nueve IDs; `lifecycle_stage` conserva su etiqueta histórica.
+- La migración de esquema QCID v1→v2 agrega la columna y el índice sin reescribir registros existentes.
+- `assess_gate` consulta por ID canónico cuando recibe uno de los nueve identificadores; mantiene la consulta exacta por etiqueta para registros heredados.
+- Project Director valida `lifecycle_stage_id` cuando se incluye en el contenido de un baseline. El campo `stage_id` histórico se conserva y no se reinterpreta automáticamente.
+
+No existe equivalencia semántica aprobada entre etiquetas QCID históricas como `DISCOVERY`, `VALIDATION`, `TESTING`, `ARCHITECTURE`, `RELEASE` y las nueve etapas generales. No se migran ni se renombran. Los números de etapa de Ruta A/B y los gates del estándar de fábrica siguen siendo coordenadas distintas.
+
+**Estado de evidencia:** los cambios de código y las pruebas nuevas están en ramas de trabajo. No se han ejecutado pruebas Python ni se declara CI PASS para estos HEADs. La migración v1→v2 debe probarse contra una base de datos QCID preexistente antes de retirar Draft o fusionar PR #23. La integración no concede autoridad de ejecución a QCID ni a Project Director.
