@@ -146,3 +146,20 @@ Las pruebas añadidas no se han ejecutado en este cambio. No declarar PASS, CI, 
 ## 11. Estado de PR y operación
 
 PR #51 permanece Draft y abierto. No se fusiona, no se habilita ejecución productiva y no se ejecutan GitHub Actions como parte de este trabajo. Los cambios se mantienen en la rama de integración para revisión y endurecimiento posterior.
+
+
+## 8.2. Aclaración de alcance: Project Director es un sistema integrado
+
+El Project Director no es un Gantt ni un único módulo. Su función de Sistema Inteligente de Dirección y Optimización de Proyectos se implementa de forma distribuida y coordinada en SCC-CAYU:
+
+- Dirección estratégica: objetivos/planes persistentes, intake y rutas A/B.
+- Planificación: DependencyPlanner, dependencias/olas, revisiones, CPM y cronograma versionado.
+- Dirección de especialistas: OPC Agent Director/Selector + Prompt Director + SpecialistAssignmentStore con autorización SCC.
+- Coordinación: SCC governed dispatch y CAYU como runtime operativo.
+- Supervisión: ProjectMonitoringService con tarea, dependencia, operación, asignación, cronograma y registros.
+- Optimización/recomendaciones: CPM, comprobación de capacidad, registros de recomendaciones y escenarios.
+- Calidad/riesgos: QCID, hallazgos, verificación, recomendaciones de gates, mitigaciones y registros de riesgo.
+- Mejora continua: propuestas QCID, lecciones y registros versionados.
+- Replanificación/continuidad: nuevas revisiones de plan y cronograma enlazadas, memoria de proyecto y continuidad.
+
+Esta es la arquitectura integrada; no se debe duplicar en un segundo Project Director. La implementación de los módulos se considera presente en esta línea, con límites operativos explícitos: actuals de CAYU requieren timestamps autenticados; disponibilidad dinámica requiere telemetría real; CPM y capacidad no son aún un solver de recursos multi-restricción; la aprobación y los gates siguen siendo decisiones SCC. Las pruebas de los últimos cambios se han escrito pero no se han ejecutado en este entorno.
