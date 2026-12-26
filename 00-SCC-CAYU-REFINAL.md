@@ -1790,3 +1790,12 @@ Se recuperaron los logs del workflow del HEAD anterior `d032bfed`. Los fallos re
 **Estado de validación:** los cambios se publicaron en la rama, pero no se ha obtenido todavía un nuevo workflow asociado al HEAD posterior a estas correcciones. Los resultados previos (580 passed, 2 failed, 34 subtests en SCC) describen el HEAD anterior y no validan estas correcciones. No declarar CI verde.
 
 Siguiente paso: ejecutar el workflow completo sobre el HEAD actualizado y corregir cualquier fallo adicional. Después validar el contenedor SCC, el bootstrap de prueba, la autenticación worker y la cadena de ejecución/reconciliación. PR #52 continúa abierto, Draft y sin merge.
+
+
+## 24.35 Credenciales independientes en la frontera SCC ↔ CAYU — 2026-12-26
+
+Se revisó la ruta HTTP de oportunidad en `cayu-app/integrations/http/__init__.py` y el cliente en `packages/opc_agents/src/opc_agents/scc_dispatch.py`. La frontera SCC→CAYU utiliza `CAYU_SCC_DISPATCH_TOKEN` para proteger el endpoint interno de CAYU. La comunicación CAYU→SCC usa `SCC_API_BASE_URL` y `SCC_API_BEARER_TOKEN`; las mutaciones de worker además usan `SCC_WORKLOAD_TOKEN_KEYS` y el token HMAC de un solo uso.
+
+Se añadió `CAYU_SCC_DISPATCH_TOKEN` a `.env.example` como secreto independiente. No debe reutilizarse como bearer SCC ni como clave HMAC. El secreto HMAC del cliente CAYU debe corresponder al key id configurado en `SCC_WORKLOAD_TOKEN_KEYS`; la clave se comparte únicamente entre esos dos componentes y nunca se publica.
+
+**Estado:** documentación de configuración actualizada. No se configuraron secretos reales ni se ejecutó una llamada E2E contra servicios levantados. La presencia de rutas y clientes no demuestra conectividad operativa. Próxima validación: comprobar ambos sentidos de la frontera en un entorno aislado y verificar rechazo de credenciales incorrectas.
