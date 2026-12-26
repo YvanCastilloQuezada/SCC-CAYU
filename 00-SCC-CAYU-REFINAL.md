@@ -1629,3 +1629,16 @@ Se añadió la tabla append-only route_c_review_decision_bindings en el SQLite c
 LifecycleGovernanceService.bind_route_c_review_to_decision() valida la review contra su dossier exacto, verifica la decisión humana APPROVED mediante el ledger SCC y exige que exista la transición persistida con el mismo proyecto, solicitud, fase, digest y digest de aprobación. Solo entonces añade el vínculo inmutable. authorize_route_c_stage_11_from_store() exige que los decision_id suministrados coincidan con los vínculos persistidos de C6 y C10 antes de llamar al productor C11.
 
 Se añadió una prueba del vínculo inmutable, idempotencia exacta y rechazo de reasignación. No se ejecutaron tests ni E2E. La vinculación requiere invocar explícitamente el método de lifecycle después de persistir review y transición; aún no hay endpoint de registro/revisión ni composición productiva activa.
+
+
+## 24.27 Corrección del cableado HTTP C11 y de la sintaxis de la API — 2026-12-26
+
+La relectura del archivo `packages/scc_governance/src/scc_core/api.py` encontró dos defectos introducidos en el handler C11: (1) el código del handler contenía secuencias literales `\\n` en lugar de saltos de línea Python, lo que invalidaba la sintaxis del módulo; y (2) `create_app()` no declaraba el parámetro `route_c_application`, aunque el handler y las pruebas ya intentaban inyectarlo. En consecuencia, la ruta no podía considerarse conectada ni siquiera a nivel de construcción de la aplicación.
+
+Corrección aplicada:
+- Se restituyeron los saltos de línea reales en el bloque del handler C11 y en la constante de permiso.
+- Se añadió `route_c_application: Any | None = None` a la firma de `create_app()`, manteniendo la inyección opcional y fail-closed cuando no existe fachada.
+- Se unificó el manejo de `PermissionError` con los errores de autorización para responder 403, evitando convertir una denegación de la fachada en un 500 genérico.
+- Se releyó el archivo desde la rama y se verificó que no quedan secuencias literales `\\n`, que la firma contiene el parámetro y que el handler conserva la resolución de principal y comprobación de permiso antes de delegar.
+
+**Estado de verificación:** corrección escrita y releída en GitHub. No se ejecutó compilación Python, pytest ni prueba HTTP en runtime; no se declara PASS. El composition root sigue sin estar identificado/conectado: la fachada solo queda operativa cuando el ensamblador real de la aplicación inyecta `route_c_application`, el resolver de principal y el resolver confiable de credenciales. Tampoco existen aún endpoints de alta/consulta de dossiers y reviews. PR #52 continúa Draft, abierto y sin merge.
