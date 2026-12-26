@@ -807,3 +807,8 @@ Se añadieron pruebas de importación de las capacidades de protección del repo
 ### 20.1 Corrección de prueba del mapeo GPU
 
 La prueba se alineó con el mapeo por EnvironmentFile del unit file; verifica los valores CUDA0/CUDA1 en el env example y los puertos 11800/11801, sin exigir literales en ExecStart. CI pendiente.
+
+
+### 20.2 Preflight de worker exige las seis contribuciones
+
+El worker CAYU no inicia si `scc.reviewer` no está registrado. El handler conserva receipt v2 con identidad del ejecutor y generación del claim. Se actualizaron los tests del worker; CI pendiente.
