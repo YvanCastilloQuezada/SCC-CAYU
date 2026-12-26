@@ -7,11 +7,11 @@ Two independent `ik_llama.cpp` OpenAI-compatible servers:
 | GPU | Endpoint | Model family | Assigned agents |
 |---|---|---|---|
 | RTX 3060 12 GB | `http://127.0.0.1:11810/v1` | Gemma 4 12B | Strategy, Financial, Integrator |
-| RTX A400 4 GB | `http://127.0.0.1:11811/v1` | Gemma 4 E2B | Technical, Red Team |
+| RTX A400 4 GB | `http://127.0.0.1:11811/v1` | Gemma 4 E2B | Technical, Red Team, independent SCC reviewer |
 
 Each endpoint has its own provider, model identifier, process, context and VRAM. No multi-GPU model loading or VRAM aggregation is configured.
 
-Phase 1 launches Strategy, Technical and Financial as independent workflow steps. Strategy and Financial use the RTX 3060 endpoint; Technical uses the RTX A400 endpoint. The 3060 server controls its own request parallelism. Phase 2 runs Red Team on the A400. Phase 3 runs Integrator on the 3060.
+Phase 1 launches Strategy, Technical and Financial as independent workflow steps. Strategy and Financial use the RTX 3060 endpoint; Technical uses the RTX A400 endpoint. The 3060 server controls its own request parallelism. Phase 2 runs Red Team on the A400. Phase 3 runs Integrator on the 3060, followed by the independent SCC reviewer on the A400 before deterministic contract verification.
 
 ## 1. Verify both model servers
 
@@ -65,7 +65,7 @@ cd /path/to/SCC-CAYU/cayu-app
 uv run --no-sync cayu worker opportunity
 ~~~
 
-The single worker checks that all five agents are registered and both GPU endpoints return the configured exact model IDs before it claims a task. It processes one opportunity at a time, uses a 300-second lease, a one-hour handler timeout and abandoned-task reconciliation after 120 seconds, with at most two restarts.
+The single worker checks that all six model contributions are registered and both GPU endpoints return the configured exact model IDs before it claims a task. It processes one opportunity at a time, uses a 300-second lease, a one-hour handler timeout and abandoned-task reconciliation after 120 seconds, with at most two restarts.
 
 The server and worker must use the same CAYU database and ArtifactStore. If `CAYU_DATABASE_URL` is set, it must be identical in both processes; otherwise both must resolve to the same local database path.
 
@@ -83,7 +83,7 @@ SCC creates and authorizes the operation, reserves the deterministic CAYU runtim
 ## 6. Expected execution
 
 - Both `/v1/models` endpoints are reachable and their model IDs match the configured values.
-- The five agents execute in their assigned GPU groups.
+- The three independent judges, Red Team, integrator and independent SCC reviewer execute in their assigned GPU groups.
 - The workflow verifies and publishes the dossier to CAYU ArtifactStore, then reads it back.
 - SCC independently verifies the operation, authorization, dispatch intent, artifact identity and digests.
 - SCC reconciles actual token usage. Missing or unmeasured usage is incomplete, not zero.
