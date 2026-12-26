@@ -40,6 +40,12 @@ jobs:
         run: |
           PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q
 
+      - name: Route A intake persistence regression tests
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
+        working-directory: packages/opc_agents
+        run: |
+          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_project_intake.py tests/test_project_intake_store.py
+
   cayu-app:
     name: cayu-app (tests + check + OPC ArtifactStore)
     runs-on: ubuntu-latest
