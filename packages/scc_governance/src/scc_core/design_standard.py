@@ -106,6 +106,11 @@ class DesignStandardStore:
                 review_status TEXT NOT NULL CHECK(review_status IN ('DRAFT','REVIEWED','APPROVED','REJECTED')),
                 created_at TEXT NOT NULL, UNIQUE(project_id, artifact_type, version)
             );
+            CREATE TABLE IF NOT EXISTS design_artifact_reviews(
+                artifact_review_id TEXT PRIMARY KEY, artifact_id TEXT NOT NULL REFERENCES design_artifacts(artifact_id),
+                reviewer_id TEXT NOT NULL, decision TEXT NOT NULL CHECK(decision IN ('REVIEWED','APPROVED','REJECTED')),
+                rationale TEXT NOT NULL, created_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS design_controls(
                 control_id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(project_id),
                 control_key TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('PASS','FAIL','NA')),
@@ -188,8 +193,8 @@ class DesignStandardStore:
         if not isinstance(content, dict) or not content: raise ValidationError("artifact content is required")
         refs = sorted({_required(x, "evidence_ref") for x in evidence_refs})
         if not refs: raise ValidationError("artifact requires evidence references")
-        if review_status not in {"DRAFT", "REVIEWED", "APPROVED", "REJECTED"}:
-            raise ValidationError("invalid artifact review status")
+        if review_status != "DRAFT":
+            raise ValidationError("artifact authors can only create DRAFT; reviewers must use review_artifact")
         with closing(self._connect()) as conn:
             row = conn.execute("SELECT COALESCE(MAX(version),0) AS v FROM design_artifacts WHERE project_id=? AND artifact_type=?",
                                (project_id, kind)).fetchone()
@@ -199,6 +204,22 @@ class DesignStandardStore:
                          (artifact_id, project_id, kind, version, _json(content), _digest(content),
                           _required(owner_id, "owner_id"), _json(refs), review_status, utc_now()))
             return artifact_id
+
+    def review_artifact(self, *, artifact_id: str, reviewer_id: str,
+                        decision: str, rationale: str) -> str:
+        if decision not in {"REVIEWED", "APPROVED", "REJECTED"}:
+            raise ValidationError("invalid artifact review decision")
+        reason = _required(rationale, "rationale")
+        with closing(self._connect()) as conn:
+            artifact = conn.execute("SELECT owner_id FROM design_artifacts WHERE artifact_id=?", (artifact_id,)).fetchone()
+            if artifact is None:
+                raise NotFoundError("design artifact not found")
+            reviewer = _required(reviewer_id, "reviewer_id")
+            if reviewer == artifact["owner_id"]:
+                raise ConflictError("artifact review must be independent from its author")
+            review_id = new_id()
+            conn.execute("INSERT INTO design_artifact_reviews VALUES(?,?,?,?,?,?)", (review_id, artifact_id, reviewer, decision, reason, utc_now()))
+            return review_id
 
     def record_control(self, *, project_id: str, control_key: str, status: str,
                        rationale: str, evidence_refs: list[str], reviewer_id: str) -> str:
@@ -225,7 +246,7 @@ class DesignStandardStore:
         if decision == "APPROVED" and findings:
             raise ConflictError("APPROVED review cannot retain unresolved findings")
         with closing(self._connect()) as conn:
-            artifacts = conn.execute("SELECT artifact_type,version,content_digest,review_status FROM design_artifacts WHERE project_id=?",
+            artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest,owner_id FROM design_artifacts WHERE project_id=?",
                                      (project_id,)).fetchall()
             latest = {}
             for a in artifacts:
@@ -234,8 +255,11 @@ class DesignStandardStore:
             manifest = {k: latest[k] for k in sorted(latest)}
             if set(manifest) != set(DESIGN_ARTIFACTS):
                 raise ConflictError("formal review requires all eleven Design Package artifacts")
-            if any(a["review_status"] not in {"REVIEWED", "APPROVED"} for a in manifest.values()):
-                raise ConflictError("all Design Package artifacts must be reviewed before formal review")
+            for artifact in manifest.values():
+                review = conn.execute("SELECT reviewer_id,decision FROM design_artifact_reviews WHERE artifact_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                                      (artifact["artifact_id"],)).fetchone()
+                if review is None or review["decision"] not in {"REVIEWED", "APPROVED"}:
+                    raise ConflictError("all Design Package artifacts require independent review")
             if decision == "APPROVED" and len(manifest) != 11:
                 raise ConflictError("complete Design Package required")
             review_id = new_id()
@@ -253,7 +277,7 @@ class DesignStandardStore:
             phase_map = {r["phase"]: r["status"] for r in phases}
             missing_phases = [p for p in range(10) if phase_map.get(p) != "READY"]
             if missing_phases: raise ConflictError(f"baseline blocked; phases not READY: {missing_phases}")
-            artifacts = conn.execute("SELECT artifact_type,version,content_digest,review_status FROM design_artifacts WHERE project_id=?",
+            artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest FROM design_artifacts WHERE project_id=?",
                                      (project_id,)).fetchall()
             latest = {}
             for a in artifacts:
@@ -261,9 +285,12 @@ class DesignStandardStore:
                     latest[a["artifact_type"]] = dict(a)
             if set(latest) != set(DESIGN_ARTIFACTS):
                 raise ConflictError("baseline requires all eleven Design Package artifacts")
-            if any(a["review_status"] not in {"REVIEWED", "APPROVED"} for a in latest.values()):
-                raise ConflictError("baseline requires reviewed artifacts")
-            controls = conn.execute("SELECT control_key,status,rationale,evidence_refs_json FROM design_controls WHERE project_id=?",
+            for artifact in latest.values():
+                review = conn.execute("SELECT decision FROM design_artifact_reviews WHERE artifact_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                                      (artifact["artifact_id"],)).fetchone()
+                if review is None or review["decision"] not in {"REVIEWED", "APPROVED"}:
+                    raise ConflictError("baseline requires independently reviewed artifacts")
+            controls = conn.execute("SELECT rowid AS seq,control_key,status,rationale,evidence_refs_json FROM design_controls WHERE project_id=? ORDER BY rowid",
                                     (project_id,)).fetchall()
             latest_controls = {}
             for c in controls: latest_controls[c["control_key"]] = dict(c)
