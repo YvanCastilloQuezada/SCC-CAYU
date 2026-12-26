@@ -40,14 +40,14 @@ La integración utiliza un servicio SCC independiente y almacenamiento separado.
 
 ## Native task creation and retry policy
 
-Do not blindly retry a timed-out SCC→CAYU task submission. The current public scoped CAYU `POST /tasks` route does not expose the native `TaskCreationOperation` receipt/replay contract. A stable task ID is not a substitute for an atomic durable operation receipt. Until the supported public host boundary is available, keep the operation fail-closed after ambiguous submission and reconcile using durable evidence; do not access CAYU private stores.
+Do not blindly retry a timed-out SCC→CAYU submission and do not call `CayuApp.create_task()` as a substitute for exact replay. The supported internal opportunity dispatch boundary is `submit_opportunity_evaluation()` in `cayu-app/operations/opportunity_dispatch.py`; it uses CAYU 0.28.0 `CayuApp.create_task_operation()` with `TaskCreationOperation(operation_id=intent_id, declaration=...)`. The native task-store receipt is authoritative for ambiguous retries. A replay must preserve the exact operation ID, deterministic task ID, task type and immutable input. Changed content, a deleted task behind an existing receipt, or a store without native exact-operation support must fail closed. Do not query or mutate CAYU private SQLite tables outside the native API.
 
 
 ## Intake, evaluación y autorización
 
 El usuario inicia el encargo con Copilot. SCC registra el pedido, pero el registro no autoriza inversión ni ejecución. Project Director coordina clasificación y estudios previos; Discovery, prefactibilidad y factibilidad preceden a la decisión de inversión/intervención SCC. La definición formal de objetivos y alcance se realiza después de una decisión favorable. El diseño, Snapshot y autorización de ejecución vienen después.
 
-No usar un endpoint de preparación D3 como sustituto de la decisión SCC ni confundir `PREPARED_PENDING_SCC_APPROVAL` con aprobación. Tampoco reintentar una creación CAYU ambigua como si `CayuApp.create_task` expusiera el recibo durable nativo. Consultar el documento rector, sección 7, y la matriz de aceptación antes de operar.
+No usar un endpoint de preparación D3 como sustituto de la decisión SCC ni confundir `PREPARED_PENDING_SCC_APPROVAL` con aprobación. Para despacho, utilizar exclusivamente `submit_opportunity_evaluation()` y el contrato nativo `TaskCreationOperation`; la recuperación debe reproducir la misma operación y verificar su recibo durable. Consultar `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` para el orden vigente y la matriz de aceptación.
 
 
 ## Native CAYU worker container
@@ -76,3 +76,8 @@ docker compose --profile worker stop cayu-worker
 ~~~
 
 Do not start multiple opportunity worker instances against the same task store. The CAYU worker configuration requires one process for abandoned-task reconciliation.
+
+
+## Estado de vigencia de este runbook — 2026-12-26
+
+La política antigua que afirmaba que la ruta vigente no disponía de replay nativo quedó superada por el puente de despacho implementado en `cayu-app/operations/opportunity_dispatch.py`. La ruta vigente usa `TaskCreationOperation` y recibo durable del task store SQLite. Este runbook no autoriza reintentos arbitrarios: solo replay exacto a través de `submit_opportunity_evaluation()`. La E2E integral cross-process continúa pendiente y debe seguir el expediente raíz `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`.
