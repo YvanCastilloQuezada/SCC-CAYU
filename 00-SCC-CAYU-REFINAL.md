@@ -1899,3 +1899,18 @@ Se absorbieron la auditoría de rutas A/B, la evidencia de dependencias PR, la d
 **Brecha técnica de producción confirmada por el mapeo nativo:** el adapter actual todavía llama `CayuApp.create_task`; no expone el recibo durable de `TaskCreationOperation`. La E2E de una tarea no prueba replay atómico tras timeout ambiguo. La siguiente integración requiere una frontera pública soportada en CAYU 0.28.0; no se permite acceso privado al task store ni un segundo motor.
 
 Referencias especializadas: `CAYU-0.28.0-SCC-INTERFACE-MAPPING.md`, `docs/IK-LLAMA-PROVIDER.md`, `docs/CAYU-CAPABILITY-SELECTOR.md`, `docs/OPENCODE-23-CAPABILITIES-INTEGRATION-PLAN.md`, `docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md` y `cayu-app/docs/EXECUTION_PROFILE_LOCAL_DEV.md`.
+
+
+## 24.46 Endurecimiento de Design Standard — 2026-12-26
+
+Se realizó una segunda pasada de endurecimiento sobre la implementación ejecutable del estándar de diseño:
+
+1. La fase 8 ya no acepta un identificador de revisión arbitrario: exige una revisión formal APPROVED existente y perteneciente al mismo proyecto.
+2. La revisión formal valida la estructura de hallazgos y condiciones; APPROVED no puede conservar hallazgos ni condiciones pendientes.
+3. El revisor formal debe ser independiente de los propietarios de todos los artefactos vigentes, además de mantenerse la revisión independiente por artefacto.
+4. El Snapshot congelado incorpora el contenido completo de la evidencia de cada fase, su digest, estado y autor. Su hash queda vinculado a la evidencia, no solamente al estado READY.
+5. La escritura de fases y la congelación del baseline se serializan con transacciones SQLite de escritura inmediata para reducir carreras entre escritores concurrentes.
+6. Verificación y aceptación validan el formato SHA-256 del Snapshot y los campos de actor/evidencia antes de persistir.
+7. La API de Design Standard valida campos obligatorios y opcionales por endpoint y rechaza campos desconocidos o ausentes como errores de validación.
+
+**Límite de verificación:** estos cambios están publicados en la rama de integración, pero no se declara suite ejecutada ni CI verde sobre el nuevo HEAD. Tampoco se declara E2E real de CAYU. Permanecen pendientes la comprobación automatizada del HEAD exacto, la autenticidad de referencias externas de evidencia, la garantía de identidad humana productiva y la atomicidad distribuida entre la autorización SCC existente y el estado del Snapshot. PR #52 permanece abierto como Draft; no se fusiona ni se habilita ejecución productiva.
