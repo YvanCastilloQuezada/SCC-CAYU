@@ -1370,5 +1370,35 @@ resistencia a fallo físico, pérdida de energía, corrupción deliberada ni
 política de backup/restauración.
 
 Commit de prueba: `30da422a4cf5a76de9778181f45c0ba5b23161fd`.
-**Estado: pendiente de CI.** No declarar este endurecimiento como PASS hasta
-que el job `cayu-app` ejecute la suite y termine correctamente.
+
+### Resultado CI — integridad SQLite — 2026-12-26
+
+La ejecución GitHub Actions `51923723390` terminó con los cuatro jobs en
+`success`: `cayu-app`, `scc_governance`, `opc_agents` y
+`scc-container`.
+
+Detalle del job `cayu-app` (`160536793988`):
+- `cayu check --fail-on warning --json`: código de salida correcto y
+  `diagnostics: []`. Esto no certifica seguridad ni readiness productivo;
+  el propio informe marca varias dimensiones de service_evidence como no
+  evaluadas/no declaradas.
+- Suite completa: **68 passed**, 1 warning de deprecación Starlette/httpx,
+  en 25.40 s.
+- OPC ArtifactStore adapter: **4 passed**.
+- Dependencia resuelta: `cayu==0.28.0`.
+
+Por tanto, pasó el test multiproceso que verifica dispatch idempotente,
+reapertura del almacén, existencia de una sola tarea, `PRAGMA integrity_check`
+igual a `ok` y `PRAGMA foreign_key_check` vacío. La advertencia Starlette/httpx
+no hizo fallar la suite.
+
+**Límites de la evidencia:** se valida la integridad estructural y referencial
+después del escenario de concurrencia multiproceso implementado. No se acredita
+todavía muerte abrupta del proceso entre commit y acknowledgement, fallo de
+energía, corrupción física, backup/restauración, multi-host ni E2E HTTP completo
+SCC→CAYU. No se habilita ejecución productiva.
+
+Run: `51923723390`. Job CAYU: `160536793988`.
+Commit de prueba: `30da422a4cf5a76de9778181f45c0ba5b23161fd`.
+Commit documental: se registra en el historial Git de esta rama.
+PR #56 permanece Draft, abierta y sin fusionar.
