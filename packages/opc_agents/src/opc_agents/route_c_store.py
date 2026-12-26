@@ -159,6 +159,13 @@ class SQLiteRouteCStore:
             db.execute("COMMIT")
         return review.review_id
 
+    def get_dossier_for_review(self, review_id: str) -> RouteCStageDossier:
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT dossier_id FROM route_c_reviews WHERE review_id=?", (review_id,)).fetchone()
+        if row is None:
+            raise RouteCStoreError("Route C review not found")
+        return self.get_dossier(row["dossier_id"])
+
     def get_review(self, review_id: str) -> RouteCStageReview:
         with closing(self._connect()) as db:
             row = db.execute(
