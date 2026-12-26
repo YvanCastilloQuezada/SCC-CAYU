@@ -54,6 +54,17 @@ def test_workload_token_is_single_use_and_tamper_evident(tmp_path):
     with pytest.raises(AuthorizationError):
         verifier.resolve({"HTTP_X_SCC_WORKLOAD_TOKEN": altered})
 
+    # Non-canonical Base64URL aliases can decode to the same signature bytes.
+    # The verifier must reject alternate encodings rather than accept malleable tokens.
+    token = _token()
+    header, claims, signature = token.split(".")
+    alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
+    last_index = alphabet.index(signature[-1])
+    alias_index = (last_index & 0b110000) | ((last_index ^ 1) & 0b001111)
+    alias = ".".join((header, claims, signature[:-1] + alphabet[alias_index]))
+    with pytest.raises(AuthorizationError):
+        verifier.resolve({"HTTP_X_SCC_WORKLOAD_TOKEN": alias})
+
 
 def test_token_cannot_select_an_unconfigured_motor_or_permissions(tmp_path):
     verifier = WorkloadTokenVerifier(tmp_path / "scc.sqlite3", KEYS)
