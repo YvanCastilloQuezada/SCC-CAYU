@@ -2146,8 +2146,19 @@ El uso durable requiere las seis sesiones. El reviewer se registra en A400; RTX 
 
 ### 24.41.7 Estado de PR y límites
 
-El PR #56 fue consolidado en el PR #1 mediante merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, cuyos padres son el HEAD consolidado de #56 y el HEAD actualizado de #1. La rama fundacional de #1 fue fast-forwarded a ese commit. **Solo queda PR #1 abierto**. Su base es `main`, pero GitHub informa `mergeable=false`; no se fuerza merge ni se declara listo para producción.
+El PR #56 fue consolidado en el PR #1 mediante merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, cuyos padres son el HEAD consolidado de #56 y el HEAD actualizado de #1. La rama fundacional de #1 fue fast-forwarded a ese commit. **Solo queda PR #1 abierto**. Su base es `main` y GitHub informa `mergeable=true` tras incorporar la cabeza de main como segundo padre en el merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`. CI #2313 está pendiente; no se fusiona el PR ni se declara listo para producción.
 
 Las suites de componentes están verdes en el run #2301. La E2E integral en una sola corrida —SCC HTTP independiente, CAYU HTTP, worker nativo independiente, SQLite persistente, ArtifactStore real, recibo/readback, reconciliación, interrupción, recuperación y replay— todavía no está acreditada. Tampoco se ha demostrado inferencia GPU live ni terminación remota de inferencia tras cancelación.
 
 Los PR cerrados no implican borrado de sus ramas remotas. El conector disponible no expone delete-ref; no se afirma que las ramas se hayan borrado. Su eliminación requiere una operación Git remota separada después de verificar que ninguna rama cerrada sea dependencia de un PR abierto.
+
+
+### 24.41.8 Integración de main y configuración de inferencia local
+
+Se integró la cabeza de `main` (`67a7686f232f1d2aad77b900ba22028d5538eb11`) en la rama de PR #1 mediante merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`, preservando el head anterior de PR #1 como primer padre. La comparación encontró 28 rutas tocadas por ambas líneas: 11 ya eran idénticas y 17 se resolvieron conservando las versiones más avanzadas de PR #1 (rutas A/B/C de 12 fases, workflow de seis contribuciones, receipt v2, durable usage y proveedores). Se importaron 15 rutas de main que faltaban: CHANGELOG, ADR-0003, el protocolo de protección de repositorio y los presets systemd/scripts de inferencia.
+
+Los presets mantienen RTX 3060 y RTX A400 como servicios separados; se actualizaron los puertos a **11800** y **11801** para coincidir con los endpoints locales actuales. Los scripts `install.sh` y `verify.sh` no usan `set` ni `exit`; no se ejecutaron ni se habilitaron servicios. La documentación exige verificar modelo, device mapping, puertos y disponibilidad antes de instalar.
+
+No se importó `cayu-app/scripts/run_cayu_http_server.py`: el launcher separado quedó supersedido por el CLI nativo `cayu serve` y el router de integración ya existente. Tampoco se recuperó la copia antigua de `docs/00-RUTA-COMPLETA-E2E-SCC-CAYU.md`; se conserva el documento canónico en raíz y el puntero de compatibilidad.
+
+El PR #1 ahora es mergeable frente a main, pero permanece abierto/Draft hasta el CI nuevo y la E2E integral.
