@@ -267,6 +267,8 @@ class DesignStandardStore:
         unsupported_fields = sorted(set(evidence) - allowed_fields)
         if unsupported_fields:
             raise ValidationError(f"phase {phase} evidence contains unsupported fields: {unsupported_fields}")
+        if phase == 4 and evidence.get("decision") == "CONDITIONAL_GO" and not evidence.get("conditions"):
+            raise ValidationError("CONDITIONAL_GO requires explicit decision conditions")
         for field in PHASE_TEXT_FIELDS | Q_TEXT_FIELDS:
             if field in evidence:
                 _required(evidence[field], field)
@@ -361,6 +363,7 @@ class DesignStandardStore:
             conn.execute("INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
                          (evidence_id, project_id, route, phase, status, evidence_json,
                           _digest(evidence), actor, utc_now()))
+            conn.commit()
             return evidence_id
 
     def record_artifact(self, *, project_id: str, artifact_type: str, content: dict,
