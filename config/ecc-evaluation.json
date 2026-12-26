@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "purpose": "Autonomous, evidence-based evaluation of ECC logical capabilities by two independently identified local model endpoints",
+  "source_root": "vendor/ECC",
+  "inventory_output": "reports/ecc-capability-inventory.json",
+  "evaluation_output": "var/ecc-evaluation",
+  "evaluators": [
+    {
+      "id": "endpoint_11800",
+      "base_url": "http://127.0.0.1:11800/v1",
+      "model": "auto",
+      "enabled": true
+    },
+    {
+      "id": "endpoint_11801",
+      "base_url": "http://127.0.0.1:11801/v1",
+      "model": "auto",
+      "enabled": true
+    }
+  ],
+  "limits": {
+    "request_timeout_seconds": 180,
+    "max_source_chars": 18000,
+    "max_parallel_evaluators": 2
+  },
+  "policy": {
+    "default_mode": "static_review",
+    "execute_upstream_code": false,
+    "allow_network": false,
+    "allow_shell": false,
+    "allow_write_outside_lab": false,
+    "require_scc_authorization_for_execution": true,
+    "require_independent_evaluations": true,
+    "disagreements_require_adjudication": true
+  },
+  "rubric": {
+    "usefulness": "Does this capability solve a concrete engineering or operational need?",
+    "correctness": "Is its behavior technically sound and supported by evidence?",
+    "security": "What access, trust, injection, exfiltration, or destructive risks exist?",
+    "integration_cost": "What dependencies, configuration, and maintenance burden are introduced?",
+    "overlap": "Does it duplicate OpenCode, ECC, CAYU, or SCC native capabilities?",
+    "gpu_suitability": "Can the configured local models evaluate or use it within available memory and context?"
+  },
+  "source_revision": "794513ac4b188d2bca645a9e44e258c89c8ba92e"
+}

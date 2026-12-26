@@ -55,5 +55,11 @@ class OpportunityDigestTests(unittest.TestCase):
             opportunity_request_digest(invalid)
 
 
+    def test_missing_authorized_scope_field_is_rejected(self):
+        invalid = dict(self.request)
+        invalid.pop("scc_task_id")
+        with self.assertRaises(ValueError):
+            opportunity_request_digest(invalid)
+
 if __name__ == "__main__":
     unittest.main()
