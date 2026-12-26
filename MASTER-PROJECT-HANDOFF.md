@@ -1976,3 +1976,31 @@ Implementar y ejecutar una prueba de aceptación en CI que inicie procesos indep
 ### Límites
 
 No se modifica `main`, no se fusiona PR #1, no se habilita producción y no se afirma que la E2E completa esté superada. Las cuatro suites CI verdes validan sus jobs actuales, no la cadena integral descrita arriba.
+
+
+## 13.27 Perfil de desarrollo y seam de preflight del worker — 2026-12-26
+
+### Política de credenciales en desarrollo
+
+- Las claves de desarrollo/CI son valores efímeros y explícitamente no productivos. Se usan únicamente en bases SQLite y procesos aislados de prueba.
+- No se sustituyen, invalidan ni rotan credenciales productivas desde esta etapa: todavía no se ha autorizado un despliegue operativo y no es necesario tocar secretos externos.
+- No se deben introducir claves débiles como defaults de despliegue ni copiar valores CI a `.env` de producción.
+- Las credenciales definitivas se provisionarán y rotarán en el gate de puesta en operación. El perfil de desarrollo no requiere claves reales de proveedor de modelos si se usa un proveedor determinista de pruebas.
+
+### Cambio implementado en CAYU
+
+Se añadió a `run_opportunity_worker()` el parámetro de inyección `runtime_preflight`, cuyo valor por defecto continúa siendo `require_opportunity_runtime`.
+
+- El arranque normal mantiene intacto el preflight productivo: seis agentes y ambos endpoints GPU deben estar disponibles antes de reclamar tareas.
+- Un harness hermético puede inyectar explícitamente su propio preflight desde código de prueba.
+- No se añadió una variable de entorno que permita desactivar el preflight productivo.
+- No se omitió la verificación de autorización SCC, el lease, el claim generation, el ArtifactStore ni `complete_managed_task()`.
+- Se añadió una prueba unitaria para el seam de inyección.
+
+Commits:
+- Worker: `659ec7d8b780e179f7a76aeef98cbc04f04559a6`.
+- Test: `cd1c7bf0a86694a5c800386cfb895e2d04e519c7`.
+
+### Estado de validación
+
+El cambio está registrado en la rama canónica. La prueba nueva aún debe pasar en GitHub Actions. Este seam prepara el harness de desarrollo; no acredita por sí mismo la E2E multiproceso ni permite declarar el worker real validado.
