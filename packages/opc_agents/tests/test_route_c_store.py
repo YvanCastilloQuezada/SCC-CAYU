@@ -68,5 +68,5 @@ def test_route_c_review_cannot_be_stored_against_another_dossier(tmp_path):
         reviewer_ref="scc:reviewer-1",
         reviewed_digest_sha256=dossier.digest_sha256,
     )
-    with pytest.raises(RouteCStoreError, match="already bound"):
-        store.put_review("missing-dossier", review)
+    with pytest.raises(RouteCStoreError, match="does not match"):
+        store.put_review("dossier-store-1", replace(review, decision="REJECTED"))
