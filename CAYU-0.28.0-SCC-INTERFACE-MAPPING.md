@@ -1,8 +1,8 @@
 # CAYU 0.28.0 — concrete public-interface mapping for SCC
 
-**Status:** Historical upstream interface inspection; not the status authority for the later integrated dispatch path  
+**Status:** Source-inspected mapping; no SCC adapter implemented  
 **CAYU pin:** `v0.28.0`  
-**Inspection date:** 2026-12-21; historical snapshot reconciled 2026-12-23  
+**Inspection date:** 2026-12-21  
 **Contract basis:** [SCC–CAYU Integration Contract](SCC-CAYU-INTEGRATION-CONTRACT.md)
 
 ## 1. Scope and evidence
@@ -160,16 +160,121 @@ No specific BasicAuth, API-key, OAuth, or mTLS choice is made by this mapping.
 
 This document is a source-grounded technical mapping, not a claim of deployment readiness.
 
+## 10. Additional source verification — 2026-12-23
 
-## Current-state reconciliation (2026-12-23)
+A second inspection of the pinned CAYU 0.28.0 source and this repository's generated application confirms the following implementation constraints.
 
-This file is a pinned upstream source-interface study, not a current inventory of the SCC-CAYU integration. Its statements that SCC identity mapping, adapter wiring, or runtime integration are “not implemented” describe the state at the time of the original inspection and are superseded by the later integrated code path recorded in PR #32 and the root `00-SCC-CAYU-REFINAL.md`.
+### 10.1 The resource router is not mounted by this application
 
-Do not implement a second adapter or dispatcher from this source study. The integrated path uses the existing governed intent/authorization, dispatch code, CAYU-native task and worker lifecycle, and receipt correlation. Use this mapping only when a concrete question about the public CAYU 0.28.0 API requires checking the pinned upstream seam. E2E production acceptance remains subject to the current root plan.
+The current `cayu-app/app.py` composition root constructs `CayuApp`, registers the provider, environment, agents and verified-work handlers, but does not construct or mount `create_resource_router`.
 
+The configured `[tool.cayu.serve].routers` entry points to `integrations.http:build_router`. That router is the Agent's operator-facing `/app` UI and obtains its person identity from CAYU operator sign-in. It is not the SCC service-to-service resource API.
 
-## Precedencia y vigencia de la inspección — 2026-12-23
+Therefore, the existence of the upstream resource-router factory must not be described as a deployed SCC integration. A separate authenticated host router composition is still required.
 
-Este documento es una inspección histórica del upstream inmutable `v0.28.0`; no es un inventario del código integrado de SCC-CAYU ni una autoridad para declarar ausentes las conexiones posteriores. Las frases de las secciones anteriores que indican que la integración SCC no está implementada, montada o decidida describen únicamente el estado de la inspección upstream del 21-12-2026.
+### 10.2 Do not share CAYU storage with SCC governance
 
-Para el estado integrado consultar `00-SCC-CAYU-REFINAL.md` y `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`. El PR #32 contiene la línea de integración cross-process y los entrypoints del dispatcher/worker/adaptador. No reconstruir esas piezas a partir de este mapeo. La aceptación integral continúa exigiendo evidencia real de ejecución multiproceso, recibo durable, readback y recuperación idempotente.
+The SCC–CAYU boundary must use CAYU's public authenticated resource interfaces and SCC's own governance API. SCC must not open, mutate, or share CAYU's SQLite database, task store, session store, or private runtime modules. Likewise, a CAYU process must not open SCC's SQLite governance database.
+
+A MotorRegistry record or permit remains SCC-owned governance data. It cannot be consumed by direct cross-process SQLite access from CAYU. Any runtime enforcement must be mediated by an authenticated public boundary and the CAYU host's trusted policy callback.
+
+### 10.3 Resource policy is subject-scoped, not a task-specific permit callback
+
+In the pinned source, `ResourceAccessPolicy.resolve(subject)` receives the authenticated subject and returns a versioned `ResourceAccessDecision` / grant. The resource router then creates `ScopedCayuAccess`; task creation is checked against the task grant and access labels.
+
+This is a suitable native enforcement point for subject, resource, action, policy revision and expiry. It is not, by itself, a callback that receives SCC's `intent_id`, `authorization_id`, request digest or one-time MotorRegistry permit at the instant of task creation.
+
+Do not claim that a single-use SCC permit is consumed by CAYU merely because a permit reference is present in task metadata or labels. If the final design requires single-use consumption, it must be explicitly mediated at an authenticated admission boundary and proven atomic with native task creation/replay. Otherwise use the native CAYU admission/recovery contract and a bounded, versioned resource grant without inventing a second task engine.
+
+### 10.4 Task creation idempotency remains a separate proof obligation
+
+The pinned `TaskCreate` model exposes `task_id`, `event_id`, and `retry_key` fields with specific validation semantics. The `TaskStore` interface also exposes `create_task_operation(request, operation)` and a durable creation receipt contract. However, the scoped resource-router `POST /tasks` handler calls `handle.tasks.create(...)`; this inspection does not prove that the public endpoint maps a caller-stable SCC operation identifier to `create_task_operation` or provides the required replay semantics.
+
+Before any submission retry is enabled, inspect and test the exact native creation path used by the deployed host. A timeout followed by an unverified second `POST /tasks` is not acceptable.
+
+### 10.5 Updated verified state
+
+| Item | Verified state |
+|---|---|
+| Pinned CAYU 0.28.0 public resource router | Present in upstream source |
+| Resource router mounted in this generated app | Not mounted |
+| SCC-specific authenticate callback | Not implemented |
+| SCC-backed CAYU ResourceAccessPolicy | Not implemented |
+| Cross-database sharing | Prohibited |
+| Single-use permit consumed atomically with native task creation | Not established |
+| Public task-create replay contract for SCC idempotency | Not established |
+| End-to-end SCC → CAYU → durable evidence | Not implemented / not tested |
+
+These findings supersede any interpretation that the presence of an SCC-side MotorRegistry permit or a generic task-create endpoint already establishes native CAYU admission. The implementation must use the pinned public CAYU contract and preserve SCC/CAYU storage and authority separation.
+
+## 11. Exact native task-creation boundary — 2026-12-23
+
+A focused inspection of the pinned CAYU v0.28.0 implementation and its conformance tests resolves part of the idempotency question. It also identifies a concrete gap between the native durable operation contract and the public scoped HTTP route.
+
+### 11.1 What is natively durable
+
+The pinned source contains:
+
+- TaskCreationOperation in src/cayu/tasks/operations.py, pairing a caller-stable operation_id with a declared task type and optional replay source.
+- TaskStore.create_task_operation(request, operation), whose contract requires atomic create/replay and an exact retained creation receipt.
+- The SQLite implementation in src/cayu/storage/tasks_sqlite.py, which computes a creation digest and writes the task plus cayu_task_creation_operations receipt inside the same verified transaction.
+- Conformance tests in tests/core/test_task_creation_operations.py covering repeat submission, conflicting content, restart persistence, post-commit cancellation/retry, and receipt-write rollback.
+
+This is real native CAYU evidence for the explicit create_task_operation API. It is not generic exactly-once behavior for every task creation path or every backend without checking that backend's support.
+
+### 11.2 What the public scoped HTTP route actually invokes
+
+The pinned src/cayu/server/resource_access.py declares:
+
+    @router.post("/tasks", status_code=201)
+    async def create_task(body: _TaskCreation, handle: ScopedCayuAccess = access_dependency):
+        return await _checked(handle.tasks.create(body.task, labels=body.labels))
+
+The pinned src/cayu/tasks/access.py implementation of ScopedTaskAccess.create calls self.__store.create_task(request), not self.__store.create_task_operation(request, operation).
+
+Consequently, the public scoped POST /tasks route does not expose the durable TaskCreationOperation receipt/replay contract. Supplying task_id, event_id, or retry_key does not make that route equivalent to create_task_operation.
+
+### 11.3 Integration consequence
+
+The SCC adapter must not treat the current public POST /tasks endpoint as safe for ambiguous timeout retries. Nor should it reach into CAYU private attributes or open CAYU storage directly.
+
+Before enabling governed submission, the integration needs one supported CAYU host boundary that:
+
+1. authenticates the SCC service identity independently of operator sign-in;
+2. obtains the subject-scoped CAYU admission and current resource grant;
+3. validates the SCC operation/authorization binding and immutable request digest;
+4. invokes the native TaskCreationOperation path with the same stable operation identity;
+5. atomically retains/replays the native creation receipt with the task, using the selected backend's supported implementation;
+6. returns the durable task identity and receipt for SCC correlation.
+
+The exact mechanism must be selected with the CAYU public API owners/contracts. If the existing public scoped access API cannot perform this operation, extend that API or provide a supported host composition seam; do not bypass it through private store access. Do not add a second queue, task engine, or independent dispatch ledger in CAYU.
+
+### 11.4 Corrected evidence matrix
+
+| Claim | Verified state |
+|---|---|
+| Native CAYU TaskCreationOperation contract exists | Confirmed in pinned source |
+| SQLite native implementation stores task and receipt transactionally | Confirmed in pinned source |
+| Native conformance tests cover replay, conflict, restart and rollback | Confirmed in pinned tests |
+| Public scoped POST /tasks invokes that operation contract | False; it invokes ScopedTaskAccess.create → TaskStore.create_task |
+| Public scoped route provides SCC operation-key replay | Not provided by the inspected route |
+| SCC host adapter can safely retry ambiguous submissions today | Not established |
+| SCC → CAYU → native durable receipt E2E | Not implemented / not tested |
+
+This section supersedes any broader reading of the earlier statement that the task-store operation contract might be available through the public scoped route. The durable contract exists, but the route does not currently expose it.
+
+## 12. SCC authorization now pins the approved execution motor — 2026-12-23
+
+The SCC governed-dispatch branch now requires the OWNER approval request to name an explicit registered, ACTIVE `motor_id`. SCC persists that selection in the existing authorization record under `limits.allowed_motor_ids`; it does not create a second authorization or infer the target from a later workload binding.
+
+At dispatch and on stable retry/recovery, SCC checks the authenticated workload's current MotorRegistry binding against the motor recorded in that original authorization. A mismatch fails closed before runtime submission. Legacy Snapshot authorizations without `allowed_motor_ids` are not accepted for Snapshot dispatch.
+
+Implications for the CAYU 0.28.0 host boundary:
+
+- The trusted CAYU admission policy must receive and enforce the SCC-approved motor as part of the operation scope; a client-supplied motor field is not authoritative.
+- A changed SCC workload-to-motor binding must not silently redirect an already-approved Snapshot operation.
+- The host must validate the SCC authorization/intent/digest and the approved motor in the same supported admission boundary that invokes native durable task creation.
+- This does not change the existing finding that public scoped `POST /tasks` currently uses `TaskStore.create_task`, not the native `TaskCreationOperation` receipt/replay path.
+- No shared SQLite access, private CAYU store access, or second admission ledger is permitted.
+
+This SCC change is CI-validated, but the corresponding CAYU host policy and native task-creation boundary remain unimplemented and require an E2E conformance test.
