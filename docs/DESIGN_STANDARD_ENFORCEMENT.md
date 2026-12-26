@@ -85,3 +85,23 @@ The following defensive controls were added to the implementation:
 These are code-level hardening changes. They do not establish production identity assurance, external evidence authenticity, full transactionality across SCC authorization and design snapshot stores, or live CAYU E2E completion. Those remain explicit validation boundaries.
 
 - A Snapshot can now receive only one terminal acceptance decision; a later contradictory ACCEPTED/REJECTED decision is rejected. Formal-review selection uses a deterministic timestamp/row order.
+
+
+## Second hardening pass — phase quality and Route Q
+
+The phase contract was expanded from presence-only checks to typed and semantic gates:
+
+- Discovery (1) requires research findings, defined user segments, alternatives, source references, sample size, confidence and limitations. Confidence is constrained to [0, 1].
+- Prefeasibility (2) requires options, constraints, preliminary risk/cost, a cost range, benefit hypothesis and structured option comparison.
+- Feasibility (3) requires technical and economic assessment, schedule, risk assessment, total cost of ownership, dependencies, sensitivity analysis and delivery capacity.
+- Investment decision (4) requires a decision reference, decision owner, rationale, explicit criteria, rejected options and conditions. CONDITIONAL_GO requires conditions; NO_GO requires documented rejected options.
+- Product definition (5) requires scope, requirements, measurable success metrics, exclusions, acceptance criteria, prioritization and traceability.
+- UX/UI/architecture (6) requires UX, UI, architecture, ADR references, accessibility, usability validation, architecture quality attributes and design-system references.
+- Security/integration/tests (7) requires threat model, integration contracts, test strategy, data classification, security controls, privacy assessment, failure modes and observability.
+- Formal review (8) remains bound to an actual approved review; the phase evidence itself must include evidence references.
+- Baseline (9) requires technical specification, implementation plan, acceptance criteria, release and rollback strategies, resource baseline and change control.
+- Every phase 0–9 requires non-empty evidence references. The payload is typed and rejects unsupported keys, empty lists, malformed objects, negative numeric values and invalid confidence/probability ranges.
+
+Route Q has additional quality-specific gates at phases 0–9: a structured quality signal; defect taxonomy, affected population and measured quality baseline/target; containment options and quality risk register; root-cause analysis, corrective cost and recurrence probability; quality decision owner and residual-risk disposition; corrective requirements and regression criteria; quality user journeys and accessibility regression; regression/security test matrices and quality observability; independent quality assessor; and quality exit thresholds, monitoring window and reopen triggers. The target quality must exceed the measured baseline, and the independent quality assessor cannot be the formal reviewer.
+
+This is an executable contract for the evidence submitted to SCC, not an automated proof that research, estimates, security analysis or test results are true. Evidence authenticity, source retrieval, independent assessor credentials and operational E2E remain separate verification responsibilities.
