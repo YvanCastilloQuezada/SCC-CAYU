@@ -327,6 +327,19 @@ def verify_cayu_opportunity_evidence(
     ):
         raise CayuEvidenceError("canonical SCC dispatch intent has no authenticated workload submission identity")
 
+    # Executor identity and claim generation must come from CAYU's native task
+    # inspection projection. Workflow result fields alone are not authoritative.
+    executor_identity = raw.get("worker_id")
+    claim_generation = raw.get("claim_generation")
+    if not isinstance(executor_identity, str) or not executor_identity.strip():
+        raise CayuEvidenceError("CAYU native task inspection omitted executor identity")
+    if type(claim_generation) is not int or claim_generation < 1:
+        raise CayuEvidenceError("CAYU native task inspection omitted a valid claim generation")
+    result_executor = raw.get("result", {}).get("executor_id") if isinstance(raw.get("result"), dict) else None
+    result_generation = raw.get("result", {}).get("claim_generation") if isinstance(raw.get("result"), dict) else None
+    if result_executor != executor_identity or result_generation != claim_generation:
+        raise CayuEvidenceError("CAYU durable result does not match native task claim identity")
+
     if (
         raw.get("id") != runtime_id
         or raw.get("runtime_execution_id") != runtime_id
@@ -364,6 +377,8 @@ def verify_cayu_opportunity_evidence(
         ("authorization_ref", request_text("authorization_ref")),
         ("dispatch_intent_ref", dispatch_intent_ref),
         ("workload_identity_ref", workload_identity_ref),
+        ("executor_identity", executor_identity),
+        ("claim_generation", claim_generation),
         ("snapshot_id", expected_snapshot_id),
         ("snapshot_digest_sha256", expected_snapshot_digest),
         ("runtime_execution_id", runtime_id),
@@ -500,6 +515,8 @@ def verify_cayu_opportunity_evidence(
         "authorization_ref": request_text("authorization_ref"),
         "dispatch_intent_ref": dispatch_intent_ref,
         "workload_identity_ref": workload_identity_ref,
+        "executor_identity": executor_identity,
+        "claim_generation": claim_generation,
         "snapshot_id": expected_snapshot_id,
         "snapshot_digest_sha256": expected_snapshot_digest,
         "runtime_execution_id": runtime_id,
