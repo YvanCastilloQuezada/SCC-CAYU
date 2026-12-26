@@ -1917,3 +1917,24 @@ Se realizó una segunda pasada de endurecimiento sobre la implementación ejecut
 
 8. Una decisión terminal de aceptación queda protegida contra una segunda decisión contradictoria sobre el mismo Snapshot; la selección de la revisión formal más reciente usa orden determinista.
 
+
+
+## 24.47 Endurecimiento de calidad de evidencia por fase y Ruta Q — 2026-12-26
+
+Se reforzaron los contratos ejecutables de las fases 1–9 y el recorrido Q:
+
+- **Discovery:** exige hallazgos, segmentos, alternativas, fuentes, tamaño de muestra, confianza y limitaciones.
+- **Prefactibilidad:** exige opciones, restricciones, riesgo/costo preliminar, rango de costo, hipótesis de beneficio y comparación estructurada.
+- **Factibilidad:** exige evaluación técnica/económica, cronograma, riesgos, TCO, dependencias, sensibilidad y capacidad de entrega.
+- **Decisión de inversión:** exige referencia y responsable de decisión, criterios, alternativas descartadas, condiciones y justificación. CONDITIONAL_GO requiere condiciones; NO_GO requiere alternativas descartadas.
+- **Definición del producto:** exige requisitos, alcance, métricas de éxito, exclusiones, criterios de aceptación, priorización y trazabilidad.
+- **UX/UI/arquitectura:** exige UX, UI, arquitectura, ADR, accesibilidad, validación de usabilidad, atributos de calidad y referencias al sistema de diseño.
+- **Seguridad e integración:** exige threat model, contratos de integración, estrategia de pruebas, clasificación de datos, controles de seguridad, privacidad, modos de fallo y observabilidad.
+- **Revisión formal:** conserva la vinculación a una revisión APPROVED real y exige referencias de evidencia en la fase.
+- **Línea base:** exige especificación técnica, plan de implementación, criterios de aceptación, estrategia de release/rollback, recursos y control de cambios.
+
+Las fases 0–9 exigen referencias de evidencia no vacías. Se validan tipos y semántica: arreglos, objetos, texto, números no negativos, rangos de confianza/probabilidad y rechazo de campos desconocidos.
+
+**Ruta Q** incorpora requisitos adicionales por fase: señal de calidad estructurada; taxonomía de defectos, población afectada y baseline/objetivo medible; contención y registro de riesgos; análisis de causa raíz, costo correctivo y probabilidad de recurrencia; responsable de decisión y disposición del riesgo residual; requisitos correctivos y criterios de regresión; recorridos de usuario y accesibilidad; matrices de pruebas de regresión/seguridad y observabilidad; evaluador de calidad independiente; umbrales de salida, ventana de monitoreo y disparadores de reapertura. El objetivo de calidad debe superar el baseline medido y el evaluador independiente no puede ser el revisor formal.
+
+**Límite:** SCC valida estructura y consistencia de la evidencia declarada; no demuestra por sí solo que las entrevistas, estimaciones, análisis de seguridad o resultados de pruebas sean auténticos. La autenticidad de fuentes, credenciales del evaluador y E2E operativo siguen requiriendo verificación específica.
