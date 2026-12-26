@@ -2094,85 +2094,60 @@ Se añadieron pruebas para intent sin claim owner autenticado, claim owner malfo
 **CI:** pendiente de confirmación sobre el HEAD final de esta secuencia. La ejecución CI 4/4 anterior no se atribuye a estos commits. Producción permanece deshabilitada.
 
 
-## 24.41 Consolidación de PR y absorción de trabajo — 2026-12-26
+## 24.41 Consolidación canónica y absorción del trabajo histórico — 2026-12-26
 
-Se adopta #56 como único PR integrador. Los HEAD de #22, #51 y #52 son ancestros del HEAD actual de #56; la cadena se consolidará retargeteando #56 a la base original de #22 y cerrando los PR intermedios después de comprobar el diff completo.
+Se concentró el trabajo en una sola línea de integración y en un único PR abierto. El inventario pasó de 36 PR abiertos a **un solo PR abierto (#1)**. El PR #56 se consolidó dentro de #1 mediante un merge commit con ambos historiales y se cerró como integrado en la rama de #1. No se fusionó `main`.
 
-La auditoría recursiva documentada en PR #54 encontró cero rutas ausentes entre el árbol de integración y los inventarios de PR #23–#32. Los archivos compartidos fueron conciliados en sus versiones más avanzadas: SQLiteStore único para decisiones/lifecycle/CAYU; SCC API con D3 y workload identity; Agent Director con digest de contexto; endpoint CAYU con pruebas de dispatch. El árbol de #52 contiene también las rutas de PR #33–#38: documentos de raíz/ADR, D3, governance resources, workload identity/deployment, E2E, mapping CAYU 0.28.0 y matriz OpenCode.
+### 24.41.1 Absorción de PR y dependencias
 
-PR #20: `agent_preparation.py` coincide exactamente con el archivo actual y se usa desde `lifecycle_preparation.py`. Su `governed_admission.py` no se incorpora porque el dispatcher actual `cayu-app/operations/opportunity_dispatch.py` usa creación nativa CAYU 0.28.0 (`TaskCreationOperation`) y mantiene una sola vía de admission. PR #21 es un mapa histórico de brechas, superado por los documentos rectores y la evidencia posterior. PR #54 es solo el acta documental de absorción, incorporada ahora en la raíz. PR #57 ya está cerrado sin merge y su código forma parte de #56.
+- PR #23–#32: auditoría recursiva documentada en PR #54; cero rutas ausentes en el árbol de integración. Las versiones compartidas se conciliaron en sus implementaciones canónicas: SQLiteStore único, SCC API con D3/HMAC/Route C, Agent Director con digest de contexto y CAYU con dispatch/readback.
+- PR #33–#38: sus documentos y cambios de governance, workload identity, E2E, CAYU 0.28.0 y OpenCode están representados en el árbol integrado.
+- PR #20: `agent_preparation.py` ya era idéntico y consumido por lifecycle preparation. El adaptador `governed_admission.py` se consideró obsoleto frente a `opportunity_dispatch.py` + `TaskCreationOperation`.
+- PR #4: las 17 rutas cambiadas están presentes en versiones posteriores; no se sobrescribieron con su implementación antigua.
+- PR #5 y #6: absorbidos por descendencia en la línea #56 y luego en #1.
+- PR #8, #9, #14, #15, #17, #18, #19 y #16: absorbidos o reconciliados en los apartados siguientes.
+- PR #21, #23–#38, #51, #52, #54 y #57: cerrados como absorbidos/supersedidos; PR #57 no se fusionó por separado.
+- PR #43–#49 ya estaban fusionados; PR #39–#42 y #50 permanecen como historial cerrado y no se reabren.
 
-Los PR #43–#49 ya están fusionados. Los #39–#42 y #50 se mantienen cerrados como historial supersedido; no se reabren ni se repite su trabajo.
+### 24.41.2 AGENT-COMPONENTS-LAB
 
-**Estado:** auditoría de dependencia y contenido realizada; retarget/cierre de PR pendientes de confirmación operativa. La E2E cross-process real sigue pendiente; no declarar producción.
+Se absorbieron los 45 archivos del PR #19 en un único commit `1224a4e1b79db5925b092ae445ce277d9854040c`, sin colisiones de rutas. Incluye perfiles Prompt Engineering, Component Evaluation y Evaluation Evidence Reviewer; inventario inicial de 23 componentes y un slot sin identificar; prompts DRAFT, manifiestos, metodología, cola, preflight CAYU 0.28.0 y validadores.
 
+Esto versiona perfiles/contratos; no significa que los agentes estén registrados o ejecutándose ni que los componentes estén instalados/evaluados. La raíz local `/home/arki/AGENT-COMPONENTS-LAB` no se movió ni se duplicó como otro repositorio.
 
-## 24.41 Absorción completa de archivos PR #23–#32 y revalidación — 2026-12-26
+### 24.41.3 ECC para OpenCode
 
-Se comparó recursivamente el árbol de integración con las listas de archivos modificados de PR #23–#32. Resultado: **ningún archivo de esos diez PRs queda ausente del árbol**. Las modificaciones compartidas se conciliaron en versiones canónicas más avanzadas: `store.py` mantiene un único SQLite; `api.py` combina Route C, HMAC y D3; `copilot_http.py` integra el adaptador D3; Agent Director conserva su contrato y añade digest; CAYU mantiene readback y eventos y añade pruebas de dispatch.
+Se absorbieron 27 archivos del PR #8 y se amplió el test de digest existente. El submódulo `vendor/ECC` queda fijado al commit `794513ac4b188d2bca645a9e44e258c89c8ba92e` (ECC v2.2.3); commit de absorción `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
 
-La absorción cubre D3, identidad de desarrollo, decisiones y revisiones de recursos, workload HMAC, Motor Registry, servicio SCC, Compose, bootstrap y E2E multiproceso. No se copiaron versiones antiguas completas sobre implementaciones más nuevas.
+ECC es una capacidad especializada de OpenCode, no un runtime alternativo ni una autoridad. No se inicializó el submódulo, no se ejecutó el instalador, no se instalaron paquetes npm ni se activaron hooks/permisos.
 
-**Límites:** el IdP de desarrollo no es productivo; el IdP humano y la política contextual dependen del host; SCC permanece fail-closed por defecto; D3 requiere adapter inyectado; GovernanceDecisionService exige un `authorization_resolver` confiable y no concede aprobación automáticamente.
+### 24.41.4 Modelo empresarial y documentación
 
-**Validación vigente:** workflow `51974702884` (run #2262), HEAD del PR #56, terminó 4/4 jobs SUCCESS. CAYU 71 tests + 4 ArtifactStore adapter tests; SCC Governance 721 tests + 34 subtests; OPC Agents 302 passed/1 skipped; SCC container build/liveness/stop SUCCESS. Esta evidencia valida suites de componentes, no la E2E integral SCC→CAYU con worker separado.
-## 24.42 Estado ejecutado de consolidación PR — 2026-12-26
+- PR #9 se absorbió en esta sección 4: Dirección, Operaciones, Finanzas, Contabilidad, Administración, Compras/Logística, Talento, Legal/Cumplimiento, Tecnología, Gestión de Proyectos, divisiones técnicas y Calidad/Riesgo/Auditoría.
+- PR #18 se cerró como supersedido: sus estados de 2026-12-21 estaban desactualizados y sus capacidades ya están representadas en las secciones 4–8 y en `MASTER-PROJECT-HANDOFF.md`. No se conservaron cuatro documentos duplicados.
+- PR #14 se absorbió en el runbook existente `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`: workload HMAC, separación entre workload principal y worker CAYU, claim generation y criterios de cancelación/revocación. No se creó otro runbook.
+- PR #15 y #17 se verificaron byte a byte como ya presentes en el árbol canónico; se cerraron sin copiar de nuevo.
 
-PR #56 se retargeteó a la base original de PR #22 (`architecture/scc-governance-consolidation-20261219`). El nuevo diff contiene 175 archivos (32,232 adiciones, 410 eliminaciones) y GitHub informa `mergeable=true`.
+### 24.41.5 Revisor independiente SCC
 
-Se cerraron PR #20–#38, #51, #52 y #54. El PR #56 queda como único PR abierto en ese bloque; sigue Draft y sin merge a `main`. #57 permanece cerrado sin merge, con sus cambios integrados en #56.
+El workflow conserva cinco fases y ahora incorpora seis contribuciones model-backed: tres dictámenes independientes, Red Team, integrador y reviewer SCC independiente. El reviewer se ejecuta antes de la verificación determinista/publicación; un rechazo o finding critical/important bloquea el handoff. Su identidad, sesión, issues, sugerencias y digest forman parte del dossier. SCC verifica de forma independiente reviewer, digest y ausencia de findings bloqueantes.
 
-**CI:** workflow `51975364114` (run #2265), HEAD `bd30710381c51e0dfe0c6894ca1a417a9817ed6a`: 4/4 jobs SUCCESS.
+El uso durable requiere las seis sesiones. El reviewer se registra en A400; RTX 3060 y RTX A400 siguen siendo endpoints independientes, sin sumar VRAM ni configurar multi-GPU. Se conserva el recibo v2 con `executor_identity` y `claim_generation`.
 
-La eliminación de ramas remotas no se ha ejecutado: cierre de PR y borrado de ref son operaciones distintas, y las ramas de PR #1–#19 pueden depender de algunas de esas referencias. No borrar ramas de dependencia sin auditoría. La E2E cross-process completa sigue siendo gate abierto.
+### 24.41.6 Evidencia CI y correcciones
 
+- Run #2258 (`51974441072`): 4/4 SUCCESS; CAYU 71 + ArtifactStore 4; SCC Governance 721 + 34 subtests; OPC Agents 302/1 skipped; SCC container build/liveness/stop.
+- Run #2260 (`51974476877`): 4/4 SUCCESS con el mismo conjunto de suites; `cayu check` sin diagnostics.
+- Run #2288 (`51977288124`): una expectativa de cinco llamadas `step()`; corregida para seis.
+- Run #2295 (`51977828108`): SCC esperaba cinco sesiones; corregido a seis.
+- Run #2299 (`51978095121`): aserción de tokens 75→90 y fixture ArtifactStore sin reviewer; ambos corregidos.
+- Run #2301 (`51978344737`), HEAD `1fe466705391885ff94ec7083f8a9c8fc9adae35`: **4/4 SUCCESS**. CAYU 71 passed, `cayu check` diagnostics vacíos, ArtifactStore adapter 4 passed; OPC Agents 306 passed/1 skipped; SCC Governance 724 passed/34 subtests; SCC container build/start/liveness/stop SUCCESS. Advertencia Starlette/httpx no bloqueante.
+- El merge commit final `d8cc9e014f14d64aeacfd444deb02eb1c6b93272` y esta reorganización documental tienen un CI nuevo en curso; no se sustituye el resultado de #2301 por una suposición sobre ese nuevo run.
 
-## 24.42 Absorción de AGENT-COMPONENTS-LAB — 2026-12-26
+### 24.41.7 Estado de PR y límites
 
-Los 45 archivos del PR #19 se incorporaron a la rama canónica del PR #56 mediante un único commit `1224a4e1b79db5925b092ae445ce277d9854040c`. Se reutilizaron blobs exactos del commit de origen; no hubo colisiones con archivos de la rama canónica.
+El PR #56 fue consolidado en el PR #1 mediante merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, cuyos padres son el HEAD consolidado de #56 y el HEAD actualizado de #1. La rama fundacional de #1 fue fast-forwarded a ese commit. **Solo queda PR #1 abierto**. Su base es `main`, pero GitHub informa `mergeable=false`; no se fuerza merge ni se declara listo para producción.
 
-El paquete contiene perfiles Prompt Engineering, Component Evaluation y Evaluation Evidence Reviewer; inventario inicial de 23 componentes y un slot sin identificar; prompts DRAFT; metodología, manifiestos, cola, preflight CAYU 0.28.0 y validadores. La incorporación no equivale a agentes operativos ni a componentes instalados/evaluados. La CI del nuevo HEAD debe validar la absorción.
+Las suites de componentes están verdes en el run #2301. La E2E integral en una sola corrida —SCC HTTP independiente, CAYU HTTP, worker nativo independiente, SQLite persistente, ArtifactStore real, recibo/readback, reconciliación, interrupción, recuperación y replay— todavía no está acreditada. Tampoco se ha demostrado inferencia GPU live ni terminación remota de inferencia tras cancelación.
 
-
-## 24.43 Absorción de ECC para OpenCode — 2026-12-26
-
-Se incorporaron 27 archivos del PR #8 y se amplió el test de digest ya existente. El submódulo `vendor/ECC` queda fijado al commit `794513ac4b188d2bca645a9e44e258c89c8ba92e` (v2.2.3). ECC queda como biblioteca de capacidades para OpenCode; SCC mantiene gobierno y CAYU 0.28.0 el único motor operativo.
-
-La incorporación no ejecuta ni activa ECC: no se inicializó el submódulo, no se ejecutó el instalador, no se instalaron paquetes npm ni se habilitaron hooks/permisos. Commit: `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
-
-
-## 24.44 Revisor independiente SCC integrado en el workflow — 2026-12-26
-
-El workflow de evaluación mantiene cinco fases, pero ahora tiene seis contribuciones model-backed: tres dictámenes independientes, Red Team, integrador y revisor SCC independiente. El revisor se ejecuta antes de la verificación determinista y publicación. Rechaza el expediente ante issues critical/important; su identidad, sesión, findings y digest forman parte del dossier. Los seis usos de sesión deben estar medidos antes del handoff.
-
-El revisor se registra en el proveedor A400. Los endpoints GPU permanecen independientes y no se combinan memorias VRAM. Se preserva la correlación del recibo v2 con identidad nativa y generación del claim. CI pendiente para el HEAD actual; no hay afirmación de inferencia GPU live ni E2E integral.
-
-
-### 24.44.1 Corrección de test tras primera CI
-
-El workflow `51977288124` detectó una expectativa antigua de cinco llamadas `step()`; la suite tuvo 305 passed, 1 skipped y ese único fallo. Se actualizó el test de límite de lease para seis contribuciones model-backed (commit `f2b834d4b02b96d4b433f97e708f30e80cb3b373`). La suite debe repetirse antes de declarar el revisor validado.
-
-
-## 24.45 Consolidación de PRs principales — 2026-12-26
-
-PR #56 ahora se basa en la rama fundacional del PR #1. Su historial contiene la cadena #1→#5→#6 y las integraciones posteriores; #5 y #6 se cerraron como absorbidos. PR #4 se cerró como supersedido por las versiones más recientes de sus 17 rutas. PR #1 queda abierto como base; PR #56 permanece Draft y sin merge. Se evitó basar #56 directamente en main porque GitHub informó estado dirty con 421 archivos en el diff. No se declara E2E global ni producción.
-
-
-### 24.44.2 SCC verifica el reviewer independientemente
-
-SCC ahora exige que el dossier contenga el reviewer `scc.reviewer` aprobado, con sesión y digest propios; valida estructura de issues y rechaza findings critical/important. Se añadieron pruebas negativas para reviewer ausente, no aprobado y con issue bloqueante. Se actualizó el fixture de uso durable de cinco a seis sesiones. CI pendiente.
-
-
-### 24.44.3 Alineación del contador de uso en SCC
-
-La segunda CI identificó seis fallos por un contrato de uso todavía limitado a cinco sesiones. Se corrigió el conjunto de sesiones esperadas en SCC para incluir `reviewer` (commit `dedd44cd6862fbeae68d624e49d13aca2d164f5f`). El workflow OPC y el contenedor SCC habían pasado; se repite la suite completa.
-
-
-### 24.44.4 Aserción de tokens actualizada
-
-La tercera CI tuvo 723 passed, 34 subtests y una única aserción desactualizada que esperaba 75 tokens en vez de 90 para seis sesiones. Se corrigió en `ce3d0e8df9de83a0e89d62b38a9d5a67b604e895`. CI pendiente de repetición.
-
-
-### 24.44.5 Fixture de ArtifactStore actualizado
-
-La cuarta CI encontró cuatro fallos en el fixture del ArtifactStore por no suministrar `reviewer_raw`. Se actualizó el fixture existente con reviewer aprobado y seis sesiones (commit `703371f139665f010cd54d3e9a927664efc4002e`). La siguiente CI valida persistencia/readback con el nuevo contrato.
+Los PR cerrados no implican borrado de sus ramas remotas. El conector disponible no expone delete-ref; no se afirma que las ramas se hayan borrado. Su eliminación requiere una operación Git remota separada después de verificar que ninguna rama cerrada sea dependencia de un PR abierto.
