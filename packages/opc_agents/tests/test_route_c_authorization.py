@@ -36,8 +36,9 @@ class AllowRouteCPolicy:
         )
 
 
-def test_c11_authorization_reuses_exact_auth_and_intent_after_retry():
+def test_c11_authorization_reuses_exact_auth_and_intent_after_retry(monkeypatch):
     with tempfile.TemporaryDirectory() as temp:
+        monkeypatch.chdir(temp)
         database = Path(temp) / "scc.sqlite3"
         core = SQLiteStore(database)
         project = core.create_project("Route C authorization")
