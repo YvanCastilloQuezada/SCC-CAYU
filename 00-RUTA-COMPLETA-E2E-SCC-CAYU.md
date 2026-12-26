@@ -1182,3 +1182,32 @@ Commits:
 - Pruebas: `19e93f297e577e2cc5f1a8f7606ec52a37633ecb`.
 
 **Validación:** estos commits se incorporaron a la rama, pero no se ha observado todavía una ejecución CI asociada. No se declara PASS. La prueba valida readback e integridad del Snapshot; no demuestra autorización A11 ni E2E CAYU.
+
+## 24.15 Correlación del receipt CAYU con la verificación A12 — 2026-12-26
+
+Se inspeccionaron conjuntamente `DesignStandardStore.verify_execution()`, `ExecutionGovernanceStore.get_intent()`, `persist_opportunity_dossier()`, el cierre de `CayuOpportunityWorkflow` y el worker nativo de oportunidades.
+
+### Evidencia persistida que sí existe
+
+1. `persist_opportunity_dossier()` publica el dossier canónico en el ArtifactStore y ejecuta readback binario completo. Comprueba bytes, SHA-256, identidad del artefacto y digest del dossier en metadata.
+2. El workflow emite `scc.opportunity.dossier.ready_for_governance` con un receipt v2. El receipt incluye proyecto, plan, tarea SCC y CAYU, autorización, intent, workload identity, Snapshot ID/digest, runtime execution ID, identidad del executor, claim generation, ArtifactStore ID, artifact ID, dossier digest, content digest y flags de readback.
+3. El worker nativo completa la tarea CAYU con un resultado durable que incluye identidad del worker, claim generation, autorización, intent, runtime execution ID, proyecto, plan, tarea y request digest.
+4. `ExecutionGovernanceStore.get_intent()` recupera el intent y la identidad del worker que registró el runtime submission a partir del ledger de eventos SCC.
+
+### Brecha confirmada
+
+La persistencia y readback del dossier están implementados, pero no equivalen a la persistencia/readback verificable del receipt v2. En el código inspeccionado, el receipt se emite como payload de evento del workflow; `DesignStandardStore.verify_execution()` no consulta ese evento ni recupera el artefacto. El método valida autorización, estado SUCCEEDED del intent y Snapshot ID/digest, pero acepta un diccionario `evidence` suministrado por el caller y lo guarda sin comprobar que sus referencias correspondan al receipt real del worker.
+
+Por tanto, hoy no está probado que el receipt recibido por SCC sea auténtico, recuperable después de reiniciar procesos y correlacionado de extremo a extremo con el mismo intent, autorización, Snapshot, tarea y executor. Tampoco debe inferirse que `intent.state == SUCCEEDED` prueba por sí solo que el ArtifactStore contiene el dossier referenciado.
+
+### Decisión de implementación
+
+- No aceptar un objeto receipt arbitrario como prueba suficiente.
+- No crear un segundo ArtifactStore, ledger de receipts ni autorización.
+- Reutilizar el ArtifactStore CAYU existente y la base SQLite/ledger SCC existente.
+- El siguiente cambio debe establecer un contrato de readback del receipt desde una fuente durable identificable por SCC, comprobar el contenido y sus digests, y validar todas las correlaciones contra `get_authorization()`, `get_intent()` y `get_snapshot()`.
+- El verificador A12 debe fallar cerrado si el receipt no existe, el artefacto no puede recuperarse, el digest no coincide o cualquier identidad/relación difiere. Solo después podrá insertar la verificación y mover el Snapshot a VERIFIED.
+- Las pruebas deben cubrir receipt ausente, artifact ausente, digest alterado, Snapshot/autorización/intent/tarea no coincidentes, executor o fencing/claim no coincidente, y readback correcto tras reiniciar/reabrir los componentes persistentes.
+
+**Estado:** dossier durable con readback verificado: implementado en el workflow OPC. Receipt v2 correlacionado y recuperable desde SCC: no demostrado. `verify_execution()`: validación de autorización/intent/Snapshot implementada, pero todavía no constituye verificación A12 basada en receipt durable. No se modifica producción para aceptar evidencia caller-supplied como sustituto de esa prueba. No se declara CI PASS para el HEAD actual mientras no exista ejecución CI observada.
+
