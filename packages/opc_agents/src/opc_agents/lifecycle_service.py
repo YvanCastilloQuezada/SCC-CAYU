@@ -190,6 +190,19 @@ class LifecycleGovernanceService:
             )
             if approval.decision != "APPROVED" or approval.actor_type != "HUMAN":
                 raise LifecycleServiceError("review binding requires an approved human decision")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=review.project_id
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "C"
+                and item.get("stage") == review.stage
+                and item.get("request_id") == review.request_id
+                and item.get("dossier_digest_sha256") == review.dossier_digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("review binding requires the exact persisted lifecycle transition")
             if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
                 raise LifecycleServiceError("only an accepted Route C review can bind to approval")
             self.route_c_store.bind_review_decision(
