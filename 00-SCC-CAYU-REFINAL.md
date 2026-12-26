@@ -2045,3 +2045,13 @@ Se amplió la verificación de evidencia de oportunidad para recuperar el intent
 Se añadieron pruebas para validar el intent persistido y rechazar referencias de recibo alteradas. El digest de evidencia incluye la correlación autorización→intent→Snapshot→runtime.
 
 **Límite:** todavía no está acreditada una identidad autenticada de workload CAYU independiente del actor SCC, worker de despacho y task ID. No se declara cadena completa ni cierre de A12/C12 hasta resolver esa identidad y obtener CI verde sobre el HEAD exacto.
+
+
+## 8.6 Pruebas negativas del intent canónico — 2026-12-26
+
+Se amplió `packages/scc_governance/tests/test_scc_cayu_opportunity_evidence.py` con casos negativos que alteran por separado el registro canónico recuperado: authorization ID, Snapshot ID, digest aprobado, runtime_execution_id y estado. También se verifica el rechazo cuando el intent no existe y cuando no se configura `intent_reader`.
+
+Estas pruebas comprueban el comportamiento fail-closed de la lectura canónica; no sustituyen una prueba de integración contra SQLite real ni una prueba de identidad autenticada del worker CAYU.
+
+**Commit de pruebas:** `a79db9129b8e47cc40b9fcaab67514c3d91f91c0`.  
+**CI:** aún no se ha localizado un workflow asociado a este commit mediante la consulta de ejecuciones por SHA. Por tanto, las pruebas están añadidas, pero su ejecución en CI queda pendiente de confirmación. No se declara PASS para este commit.
