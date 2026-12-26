@@ -1605,3 +1605,18 @@ Se extendió `LifecycleGovernanceService`:
 Se añadió `test_route_c_store.py` para persistencia/reapertura, verificación de digest, inmutabilidad y correspondencia de reviews. Se ajustó la prueba de composición para comprobar que el registro utiliza la base SCC compartida.
 
 **Límite:** el registro y el método de aplicación están implementados, pero el API WSGI todavía no expone endpoints para registrar/consultar estos expedientes ni para invocar la preparación C11. La integración productiva de esos handlers y la identidad/permisos de revisión siguen siendo necesarias. No se ejecutaron pruebas ni E2E; no declarar cierre de C11.
+
+
+## 24.25 Frontera HTTP autenticada para preparación C11 — 2026-12-26
+
+Se añadió packages/opc_agents/src/opc_agents/route_c_application.py como fachada de aplicación. No acepta objetos dossier/review ni credenciales desde el cliente: recibe identificadores persistidos C6/C10 y reviews, resuelve la credencial del ledger mediante un credential_resolver de servidor y deriva execution_principal_id exclusivamente de AuthenticatedPrincipal.principal_id.
+
+Se extendió scc_core.api.create_app() con inyección opcional route_c_application y el handler POST /v1/route-c/c11/authorize:
+- exige principal_resolver confiable y permiso route-c:authorize-execution;
+- falla cerrado con 503 si no se inyecta la fachada;
+- delega la operación a la fachada y devuelve referencias de autorización/intent y scope Snapshot;
+- no importa opc_agents desde scc_governance, evitando dependencia circular.
+
+Se añadieron pruebas API para servicio ausente, principal ausente, permiso insuficiente, identidad derivada del principal autenticado y rechazo de campos de identidad enviados en el body.
+
+**Límites aún abiertos:** este endpoint solo prepara autorización e intent C11. No existen todavía handlers HTTP para alta/consulta de dossiers y reviews; esos registros deben ser creados por un caller interno de confianza y persistidos en SQLiteRouteCStore. Además, la API no demuestra por sí sola que el caller que persiste una review sea el revisor humano autorizado ni que el review_id esté enlazado al decision_id del ledger; esa correlación debe cerrarse antes de considerar completo el flujo de aprobación. La fachada tampoco queda activa hasta que el composition root inyecte route_c_application y el resolver de credenciales. No se ejecutaron pruebas ni E2E.
