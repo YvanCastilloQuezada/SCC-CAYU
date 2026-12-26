@@ -75,7 +75,7 @@ def configured_provider() -> ModelProvider:
         if not base_url:
             return _ScaffoldPlaceholderProvider(
                 name="ik_llama",
-                setup_error="provider 'ik-llama' requires IK_LLAMA_BASE_URL (for example http://127.0.0.1:11810/v1)",
+                setup_error="provider 'ik-llama' requires IK_LLAMA_BASE_URL (for example http://127.0.0.1:11800/v1)",
             )
         if not model:
             return _ScaffoldPlaceholderProvider(
