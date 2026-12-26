@@ -1,9 +1,9 @@
 # MASTER PROJECT HANDOFF — SCC-CAYU
 
 Fecha de actualización: 2026-12-26  
-Línea de trabajo: `docs/intake-evaluation-sequence-20261226`  
-PR de integración: [#56](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/56)  
-Estado: rama de integración existente del PR #56; Draft, abierta y sin fusionar. HEAD de código integrado: `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`; HEAD documental validado: `572c8ab08eb652f1e45fdd55335a6c230f17e658`.
+Línea canónica de integración: `feature/opc-agent-catalog-v1`  
+PR de integración: [#1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1)  
+Estado: PR #1 abierto, Draft y sin fusionar a `main`. HEAD de referencia al actualizar esta cabecera: `28de8a98f0d50f57d1089955c282aeb9940dce9e`. El estado de CI y los avances posteriores se registran en §13.26 y se actualizan por SHA.
 
 ## 1. Decisión arquitectónica vigente
 
@@ -145,7 +145,7 @@ Las pruebas añadidas no se han ejecutado en este cambio. No declarar PASS, CI, 
 
 ## 11. Estado de PR y operación
 
-PR #51 permanece Draft y abierto. No se fusiona, no se habilita ejecución productiva y no se ejecutan GitHub Actions como parte de este trabajo. Los cambios se mantienen en la rama de integración para revisión y endurecimiento posterior.
+La única línea de consolidación vigente es PR #1, Draft y abierta sobre `feature/opc-agent-catalog-v1`; no se fusiona a `main` ni se habilita ejecución productiva sin superar los gates de aceptación. Las referencias a PR #51 y a ramas anteriores en las secciones históricas no representan el estado actual.
 
 
 ## 8.2. Aclaración de alcance: Project Director es un sistema integrado
@@ -1942,3 +1942,37 @@ Se incorporó `packages/opc_agents/tests/test_protection_controls.py` con cinco 
 La comprobación de rutas y la lectura de las excepciones permite clasificar las sustituciones principales, pero no es una comparación semántica línea por línea de cada versión histórica de cada archivo modificado. Los PR #4–#57 quedan conciliados a nivel de inventario de archivos y disposición de excepciones; no se afirma que todos sus commits sean ancestros del PR #1 ni que cada versión histórica sea idéntica al código actual.
 
 No se borran ramas remotas todavía. La eliminación se hará después de validar CI de estas pruebas y comprobar que ninguna rama cerrada es base de otra rama que aún deba conservarse. No se elimina historial de commits ni se fuerza ningún merge a `main`.
+
+
+## 13.26 Inicio de validación integral y corrección de estado documental — 2026-12-26
+
+### Estado canónico comprobado
+
+- Repositorio: `YvanCastilloQuezada/SCC-CAYU`.
+- Rama: `feature/opc-agent-catalog-v1`.
+- PR único de consolidación: [#1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1), Draft, abierto y sin merge.
+- HEAD auditado: `28de8a98f0d50f57d1089955c282aeb9940dce9e`.
+- GitHub Actions para ese HEAD: push run `52007686886` y pull_request run `52007691594`, ambos `success`.
+- En ambos runs terminaron correctamente los cuatro jobs: `opc_agents`, `cayu-app`, `scc_governance` y `scc-container`.
+- El job `scc-container` únicamente construye y comprueba liveness de SCC en un contenedor aislado. No ejecuta SCC + CAYU HTTP + worker nativo como una E2E completa.
+
+### Corrección de alcance de las pruebas
+
+La inspección de `.github/workflows/test.yml`, `compose.yaml`, `cayu-app/operations/opportunity_dispatch.py`, `cayu-app/operations/opportunity_worker.py` y `packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py` confirma:
+
+1. Existe una prueba de proceso SCC HTTP independiente que acredita autenticación/workload identity y transiciones de intent en SQLite, pero no ejecuta un worker CAYU independiente.
+2. Existen pruebas de transporte HTTP CAYU y pruebas del puente de dispatch, incluyendo pruebas con fakes y SQLite local; no equivalen a la ejecución integral de tres procesos.
+3. Existe un worker nativo CAYU para oportunidades y un servicio Compose opcional bajo el perfil `worker`; su ejecución junto al SCC HTTP y CAYU HTTP real, con ArtifactStore, recibo v2, readback, reconciliación y recuperación, no queda acreditada por los workflows actuales.
+4. La especificación canónica `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` define correctamente que un 404 deliberado, un mock o una prueba HTTP aislada no constituyen E2E completa.
+
+### Defecto documental corregido
+
+La cabecera anterior de este handoff y su sección 11 conservaban referencias operativas a PR #56/PR #51 y a ramas históricas. Se actualizó la cabecera y la sección 11 para que no contradigan la línea vigente PR #1. El historial permanece en el documento como evidencia histórica; no se reescriben sus resultados antiguos.
+
+### Siguiente gate técnico
+
+Implementar y ejecutar una prueba de aceptación en CI que inicie procesos independientes SCC, CAYU HTTP y worker nativo CAYU con almacenes SQLite aislados y un runtime de prueba explícitamente delimitado. Debe comprobar autorización única, dispatch idempotente, ejecución nativa, ArtifactStore, recibo v2, readback, reconciliación y recuperación ante interrupción. No declarar el gate superado hasta disponer de evidencia de esa ejecución. El runtime determinista de prueba no debe presentarse como validación de inferencia GPU real.
+
+### Límites
+
+No se modifica `main`, no se fusiona PR #1, no se habilita producción y no se afirma que la E2E completa esté superada. Las cuatro suites CI verdes validan sus jobs actuales, no la cadena integral descrita arriba.
