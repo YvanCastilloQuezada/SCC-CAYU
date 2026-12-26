@@ -22,5 +22,40 @@ services:
       - ALL
     init: true
 
+  scc:
+    build:
+      context: .
+      dockerfile: Dockerfile.scc
+    image: scc-governance:0.1.0
+    container_name: scc-governance-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      SCC_DATABASE_PATH: /var/lib/scc/scc.sqlite3
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - scc_data:/var/lib/scc
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    init: true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz', timeout=2)"
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
 volumes:
   cayu_data:
+  scc_data:
