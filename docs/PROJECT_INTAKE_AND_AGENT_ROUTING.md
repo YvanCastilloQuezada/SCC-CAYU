@@ -216,3 +216,25 @@ Se añadió `packages/opc_agents/src/opc_agents/project_intake_store.py` con `SQ
 Pruebas añadidas en `packages/opc_agents/tests/test_project_intake_store.py`: recuperación Route A tras reopen, idempotencia, conflicto de contenido y append-only.
 
 **Límite explícito:** esto persiste la clasificación/plan inicial de intake en una tabla SCC SQLite, pero todavía no integra la recepción HTTP autenticada, no enlaza con el Project Director como registro maestro, no persiste el ledger A1–A12, no crea tareas CAYU y no ejecuta gates. Por tanto no cambia el estado de aceptación: Route A E2E completa sigue NOT IMPLEMENTED / NOT RUN hasta que se conecten esos componentes y el harness multiproceso.
+
+
+## Registro de validación y CI — 2026-12-26 (continuación)
+
+Se incorporó un paso independiente al workflow `.github/workflows/test.yml`:
+
+```bash
+cd packages/opc_agents
+PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_project_intake.py tests/test_project_intake_store.py
+```
+
+El paso separa visiblemente la regresión de clasificación NEW→A y la persistencia del intake del resto de la suite OPC. La suite general continúa ejecutando todos los tests del paquete; este paso no reemplaza ni reduce cobertura.
+
+**Resultado observado en GitHub:** el HEAD consultado es `4ed7b888a42bd7fc08745e8e28c38e64cd81de7f`. La consulta de ejecuciones asociadas a ese SHA no devolvió runs `push` ni `pull_request`. Por tanto, no hay log de pytest disponible y el estado de ejecución es **NOT OBSERVED / NOT VERIFIED**, no PASS ni FAIL. La causa de la ausencia de runs no está determinada; no se atribuye a un fallo de código.
+
+**Comando reproducible de validación focalizada** (en el checkout de la rama):
+`PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_project_intake.py tests/test_project_intake_store.py`
+
+**Comando de suite completa OPC**:
+`PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q`
+
+No se declara que ninguno de estos comandos haya sido ejecutado por esta sesión. La ejecución debe quedar acreditada por un job CI o log reproducible antes de marcar pruebas como aprobadas.
