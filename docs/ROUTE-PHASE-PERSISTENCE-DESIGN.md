@@ -193,3 +193,12 @@ Se añadieron pruebas parametrizadas que modifican el registro devuelto por el l
 Commit: `a79db9129b8e47cc40b9fcaab67514c3d91f91c0`.
 
 La consulta de ejecuciones CI por SHA no devolvió un workflow asociado en el momento de documentar este cambio. No se infiere que las pruebas hayan sido ejecutadas ni se declara PASS. La identidad autenticada del workload permanece como brecha independiente.
+
+
+### 10.3 Correlación de workload identity
+
+La implementación reutiliza el límite de identidad existente: SCC valida un token HMAC de uso único, resuelve `AuthenticatedPrincipal`, verifica el binding activo del Motor Registry y deriva el `claim_owner` a partir de issuer + principal. El `claim_owner` queda persistido en el dispatch intent durante claim y runtime submission.
+
+La adaptación de autorización CAYU ahora exige ese `claim_owner` en el intent canónico y lo expone como `workload_identity_ref`. El recibo v2 transporta el valor; el verificador SCC no confía en él aisladamente, sino que lo coteja con `claim_owner` recuperado del intent persistido. El digest de evidencia incorpora esa identidad. La verificación falla cerrada ante ausencia o formato inválido del owner y ante receipt con identidad distinta.
+
+Esto cierra la correlación lógica del recibo con el workload autenticado que reclamó el intent, bajo el supuesto de que las credenciales HMAC y el servicio SCC están desplegados en un entorno confiable. No demuestra protección de secretos en el host, rotación/revocación operativa de claves ni ejecución E2E cross-process en el entorno de destino. Mantener esos gates abiertos hasta disponer de evidencia real.
