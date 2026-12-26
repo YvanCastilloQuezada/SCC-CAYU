@@ -1,45 +1,47 @@
-# Roadmap
+# Roadmap SCC-CAYU
 
-## F0 — Clean foundation (this commit)
-- [x] New repository, independent from SCC.
-- [x] Pin Cayu 0.28.0 and use the official generator.
-- [x] Deployment/bootstrap/validation scaffolding.
-- [x] Document ownership, security, and acceptance boundaries.
-- [ ] Run bootstrap on the target host and retain output.
-- [ ] Verify generated files and lockfile.
+**Fuente de dirección:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.3.0. Este roadmap organiza la evolución; no reabre capacidades ya confirmadas como implementadas.
 
-## F1 — Cayu native operation
-- [ ] Choose and configure the primary model provider (local or remote).
-- [ ] Run Cayu provider diagnostics.
-- [ ] Execute a real agent inference request.
-- [ ] Prove task/session persistence across process restart.
-- [ ] Prove approval-required side effects remain paused until approved.
-- [ ] Verify recovery after interruption.
-- [ ] Verify resource-access policy for every actor and project boundary.
-- [ ] Run generated behavioral evaluations.
+## Línea 0 — Consolidación e integración documental/arquitectónica
 
-## F2 — Container deployment
-- [ ] Build and validate image.
-- [ ] Verify persistent volume and backup/restore.
-- [ ] Verify loopback-only exposure and operator authentication.
-- [ ] Verify sandbox network isolation and workspace scoping.
-- [ ] Run restart and failure-injection tests.
+- [x] Establecer SCC como gobierno y CAYU 0.28.0 como único motor operativo.
+- [x] Definir el ciclo general de nueve etapas.
+- [x] Definir Ruta A (10 etapas) y Ruta B (7 etapas).
+- [x] Incorporar estudios preliminares como primera etapa obligatoria de Ruta A.
+- [x] Definir AI Software Factory (14 etapas / 12 gates) y su mapeo a las rutas.
+- [x] Reconocer como integradas las capacidades transversales consolidadas por el propietario.
+- [x] Establecer documento rector y precedencia documental.
+- [x] Sincronizar los documentos rectores y especializados revisados; separar decisiones vigentes de evidencia histórica y registrar la precedencia documental. La revisión futura se limita a documentos nuevos o afectados por cambios, no a repetir auditorías sin causa.
 
-## F3 — SCC governance integration
-- [ ] Define versioned API contract between SCC and Cayu.
-- [ ] Map SCC project identity to authenticated Cayu resource authorization.
-- [ ] Implement submit/status/cancel/result/artifact references through public APIs.
-- [ ] Persist SCC decisions and financial budgets in SCC-owned storage.
-- [ ] Test CAYU-offline and SCC-offline behavior.
-- [ ] Add governance acceptance and audit trail.
+## Línea 1 — Integración técnica gobernada
 
-## F4 — Production hardening
-- [ ] Backup/restore drills.
-- [ ] Upgrade/rollback runbook.
-- [ ] Observability and alerts.
-- [ ] Access review and incident response.
-- [ ] Capacity and cost limits validated with real workload data.
+- [x] Desarrollar los componentes de identidad, autorización, intent, dispatch, worker nativo y correlación descritos en la matriz consolidada.
+- [x] Mantener la única autorización vinculada al Snapshot exacto.
+- [ ] Demostrar la cadena completa SCC+CAYU en E2E multiproceso: autorización existente, intent/digest, dispatch, worker nativo, tarea/ejecución real, recibo durable, readback y recuperación sin duplicados.
+- [ ] Verificar el arranque coordinado con los entrypoints canónicos existentes, sin crear motor o supervisor paralelo.
+- [ ] Cerrar las incidencias reales que surjan de la E2E y conservar evidencia reproducible.
 
-## Completion rule
+## Línea 2 — Operación controlada
 
-A checkbox is not complete because code exists. It requires command output, test result, or a reproducible operational record.
+- [ ] Confirmar proveedor/modelo y ejecutar inferencia real.
+- [ ] Validar persistencia y recuperación de tareas/sesiones tras reinicio.
+- [ ] Validar autenticación, permisos por proyecto y límites de recursos.
+- [ ] Validar despliegue, backup/restore, observabilidad y respuesta a incidentes.
+- [ ] Aceptación operativa por SCC con QCID y verificación independiente.
+
+## Línea 3 — AI Software Factory
+
+- [ ] Aplicar Ruta A completa al piloto de calculadora científica, incluyendo estudios preliminares y gates pertinentes.
+- [ ] Aplicar Ruta B a la evolución de software existente.
+- [ ] Demostrar entregas repetibles con requisitos, arquitectura, pruebas, seguridad, documentación, operación y mejora.
+- [ ] Medir calidad, tiempo, costo, defectos, recuperación y satisfacción.
+
+## Línea 4 — Productos y comercialización
+
+- [ ] Validar OPC AI Operating System y AI Software Factory como usos internos.
+- [ ] Pilotear ARE Project Intelligence, Urban Intelligence, WebAR Station Management y AI Research Operations.
+- [ ] Productizar únicamente cuando haya evidencia de valor, demanda, soporte y sostenibilidad.
+
+## Regla de avance
+
+Un elemento se marca completo cuando existe evidencia apropiada. No se marca como pendiente una capacidad que el propietario ya declaró desarrollada e integrada; se verifica solo la conexión o comportamiento específico que corresponda. No fusionar PRs ni activar producción sin autorización explícita.
