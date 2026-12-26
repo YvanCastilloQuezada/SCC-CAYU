@@ -2022,3 +2022,17 @@ Se identificó una brecha posterior al despacho: el productor de `scc.opportunit
 **Estado:** brecha identificada y documentada en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`, sección 9. No se declara corregida ni se cierra A12/C12 por este hallazgo. La persistencia de `RoutePhaseId` continúa siendo diseño y no enforcement runtime.
 
 **CI:** workflow `51912393287` (HEAD `7bb3f157f44657a81e878fd288bdda53912d6aea`) finalizó con 4/4 jobs success. El commit posterior `20624080fe354a1aabd77c4a53935db7d24f90c7` actualizó esta auditoría y aún no tiene workflow asociado; el PASS anterior no se atribuye a ese commit.
+
+
+## 8.4 Primera implementación del recibo CAYU v2 — 2026-12-26
+
+Se implementó el contrato `scc.opportunity.dossier.receipt.v2` en el flujo de oportunidad:
+
+- El productor vincula el recibo al `dispatch_intent_ref` de la autorización SCC verificada.
+- El recibo transporta Snapshot ID/digest y runtime_execution_id.
+- El verificador SCC compara esos valores con el OperationRequest persistido y el contexto de Snapshot, y los incorpora al digest de evidencia.
+- Se añadieron pruebas negativas para referencia de intent ausente/alterada, digest de Snapshot distinto e identidad runtime distinta.
+
+**Límites no resueltos:** el verificador final aún no vuelve a consultar el intent persistido en ExecutionGovernanceStore para comprobar su estado y scope durante la reconciliación; tampoco existe en este contrato una identidad autenticada de workload independiente del actor/identidad SCC. Por tanto, la correlación mejoró, pero no se declara cadena completa autorización→intent→runtime→receipt ni aceptación A12/C12 cerrada. Los recibos v1 históricos no se reinterpretan ni se migran retroactivamente.
+
+La implementación y sus pruebas están publicadas en la rama del PR #56. La aprobación CI debe comprobarse sobre el HEAD exacto antes de declarar PASS. La persistencia de RoutePhaseId sigue siendo diseño, no enforcement runtime.
