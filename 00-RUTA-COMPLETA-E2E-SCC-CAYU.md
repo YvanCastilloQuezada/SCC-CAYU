@@ -686,3 +686,21 @@ Commits de corrección:
 - HTTP inspection fixture: `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`.
 
 Estado: correcciones de fixtures integradas en esta misma rama. **Pendiente repetir CI** y verificar si los fallos restantes desaparecen. No se ha modificado la lógica de producción como reacción a estos fallos; el log demuestra incompatibilidad de fixtures con el nuevo contrato.
+
+
+### 16.6 Reejecución CI tras corregir fixtures — SUCCESS — 2026-12-26
+
+Workflow `51974441072` (run #2258), asociado al commit de corrección `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`: **4/4 jobs SUCCESS**.
+
+| Job | Resultado |
+|---|---|
+| `cayu-app` | 71 passed; `cayu check` `diagnostics: []`; OPC ArtifactStore adapter 4 passed |
+| `scc_governance` | 721 passed, 34 subtests passed |
+| `opc_agents` | 302 passed, 1 skipped |
+| `scc-container` | build, start, liveness y stop SUCCESS |
+
+Permanece una advertencia de deprecación Starlette/httpx en la suite CAYU; no causó fallo y no se oculta.
+
+**Conclusión:** los tres fallos de fixtures observados en el run #2256 quedaron corregidos y la suite completa de componentes pasó en el run #2258. Esto valida el endurecimiento de identidad y las pruebas existentes para ese commit; no es la E2E cross-process integral SCC→CAYU descrita en las secciones anteriores.
+
+El commit documental posterior `9436f0519de89c45e59ff81f8beab9c1605611d5` disparó el run #2260 (`51974476877`); en la última consulta sus jobs `opc_agents`, `scc_governance` y `scc-container` estaban SUCCESS y `cayu-app` seguía en ejecución. Consultar su conclusión terminal antes de cerrar esta actualización documental.
