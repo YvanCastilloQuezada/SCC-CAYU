@@ -1516,3 +1516,14 @@ Se endureció `ExecutionGovernanceStore` en dos puntos: `authorize()` ahora exig
 `create_intent()` valida que los workstream IDs suministrados sean una lista/tupla de strings no vacíos y sin duplicados antes de normalizarlos. `SCCAuthorizationAdapter` rechaza scopes malformados en las respuestas de autorización e intent, en lugar de ordenarlos o filtrarlos silenciosamente.
 
 **Estado:** cambios escritos en la rama de PR #52. No se ejecutaron pruebas ni migración. El productor C11 sigue sin estar conectado de forma demostrada al contrato extendido; tampoco se ha demostrado todavía el transporte y enforcement de estos campos en el worker CAYU. No declarar C11 cerrado ni E2E.
+
+
+## 24.20 Despacho gobernado consume autorización Route C preaprobada — 2026-12-25
+
+Se extendió `GovernedDispatchCoordinator.dispatch()` para consumir una autorización Route C ya persistida. Cuando recibe `authorization_id`, compara el payload con el Snapshot ID, digest SHA-256 y workstreams almacenados en esa autorización; cualquier diferencia bloquea el despacho antes de la llamada al runtime. Una autorización legacy no puede transportar campos Route C.
+
+El Dispatch Intent se crea/reutiliza con el mismo `authorization_id` y hereda Snapshot ID, digest y workstreams de la autorización. Se corrigió la separación entre `request_digest` (digest de la solicitud autorizada) y `snapshot_digest_sha256` (digest del Snapshot): no deben tratarse como el mismo valor. El scope se conserva en el payload de operación enviado al runtime.
+
+Se añadieron pruebas para comprobar consumo de autorización previa sin invocar política ni crear una segunda autorización, persistencia del scope en el intent, propagación al payload de runtime y rechazo de workstreams alterados. Las pruebas se añadieron, pero no se ejecutaron.
+
+**Límite restante:** la creación/decisión humana de la autorización Route C C11 debe seguir viniendo del flujo SCC propietario. El contrato Route C valida referencias, pero no se ha localizado un productor de C11 que construya y persista esa autorización con los argumentos extendidos. Tampoco se ha ejecutado el worker CAYU ni verificado recibo E2E.
