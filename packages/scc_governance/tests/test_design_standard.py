@@ -318,6 +318,19 @@ def test_phase_eight_requires_real_approved_review_and_independent_reviewer(tmp_
                               recorded_by="owner")
 
 
+def test_formal_reviewer_must_be_independent_from_artifact_reviewers(tmp_path):
+    _, project, store = setup(tmp_path)
+    add_complete_package(store, project.project_id)
+    for phase in range(8):
+        store.record_phase(project_id=project.project_id, route="A", phase=phase,
+                           status="READY", evidence=phase_evidence("A", phase), recorded_by="owner")
+    with pytest.raises(ConflictError, match="artifact reviewers"):
+        store.record_formal_review(
+            project_id=project.project_id, route="A", decision="APPROVED",
+            reviewer_id="independent-reviewer", findings=[], conditions=[],
+        )
+
+
 def test_snapshot_cannot_receive_contradictory_acceptance_decisions(tmp_path):
     db, project, store = setup(tmp_path)
     complete_design(store, project.project_id, "A")
