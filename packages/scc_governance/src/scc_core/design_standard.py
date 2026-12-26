@@ -36,6 +36,19 @@ CRITICAL_CONTROLS = (
 )
 ROUTES = {"A", "B", "C", "Q"}
 ROUTE_PHASES = {route: DESIGN_PHASES for route in ROUTES}
+PHASE_REQUIRED_FIELDS = {
+    0: {"mandate", "sponsor", "problem_statement"},
+    1: {"research_findings", "user_segments", "alternatives"},
+    2: {"options", "constraints", "preliminary_cost", "preliminary_risk"},
+    3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment"},
+    4: {"decision_ref", "decision", "rationale"},
+    5: {"requirements", "scope", "success_metrics"},
+    6: {"ux", "ui", "architecture", "adr_refs"},
+    7: {"threat_model", "integration_contracts", "test_strategy"},
+    8: {"review_id"},
+    9: {"technical_specification", "implementation_plan", "baseline_acceptance_criteria"},
+}
+ROUTE_INTAKE_FIELDS = {"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams", "Q": "quality_signal"}
 
 
 def _json(value: Any) -> str:
@@ -167,6 +180,16 @@ class DesignStandardStore:
             raise ValidationError("invalid phase status")
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("phase evidence must be a non-empty object")
+        required_fields = set(PHASE_REQUIRED_FIELDS.get(phase, set()))
+        if phase == 0:
+            required_fields.add(ROUTE_INTAKE_FIELDS[route])
+        if phase == 10:
+            required_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
+        if phase == 11:
+            required_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
+        missing_fields = sorted(required_fields - set(evidence))
+        if missing_fields:
+            raise ValidationError(f"phase {phase} evidence missing required fields: {missing_fields}")
         actor = _required(recorded_by, "recorded_by")
         evidence_json = _json(evidence)
         with closing(self._connect()) as conn:
