@@ -431,9 +431,11 @@ class SQLiteGovernanceStore:
                         "stage 1 cannot be committed after a lifecycle transition already exists"
                     )
             else:
-                if (stage - 1) not in prior_stages:
+                required_predecessors = set(range(1, stage))
+                if not required_predecessors.issubset(set(prior_stages)):
+                    missing = sorted(required_predecessors - set(prior_stages))
                     raise GovernanceError(
-                        f"stage {stage} requires an accepted stage {stage - 1} transition first"
+                        f"stage {stage} requires all earlier accepted transitions; missing stages {missing}"
                     )
                 if stage in prior_stages:
                     raise GovernanceError(
