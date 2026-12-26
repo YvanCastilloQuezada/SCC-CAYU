@@ -1351,3 +1351,24 @@ Run: `51922436633`. Job CAYU: `160532650892`.
 Commit de prueba: `5f4d01452c8e6a12320721f1da49d6a458fabf44`.
 PR #56 continúa Draft, abierta y sin fusionar. No se habilitó ejecución
 productiva.
+
+
+## Verificación SQLite post-concurrencia — integridad física y referencial — 2026-12-26
+
+Se amplió el test multiproceso de dispatch para inspeccionar el archivo SQLite
+después de que ambos procesos escritores terminan y una instancia nueva de
+CAYU vuelve a abrir el almacén. Además de verificar una sola tarea y el payload
+esperado, el test abre una conexión SQLite de solo lectura y exige:
+- `PRAGMA integrity_check` = `ok`.
+- `PRAGMA foreign_key_check` = lista vacía.
+
+La comprobación no altera el almacén ni ejecuta reparaciones automáticas.
+Se realiza después del cierre de los escritores y de la reapertura/verificación
+a través de CAYU. Esto amplía la evidencia a integridad estructural y
+referencial de SQLite para el escenario multiproceso concreto; no demuestra
+resistencia a fallo físico, pérdida de energía, corrupción deliberada ni
+política de backup/restauración.
+
+Commit de prueba: `30da422a4cf5a76de9778181f45c0ba5b23161fd`.
+**Estado: pendiente de CI.** No declarar este endurecimiento como PASS hasta
+que el job `cayu-app` ejecute la suite y termine correctamente.
