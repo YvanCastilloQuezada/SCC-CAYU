@@ -1835,3 +1835,10 @@ La corrección está publicada en el HEAD posterior `1ba81627395593b4806eec41258
 ## 24.38 Precisión de la prueba de integridad HMAC — 2026-12-26
 
 La prueba de tampering se modificó para alterar un carácter significativo del segmento de firma, no el último carácter Base64URL cuyos bits de padding pueden no cambiar el byte decodificado. La verificación criptográfica de producción no se debilitó ni se modificó: el cambio es exclusivamente en la construcción del caso adversarial. El nuevo test está escrito en `packages/scc_governance/tests/test_scc_workload_identity.py`; falta su reejecución en CI sobre el HEAD que lo contiene.
+
+
+## 24.39 HEAD de revalidación integral — 2026-12-26
+
+Se crea una rama de revalidación a partir del HEAD de integración `cb370bfde805dd2d0c5eca0426b5220fdc0b33d8`. Incluye la absorción de workload HMAC, Motor Registry, servidor SCC aislado, bootstrap, cliente OPC con tokens de un solo uso, derivación de worker ID desde issuer/subject autenticados, contratos Route C de doce fases y las correcciones de regresión registradas en 24.34–24.38.
+
+La ejecución anterior `51893144272` confirmó CAYU, OPC y el contenedor SCC en PASS; SCC Governance registró 601 passed y un único fallo en la prueba de tampering por alterar bits de padding Base64URL. La prueba se corrigió para alterar un byte efectivo de la firma. Esta rama se utiliza para obtener una nueva ejecución CI sobre el código corregido, no para declarar el resultado anticipadamente.
