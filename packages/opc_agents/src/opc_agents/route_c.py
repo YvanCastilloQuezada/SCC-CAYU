@@ -99,6 +99,7 @@ class RouteCStageInput:
     previous_dossier: Any = None
     previous_review: Any = None
     workstream_decisions: Mapping[str, str] | None = None
+    authorized_workstream_ids: tuple[str, ...] = ()
     interface_ids: tuple[str, ...] = ()
     snapshot_id: str = ""
     snapshot_digest_sha256: str = ""
@@ -118,6 +119,7 @@ class RouteCStageDossier:
     deliverables: dict[str, str]
     evidence_refs: dict[str, list[str]]
     workstream_decisions: dict[str, str]
+    authorized_workstream_ids: list[str]
     interface_ids: list[str]
     snapshot_id: str
     snapshot_digest_sha256: str
