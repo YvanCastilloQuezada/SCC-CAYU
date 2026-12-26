@@ -663,3 +663,11 @@ El documento rector `00-SCC-CAYU-REFINAL.md` incorpora la sección 24.11 con cri
 Se corrigió además la referencia del documento rector a `docs/ROUTE_A_STAGES_05_10.md` para que no sugiera una equivalencia incorrecta entre las etapas auxiliares 5–10 y las fases canónicas A5–A10.
 
 **Límite de evidencia:** son cambios de alineación y endurecimiento documental/normativo. No se añadieron automatizaciones nuevas de gates, no se modificó el runtime de rutas y no se ejecutaron E2E adicionales. PR #52 permanece abierto/Draft y sin merge.
+
+## 17. Matriz única de trazabilidad A/B/C–AI Software Factory — 2026-12-26
+
+Se incorporó en el documento rector, sección 24.12, una matriz única que conecta las 36 fases de Ruta A/B/C con las catorce etapas de AI Software Factory y los doce gates G0–G11. Para cada gate se especifican las fases relacionadas, las etapas que aportan trabajo, evidencia mínima, autoridad decisora y condición de bloqueo. Se añadió una tabla complementaria de cobertura de las catorce etapas.
+
+La matriz conserva la separación entre trabajo y decisión: SCC decide; especialistas y QCID producen/revisan evidencia; CAYU ejecuta después de la autorización G9. Se explicitan los hard stops de G4/G7/G8/G9, la diferencia entre aceptación G10 y release G11, y el uso de las etapas 13–14 como mantenimiento/aprendizaje que alimentan una nueva iteración, sin inventar G12.
+
+**Límite:** actualización normativa/documental. No se añadieron gates automatizados ni se ejecutaron pruebas/E2E. La cobertura operativa sigue requiriendo demostrar persistencia y enforcement en runtime. PR #52 permanece Draft, abierto y sin merge.
