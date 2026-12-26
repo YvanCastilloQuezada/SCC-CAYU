@@ -102,14 +102,14 @@ def add_complete_package(store, project_id):
 
 def complete_design(store, project_id, route):
     add_complete_package(store, project_id)
-    review_id = store.record_formal_review(
-        project_id=project_id, decision="APPROVED",
-        reviewer_id="formal-independent-reviewer", findings=[], conditions=[],
-    )
     for phase in range(8):
         store.record_phase(project_id=project_id, route=route, phase=phase,
                            status="READY", evidence=phase_evidence(route, phase),
                            recorded_by="owner")
+    review_id = store.record_formal_review(
+        project_id=project_id, route=route, decision="APPROVED",
+        reviewer_id="formal-independent-reviewer", findings=[], conditions=[],
+    )
     store.record_phase(project_id=project_id, route=route, phase=8,
                        status="READY", evidence=phase_evidence(route, 8, review_id),
                        recorded_by="owner")
@@ -243,7 +243,7 @@ def test_baseline_requires_all_artifacts_controls_and_formal_review(tmp_path):
     add_complete_package(store, project.project_id)
     with pytest.raises(ConflictError, match="baseline blocked"):
         store.freeze_baseline(project_id=project.project_id, route="B", created_by="owner")
-    review_id = store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+    review_id = store.record_formal_review(project_id=project.project_id, route="B", decision="APPROVED",
                                reviewer_id="formal-independent-reviewer", findings=[], conditions=[])
     for phase in range(8):
         store.record_phase(project_id=project.project_id, route="B", phase=phase,
@@ -263,7 +263,7 @@ def test_failed_control_blocks_baseline(tmp_path):
     store.record_control(project_id=project.project_id, control_key="THREAT_MODEL",
                          status="FAIL", rationale="Threats remain unmitigated.",
                          evidence_refs=["security:review"], reviewer_id="reviewer")
-    review_id = store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+    review_id = store.record_formal_review(project_id=project.project_id, route="C", decision="APPROVED",
                                reviewer_id="formal-independent-reviewer", findings=[], conditions=[])
     for phase in range(8):
         store.record_phase(project_id=project.project_id, route="C", phase=phase,
@@ -280,9 +280,9 @@ def test_phase_eight_requires_real_approved_review_and_independent_reviewer(tmp_
     _, project, store = setup(tmp_path)
     add_complete_package(store, project.project_id)
     with pytest.raises(ConflictError, match="independent"):
-        store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+        store.record_formal_review(project_id=project.project_id, route="A", decision="APPROVED",
                                    reviewer_id="designer", findings=[], conditions=[])
-    review_id = store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+    review_id = store.record_formal_review(project_id=project.project_id, route="A", decision="APPROVED",
                                            reviewer_id="formal-independent-reviewer",
                                            findings=[], conditions=[])
     for phase in range(8):
