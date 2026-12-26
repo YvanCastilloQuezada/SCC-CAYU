@@ -79,6 +79,9 @@ def main():
     host = os.environ.get("CAYU_HTTP_HOST", "127.0.0.1")
     port = int(os.environ.get("CAYU_HTTP_PORT", "8000"))
     print(f"CAYU HTTP listening on http://{host}:{port} (pid={os.getpid()})", flush=True)
+    print(f"SCC_API_BASE_URL={os.environ.get('SCC_API_BASE_URL', '<unset>')}", flush=True)
+    print(f"SCC_API_BEARER_TOKEN={'<set>' if os.environ.get('SCC_API_BEARER_TOKEN') else '<unset>'}", flush=True)
+    print(f"CAYU_SCC_DISPATCH_TOKEN={'<set>' if os.environ.get('CAYU_SCC_DISPATCH_TOKEN') else '<unset>'}", flush=True)
     uvicorn.run(fastapi_app, host=host, port=port, log_level="info")
 
 if __name__ == "__main__":
