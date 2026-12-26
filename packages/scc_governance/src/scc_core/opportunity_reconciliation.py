@@ -75,6 +75,8 @@ def _verify_usage(usage: Any) -> int:
             raise ValidationError(f"CAYU usage for {role} contains unmeasured model calls")
         if row["total_tokens"] != row["input_tokens"] + row["output_tokens"]:
             raise ValidationError(f"CAYU usage total does not reconcile for {role}")
+        if row["total_tokens"] != row["input_tokens"] + row["output_tokens"]:
+            raise ValidationError(f"CAYU usage total does not reconcile for {role}")
     for field, expected in totals.items():
         if type(usage.get(field)) is not int or usage[field] != expected:
             raise ValidationError(f"CAYU aggregate usage does not reconcile: {field}")
