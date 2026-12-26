@@ -1815,3 +1815,10 @@ El PR #4 se cerró como supersedido: sus 17 rutas están presentes en el árbol 
 Se endureció también el lado SCC, no solo el constructor del dossier. `cayu_evidence_verifier.py` ahora exige `reviewer`, atribución `scc.reviewer`, sesión, `approved=true`, digest propio, estructura de issues/sugerencias y ausencia de findings critical/important. El digest global por sí solo no se considera suficiente para demostrar que el reviewer aprobó.
 
 Se actualizaron fixtures de evidencia SCC a seis sesiones y se añadieron pruebas negativas para reviewer ausente, no aprobado y con issue bloqueante. Commit de verifier: `0a575b400760574808852f069b782cddf45251b2`; commit de pruebas: `0804fef221303c05d5da3c9b9245249f01055ba7`. CI del nuevo HEAD pendiente.
+
+
+### 51.3 Segunda CI: contrato de uso durable SCC alineado a seis contribuciones
+
+Workflow `51977828108` (run #2295): OPC Agents SUCCESS; contenedor SCC SUCCESS; CAYU app seguía ejecutándose; SCC Governance reportó 6 fallos en `test_scc_cayu_opportunity_evidence.py`. El log identificó la causa común: `cayu_evidence_verifier.py` todavía exigía el conjunto de cinco sesiones, aunque el fixture y el workflow ya contienen seis. Esto adelantaba el fallo antes de las comprobaciones de reviewer y de digest de bytes.
+
+Corrección: `expected_steps` en el verifier SCC ahora incluye `reviewer`. Commit `dedd44cd6862fbeae68d624e49d13aca2d164f5f`. CI pendiente de repetición; no se atribuyen los seis fallos a la lógica del reviewer.
