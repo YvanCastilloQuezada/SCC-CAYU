@@ -13,6 +13,7 @@ import json
 import os
 from dataclasses import asdict, is_dataclass
 from enum import Enum
+from pathlib import Path
 from datetime import datetime, timezone
 from typing import Any, Callable
 from urllib.error import HTTPError, URLError
@@ -36,6 +37,7 @@ _EXECUTION_DISPATCH_PERMISSION = "execution:dispatch"
 _EXECUTION_RECONCILE_PERMISSION = "execution:reconcile"
 _EXECUTION_WORKER_PERMISSION = "execution:worker"
 _ROUTE_C_AUTHORIZE_PERMISSION = "route-c:authorize-execution"
+_LIFECYCLE_PREPARE_PERMISSION = "lifecycle:prepare"
 
 
 def _json_default(value: Any) -> Any:
@@ -54,6 +56,7 @@ def create_app(
     principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
     workload_principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
     route_c_application: Any | None = None,
+    lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
 ) -> Callable:
     """Create a WSGI app protected by one constant-time checked bearer token.
 
@@ -65,10 +68,56 @@ def create_app(
         raise ValidationError("SCC API bearer token cannot be empty")
 
     director = ProjectDirectorStore(service.store.database)
+    lifecycle_project_memory = None
+    lifecycle_copilot_memory = None
+    if lifecycle_preparation_adapter is not None:
+        database = getattr(service.store, "database", None)
+        if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+            raise ValidationError(
+                "Lifecycle preparation requires a file-backed canonical SCC SQLite database"
+            )
+        canonical_database = Path(database).expanduser().resolve()
+        from .copilot_memory import CopilotMemoryStore
+        from .project_memory import ProjectMemoryStore
+        lifecycle_project_memory = ProjectMemoryStore(canonical_database)
+        configured_copilot_memory = getattr(copilot_sessions, "memory", None)
+        if configured_copilot_memory is None:
+            lifecycle_copilot_memory = CopilotMemoryStore(canonical_database)
+        else:
+            configured_database = Path(configured_copilot_memory.database).expanduser().resolve()
+            if configured_database != canonical_database:
+                raise ValidationError(
+                    "Lifecycle Copilot memory must use the canonical SCC SQLite database"
+                )
+            lifecycle_copilot_memory = configured_copilot_memory
+    lifecycle_project_memory = None
+    lifecycle_copilot_memory = None
+    if lifecycle_preparation_adapter is not None:
+        database = getattr(service.store, "database", None)
+        if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+            raise ValidationError(
+                "Lifecycle preparation requires a file-backed canonical SCC SQLite database"
+            )
+        canonical_database = Path(database).expanduser().resolve()
+        from .copilot_memory import CopilotMemoryStore
+        from .project_memory import ProjectMemoryStore
+        lifecycle_project_memory = ProjectMemoryStore(canonical_database)
+        configured_copilot_memory = getattr(copilot_sessions, "memory", None)
+        if configured_copilot_memory is None:
+            lifecycle_copilot_memory = CopilotMemoryStore(canonical_database)
+        else:
+            configured_database = Path(configured_copilot_memory.database).expanduser().resolve()
+            if configured_database != canonical_database:
+                raise ValidationError(
+                    "Lifecycle Copilot memory must use the canonical SCC SQLite database"
+                )
+            lifecycle_copilot_memory = configured_copilot_memory
     if principal_resolver is not None and not callable(principal_resolver):
         raise ValidationError("principal_resolver must be callable")
     if workload_principal_resolver is not None and not callable(workload_principal_resolver):
         raise ValidationError("workload_principal_resolver must be callable")
+    if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
+        raise ValidationError("lifecycle_preparation_adapter must be callable")
 
     # Use the canonical SCC HMAC verifier when the deployment provides keys.
     # An explicitly injected resolver remains available for isolated tests.
@@ -103,6 +152,138 @@ def create_app(
                     principal=principal, payload=body
                 )
                 status = "201 Created" if result.get("created_or_reused") == "CREATED" else "200 OK"
+            elif path.startswith("/v1/lifecycle/preparations"):
+                if method != "POST" or path != "/v1/lifecycle/preparations":
+                    raise NotFoundError("Lifecycle preparation route not found")
+                if lifecycle_preparation_adapter is None:
+                    raise RuntimeUnavailableError("Lifecycle preparation adapter is not configured")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified lifecycle principal is missing")
+                if _LIFECYCLE_PREPARE_PERMISSION not in principal.permissions:
+                    raise AuthorizationError("principal lacks lifecycle preparation permission")
+                required = {
+                    "request_id", "stage_id", "project_id", "objective_id",
+                    "plan_id", "task_id",
+                }
+                optional = {"copilot_session_id", "memory_query", "memory_limit"}
+                if required - set(body) or set(body) - required - optional:
+                    raise ValidationError("lifecycle preparation request has missing or unsupported fields")
+                request_id = body.get("request_id")
+                if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
+                    raise ValidationError("request_id must contain 1..128 characters")
+                for field in ("stage_id", "project_id", "objective_id", "plan_id", "task_id"):
+                    value = body.get(field)
+                    if not isinstance(value, str) or not value.strip() or len(value) > 128:
+                        raise ValidationError(f"{field} must contain 1..128 characters")
+                if body["stage_id"] != "PREPARACION_ENCARGO":
+                    raise ValidationError(
+                        "agent preparation endpoint is restricted to PREPARACION_ENCARGO"
+                    )
+                from .lifecycle_context import LifecycleContextAssembler
+                assembler = LifecycleContextAssembler(
+                    core=service.store,
+                    director=director,
+                    project_memory=lifecycle_project_memory,
+                    copilot_memory=lifecycle_copilot_memory,
+                )
+                assembled = assembler.assemble(
+                    principal_id=principal.principal_id,
+                    request_id=request_id,
+                    stage_id=body["stage_id"],
+                    project_id=body["project_id"],
+                    objective_id=body["objective_id"],
+                    plan_id=body["plan_id"],
+                    task_id=body["task_id"],
+                    copilot_session_id=body.get("copilot_session_id"),
+                    memory_query=body.get("memory_query"),
+                    memory_limit=body.get("memory_limit", 20),
+                )
+                existing = service.store.find_lifecycle_preparation_request(
+                    principal_id=principal.principal_id, request_id=request_id,
+                )
+                if existing is not None:
+                    prior = existing["evidence"]
+                    expected_scope = {
+                        "principal_id": principal.principal_id,
+                        "request_id": request_id,
+                        "stage_id": "PREPARACION_ENCARGO",
+                        "project_id": body["project_id"],
+                        "objective_id": body["objective_id"],
+                        "plan_id": body["plan_id"],
+                        "plan_revision": assembled.plan_revision["revision"],
+                        "task_id": body["task_id"],
+                        "context_digest": assembled.context_digest,
+                        "readiness": "PREPARED_PENDING_SCC_APPROVAL",
+                        "requires_scc_approval": True,
+                    }
+                    if any(prior.get(key) != value for key, value in expected_scope.items()):
+                        raise ConflictError(
+                            "request_id already exists for a different lifecycle context; use a new request_id"
+                        )
+                    return _respond(start_response, "200 OK", {
+                        "preparation_id": prior["preparation_id"],
+                        "event_id": existing["event_id"],
+                        "context_digest": prior["context_digest"],
+                        "evidence_digest": prior["evidence_digest"],
+                        "readiness": prior["readiness"],
+                        "requires_scc_approval": prior["requires_scc_approval"],
+                        "created": False,
+                    })
+                prepared = lifecycle_preparation_adapter(assembled)
+                # The frozen context DTO contains nested mappings. Recompute its
+                # digest after the adapter returns to detect accidental or hostile
+                # mutation across the trusted extension boundary.
+                assembled_payload = assembled.to_dict()
+                claimed_context_digest = assembled_payload.pop("context_digest", None)
+                recomputed_context_digest = hashlib.sha256(json.dumps(
+                    assembled_payload, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                ).encode("utf-8")).hexdigest()
+                if recomputed_context_digest != claimed_context_digest:
+                    raise ConflictError("lifecycle context was mutated by the preparation adapter")
+                evidence_object = getattr(prepared, "evidence", None)
+                if evidence_object is None or not callable(getattr(evidence_object, "to_dict", None)):
+                    raise ValidationError("lifecycle adapter must return evidence with to_dict()")
+                evidence = evidence_object.to_dict()
+                if not isinstance(evidence, dict):
+                    raise ValidationError("lifecycle preparation evidence must be an object")
+                # Dataclass tuples are serialized as JSON arrays by the audit store.
+                # Normalize once so the persisted read-back comparison is structural.
+                evidence = json.loads(json.dumps(
+                    evidence, ensure_ascii=False, sort_keys=True, allow_nan=False,
+                ))
+                expected_scope = {
+                    "principal_id": principal.principal_id,
+                    "request_id": request_id,
+                    "stage_id": "PREPARACION_ENCARGO",
+                    "project_id": body["project_id"],
+                    "objective_id": body["objective_id"],
+                    "plan_id": body["plan_id"],
+                    "plan_revision": assembled.plan_revision["revision"],
+                    "task_id": body["task_id"],
+                    "context_digest": assembled.context_digest,
+                    "readiness": "PREPARED_PENDING_SCC_APPROVAL",
+                    "requires_scc_approval": True,
+                }
+                if any(evidence.get(key) != value for key, value in expected_scope.items()):
+                    raise AuthorizationError("prepared evidence does not match authenticated lifecycle scope")
+                stored = service.store.record_lifecycle_preparation(evidence)
+                verified = service.store.get_lifecycle_preparation(stored["preparation_id"])
+                if verified != evidence:
+                    raise ConflictError("persisted lifecycle evidence read-back differs from preparation result")
+                result = {
+                    "preparation_id": stored["preparation_id"],
+                    "event_id": stored["event_id"],
+                    "context_digest": assembled.context_digest,
+                    "evidence_digest": stored["evidence_digest"],
+                    "readiness": verified["readiness"],
+                    "requires_scc_approval": verified["requires_scc_approval"],
+                    "created": stored["created"],
+                }
+                return _respond(start_response, "201 Created" if stored["created"] else "200 OK", result)
             elif path.startswith("/v1/copilot/"):
                 if copilot_sessions is None:
                     raise RuntimeUnavailableError("Copilot session service is not configured")
