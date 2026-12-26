@@ -1583,3 +1583,25 @@ Pruebas añadidas:
 - `test_route_c_authorization.py`: factory conecta los dos almacenes a un único archivo y rechaza bases divididas.
 
 **Estado:** composición implementada en el servicio de ciclo de vida; no se ha identificado aún un endpoint/API o caller productivo que instancie esta factory y ejecute el flujo C6/C10→C11. La factory es el seam canónico disponible, no evidencia de activación en runtime. No se ejecutaron pruebas ni E2E. PR #52 continúa Draft y sin merge.
+
+
+## 24.24 Registro durable e inmutable de expedientes y revisiones Route C — 2026-12-26
+
+La inspección del API confirmó que no existía un registro durable de dossiers/reviews Route C que permitiera al productor C11 recuperar C6 y C10 por identificador. No se conectó un endpoint que confiara en dossiers enviados por el cliente.
+
+Se añadió `packages/opc_agents/src/opc_agents/route_c_store.py`:
+- `SQLiteRouteCStore` persiste dossiers y reviews verificados en el mismo archivo SQLite canónico de SCC.
+- Las tablas `route_c_dossiers` y `route_c_reviews` mantienen digest, proyecto, solicitud, fase y contenido JSON.
+- Triggers bloquean UPDATE y DELETE; las inserciones son append-only.
+- Los IDs son idempotentes solo para contenido idéntico; reutilizarlos con otro contenido produce conflicto.
+- La lectura reconstruye dataclasses y vuelve a verificar digest y relación review→dossier.
+- La búsqueda por proyecto/solicitud/fase falla si encuentra más de un dossier, exigiendo ID exacto.
+
+Se extendió `LifecycleGovernanceService`:
+- acepta el registro Route C como dependencia opcional y comprueba que usa la misma base SCC.
+- `authorize_route_c_stage_11_from_store()` recupera C6/C10 y sus reviews por IDs, verifica que las revisiones acepten la fase y que correspondan a los digests persistidos, y solo entonces delega al productor de autorización.
+- La factory canónica construye el registro durable junto al productor C11.
+
+Se añadió `test_route_c_store.py` para persistencia/reapertura, verificación de digest, inmutabilidad y correspondencia de reviews. Se ajustó la prueba de composición para comprobar que el registro utiliza la base SCC compartida.
+
+**Límite:** el registro y el método de aplicación están implementados, pero el API WSGI todavía no expone endpoints para registrar/consultar estos expedientes ni para invocar la preparación C11. La integración productiva de esos handlers y la identidad/permisos de revisión siguen siendo necesarias. No se ejecutaron pruebas ni E2E; no declarar cierre de C11.
