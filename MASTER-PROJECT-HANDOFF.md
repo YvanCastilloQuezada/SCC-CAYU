@@ -1075,3 +1075,25 @@ Se verificaron los workflows posteriores a la corrección de replay:
 La primera ejecución valida el cambio de código y la prueba de pérdida de acknowledgement; la segunda valida el HEAD que además incorpora esta documentación. Esto resuelve el fallo del run `51919700679` (64 passed, 1 failed) en la prueba de replay.
 
 Alcance de la evidencia: CI verde de las suites configuradas. La prueba de replay de `opportunity_dispatch` continúa usando un FakeApp/FakeTaskStore. Las pruebas del adaptador OPC ArtifactStore no equivalen a una prueba del contrato `TaskCreationOperation` sobre el TaskStore real. No se declara validación nativa durable ni E2E cross-process.
+
+
+## 2026-12-26 — Prueba de integración del bridge contra SQLite nativo CAYU 0.28.0
+
+Se inspeccionó el código y la suite upstream fijados exactamente en `cayu==0.28.0`, no la documentación más reciente de otra versión. La prueba upstream `tests/core/test_task_creation_operations.py` confirma la construcción de `CayuApp(task_store=SQLiteTaskStore(...))`, registro de `TaskTypeSpec`, replay exacto, conflicto por contenido distinto y persistencia del recibo SQLite al cerrar y volver a abrir la aplicación.
+
+Con ese contrato como referencia se añadió a `cayu-app/tests/test_opportunity_dispatch.py`:
+- `test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_process_restart`.
+- Usa el `SQLiteTaskStore` real de CAYU 0.28.0 y el registro real de `scc.opportunity.evaluate`.
+- Un store de prueba delega la creación al método SQLite real y simula pérdida de acknowledgement después de que la operación nativa ya retornó con el commit efectuado.
+- Se cierra la primera instancia de `CayuApp`; se crea una segunda instancia con un nuevo `SQLiteTaskStore` sobre el mismo archivo.
+- Se reenvía el mismo intent SCC, con el mismo `operation_id`, task ID y payload.
+- La prueba exige recuperar el mismo task ID y que exista exactamente una tarea en el almacén.
+
+Esta prueba es una integración real con el TaskStore SQLite de CAYU 0.28.0, con simulación controlada de pérdida de acknowledgement y reinicio de la aplicación. No demuestra por sí sola el endpoint HTTP, el almacén PostgreSQL, concurrencia multiproceso, credenciales desplegadas ni E2E SCC+CAYU completo.
+
+Referencias técnicas fijadas:
+- CAYU tag `v0.28.0`, `tests/core/test_task_creation_operations.py`.
+- CAYU tag `v0.28.0`, `src/cayu/storage/tasks_sqlite.py` y `src/cayu/storage/sqlite.py`.
+- Contrato público `CayuApp.create_task_operation(TaskCreate, TaskCreationOperation)`; el almacén SQLite conserva la autoridad de recibo. No se añade ledger en SCC.
+
+Estado: test agregado a la rama `docs/intake-evaluation-sequence-20261226`; pendiente CI para el commit de prueba. No declarar PASS antes del resultado. PR #56 permanece Draft, abierta y sin fusionar.
