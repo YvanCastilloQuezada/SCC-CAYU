@@ -2171,3 +2171,8 @@ La segunda CI identificó seis fallos por un contrato de uso todavía limitado a
 ### 24.44.4 Aserción de tokens actualizada
 
 La tercera CI tuvo 723 passed, 34 subtests y una única aserción desactualizada que esperaba 75 tokens en vez de 90 para seis sesiones. Se corrigió en `ce3d0e8df9de83a0e89d62b38a9d5a67b604e895`. CI pendiente de repetición.
+
+
+### 24.44.5 Fixture de ArtifactStore actualizado
+
+La cuarta CI encontró cuatro fallos en el fixture del ArtifactStore por no suministrar `reviewer_raw`. Se actualizó el fixture existente con reviewer aprobado y seis sesiones (commit `703371f139665f010cd54d3e9a927664efc4002e`). La siguiente CI valida persistencia/readback con el nuevo contrato.
