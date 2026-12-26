@@ -158,7 +158,7 @@ def create_app(
                     "/v1/design/artifacts": ({"project_id", "artifact_type", "content", "evidence_refs"}, {"review_status"}),
                     "/v1/design/artifact-reviews": ({"artifact_id", "decision", "rationale"}, set()),
                     "/v1/design/controls": ({"project_id", "control_key", "status", "rationale", "evidence_refs"}, set()),
-                    "/v1/design/reviews": ({"project_id", "decision"}, {"findings", "conditions"}),
+                    "/v1/design/reviews": ({"project_id", "route", "decision"}, {"findings", "conditions"}),
                     "/v1/design/baselines": ({"project_id", "route"}, set()),
                     "/v1/design/authorizations": ({"snapshot_id", "snapshot_digest", "authorization_id"}, set()),
                     "/v1/design/verifications": ({"snapshot_id", "snapshot_digest", "authorization_id", "intent_id", "evidence"}, set()),
@@ -190,7 +190,7 @@ def create_app(
                     result = {"control_id": design_standard_store.record_control(project_id=body["project_id"], control_key=body["control_key"], status=body["status"], rationale=body["rationale"], evidence_refs=body["evidence_refs"], reviewer_id=principal.principal_id)}
                 elif path == "/v1/design/reviews":
                     if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
-                    result = {"review_id": design_standard_store.record_formal_review(project_id=body["project_id"], decision=body["decision"], reviewer_id=principal.principal_id, findings=body.get("findings", []), conditions=body.get("conditions", []))}
+                    result = {"review_id": design_standard_store.record_formal_review(project_id=body["project_id"], route=body["route"], decision=body["decision"], reviewer_id=principal.principal_id, findings=body.get("findings", []), conditions=body.get("conditions", []))}
                 elif path == "/v1/design/baselines":
                     if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
                     result = asdict(design_standard_store.freeze_baseline(project_id=body["project_id"], route=body["route"], created_by=principal.principal_id))
