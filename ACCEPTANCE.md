@@ -21,3 +21,20 @@ No item may be marked PASS based on successful file creation alone.
 ## Acceptance gate — native CAYU task creation receipt
 
 A governed E2E is not accepted as replay-safe until the SCC operation identity and request digest are passed through a supported public CAYU boundary that invokes native `TaskCreationOperation` and returns its durable receipt. The current public scoped `POST /tasks` route invokes `TaskStore.create_task`; deterministic task IDs and existing-task lookup do not prove atomic create/replay after an ambiguous timeout. Required tests: exact replay, conflicting content under the same operation ID, restart recovery, cancellation after commit and receipt-write rollback.
+
+
+## Acceptance gate — intake y lifecycle
+
+La aceptación del flujo requiere pruebas que acrediten:
+
+1. Copilot recibe y conserva la solicitud original sin exigir requisitos prematuros.
+2. SCC registra el encargo en estado pendiente y no lo marca como aprobado.
+3. Memory Manager recupera contexto con procedencia y no sustituye hechos faltantes por supuestos.
+4. La clasificación A/B/C es trazable y puede corregirse con nueva evidencia.
+5. Discovery, prefactibilidad y factibilidad preceden a la definición formal y la decisión SCC queda registrada.
+6. Una decisión desfavorable bloquea definición/ejecución en el alcance correspondiente.
+7. Una decisión favorable no equivale por sí sola a autorización de ejecución.
+8. La autorización queda vinculada al Snapshot/digest exactos; un cambio material invalida el despacho anterior según política.
+9. QCID/SCC no aceptan automáticamente por el estado terminal de una tarea CAYU.
+
+Estos criterios están documentados; no se marcan PASS hasta que existan pruebas ejecutadas con evidencia reproducible.
