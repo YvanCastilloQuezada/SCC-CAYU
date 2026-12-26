@@ -40,7 +40,7 @@ def test_security_guard_blocks_dangerous_operations_and_repeated_violators(tmp_p
     )
 
     first = guard.validate_operation("rm -rf /", {}, agent_id="untrusted")
-    second = guard.validate_operation("unknown_operation", {}, agent_id="untrusted")
+    second = guard.validate_operation("sudo rm -rf /tmp/x", {}, agent_id="untrusted")
     third = guard.validate_operation("read_file", {"path": str(tmp_path / "x")}, agent_id="untrusted")
 
     assert first["allowed"] is False
