@@ -1527,3 +1527,19 @@ El Dispatch Intent se crea/reutiliza con el mismo `authorization_id` y hereda Sn
 Se añadieron pruebas para comprobar consumo de autorización previa sin invocar política ni crear una segunda autorización, persistencia del scope en el intent, propagación al payload de runtime y rechazo de workstreams alterados. Las pruebas se añadieron, pero no se ejecutaron.
 
 **Límite restante:** la creación/decisión humana de la autorización Route C C11 debe seguir viniendo del flujo SCC propietario. El contrato Route C valida referencias, pero no se ha localizado un productor de C11 que construya y persista esa autorización con los argumentos extendidos. Tampoco se ha ejecutado el worker CAYU ni verificado recibo E2E.
+
+
+## 24.21 Conservación del scope Route C hasta el worker nativo CAYU — 2026-12-26
+
+La inspección del seam real encontró una pérdida de contexto entre el endpoint SCC y el task store nativo: `opportunity_dispatch._task_input()` reconstruía una lista blanca del input y omitía `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`. Aunque SCC validaba esos campos antes de llamar al runtime y `SCCAuthorizationAdapter` podía verificarlos, el worker recibía una tarea sin el scope Route C explícito. Esto impedía demostrar la verificación de ese alcance en la frontera de ejecución.
+
+Corrección implementada:
+- El bridge conserva los tres campos Route C en el input durable de la tarea nativa.
+- Rechaza un scope parcial y valida Snapshot ID, SHA-256 lowercase y workstream IDs únicos/no vacíos antes de crear o recuperar la tarea.
+- Compara el scope recibido con el scope persistido en el Dispatch Intent SCC antes de crear/recuperar la tarea.
+- El schema de `OPPORTUNITY_EVALUATION_INPUT_SCHEMA` permite los campos Route C opcionales, manteniendo `additionalProperties: false`.
+- Se amplió `test_opportunity_dispatch.py` para comprobar que Snapshot/digest/workstreams llegan intactos a la tarea y que el fixture del intent conserva el mismo alcance.
+
+La tarea nativa ya pasa el input completo a `SCCAuthorizationAdapter.verify()` en `opportunity_worker.py`. El adaptador compara el scope de la tarea con la autorización y el Dispatch Intent consultados a SCC antes de iniciar el workflow. Esta corrección cierra la pérdida de campos en el bridge; no crea autorización ni almacén nuevo.
+
+**Límites que permanecen:** no se ha identificado/conectado el productor C11 que transforma la decisión humana C6 y el Snapshot C10 en una autorización persistente `ALLOW` mediante `ExecutionGovernanceStore.authorize()`. El bridge exige que el intent ya exista; no debe inventar principal, plan/tarea, policy, límites ni vencimiento. Tampoco se ha ejecutado pytest ni una E2E con worker/SQLite reales. Los cambios están escritos en la rama; no se declara PASS ni C11 completo.
