@@ -67,17 +67,17 @@ def _usage():
     }
     steps = {
         name: dict(step)
-        for name in ("strategic", "technical", "financial", "red_team", "integrator")
+        for name in ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")
     }
     return {
         "contract": "cayu.model-usage.v1",
         "measurement_status": "MEASURED",
-        "input_tokens": 50,
-        "output_tokens": 25,
-        "reasoning_tokens": 5,
-        "cached_input_tokens": 10,
-        "total_tokens": 75,
-        "model_calls": 5,
+        "input_tokens": 60,
+        "output_tokens": 30,
+        "reasoning_tokens": 6,
+        "cached_input_tokens": 12,
+        "total_tokens": 90,
+        "model_calls": 6,
         "unmeasured_model_calls": 0,
         "steps": steps,
     }
@@ -99,6 +99,13 @@ def _fixture():
         },
         "red_team": {},
         "integrator": {"recommendation": "NO_GO"},
+        "reviewer": {
+            "agent_id": "scc.reviewer",
+            "session_ref": "session-reviewer",
+            "approved": True,
+            "issues": [],
+            "suggestions": [],
+        },
         "phase_status": {
             "1_independent_assessments": "COMPLETED",
             "2_adversarial_review": "COMPLETED",
@@ -110,6 +117,9 @@ def _fixture():
         "human_decision_required": True,
         "created_at": "2026-12-19T00:00:00+00:00",
     }
+    body["reviewer"]["digest_sha256"] = hashlib.sha256(
+        _canonical_json(body["reviewer"])
+    ).hexdigest()
     dossier_digest = hashlib.sha256(_canonical_json(body)).hexdigest()
     dossier = {**body, "digest_sha256": dossier_digest}
     content = json.dumps(
@@ -203,6 +213,35 @@ def _fixture():
     return raw, context, request, artifact
 
 
+def _rewrite_dossier(raw, artifact, mutate):
+    dossier = json.loads(artifact["content_bytes"].decode("utf-8"))
+    mutate(dossier)
+    reviewer = dossier.get("reviewer")
+    if isinstance(reviewer, dict):
+        reviewer_body = dict(reviewer)
+        reviewer_body.pop("digest_sha256", None)
+        reviewer["digest_sha256"] = hashlib.sha256(
+            _canonical_json(reviewer_body)
+        ).hexdigest()
+    dossier_body = dict(dossier)
+    dossier_body.pop("digest_sha256", None)
+    dossier["digest_sha256"] = hashlib.sha256(
+        _canonical_json(dossier_body)
+    ).hexdigest()
+    content = json.dumps(
+        dossier, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    content_digest = hashlib.sha256(content).hexdigest()
+    receipt = raw["result"]["receipt"]
+    receipt["dossier_digest_sha256"] = dossier["digest_sha256"]
+    receipt["content_digest_sha256"] = content_digest
+    artifact["content_bytes"] = content
+    artifact["content_digest_sha256"] = content_digest
+    artifact["dossier_digest_sha256"] = dossier["digest_sha256"]
+    artifact["size_bytes"] = len(content)
+    artifact["receipt"] = receipt
+
+
 def test_verifies_scc_identity_dossier_digest_and_measured_tokens():
     raw, context, request, artifact = _fixture()
 
@@ -214,7 +253,7 @@ def test_verifies_scc_identity_dossier_digest_and_measured_tokens():
         intent_reader=lambda intent_id: _intent(),
     )
 
-    assert evidence.actual_tokens == 75
+    assert evidence.actual_tokens == 90
     assert evidence.actual_cost_microunits is None
     assert evidence.usage_digest.startswith("sha256:")
     assert evidence.evidence_digest.startswith("sha256:")
@@ -429,6 +468,47 @@ def test_rejects_receipt_executor_claim_substitution(field, value):
     raw["result"]["receipt"][field] = value
     artifact["receipt"] = raw["result"]["receipt"]
     with pytest.raises(CayuEvidenceError, match=f"receipt identity mismatch: {field}"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
+        )
+
+
+def test_rejects_dossier_without_independent_reviewer():
+    raw, context, request, artifact = _fixture()
+    _rewrite_dossier(raw, artifact, lambda dossier: dossier.pop("reviewer"))
+    with pytest.raises(CayuEvidenceError, match="missing independent reviewer"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
+        )
+
+
+def test_rejects_unapproved_independent_reviewer():
+    raw, context, request, artifact = _fixture()
+    _rewrite_dossier(
+        raw, artifact,
+        lambda dossier: dossier["reviewer"].update({"approved": False}),
+    )
+    with pytest.raises(CayuEvidenceError, match="reviewer evidence is invalid or unapproved"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
+        )
+
+
+def test_rejects_blocking_independent_reviewer_issue():
+    raw, context, request, artifact = _fixture()
+    _rewrite_dossier(
+        raw, artifact,
+        lambda dossier: dossier["reviewer"].update({
+            "issues": [{"severity": "critical", "description": "Evidence is inconsistent."}]
+        }),
+    )
+    with pytest.raises(CayuEvidenceError, match="reviewer has a blocking issue"):
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
