@@ -10,7 +10,7 @@ import json
 import re
 import sqlite3
 from contextlib import closing
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -112,6 +112,7 @@ class DispatchIntent:
     updated_at: str
     runtime_name: str | None
     runtime_execution_id: str | None
+    submission_worker_id: str | None = None
 
 
 class ExecutionGovernanceStore:
@@ -1083,6 +1084,7 @@ class ExecutionGovernanceStore:
             )
             self._event(conn, "dispatch_intent", intent_id,
                         "execution.runtime_submission_recorded", {
+                            "worker_id": worker_id.strip(),
                             "runtime_name": runtime_name.strip(),
                             "runtime_execution_id": runtime_execution_id.strip(),
                             "normalized_status": normalized,
@@ -1334,6 +1336,20 @@ class ExecutionGovernanceStore:
             row = conn.execute(
                 "SELECT * FROM dispatch_intents WHERE intent_id=?", (intent_id,)
             ).fetchone()
+            events = conn.execute(
+                "SELECT payload_json FROM governance_events WHERE aggregate_type='dispatch_intent' AND aggregate_id=? AND event_type='execution.runtime_submission_recorded' ORDER BY occurred_at ASC LIMIT 2",
+                (intent_id,),
+            ).fetchall()
         if row is None:
             raise NotFoundError(f"Dispatch intent not found: {intent_id}")
-        return self._intent(row)
+        submission_worker_id = None
+        if len(events) == 1:
+            try:
+                payload = json.loads(events[0]["payload_json"])
+            except (TypeError, ValueError):
+                payload = None
+            if isinstance(payload, dict):
+                candidate = payload.get("worker_id")
+                if isinstance(candidate, str) and candidate.strip():
+                    submission_worker_id = candidate.strip()
+        return replace(self._intent(row), submission_worker_id=submission_worker_id)
