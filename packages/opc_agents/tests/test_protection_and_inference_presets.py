@@ -35,10 +35,13 @@ def test_dual_gpu_service_units_are_separate_and_use_current_ports():
     root = _repo_root()
     gpu3060 = (root / "deploy/inference/scc-llama-3060.service").read_text()
     a400 = (root / "deploy/inference/scc-llama-a400.service").read_text()
+    env = (root / "deploy/inference/scc-llama.env.example").read_text()
 
-    assert "--device CUDA0" in gpu3060
+    assert "--device ${SCC_LLAMA_3060_DEVICE}" in gpu3060
+    assert "SCC_LLAMA_3060_DEVICE=CUDA0" in env
     assert "--port 11800" in gpu3060
-    assert "--device CUDA1" in a400
+    assert "--device ${SCC_LLAMA_A400_DEVICE}" in a400
+    assert "SCC_LLAMA_A400_DEVICE=CUDA1" in env
     assert "--port 11801" in a400
     assert "--tensor-split" not in gpu3060 + a400
     assert "--split-mode" not in gpu3060 + a400
