@@ -31,6 +31,14 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA: dict[str, Any] = {
         "request_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
         "idea": {"type": "string", "minLength": 1, "maxLength": 20000},
         "context": {"type": "object"},
+        "snapshot_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "snapshot_digest_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+        "authorized_workstream_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": {"type": "string", "minLength": 1, "maxLength": 256},
+        },
     },
 }
 
