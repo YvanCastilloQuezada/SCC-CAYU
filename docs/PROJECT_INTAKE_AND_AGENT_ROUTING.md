@@ -185,3 +185,19 @@ La salida `lifecycle_phases` de intake representa la secuencia de ruta, pero no 
 - QCID/SCC no aceptan por mera finalización de workflow.
 
 Estas pruebas son requisitos de aceptación, no resultados ejecutados. No se declara enforcement completo hasta comprobarlo contra el servicio SCC y CAYU reales.
+
+## Estado de integración E2E Ruta A — verificación 2026-12-26
+
+La revisión del repositorio confirma que `build_project_intake()` selecciona NEW→Ruta A y devuelve doce fases y asignaciones iniciales, pero es una función de clasificación/propuesta. No persiste el proyecto ni encola trabajo. La prueba `test_project_intake.py` valida ese contrato, no un proyecto ejecutado.
+
+No existe un harness que ejecute A1–A12. Playwright cubre la UI; `test_scc_cross_process_workload_e2e.py` cubre parte del transporte/identidad SCC; las pruebas de `LifecycleGovernanceService` validan contratos históricos A1–A10. Ninguna conecta todos esos elementos en un único proyecto nuevo.
+
+Brechas runtime confirmadas:
+- El lifecycle service persiste transiciones A1–A10 y no orquesta tareas CAYU.
+- La preparación OPC es preparation-only.
+- La API deployment SCC conserva `_UnavailableRuntime` y no está conectada al bridge de despacho CAYU.
+- El worker nativo de oportunidad no es un ejecutor genérico de las doce fases de proyecto.
+- La relación entre las doce fases Route A y los diez contratos históricos aún no constituye un ledger runtime integrado y probado.
+
+No se debe añadir una prueba con fakes que simule el recorrido y se presente como E2E completo. La especificación de aceptación y el orden de implementación quedan en `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, §24. Estado: **NOT IMPLEMENTED / NOT RUN**.
+
