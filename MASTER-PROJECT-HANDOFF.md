@@ -1830,3 +1830,10 @@ Se cerró una brecha de composición de despliegue: Compose levantaba SCC y CAYU
 - `OPERATIONS.md` contiene el procedimiento de arranque y parada. No se cambia SCC ni se introduce PostgreSQL.
 
 **Validación pendiente para este cambio:** CI de la nueva cabeza y `docker compose config` en un host Docker. No se declara que el worker esté arrancado ni que la inferencia GPU esté disponible.
+
+
+## 13.21 CI valida también el grafo Compose — 2026-12-26
+
+Se añadió al job `scc-container` del workflow existente `.github/workflows/test.yml` el paso `docker compose config --quiet`, usando `.env.example` como base temporal. Así, los cambios de Compose —incluido el perfil opt-in `cayu-worker`— se validan en CI junto al build/liveness de SCC. No se añaden workflows ni PRs paralelos.
+
+Commit del workflow: `e5773dacb229b3474120faa2811b5b5e03244469`. Run disparado: `51983391762` (#2385), pendiente en la última consulta. No declarar PASS hasta que los cuatro jobs terminen.
