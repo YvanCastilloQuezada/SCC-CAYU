@@ -326,7 +326,6 @@ def test_rejects_receipt_with_different_runtime_execution_id():
         ("snapshot_id", "snapshot-other"),
         ("approved_snapshot_digest", "f" * 64),
         ("runtime_execution_id", "cayu-runtime-other"),
-        ("claim_owner", "workload:" + "b" * 64),
         ("state", "REVOKED"),
     ],
 )
@@ -364,4 +363,30 @@ def test_rejects_verification_without_canonical_dispatch_intent_reader():
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
+        )
+
+
+def test_rejects_receipt_with_different_authenticated_workload_identity():
+    raw, context, request, artifact = _fixture()
+    raw["result"]["receipt"]["workload_identity_ref"] = "workload:" + "b" * 64
+    artifact["receipt"] = raw["result"]["receipt"]
+
+    with pytest.raises(CayuEvidenceError, match="workload_identity_ref"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
+        )
+
+
+def test_rejects_canonical_intent_without_authenticated_workload_owner():
+    raw, context, request, artifact = _fixture()
+    intent = _intent()
+    intent.claim_owner = None
+
+    with pytest.raises(CayuEvidenceError, match="authenticated workload claim owner"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: intent,
         )
