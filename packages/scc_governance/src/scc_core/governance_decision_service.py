@@ -9,9 +9,34 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from .errors import AuthorizationError, ValidationError
+from .governance_resources import GovernanceResourceStore
 from .identity import AuthenticatedPrincipal
 from .models import new_id
 from .store import SQLiteStore
+
+
+def build_governance_decision_service(
+    store: SQLiteStore,
+    *,
+    authorization_resolver: Callable[
+        [AuthenticatedPrincipal, str, str, str, str], str | None
+    ],
+) -> tuple[GovernanceResourceStore, "GovernanceDecisionService"]:
+    """Compose resource revisions and decisions over the same canonical SQLiteStore.
+
+    The authorization resolver remains mandatory and server-owned. This factory
+    creates no role defaults, human identity provider, HTTP endpoint or runtime
+    permission. Callers must inject a trusted policy decision.
+    """
+    if not isinstance(store, SQLiteStore):
+        raise TypeError("store must be the canonical SQLiteStore")
+    resources = GovernanceResourceStore(store)
+    service = GovernanceDecisionService(
+        store,
+        resource_resolver=resources.resolve_current,
+        authorization_resolver=authorization_resolver,
+    )
+    return resources, service
 
 
 _RESOURCE_TYPES = frozenset({
