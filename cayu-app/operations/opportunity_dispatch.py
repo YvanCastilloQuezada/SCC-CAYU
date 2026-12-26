@@ -165,7 +165,7 @@ async def submit_opportunity_evaluation(
             raise SCCDispatchSubmissionError("Route C dispatch scope is incomplete")
         expected_route_c = {
             "snapshot_id": request["snapshot_id"],
-            "snapshot_digest_sha256": request["snapshot_digest_sha256"],
+            "approved_snapshot_digest": request["snapshot_digest_sha256"],
             "authorized_workstream_ids": list(request["authorized_workstream_ids"]),
         }
         for field, expected in expected_route_c.items():
