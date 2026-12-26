@@ -137,7 +137,7 @@ def test_na_control_requires_substantive_justification(tmp_path):
 def test_baseline_requires_all_artifacts_controls_and_formal_review(tmp_path):
     _, project, store = setup(tmp_path)
     add_complete_package(store, project.project_id)
-    with pytest.raises(ConflictError, match="formal design review"):
+    with pytest.raises(ConflictError, match="baseline blocked"):
         store.freeze_baseline(project_id=project.project_id, route="B", created_by="owner")
     review_id = store.record_formal_review(project_id=project.project_id, decision="APPROVED",
                                reviewer_id="formal-independent-reviewer", findings=[], conditions=[])
