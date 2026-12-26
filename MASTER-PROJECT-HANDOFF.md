@@ -616,3 +616,38 @@ Se actualizaron `packages/scc_governance/tests/test_scc_api.py` para probar iden
 **Brecha restante:** el resolver todavía debe conectarse a un verificador criptográfico real. En la rama inspeccionada no se encontró `scc_core/workload_auth.py` ni bootstrap de servidor que implemente HMAC, issuer/audience, expiración y JTI de un solo uso. El resolver de prueba no es evidencia de seguridad productiva. Hasta integrar esa frontera real, las mutaciones de worker permanecen bloqueadas por diseño si no se inyecta un resolver confiable.
 
 **Validación:** código y pruebas releídos desde GitHub; pytest no ejecutado. No se declara E2E ni autenticación productiva.
+
+
+## 15. Endurecimiento documental de rutas A/B/C y handoffs — 2026-12-26
+
+Se actualizó el documento rector `00-SCC-CAYU-REFINAL.md`, sección 24, para reforzar las tres rutas y sus fases sin reabrir ni reconstruir las capacidades ya integradas.
+
+### Decisión canónica
+
+- Ruta A: producto/capacidad nueva, doce fases A1–A12.
+- Ruta B: intervención de producto/activo existente, doce fases B1–B12.
+- Ruta C: iniciativa híbrida con workstreams NEW, EXISTING y SHARED, doce fases C1–C12.
+- Ciclo general: nueve etapas, transversal a las tres rutas.
+- AI Software Factory: catorce etapas especializadas y doce gates G0–G11. No es un ciclo alternativo ni añade una fase decimotercera.
+
+Los documentos especializados de Ruta A (entregables A5–A10) y Ruta B (siete agrupaciones especializadas) se conservan; quedan subordinados y mapeados a las doce fases canónicas. No se eliminan sus controles propios ni se permite que sus secuencias históricas sustituyan la estructura A/B/C.
+
+### Endurecimiento incorporado
+
+- Selección de ruta y reclasificación con evidencia, decisión SCC e historial no destructivo.
+- Expedientes por fase con digest de entrada/salida, entregables, criterios medibles, riesgos, responsables, evidencia resoluble y decisión SCC.
+- Separación entre observación, estimación, supuesto y desconocido.
+- A: separación explícita entre decisión de inversión, baseline/Snapshot, autorización de ejecución y aceptación.
+- B: diagnóstico de solo lectura, cambios trazables, reversibilidad, reconciliación integral de cambios y protección de datos/activos.
+- C: workstreams clasificados, contratos de interfaces, factibilidad individual y conjunta, Snapshot integrado y aceptación por workstream y del conjunto.
+- Mapeo de las rutas con las catorce etapas de fábrica y doce gates.
+- Cadena común Snapshot → autorización → Dispatch Intent → claim/fencing CAYU → ejecución → recibo → reconciliación → QCID → aceptación SCC.
+- Separación de principal SCC, servicio de despacho, workload CAYU y emisor de eventos; ninguna identidad se infiere de worker_id/hostname/PID/payload.
+- Recibo reforzado conceptualmente para correlacionar ruta/fase, Snapshot/digest, autorización, intent, runtime, executor attestation, fencing y artefactos.
+
+### Límite de esta actualización
+
+Este commit es documental/normativo. No afirma que se haya implementado una nueva atestación criptográfica, que se haya modificado el worker CAYU, que se haya desplegado el runtime ni que se haya ejecutado una E2E adicional. Tampoco invalida el baseline de capacidades integradas que el propietario ya confirmó. Las brechas se reabren solo con evidencia concreta.
+
+Documento rector: `00-SCC-CAYU-REFINAL.md`, sección 24. PR #52 conserva el estado Draft y no se fusiona.
+
