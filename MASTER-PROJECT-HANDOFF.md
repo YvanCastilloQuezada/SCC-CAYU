@@ -651,3 +651,15 @@ Este commit es documental/normativo. No afirma que se haya implementado una nuev
 
 Documento rector: `00-SCC-CAYU-REFINAL.md`, sección 24. PR #52 conserva el estado Draft y no se fusiona.
 
+
+## 16. Cierre de correspondencia especializada y endurecimiento de Ruta C — 2026-12-26
+
+Se alinearon los documentos especializados de Ruta A y Ruta B con el mapa corporativo de doce fases, sin eliminar sus contratos específicos:
+- Ruta A: las etapas especializadas 5–10 son agrupaciones de entregables; etapa 5 aporta insumos a discovery/factibilidad y no sustituye la decisión SCC A5. La etapa 6 agrupa definición/diseño/revisión/baseline; la ejecución se gobierna en A11 y lanzamiento/operación/evolución en A12.
+- Ruta B: las siete agrupaciones especializadas se mapean a B1–B12. B6 (validación) y B7 (operación/evolución) son controles consecutivos dentro de B12, no fases canónicas adicionales.
+
+El documento rector `00-SCC-CAYU-REFINAL.md` incorpora la sección 24.11 con criterios de salida para cada fase C1–C12, contrato mínimo de interfaz SHARED, control del grafo de dependencias, aceptación por workstream/interfaz/sistema y regla de cambio posterior al Snapshot C10.
+
+Se corrigió además la referencia del documento rector a `docs/ROUTE_A_STAGES_05_10.md` para que no sugiera una equivalencia incorrecta entre las etapas auxiliares 5–10 y las fases canónicas A5–A10.
+
+**Límite de evidencia:** son cambios de alineación y endurecimiento documental/normativo. No se añadieron automatizaciones nuevas de gates, no se modificó el runtime de rutas y no se ejecutaron E2E adicionales. PR #52 permanece abierto/Draft y sin merge.
