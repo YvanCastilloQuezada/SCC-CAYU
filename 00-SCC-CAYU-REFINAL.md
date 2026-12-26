@@ -1858,3 +1858,14 @@ Se amplió la auditoría a la cadena PR #23–#28. Se comprobó que contenía ca
 **Límites preservados:** el proveedor de desarrollo no sustituye un IdP humano productivo; GovernanceDecisionService exige un authorization_resolver real y no crea roles por defecto; el adaptador D3 debe ser inyectado por el host y no produce aprobación, dispatch ni ejecución; las revisiones de recursos no implican aprobación. El servicio SCC predeterminado continúa fail-closed para runtime productivo.
 
 **Validación:** estas absorciones se incorporaron después del workflow verde 51893386256, por lo que todavía requieren una nueva suite completa. No heredan automáticamente el PASS anterior. Próximo paso: ejecutar CI de PR #52 sobre el HEAD que contiene 24.40 y corregir fallos reales. No fusionar PR #52 a main ni habilitar producción.
+
+
+## 24.41 Absorción completa de archivos PR #23–#32 y revalidación — 2026-12-26
+
+Se comparó recursivamente el árbol de esta rama con las listas de archivos modificados de PR #23–#32. Resultado: **ningún archivo de esos diez PRs queda ausente del árbol**. Las modificaciones de archivos compartidos también se conciliaron expresamente: `store.py` incorpora decisiones D3 y proyección CAYU en un único SQLite; `api.py` conserva Route C/HMAC y añade preparación D3; `copilot_http.py` inyecta el adaptador D3; `agent_director/__init__.py` conserva la API actual y añade digest de contexto; `cayu-app/tests/test_web_app.py` mantiene readback/eventos actuales y añade pruebas de dispatch real.
+
+La absorción cubre PR #23–#28 (D3, identidad de desarrollo, decisiones y revisiones de recursos, documentación E2E) y PR #29–#32 (workload HMAC, Motor Registry, servidor SCC, Compose, bootstrap y E2E multiproceso). No se copiaron versiones antiguas completas de archivos que ya tenían cambios más nuevos; se integraron sus contratos y pruebas en la versión canónica más avanzada.
+
+**Límites:** el IdP de desarrollo es opt-in y no productivo; el IdP humano productivo y la política de autorización contextual siguen siendo dependencias del host; el runtime SCC predeterminado es fail-closed; D3 requiere adapter inyectado; GovernanceDecisionService exige authorization_resolver confiable y no tiene endpoint de aprobación. No se han inventado credenciales ni permisos.
+
+**Validación anterior:** workflow 51893386256 confirmó los cuatro jobs PASS para la integración PR #29–#32 antes de incorporar PR #23–#28. La integración completa de PR #23–#32 requiere ahora una nueva ejecución. Esta rama se creó para ejecutar la suite completa sobre el código consolidado.
