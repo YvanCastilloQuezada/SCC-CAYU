@@ -1145,6 +1145,21 @@ Este capítulo establece el estándar normativo. **No declara que el runtime ya 
 
 Cerrar esas brechas extendiendo contratos/gobierno SCC y capacidades existentes; no crear gestores, ciclos, registros o servicios de aprobación paralelos. La documentación no equivale a enforcement ni a E2E.
 
+## 22.11 Implementación ejecutable del estándar — 2026-12-26
+
+Se incorpora una primera capa ejecutable de enforcement en SCC, sin crear otro motor de tareas ni sustituir CAYU 0.28.0:
+
+- Código canónico: `packages/scc_governance/src/scc_core/design_standard.py`.
+- API SCC: `POST /v1/design/phases`, `/artifacts`, `/artifact-reviews`, `/controls`, `/reviews`, `/baselines`, `/authorizations` y `/acceptance`.
+- Pruebas: `packages/scc_governance/tests/test_design_standard.py`.
+- Persistencia: tablas `design_*` dentro de la base SQLite canónica de SCC, no una segunda base.
+
+La capa aplica secuencia de fases 0–11, exige evidencia para fases, versiona los once artefactos, exige revisión independiente de artefactos, registra los nueve controles críticos, bloquea la baseline ante controles FAIL o artefactos faltantes, exige revisión formal APPROVED y congela un Snapshot con digest. La autorización y la aceptación quedan ligadas al Snapshot/digest recibido.
+
+**Alcance real y límites:** esta entrega implementa contratos, persistencia, validaciones y endpoints de gobierno. No genera automáticamente los once documentos desde los agentes; no acredita por sí sola la veracidad de las referencias de evidencia; no autentica revisores más allá del principal inyectado por el host; no sustituye la decisión de inversión existente; y todavía no conecta la autorización de diseño con el dispatch operativo para que el dispatch consuma esa misma autorización. No declarar ejecución CAYU ni E2E de rutas como completadas por la existencia de estos endpoints.
+
+**Rutas A/B/C/Q:** A, B y C son las rutas de producto nuevo, intervención de producto existente e iniciativa híbrida definidas en el estándar. Q se reserva como ruta de calidad/remediación/mejora continua dirigida por QCID, sin creación de producto nuevo; reutiliza el mismo control SCC y el mismo runtime CAYU. La capa actual persiste el identificador A/B/C/Q y aplica el mismo esqueleto de fases; todavía no impone entregables diferenciados por ruta ni una política Q completa. No se debe confundir esta clasificación inicial con workflows E2E terminados.
+
 ## 22.10 Registro de modificación — 2026-12-25
 
 Se consolidó en este documento rector la definición completa del estándar de diseño: discovery, prefactibilidad/factibilidad, decisión de inversión, once artefactos, nueve controles, rutas A/B/C, gates, handoff a CAYU, cambio controlado, responsables y límites de evidencia. La propuesta se absorbe aquí para evitar un segundo documento canónico sobre el mismo tema.
