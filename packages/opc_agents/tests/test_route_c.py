@@ -117,6 +117,18 @@ def test_route_c_c6_requires_decision_for_every_workstream():
         build_route_c_dossier(phase_input(6, fifth, review5, workstream_decisions={"new-api": "APPROVED"}))
 
 
+def test_route_c_c11_scope_must_match_approved_workstreams():
+    previous = review = None
+    for stage in range(1, 10):
+        previous = build_route_c_dossier(phase_input(stage, previous, review))
+        review = approve(previous)
+    with pytest.raises(RouteCValidationError, match="exactly match"):
+        build_route_c_dossier(phase_input(
+            10, previous, review, snapshot_id="SNAP-C-001",
+            snapshot_digest_sha256="c" * 64,
+        ))
+
+
 def test_route_c_c11_requires_exact_snapshot_authorization_and_intent():
     previous = review = None
     for stage in range(1, 11):
