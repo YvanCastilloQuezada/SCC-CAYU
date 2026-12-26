@@ -83,7 +83,61 @@ class SQLiteGovernanceStore:
         finally:
             connection.close()
 
+    def _migrate_route_c_schema(self) -> None:
+        """Expand persisted route constraints while preserving ledger rows."""
+        with self._connection() as db:
+            decision_sql = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='governance_decisions'").fetchone()
+            transition_sql = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='lifecycle_transitions'").fetchone()
+            if not decision_sql or not transition_sql:
+                return
+            if "'C'" in decision_sql[0] and "'C'" in transition_sql[0]:
+                return
+            db.execute("PRAGMA foreign_keys = OFF")
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                db.execute("""CREATE TABLE governance_decisions_v2 (
+                    decision_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+                    project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                    route TEXT NOT NULL CHECK(route IN ('A','B','C')),
+                    stage INTEGER NOT NULL CHECK(stage BETWEEN 1 AND 12),
+                    dossier_digest_sha256 TEXT NOT NULL CHECK(length(dossier_digest_sha256)=64),
+                    decision TEXT NOT NULL CHECK(decision IN ('APPROVED','REJECTED','RETURNED')),
+                    rationale TEXT NOT NULL, actor_id TEXT NOT NULL,
+                    actor_type TEXT NOT NULL CHECK(actor_type='HUMAN'),
+                    created_at TEXT NOT NULL,
+                    record_digest_sha256 TEXT NOT NULL CHECK(length(record_digest_sha256)=64))""")
+                db.execute("INSERT INTO governance_decisions_v2 SELECT * FROM governance_decisions")
+                db.execute("""CREATE TABLE lifecycle_transitions_v2 (
+                    transition_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+                    decision_id TEXT NOT NULL REFERENCES governance_decisions_v2(decision_id),
+                    project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                    route TEXT NOT NULL CHECK(route IN ('A','B','C')),
+                    stage INTEGER NOT NULL CHECK(stage BETWEEN 1 AND 12),
+                    dossier_digest_sha256 TEXT NOT NULL CHECK(length(dossier_digest_sha256)=64),
+                    approval_record_digest_sha256 TEXT NOT NULL CHECK(length(approval_record_digest_sha256)=64),
+                    actor_id TEXT NOT NULL, created_at TEXT NOT NULL,
+                    transition_digest_sha256 TEXT NOT NULL CHECK(length(transition_digest_sha256)=64))""")
+                db.execute("INSERT INTO lifecycle_transitions_v2 SELECT * FROM lifecycle_transitions")
+                db.execute("DROP TABLE lifecycle_transitions")
+                db.execute("DROP TABLE governance_decisions")
+                db.execute("ALTER TABLE governance_decisions_v2 RENAME TO governance_decisions")
+                db.execute("ALTER TABLE lifecycle_transitions_v2 RENAME TO lifecycle_transitions")
+                db.execute("CREATE INDEX idx_governance_scope ON governance_decisions(project_id,request_id,route,stage,created_at)")
+                db.execute("CREATE INDEX idx_lifecycle_transition_scope ON lifecycle_transitions(project_id,request_id,route,stage,created_at)")
+                for table in ("governance_decisions", "lifecycle_transitions"):
+                    db.execute(f"CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT, 'append-only ledger'); END")
+                    db.execute(f"CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT, 'append-only ledger'); END")
+                if db.execute("PRAGMA foreign_key_check").fetchall():
+                    raise GovernanceError("foreign-key validation failed during Route C migration")
+                db.execute("COMMIT")
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
+            finally:
+                db.execute("PRAGMA foreign_keys = ON")
+
     def _initialize(self) -> None:
+        self._migrate_route_c_schema()
         with self._connection() as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS governance_decisions (
@@ -164,9 +218,9 @@ class SQLiteGovernanceStore:
         idempotency_key = _required(idempotency_key, "idempotency_key")
         request_id = _required(request_id, "request_id")
         route = _required(route, "route").upper()
-        if route not in {"A", "B"}:
-            raise GovernanceError("route must be A or B")
-        if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= (10 if route == "A" else 7):
+        if route not in {"A", "B", "C"}:
+            raise GovernanceError("route must be A, B or C")
+        route_limit = {"A": 10, "B": 7, "C": 12}[route]\n        if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= route_limit:
             raise GovernanceError("stage is outside the selected lifecycle route")
         digest = _required(dossier_digest_sha256, "dossier_digest_sha256")
         if len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest):
