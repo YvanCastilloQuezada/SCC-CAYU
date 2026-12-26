@@ -1859,3 +1859,53 @@ Se contrastaron los documentos de continuidad con el código de la rama de integ
 **Estado:** la E2E integral sigue pendiente. Falta ejecutar en una misma prueba SCC HTTP, CAYU HTTP y worker CAYU como procesos independientes, con SQLite temporal, ArtifactStore real, receipt v2, readback y reconciliación; después se deben inyectar interrupciones y demostrar replay exacto sin duplicación ni segunda autorización. No se declara ejecución GPU live ni disponibilidad productiva.
 
 La actualización documental dispara CI de la nueva cabeza. Registrar su resultado real antes de marcar estos cambios como validados.
+
+
+## 13.24 Auditoría global del inventario de PR y CI canónica — 2026-12-26
+
+Se consultó la API de GitHub del repositorio canónico `YvanCastilloQuezada/SCC-CAYU`, no el checkout local.
+
+### Inventario real de Pull Requests
+
+La consulta de PRs con `state=all` devolvió **56 PRs** (los números existentes no son continuos: no existe PR #3 en el inventario):
+
+- **1 abierto:** PR #1, `SCC-CAYU canonical platform consolidation`, Draft, base `main`, head `feature/opc-agent-catalog-v1`, HEAD `000c88ca7bddf84f49bcd18710c7c214415983eb`.
+- **12 cerrados mediante merge:** #2, #11, #43–#49, #53, #55 y #56.
+- **43 cerrados sin merge propio:** #4–#10 (excepto #11), #12–#42, #50–#52, #54 y #57.
+
+Por tanto, **no es correcto afirmar que todos los PR estén fusionados**. El estado real es: PR #1 es la única línea abierta; algunos PR se fusionaron históricamente; otros se cerraron con la intención declarada de absorción/sustitución. Cerrar un PR no demuestra por sí mismo que cada cambio exclusivo haya quedado en el árbol canónico.
+
+### Evidencia de integración ya comprobada
+
+- PR #56 fue fusionado en su rama base `feature/opc-agent-catalog-v1` mediante el commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`; el HEAD actual de PR #1 contiene la actualización posterior.
+- La comparación de ancestros confirma que los HEAD de PR #5, #6, #22, #51 y #52 son ancestros del HEAD canónico actual.
+- PR #56 documenta la absorción de PR #20–#38, #51, #52 y #54, así como la conciliación de archivos compartidos de PR #23–#32. Esa declaración documental es evidencia de la intención y del trabajo de integración, pero no sustituye la auditoría de contenido exclusivo de todos los PR cerrados.
+- Los HEAD de varios PR cerrados (por ejemplo #4, #7–#10, #12–#21, #23–#50 y #54/#57) aparecen como ramas divergentes respecto al HEAD actual. La divergencia no prueba que falte código: puede existir cherry-pick, copia selectiva o integración de contenido en commits distintos. Sí impide afirmar que todos sus commits estén en la historia de PR #1.
+
+### CI ejecutada en GitHub sobre el HEAD canónico actual
+
+HEAD `000c88ca7bddf84f49bcd18710c7c214415983eb`:
+
+- Pull request workflow run `52005137744`: **4/4 jobs SUCCESS**.
+- Push workflow run `52005133563`: **4/4 jobs SUCCESS**.
+
+Los cuatro jobs verdes en ambos runs fueron:
+1. `opc_agents` — pruebas unitarias.
+2. `scc_governance` — suite completa de gobernanza.
+3. `scc-container` — validación del grafo Compose, build y smoke de liveness aislado.
+4. `cayu-app` — `cayu check`, pytest y pruebas del adaptador ArtifactStore.
+
+Esta CI es la evidencia vigente del HEAD canónico. No ejecuta todavía la E2E completa con SCC HTTP, CAYU HTTP y worker nativo como procesos independientes, ArtifactStore real, receipt v2, reconciliación y recuperación tras interrupción.
+
+### Aclaración sobre el preflight local compartido
+
+El log recibido el 2026-12-26 corresponde a la rama local `feat/scc-cayu-cockpit-foundation`, HEAD `59b54e8a2419c44eda59589c28e9c32cb9d22306`, no al HEAD canónico de PR #1 (`000c88ca...`). Por tanto, sus dos fallos de pytest y el diagnóstico `EXTERNAL_TOOL_UNGUARDED` no se pueden atribuir al HEAD canónico. Además, los comandos de ArtifactStore y extras de uv no resolvieron las rutas/configuraciones de ese checkout. No se usan esos resultados para invalidar ni reemplazar la CI verde de GitHub.
+
+### Decisión de consolidación
+
+- Mantener PR #1 como única línea canónica abierta.
+- No crear PRs paralelos ni copiar versiones antiguas completas sobre archivos actuales.
+- No borrar todavía ramas ni PR cerrados: primero se debe demostrar, por cada PR cerrado sin merge, que todos sus cambios exclusivos están presentes o fueron sustituidos por una implementación más reciente. Borrar ramas antes de esa conciliación destruiría evidencia útil y podría ocultar cambios no absorbidos.
+- Siguiente auditoría: matriz PR→archivos cambiados→presencia/versión canónica→tests que cubren el cambio→disposición (absorbido, sustituido o falta integrar). Solo después se eliminarán ramas redundantes de forma selectiva.
+- La E2E integral sigue siendo la siguiente puerta técnica; los cuatro jobs de CI no la sustituyen.
+
