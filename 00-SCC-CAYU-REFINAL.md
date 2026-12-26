@@ -861,59 +861,44 @@ Esta sección resuelve la precedencia entre los marcos de trabajo. No crea un fl
 3. Los contratos técnicos, ADR, pruebas y runbooks concretan interfaces y evidencia. No pueden redefinir por sí solos la autoridad SCC, el motor CAYU ni las rutas aprobadas.
 4. Un documento antiguo que contradiga este documento queda subordinado y debe actualizarse o marcarse expresamente como histórico/supersedido. No se puede usar como descripción del estado vigente.
 
-## 18.2 Ruta A: integración obligatoria de estudios previos
+## 18.2 Rutas A, B y C: secuencias de doce fases
 
-La Ruta A se inicia con A1 Estudios preliminares. No se autoriza saltar directamente a desarrollo por el hecho de que exista una idea, un prototipo o una prueba técnica.
+Las secuencias canónicas son las tablas A1–A12, B1–B12 y C1–C12 de la sección 6.2–6.4. Esta sección establece su correspondencia funcional con los expedientes especializados, no una secuencia alternativa.
 
-- **A1 Estudios preliminares:** problema y oportunidad; usuarios y actores; contexto y entorno; investigación de alternativas y soluciones existentes; demanda/mercado; restricciones; hipótesis; riesgos; criterios iniciales de éxito. El resultado es un expediente de estudios preliminares con fuentes, supuestos y vacíos explícitos.
-- **A2 Preinversión:** evaluación comparativa de alternativas, alcance preliminar, estimación de inversión/costos, beneficios, riesgos y conveniencia de continuar. Produce decisión documentada de continuar, reformular o detener.
-- **A3 Anteproyecto de producto:** concepto, propuesta de valor, usuarios, journeys, alcance funcional preliminar, arquitectura conceptual, experiencia y blueprint.
-- **A4 Factibilidad:** validación técnica, comercial, financiera, legal, operativa, seguridad y disponibilidad de recursos; registra dependencias y condiciones no satisfechas.
-- **A5 Plan de negocio:** modelo de ingresos/costos, mercado objetivo, posicionamiento, canales, soporte, operación, inversión y criterios de sostenibilidad.
-- **A6 Desarrollo:** requisitos aprobados, arquitectura, diseño, construcción, integración y verificación con el estándar de fábrica.
-- **A7 Ejecución e implementación:** preparación del entorno, migración, despliegue controlado, formación, transferencia y plan de reversión.
-- **A8 Lanzamiento y comercialización:** readiness, oferta, onboarding, canales, ventas, comunicación y métricas de adopción.
-- **A9 Operación y mantenimiento:** SLO/SLI, soporte, seguridad, continuidad, incidentes, mantenimiento y gestión de cambios.
-- **A10 Optimización y evolución:** medición de resultados, feedback, deuda, priorización y nuevas versiones.
+- **Ruta A:** los estudios preliminares, preinversión, anteproyecto, factibilidad y plan de negocio previos quedan distribuidos en A1–A5. La definición, diseño, seguridad, revisión y baseline se realizan en A6–A10. La autorización/ejecución y aceptación/operación se realizan en A11–A12.
+- **Ruta B:** el documento especializado de siete etapas se conserva como especificación de detalle. B1–B3 establecen recepción, discovery y línea base as-is; B4–B6 evalúan salud, viabilidad y escenarios; B7 registra la decisión SCC; B8–B10 establecen requisitos, arquitectura, seguridad, pruebas, revisión y baseline; B11 ejecuta cambios autorizados; B12 verifica, acepta y transfiere a operación.
+- **Ruta C:** C1–C4 identifican el encargo, workstreams y evidencia nueva/existente; C5–C6 evalúan y deciden; C7–C10 definen arquitectura integrada, contratos, seguridad, pruebas, revisión y baseline; C11 ejecuta el alcance autorizado; C12 verifica y acepta tanto cada workstream como el resultado integrado.
 
-Los gates entre etapas requieren evidencia y decisión de gobierno proporcional al riesgo. No se interpretan como aprobaciones automáticas.
+Las fases de estudio, diagnóstico y definición no se omiten por disponer de prototipos o componentes existentes. La intensidad de evidencia y revisión se ajusta al riesgo, pero no se omite la autoridad SCC.
 
-## 18.3 Ruta B: intervención de activos existentes
+## 18.3 Design Package común y evidencias diferenciadas
 
-Ruta B comienza con B1 de solo lectura. Su propósito es preservar continuidad y evitar cambios antes de conocer el activo.
+Las tres rutas utilizan el Design Package común de once artefactos definido en 22.3 y los nueve controles críticos de 22.4. La diferencia no está en inventar paquetes o motores por ruta, sino en la evidencia:
 
-- B1 produce inventario, línea base, mapa de dependencias, datos, interfaces, riesgos y evidencia.
-- B2 valora salud técnica/operativa, calidad, seguridad, mantenibilidad, costo y viabilidad.
-- B3 decide y justifica la estrategia de intervención.
-- B4 define arquitectura objetivo, plan de migración, compatibilidad, etapas, rollback, aceptación y responsables.
-- B5 ejecuta exclusivamente cambios autorizados y trazables.
-- B6 verifica todos los cambios de B5, integridad de datos, regresiones y aceptación independiente.
-- B7 transfiere a operación y establece seguimiento y evolución.
+- Ruta A: evidencia de problema, usuarios, mercado, oportunidad, factibilidad y arquitectura objetivo.
+- Ruta B: evidencia as-is, deuda, incidentes, integridad de datos, dependencias, compatibilidad, migración y rollback.
+- Ruta C: evidencia separada para la capacidad nueva, activos existentes y contratos compartidos/interfaz, más evidencia de integración del conjunto.
 
-No se permite que B1 se convierta en una auditoría infinita ni que B6 reabra el diseño. Los hallazgos se registran una vez, se clasifican por impacto y se convierten en decisiones concretas.
+Cada artefacto debe tener owner, versión, estado, evidencia, revisiones y trazabilidad. La baseline y el Snapshot deben representar el paquete exacto que SCC autoriza.
 
-## 18.4 Mapeo del estándar de 14 etapas / 12 gates
+## 18.4 Mapeo del estándar de fábrica y ciclo general
 
-El estándar de fábrica es una especialización de la ejecución de software. Mapeo de referencia:
+El estándar de AI Software Factory conserva sus 14 etapas especializadas y 12 gates G0–G11. Se mapea sobre las rutas A/B/C y el ciclo general de nueve etapas. El mapeo se realiza por propósito y evidencia, no por equivalencia numérica ni por creación de estados adicionales.
 
-| Estándar de fábrica | Ruta A | Ruta B | Ciclo general |
-|---|---|---|---|
-| 1 Intake | A1 | B1 | Recepción y continuidad |
-| 2 Discovery | A1 | B1–B2 | Investigación y clasificación |
-| 3 Requirements | A3–A4 | B2–B4 | Definición |
-| 4 Planning | A5–A6 | B3–B4 | Planificación |
-| 5 Architecture & Design | A3–A6 | B4 | Definición / preparación |
-| 6 Team & Prompt Design | A6 | B4–B5 | Preparación del encargo |
-| 7 Governance & Authorization | Antes de cada acción con efecto | Antes de B5 y cambios de alcance | Preparación / gobierno |
-| 8 Development | A6 | B5 | Ejecución |
-| 9 Integration | A6–A7 | B5 | Ejecución |
-| 10 Verification | A6–A7 | B6 | Supervisión y verificación |
-| 11 Release Readiness | A7–A8 | B6–B7 | Aceptación y entrega |
-| 12 Deployment & Operations | A7–A9 | B7 | Aceptación / continuidad |
-| 13 Maintenance & Evolution | A9–A10 | B7 | Replanificación y continuidad |
-| 14 Learning & Optimization | A10 | B7 | Replanificación y continuidad |
+| Disciplina de fábrica | Ruta A | Ruta B | Ruta C | Ciclo general |
+|---|---|---|---|---|
+| Intake y discovery | A1–A2 | B1–B3 | C1–C4 | Recepción; investigación |
+| Prefactibilidad/factibilidad | A3–A5 | B4–B7 | C5–C6 | Investigación; definición |
+| Requisitos y planificación | A6 | B8 | C7 | Definición; planificación |
+| Arquitectura y diseño | A7–A9 | B8–B10 | C7–C10 | Definición; preparación |
+| Equipo y prompt design | A9–A10 | B9–B10 | C9–C10 | Preparación del encargo |
+| Gobierno y autorización | A5/A11 | B7/B11 | C6/C11 | Preparación; autorización |
+| Desarrollo e integración | A11 | B11 | C11 | Ejecución |
+| Verificación | A12 | B12 | C12 | Supervisión y verificación |
+| Release y operación | A12 | B12 | C12 | Aceptación y entrega |
+| Evolución y aprendizaje | ciclo posterior A | ciclo posterior B | ciclo posterior C | Replanificación y continuidad |
 
-G0–G11 son controles de decisión del estándar, no etapas adicionales. Deben referenciar la etapa de ruta, el Snapshot, la evidencia, el responsable y la decisión SCC aplicable. No duplicar autorizaciones: el despacho consume la autorización vigente para el Snapshot exacto.
+Los gates son controles de decisión, no fases de ruta ni una máquina de estados adicional. El despacho consume la autorización SCC ya emitida para el Snapshot exacto; no crea una segunda autorización.
 
 ## 18.5 Capacidades transversales en todas las rutas
 
@@ -1126,10 +1111,9 @@ Un control solo puede marcarse N/A con justificación y disposición de revisor 
 - G8 Implementation Baseline congelada: once artefactos, paquetes y Snapshot/digest exactos.
 - G9 Ejecución autorizada: SCC autoriza ese Snapshot; dispatch consume la autorización única y entonces CAYU ejecuta.
 - G10 Verificación y aceptación: QCID/evaluadores y SCC confirman evidencia y aceptación.
-- G11 Release/operación: autorización de lanzamiento, readiness, rollback, monitoreo y soporte.
-- G12 Resultados y mejora: resultados, costo, calidad e incidentes alimentan evolución.
+- G11 Release/operación: autorización de lanzamiento, readiness, rollback, monitoreo, soporte y captura de resultados iniciales.
 
-Mapear semánticamente estos gates a los G0–G11 existentes del AI Software Factory y a las nueve etapas; no crear otra state machine ni sustituir los gates corporativos por una segunda máquina de estados. **Hard stop:** no dispatch de implementación completa antes de G4 (decisión de inversión cuando aplique), G7 (revisión formal aprobada), G8 (baseline congelada) y G9 (autorización SCC exacta). Un piloto/prototipo previo solo puede ejecutarse como encargo separado, con alcance, tiempo, costo, datos, usuarios y efectos limitados, autorización SCC explícita y criterios de salida; no implica aprobación productiva ni inversión completa.
+Los resultados, costos, calidad e incidentes posteriores al lanzamiento alimentan la etapa transversal de replanificación y continuidad y el ciclo QCID de mejora; no constituyen un gate G12 adicional. El estándar conserva exactamente doce gates: G0–G11. **Hard stop:** no dispatch de implementación completa antes de G4 (decisión de inversión cuando aplique), G7 (revisión formal aprobada), G8 (baseline congelada) y G9 (autorización SCC exacta). Un piloto/prototipo previo solo puede ejecutarse como encargo separado, con alcance, tiempo, costo, datos, usuarios y efectos limitados, autorización SCC explícita y criterios de salida; no implica aprobación productiva ni inversión completa.
 
 ## 22.7 Control de cambios
 
