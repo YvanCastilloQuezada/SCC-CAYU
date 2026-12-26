@@ -797,3 +797,8 @@ El workflow de evaluación tiene seis contribuciones model-backed en cinco fases
 El run #2316 (`51979532270`) validó la integración de main, protección de repositorio, presets de inferencia y reviewer: 4/4 jobs SUCCESS; CAYU 71 + ArtifactStore 4; OPC Agents 306/1 skipped; SCC Governance 724/34 subtests; SCC container build/liveness/stop. Esto sigue siendo CI de componentes, no la E2E integral cross-process.
 
 Se preservó la arquitectura de SQLite exclusivo, SCC gobierno y CAYU 0.28.0 único motor operativo. Los servicios GPU permanecen separados y usan puertos locales 11800/11801. Los instaladores no se ejecutaron. La E2E real con procesos SCC/CAYU/worker independientes, ArtifactStore, receipt/readback/reconciliación y recuperación/replay sigue siendo el gate pendiente.
+
+
+## 20. Pruebas de protección y presets GPU — 2026-12-26
+
+Se añadieron pruebas de importación de las capacidades de protección del repositorio, separación de servicios GPU (RTX 3060/11800 y RTX A400/11801), ausencia de multi-GPU y sintaxis de scripts de instalación/verificación sin comandos `set` ni `exit`. Los scripts no se ejecutan durante las pruebas. El resultado de CI del nuevo HEAD queda pendiente.
