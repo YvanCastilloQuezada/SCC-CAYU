@@ -1,7 +1,7 @@
 """Deterministic contract and verifier for the five-phase opportunity review.
 
-The five participating agents are strategic, technical, financial, Red Team,
-and integrator. The verifier is deterministic code, not a sixth agent.
+The six model contributions are three independent judges, Red Team, integrator,
+and an independent SCC reviewer. Deterministic verification remains code.
 """
 from __future__ import annotations
 
@@ -83,13 +83,47 @@ def _validate_opinion(role: str, raw: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+
+def _validate_reviewer(raw: Mapping[str, Any], session_ref: str) -> dict[str, Any]:
+    if not isinstance(raw, Mapping) or raw.get("agent_id") != "scc.reviewer":
+        raise OpportunityContractError("independent reviewer identity is missing or invalid")
+    approved = raw.get("approved")
+    if type(approved) is not bool:
+        raise OpportunityContractError("reviewer.approved must be a boolean")
+    raw_issues = raw.get("issues")
+    if not isinstance(raw_issues, list):
+        raise OpportunityContractError("reviewer.issues must be a list")
+    issues: list[dict[str, str]] = []
+    for index, issue in enumerate(raw_issues):
+        if not isinstance(issue, Mapping):
+            raise OpportunityContractError(f"reviewer.issues[{index}] must be an object")
+        severity = _text(issue.get("severity"), f"reviewer.issues[{index}].severity").lower()
+        if severity not in {"critical", "important", "minor"}:
+            raise OpportunityContractError(f"reviewer.issues[{index}].severity is invalid")
+        issues.append({
+            "severity": severity,
+            "description": _text(issue.get("description"), f"reviewer.issues[{index}].description"),
+        })
+    suggestions = _strings(raw.get("suggestions"), "reviewer.suggestions")
+    if approved is not True or any(issue["severity"] in {"critical", "important"} for issue in issues):
+        raise OpportunityContractError("independent reviewer did not approve the dossier")
+    reviewer = {
+        "agent_id": "scc.reviewer",
+        "session_ref": _text(session_ref, "reviewer.session_ref"),
+        "approved": approved,
+        "issues": issues,
+        "suggestions": suggestions,
+    }
+    reviewer["digest_sha256"] = canonical_digest(reviewer)
+    return reviewer
+
 def build_opportunity_dossier(
     *, project_id: str, plan_id: str, scc_task_id: str, request_id: str,
     authorization_ref: str, idea: str,
     snapshot_id: str, snapshot_digest: str,
     opinions_raw: Mapping[str, Mapping[str, Any]],
     red_team_raw: Mapping[str, Any], integrator_raw: Mapping[str, Any],
-    session_refs: Mapping[str, str],
+    reviewer_raw: Mapping[str, Any], session_refs: Mapping[str, str],
 ) -> dict[str, Any]:
     """Build the five-phase dossier after all five agent steps have completed."""
     project_id = _text(project_id, "project_id")
@@ -157,13 +191,14 @@ def build_opportunity_dossier(
     ):
         integrator["recommendation"] = "PIVOT"
     integrator["digest_sha256"] = canonical_digest(integrator)
+    reviewer = _validate_reviewer(reviewer_raw, session_refs.get("reviewer"))
 
     body = {
         "contract": CONTRACT_ID, "project_id": project_id, "plan_id": plan_id,
         "scc_task_id": scc_task_id, "request_id": request_id,
         "authorization_ref": authorization_ref, "snapshot_id": snapshot_id,
         "snapshot_digest": snapshot_digest, "idea": idea, "opinions": opinions,
-        "red_team": red_team, "integrator": integrator,
+        "red_team": red_team, "integrator": integrator, "reviewer": reviewer,
         "phase_status": {
             "1_independent_assessments": "COMPLETED",
             "2_adversarial_review": "COMPLETED",
@@ -216,6 +251,31 @@ def verify_opportunity_dossier(dossier: Mapping[str, Any]) -> bool:
         _text(record.get("session_ref"), f"{name}.session_ref")
         for key in required:
             _text(record.get(key), f"{name}.{key}")
+    reviewer = dict(body.get("reviewer") or {})
+    reviewer_digest = reviewer.pop("digest_sha256", None)
+    if (
+        reviewer.get("agent_id") != "scc.reviewer"
+        or not isinstance(reviewer_digest, str)
+        or canonical_digest(reviewer) != reviewer_digest
+    ):
+        raise OpportunityContractError("independent reviewer digest or attribution mismatch")
+    _text(reviewer.get("session_ref"), "reviewer.session_ref")
+    if reviewer.get("approved") is not True:
+        raise OpportunityContractError("independent reviewer did not approve the dossier")
+    reviewer_issues = reviewer.get("issues")
+    if not isinstance(reviewer_issues, list):
+        raise OpportunityContractError("reviewer.issues must be a list")
+    for index, issue in enumerate(reviewer_issues):
+        if not isinstance(issue, Mapping):
+            raise OpportunityContractError(f"reviewer.issues[{index}] must be an object")
+        severity = _text(issue.get("severity"), f"reviewer.issues[{index}].severity").lower()
+        if severity not in {"critical", "important", "minor"}:
+            raise OpportunityContractError(f"reviewer.issues[{index}].severity is invalid")
+        _text(issue.get("description"), f"reviewer.issues[{index}].description")
+        if severity in {"critical", "important"}:
+            raise OpportunityContractError("reviewer has a blocking issue")
+    _strings(reviewer.get("suggestions"), "reviewer.suggestions")
+
     red = body["red_team"]
     _strings(red.get("objections"), "red_team.objections")
     _strings(red.get("unresolved_questions"), "red_team.unresolved_questions")
