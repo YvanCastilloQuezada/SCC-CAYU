@@ -473,7 +473,7 @@ Esta reconciliación es documental. No acredita que todas las transiciones esté
 
 ## Hallazgos de enforcement de lifecycle — 2026-12-26
 
-La inspección estática del código de integración identificó que `LifecycleGovernanceService.advance()` valida el contrato de dossier/review y llama a `SQLiteGovernanceStore.commit_transition()`. Este último comprueba identidad humana, rol, decisión SCC exacta, scope, digest e idempotencia. Sin embargo, el método inspeccionado no comprueba la aceptación de la etapa inmediatamente anterior antes de insertar una nueva transición. La cadena de etapas, por tanto, no está demostrada como secuencial en la persistencia.
+La inspección estática del código de integración identificó que `LifecycleGovernanceService.advance()` valida el contrato de dossier/review y llama a `SQLiteGovernanceStore.commit_transition()`. Este último comprueba identidad humana, rol, decisión SCC exacta, scope, digest e idempotencia. Sin embargo, el método inspeccionado no comprueba la aceptación de la etapa inmediatamente anterior antes de insertar una nueva transición. Se añadió enforcement inicial en `SQLiteGovernanceStore.commit_transition()` que exige el prefijo completo de etapas anteriores dentro de la transacción de escritura y bloquea duplicados de etapa. El cambio está escrito, pero aún no hay evidencia de ejecución de pruebas ni validación de recuperación de historiales heredados; no se declara E2E ni PASS.
 
 También hay una discrepancia entre las doce fases A del contrato de intake y los diez contratos A1–A10 del lifecycle, cuya asignación actual coloca product blueprint antes de feasibility. Debe definirse un mapeo de compatibilidad antes de modificar IDs o contratos.
 
