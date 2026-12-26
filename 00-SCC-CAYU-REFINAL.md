@@ -1203,3 +1203,131 @@ Se modificó `packages/scc_governance/src/scc_core/api.py` para separar la ident
 **Límite deliberado:** el resolver inyectado es una frontera de confianza; esta modificación no implementa por sí misma HMAC, validación de issuer/audience/JTI, rotación de claves ni bootstrap de credenciales. La inspección de esta rama no encontró `scc_core/workload_auth.py` ni un `server.py` que conecte un verificador real. El entorno de despliegue debe inyectar un resolver respaldado por verificación criptográfica antes de habilitar workers. Sin esa conexión, la API queda cerrada y el worker no podrá reclamar tareas.
 
 **Validación:** los archivos modificados se releen desde GitHub y se comprobaron los nuevos contratos y tests presentes. No se ejecutó pytest ni se afirma PASS. No se ha demostrado todavía autenticación HMAC operativa ni E2E.
+
+
+# 24. Endurecimiento integrado de las rutas A, B y C y sus fases — 2026-12-26
+
+## 24.1 Alcance de esta consolidación
+
+Esta actualización fortalece la norma y la trazabilidad de las tres rutas. No declara que se hayan creado tres motores ni que se haya reimplementado el resto de SCC-CAYU. Las capacidades transversales, Project Director, Copilot, Memory Manager, Agent Selector, Prompt Director, QCID, gobierno SCC y ejecución CAYU se conservan como capacidades existentes de la línea de integración. La intervención se limita a ordenar sus puntos de entrada, handoffs, controles y evidencias dentro de las rutas.
+
+La secuencia canónica de cada ruta es de doce fases: A1–A12, B1–B12 y C1–C12, según las tablas de 6.2–6.4. Las secuencias antiguas de siete etapas de Ruta B y las etapas 5–10 del documento auxiliar de Ruta A son desgloses especializados o históricos; no sustituyen ni reducen las doce fases canónicas. Sus controles y entregables específicos se conservan y se mapean a la fase canónica correspondiente.
+
+## 24.2 Regla de selección y límites entre rutas
+
+- **Ruta A** se selecciona cuando el objeto principal es crear un producto/capacidad nueva sin un producto existente cuya continuidad o migración sea parte material del encargo.
+- **Ruta B** se selecciona cuando el objeto principal es diagnosticar, recuperar, mantener, modernizar, transformar, reemplazar o cerrar un activo existente.
+- **Ruta C** se selecciona cuando el resultado exige simultáneamente desarrollar una capacidad nueva y modificar, integrar o preservar uno o más activos existentes. C no es una combinación informal ni una ruta abreviada: debe particionar el alcance en workstreams nuevos, existentes y compartidos, manteniendo la trazabilidad de cada uno y una línea base integrada.
+
+La selección se registra en SCC con motivo, evidencia, alcance, activos afectados, responsable y versión. Si la clasificación cambia, Project Director conserva el historial y SCC registra una decisión de reclasificación; no se renumeran ni reescriben retrospectivamente expedientes aceptados. Una iniciativa puede derivar de A a C o de B a C cuando se descubre una dependencia material, pero la transición exige nueva línea base, análisis de impacto y decisión SCC. No se permite usar C para eludir controles de A o B.
+
+## 24.3 Handoffs endurecidos por fase
+
+Cada fase, para cualquiera de las rutas, debe producir un expediente versionado con: identificador de proyecto y ruta; código de fase; alcance y exclusiones; responsable accountable y revisores; entradas y digest de la fase anterior; entregables; criterios de aceptación medibles; riesgos y dependencias; preguntas abiertas; referencias de evidencia resolubles; decisión SCC; y digest SHA-256 del expediente.
+
+El digest acredita integridad del contenido comparado, no autoría, identidad, firma ni veracidad de la evidencia. La aceptación SCC debe ser autenticada, durable y estar vinculada al digest exacto. Solo ACCEPTED habilita la siguiente fase. ACCEPTED_WITH_CONDITIONS, CONDITIONAL, CHANGES_REQUESTED, REJECTED o ausencia de decisión mantienen el handoff bloqueado, salvo que una política SCC explícita defina un alcance de piloto limitado y una autorización separada. Las condiciones no se convierten implícitamente en permisos.
+
+El expediente debe distinguir:
+- **Evidencia observada:** artefacto o medición efectivamente obtenida, con fuente, fecha, método, alcance y responsable.
+- **Estimación:** valor calculado o proyectado, con método, rango y sensibilidad.
+- **Supuesto:** condición aún no verificada, con propietario y fecha de resolución.
+- **Desconocido:** información ausente; no se convierte en resultado negativo ni en PASS.
+
+Los entregables y referencias deben resolverse contra un registro de evidencia. No se aceptan referencias rotas, evidencia vacía, marcadores TBD/TODO, timestamps sin zona horaria ni digest calculado sobre una representación no canónica. Una excepción debe quedar registrada por SCC con justificación, alcance y caducidad; no puede eliminar un control crítico de seguridad, integridad o autorización.
+
+## 24.4 Endurecimiento específico de Ruta A
+
+A1–A4 establecen necesidad, discovery y viabilidad antes de comprometer inversión. A5 es una decisión de inversión SCC separada de las recomendaciones automáticas. A6–A9 definen y revisan requisitos, UX/UI, arquitectura, seguridad, integración y pruebas. A10 congela la línea base mediante el Design Package común y Snapshot. A11 consume la autorización para ese Snapshot exacto y despacha a CAYU. A12 verifica el resultado, obtiene aceptación SCC y define operación.
+
+Controles reforzados:
+1. No iniciar desarrollo con requisitos críticos, riesgos de seguridad o criterios de aceptación sin resolver.
+2. Separar la aprobación de inversión A5 de la autorización de ejecución A11.
+3. Registrar cambios de alcance posteriores a A10 como nueva revisión/Snapshot; nunca modificar el Snapshot autorizado.
+4. Vincular cada requisito crítico con diseño, implementación, prueba y evidencia de aceptación.
+5. Exigir revisión independiente de arquitectura y seguridad antes de autorizar A11.
+6. En A12, distinguir pruebas ejecutadas de pruebas planeadas y resultados simulados de resultados medidos.
+
+## 24.5 Endurecimiento específico de Ruta B
+
+B1–B3 establecen inventario, línea base as-is y diagnóstico con lectura no destructiva. B4–B6 comparan alternativas y viabilidad de intervención. B7 registra la decisión SCC. B8–B10 establecen el estado to-be, migración, seguridad, pruebas, Design Package y Snapshot. B11 ejecuta solo cambios autorizados. B12 valida cada cambio contra la línea base, acepta o devuelve a ejecución y transfiere a operación.
+
+Controles reforzados:
+1. Mantener B1 como solo lectura; cualquier acción de descubrimiento con efectos requiere autorización separada.
+2. Registrar desconocidos, deuda, dependencias y riesgos sin inferir que un componente no existe por falta de evidencia.
+3. Cada cambio B11 debe vincularse a hallazgo, decisión, requisito, componente, versión base, versión resultante, prueba y reversión.
+4. B12 debe enumerar y reconciliar el conjunto completo de cambios ejecutados; no puede omitir cambios fallidos ni introducir cambios nuevos.
+5. Datos, respaldos, repositorios y entornos productivos no se destruyen durante diagnóstico ni se sobrescriben sin autorización explícita y plan de recuperación probado.
+6. Una migración requiere conteos/invariantes, reconciliación, criterio de corte y rollback; un plan escrito no acredita que el rollback haya sido probado.
+7. El cierre/reemplazo debe contemplar usuarios, datos, obligaciones, dependencias y retención.
+
+## 24.6 Endurecimiento específico de Ruta C
+
+C1–C2 registran el carácter híbrido y particionan workstreams. C3 descubre la capacidad nueva; C4 diagnostica los activos existentes. C5 evalúa viabilidad individual y conjunta; C6 toma decisiones SCC por workstream y sobre la integración. C7 define requisitos y arquitectura integrada. C8 cubre seguridad, migración, integración y pruebas. C9 revisa multidisciplinariamente. C10 congela la línea base integrada. C11 ejecuta de forma gobernada. C12 acepta los workstreams y el resultado integrado.
+
+Controles reforzados:
+1. Cada workstream debe declarar tipo NEW, EXISTING o SHARED, propietario, alcance, dependencias, ruta de origen y criterio de aceptación.
+2. Toda interfaz compartida debe tener contrato versionado, responsable de ambos extremos, compatibilidad, manejo de fallos y pruebas contractuales.
+3. La factibilidad C5 debe evaluar tanto cada workstream como el sistema integrado; no basta con sumar viabilidades individuales.
+4. La decisión C6 puede aprobar, condicionar, aplazar o rechazar workstreams de forma diferenciada, pero ninguna dependencia bloqueada puede ejecutarse por arrastre.
+5. C10 debe producir un Snapshot integrado y digest que referencie las líneas base y versiones de todos los workstreams. Un cambio en un componente o contrato compartido obliga a evaluar impacto y, si afecta el alcance autorizado, crear una nueva revisión/Snapshot.
+6. C11 debe respetar orden de dependencias y límites de autorización por workstream; la autorización del conjunto no concede automáticamente permisos externos no declarados.
+7. C12 debe verificar aceptación por workstream, pruebas de interfaces y aceptación del sistema integrado. Un workstream PASS no compensa un fallo crítico del conjunto.
+
+## 24.7 Integración de las rutas con las 14 etapas y los 12 gates
+
+Las doce fases de cada ruta son la estructura de gobierno y expediente del proyecto. Las catorce etapas de AI Software Factory describen el proceso especializado de producción. Los doce gates son puntos de control; no son fases adicionales ni se deben contar como trece gates.
+
+El mapeo es muchos-a-muchos y se registra por proyecto, sin duplicar etapas:
+- Intake/Discovery alimentan A1–A3, B1–B3 y C1–C4.
+- Requirements/Planning alimentan A4–A6, B4–B8 y C5–C7.
+- Architecture & Design y Team & Prompt Design alimentan A7–A9, B8–B10 y C7–C9.
+- Governance & Authorization controla las decisiones SCC y los handoffs A5/A11, B7/B11 y C6/C11; no es una aprobación única reutilizable para cualquier Snapshot.
+- Development e Integration se ejecutan dentro del alcance autorizado de A11, B11 o C11, con verificaciones y evidencia por cambio/workstream.
+- Verification y Release Readiness alimentan A12, B12 y C12, sin sustituir aceptación SCC.
+- Deployment & Operations, Maintenance & Evolution y Learning & Optimization continúan después de la aceptación, dentro de la etapa operativa correspondiente y del ciclo general de nueve etapas/QCID.
+
+Los gates G0–G11 se aplican según el riesgo y el tipo de entrega, con evidencia de entrada/salida. La inaplicabilidad debe justificarse y aprobarse; no se omiten controles por conveniencia. El gate no es una autorización de efectos externos: esa autoridad permanece en SCC.
+
+## 24.8 Endurecimiento de la cadena de ejecución común
+
+Todas las rutas usan la misma cadena gobernada, sin crear motores ni almacenes paralelos:
+
+Solicitud y expediente → Snapshot inmutable → digest → autorización SCC para ese Snapshot → Dispatch Intent idempotente → claim/fencing nativo CAYU → ejecución → resultado/recibo durable → reconciliación SCC → QCID independiente → aceptación SCC.
+
+Invariantes:
+- Una autorización por operación/Snapshot aprobado; recovery y reintentos consumen la misma autorización y el mismo intent.
+- El digest del Snapshot debe coincidir en la autorización, intent, payload y evidencia final.
+- Un intent idempotente no debe originar una segunda tarea por reintento; si el resultado del envío es incierto, se reconcilia antes de volver a enviar.
+- SCC valida estado, owner, lease y fencing; CAYU mantiene su mecanismo nativo de claim generation/lease. No duplicar el lease de CAYU.
+- Distinguir principal SCC que autoriza, principal de servicio que despacha/reconcilia, workload CAYU que reclama/ejecuta y actor/emisor de cada evento. Ninguna de estas identidades se infiere de hostname, PID, worker_id, task_worker_id, metadata o payload.
+- La evidencia de identidad de executor solo puede declararse VERIFIED cuando procede de una raíz de confianza externa al payload y está ligada a task, session, intent, Snapshot digest, claim generation y lease/fencing. Hasta entonces se etiqueta UNVERIFIED y no se usa para aceptación que requiera identidad autenticada.
+- El recibo debe correlacionar como mínimo project_id, route_id, phase_id, snapshot_id, snapshot_digest, authorization_id, dispatch_intent_id, runtime_name, runtime_execution_id/task_id, executor attestation/verification status, claim generation/fencing, receipt_id y digests de artefactos/resultados aplicables.
+- QCID verifica evidencia y no convierte eventos observados en PASS automático. SCC conserva la decisión final de aceptación.
+
+## 24.9 Matriz de evidencia y cierre
+
+Por cada fase se conserva una matriz de requisito/criterio → entregable → cambio o workstream → prueba → evidencia → revisión QCID → decisión SCC. La matriz se versiona junto al expediente; no se mantiene como una hoja paralela que pueda divergir del proyecto.
+
+El cierre de una ruta exige:
+- Todas las fases aplicables aceptadas por SCC y sus expedientes íntegros.
+- Design Package y Snapshot correlacionados con la autorización.
+- Dispatch Intent y runtime CAYU correlacionados, sin reautorización en recovery.
+- Recibos y artefactos persistidos, con digest y verificación de bytes cuando corresponda.
+- Pruebas ejecutadas, resultados reproducibles y excepciones aceptadas formalmente.
+- Revisión independiente QCID y aceptación humana/SCC según política.
+- Operación, soporte, observabilidad, recuperación, riesgos residuales y responsables definidos.
+
+No se declara una ruta E2E completada por tener documentos, módulos o pruebas unitarias aisladas. La declaración E2E requiere evidencia de extremo a extremo para la ruta concreta.
+
+## 24.10 Precedencia y mantenimiento documental
+
+Este apartado amplía y endurece las secciones 6, 18, 22 y 23; no las sustituye. En caso de discrepancia, prevalece la estructura canónica de doce fases A/B/C y los límites de autoridad aquí establecidos. Los documentos auxiliares conservan contratos y controles específicos, pero deben mapearse a esta estructura y no mantener una secuencia competidora.
+
+Documentos auxiliares vinculados:
+- `docs/ROUTE_A_STAGES_05_10.md`: contratos específicos de entregables A5–A10.
+- `docs/ROUTE_B_EXISTING_PRODUCT.md`: controles especializados de diagnóstico, cambios, validación y operación B1–B7, mapeados a las doce fases canónicas.
+- `docs/SCC_CAYU_OPPORTUNITY_WORKER.md` y `docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md`: ejecución, recibos y reconciliación; sus contratos deben incorporar route/phase y dispatch intent sin duplicar identidad o fencing.
+- `MASTER-PROJECT-HANDOFF.md`: estado de integración, decisiones y continuidad técnica.
+
+**Estado de esta actualización:** endurecimiento normativo/documental incorporado. No implica que se haya ejecutado una nueva prueba E2E, desplegado un worker, añadido atestación criptográfica o habilitado producción. Los componentes y capacidades existentes se mantienen como baseline; solo se reabre una brecha cuando exista evidencia concreta de incumplimiento.
+
