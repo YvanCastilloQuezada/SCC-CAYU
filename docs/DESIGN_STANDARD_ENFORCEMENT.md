@@ -116,3 +116,16 @@ The first CI run exposed a persistence defect: the store opens explicit SQLite t
 The isolated IK-LLAMA HTTP integration test also now serves the model-discovery endpoint (`GET /v1/models`) as well as chat completions. The provider preflight must discover the configured model before inference; the prior test server only implemented POST and did not satisfy that provider contract.
 
 The initial CI run on the preceding revision reported 689 passed, 8 failed in SCC Governance; and 62 passed, 1 failed in CAYU App. OPC Agents and the SCC container build/liveness smoke passed. Those results are retained as the defect baseline. The fixes above require a fresh full CI run; no green result is claimed until it completes.
+
+
+## Third hardening pass — reviewer independence and authorization serialization
+
+The formal design reviewer is now required to be distinct from both:
+- every current Design Package artifact owner; and
+- every latest independent reviewer recorded for the eleven artifacts.
+
+This closes the prior independence gap where a person who reviewed all artifacts could also approve the complete formal package. A regression test covers that prohibited overlap.
+
+Snapshot authorization now uses an immediate SQLite write transaction and a conditional state transition (`FROZEN` to `AUTHORIZED`) bound to the exact Snapshot ID and digest. The update must affect exactly one row; a concurrent or repeated authorization attempt is rejected rather than silently accepted. The existing SCC authorization is still looked up and validated first; this change does not create a second authorization.
+
+Validation status for this pass: code and regression test committed; CI for the exact commit must complete before this hardening pass is declared tested. The earlier full CI run at commit `3ae8789` passed all four jobs, including the CAYU pytest and OPC ArtifactStore adapter step.
