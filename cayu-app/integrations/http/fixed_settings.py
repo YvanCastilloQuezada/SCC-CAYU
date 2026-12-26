@@ -7,7 +7,11 @@ left out: the page would show their values.
 
 from __future__ import annotations
 
-from configuration.settings import configured_model, configured_provider_choice
+from configuration.settings import (
+    configured_ik_llama_base_url,
+    configured_model,
+    configured_provider_choice,
+)
 from integrations.http.generated import FixedSetting
 
 
@@ -28,5 +32,13 @@ def fixed_settings() -> tuple[FixedSetting, ...]:
             help="The default model, until Cayu Cloud binds the primary model slot.",
             why="The agent is built with its model when each process starts; a change needs a redeploy.",
             current=configured_model,
+        ),
+        FixedSetting(
+            name="ik_llama_base_url",
+            env_var="IK_LLAMA_BASE_URL",
+            label="IK_llama.cpp API base URL",
+            help="OpenAI-compatible /v1 base URL. API keys are intentionally not displayed.",
+            why="Used only when CAYU_PROVIDER=ik-llama; a change needs a redeploy.",
+            current=configured_ik_llama_base_url,
         ),
     )
