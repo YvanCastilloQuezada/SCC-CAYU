@@ -1,7 +1,7 @@
 """Central SCC lifecycle orchestration across Route A, Route B and explicitly supplied Route C contracts.
 
 This service composes the existing dossier/review verifiers with the persistent
-Governance Gate. Route C has no implicit verifier: callers must inject its twelve verified contracts. It does not execute CAYU tasks or authorize external side effects.
+Governance Gate. Route C uses twelve explicit, digest-bound integrated phase contracts by default. It does not execute CAYU tasks or authorize external side effects.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ from .preinvestment import verify_preinvestment_dossier, verify_preinvestment_re
 from .preliminary_study import verify_preliminary_study, verify_preliminary_study_review
 from .product_blueprint import verify_product_blueprint, verify_blueprint_review
 from .route_b import verify_route_b_dossier, verify_route_b_review
+from .route_c import verify_route_c_dossier, verify_route_c_review
 
 
 class LifecycleServiceError(ValueError):
@@ -90,7 +91,7 @@ class LifecycleGovernanceService:
         self.governance_store = governance_store
         self.route_a_contracts = dict(route_a_contracts or _route_a_contracts())
         self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())
-        self.route_c_contracts = dict(route_c_contracts) if route_c_contracts is not None else None
+        self.route_c_contracts = dict(route_c_contracts) if route_c_contracts is not None else _route_c_contracts()
         if set(self.route_a_contracts) != set(range(1, 11)):
             raise ValueError("Route A must define contracts for stages 1 through 10")
         if set(self.route_b_contracts) != set(range(1, 8)):
