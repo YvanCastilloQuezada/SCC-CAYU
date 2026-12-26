@@ -187,6 +187,27 @@ def test_route_c_stage_12_cannot_skip_predecessor(store):
     ) == ()
 
 
+def test_lifecycle_route_cannot_change_without_governed_replanification(store):
+    first_decision = record(store, decision_id="DEC-A1", idempotency_key="idem-A1", route="A", stage=1)
+    store.commit_transition(
+        credential="human-approve", transition_id="TR-A1",
+        idempotency_key="transition-A1", decision_id=first_decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    route_c_decision = record(
+        store, decision_id="DEC-C1", idempotency_key="idem-C1",
+        route="C", stage=1, dossier_digest_sha256="b" * 64,
+    )
+    with pytest.raises(GovernanceError, match="route changes require governed replanification"):
+        store.commit_transition(
+            credential="human-approve", transition_id="TR-C1",
+            idempotency_key="transition-C1", decision_id=route_c_decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="C", stage=1,
+            dossier_digest_sha256="b" * 64,
+        )
+
+
 def test_route_c_requires_contiguous_accepted_transitions(store):
     first_decision = record(
         store, decision_id="DEC-C1", idempotency_key="idem-C1",
