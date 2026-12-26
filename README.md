@@ -123,6 +123,18 @@ curl --fail http://127.0.0.1:8001/healthz
 
 Do not treat `/healthz` as readiness or authorization proof. Bootstrap and live worker lifecycle tests must be performed against a disposable test database before any production use.
 
+### D3 — preparación gobernada del encargo
+
+The optional `POST /v1/lifecycle/preparations` route is available when the host injects the OPC `build_lifecycle_preparation_adapter()`. It assembles project/plan/task scope with Project Director, Project Memory and Copilot Memory from the same canonical SQLite database. Preparation evidence is digest-bound and appended to the existing SCC `audit_events`; exact retries are idempotent. The result remains `PREPARED_PENDING_SCC_APPROVAL`: preparation does not approve, authorize, dispatch or execute work.
+
+### Resource-scoped governance decisions
+
+`GovernanceResourceStore` persists immutable project-profile and preparation-bundle revisions in the canonical SCC SQLite file. `GovernanceDecisionService` binds APPROVE/REJECT/REVOKE decisions to an exact resource revision and digest, with append-only records and revocation checks. Its authorization resolver is mandatory and host-injected; it does not create default role grants or an HTTP approval endpoint. The composition factory returns both services over the same `SQLiteStore`.
+
+### Development identity only
+
+The local `scc-dev-idp` CLI and resolver are disabled by default. They require `SCC_ENVIRONMENT=development` and `SCC_DEV_IDP_ENABLED=true`. They are for local tests only, not production identity. CAYU BasicAuth, service bearer tokens and workload HMAC remain separate identities.
+
 ## Scope exclusions
 
 The repository does not add a second agent framework, custom task engine, second dispatch ledger, custom memory store, or privileged host executor. SCC is the governance API and CAYU 0.28.0 remains the only operational engine. No production human IdP, secrets, productive runtime adapter or automatic lifecycle advancement is claimed.
