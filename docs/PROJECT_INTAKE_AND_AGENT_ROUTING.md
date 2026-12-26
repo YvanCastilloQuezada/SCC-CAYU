@@ -201,3 +201,18 @@ Brechas runtime confirmadas:
 
 No se debe añadir una prueba con fakes que simule el recorrido y se presente como E2E completo. La especificación de aceptación y el orden de implementación quedan en `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, §24. Estado: **NOT IMPLEMENTED / NOT RUN**.
 
+
+
+## Implementación incremental: persistencia durable de intake — 2026-12-26
+
+Se añadió `packages/opc_agents/src/opc_agents/project_intake_store.py` con `SQLiteProjectIntakeStore`, usando SQLite file-backed y esquema append-only. La implementación:
+- persiste la salida completa de `build_project_intake()` con digest SHA-256 canónico;
+- impone unicidad por `(project_id, request_id)` e identidad `intake_id`;
+- permite reintento idempotente únicamente cuando identidad y contenido coinciden exactamente;
+- rechaza rebind de un mismo expediente a contenido distinto;
+- bloquea UPDATE/DELETE mediante triggers SQLite;
+- permite recuperar el expediente tras cerrar y reabrir la conexión y valida el digest antes de reconstruir el objeto tipado.
+
+Pruebas añadidas en `packages/opc_agents/tests/test_project_intake_store.py`: recuperación Route A tras reopen, idempotencia, conflicto de contenido y append-only.
+
+**Límite explícito:** esto persiste la clasificación/plan inicial de intake en una tabla SCC SQLite, pero todavía no integra la recepción HTTP autenticada, no enlaza con el Project Director como registro maestro, no persiste el ledger A1–A12, no crea tareas CAYU y no ejecuta gates. Por tanto no cambia el estado de aceptación: Route A E2E completa sigue NOT IMPLEMENTED / NOT RUN hasta que se conecten esos componentes y el harness multiproceso.
