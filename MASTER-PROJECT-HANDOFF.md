@@ -1844,3 +1844,18 @@ Commit del workflow: `e5773dacb229b3474120faa2811b5b5e03244469`. Run disparado: 
 Se corrigió una inconsistencia documental en el README raíz: describía cinco agentes aunque el workflow, el preflight y las pruebas canónicas exigen seis contribuciones model-backed. El README ahora incluye al revisor independiente SCC y lo asigna al endpoint RTX A400/Gemma 4 E2B, junto con Technical y Red Team. La asignación RTX 3060 permanece Strategy, Financial e Integrator. Se actualizó el enlace descriptivo del runbook a seis agentes.
 
 No se modificó el workflow ni el runtime en esta corrección. Commit README: `7d5b2c331deda4639469c20e4ca18f9acf4d38c1`.
+
+
+## 13.23 Reconciliación del despacho nativo y continuidad E2E — 2026-12-26
+
+Se contrastaron los documentos de continuidad con el código de la rama de integración vigente. El PR #1 continúa abierto/Draft, con base `main`; PR #56 fue absorbido. No se abrió un PR paralelo.
+
+- El endpoint HTTP interno de CAYU llama a `submit_opportunity_evaluation()`.
+- El puente usa `SCCDispatchClient`, reserva en SCC el `runtime_execution_id` determinista y publica la tarea mediante `CayuApp.create_task_operation()` + `TaskCreationOperation`.
+- El worker nativo valida lease, `worker_id` y `claim_generation`, verifica autorización SCC y completa un resultado durable con receipt v2.
+- Ya existen pruebas de replay de receipt SQLite tras reinicio, concurrencia de conexiones SQLite y handler del worker. Las pruebas con cliente SCC simulado no se cuentan como E2E cross-process.
+- Se corrigieron las instrucciones obsoletas de `OPERATIONS.md` sobre ausencia de replay nativo y el resumen inicial de `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` que afirmaba que no existía el puente.
+
+**Estado:** la E2E integral sigue pendiente. Falta ejecutar en una misma prueba SCC HTTP, CAYU HTTP y worker CAYU como procesos independientes, con SQLite temporal, ArtifactStore real, receipt v2, readback y reconciliación; después se deben inyectar interrupciones y demostrar replay exacto sin duplicación ni segunda autorización. No se declara ejecución GPU live ni disponibilidad productiva.
+
+La actualización documental dispara CI de la nueva cabeza. Registrar su resultado real antes de marcar estos cambios como validados.
