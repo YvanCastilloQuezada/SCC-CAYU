@@ -151,6 +151,43 @@ class SQLiteStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_events_aggregate
                     ON audit_events(aggregate_type, aggregate_id, occurred_at);
+                CREATE TABLE IF NOT EXISTS governance_decisions (
+                    sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                    decision_id TEXT NOT NULL UNIQUE,
+                    request_id TEXT NOT NULL,
+                    principal_id TEXT NOT NULL,
+                    issuer TEXT NOT NULL,
+                    project_id TEXT NOT NULL,
+                    resource_type TEXT NOT NULL CHECK(resource_type IN (
+                        'project_profile_revision', 'preparation_bundle_revision'
+                    )),
+                    resource_id TEXT NOT NULL,
+                    revision INTEGER NOT NULL CHECK(revision > 0),
+                    content_digest TEXT NOT NULL,
+                    decision TEXT NOT NULL CHECK(decision IN ('APPROVE', 'REJECT', 'REVOKE')),
+                    policy_ref TEXT NOT NULL,
+                    reason TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    expires_at TEXT,
+                    revokes_decision_id TEXT,
+                    decision_digest TEXT NOT NULL,
+                    UNIQUE(principal_id, request_id),
+                    FOREIGN KEY(revokes_decision_id) REFERENCES governance_decisions(decision_id)
+                );
+                CREATE INDEX IF NOT EXISTS idx_governance_decisions_resource
+                    ON governance_decisions(
+                        project_id, resource_type, resource_id, revision, sequence
+                    );
+                CREATE TRIGGER IF NOT EXISTS governance_decisions_no_update
+                    BEFORE UPDATE ON governance_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END;
+                CREATE TRIGGER IF NOT EXISTS governance_decisions_no_delete
+                    BEFORE DELETE ON governance_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END;
                 CREATE TABLE IF NOT EXISTS cayu_event_projection (
                     runtime_execution_id TEXT NOT NULL,
                     session_id TEXT NOT NULL,
@@ -477,6 +514,190 @@ class SQLiteStore:
             )
         return self._operation(rows[0])
 
+    def record_lifecycle_preparation(
+        self, evidence: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Append one immutable, idempotent preparation record to SCC audit_events.
+
+        The existing SCC SQLiteStore remains the only persistence authority. A
+        preparation can be replayed with identical bytes, but a stable preparation
+        ID cannot be rebound to different evidence.
+        """
+        if not isinstance(evidence, dict):
+            raise ValidationError("lifecycle preparation evidence must be a mapping")
+        payload = dict(evidence)
+        supplied_digest = payload.pop("evidence_digest", None)
+        if not isinstance(supplied_digest, str) or len(supplied_digest) != 64:
+            raise ValidationError("lifecycle preparation evidence digest is missing or malformed")
+        if self.digest_payload(payload) != supplied_digest:
+            raise ValidationError("lifecycle preparation evidence digest mismatch")
+        required = (
+            "preparation_id", "principal_id", "project_id", "request_id",
+            "stage_id", "plan_id", "task_id", "context_digest",
+        )
+        for field in required:
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(f"{field} must be a non-empty string")
+        revision = payload.get("plan_revision")
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+            raise ValidationError("plan_revision must be a positive integer")
+        context_digest = payload.get("context_digest")
+        if len(context_digest) != 64 or any(c not in "0123456789abcdef" for c in context_digest):
+            raise ValidationError("context_digest must be a lowercase SHA-256 digest")
+        if payload.get("stage_id") != "PREPARACION_ENCARGO":
+            raise ValidationError("agent preparation evidence must belong to PREPARACION_ENCARGO")
+        if payload.get("readiness") != "PREPARED_PENDING_SCC_APPROVAL":
+            raise ValidationError("only PREPARED_PENDING_SCC_APPROVAL evidence can be persisted")
+        if payload.get("requires_scc_approval") is not True:
+            raise ValidationError("SCC approval must remain mandatory")
+        for field in ("need_assessment_digest",):
+            value = payload.get(field)
+            if not isinstance(value, str) or len(value) != 64 or any(c not in "0123456789abcdef" for c in value):
+                raise ValidationError(f"{field} must be a lowercase SHA-256 digest")
+        for field in ("model_profile_ref", "policy_ref", "tools_ref"):
+            value = payload.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(f"{field} must be a non-empty string")
+        manifest_ids = payload.get("manifest_ids")
+        manifest_digests = payload.get("manifest_digests")
+        assignment_digests = payload.get("assignment_context_digests")
+        prompt_tests = payload.get("prompt_tests_passed")
+        selected_agents = payload.get("selected_agents")
+        collections = (manifest_ids, manifest_digests, assignment_digests, prompt_tests, selected_agents)
+        if any(not isinstance(value, (list, tuple)) for value in collections):
+            raise ValidationError("agent, manifest, assignment and prompt-test evidence must be collections")
+        if not manifest_ids or not (
+            len(manifest_ids) == len(manifest_digests) == len(assignment_digests)
+            == len(prompt_tests) == len(selected_agents)
+        ):
+            raise ValidationError("prepared agent, manifest, assignment and prompt-test evidence must align")
+        if not all(value is True for value in prompt_tests):
+            raise ValidationError("all prompt tests must pass before preparation evidence is persisted")
+        for field, values in (
+            ("manifest_digests", manifest_digests),
+            ("assignment_context_digests", assignment_digests),
+        ):
+            if any(
+                not isinstance(value, str) or len(value) != 64
+                or any(c not in "0123456789abcdef" for c in value)
+                for value in values
+            ):
+                raise ValidationError(f"{field} must contain lowercase SHA-256 digests")
+        identity_payload = dict(payload)
+        identity_payload.pop("preparation_id", None)
+        expected_preparation_id = "prep-" + self.digest_payload(identity_payload)[:24]
+        if payload["preparation_id"] != expected_preparation_id:
+            raise ValidationError("preparation_id does not match the complete evidence envelope")
+        # Reconstitute the original envelope including its verified digest.
+        stored_payload = dict(payload)
+        stored_payload["evidence_digest"] = supplied_digest
+        serialized = json.dumps(
+            stored_payload, sort_keys=True, ensure_ascii=False,
+            separators=(",", ":"), allow_nan=False,
+        )
+        preparation_id = payload["preparation_id"]
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            rows = conn.execute(
+                """SELECT event_id, occurred_at, payload_json FROM audit_events
+                   WHERE aggregate_type=? AND aggregate_id=? AND event_type=?
+                   ORDER BY occurred_at, event_id""",
+                ("lifecycle_preparation", preparation_id, "lifecycle.preparation.recorded"),
+            ).fetchall()
+            if rows:
+                if len(rows) != 1 or rows[0]["payload_json"] != serialized:
+                    raise ConflictError(
+                        "preparation_id already exists with different or duplicate evidence"
+                    )
+                conn.commit()
+                return {
+                    "preparation_id": preparation_id,
+                    "event_id": rows[0]["event_id"],
+                    "evidence_digest": supplied_digest,
+                    "created": False,
+                }
+            event_id = new_id("evt")
+            occurred_at = utc_now()
+            conn.execute(
+                """INSERT INTO audit_events
+                   (event_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (event_id, "lifecycle_preparation", preparation_id,
+                 "lifecycle.preparation.recorded", occurred_at, serialized),
+            )
+            conn.commit()
+        return {
+            "preparation_id": preparation_id,
+            "event_id": event_id,
+            "evidence_digest": supplied_digest,
+            "created": True,
+        }
+
+    def find_lifecycle_preparation_request(
+        self, *, principal_id: str, request_id: str
+    ) -> dict[str, Any] | None:
+        """Find an existing preparation by authenticated principal and request id.
+
+        Request IDs are idempotency keys at the lifecycle API boundary. A caller
+        must use a new request ID when the source context has materially changed.
+        """
+        if not isinstance(principal_id, str) or not principal_id.strip():
+            raise ValidationError("principal_id must be a non-empty string")
+        if not isinstance(request_id, str) or not request_id.strip():
+            raise ValidationError("request_id must be a non-empty string")
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """SELECT event_id, aggregate_id, payload_json FROM audit_events
+                   WHERE aggregate_type=? AND event_type=?
+                   ORDER BY occurred_at, event_id""",
+                ("lifecycle_preparation", "lifecycle.preparation.recorded"),
+            ).fetchall()
+        matches = []
+        for row in rows:
+            try:
+                payload = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                raise ValidationError("Persisted lifecycle preparation JSON is invalid") from None
+            if (
+                isinstance(payload, dict)
+                and payload.get("principal_id") == principal_id.strip()
+                and payload.get("request_id") == request_id.strip()
+            ):
+                matches.append((row["event_id"], row["aggregate_id"]))
+        if not matches:
+            return None
+        if len(matches) != 1:
+            raise ConflictError("request_id is already associated with multiple lifecycle preparations")
+        event_id, preparation_id = matches[0]
+        evidence = self.get_lifecycle_preparation(preparation_id)
+        return {"event_id": event_id, "evidence": evidence}
+
+    def get_lifecycle_preparation(self, preparation_id: str) -> dict[str, Any]:
+        """Read back and independently verify one immutable SCC preparation record."""
+        if not isinstance(preparation_id, str) or not preparation_id.strip():
+            raise ValidationError("preparation_id must be a non-empty string")
+        events = self.get_events("lifecycle_preparation", preparation_id.strip())
+        matches = [
+            event for event in events
+            if event["event_type"] == "lifecycle.preparation.recorded"
+        ]
+        if not matches:
+            raise NotFoundError(f"Lifecycle preparation not found: {preparation_id}")
+        if len(matches) != 1:
+            raise ConflictError("Lifecycle preparation has duplicate canonical records")
+        payload = matches[0]["payload"]
+        if not isinstance(payload, dict):
+            raise ValidationError("Persisted lifecycle preparation payload is not an object")
+        supplied_digest = payload.get("evidence_digest")
+        digest_payload = dict(payload)
+        digest_payload.pop("evidence_digest", None)
+        if not isinstance(supplied_digest, str) or self.digest_payload(digest_payload) != supplied_digest:
+            raise ValidationError("Persisted lifecycle preparation evidence digest is invalid")
+        if payload.get("preparation_id") != preparation_id:
+            raise ConflictError("Persisted lifecycle preparation ID does not match its aggregate")
+        return payload
+
     def record_event(
         self, aggregate_type: str, aggregate_id: str,
         event_type: str, payload: dict[str, Any]
@@ -584,6 +805,223 @@ class SQLiteStore:
             (new_id("evt"), aggregate_type, aggregate_id, event_type, utc_now(),
              json.dumps(payload, sort_keys=True, ensure_ascii=False)),
         )
+
+    @staticmethod
+    def _validate_governance_decision_payload(payload: dict[str, Any]) -> dict[str, Any]:
+        """Validate a decision record; authorization belongs to the API/service boundary."""
+        if not isinstance(payload, dict):
+            raise ValidationError("governance decision must be an object")
+        required = {
+            "decision_id", "request_id", "principal_id", "issuer", "project_id",
+            "resource_type", "resource_id", "revision", "content_digest",
+            "decision", "policy_ref", "reason", "created_at", "expires_at",
+            "revokes_decision_id",
+        }
+        if set(payload) != required:
+            raise ValidationError("governance decision has missing or unsupported fields")
+        for field in (
+            "decision_id", "request_id", "principal_id", "issuer", "project_id",
+            "resource_id", "content_digest", "decision", "policy_ref", "reason",
+            "created_at",
+        ):
+            value = payload[field]
+            if not isinstance(value, str) or not value.strip() or len(value) > 2048:
+                raise ValidationError(f"{field} must be a non-empty bounded string")
+        if not isinstance(payload["resource_type"], str) or payload["resource_type"] not in {
+            "project_profile_revision", "preparation_bundle_revision"
+        }:
+            raise ValidationError("unsupported governance decision resource_type")
+        if isinstance(payload["revision"], bool) or not isinstance(payload["revision"], int) or payload["revision"] < 1:
+            raise ValidationError("revision must be a positive integer")
+        if len(payload["content_digest"]) != 64 or any(
+            char not in "0123456789abcdef" for char in payload["content_digest"]
+        ):
+            raise ValidationError("content_digest must be a lowercase SHA-256 digest")
+        if not isinstance(payload["decision"], str) or payload["decision"] not in {"APPROVE", "REJECT", "REVOKE"}:
+            raise ValidationError("unsupported governance decision")
+        from datetime import datetime
+        for field in ("created_at", "expires_at"):
+            value = payload[field]
+            if value is None and field == "expires_at":
+                continue
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(f"{field} must be an ISO-8601 timestamp")
+            try:
+                parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValidationError(f"{field} must be an ISO-8601 timestamp") from exc
+            if parsed.tzinfo is None or parsed.utcoffset() is None:
+                raise ValidationError(f"{field} must include a timezone")
+        if payload["decision"] == "REVOKE":
+            if not isinstance(payload["revokes_decision_id"], str) or not payload["revokes_decision_id"].strip():
+                raise ValidationError("REVOKE must identify the approval decision it revokes")
+        elif payload["revokes_decision_id"] is not None:
+            raise ValidationError("only REVOKE may reference revokes_decision_id")
+        return dict(payload)
+
+    def record_governance_decision(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Append one immutable resource decision.
+
+        This is a persistence primitive, not an authorization endpoint. Callers
+        must authenticate the principal and enforce a dedicated resource-scoped
+        approval permission before invoking it.
+        """
+        record = self._validate_governance_decision_payload(payload)
+        digest_payload = dict(record)
+        decision_digest = self.digest_payload(digest_payload)
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT * FROM governance_decisions WHERE principal_id=? AND request_id=?",
+                (record["principal_id"], record["request_id"]),
+            ).fetchone()
+            if existing is not None:
+                existing_record = self._governance_decision(existing)
+                existing_payload = {
+                    key: value for key, value in existing_record.items()
+                    if key != "decision_digest"
+                }
+                if self.digest_payload(existing_payload) != existing_record["decision_digest"]:
+                    raise ValidationError("persisted governance decision digest is invalid")
+                # decision_id and created_at are generated by the service on each
+                # attempt. They are not part of the caller's idempotent intent.
+                # Compare every other persisted field, including trusted identity,
+                # policy reference, resource binding, expiry and revocation target.
+                existing_intent = {
+                    key: value for key, value in existing_payload.items()
+                    if key not in {"decision_id", "created_at"}
+                }
+                requested_intent = {
+                    key: value for key, value in record.items()
+                    if key not in {"decision_id", "created_at"}
+                }
+                if existing_intent != requested_intent:
+                    raise ConflictError("governance decision request_id reused with different content")
+                conn.commit()
+                return existing_record
+            if record["decision"] == "REVOKE":
+                target = conn.execute(
+                    "SELECT * FROM governance_decisions WHERE decision_id=?",
+                    (record["revokes_decision_id"],),
+                ).fetchone()
+                if target is None or target["decision"] != "APPROVE":
+                    raise ValidationError("REVOKE target must be an existing APPROVE decision")
+                for field in ("project_id", "resource_type", "resource_id", "revision", "content_digest"):
+                    if target[field] != record[field]:
+                        raise ValidationError("REVOKE target scope does not match the decision")
+                prior_revocation = conn.execute(
+                    "SELECT decision_id FROM governance_decisions "
+                    "WHERE decision='REVOKE' AND revokes_decision_id=?",
+                    (record["revokes_decision_id"],),
+                ).fetchone()
+                if prior_revocation is not None:
+                    raise ConflictError("governance approval has already been revoked")
+            record["decision_digest"] = decision_digest
+            conn.execute(
+                """INSERT INTO governance_decisions(
+                    decision_id, request_id, principal_id, issuer, project_id,
+                    resource_type, resource_id, revision, content_digest, decision,
+                    policy_ref, reason, created_at, expires_at, revokes_decision_id,
+                    decision_digest
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    record["decision_id"], record["request_id"], record["principal_id"],
+                    record["issuer"], record["project_id"], record["resource_type"],
+                    record["resource_id"], record["revision"], record["content_digest"],
+                    record["decision"], record["policy_ref"], record["reason"],
+                    record["created_at"], record["expires_at"], record["revokes_decision_id"],
+                    decision_digest,
+                ),
+            )
+            self._insert_event(
+                conn, "governance_decision", record["decision_id"],
+                "governance.decision.recorded", record,
+            )
+            row = conn.execute(
+                "SELECT * FROM governance_decisions WHERE decision_id=?",
+                (record["decision_id"],),
+            ).fetchone()
+            conn.commit()
+            return self._governance_decision(row)
+
+    def get_governance_decision(self, decision_id: str) -> dict[str, Any]:
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM governance_decisions WHERE decision_id=?", (decision_id,)
+            ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Governance decision not found: {decision_id}")
+        result = self._governance_decision(row)
+        digest_payload = {key: value for key, value in result.items() if key != "decision_digest"}
+        if self.digest_payload(digest_payload) != result["decision_digest"]:
+            raise ValidationError("governance decision digest is invalid")
+        return result
+
+    def resolve_governance_approval(
+        self, *, project_id: str, resource_type: str, resource_id: str,
+        revision: int, content_digest: str,
+    ) -> dict[str, Any] | None:
+        """Resolve the latest exact-revision decision; return only a live APPROVE."""
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise ValidationError("project_id must be a non-empty string")
+        if not isinstance(resource_id, str) or not resource_id.strip():
+            raise ValidationError("resource_id must be a non-empty string")
+        if not isinstance(resource_type, str) or resource_type not in {
+            "project_profile_revision", "preparation_bundle_revision"
+        }:
+            raise ValidationError("unsupported governance decision resource_type")
+        if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
+            raise ValidationError("revision must be a positive integer")
+        if not isinstance(content_digest, str) or len(content_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in content_digest
+        ):
+            raise ValidationError("content_digest must be a lowercase SHA-256 digest")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT * FROM governance_decisions
+                   WHERE project_id=? AND resource_type=? AND resource_id=?
+                     AND revision=? AND content_digest=?
+                   ORDER BY sequence DESC LIMIT 1""",
+                (project_id, resource_type, resource_id, revision, content_digest),
+            ).fetchone()
+        if row is None or row["decision"] != "APPROVE":
+            return None
+        result = self._governance_decision(row)
+        digest_payload = {
+            key: value for key, value in result.items() if key != "decision_digest"
+        }
+        if self.digest_payload(digest_payload) != result["decision_digest"]:
+            raise ValidationError("governance decision digest is invalid")
+        if result["expires_at"] is not None:
+            from datetime import datetime, timezone
+            try:
+                expiry = datetime.fromisoformat(result["expires_at"].replace("Z", "+00:00"))
+            except ValueError as exc:
+                raise ValidationError("governance decision expires_at is invalid") from exc
+            if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+                return None
+        return result
+
+    @staticmethod
+    def _governance_decision(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "decision_id": row["decision_id"],
+            "request_id": row["request_id"],
+            "principal_id": row["principal_id"],
+            "issuer": row["issuer"],
+            "project_id": row["project_id"],
+            "resource_type": row["resource_type"],
+            "resource_id": row["resource_id"],
+            "revision": row["revision"],
+            "content_digest": row["content_digest"],
+            "decision": row["decision"],
+            "policy_ref": row["policy_ref"],
+            "reason": row["reason"],
+            "created_at": row["created_at"],
+            "expires_at": row["expires_at"],
+            "revokes_decision_id": row["revokes_decision_id"],
+            "decision_digest": row["decision_digest"],
+        }
 
     @staticmethod
     def _operation(row: sqlite3.Row) -> Operation:
