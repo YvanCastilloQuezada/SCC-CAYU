@@ -1767,4 +1767,11 @@ Los servicios systemd de RTX 3060 y RTX A400 permanecen separados; los endpoints
 
 Se omitió el launcher antiguo `cayu-app/scripts/run_cayu_http_server.py` para no introducir un segundo entrypoint HTTP; el camino vigente es CAYU CLI `cayu serve` con el router integrado. La copia documental antigua bajo `docs/00-RUTA...` se mantiene como puntero; la E2E canónica está en la raíz.
 
-El PR #1 quedó `mergeable=true` tras el merge commit, con CI #2313 pendiente para el HEAD anterior a esta actualización documental. No se fusionó main ni se habilitó producción.
+El PR #1 quedó `mergeable=true` y `mergeable_state=clean`. Workflow #2316 terminó 4/4 SUCCESS en el HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`. No se fusionó main ni se habilitó producción.
+
+
+### 13.11 Validación final de la integración — run #2316
+
+Workflow `51979532270`, HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`: **4/4 SUCCESS**. CAYU 71 passed + ArtifactStore 4 passed y `cayu check` sin diagnostics; OPC Agents 306 passed/1 skipped; SCC Governance 724 passed/34 subtests; SCC container build/start/liveness/stop SUCCESS. Permanece una advertencia no bloqueante Starlette/httpx.
+
+GitHub confirma el único PR abierto (#1) como `mergeable=true`, `mergeable_state=clean`. No se fusionó automáticamente a main. Las pruebas de componentes no equivalen a la E2E integral ni a producción.
