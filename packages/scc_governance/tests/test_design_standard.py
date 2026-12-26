@@ -18,20 +18,67 @@ def setup(tmp_path):
 
 def phase_evidence(route, phase, review_id="formal-review-1"):
     fields = {
-        0: {"mandate": "approved", "sponsor": "sponsor", "problem_statement": "problem"},
-        1: {"research_findings": "research", "user_segments": ["users"], "alternatives": ["option-a"]},
-        2: {"options": ["option-a"], "constraints": ["budget"], "preliminary_cost": 1, "preliminary_risk": "medium"},
-        3: {"technical_assessment": "feasible", "economic_assessment": "viable", "schedule": "plan", "risk_assessment": "medium"},
-        4: {"decision_ref": "decision-1", "decision": "GO", "rationale": "supported"},
-        5: {"requirements": ["r1"], "scope": "scope", "success_metrics": ["metric"]},
-        6: {"ux": "flows", "ui": "screens", "architecture": "design", "adr_refs": ["adr-1"]},
-        7: {"threat_model": "threats", "integration_contracts": ["api"], "test_strategy": "tests"},
+        0: {"mandate": "approved mandate", "sponsor": "sponsor",
+            "problem_statement": "problem"},
+        1: {"research_findings": "validated research", "user_segments": ["users"],
+            "alternatives": ["option-a"], "research_sources": ["interview:1"],
+            "sample_size": 12, "confidence": 0.85, "limitations": "small sample"},
+        2: {"options": ["option-a"], "constraints": ["budget"],
+            "preliminary_cost": 1000, "preliminary_risk": "medium",
+            "cost_range": 1200, "benefit_hypothesis": "measurable benefit",
+            "option_comparison": {"criteria": ["cost", "risk"]}},
+        3: {"technical_assessment": "feasible", "economic_assessment": "viable",
+            "schedule": "plan", "risk_assessment": "medium",
+            "total_cost_of_ownership": 5000, "dependencies": ["platform"],
+            "sensitivity_analysis": {"cost_plus_20": "viable"},
+            "delivery_capacity": 1},
+        4: {"decision_ref": "decision-1", "decision": "GO",
+            "rationale": "supported", "decision_criteria": ["value", "risk"],
+            "rejected_options": ["option-b"], "conditions": ["monthly review"],
+            "decision_owner": "investment-committee"},
+        5: {"requirements": ["r1"], "scope": "scope",
+            "success_metrics": ["metric"], "out_of_scope": ["legacy rewrite"],
+            "acceptance_criteria": ["criterion-1"], "prioritization": ["r1"],
+            "traceability": ["r1->metric"]},
+        6: {"ux": "flows", "ui": "screens", "architecture": "design",
+            "adr_refs": ["adr-1"], "accessibility": "WCAG 2.2 AA",
+            "usability_validation": "validated with users",
+            "architecture_quality_attributes": {"availability": "99.9%"},
+            "design_system_refs": ["design-system:v1"]},
+        7: {"threat_model": "threats", "integration_contracts": ["api"],
+            "test_strategy": "tests", "data_classification": "confidential",
+            "security_controls": ["least-privilege"], "privacy_assessment": "completed",
+            "failure_modes": ["provider outage"], "observability": "logs metrics traces"},
         8: {"review_id": review_id},
-        9: {"technical_specification": "spec", "implementation_plan": "plan", "baseline_acceptance_criteria": ["criteria"]},
+        9: {"technical_specification": "spec", "implementation_plan": "plan",
+            "baseline_acceptance_criteria": ["criteria"],
+            "release_strategy": "phased", "rollback_strategy": "revert",
+            "resource_baseline": {"engineers": 2}, "change_control": "formal change board"},
     }
     result = dict(fields[phase])
     if phase == 0:
-        result[{"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams", "Q": "quality_signal"}[route]] = "case"
+        key = {"A": "new_product_case", "B": "existing_product_assessment",
+               "C": "hybrid_workstreams", "Q": "quality_signal"}[route]
+        result[key] = {"case": "validated", "owner": "sponsor"}
+    if route == "Q" and phase in range(1, 10):
+        q_fields = {
+            1: {"defect_taxonomy": ["functional"], "affected_population": ["users"],
+                "quality_baseline": 0.72, "target_quality": 0.98},
+            2: {"containment_options": ["disable faulty path"],
+                "quality_risk_register": ["data loss"]},
+            3: {"root_cause_analysis": "race condition", "corrective_cost_model": "two sprints",
+                "recurrence_probability": 0.2},
+            4: {"quality_decision_owner": "quality-board",
+                "residual_risk_acceptance": "no material residual risk"},
+            5: {"corrective_requirements": ["fix race"], "regression_acceptance_criteria": ["replay passes"]},
+            6: {"quality_user_journeys": ["critical path"], "accessibility_regression": "keyboard tested"},
+            7: {"regression_test_matrix": ["unit", "integration"], "security_regression": ["authz"],
+                "quality_observability": "error budget dashboard"},
+            8: {"independent_quality_assessor": "assessor-2"},
+            9: {"quality_exit_thresholds": "zero critical defects", "monitoring_window": "30 days",
+                "reopen_triggers": ["critical regression"]},
+        }
+        result.update(q_fields[phase])
     return result
 
 
