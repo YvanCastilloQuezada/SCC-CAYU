@@ -56,6 +56,7 @@ def phase_evidence(route, phase, review_id="formal-review-1"):
             "resource_baseline": {"engineers": 2}, "change_control": "formal change board"},
     }
     result = dict(fields[phase])
+    result.setdefault("evidence_refs", [f"evidence:phase:{phase}"])
     if phase == 0:
         key = {"A": "new_product_case", "B": "existing_product_assessment",
                "C": "hybrid_workstreams", "Q": "quality_signal"}[route]
@@ -148,6 +149,57 @@ def test_phase_specific_evidence_and_route_q_intake_are_enforced(tmp_path):
     with pytest.raises(ValidationError, match="missing required fields"):
         store.record_phase(project_id=project.project_id, route="Q", phase=1,
                            status="READY", evidence={"research_findings": "x"}, recorded_by="owner")
+
+
+def test_phase_semantics_reject_weak_or_malformed_evidence(tmp_path):
+    _, project, store = setup(tmp_path)
+    bad = phase_evidence("A", 0)
+    bad["evidence_refs"] = []
+    with pytest.raises(ValidationError, match="non-empty array"):
+        store.record_phase(project_id=project.project_id, route="A", phase=0,
+                           status="READY", evidence=bad, recorded_by="owner")
+    bad = phase_evidence("A", 0)
+    bad["new_product_case"] = "unstructured"
+    with pytest.raises(ValidationError, match="non-empty object"):
+        store.record_phase(project_id=project.project_id, route="A", phase=0,
+                           status="READY", evidence=bad, recorded_by="owner")
+    bad = phase_evidence("A", 0)
+    bad["evidence_refs"] = [" "]
+    with pytest.raises(ValidationError, match="invalid item"):
+        store.record_phase(project_id=project.project_id, route="A", phase=0,
+                           status="READY", evidence=bad, recorded_by="owner")
+
+
+def test_investment_decision_requires_conditional_and_no_go_rationale(tmp_path):
+    _, project, store = setup(tmp_path)
+    bad = phase_evidence("A", 4)
+    bad["decision"] = "CONDITIONAL_GO"
+    bad["conditions"] = []
+    with pytest.raises(ValidationError, match="CONDITIONAL_GO"):
+        store.record_phase(project_id=project.project_id, route="A", phase=4,
+                           status="READY", evidence=bad, recorded_by="owner")
+    bad["decision"] = "NO_GO"
+    bad["rejected_options"] = []
+    with pytest.raises(ValidationError, match="NO_GO"):
+        store.record_phase(project_id=project.project_id, route="A", phase=4,
+                           status="READY", evidence=bad, recorded_by="owner")
+
+
+def test_route_q_has_dedicated_quality_gates_and_thresholds(tmp_path):
+    _, project, store = setup(tmp_path)
+    intake = phase_evidence("Q", 0)
+    intake["quality_signal"] = {"case": "validated", "owner": "QCID"}
+    store.record_phase(project_id=project.project_id, route="Q", phase=0,
+                       status="READY", evidence=intake, recorded_by="qcid")
+    weak = phase_evidence("Q", 1)
+    weak["target_quality"] = weak["quality_baseline"]
+    with pytest.raises(ValidationError, match="must exceed"):
+        store.record_phase(project_id=project.project_id, route="Q", phase=1,
+                           status="READY", evidence=weak, recorded_by="qcid")
+    for phase in range(1, 10):
+        store.record_phase(project_id=project.project_id, route="Q", phase=phase,
+                           status="READY", evidence=phase_evidence("Q", phase),
+                           recorded_by="qcid")
 
 
 def test_unknown_route_and_phase_rejected(tmp_path):
