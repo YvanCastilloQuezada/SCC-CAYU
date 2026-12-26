@@ -173,6 +173,35 @@ class LifecycleGovernanceService:
         except (GovernanceError, ValueError, TypeError):
             raise
 
+    def bind_route_c_review_to_decision(self, *, credential: str, review_id: str, decision_id: str) -> None:
+        """Bind a persisted review to the exact approved human ledger decision."""
+        if self.route_c_store is None:
+            raise LifecycleServiceError("Route C durable registry is not configured; fail closed")
+        try:
+            review = self.route_c_store.get_review(review_id)
+            dossier = self.route_c_store.get_dossier_by_scope(
+                project_id=review.project_id, request_id=review.request_id, stage=review.stage
+            )
+            if dossier.digest_sha256 != review.dossier_digest_sha256:
+                raise LifecycleServiceError("review does not match the resolved dossier")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=review.project_id, request_id=review.request_id,
+                route="C", stage=review.stage,
+                dossier_digest_sha256=review.dossier_digest_sha256,
+            )
+            if approval.decision != "APPROVED" or approval.actor_type != "HUMAN":
+                raise LifecycleServiceError("review binding requires an approved human decision")
+            if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("only an accepted Route C review can bind to approval")
+            self.route_c_store.bind_review_decision(
+                review_id=review.review_id, decision_id=approval.decision_id,
+                decision_record_digest_sha256=approval.record_digest_sha256,
+                created_at=approval.created_at,
+            )
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route C review/decision binding failed: {exc}") from exc
+
     def authorize_route_c_stage_11_from_store(
         self,
         *,
@@ -202,6 +231,13 @@ class LifecycleGovernanceService:
                 raise LifecycleServiceError(f"C{stage} review does not bind to its persisted dossier")
             if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
                 raise LifecycleServiceError(f"C{stage} review is not an acceptance decision")
+        for review, decision_key in ((c6_review, "c6_decision_id"), (c10_review, "c10_decision_id")):
+            try:
+                binding = self.route_c_store.get_review_decision_binding(review.review_id)
+            except (ValueError, TypeError) as exc:
+                raise LifecycleServiceError(f"Review {review.review_id} has no persisted governance decision binding") from exc
+            if binding.get("decision_id") != authorization_inputs.get(decision_key):
+                raise LifecycleServiceError(f"Review {review.review_id} is not bound to the supplied governance decision")
         return self.authorize_route_c_stage_11(
             c6_dossier=c6_dossier,
             c10_dossier=c10_dossier,
