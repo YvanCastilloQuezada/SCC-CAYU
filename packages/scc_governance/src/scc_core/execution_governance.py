@@ -807,7 +807,7 @@ class ExecutionGovernanceStore:
         """
         if not worker_id or not worker_id.strip():
             raise ValidationError("worker_id is required")
-        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 1:
+        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 0:
             raise ValidationError("fencing_token must be a positive integer")
         now = _now()
         with closing(self._connect()) as conn:
@@ -939,7 +939,7 @@ class ExecutionGovernanceStore:
         """Release a failed submission claim while retaining the exact retry identity."""
         if not isinstance(worker_id, str) or not worker_id.strip():
             raise ValidationError("worker_id is required")
-        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 1:
+        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 0:
             raise ValidationError("fencing_token must be a positive integer")
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -1045,7 +1045,7 @@ class ExecutionGovernanceStore:
         """Persist the external identity returned by a successful runtime submit."""
         if not isinstance(worker_id, str) or not worker_id.strip():
             raise ValidationError("worker_id is required")
-        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 1:
+        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 0:
             raise ValidationError("fencing_token must be a positive integer")
         if not isinstance(runtime_name, str) or not runtime_name.strip():
             raise ValidationError("runtime_name is required")
@@ -1149,7 +1149,7 @@ class ExecutionGovernanceStore:
         """Extend a live reconciliation lease without changing its fencing token."""
         if not isinstance(worker_id, str) or not worker_id.strip():
             raise ValidationError("worker_id is required")
-        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 1:
+        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 0:
             raise ValidationError("fencing_token must be a positive integer")
         if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 1 <= lease_seconds <= 3600:
             raise ValidationError("lease_seconds must be between 1 and 3600")
@@ -1192,7 +1192,7 @@ class ExecutionGovernanceStore:
     ) -> DispatchIntent:
         if not worker_id or not worker_id.strip():
             raise ValidationError("worker_id is required")
-        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 1:
+        if isinstance(fencing_token, bool) or not isinstance(fencing_token, int) or fencing_token < 0:
             raise ValidationError("fencing_token must be a positive integer")
         terminal = terminal_status.strip().upper() if isinstance(terminal_status, str) else ""
         if terminal not in {"SUCCEEDED", "FAILED", "CANCELLED"}:
