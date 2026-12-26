@@ -720,6 +720,15 @@ class MarkSubmittedSucceededTests(unittest.TestCase):
         workload_owner = "dispatcher"
         submitted = governance.get_intent(intent_id)
         self.assertEqual(submitted.submission_worker_id, workload_owner)
+        # The submission lease must expire before another worker can reconcile.
+        import sqlite3
+        from datetime import datetime, timedelta, timezone
+        expired_at = (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat()
+        with sqlite3.connect(str(governance.database)) as conn:
+            conn.execute(
+                "UPDATE dispatch_intents SET claim_expires_at=? WHERE intent_id=?",
+                (expired_at, intent_id),
+            )
         governance.claim_reconciliation(
             intent_id, worker_id="scc-reconciler:test", lease_seconds=60,
         )
