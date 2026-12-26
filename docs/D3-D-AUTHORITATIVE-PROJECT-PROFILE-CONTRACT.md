@@ -134,3 +134,66 @@ A follow-up audit of docs/SECURITY.md, docs/governance/SCC_HTTP_API.md, .env.exa
 Therefore the profile/bundle approval API remains blocked until the deployment identifies and configures its trusted issuer/verifier, verifies issuer/audience/signature/expiry/key rotation, and supplies an allow-listed claim-to-permission mapping with human-vs-service separation and project/resource scope. Proposed permission names are not grants. Caller-supplied principal, issuer, role or permission fields are forbidden.
 
 Detailed findings and the required integration contract are in docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md, section 7.
+
+## 12. Superseding implementation status — PR #26 and synchronized PR #34
+
+Date: 2026-12-23. This section supersedes the implementation-status statements in sections 5, 7, 10 and 11 where they describe what code exists. The trust and activation restrictions remain in force.
+
+### 12.1 SCC decision capability now exists as an internal foundation
+
+The synchronized PR #26/#34 stack contains:
+- `SQLiteStore` append-only `governance_decisions` persistence and audit events;
+- `GovernanceDecisionService`, which requires a trusted `AuthenticatedPrincipal`, a server-side canonical-resource resolver and an injected authorization resolver;
+- exact project/resource/revision/content-digest binding;
+- `APPROVE`, `REJECT` and `REVOKE` decisions, idempotency by principal/request ID, revocation-target scope checks and decision digest verification;
+- `resolve_governance_approval`, which resolves only the latest exact-revision decision and returns only a non-expired `APPROVE`.
+
+Therefore the old statement that SCC still needs the decision persistence/service foundation is historical. It has been implemented in the governance package. The remaining gap is deployment trust and API composition, not a need to create another decision store or policy engine.
+
+### 12.2 Immutable resource-revision storage now exists
+
+The synchronized PR #34 contains `GovernanceResourceStore`, which:
+- uses the same file-backed canonical SCC SQLite database and existing project table;
+- supports `project_profile_revision` and `preparation_bundle_revision`;
+- stores canonical JSON, SHA-256 digest, revision number and timestamp;
+- prevents UPDATE and DELETE through database triggers;
+- appends a correlated audit event in the same transaction;
+- returns the current revision binding for use by the decision service.
+
+The registry is a persistence foundation only. It does not yet implement the complete domain schema, field-level provenance, authoring workflow, provider, or production read path. Each revision audit event is grouped by an unambiguous canonical JSON aggregate key `[project_id, resource_type, resource_id]`, so equal resource IDs in different projects or resource types do not share one audit stream. Integrity tests cover the key, audit correlation, persisted digest tampering and rejection of unsupported in-memory SQLite configuration. A preparation-bundle resource type is not proof that all bundle fields and referenced artifacts have been validated.
+
+The registry requires a file-backed database. It explicitly rejects `:memory:`, because it opens separate SQLite connections and a plain in-memory database would not be shared across them.
+
+### 12.3 Existing lifecycle-preparation evidence is not a duplicate profile registry
+
+The existing `record_lifecycle_preparation` / `get_lifecycle_preparation` path stores idempotent preparation evidence and its digest, with readiness `PREPARED_PENDING_SCC_APPROVAL`. It is an audit record of a preparation attempt, not the authoritative versioned project-profile or preparation-bundle store described here.
+
+Do not replace that evidence path with the resource registry, and do not create another preparation-evidence store. The intended relation is:
+- project profile revision: approved project classification and scope;
+- preparation bundle revision: approved agent/overlay/model/policy/tools preparation controls;
+- lifecycle preparation evidence: immutable record of one assembled preparation attempt, bound to its exact context;
+- governance decision: approval/rejection/revocation for one exact resource revision and digest;
+- execution authorization: separate authority for one governed execution, never implied by any of the above.
+
+### 12.4 API and production trust remain blocked
+
+The inspected `api.py` exposes lifecycle preparation under `/v1/lifecycle/preparations`, but does not compose `GovernanceDecisionService` into an authenticated profile/bundle approval route. The service module itself deliberately contains no HTTP endpoint, default grant, issuer mapping or production policy.
+
+The deployment must still provide:
+- a cryptographically verified principal resolver with issuer, audience, signature, expiry and key-rotation checks;
+- explicit human-versus-service separation;
+- a reviewed, least-privilege authorization resolver with project/resource scope and dedicated approval permissions;
+- server-side wiring to the canonical resource resolver and decision service;
+- read-only provider composition that verifies approval, exact digest, expiry, revocation and all required references.
+
+The bearer token is service-to-service authentication; it is not proof of an individual approver's identity. The development identity adapter is not a production substitute. Do not expose an approval route, activate an OPC provider, or enable productive preparation based on the internal service foundation alone.
+
+### 12.5 Current disposition
+
+- Keep the existing SCC decision store/service and resource revision registry as the single internal foundations.
+- Keep lifecycle preparation evidence separate and canonical.
+- Do not add a second decision service, resource database, identity provider, approval API or audit subsystem.
+- Complete domain schemas and provenance policy before accepting profile/bundle content as authoritative.
+- Complete deployment identity and permission mapping before exposing approval.
+- Complete the read-only OPC provider and negative acceptance tests before activation.
+- Preserve the separate execution-authorization and single-authorization boundary.
