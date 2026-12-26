@@ -293,3 +293,10 @@ The deterministic task ID and pre-existing-task lookup are useful duplicate guar
 6. Keep productive dispatch disabled until the host boundary and the complete SCC authorization/receipt correlation E2E are proven.
 
 This finding supersedes any broad interpretation of the successful one-task HTTP E2E test. That test proves one successful task submission, not durable operation replay.
+
+
+## 13. Native task operation boundary — current integration status, 2026-12-26
+
+The CAYU 0.28.0 native `TaskCreationOperation` contract is verified in pinned upstream source and its SQLite conformance tests. The current SCC-CAYU adapter still calls `CayuApp.create_task` through the public scoped HTTP route. It does not yet invoke or receive the durable native creation receipt. The E2E test proves a single successful task submission, not safe replay after an ambiguous timeout.
+
+This is a production gate. The supported solution must expose the native operation through a public CAYU host API/route, bind the stable SCC operation identity and request digest, and return the durable receipt. Do not access private CAYU stores, pass directly to private task internals, or create a second queue/ledger. Test same-operation replay, conflicting payload, restart, cancellation after commit and receipt rollback before enabling productive dispatch.
