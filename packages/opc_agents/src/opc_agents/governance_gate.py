@@ -413,6 +413,36 @@ class SQLiteGovernanceStore:
                     raise GovernanceError("transition idempotency key was reused with different content")
                 db.execute("COMMIT")
                 return existing_item
+            # Enforce the lifecycle order inside the same write transaction.
+            # The append-only ledger is the source of truth; callers cannot bypass
+            # this check by invoking the store directly or racing another writer.
+            prior_rows = db.execute(
+                """
+                SELECT stage FROM lifecycle_transitions
+                WHERE project_id=? AND request_id=? AND route=?
+                ORDER BY stage
+                """,
+                (project_id, request_id, route),
+            ).fetchall()
+            prior_stages = [int(row["stage"]) for row in prior_rows]
+            if stage == 1:
+                if prior_stages:
+                    raise GovernanceError(
+                        "stage 1 cannot be committed after a lifecycle transition already exists"
+                    )
+            else:
+                if (stage - 1) not in prior_stages:
+                    raise GovernanceError(
+                        f"stage {stage} requires an accepted stage {stage - 1} transition first"
+                    )
+                if stage in prior_stages:
+                    raise GovernanceError(
+                        f"stage {stage} already has a committed transition"
+                    )
+                if any(existing_stage > stage for existing_stage in prior_stages):
+                    raise GovernanceError(
+                        "lifecycle transition cannot move backwards after a later stage"
+                    )
             db.execute("""
                 INSERT INTO lifecycle_transitions (
                     transition_id,idempotency_key,decision_id,project_id,request_id,
