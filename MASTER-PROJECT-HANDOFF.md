@@ -1039,3 +1039,28 @@ Por tanto, no corresponde crear un segundo gateway HTTP ni un servidor alternati
 La separación de credenciales se mantiene: `CAYU_SCC_DISPATCH_TOKEN` autentica la llamada SCC→CAYU; el cliente CAYU→SCC mantiene su propia credencial de servicio y el worker conserva la verificación de autorización SCC antes de inferencia. No se deben intercambiar ni reinterpretar como identidad humana.
 
 **Estado corregido:** la ruta HTTP está declarada en el router que CAYU sirve bajo `/app`; el handler y la admisión nativa quedan conectados por importación directa. Esto confirma integración estática, no E2E ejecutado. El cambio de admisión nativa está en el HEAD `30950be8030241c3f604dc54065128298e71f083`. CI de ese HEAD no aparece aún en las ejecuciones consultadas; pytest y E2E no se han ejecutado en esta intervención.
+
+
+## 2026-12-26 — Corrección de replay nativo tras pérdida de acknowledgement
+
+El workflow CI `51919700679` ejecutado sobre el HEAD anterior `edb9b979ad7af4d6cf49b15dd1c1242686e19a41` detectó un fallo en `cayu-app/tests/test_opportunity_dispatch.py::test_dispatch_bridge_replays_native_creation_after_lost_acknowledgement`: la segunda llamada no alcanzaba `create_task_operation()` porque el bridge devolvía anticipadamente una tarea encontrada por `load_task()`. El resultado era 1 invocación, cuando la prueba esperaba 2.
+
+El fallo expuso una brecha real en el contrato: **la presencia de una tarea con el ID determinista no demuestra que el `operation_id` nativo haya creado exactamente ese payload ni que exista el recibo durable correspondiente**. La ruta SUBMITTED/SUCCEEDED no debe usar `load_task()` como autoridad de replay.
+
+Corrección aplicada en `cayu-app/operations/opportunity_dispatch.py`:
+- Las solicitudes con intent SCC ya SUBMITTED o SUCCEEDED vuelven a invocar `CayuApp.create_task_operation()` con el mismo `operation_id`, declaración y payload determinista.
+- El recibo nativo de CAYU es la autoridad para replay exacto y conflicto.
+- Se elimina la aceptación anticipada basada solamente en `load_task()`.
+- La recuperación no crea un segundo ID ni un ledger paralelo.
+
+Corrección de prueba en `cayu-app/tests/test_opportunity_dispatch.py`:
+- El fake confirma el commit de tarea/recibo y después simula pérdida de acknowledgement.
+- El primer intento propaga el error de acknowledgement perdido.
+- El reintento usa el mismo intent/operation ID y recupera la misma tarea mediante replay nativo.
+- Esta prueba sigue siendo un test unitario con fake; no sustituye una prueba de integración con el store SQLite/Postgres real de CAYU.
+
+Commits:
+- `543f238678794053303bd23d4a519628b9a42522` — replay nativo en cada retry SUBMITTED/SUCCEEDED.
+- `d3a3f08be5fbc5bc3cffdafbdacf41b8cd9e042f` — prueba de pérdida de acknowledgement después del commit nativo.
+
+Estado de verificación: cambios enviados a la rama `docs/intake-evaluation-sequence-20261226`. No se declara PASS hasta que un nuevo CI confirme el resultado. La integración real contra el almacén nativo y la E2E cross-process siguen sin demostrarse. PR #56 permanece Draft, abierta y sin fusionar; no habilitar producción.
