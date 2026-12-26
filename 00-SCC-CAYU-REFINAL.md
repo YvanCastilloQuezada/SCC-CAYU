@@ -1799,3 +1799,18 @@ Se revisó la ruta HTTP de oportunidad en `cayu-app/integrations/http/__init__.p
 Se añadió `CAYU_SCC_DISPATCH_TOKEN` a `.env.example` como secreto independiente. No debe reutilizarse como bearer SCC ni como clave HMAC. El secreto HMAC del cliente CAYU debe corresponder al key id configurado en `SCC_WORKLOAD_TOKEN_KEYS`; la clave se comparte únicamente entre esos dos componentes y nunca se publica.
 
 **Estado:** documentación de configuración actualizada. No se configuraron secretos reales ni se ejecutó una llamada E2E contra servicios levantados. La presencia de rutas y clientes no demuestra conectividad operativa. Próxima validación: comprobar ambos sentidos de la frontera en un entorno aislado y verificar rechazo de credenciales incorrectas.
+
+
+## 24.36 HMAC dispatch identity and Route C regression fixes — 2026-12-26
+
+La primera ejecución posterior a la absorción de workload identity encontró fallos nuevos que no podían resolverse únicamente copiando los módulos:
+
+- El cliente OPC todavía no emitía el token HMAC por operación; se portó el cliente de PR #32 que firma tokens cortos con `kid`, issuer, subject, motor, audiencia, iat, exp y JTI único. El cliente ya no transmite `worker_id` en JSON.
+- El API SCC ahora deriva el propietario del claim como `workload:` + SHA-256(issuer + NUL + subject), después de verificar el token y el binding activo en Motor Registry. No acepta identidad de worker desde el cuerpo HTTP.
+- Se definió `_route_c_contracts()` con doce contratos integrados, enlazados a los verificadores de dossier/review Route C.
+- Se corrigió la verificación de Route C para conservar y validar las decisiones C6 en las fases 7–12, en vez de rechazarlas después de C6.
+- Se corrigió el test de autorización C11 para resolver las rutas relativas/absolutas al mismo archivo SQLite.
+- Se corrigió la comparación del digest del Snapshot: el API del Dispatch Intent expone el valor como `approved_snapshot_digest`, no como `snapshot_digest_sha256`.
+- Se corrigió el test multiproceso para capturar `urllib.error.HTTPError` con su nombre cualificado.
+
+El workflow anterior a estas correcciones registró fallos en esas áreas; no se heredan como PASS. La nueva ejecución debe confirmar el comportamiento de los cuatro jobs sobre el HEAD que incluye estos cambios. La identidad workload se deriva del principal verificado; el cliente no puede elegir el fencing owner mediante JSON.
