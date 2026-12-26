@@ -2,9 +2,9 @@
 ## Documento rector vivo: empresa, arquitectura, estado y plan integral de evolución
 
 **Identificador:** SCC-CAYU-00  
-**Versión:** 1.5.0  
-**Fecha de actualización:** 2026-12-25  
-**Estado:** documento rector vivo; edición 1.5.0 — integración de rutas A/B/C y programa E2E  
+**Versión:** 1.6.0  
+**Fecha de actualización:** 2026-12-26  
+**Estado:** documento rector vivo; edición 1.6.0 — secuencia normativa de ingreso, estudios previos, decisión y ejecución  
 **Repositorio:** `YvanCastilloQuezada/SCC-CAYU`  
 **Rama de integración:** `integration/canonical-e2e-routes-20261225`  
 **Propietario de las decisiones:** titular del proyecto SCC-CAYU  
@@ -239,26 +239,73 @@ Sus gates G0–G11 controlan claridad y autoridad del encargo, comprensión del 
 
 Estos 14 pasos describen la disciplina de producción de software. Se mapean sobre el ciclo general de nueve etapas y la ruta A o B correspondiente. No deben convertirse en una segunda implementación del ciclo general ni en un sustituto de las rutas.
 
-# 7. Flujo operativo integrado
+# 7. Flujo operativo integrado — secuencia de ingreso, evaluación y ejecución
 
-El flujo de referencia es:
+## 7.1 Principio de entrada
 
-1. Propietario/cliente presenta necesidad.
-2. Copilot y Memory Manager recuperan contexto y aclaran la solicitud.
-3. SCC registra dirección, autoridad, proyecto, límites y decisiones.
-4. Investigación y clasificación determinan Ruta A o Ruta B.
-5. Project Director organiza objetivos, requisitos, alcance, riesgos y plan.
-6. Agent Selector propone el equipo mínimo competente y revisores independientes.
-7. Prompt Director prepara paquetes de trabajo versionados, trazables y acotados.
-8. SCC valida el Snapshot exacto y emite la autorización aplicable.
-9. CAYU 0.28.0 coordina tareas y workers dentro del ámbito autorizado.
-10. OpenCode y capacidades aprobadas realizan el trabajo técnico.
-11. QCID y los verificadores independientes evalúan calidad y evidencia durante el ciclo.
-12. CAYU conserva resultados operativos, tareas, eventos, artefactos y recibos.
-13. SCC verifica cumplimiento, toma decisiones de gobierno y registra aceptación/rechazo.
-14. El producto pasa a operación y mantenimiento; QCID mide resultados y alimenta mejora continua.
+El usuario nuevo presenta su pedido al **Copiloto** desde el SCC-CAYU Cockpit o el canal conversacional habilitado. El usuario no tiene que conocer los componentes internos ni elegir agentes. Copilot es la puerta de entrada y coordinador conversacional; no es autoridad de gobierno, no aprueba inversión y no despacha ejecución por sí mismo.
 
-Los pasos se adaptan al tipo de trabajo. La secuencia no autoriza efectos externos automáticamente. Toda transición debe respetar la autoridad SCC y los mecanismos nativos de CAYU.
+Copilot entrega el pedido a SCC para su **registro administrativo**. El registro crea trazabilidad del encargo, pero no significa que la necesidad esté validada, que el proyecto haya sido aprobado, que exista una línea base de objetivos ni que se autorice trabajo productivo.
+
+## 7.2 Secuencia normativa
+
+1. **Recepción conversacional — Copilot.** Recibe la necesidad, problema, oportunidad o solicitud en los términos del usuario. Distingue hechos, hipótesis, preferencias, restricciones conocidas y datos faltantes. No fuerza al usuario a presentar requisitos o una solución cerrada.
+2. **Registro administrativo — SCC.** Registra el encargo y su procedencia: solicitante/patrocinador declarado, fecha, canal, descripción original, responsable de seguimiento, estado y referencias iniciales. Conserva la solicitud original y su trazabilidad. Estado inicial: recibido/pendiente de evaluación; nunca aprobado por defecto.
+3. **Recuperación de contexto — Memory Manager.** Recupera antecedentes pertinentes, decisiones, documentos, activos, restricciones y lecciones con procedencia y vigencia. Copilot presenta preguntas para resolver contradicciones o vacíos. No se inventan antecedentes.
+4. **Dirección y clasificación preliminar — Project Director + SCC.** Project Director organiza el expediente inicial, identifica la clase de necesidad y propone ruta preliminar A, B o C. SCC conserva la autoridad sobre titularidad, mandato, límites y decisiones. La clasificación es provisional y puede cambiar con evidencia; Q es trabajo transversal de calidad/remediación, no una cuarta ruta equivalente.
+5. **Discovery / estudios previos — Project Director y especialistas.** Investiga el problema y la necesidad real: usuarios, contexto, evidencia, causas, alternativas, situación actual, mercado cuando corresponda, restricciones, riesgos y valor potencial. No convierte la solución sugerida por el solicitante en requisito obligatorio sin contrastarla. Ruta B comienza con inventario y diagnóstico de solo lectura; Ruta C separa capacidad nueva y activos existentes.
+6. **Prefactibilidad — equipo de evaluación.** Aplica filtros preliminares comercial, técnico, económico-financiero, legal/regulatorio, organizacional, operativo, seguridad y datos, según pertinencia. Compara alternativas y descarta temprano opciones inviables. Recomienda continuar, reformular, pilotear, aplazar o detener; no autoriza ejecución.
+7. **Factibilidad — equipo de evaluación + Project Director.** Para las alternativas que superan prefactibilidad, desarrolla escenarios, costos, beneficios, recursos, dependencias, arquitectura viable, riesgos, cronograma de alto nivel, sostenibilidad y condiciones de éxito. Declara supuestos, incertidumbre, fuentes y confianza. No se confunde con diseño detallado.
+8. **Decisión de inversión/intervención — SCC.** Con el expediente y la recomendación, SCC decide explícitamente: aprobar para definición, aprobar piloto limitado, devolver para completar, aplazar o rechazar. Registra decisión, autoridad, condiciones, presupuesto y alcance. Sin decisión favorable no se inicia la definición completa ni la ejecución productiva.
+9. **Definición del encargo — Project Director.** Solo después de la decisión favorable se establecen objetivos verificables, resultados, alcance dentro/fuera, requisitos, indicadores, restricciones, criterios de aceptación, responsables e hitos. Los objetivos iniciales del usuario se conservan como intención/hipótesis y se refinan con evidencia; no se tratan como objetivos aprobados.
+10. **Diseño y selección de solución — especialistas + Project Director.** Se desarrollan y comparan alternativas de producto/solución, requisitos, UX/UI, arquitectura, datos, integraciones, seguridad y pruebas. Se justifica la alternativa seleccionada con criterios explícitos y ADR cuando corresponda. Agent Selector propone perfiles y revisores independientes; Prompt Director prepara encargos versionados y acotados.
+11. **Revisión formal, paquete de diseño y línea base.** Se revisan calidad, seguridad, factibilidad actualizada, costos, dependencias, operación, riesgos y criterios de aceptación. Se completa el Design Package aplicable y se fija Snapshot inmutable con digest. Hallazgos bloqueantes deben resolverse o recibir disposición SCC explícita.
+12. **Autorización y despacho gobernado — SCC.** SCC autoriza el Snapshot y digest exactos, con identidad, alcance, motor y límites definidos. Agent Selector y Prompt Director preparan asignación y paquete de trabajo dentro de esa autorización. El despacho consume esa autorización; no crea otra ni amplía el alcance.
+13. **Ejecución — CAYU 0.28.0.** CAYU reclama y ejecuta tareas mediante mecanismos nativos, workers y workflows, respetando autorización, identidad, fencing y límites. OpenCode y capacidades aprobadas realizan el trabajo técnico. No se habilitan efectos externos por la mera existencia de una tarea.
+14. **Supervisión, verificación y aceptación — QCID + SCC.** Se contrastan entregables con criterios, Snapshot, autorización, intent, ejecutor, tarea, recibos y artefactos. QCID supervisa calidad; verificadores independientes evalúan evidencia. SCC acepta, rechaza o solicita corrección. La terminación de una tarea no equivale a aceptación.
+15. **Operación, aprendizaje y continuidad — SCC + Project Director + Copilot + QCID.** Tras aceptación y autorización de release aplicable, el producto pasa a operación. Se miden resultados, incidencias, costos y valor; QCID alimenta lecciones y mejora. La replanificación crea revisiones versionadas.
+
+## 7.3 Separación obligatoria de decisiones
+
+| Concepto | Significa | No significa |
+|---|---|---|
+| Recepción | El usuario comunicó una necesidad | Problema validado |
+| Registro SCC | Existe expediente trazable | Aprobación, inversión ni autorización |
+| Clasificación preliminar | Ruta inicial de evaluación | Decisión definitiva |
+| Discovery | Investigación y contraste de la necesidad | Aceptar la solución sugerida |
+| Prefactibilidad | Filtro temprano de alternativas | Diseño detallado ni autorización |
+| Factibilidad | Evaluación profunda de escenarios viables | Aprobación automática |
+| Decisión SCC | Mandato explícito para avanzar o detenerse | Autorización de ejecución de cualquier versión |
+| Definición | Objetivos, alcance y aceptación formalizados | Repetir sin contraste la solicitud inicial |
+| Diseño | Solución seleccionada y especificada | Permiso para desplegar |
+| Snapshot + autorización | Línea base exacta aprobada | Permiso para modificarla después |
+| Ejecución CAYU | Trabajo dentro del alcance autorizado | Aceptación automática |
+
+## 7.4 Reglas de transición y endurecimiento
+
+- Cada transición declara entrada, responsable, evidencia mínima, salida, criterio de paso, motivos de devolución y autoridad de excepción.
+- El expediente conserva solicitud original, revisiones, fuentes, supuestos, decisiones y responsables.
+- La ruta puede revisarse si Discovery demuestra que la clasificación inicial era incorrecta; el cambio queda motivado y trazado.
+- Los estudios previos son proporcionales al riesgo, costo, incertidumbre y reversibilidad. Ligereza no significa omitir controles críticos.
+- No exigir objetivos de producto completamente definidos antes de Discovery. Sí se registra una intención inicial, que puede ser incompleta.
+- La decisión de inversión SCC es distinta de la autorización de ejecución del Snapshot.
+- La autorización se vincula a Snapshot/digest exactos. Cambios materiales requieren revisión y decisión según política.
+- A/B/C conservan sus doce fases canónicas de las secciones 6.2–6.4. Este flujo las articula, no las sustituye.
+- Las 14 etapas de AI Software Factory y gates G0–G11 se mapean sobre el flujo. No se describe enforcement runtime sin código y prueba que lo demuestren.
+- Copilot, Memory Manager, Project Director, Agent Selector, Prompt Director y QCID atraviesan el ciclo según su responsabilidad; no son una cadena mecánica de llamadas.
+
+## 7.5 Mapeo con el ciclo general y las rutas
+
+| Flujo operativo | Ciclo general | Ruta A | Ruta B | Ruta C |
+|---|---|---|---|---|
+| Recepción y registro | 1. Recepción y continuidad | A1 | B1 | C1 |
+| Contexto, clasificación y Discovery | 2. Investigación y clasificación | A2 | B2–B4 | C2–C4 |
+| Prefactibilidad, factibilidad y decisión SCC | 2–3. Investigación / Definición | A3–A5 | B5–B7 | C5–C6 |
+| Definición y diseño | 3–5. Definición / Planificación / Preparación | A6–A10 | B8–B10 | C7–C10 |
+| Autorización y ejecución | 5–6. Preparación / Ejecución | A11 | B11 | C11 |
+| Verificación, aceptación y operación | 7–9. Supervisión / Aceptación / Continuidad | A12 | B12 | C12 |
+
+Este mapeo no afirma que todos los pasos estén automatizados. La madurez real se registra en la sección 8 y en evidencia de pruebas.
 
 # 8. Estado consolidado: qué existe y cómo debe interpretarse
 
