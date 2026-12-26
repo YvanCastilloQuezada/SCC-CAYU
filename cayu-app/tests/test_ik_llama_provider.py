@@ -62,6 +62,7 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
 
     class Handler(BaseHTTPRequestHandler):
         def do_GET(self):
+            requests.append(("GET " + self.path, {}))
             if self.path != "/v1/models":
                 self.send_error(404)
                 return
@@ -78,7 +79,7 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
         def do_POST(self):
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length))
-            requests.append((self.path, payload))
+            requests.append(("POST " + self.path, payload))
             body = {
                 "id": "chatcmpl-ik-llama-ci",
                 "object": "chat.completion",
@@ -137,6 +138,7 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
     assert completed.returncode == 0, (
         f"CAYU entry point failed (exit={completed.returncode}).\\n"
         f"stdout:\\n{completed.stdout}\\nstderr:\\n{completed.stderr}"
+        f"\\nHTTP requests observed by test server: {requests!r}"
     )
     assert "IK_LLAMA_CI_INFERENCE_OK" in completed.stdout
     assert len(requests) == 1
