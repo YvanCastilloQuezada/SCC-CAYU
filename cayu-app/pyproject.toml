@@ -55,7 +55,7 @@ backend = "sqlite"
 path = "data/cayu.db"
 
 [tool.pytest.ini_options]
-pythonpath = ["."]
+pythonpath = [".", "../packages/scc_governance/src", "../packages/opc_agents/src"]
 
 [tool.uv.sources]
 scc-opc-agents = { path = "../packages/opc_agents", editable = true }
