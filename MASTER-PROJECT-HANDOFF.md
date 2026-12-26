@@ -1755,3 +1755,10 @@ Se incorporaron configuración y contratos de evaluación, esquemas, herramienta
 
 **No ejecutado:** no se inicializó el submódulo, no se ejecutó el instalador, no se hizo `npm install`, no se construyó el plugin ni se activaron hooks/permisos. La disponibilidad del código no equivale a instalación o activación. La CI del nuevo HEAD debe validar los tests incorporados.
 **Commit:** `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
+
+
+## 48. Absorción del runbook de workload y cancelación — 2026-12-26
+
+El contenido útil del PR #14 se integró en el runbook ya existente `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`; no se añadió otro runbook. Se ampliaron los controles de identidad workload HMAC, separación entre workload principal y CAYU worker_id, correlación por claim_generation y criterios de cancelación/revocación. Se mantuvo la topología/entrypoint vigente del documento canónico y no se copiaron instrucciones antiguas que pudieran contradecir el runtime actual.
+
+Commit: `367ef9e916fb1cec34e12b6b688f1dd95e0cfad9`. La guía no afirma que la inferencia GPU en vivo ni la cancelación remota hayan sido ejecutadas; son procedimientos de aceptación pendientes de evidencia en el host.
