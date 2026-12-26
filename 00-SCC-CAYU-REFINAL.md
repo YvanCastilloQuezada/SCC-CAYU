@@ -2232,4 +2232,4 @@ Se verificó el código vigente en `feature/opc-agent-catalog-v1`: endpoint inte
 
 Se actualizaron `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, `OPERATIONS.md` y `MASTER-PROJECT-HANDOFF.md` para retirar afirmaciones obsoletas y distinguir las pruebas unitarias/SQLite restart de la E2E integral todavía no ejecutada. El gate sigue siendo la ejecución con SCC HTTP, CAYU HTTP y worker nativo independientes, ArtifactStore real, readback, reconciliación y recuperación por fallos. No se declara producción ni inferencia GPU live.
 
-Commits documentales: E2E `55a04d8c6967dfe5abb0af272dca8d66c88a090c`; OPERATIONS `59d205ec9f2f868ca1cf837c003006f7f296e132`; handoff pendiente de confirmar SHA final.
+Commits documentales: E2E `55a04d8c6967dfe5abb0af272dca8d66c88a090c`; OPERATIONS `59d205ec9f2f868ca1cf837c003006f7f296e132`; handoff `9a26af0d23b308a4fdffc0176dd814cf960a81d8`.
