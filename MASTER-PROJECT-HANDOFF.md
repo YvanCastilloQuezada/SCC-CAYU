@@ -754,3 +754,16 @@ Se actualizó `cayu-app/operations/opportunity_tasks.py` para admitir estos camp
 El worker `opportunity_worker.py` ya entrega el input de la tarea a `SCCAuthorizationAdapter.verify()` antes del workflow; con los campos conservados, el adaptador puede comparar Snapshot y workstreams con autorización e intent SCC en la frontera previa a la ejecución.
 
 **Verificación:** los archivos fueron escritos en la rama de PR #52 y deben releerse/ejecutar las pruebas focalizadas. No se ejecutó pytest ni E2E en esta intervención. No se afirma PASS. El productor C11 sigue sin estar conectado: esta modificación conserva y verifica scope existente, pero no crea autorización ni sustituye la decisión humana/policy SCC.
+
+
+## 26. Productor C11 conectado al ledger humano y a la autorización SCC
+
+Se creó `packages/opc_agents/src/opc_agents/route_c_authorization.py`. El servicio comprueba dossiers C6/C10, decisiones humanas APPROVED y transiciones persistidas exactas; deriva el conjunto de workstreams únicamente de los APPROVED en C6; verifica Snapshot ID/digest C10; evalúa la política SCC con una identidad de ejecución explícita y persiste/reutiliza la autorización e intent en los almacenes SCC existentes.
+
+Se añadió idempotencia transaccional al `ExecutionGovernanceStore`: la clave de autorización se vincula a un fingerprint de todo el scope y a una única autorización persistida. Un retry exacto recupera la misma autorización; una reutilización de clave con Snapshot, principal, workstreams, límites o decisión distintos produce conflicto. El productor consulta primero la autorización existente, valida vigencia/revocación/scope y no vuelve a evaluar política cuando recupera una autorización exacta activa. Si el proceso cae entre autorización e intent, el retry completa el intent bajo la misma autorización.
+
+Se añadió `packages/opc_agents/tests/test_route_c_authorization.py` y se ampliaron las pruebas del almacén de ejecución para cubrir idempotencia y rechazo de scope alterado.
+
+La secuencia C11 ahora es: aprobaciones humanas C6/C10 verificadas → policy SCC → autorización → Dispatch Intent → dossier final C11 con referencias → review/transition C11. El productor no ejecuta CAYU ni sustituye el gate de aceptación C11.
+
+**Estado de verificación:** archivos escritos en la rama. No se ejecutó pytest, migración SQLite ni E2E; no declarar PASS. El principal de ejecución debe provenir de identidad confiable SCC y la policy debe incluir acción y motor autorizados. PR #52 permanece Draft, abierto y sin merge.
