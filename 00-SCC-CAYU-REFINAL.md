@@ -1494,3 +1494,16 @@ Se conectó `LifecycleGovernanceService` a los verificadores reales de Route C p
 Se añadió `tests/test_route_c.py` con pruebas para cadena de doce fases, integridad de digest, workstreams incompletos, owners SHARED, dependencias huérfanas, deriva de partición, decisión por workstream, alcance de autorización y correlación Snapshot.
 
 **Límite importante:** las referencias de evidencia son referencias declaradas y verificadas estructuralmente; este contrato no abre ni autentica por sí mismo los artefactos externos, no ejecuta pruebas de interfaz y no demuestra que un Snapshot/authorization/intent referenciado exista en sus sistemas propietarios. Tampoco sustituye los verificadores A/B de origen por fase. La prueba de código aún debe ejecutarse sobre el HEAD exacto; no se declara PASS ni E2E.
+
+
+## 24.18 Persistencia del Snapshot y alcance de workstreams en autorización SCC — 2026-12-26
+
+Se extendió el almacén canónico `packages/scc_governance/src/scc_core/execution_governance.py` a schema v5. La autorización persistente ahora incorpora `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`; el Dispatch Intent hereda y persiste `snapshot_id`, `approved_snapshot_digest` y el mismo conjunto de workstreams. La migración v4→v5 añade columnas con defaults compatibles para registros históricos; no reescribe ni inventa Snapshot IDs para autorizaciones antiguas.
+
+La creación de un intent para una autorización Route C exige conservar exactamente el Snapshot y el conjunto de workstreams de la autorización. El reintento con la misma idempotency key compara autorización, request digest, Snapshot digest/ID y workstreams; cualquier deriva se rechaza. La API de lectura de autorización e intent expone estos campos. El endpoint SCC de dispatch admite los campos opcionales de Ruta C y, cuando el intent contiene Snapshot, exige coincidencia exacta antes de llamar al runtime.
+
+Se extendió `SCCAuthorizationAdapter` para verificar el Snapshot y workstreams Route C contra los registros de autorización e intent recuperados desde SCC. Se añadieron dos pruebas unitarias del adaptador para scope exacto y discrepancia de workstreams.
+
+**Compatibilidad y límites:** las autorizaciones históricas sin `snapshot_id` permanecen identificadas como legacy y no se convierten automáticamente en autorizaciones Route C. Para una autorización híbrida nueva, el productor de autorización debe proporcionar explícitamente Snapshot ID, digest SHA-256 y workstreams aprobados. Este cambio no crea una autorización adicional ni un ledger paralelo. Tampoco demuestra todavía que el productor de autorización C11 esté conectado a este nuevo contrato, ni que los campos lleguen al worker CAYU en una E2E completa.
+
+**Validación:** cambios escritos en la rama; archivos actualizados mediante commits de GitHub. No se ejecutó pytest, migración SQLite real ni E2E. No declarar PASS, dispatch operativo completo ni producción.
