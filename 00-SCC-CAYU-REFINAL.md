@@ -1543,3 +1543,28 @@ Corrección implementada:
 La tarea nativa ya pasa el input completo a `SCCAuthorizationAdapter.verify()` en `opportunity_worker.py`. El adaptador compara el scope de la tarea con la autorización y el Dispatch Intent consultados a SCC antes de iniciar el workflow. Esta corrección cierra la pérdida de campos en el bridge; no crea autorización ni almacén nuevo.
 
 **Límites que permanecen:** no se ha identificado/conectado el productor C11 que transforma la decisión humana C6 y el Snapshot C10 en una autorización persistente `ALLOW` mediante `ExecutionGovernanceStore.authorize()`. El bridge exige que el intent ya exista; no debe inventar principal, plan/tarea, policy, límites ni vencimiento. Tampoco se ha ejecutado pytest ni una E2E con worker/SQLite reales. Los cambios están escritos en la rama; no se declara PASS ni C11 completo.
+
+
+## 24.22 Productor SCC de autorización C11 e idempotencia de autorización — 2026-12-26
+
+Se incorporó `packages/opc_agents/src/opc_agents/route_c_authorization.py` como servicio de aplicación para conectar el ledger humano de SCC con el almacén canónico de autorización de ejecución. El servicio no crea un ledger paralelo y no delega la decisión de política a CAYU.
+
+Precondiciones verificadas:
+- Dossier C6 y C10 válidos por contrato, mismo proyecto/solicitud/partición de workstreams y decisiones heredadas.
+- C6 y C10 tienen decisión humana APPROVED persistida y transición append-only exacta, vinculadas al digest del dossier.
+- C6 contiene al menos un workstream APPROVED; el alcance autorizado se deriva exclusivamente de esas decisiones.
+- C10 aporta Snapshot ID y digest SHA-256 lowercase.
+- SCC recibe un `execution_principal_id` explícito de su frontera de identidad confiable; no se confunde el revisor humano con la identidad de ejecución.
+- El servicio de política SCC decide ALLOW/DENY/REQUIRES_APPROVAL y proporciona policy version, límites y vencimiento. Para ALLOW exige que los límites permitan explícitamente la acción y el motor solicitados.
+
+Persistencia:
+- `ExecutionGovernanceStore.authorize()` admite `idempotency_key` opcional y persiste la relación en una tabla auxiliar dentro del mismo SQLite canónico, en la misma transacción que la autorización. No se añade un segundo almacén.
+- El fingerprint cubre proyecto, plan, tarea, principal, decisión, policy version, límites, request digest, Snapshot, workstreams y vencimiento. Reutilizar la clave con contenido distinto produce conflicto.
+- `get_authorization_by_idempotency_key()` permite recuperar el registro exacto. El productor comprueba scope, decisión, revocación y vencimiento antes de reusar la autorización; después crea/reutiliza el Dispatch Intent con su idempotencia existente.
+- Si la autorización se persistió y el proceso cayó antes de crear el intent, el retry recupera esa misma autorización y completa el intent; no crea una segunda autorización ni vuelve a evaluar una política para ese mismo key.
+
+Se añadió `packages/opc_agents/tests/test_route_c_authorization.py` para cubrir approvals C6/C10 persistidas, scope Snapshot/workstream, autorización e intent únicos y retry sin segunda evaluación de política. Se añadieron dos pruebas al test de ExecutionGovernanceStore para idempotencia exacta y rechazo de scope alterado.
+
+**Secuencia correcta de C11:** verificar C6/C10 → obtener decisión de política SCC → persistir/reutilizar autorización → persistir/reutilizar intent → construir el dossier final C11 con las referencias devueltas → revisión/aceptación C11 → transición de ciclo de vida. Esto elimina la circularidad anterior de exigir que el dossier C11 contenga una autorización antes de que SCC la produzca.
+
+**Límites:** el caller debe proporcionar un principal de ejecución obtenido de la frontera confiable SCC, y una política real que autorice explícitamente acción/motor; la política deny-by-default no autoriza. El productor no activa ejecución por sí mismo. No se ejecutó pytest ni E2E en esta intervención; no declarar PASS ni Ruta C completa.
