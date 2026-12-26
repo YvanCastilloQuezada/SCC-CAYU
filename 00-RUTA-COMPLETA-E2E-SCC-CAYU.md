@@ -1022,3 +1022,11 @@ El caso debe probar además: rechazo y retorno en gates, digest alterado, autori
 
 **Decisión de aceptación:** Ruta A E2E = NOT IMPLEMENTED / NOT RUN. El harness parcial existente queda reconocido, pero no se etiqueta como E2E de proyecto nuevo. Las pruebas Route B y Route C deberán ser escenarios independientes después de cerrar este contrato A.
 
+
+### 24.5. Implementación incremental de intake persistente — 2026-12-26
+
+Se implementó `SQLiteProjectIntakeStore` en `packages/opc_agents/src/opc_agents/project_intake_store.py`, reutilizando SQLite y sin introducir PostgreSQL ni un servicio adicional. El store conserva la salida completa y tipada de `build_project_intake()`, calcula y verifica un digest SHA-256, impone unicidad por expediente `(project_id, request_id)`, admite reintento idéntico y rechaza cambios de contenido bajo la misma identidad. Triggers impiden UPDATE/DELETE.
+
+Se añadieron cuatro pruebas en `packages/opc_agents/tests/test_project_intake_store.py`: persistencia/reapertura, idempotencia, conflicto de rebind y append-only. La API pública OPC exporta el store desde `opc_agents`.
+
+Esta entrega cubre solo persistencia del intake y clasificación inicial. **No** conecta todavía el endpoint SCC autenticado, Project Director, fases A1–A12, gates, CAYU task dispatch ni worker lifecycle. El nuevo store tampoco convierte la clasificación en aprobación. La E2E completa continúa **NOT IMPLEMENTED / NOT RUN** hasta integrar esos elementos y obtener evidencia CI del harness multiproceso. No se atribuye PASS a esta implementación hasta que GitHub Actions ejecute las pruebas.
