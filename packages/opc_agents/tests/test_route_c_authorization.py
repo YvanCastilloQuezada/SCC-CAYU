@@ -105,7 +105,8 @@ def test_c11_authorization_reuses_exact_auth_and_intent_after_retry():
                 dossier_digest_sha256=dossier.digest_sha256,
             )
 
-        execution = ExecutionGovernanceStore(database)
+        # Exercise equivalent relative/absolute paths to the same SQLite file.
+        execution = ExecutionGovernanceStore(Path("scc.sqlite3"))
         policy = AllowRouteCPolicy()
         service = RouteCExecutionAuthorizationService(
             lifecycle_governance=lifecycle,
@@ -140,9 +141,10 @@ def test_c11_authorization_reuses_exact_auth_and_intent_after_retry():
         assert second.created_or_reused == "REUSED"
 
 
-def test_route_c_composition_factory_wires_both_scc_ledgers_to_same_database():
+def test_route_c_composition_factory_wires_both_scc_ledgers_to_same_database(monkeypatch):
     with tempfile.TemporaryDirectory() as temp:
         database = Path(temp) / "scc.sqlite3"
+        monkeypatch.chdir(temp)
         principal = Principal(
             principal_id="human-reviewer",
             principal_type="HUMAN",
