@@ -192,6 +192,7 @@ class DesignStandardStore:
             );
             CREATE TABLE IF NOT EXISTS design_reviews(
                 review_id TEXT PRIMARY KEY, project_id TEXT NOT NULL REFERENCES projects(project_id),
+                route TEXT NOT NULL DEFAULT 'A' CHECK(route IN ('A','B','C','Q')),
                 decision TEXT NOT NULL CHECK(decision IN ('APPROVED','CONDITIONAL','REWORK','REJECTED','DEFERRED')),
                 reviewer_id TEXT NOT NULL, artifact_manifest_digest TEXT NOT NULL,
                 findings_json TEXT NOT NULL, conditions_json TEXT NOT NULL, created_at TEXT NOT NULL
@@ -229,6 +230,9 @@ class DesignStandardStore:
             CREATE TRIGGER IF NOT EXISTS design_snapshots_no_delete BEFORE DELETE ON design_snapshots
             BEGIN SELECT RAISE(ABORT, 'design snapshots cannot be deleted'); END;
             """)
+            review_columns = {row["name"] for row in conn.execute("PRAGMA table_info(design_reviews)")}
+            if "route" not in review_columns:
+                conn.execute("ALTER TABLE design_reviews ADD COLUMN route TEXT NOT NULL DEFAULT 'A'")
     
     def record_phase(self, *, project_id: str, route: str, phase: int,
                      status: str, evidence: dict, recorded_by: str) -> str:
@@ -327,8 +331,8 @@ class DesignStandardStore:
                     raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
             if phase == 8:
                 review = conn.execute(
-                    "SELECT decision FROM design_reviews WHERE review_id=? AND project_id=?",
-                    (evidence["review_id"], project_id),
+                    "SELECT decision FROM design_reviews WHERE review_id=? AND project_id=? AND route=?",
+                    (evidence["review_id"], project_id, route),
                 ).fetchone()
                 if review is None or review["decision"] != "APPROVED":
                     raise ConflictError("phase 8 requires an APPROVED formal review for this project")
@@ -412,13 +416,16 @@ class DesignStandardStore:
                           _required(reviewer_id, "reviewer_id"), utc_now()))
             return control_id
 
-    def record_formal_review(self, *, project_id: str, decision: str, reviewer_id: str,
+    def record_formal_review(self, *, project_id: str, route: str, decision: str, reviewer_id: str,
                              findings: list[str], conditions: list[str]) -> str:
         if decision not in {"APPROVED", "CONDITIONAL", "REWORK", "REJECTED", "DEFERRED"}:
             raise ValidationError("invalid formal design review decision")
         if decision == "APPROVED" and findings:
             raise ConflictError("APPROVED review cannot retain unresolved findings")
         project_id = _required(project_id, "project_id")
+        route = _required(route, "route").upper()
+        if route not in ROUTES:
+            raise ValidationError("route must be A, B, C or Q")
         reviewer = _required(reviewer_id, "reviewer_id")
         if not isinstance(findings, list) or not all(isinstance(x, str) and x.strip() for x in findings):
             raise ValidationError("findings must be a list of non-empty strings")
@@ -428,6 +435,14 @@ class DesignStandardStore:
             raise ConflictError("APPROVED review cannot retain unresolved conditions")
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
+            phases = conn.execute(
+                "SELECT phase,status FROM design_phase_evidence WHERE project_id=? AND route=?",
+                (project_id, route),
+            ).fetchall()
+            phase_map = {row["phase"]: row["status"] for row in phases}
+            missing = [phase for phase in range(8) if phase_map.get(phase) != "READY"]
+            if missing:
+                raise ConflictError(f"formal review requires phases 0-7 READY for route {route}: {missing}")
             artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest,owner_id FROM design_artifacts WHERE project_id=?",
                                      (project_id,)).fetchall()
             latest = {}
@@ -452,8 +467,8 @@ class DesignStandardStore:
             if decision == "APPROVED" and len(manifest) != 11:
                 raise ConflictError("complete Design Package required")
             review_id = new_id("design_review")
-            conn.execute("INSERT INTO design_reviews VALUES(?,?,?,?,?,?,?,?)",
-                         (review_id, project_id, decision, reviewer,
+            conn.execute("INSERT INTO design_reviews(review_id,project_id,route,decision,reviewer_id,artifact_manifest_digest,findings_json,conditions_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                         (review_id, project_id, route, decision, reviewer,
                           _digest(manifest), _json(findings), _json(conditions), utc_now()))
             return review_id
 
@@ -494,8 +509,8 @@ class DesignStandardStore:
                 raise ConflictError("baseline requires all nine critical controls")
             if any(c["status"] == "FAIL" for c in latest_controls.values()):
                 raise ConflictError("failed critical control blocks baseline")
-            review = conn.execute("SELECT * FROM design_reviews WHERE project_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
-                                  (project_id,)).fetchone()
+            review = conn.execute("SELECT * FROM design_reviews WHERE project_id=? AND route=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                                  (project_id, route)).fetchone()
             if review is None or review["decision"] != "APPROVED":
                 raise ConflictError("formal design review APPROVED is required")
             if review["artifact_manifest_digest"] != _digest({
