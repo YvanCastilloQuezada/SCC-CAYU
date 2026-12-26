@@ -138,7 +138,7 @@ def test_unknown_route_or_stage_fails_closed(service):
     lifecycle, _ = service
     with pytest.raises(LifecycleServiceError, match="route"):
         lifecycle.advance(
-            credential="owner", route="C", dossier=Dossier(), review=Review(),
+            credential="owner", route="D", dossier=Dossier(), review=Review(),
             decision_id="DEC-001", transition_id="TR-006",
             idempotency_key="transition-idem-006",
         )
@@ -148,3 +148,43 @@ def test_unknown_route_or_stage_fails_closed(service):
             review=Review(), decision_id="DEC-001", transition_id="TR-007",
             idempotency_key="transition-idem-007",
         )
+
+def test_route_c_requires_explicit_twelve_stage_contracts(service):
+    lifecycle, _ = service
+    with pytest.raises(LifecycleServiceError, match="twelve explicit"):
+        lifecycle.advance(
+            credential="owner", route="C", dossier=Dossier(), review=Review(),
+            decision_id="DEC-C", transition_id="TR-C",
+            idempotency_key="transition-c",
+        )
+
+
+def test_route_c_advances_only_with_explicit_contracts(tmp_path, principals):
+    store = SQLiteGovernanceStore(
+        tmp_path / "route-c.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+    contract = LifecycleContract(
+        lambda dossier: dossier.valid,
+        lambda review, dossier: review.valid,
+        frozenset({"APPROVED"}),
+    )
+    lifecycle = LifecycleGovernanceService(
+        store,
+        route_c_contracts={stage: contract for stage in range(1, 13)},
+    )
+    decision = store.record_decision(
+        credential="owner", decision_id="DEC-C1",
+        idempotency_key="decision-c1", project_id="PRJ-001",
+        request_id="REQ-001", route="C", stage=1,
+        dossier_digest_sha256="a" * 64, decision="APPROVED",
+        rationale="Human approval for the exact hybrid workstream dossier.",
+    )
+    result = lifecycle.advance(
+        credential="owner", route="C", dossier=Dossier(), review=Review(),
+        decision_id=decision.decision_id, transition_id="TR-C1",
+        idempotency_key="transition-c1",
+    )
+    assert result["route"] == "C"
+    assert result["stage"] == 1
+
