@@ -63,6 +63,7 @@ def test_measured_usage_fails_closed_when_one_of_six_child_sessions_has_no_usage
         "financial": "session-financial",
         "red_team": "session-red-team",
         "integrator": "session-integrator",
+        "reviewer": "session-reviewer",
     }
 
     class Store:
