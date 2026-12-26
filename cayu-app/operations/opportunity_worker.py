@@ -129,6 +129,9 @@ def opportunity_task_handler(
             "workflow_session_id": workflow_session_id,
             "workflow": "scc-opportunity-evaluation-five-phase",
             "workflow_status": "COMPLETED",
+            # CAYU's native worker identity is part of the durable result receipt.
+            # It is distinct from the SCC dispatcher/claim owner.
+            "executor_id": worker_id,
             "authorization_id": verified.authorization_id,
             "dispatch_intent_id": verified.dispatch_intent_id,
             "runtime_execution_id": verified.runtime_execution_id,
