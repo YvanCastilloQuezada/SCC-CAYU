@@ -820,5 +820,66 @@ class SCCAPITests(unittest.TestCase):
         finally:
             self.app = previous
 
+
+    def test_route_c11_endpoint_fails_closed_without_application(self):
+        result, body = self.request(
+            "POST", "/v1/route-c/c11/authorize", {}, principal="reviewer-1"
+        )
+        self.assertEqual(result["status"], "503 Service Unavailable")
+        self.assertEqual(body["error"], "runtime_unavailable")
+
+    def test_route_c11_endpoint_requires_trusted_principal_and_permission(self):
+        class FakeRouteC:
+            def authorize_stage_11(self, **_kwargs):
+                raise AssertionError("must not be called")
+
+        self.app = create_app(
+            self.service, "unit-test-token", route_c_application=FakeRouteC()
+        )
+        denied, body = self.request(
+            "POST", "/v1/route-c/c11/authorize", {}, principal="spoofed"
+        )
+        self.assertEqual(denied["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+        self.app = create_app(
+            self.service, "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "viewer-1", frozenset({"copilot:use"}), "test-issuer"
+            ),
+            route_c_application=FakeRouteC(),
+        )
+        denied, body = self.request("POST", "/v1/route-c/c11/authorize", {})
+        self.assertEqual(denied["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+    def test_route_c11_endpoint_uses_verified_identity_and_rejects_body_identity(self):
+        calls = []
+
+        class FakeRouteC:
+            def authorize_stage_11(self, *, principal, payload):
+                calls.append((principal.principal_id, dict(payload)))
+                return {
+                    "authorization_id": "auth-1",
+                    "dispatch_intent_id": "intent-1",
+                    "created_or_reused": "CREATED",
+                }
+
+        self.app = create_app(
+            self.service, "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "verified-reviewer", frozenset({"route-c:authorize-execution"}),
+                "test-issuer",
+            ),
+            route_c_application=FakeRouteC(),
+        )
+        accepted, response = self.request(
+            "POST", "/v1/route-c/c11/authorize",
+            {"c6_dossier_id": "c6-1", "execution_principal_id": "attacker"},
+        )
+        self.assertEqual(accepted["status"], "201 Created")
+        self.assertEqual(calls[0][0], "verified-reviewer")
+        self.assertIn("execution_principal_id", calls[0][1])
+
 if __name__ == "__main__":
     unittest.main()
