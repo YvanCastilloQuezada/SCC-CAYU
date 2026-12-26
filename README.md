@@ -96,9 +96,35 @@ Never report a stage as passed unless its evidence exists. Provider smoke tests 
 - `deploy/`: Docker entrypoint and healthcheck.
 - `docs/`: architecture, operations, security, and acceptance contracts.
 
+## SCC Governance service
+
+The repository now contains a separately deployable SCC Governance API service. It is not embedded in the CAYU process and uses its own persistent `scc_data` volume and loopback port 8001. CAYU remains on port 8000 and retains its own `cayu_data` volume.
+
+The SCC service startup requires:
+
+- `SCC_DATABASE_PATH`: absolute persistent SQLite path;
+- `SCC_API_BEARER_TOKEN`: independent service-boundary secret (minimum 32 bytes);
+- `SCC_WORKLOAD_TOKEN_KEYS`: protected JSON key configuration for short-lived HMAC-SHA256 workload tokens.
+
+Worker lifecycle routes additionally verify issuer, subject, audience, motor, permissions, expiry and one-time JTI consumption, then check the active SCC Motor Registry binding. The offline `scc-admin bootstrap-motor` command creates the initial motor/binding exactly once; its operator label is an audit assertion, not proof of human identity.
+
+The service's current deployment runtime is deliberately unavailable for productive dispatch. Human approval routes and Route C C11 remain fail-closed until a trusted human identity provider, ledger credential resolver and contextual SCC policy are composed. CAYU HTTP Basic authenticates only the CAYU Developer Dashboard operator; it is not SCC human or worker identity.
+
+Build and start the isolated services only after replacing every placeholder in `.env` with separately generated secrets:
+
+```bash
+cp .env.example .env
+# Replace all placeholders; never commit .env.
+docker compose build
+docker compose up -d
+curl --fail http://127.0.0.1:8001/healthz
+```
+
+Do not treat `/healthz` as readiness or authorization proof. Bootstrap and live worker lifecycle tests must be performed against a disposable test database before any production use.
+
 ## Scope exclusions
 
-This first iteration does not add an SCC API, a second agent framework, a custom model router, a custom memory store, a custom task engine, or a privileged host executor. Those would duplicate or bypass Cayu before its native capabilities have been demonstrated.
+The repository does not add a second agent framework, custom task engine, second dispatch ledger, custom memory store, or privileged host executor. SCC is the governance API and CAYU 0.28.0 remains the only operational engine. No production human IdP, secrets, productive runtime adapter or automatic lifecycle advancement is claimed.
 
 ## Route A lifecycle contracts
 
