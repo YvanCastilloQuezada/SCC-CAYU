@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scc.local/schemas/ecc-scc-authorization.schema.json",
+  "title": "SCC ECC Sandbox Authorization",
+  "description": "Authenticated SCC-issued, single-use authorization for one immutable ECC test proposal. A JSON document matching this schema is not proof of authenticity; the executor must obtain it from the authenticated SCC decision interface and verify its signature and live status.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "authorization_id", "decision", "proposal_id", "source_hash", "sandbox_profile", "sandbox_image", "command", "mounts", "network", "credentials", "resource_limits", "issued_at", "expires_at", "issuer", "audit_event_id", "nonce", "signature"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "authorization_id": {"type": "string", "minLength": 8, "maxLength": 128},
+    "decision": {"const": "approved"},
+    "proposal_id": {"type": "string", "pattern": "^[a-f0-9]{20}$"},
+    "source_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "sandbox_profile": {"enum": ["unit_test_isolated", "integration_restricted", "performance_bounded", "security_review"]},
+    "sandbox_image": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["reference", "digest"],
+      "properties": {
+        "reference": {"type": "string", "minLength": 1},
+        "digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"}
+      }
+    },
+    "command": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["executable", "args"],
+      "properties": {
+        "executable": {"type": "string", "minLength": 1},
+        "args": {"type": "array", "items": {"type": "string"}, "maxItems": 64}
+      }
+    },
+    "mounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["source_read_only", "writable_output_only", "host_mounts"],
+      "properties": {
+        "source_read_only": {"const": true},
+        "writable_output_only": {"const": true},
+        "host_mounts": {"type": "array", "maxItems": 0}
+      }
+    },
+    "network": {"const": "deny"},
+    "credentials": {"const": "none"},
+    "resource_limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["cpu_cores", "memory_mb", "pids", "disk_mb", "wall_seconds"],
+      "properties": {
+        "cpu_cores": {"type": "integer", "minimum": 1, "maximum": 4},
+        "memory_mb": {"type": "integer", "minimum": 256, "maximum": 8192},
+        "pids": {"type": "integer", "minimum": 1, "maximum": 128},
+        "disk_mb": {"type": "integer", "minimum": 128, "maximum": 4096},
+        "wall_seconds": {"type": "integer", "minimum": 1, "maximum": 1800}
+      }
+    },
+    "issued_at": {"type": "string", "format": "date-time"},
+    "expires_at": {"type": "string", "format": "date-time"},
+    "issuer": {"type": "string", "minLength": 1},
+    "audit_event_id": {"type": "string", "minLength": 1},
+    "nonce": {"type": "string", "minLength": 32, "maxLength": 256},
+    "signature": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["algorithm", "key_id", "value"],
+      "properties": {
+        "algorithm": {"enum": ["Ed25519"]},
+        "key_id": {"type": "string", "minLength": 1},
+        "value": {"type": "string", "minLength": 1}
+      }
+    }
+  }
+}

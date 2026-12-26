@@ -1,0 +1,204 @@
+# Diseño de persistencia de fases canónicas A/B/C
+
+**Estado:** especificación técnica previa a implementación; no es enforcement runtime.  
+**Fecha:** 2026-12-26  
+**Rama:** `docs/intake-evaluation-sequence-20261226`
+
+## 1. Objetivo y límites
+
+Persistir el avance de las fases canónicas declaradas por `project_intake.py` sin alterar ni renumerar los contratos históricos de `LifecycleGovernanceService`, sin duplicar el ledger de decisiones SCC y sin convertir el registro de intake en una aprobación.
+
+Identidades distintas:
+
+- `RoutePhaseId`: identidad estable de la fase de proceso (A1–A12, B1–B7, C1–C12).
+- `LifecycleContractId`: identidad de contrato histórico de dossier/review (A1–A10, B1–B7, C1–C12).
+- `GovernanceDecisionId`: decisión humana SCC registrada y digest-verificada.
+- `ExecutionAuthorizationId`: autorización SCC para ejecución, con alcance y Snapshot exactos.
+
+## 2. Fuente de verdad
+
+El almacén SQLite canónico de SCC sigue siendo la única base de datos de gobernanza:
+
+- `governance_decisions` es la fuente de verdad de las decisiones.
+- `lifecycle_transitions` es el ledger de contratos históricos.
+- `route_c_dossiers`, `route_c_reviews` y `route_c_review_decision_bindings` conservan los registros durables de C.
+- El servicio SCC de execution governance conserva autorizaciones e intents.
+
+El registro de fases no copia cuerpos de decisión, dossiers, reviews ni autorizaciones. Debe conservar referencias, digests y alcance para verificar esos objetos desde su fuente canónica.
+
+## 3. Modelo de persistencia propuesto
+
+No implementar como una fila mutable `current_status` que pueda reescribirse. Se propone un ledger append-only `route_phase_events`, con un evento por fase y decisión de cierre, y campos mínimos:
+
+| Campo | Propósito |
+|---|---|
+| `event_id` | Identificador único del evento de fase. |
+| `idempotency_key` | Replay seguro y detección de reutilización conflictiva. |
+| `project_id`, `request_id` | Scope obligatorio de la solicitud. |
+| `route` | A, B o C; inmutable salvo evento explícito de replanificación. |
+| `phase_id` | ID canónico, por ejemplo `A5_DECISION_INVERSION_SCC`. |
+| `phase_sequence` | Orden de la fase dentro de su ruta; validado contra catálogo versionado. |
+| `phase_catalog_version` | Versión del catálogo de fases y reglas. |
+| `phase_event_type` | `PHASE_ACCEPTED`, `PHASE_RETURNED`, `PHASE_REPLANNED` u otro tipo cerrado. |
+| `evidence_refs_json` | Referencias verificables a artefactos/evidencias, no copias. |
+| `contract_refs_json` | Contratos/dossiers/reviews que aportan evidencia. |
+| `decision_id`, `decision_record_digest_sha256` | Decisión SCC exacta y digest íntegro. |
+| `snapshot_id`, `snapshot_digest_sha256` | Obligatorios en fase de baseline/autorización según ruta. |
+| `authorization_id`, `dispatch_intent_id` | Obligatorios en fase de autorización de ejecución. |
+| `actor_id`, `actor_type`, `created_at` | Auditoría de identidad y tiempo. |
+| `event_digest_sha256` | Integridad del evento y de su payload canónico. |
+
+La secuencia actual y el estado derivado se calculan desde el ledger; no se actualizan contadores por separado. Deben existir índices únicos por `idempotency_key` y por cierre aceptado de `project_id/request_id/route/phase_id/phase_catalog_version`, con semántica de replanificación definida antes de activar el índice.
+
+## 4. Reglas de aceptación y orden
+
+1. La primera fase de una ruta no puede omitirse; las fases sucesivas requieren el prefijo completo de predecesoras aceptadas.
+2. El replay con la misma clave y payload íntegro devuelve el mismo evento; la misma clave con payload diferente falla.
+3. Una fase no se acepta por el simple hecho de crear un intake, dossier o asignación de agente.
+4. Solo una decisión SCC humana `APPROVED`, vinculada al mismo proyecto, solicitud, ruta, fase/alcance y digest de evidencia, puede cerrar una fase que requiere decisión.
+5. `REJECTED` o `RETURNED` no avanzan la secuencia. Se conservan como decisiones/eventos auditables, no se convierten en aceptación.
+6. La aprobación de inversión (A5) no autoriza ejecución (A11). Son alcances y decisiones independientes.
+7. En A11/C11 se exige autorización SCC activa para el Snapshot/digest exactos y el scope autorizado. La decisión anterior no sustituye esa autorización.
+8. A12/C12 requieren receipts vinculados al Snapshot, digest, autorización, intent y ejecutor, además de verificación independiente, QCID y aceptación SCC.
+9. Los eventos de cambio de ruta/replanificación deben indicar decisión autorizante, ruta previa/nueva, fases invalidadas o preservadas, nueva baseline y dependencias. Sin ese contrato, el runtime debe seguir rechazando cambios de ruta.
+10. Las correcciones/retrabajos no borran la aceptación previa. Se registran como eventos nuevos con referencia al hallazgo y a la fase reabierta.
+
+## 5. Matriz de autoridad y evidencia
+
+| Fase | Autoridad/cierre mínimo |
+|---|---|
+| A1/B1/C1 recepción/diagnóstico inicial | Registro validado y evidencia de origen; sin aprobación de inversión ni ejecución. |
+| A2–A4 / B2–B4 / C2–C5 | Dossier, evidencias y revisión de fase; decisiones de descarte/continuidad donde aplique. |
+| A5 / C6 | Decisión humana SCC de inversión o por workstream; no autoriza despacho. |
+| A6–A10 / B5–B6 / C7–C10 | Requisitos, arquitectura, seguridad, revisión formal y baseline; cada fase ligada a sus artefactos y decisiones de alcance. |
+| A11 / C11 | Autorización SCC de ejecución + dispatch intent + Snapshot/digest exactos + límites de ejecución. |
+| A12 / C12 / B7 | Receipts correlacionados, pruebas, reconciliación, QCID, aceptación SCC y handoff operativo. |
+
+Route B no tiene una fase de inversión equivalente a A5/C6: la decisión de intervención debe usar su alcance contractual propio y no se debe inventar una aprobación de inversión por correspondencia numérica.
+
+## 6. Atomicidad y compatibilidad
+
+La implementación debe:
+
+- usar la misma base file-backed de SCC y la misma configuración SQLite de integridad/locking;
+- abrir una transacción de escritura `BEGIN IMMEDIATE` para verificar predecesoras y persistir evento;
+- verificar dentro de la transacción la decisión SCC exacta, su digest y el scope;
+- evitar una transacción falsa entre bases de datos separadas;
+- mantener los contratos y registros históricos intactos;
+- definir migración versionada, idempotente y no destructiva;
+- no autocompletar fases históricas a partir de números de contratos;
+- producir un informe de compatibilidad de expedientes históricos con evidencia explícita, sin inferencias de aceptación.
+
+La emisión de autorización en el servicio de execution governance puede tener una frontera transaccional distinta. La fase de autorización solo debe cerrarse tras recuperar y verificar los registros persistidos de autorización e intent, no por una intención en memoria.
+
+## 7. Pruebas obligatorias antes de habilitar
+
+- Catálogo: IDs desconocidos, ruta incorrecta, versión desconocida.
+- Orden: salto, duplicado, retroceso, cierre sin predecesoras.
+- Autoridad: decisión ausente, rechazada, scope incorrecto, actor no humano, digest incorrecto.
+- Separación: A5 no habilita A11; C6 no habilita C11; intake no es aceptación.
+- Snapshot: ID/digest distintos, autorización revocada/caducada, scope de workstreams diferente.
+- Receipts: receipt huérfano, identidad ejecutora incorrecta, digest/authorization mismatch.
+- Replay: mismo payload idempotente y payload conflictivo.
+- Concurrencia: dos aceptaciones incompatibles de la misma fase; exactamente una puede persistir.
+- Recuperación: cierre/reapertura SQLite y reanudación de la secuencia.
+- Replanificación: ruta diferente bloqueada sin evento formal y aprobaciones exactas.
+- Histórico: expedientes con huecos, duplicados o contratos A1–A10 que no prueban RoutePhaseId.
+
+## 8. Criterio de salida
+
+La especificación no se considera implementada hasta que existan migración y código, pruebas unitarias y de integración ejecutadas, CI verde sobre el commit exacto y documentación de compatibilidad histórica. La aprobación de CI de otros cambios no acredita este diseño como enforcement.
+
+**Estado actual:** diseño documentado; no existe todavía tabla `route_phase_events`, servicio runtime ni enforcement de RoutePhaseId.
+
+
+## 9. Auditoría de correlación de autorización, despacho y recibo (2026-12-26)
+
+**Alcance:** inspección estática de los contratos y adaptadores presentes en el HEAD de la rama. No equivale a una prueba E2E del runtime desplegado.
+
+### 9.1 Controles confirmados en código
+
+- `ExecutionGovernanceStore` usa el SQLite file-backed canónico y declara esquema versión 5.
+- `execution_authorizations` persiste `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids_json`.
+- `dispatch_intents` persiste `authorization_id`, `request_digest`, `approved_snapshot_digest`, `snapshot_id` y workstreams.
+- `authorize()` exige digest SHA-256 explícito cuando existe Snapshot y vincula scope e idempotencia.
+- `create_intent()` comprueba decisión ALLOW, revocación, expiración, Snapshot, digest, workstreams y colisiones de idempotencia.
+- El adaptador SCC de CAYU vuelve a consultar autorización e intent; verifica el vínculo intent→authorization, el scope de proyecto/plan/tarea, el Snapshot/workstreams cuando el request los incluye, estado SUBMITTED y runtime_execution_id.
+- La composición Route C comprueba que el lifecycle ledger y execution governance compartan el mismo archivo SQLite. No se observó una base paralela en esa composición.
+- El productor de oportunidad CAYU exige Snapshot ID/digest en contexto y los incluye en el dossier y recibo.
+
+### 9.2 Brecha demostrada: recibo frente al intent autorizado
+
+El contrato actual del recibo `scc.opportunity.dossier.receipt.v1` incluye `authorization_ref`, `snapshot_id` y `snapshot_digest`, además de IDs de proyecto/plan/solicitud/tarea y evidencia de artefacto. Sin embargo:
+
+- El productor inspeccionado no incluye `dispatch_intent_ref` en el recibo.
+- El verificador `verify_cayu_opportunity_evidence()` exige `authorization_ref`, pero su lista de identidad esperada no exige `dispatch_intent_ref`, `snapshot_id` ni `snapshot_digest`.
+- El verificador de recibo no enlaza el recibo con el ID/digest exactos del Snapshot autorizado ni con la intención persistida que llegó a SUBMITTED.
+- El contrato observado tampoco acredita en el recibo una identidad de ejecutor/workload independiente del task ID. No inferir que task ID equivale a identidad de workload.
+- Por ello, el control de despacho y la verificación de artefacto existen, pero no forman todavía una cadena de evidencia completa y verificable desde el intent hasta el recibo.
+
+### 9.3 Corrección requerida antes de cerrar A12/C12
+
+1. Definir un contrato versionado de recibo de ejecución para CAYU 0.28.0; no modificar silenciosamente el contrato v1.
+2. Incluir como mínimo `authorization_ref`, `dispatch_intent_ref`, `snapshot_id`, `snapshot_digest_sha256`, `runtime_execution_id`, `operation_id`, `project_id`, `plan_id`, `scc_task_id`, identidad autenticada del workload/ejecutor y digest de evidencia/artefacto.
+3. Hacer que el productor tome los valores de identidad de la autorización/intent verificados y de la identidad de workload autenticada; no aceptar valores autodeclarados por el resultado del agente.
+4. Hacer que SCC recupere el intent por ID y compruebe autorización, Snapshot, digest, scope, runtime, operación y estado final esperado antes de aceptar el receipt.
+5. Añadir pruebas negativas para cada campo alterado/ausente, receipt cruzado entre intents, runtime ID distinto, identidad de workload no autenticada y Snapshot sustituido.
+6. Mantener compatibilidad explícita: recibos v1 históricos se pueden verificar bajo su contrato anterior, pero no satisfacen automáticamente el nuevo gate de aceptación RoutePhaseId. No reescribirlos ni elevarlos retroactivamente.
+
+### 9.4 Estado de verificación
+
+- CI del HEAD documental `7bb3f157f44657a81e878fd288bdda53912d6aea`: workflow run `51912393287`, 4/4 jobs success (`scc-container`, `scc_governance`, `opc_agents`, `cayu-app`).
+- Este CI valida el estado actual del repositorio; no demuestra la correlación completa receipt→intent descrita arriba.
+- La persistencia de `RoutePhaseId` sigue siendo diseño, no runtime.
+- La correlación completa del recibo de ejecución sigue siendo una brecha de contrato/enforcement identificada; no se declara cerrada.
+
+
+## 10. Implementación inicial del recibo v2 y límites restantes (2026-12-26)
+
+Se implementó una primera corrección del contrato de evidencia de oportunidad CAYU:
+
+- El productor emite `scc.opportunity.dossier.receipt.v2`.
+- El recibo incluye `dispatch_intent_ref` obtenido del objeto `VerifiedSCCAuthorization`, no de un valor libre producido por el agente.
+- El recibo incluye `snapshot_id`, `snapshot_digest_sha256` y `runtime_execution_id` tomados de la autorización verificada, con fallback al contexto de Snapshot que el flujo ya exige.
+- El verificador SCC exige que el recibo v2 coincida con `dispatch_intent_ref`, Snapshot ID/digest y runtime ID del OperationRequest persistido y contexto confiable.
+- El digest de evidencia SCC ahora incorpora autorización, intent, Snapshot/digest y runtime, además de los digests del artefacto y del uso.
+- Se añadieron pruebas negativas para intent ausente/alterado, Snapshot digest alterado y runtime_execution_id alterado.
+
+**Límite explícito:** esta implementación no demuestra todavía una identidad de workload/ejecutor separada del actor SCC ni recupera de nuevo el intent desde ExecutionGovernanceStore durante la verificación final del receipt. El intent se valida antes de ejecutar mediante `SCCAuthorizationAdapter`; la verificación final coteja su referencia con el OperationRequest persistido y el recibo. Para cerrar la cadena end-to-end falta que el verificador SCC consulte la fuente canónica del intent y valide su estado/runtime/scope al reconciliar la evidencia, además de incorporar una identidad autenticada de workload si el runtime la expone mediante contrato confiable.
+
+Los recibos v1 históricos no se reinterpretan como v2 ni se migran retroactivamente. La aceptación A12/C12 permanece condicionada a la correlación completa y a la identidad de ejecutor. No se declara cerrado el gate de aceptación ni habilitada producción.
+
+**Estado de pruebas:** se añadieron pruebas de contrato, pero el CI del nuevo HEAD debe finalizar antes de afirmar PASS. La implementación de RoutePhaseId continúa siendo una especificación, no enforcement runtime.
+
+
+### 10.1 Reconciliación final con el intent canónico
+
+La verificación final SCC se amplió para recibir un `intent_reader` y recuperar el registro canónico por `dispatch_intent_ref`. El reconciliador exige que el intent recuperado coincida en:
+
+- intent ID y authorization ID;
+- project, plan y task;
+- Snapshot ID y digest aprobado;
+- runtime `cayu`, runtime_execution_id y estado `SUBMITTED`.
+
+La composición nativa SCC-CAYU inyecta `ExecutionGovernanceStore.get_intent` como lector canónico. La verificación falla cerrada si no se proporciona el lector, el intent no existe o cualquiera de esos campos difiere. El digest de evidencia incorpora las referencias de autorización, intent y Snapshot verificadas.
+
+Se añadieron pruebas que proporcionan un intent persistido simulado y verifican rechazos de receipt alterado. La identidad de workload independiente sigue sin estar demostrada: no se debe equiparar el actor SCC, el worker de despacho ni el task ID a una identidad autenticada del proceso CAYU sin un contrato verificable. Ese control queda abierto.
+
+
+### 10.2 Cobertura negativa del intent canónico
+
+Se añadieron pruebas parametrizadas que modifican el registro devuelto por el lector canónico en `authorization_id`, `snapshot_id`, `approved_snapshot_digest`, `runtime_execution_id` y `state`. Cada modificación debe ser rechazada por el verificador SCC. Se añadieron además casos para intent inexistente y lector no configurado.
+
+Commit: `a79db9129b8e47cc40b9fcaab67514c3d91f91c0`.
+
+La consulta de ejecuciones CI por SHA no devolvió un workflow asociado en el momento de documentar este cambio. No se infiere que las pruebas hayan sido ejecutadas ni se declara PASS. La identidad autenticada del workload permanece como brecha independiente.
+
+
+### 10.3 Correlación de workload identity
+
+La implementación reutiliza el límite de identidad existente: SCC valida un token HMAC de uso único, resuelve `AuthenticatedPrincipal`, verifica el binding activo del Motor Registry y deriva el `claim_owner` a partir de issuer + principal. El `claim_owner` mutable puede cambiar al reclamar reconciliación. Por ello no se reutiliza como prueba histórica del submitter: `record_runtime_submission` escribe el worker autenticado en el evento append-only `execution.runtime_submission_recorded`, y `get_intent` expone ese dato como `submission_worker_id`.
+
+La adaptación de autorización CAYU ahora exige ese `claim_owner` en el intent canónico y lo expone como `workload_identity_ref`. El recibo v2 transporta el valor; el verificador SCC no confía en él aisladamente, sino que lo coteja con `submission_worker_id` recuperado del evento inmutable de runtime submission. El digest de evidencia incorpora esa identidad. La verificación falla cerrada ante ausencia o formato inválido del owner y ante receipt con identidad distinta.
+
+Esto cierra la correlación lógica del recibo con el workload autenticado que reclamó el intent, bajo el supuesto de que las credenciales HMAC y el servicio SCC están desplegados en un entorno confiable. No demuestra protección de secretos en el host, rotación/revocación operativa de claves ni ejecución E2E cross-process en el entorno de destino. Mantener esos gates abiertos hasta disponer de evidencia real.

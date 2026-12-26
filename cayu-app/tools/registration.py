@@ -1,4 +1,3 @@
-from cayu.tools import WriteFileTool
 """Native model-callable tools selected for the starter agent."""
 
 from cayu.runtime import ExecutionProfileBehaviorIdentity
@@ -29,7 +28,7 @@ def build_agent_tools() -> tuple[Tool, ...]:
     tools: list[Tool] = []
     # read_file(artifact_id=...) also pages through a large tool result that
     # policies/context.py stored as an artifact.
-    tools.extend((ListArtifactsTool(), ReadFileTool(), WriteFileTool()))
+    tools.extend((ListArtifactsTool(), ReadFileTool()))
     tools.extend(
         (
             ListKnowledgeTool(),

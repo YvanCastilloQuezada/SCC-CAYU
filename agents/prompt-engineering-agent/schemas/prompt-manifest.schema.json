@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "agent_id",
+    "agent_version",
+    "role",
+    "prompts"
+  ],
+  "properties": {
+    "schema_version": {
+      "type": "string"
+    },
+    "agent_id": {
+      "const": "prompt-engineering-agent"
+    },
+    "agent_version": {
+      "type": "string"
+    },
+    "role": {
+      "const": "prompt_authoring_only"
+    },
+    "prompts": {
+      "type": "array",
+      "minItems": 23,
+      "maxItems": 23,
+      "items": {
+        "type": "object",
+        "required": [
+          "component_id",
+          "path",
+          "status",
+          "source_identity",
+          "prompt_version"
+        ],
+        "properties": {
+          "component_id": {
+            "type": "string",
+            "pattern": "^AC-[0-9]{3}$"
+          },
+          "path": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "DRAFT",
+              "REVIEW_REQUIRED",
+              "READY",
+              "STALE",
+              "BLOCKED"
+            ]
+          },
+          "source_identity": {
+            "type": "string"
+          },
+          "prompt_version": {
+            "type": "string"
+          },
+          "focus_hypothesis": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  }
+}

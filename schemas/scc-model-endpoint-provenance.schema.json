@@ -1,0 +1,139 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scc.local/schemas/scc-model-endpoint-provenance.schema.json",
+  "title": "SCC Model Endpoint Provenance Record",
+  "description": "Observation of a model endpoint used for an inference run. This record is provenance, not cryptographic attestation, model validation or authorization.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "endpoint_principal_id",
+    "endpoint_id",
+    "base_url",
+    "protocol",
+    "observed_at",
+    "model_id",
+    "discovery_method",
+    "run_id"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "endpoint_principal_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "endpoint_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "base_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "protocol": {
+      "enum": [
+        "openai_compatible",
+        "other"
+      ]
+    },
+    "observed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "model_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "provider": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "runtime": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "artifact_digest": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "artifact_digest_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 512
+    },
+    "gpu_allocation": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "device_ref",
+          "observation_source"
+        ],
+        "properties": {
+          "device_ref": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "observation_source": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "memory_bytes": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0
+          }
+        }
+      },
+      "maxItems": 8
+    },
+    "discovery_method": {
+      "enum": [
+        "models_endpoint",
+        "runtime_registry",
+        "operator_config",
+        "other"
+      ]
+    },
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "request_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "notes": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 2000
+    }
+  }
+}

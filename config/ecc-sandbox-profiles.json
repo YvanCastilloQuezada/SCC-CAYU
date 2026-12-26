@@ -1,0 +1,80 @@
+{
+  "schema_version": 1,
+  "authority": "SCC",
+  "default_profile": "static_read_only",
+  "profiles": {
+    "static_read_only": {
+      "purpose": "Inspect source and metadata without executing candidate code.",
+      "execution_allowed": false,
+      "network": "deny",
+      "credentials": "none",
+      "source_mount": "read_only",
+      "writable_paths": ["var/ecc-evaluation/evidence"],
+      "host_mounts": [],
+      "device_access": false,
+      "limits": {"cpu_cores": 1, "memory_mb": 2048, "pids": 32, "disk_mb": 1024, "wall_seconds": 300}
+    },
+    "unit_test_isolated": {
+      "purpose": "Run an SCC-approved unit-test command in an isolated disposable workspace.",
+      "execution_allowed": true,
+      "network": "deny",
+      "credentials": "none",
+      "source_mount": "read_only",
+      "writable_paths": ["workspace", "evidence"],
+      "host_mounts": [],
+      "device_access": false,
+      "limits": {"cpu_cores": 2, "memory_mb": 4096, "pids": 64, "disk_mb": 2048, "wall_seconds": 900}
+    },
+    "integration_restricted": {
+      "purpose": "Run an explicitly approved integration test against declared disposable local fixtures only.",
+      "execution_allowed": true,
+      "network": "deny",
+      "credentials": "none",
+      "source_mount": "read_only",
+      "writable_paths": ["workspace", "evidence"],
+      "host_mounts": [],
+      "device_access": false,
+      "limits": {"cpu_cores": 2, "memory_mb": 4096, "pids": 96, "disk_mb": 3072, "wall_seconds": 1200}
+    },
+    "performance_bounded": {
+      "purpose": "Measure bounded performance in a disposable environment without GPU or host device passthrough by default.",
+      "execution_allowed": true,
+      "network": "deny",
+      "credentials": "none",
+      "source_mount": "read_only",
+      "writable_paths": ["workspace", "evidence"],
+      "host_mounts": [],
+      "device_access": false,
+      "limits": {"cpu_cores": 4, "memory_mb": 8192, "pids": 128, "disk_mb": 4096, "wall_seconds": 1800}
+    },
+    "security_review": {
+      "purpose": "Perform static and isolated security checks against immutable source snapshots.",
+      "execution_allowed": true,
+      "network": "deny",
+      "credentials": "none",
+      "source_mount": "read_only",
+      "writable_paths": ["workspace", "evidence"],
+      "host_mounts": [],
+      "device_access": false,
+      "limits": {"cpu_cores": 2, "memory_mb": 4096, "pids": 64, "disk_mb": 2048, "wall_seconds": 1200}
+    },
+    "manual_review": {
+      "purpose": "Human/SCC review only; no automated execution.",
+      "execution_allowed": false,
+      "network": "deny",
+      "credentials": "none",
+      "source_mount": "read_only",
+      "writable_paths": ["evidence"],
+      "host_mounts": [],
+      "device_access": false,
+      "limits": {"cpu_cores": 1, "memory_mb": 1024, "pids": 16, "disk_mb": 512, "wall_seconds": 600}
+    }
+  },
+  "invariants": [
+    "Profiles are ceilings, not grants; every run still requires an SCC authorization.",
+    "Authorization must bind an exact proposal, source hash, immutable image digest, command and arguments, limits, expiry, issuer, audit event, and one-time nonce.",
+    "No profile permits credentials, network access, host sockets, host mounts, or device passthrough by default.",
+    "A profile name alone never authorizes execution.",
+    "GPU benchmarking requires a separately reviewed profile and explicit device-level SCC authorization; none is defined here."
+  ]
+}

@@ -19,13 +19,19 @@ roles (`cayu.server.operator_sign_in`).
 
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import os
 from typing import Any
+from uuid import uuid4
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from cayu import CayuApp
 from cayu.server.app_errors import AppErrorRoute
 from cayu.server.operator_sign_in import operator_person_dependency, operator_roles
+from cayu.sessions import EventQuery, EventQueryResultTooLarge, SessionQuery
 from configuration.settings import configured_cloud_application
 from integrations.http.fixed_settings import fixed_settings
 from integrations.http.generated import Person, build_generated_router
@@ -34,6 +40,11 @@ from integrations.http.generated.knowledge import router as knowledge_router
 from integrations.http.generated.task_runs import operator_tasks
 from integrations.http.overview_metrics import overview_metrics
 from knowledge.retrieval import KNOWLEDGE_NAMESPACE, build_knowledge_scope
+from opc_agents.scc_dispatch import SCCDispatchClient, SCCDispatchAPIError
+from operations.opportunity_dispatch import (
+    SCCDispatchSubmissionError,
+    submit_opportunity_evaluation,
+)
 
 # The agent the web app's Inbox and Overview are about.
 AGENT_NAME = "cayu-app"
@@ -82,6 +93,269 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
                 access=operator_knowledge(scope=scope, namespace=KNOWLEDGE_NAMESPACE),
             )
         )
+
+    @router.post("/internal/scc/opportunity-evaluations")
+    async def submit_scc_opportunity(
+        payload: dict[str, Any],
+        request: Request,
+    ) -> dict[str, str]:
+        """Machine-to-machine SCC dispatch; never exposed through operator identity."""
+        expected_token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+        supplied = request.headers.get("authorization", "")
+        if not expected_token:
+            raise HTTPException(status_code=503, detail="SCC dispatch endpoint is not configured")
+        if not hmac.compare_digest(supplied, f"Bearer {expected_token}"):
+            raise HTTPException(status_code=401, detail="unauthorized")
+
+        required = {
+            "project_id", "plan_id", "scc_task_id", "request_id",
+            "authorization_ref", "dispatch_intent_ref", "request_digest",
+            "idea", "context",
+        }
+        route_c = {"snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids"}
+        supplied = set(payload)
+        if (
+            not required.issubset(supplied)
+            or supplied - required not in (set(), route_c)
+        ):
+            raise HTTPException(status_code=422, detail="invalid opportunity dispatch payload")
+        try:
+            client = SCCDispatchClient.from_environment()
+        except (TypeError, ValueError):
+            # Invalid service configuration is an availability failure, not a
+            # client payload error. Do not misreport it as HTTP 422.
+            raise HTTPException(
+                status_code=503,
+                detail="SCC dispatch client is not configured correctly",
+            ) from None
+        try:
+            task = await submit_opportunity_evaluation(
+                app,
+                request=payload,
+                scc_dispatch_client=client,
+                worker_id=f"cayu-scc-dispatch:{uuid4().hex}",
+            )
+        except SCCDispatchAPIError:
+            raise HTTPException(
+                status_code=503,
+                detail="SCC dispatch governance is unavailable; reconcile the intent",
+            ) from None
+        except SCCDispatchSubmissionError as exc:
+            raise HTTPException(status_code=409, detail=str(exc)) from None
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="invalid opportunity dispatch request") from None
+        return {
+            "task_id": task.id,
+            "task_type": task.type,
+            "dispatch_intent_ref": payload["dispatch_intent_ref"],
+            "status": "SUBMITTED",
+        }
+
+    def _require_scc_machine_token(request: Request) -> None:
+        expected_token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+        supplied = request.headers.get("authorization", "")
+        if not expected_token or not hmac.compare_digest(
+            supplied, f"Bearer {expected_token}"
+        ):
+            raise HTTPException(status_code=401, detail="unauthorized")
+
+    async def _load_scc_opportunity_task(task_id: str):
+        if app.task_store is None:
+            raise HTTPException(status_code=503, detail="CAYU task store unavailable")
+        task = await app.task_store.load_task(task_id)
+        if task is None or task.type != "scc.opportunity.evaluate":
+            raise HTTPException(status_code=404, detail="opportunity task not found")
+        if not isinstance(task.input, dict) or not isinstance(task.metadata, dict):
+            raise HTTPException(status_code=409, detail="opportunity task record is invalid")
+        intent_id = task.input.get("dispatch_intent_ref")
+        authorization_id = task.input.get("authorization_ref")
+        if (
+            not isinstance(intent_id, str) or not intent_id
+            or not isinstance(authorization_id, str) or not authorization_id
+            or task.metadata.get("scc_dispatch_intent_id") != intent_id
+            or task.metadata.get("scc_authorization_id") != authorization_id
+            or task.metadata.get("scc_request_digest") != task.input.get("request_digest")
+        ):
+            raise HTTPException(status_code=409, detail="opportunity task governance identity mismatch")
+        return task
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}")
+    async def inspect_scc_opportunity(task_id: str, request: Request) -> dict[str, Any]:
+        """Return a bounded machine-only task/result projection for SCC reconciliation."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        result = task.result if isinstance(task.result, dict) else None
+        return {
+            "id": task.id,
+            "task_type": task.type,
+            "status": task.status.value,
+            "input": dict(task.input),
+            "metadata": dict(task.metadata),
+            # These values are projected from CAYU's native task record, never
+            # reconstructed from the workflow payload or result.
+            "worker_id": getattr(task, "worker_id", None),
+            "claim_generation": getattr(task, "claim_generation", None),
+            "lease_expires_at": (
+                task.lease_expires_at.isoformat() if task.lease_expires_at else None
+            ),
+            "result": result,
+            "created_at": task.created_at.isoformat(),
+            "started_at": task.started_at.isoformat() if task.started_at else None,
+            "completed_at": task.completed_at.isoformat() if task.completed_at else None,
+        }
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}/event-sessions")
+    async def list_scc_opportunity_event_sessions(
+        task_id: str,
+        request: Request,
+        cursor: str | None = None,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """Discover sessions owned by this task; session event cursors remain independent."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        if type(limit) is not int or not 1 <= limit <= 500:
+            raise HTTPException(status_code=422, detail="invalid opportunity event session limit")
+        if app.session_store is None:
+            raise HTTPException(status_code=503, detail="CAYU session store unavailable")
+        try:
+            page = await app.session_store.list_sessions(
+                SessionQuery(task_id=task.id, limit=limit, cursor=cursor)
+            )
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=422, detail="invalid opportunity event session cursor") from None
+        return {
+            "task_id": task.id,
+            "sessions": [
+                {
+                    "session_id": session.id,
+                    "status": session.status.value,
+                    "updated_at": session.updated_at.isoformat(),
+                }
+                for session in page.sessions
+            ],
+            "next_cursor": page.next_cursor,
+        }
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}/events")
+    async def read_scc_opportunity_events(
+        task_id: str,
+        request: Request,
+        session_id: str,
+        after_sequence: int = 0,
+        limit: int = 250,
+    ) -> dict[str, Any]:
+        """Read one task session's bounded event page using its own sequence cursor."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        if (
+            not isinstance(session_id, str) or not session_id.strip()
+            or type(after_sequence) is not int or after_sequence < 0
+            or type(limit) is not int or not 1 <= limit <= 500
+        ):
+            raise HTTPException(status_code=422, detail="invalid opportunity event query")
+        if app.session_store is None:
+            raise HTTPException(status_code=503, detail="CAYU session store unavailable")
+        try:
+            records = await app.session_store.query_events_bounded(
+                EventQuery(
+                    task_id=task.id,
+                    session_id=session_id,
+                    after_sequence=after_sequence,
+                    limit=limit,
+                ),
+                max_bytes=1_048_576,
+            )
+        except NotImplementedError:
+            raise HTTPException(
+                status_code=501, detail="CAYU session store does not support bounded event queries"
+            ) from None
+        except EventQueryResultTooLarge:
+            raise HTTPException(
+                status_code=413, detail="CAYU event page exceeds the configured byte limit"
+            ) from None
+        except ValueError:
+            raise HTTPException(status_code=422, detail="invalid opportunity event query") from None
+        return {
+            "task_id": task.id,
+            "session_id": session_id,
+            "after_sequence": after_sequence,
+            "next_after_sequence": (
+                max((record.sequence for record in records), default=after_sequence)
+            ),
+            "events": [record.model_dump(mode="json") for record in records],
+        }
+
+    @router.get("/internal/scc/opportunity-evaluations/{task_id}/artifacts/{artifact_id}")
+    async def read_scc_opportunity_artifact(
+        task_id: str, artifact_id: str, request: Request
+    ) -> dict[str, Any]:
+        """Read back only the exact artifact bound by a completed SCC opportunity receipt."""
+        _require_scc_machine_token(request)
+        task = await _load_scc_opportunity_task(task_id)
+        result = task.result if isinstance(task.result, dict) else None
+        receipt = result.get("receipt") if isinstance(result, dict) else None
+        if not isinstance(receipt, dict):
+            raise HTTPException(status_code=409, detail="opportunity receipt is not available")
+        if (
+            receipt.get("task_id") != task.id
+            or receipt.get("artifact_id") != artifact_id
+            or receipt.get("artifact_store_id") is None
+            or receipt.get("delivery_status") != "PUBLISHED"
+            or receipt.get("project_id") != task.input.get("project_id")
+            or receipt.get("plan_id") != task.input.get("plan_id")
+            or receipt.get("scc_task_id") != task.input.get("scc_task_id")
+            or receipt.get("request_id") != task.input.get("request_id")
+            or receipt.get("authorization_ref") != task.input.get("authorization_ref")
+            or receipt.get("snapshot_id") != (task.input.get("context") or {}).get("snapshot_id")
+            or receipt.get("snapshot_digest") != (task.input.get("context") or {}).get("snapshot_digest")
+            or result.get("authorization_id") != task.input.get("authorization_ref")
+            or result.get("dispatch_intent_id") != task.input.get("dispatch_intent_ref")
+            or result.get("request_digest") != task.input.get("request_digest")
+            or result.get("snapshot_id") != (task.input.get("context") or {}).get("snapshot_id")
+            or result.get("snapshot_digest") != (task.input.get("context") or {}).get("snapshot_digest")
+            or result.get("runtime_execution_id") != task.id
+        ):
+            raise HTTPException(status_code=409, detail="receipt-bound artifact identity mismatch")
+
+        environment = app.get_environment("local")
+        artifact_store = environment.environment.artifact_store
+        if artifact_store is None or artifact_store.id != receipt["artifact_store_id"]:
+            raise HTTPException(status_code=503, detail="receipt artifact store unavailable")
+        try:
+            readback = await artifact_store.read_bytes(artifact_id, max_bytes=524288)
+        except Exception:
+            raise HTTPException(status_code=503, detail="artifact readback unavailable") from None
+        if readback.truncated or readback.metadata.id != artifact_id:
+            raise HTTPException(status_code=409, detail="artifact readback is incomplete")
+        content_digest = hashlib.sha256(readback.content).hexdigest()
+        if (
+            readback.metadata.filename != "opportunity-dossier.json"
+            or readback.metadata.content_type != "application/json"
+            or readback.metadata.size_bytes != len(readback.content)
+            or content_digest != receipt.get("content_digest_sha256")
+            or readback.metadata.metadata.get("dossier_digest_sha256")
+                != receipt.get("dossier_digest_sha256")
+            or readback.metadata.metadata.get("snapshot_id")
+                != receipt.get("snapshot_id")
+            or readback.metadata.metadata.get("snapshot_digest")
+                != receipt.get("snapshot_digest")
+        ):
+            raise HTTPException(status_code=409, detail="artifact readback integrity mismatch")
+        return {
+            "runtime_execution_id": task.id,
+            "artifact_id": artifact_id,
+            "artifact_store_id": artifact_store.id,
+            "filename": readback.metadata.filename,
+            "content_type": readback.metadata.content_type,
+            "size_bytes": len(readback.content),
+            "content_digest_sha256": content_digest,
+            "dossier_digest_sha256": receipt.get("dossier_digest_sha256"),
+            "snapshot_id": receipt.get("snapshot_id"),
+            "snapshot_digest": receipt.get("snapshot_digest"),
+            "receipt": receipt,
+            "content_base64": base64.b64encode(readback.content).decode("ascii"),
+        }
 
     @router.get("/agent")
     async def agent(signed_in: Person = Depends(person)) -> dict[str, str]:

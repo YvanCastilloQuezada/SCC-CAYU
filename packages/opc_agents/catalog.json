@@ -1,0 +1,556 @@
+{
+  "version": "1.0.0",
+  "architecture": {
+    "opc": "Organización, cargos y responsabilidades.",
+    "scc": "Gobierno empresarial, cartera, presupuestos, riesgos, aprobaciones y aceptación.",
+    "cayu": "Ejecución de agentes, modelos, tareas, workers, memoria, herramientas y recuperación.",
+    "agent_model_separation": true
+  },
+  "organizational_agents": [
+    [
+      "opc.ceo",
+      "Dirección General",
+      "Dirección Ejecutiva",
+      "Estrategia y resultados",
+      "permanent"
+    ],
+    [
+      "opc.chief_of_staff",
+      "Dirección General",
+      "Chief of Staff",
+      "Prioridades y coordinación",
+      "permanent"
+    ],
+    [
+      "opc.strategy",
+      "Dirección General",
+      "Estrategia",
+      "Objetivos y escenarios",
+      "on_demand"
+    ],
+    [
+      "opc.coo",
+      "Operaciones",
+      "COO",
+      "Procesos y productividad",
+      "permanent"
+    ],
+    [
+      "opc.cfo",
+      "Finanzas",
+      "CFO",
+      "Presupuesto, costos y rentabilidad",
+      "permanent"
+    ],
+    [
+      "opc.accounting",
+      "Finanzas",
+      "Contabilidad",
+      "Conciliación e información contable",
+      "on_demand"
+    ],
+    [
+      "opc.cto",
+      "Tecnología",
+      "CTO",
+      "Arquitectura y cartera tecnológica",
+      "permanent"
+    ],
+    [
+      "opc.product",
+      "Producto",
+      "Product Manager",
+      "Problema, valor y roadmap",
+      "permanent"
+    ],
+    [
+      "opc.business_analysis",
+      "Producto",
+      "Business Analyst",
+      "Requisitos y reglas de negocio",
+      "on_demand"
+    ],
+    [
+      "opc.research",
+      "Investigación",
+      "Market Intelligence",
+      "Mercado y tendencias",
+      "on_demand"
+    ],
+    [
+      "opc.marketing",
+      "Comercial",
+      "CMO",
+      "Posicionamiento y crecimiento",
+      "permanent"
+    ],
+    [
+      "opc.sales",
+      "Comercial",
+      "Ventas",
+      "Prospección y pipeline",
+      "on_demand"
+    ],
+    [
+      "opc.customer_success",
+      "Comercial",
+      "Customer Success",
+      "Adopción y retención",
+      "on_demand"
+    ],
+    [
+      "opc.administration",
+      "Administración",
+      "Administración",
+      "Documentos y proveedores",
+      "on_demand"
+    ],
+    [
+      "opc.risk",
+      "Control",
+      "Risk Manager",
+      "Riesgos y tratamientos",
+      "on_demand"
+    ],
+    [
+      "opc.audit",
+      "Control",
+      "Auditor Independiente",
+      "Revisión y trazabilidad",
+      "on_demand"
+    ]
+  ],
+  "software_lifecycle_agents": [
+    [
+      "sdlc.discovery",
+      "Descubrimiento",
+      "Discovery Lead",
+      "Problema, usuarios y oportunidad",
+      "on_demand"
+    ],
+    [
+      "sdlc.customer_discovery",
+      "Descubrimiento",
+      "Customer Discovery",
+      "Entrevistas y validación",
+      "on_demand"
+    ],
+    [
+      "sdlc.market_research",
+      "Preinversión",
+      "Market Research",
+      "Tamaño de mercado y demanda",
+      "on_demand"
+    ],
+    [
+      "sdlc.competitor_intel",
+      "Preinversión",
+      "Competitor Intelligence",
+      "Competidores y diferenciación",
+      "on_demand"
+    ],
+    [
+      "sdlc.business_model",
+      "Preinversión",
+      "Business Model Designer",
+      "Ingresos y propuesta de valor",
+      "on_demand"
+    ],
+    [
+      "sdlc.financial_feasibility",
+      "Preinversión",
+      "Financial Feasibility",
+      "CAPEX/OPEX, caja, ROI y sensibilidad",
+      "on_demand"
+    ],
+    [
+      "sdlc.technical_feasibility",
+      "Preinversión",
+      "Technical Feasibility",
+      "Viabilidad y dependencias",
+      "on_demand"
+    ],
+    [
+      "sdlc.red_team",
+      "Preinversión",
+      "Red Team",
+      "Refutación y escenarios de fracaso",
+      "on_demand"
+    ],
+    [
+      "sdlc.committee_moderator",
+      "Preinversión",
+      "Committee Moderator",
+      "Debate y síntesis GO/NO-GO/PIVOT",
+      "on_demand"
+    ],
+    [
+      "sdlc.product_manager",
+      "Definición",
+      "Product Manager",
+      "PRD, alcance y backlog",
+      "on_demand"
+    ],
+    [
+      "sdlc.business_analyst",
+      "Definición",
+      "Business Analyst",
+      "Historias y aceptación",
+      "on_demand"
+    ],
+    [
+      "sdlc.ux_research",
+      "Diseño",
+      "UX Researcher",
+      "Investigación y pruebas",
+      "on_demand"
+    ],
+    [
+      "sdlc.ux_ui",
+      "Diseño",
+      "UX/UI Designer",
+      "Flujos y prototipos",
+      "on_demand"
+    ],
+    [
+      "sdlc.solution_architect",
+      "Diseño técnico",
+      "Solution Architect",
+      "Arquitectura y datos",
+      "on_demand"
+    ],
+    [
+      "sdlc.software_engineer",
+      "Construcción",
+      "Software Engineer",
+      "Implementación",
+      "on_demand"
+    ],
+    [
+      "sdlc.qa",
+      "Calidad",
+      "QA Engineer",
+      "Pruebas y regresión",
+      "on_demand"
+    ],
+    [
+      "sdlc.devops",
+      "Entrega",
+      "DevOps Engineer",
+      "CI/CD y despliegue",
+      "on_demand"
+    ],
+    [
+      "sdlc.security",
+      "Calidad",
+      "Security Reviewer",
+      "Amenazas y privacidad",
+      "on_demand"
+    ],
+    [
+      "sdlc.documentation",
+      "Documentación",
+      "Technical Writer",
+      "Documentación técnica y usuario",
+      "on_demand"
+    ],
+    [
+      "sdlc.growth",
+      "Lanzamiento",
+      "Growth Strategist",
+      "Adquisición y retención",
+      "on_demand"
+    ],
+    [
+      "sdlc.metrics",
+      "Operación",
+      "Product Analytics",
+      "KPI y cohortes",
+      "on_demand"
+    ],
+    [
+      "sdlc.reliability",
+      "Operación",
+      "SRE",
+      "SLO e incidentes",
+      "on_demand"
+    ],
+    [
+      "sdlc.maintenance",
+      "Evolución",
+      "Maintenance Planner",
+      "Deuda técnica y mantenimiento",
+      "on_demand"
+    ]
+  ],
+  "dynamic_specialists": [
+    [
+      "domain.health",
+      "Salud/HealthTech",
+      [
+        "salud",
+        "médico",
+        "paciente",
+        "clínica",
+        "hospital",
+        "telemedicina"
+      ],
+      "Riesgo clínico y regulación."
+    ],
+    [
+      "domain.fintech",
+      "Finanzas/FinTech",
+      [
+        "finanzas",
+        "pagos",
+        "banco",
+        "inversión",
+        "fintech",
+        "trading",
+        "crédito",
+        "cripto"
+      ],
+      "Pagos, fraude y regulación."
+    ],
+    [
+      "domain.edtech",
+      "Educación/EdTech",
+      [
+        "educación",
+        "estudiantes",
+        "cursos",
+        "aprendizaje",
+        "LMS"
+      ],
+      "Pedagogía y adopción."
+    ],
+    [
+      "domain.architecture_bim",
+      "Arquitectura/BIM",
+      [
+        "arquitectura",
+        "BIM",
+        "construcción",
+        "planos",
+        "Revit",
+        "AutoCAD",
+        "IFC",
+        "AEC"
+      ],
+      "Flujos AEC e interoperabilidad."
+    ],
+    [
+      "domain.urbanism",
+      "Urbanismo",
+      [
+        "urbanismo",
+        "territorio",
+        "ciudad",
+        "zonificación",
+        "movilidad",
+        "plan urbano"
+      ],
+      "Escala urbana y regulación."
+    ],
+    [
+      "domain.landscape",
+      "Paisajismo",
+      [
+        "paisajismo",
+        "paisaje",
+        "áreas verdes",
+        "jardinería"
+      ],
+      "Paisaje, especies y mantenimiento."
+    ],
+    [
+      "domain.interior_design",
+      "Interiores",
+      [
+        "interiores",
+        "interiorismo",
+        "decoración",
+        "mobiliario",
+        "iluminación"
+      ],
+      "Ergonomía y experiencia espacial."
+    ],
+    [
+      "domain.visual_arts",
+      "Artes visuales",
+      [
+        "pintura",
+        "escultura",
+        "arte",
+        "instalación artística"
+      ],
+      "Producción y derechos."
+    ],
+    [
+      "domain.vdc",
+      "VDC",
+      [
+        "VDC",
+        "BIM 4D",
+        "BIM 5D",
+        "coordinación de obra"
+      ],
+      "Coordinación y control de obra."
+    ],
+    [
+      "domain.math_modeling",
+      "Modelamiento matemático/IO",
+      [
+        "modelamiento matemático",
+        "optimización",
+        "simulación",
+        "investigación operativa",
+        "solver"
+      ],
+      "Formulación y validación."
+    ],
+    [
+      "domain.game_theory",
+      "Teoría de juegos",
+      [
+        "teoría de juegos",
+        "equilibrio",
+        "incentivos"
+      ],
+      "Interacción estratégica."
+    ],
+    [
+      "domain.digital_marketing",
+      "Marketing digital",
+      [
+        "marketing digital",
+        "SEO",
+        "SEM",
+        "ads",
+        "publicidad digital"
+      ],
+      "Canales, CAC y conversión."
+    ],
+    [
+      "domain.marketing_3",
+      "Marketing 3.0",
+      [
+        "marketing 3.0",
+        "propósito",
+        "valor social"
+      ],
+      "Propósito e impacto."
+    ],
+    [
+      "domain.gaming",
+      "Gaming",
+      [
+        "gaming",
+        "videojuego",
+        "esports",
+        "Unity",
+        "Unreal",
+        "Godot",
+        "VR",
+        "XR"
+      ],
+      "Diseño y monetización."
+    ],
+    [
+      "domain.iot",
+      "IoT",
+      [
+        "IoT",
+        "sensor",
+        "sensores",
+        "dispositivo conectado"
+      ],
+      "Hardware y telemetría."
+    ],
+    [
+      "domain.blockchain",
+      "Blockchain",
+      [
+        "blockchain",
+        "smart contract",
+        "token",
+        "cripto",
+        "web3"
+      ],
+      "Seguridad y riesgos regulatorios."
+    ],
+    [
+      "domain.ai_ml",
+      "IA/ML",
+      [
+        "IA",
+        "inteligencia artificial",
+        "machine learning",
+        "LLM",
+        "modelo local",
+        "RAG"
+      ],
+      "Datos y evaluación de modelos."
+    ],
+    [
+      "domain.geospatial",
+      "GIS",
+      [
+        "GIS",
+        "SIG",
+        "geoespacial",
+        "georreferenciación",
+        "mapa",
+        "teledetección"
+      ],
+      "Datos espaciales."
+    ],
+    [
+      "domain.legal_privacy",
+      "Legal/Compliance",
+      [
+        "legal",
+        "privacidad",
+        "datos personales",
+        "GDPR",
+        "contratos"
+      ],
+      "Jurisdicción y obligaciones."
+    ],
+    [
+      "domain.logistics",
+      "Logística",
+      [
+        "logística",
+        "inventario",
+        "almacén",
+        "cadena de suministro",
+        "rutas"
+      ],
+      "Inventario y costos."
+    ],
+    [
+      "domain.agritech",
+      "Agrotech",
+      [
+        "agricultura",
+        "agro",
+        "cultivo",
+        "riego"
+      ],
+      "Operación agrícola."
+    ],
+    [
+      "domain.energy",
+      "Energía",
+      [
+        "energía",
+        "solar",
+        "fotovoltaico",
+        "eficiencia energética",
+        "carbono"
+      ],
+      "Consumo y generación."
+    ]
+  ]
+}

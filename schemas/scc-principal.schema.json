@@ -1,0 +1,204 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scc.local/schemas/scc-principal.schema.json",
+  "title": "SCC Principal Record",
+  "description": "Registry record for an authenticated human or workload identity. Registration alone grants no permission. Enforcement and lifecycle are owned by SCC.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "principal_id",
+    "principal_type",
+    "display_name",
+    "status",
+    "issuer",
+    "created_at",
+    "policy_refs"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "principal_id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9._:-]{2,127}$"
+    },
+    "principal_type": {
+      "enum": [
+        "human",
+        "governance_service",
+        "execution_engine",
+        "execution_component",
+        "evaluation_runner",
+        "model_endpoint"
+      ]
+    },
+    "display_name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "status": {
+      "enum": [
+        "pending",
+        "active",
+        "suspended",
+        "revoked",
+        "expired"
+      ]
+    },
+    "issuer": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
+    "subject_ref": {
+      "type": "string",
+      "maxLength": 512
+    },
+    "parent_principal_id": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 128
+    },
+    "key_bindings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key_id",
+          "algorithm",
+          "status"
+        ],
+        "properties": {
+          "key_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "algorithm": {
+            "enum": [
+              "Ed25519",
+              "mTLS"
+            ]
+          },
+          "status": {
+            "enum": [
+              "active",
+              "rotating",
+              "revoked",
+              "expired"
+            ]
+          },
+          "valid_from": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "valid_until": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "maxItems": 16
+    },
+    "scopes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z][a-z0-9.*_-]{1,127}$"
+      },
+      "maxItems": 128
+    },
+    "policy_refs": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 256
+      },
+      "maxItems": 64
+    },
+    "valid_from": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "valid_until": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "revocation_ref": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "maxLength": 256
+    },
+    "metadata": {
+      "type": "object",
+      "description": "Non-authoritative provenance only; must not contain credentials or secrets"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "principal_type": {
+            "const": "execution_engine"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "parent_principal_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "principal_type": {
+            "const": "execution_component"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "parent_principal_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "principal_type": {
+            "const": "evaluation_runner"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "parent_principal_id"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "principal_type": {
+            "const": "model_endpoint"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "metadata"
+        ]
+      }
+    }
+  ]
+}

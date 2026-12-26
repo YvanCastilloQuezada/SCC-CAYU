@@ -1,0 +1,253 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scc.local/schemas/ecc-scc-api-contract.schema.json",
+  "title": "SCC ECC API Request and Lease Contracts",
+  "$defs": {
+    "proposalSubmission": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal_id",
+        "capability_id",
+        "source_hash",
+        "upstream_commit",
+        "title",
+        "test_type",
+        "objective",
+        "procedure",
+        "acceptance_criteria",
+        "risk_level",
+        "required_environment",
+        "evidence_refs",
+        "requested_profile"
+      ],
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "capability_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "source_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "upstream_commit": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        "test_type": {
+          "enum": [
+            "static_analysis",
+            "unit_test",
+            "integration_test",
+            "performance_test",
+            "security_review",
+            "manual_review"
+          ]
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "procedure": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "acceptance_criteria": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "risk_level": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "evidence_refs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 32
+        },
+        "requested_profile": {
+          "enum": [
+            "static_read_only",
+            "unit_test_isolated",
+            "integration_restricted",
+            "performance_bounded",
+            "security_review",
+            "manual_review"
+          ]
+        },
+        "request_rationale": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "required_environment": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "estimated_runtime_seconds": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 3600
+        }
+      }
+    },
+    "consumeRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "proposal_id",
+        "source_hash",
+        "nonce",
+        "runner_id",
+        "requested_at",
+        "idempotency_key"
+      ],
+      "properties": {
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "source_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "nonce": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 256
+        },
+        "runner_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "runner_attestation": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "idempotency_key": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 128
+        }
+      }
+    },
+    "executionLease": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "lease_id",
+        "authorization_id",
+        "proposal_id",
+        "source_hash",
+        "runner_id",
+        "sandbox_image_digest",
+        "command",
+        "issued_at",
+        "expires_at",
+        "nonce_consumed",
+        "signature"
+      ],
+      "properties": {
+        "lease_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "authorization_id": {
+          "type": "string",
+          "minLength": 8
+        },
+        "proposal_id": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{20}$"
+        },
+        "source_hash": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "runner_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sandbox_image_digest": {
+          "type": "string",
+          "pattern": "^sha256:[a-f0-9]{64}$"
+        },
+        "command": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "executable",
+            "args"
+          ],
+          "properties": {
+            "executable": {
+              "type": "string",
+              "minLength": 1
+            },
+            "args": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "maxItems": 64
+            }
+          }
+        },
+        "issued_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "nonce_consumed": {
+          "const": true
+        },
+        "signature": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "algorithm",
+            "key_id",
+            "value"
+          ],
+          "properties": {
+            "algorithm": {
+              "const": "Ed25519"
+            },
+            "key_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "value": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    }
+  }
+}

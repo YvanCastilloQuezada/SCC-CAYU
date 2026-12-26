@@ -1,0 +1,276 @@
+{
+  "schema_version": "1.0.0",
+  "project": "AGENT-COMPONENTS-LAB",
+  "canonical_local_root": "/home/arki/AGENT-COMPONENTS-LAB",
+  "source_record": "docs/INSTALLATION-REGISTER-24-PRODUCTS.md",
+  "source_cutoff": "2026-12-21",
+  "unique_component_count": 23,
+  "unresolved_historical_slot": {
+    "historical_number": 24,
+    "status": "UNIDENTIFIED",
+    "counted": false
+  },
+  "evidence_states": [
+    "DECLARADO",
+    "IMPLEMENTADO",
+    "PROBADO",
+    "OPERATIVO",
+    "NO_VERIFICADO",
+    "NO_ENCONTRADO"
+  ],
+  "components": [
+    {
+      "id": "AC-001",
+      "name": "Kallam AgentRuntime",
+      "version": "0.21.0",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-002",
+      "name": "Forge Orchestrator / Forge",
+      "version": "0.1.0b16",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-003",
+      "name": "Ruflo",
+      "version": "3.88.0",
+      "status_at_source_cutoff": "Instalado; CLI probada",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-004",
+      "name": "Animus Forge",
+      "version": "1.8.0",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-005",
+      "name": "AgentMesh AI",
+      "version": "0.5.0",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-006",
+      "name": "AgentBench Core",
+      "version": "1.0.0",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-007",
+      "name": "AgentBench",
+      "version": null,
+      "status_at_source_cutoff": "Repositorio centralizado; dependencias frontend instaladas",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-008",
+      "name": "Coder Eval",
+      "version": "0.11.7",
+      "status_at_source_cutoff": "Instalado; incidencia CLI click_type",
+      "local_path": "/home/arki/AGENT-COMPONENTS-LAB/components/evaluation/coder-eval",
+      "remote_url": "https://github.com/UiPath/coder_eval.git",
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "RECORDED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-009",
+      "name": "ToolBrain",
+      "version": "0.1.4",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-010",
+      "name": "Tigerless Agent Memory",
+      "version": "0.1.0",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-011",
+      "name": "Claude-mem",
+      "version": null,
+      "status_at_source_cutoff": "Código centralizado; dependencias instaladas; carga efectiva pendiente",
+      "local_path": "/home/arki/AGENT-COMPONENTS-LAB/components/memory/claude-mem",
+      "remote_url": "https://github.com/thedotmack/claude-mem.git",
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "RECORDED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-012",
+      "name": "TencentDB Agent Memory",
+      "version": null,
+      "status_at_source_cutoff": "Repositorio centralizado; dependencias en curso",
+      "local_path": "/home/arki/AGENT-COMPONENTS-LAB/components/memory/tencentdb",
+      "remote_url": "https://github.com/TencentCloud/TencentDB-Agent-Memory.git",
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "RECORDED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-013",
+      "name": "Hindsight",
+      "version": null,
+      "status_at_source_cutoff": "Repositorio centralizado; API instalada",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-014",
+      "name": "Memanto",
+      "version": "0.3.5.dev4+g6e4e657",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-015",
+      "name": "Mem0",
+      "version": "2.2.1",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-016",
+      "name": "OpenViking",
+      "version": "0.5.11.dev19",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-017",
+      "name": "Superpowers",
+      "version": null,
+      "status_at_source_cutoff": "Registrado en OpenCode; carga efectiva pendiente",
+      "local_path": "/home/arki/AGENT-COMPONENTS-LAB/components/development/superpowers",
+      "remote_url": "https://github.com/obra/superpowers.git",
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "RECORDED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-018",
+      "name": "SkillSpector",
+      "version": "2.14.0",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-019",
+      "name": "Beads",
+      "version": null,
+      "status_at_source_cutoff": "Código centralizado; compilación completada; binario bd generado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-020",
+      "name": "Agent Browser",
+      "version": null,
+      "status_at_source_cutoff": "Código centralizado; dependencias y compilación Rust completadas; dashboard pendiente",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-021",
+      "name": "AgentShield",
+      "version": "1.2.4",
+      "status_at_source_cutoff": "Instalado; binario centralizado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-022",
+      "name": "Langfuse",
+      "version": null,
+      "status_at_source_cutoff": "Desplegado; 7 contenedores y 5 volúmenes documentados",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    },
+    {
+      "id": "AC-023",
+      "name": "TraceBrain",
+      "version": "0.2.3",
+      "status_at_source_cutoff": "Instalado",
+      "local_path": null,
+      "remote_url": null,
+      "local_path_verification": "HISTORICAL_RECORD_ONLY",
+      "remote_verification": "NOT_DOCUMENTED",
+      "evaluation_status": "NOT_EVALUATED"
+    }
+  ]
+}

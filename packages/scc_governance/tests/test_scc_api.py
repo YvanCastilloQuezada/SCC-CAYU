@@ -1,0 +1,912 @@
+from __future__ import annotations
+
+import io
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from scc_core.api import create_app
+from scc_core.copilot import CopilotResponse
+from scc_core.copilot_memory import CopilotMemoryStore, SCCCopilotSessionService
+from scc_core.identity import AuthenticatedPrincipal
+from scc_core.errors import AuthorizationError, ValidationError
+from scc_core.motor_registry import MotorRegistry
+from scc_core.service import SCCService
+from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
+from scc_core.budget_ledger import BudgetLedger
+from scc_core.store import SQLiteStore
+from scc_core.project_memory_candidates import ProjectMemoryCandidateStore
+from scc_core.project_memory_contradiction_staging import ProjectMemoryContradictionStager
+from scc_core.project_memory_ingestion import ProjectMemoryIngestionService
+from scc_core.project_memory_sources import ProjectMemorySourceStore
+from scc_core.project_memory_contradiction_review import ProjectMemoryContradictionReviewQueue
+from scc_core.project_memory import ProjectMemoryStore
+
+
+class DenyAuthorizer:
+    def authorize(self, **_kwargs):
+        return False
+
+
+class AllowAuthorizer:
+    def authorize(self, **_kwargs):
+        return True
+
+
+class NoopRuntime:
+    runtime_name = "noop"
+
+    def submit(self, request):
+        from scc_core.runtime import RuntimeSubmission
+        return RuntimeSubmission("noop", "exec-1", "QUEUED")
+
+    def inspect(self, execution_id):
+        return {"runtime_execution_id": execution_id, "status": "pending"}
+
+
+def trusted_test_resolver(environ):
+    """Test double for upstream middleware after successful verification."""
+    principal_id = environ.get("scc.authenticated_principal")
+    if not isinstance(principal_id, str) or not principal_id.strip():
+        return None
+    return AuthenticatedPrincipal(
+        principal_id, frozenset({"copilot:use"}), "test-issuer"
+    )
+
+def trusted_workload_test_resolver(environ):
+    """Test double for a verified workload credential, not a body claim."""
+    principal_id = environ.get("scc.authenticated_principal")
+    if not isinstance(principal_id, str) or not principal_id.strip():
+        return None
+    return AuthenticatedPrincipal(
+        principal_id, frozenset({"execution:worker"}), "test-workload-issuer", "test-motor"
+    )
+
+
+class SCCAPITests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        store = SQLiteStore(Path(self.temp.name) / "scc.sqlite3")
+        self.service = SCCService(store, NoopRuntime(), AllowAuthorizer())
+        self.motor_registry = MotorRegistry(store.database)
+        self.motor_registry.register_motor("test-motor", "test", created_by="unit-test")
+        self.app = create_app(
+            self.service, "unit-test-token",
+            workload_principal_resolver=trusted_workload_test_resolver,
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def request(self, method="GET", path="/health", body=None, token="unit-test-token", query="", principal=None):
+        raw = b"" if body is None else json.dumps(body).encode("utf-8")
+        environ = {
+            "REQUEST_METHOD": method,
+            "PATH_INFO": path,
+            "QUERY_STRING": query,
+            "CONTENT_LENGTH": str(len(raw)),
+            "wsgi.input": io.BytesIO(raw),
+            "HTTP_AUTHORIZATION": f"Bearer {token}" if token else "",
+            "scc.authenticated_principal": principal,
+        }
+        if principal and path.startswith("/v1/execution-dispatch-intents/") and path.endswith(
+            ("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission")
+        ):
+            try:
+                self.motor_registry.resolve("test-workload-issuer", principal)
+            except AuthorizationError:
+                self.motor_registry.bind_principal(
+                    "test-workload-issuer", principal, "test-motor", created_by="unit-test"
+                )
+        captured = {}
+
+        def start_response(status, headers):
+            captured["status"] = status
+            captured["headers"] = dict(headers)
+
+        response = b"".join(self.app(environ, start_response))
+        return captured, json.loads(response)
+
+    def test_authentication_required(self):
+        result, body = self.request(token="")
+        self.assertEqual(result["status"], "401 Unauthorized")
+        self.assertEqual(body["error"], "unauthorized")
+
+    def test_health_and_project_creation(self):
+        result, body = self.request()
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(body["service"], "scc")
+
+        result, project = self.request(
+            "POST", "/v1/projects", {"name": "API project"}
+        )
+        self.assertEqual(result["status"], "201 Created")
+        self.assertEqual(project["name"], "API project")
+
+    def test_dispatch_requires_trusted_principal_and_ignores_body_actor(self):
+        _, project = self.request("POST", "/v1/projects", {"name": "API project"})
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"],
+            "title": "Run test suite",
+        })
+
+        result, body = self.request("POST", "/v1/operations/dispatch", {
+            "project_id": project["project_id"],
+            "task_id": task["task_id"],
+            "actor_id": "untrusted-body-value",
+            "action": "run_tests",
+            "payload": {"command": "pytest"},
+            "idempotency_key": "api-op-001",
+        })
+
+        self.assertEqual(result["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+    def test_dispatch_denied_when_authorizer_denies(self):
+        self.service.authorizer = DenyAuthorizer()
+        _, project = self.request("POST", "/v1/projects", {"name": "Denied"})
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Must not run"
+        })
+        result, body = self.request("POST", "/v1/operations/dispatch", {
+            "project_id": project["project_id"], "task_id": task["task_id"],
+            "actor_id": "untrusted-body-value", "action": "execute",
+            "payload": {}, "idempotency_key": "denied-1",
+        })
+        self.assertEqual(result["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+
+    def test_project_director_objective_and_plan_api_lifecycle(self):
+        _, project = self.request("POST", "/v1/projects", {"name": "Director API"})
+        result, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": "Deliver milestone",
+            "description": "API lifecycle test",
+        })
+        self.assertEqual(result["status"], "201 Created")
+        _, task_a = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Foundation"
+        })
+        _, task_b = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Integration"
+        })
+        result, revision = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [
+                {"task_id": task_a["task_id"], "priority": 80},
+                {"task_id": task_b["task_id"], "depends_on": [task_a["task_id"]]},
+            ]},
+        )
+        self.assertEqual(result["status"], "201 Created")
+        self.assertEqual(revision["status"], "DRAFT")
+        self.assertEqual(revision["waves"], [[task_a["task_id"]], [task_b["task_id"]]])
+        result, listed = self.request("GET", f"/v1/objectives/{objective['objective_id']}/plans")
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(len(listed), 1)
+        result, plan_tasks = self.request(
+            "GET", f"/v1/plan-revisions/{revision['plan_id']}/tasks"
+        )
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(len(plan_tasks), 2)
+        result, published = self.request(
+            "POST", f"/v1/plan-revisions/{revision['plan_id']}/publish", {}
+        )
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(published["status"], "PUBLISHED")
+
+
+    def test_project_director_three_engines_api_returns_one_verified_plan_digest(self):
+        _, project = self.request("POST", "/v1/projects", {"name": "Three engines API"})
+        _, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": "Deliver"
+        })
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Build"
+        })
+        _, revision = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [{"task_id": task["task_id"]}]},
+        )
+        self.request("POST", f"/v1/plan-revisions/{revision['plan_id']}/publish", {})
+        response, body = self.request(
+            "GET", f"/v1/plan-revisions/{revision['plan_id']}/engines"
+        )
+        self.assertEqual(response["status"], "200 OK")
+        self.assertEqual(body["contract"], "scc.project_director.three_engines.v1")
+        self.assertTrue(body["consistency"]["plan_digest_verified_before_and_after"])
+        digest = body["plan_revision_digest_sha256"]
+        self.assertEqual(len(digest), 64)
+        self.assertTrue(all(
+            item["plan_revision_digest_sha256"] == digest
+            for item in body["engines"].values()
+        ))
+
+    def test_project_director_requires_project_id_and_valid_task_array(self):
+        result, body = self.request("GET", "/v1/objectives")
+        self.assertEqual(result["status"], "400 Bad Request")
+        self.assertIn("project_id", body["error"])
+        _, project = self.request("POST", "/v1/projects", {"name": "Bad plan"})
+        _, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": "Objective"
+        })
+        result, body = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": "invalid"},
+        )
+        self.assertEqual(result["status"], "400 Bad Request")
+        self.assertIn("tasks", body["error"])
+
+    def test_copilot_http_requires_trusted_principal_and_persists_session_turn(self):
+        class FakeCopilot:
+            def respond(self, message, *, history=()):
+                return CopilotResponse(f"Respuesta: {message}", (), 1)
+
+        memory = CopilotMemoryStore(self.service.store.database)
+        sessions = SCCCopilotSessionService(copilot=FakeCopilot(), memory=memory)
+        self.app = create_app(
+            self.service, "unit-test-token", copilot_sessions=sessions,
+            principal_resolver=trusted_test_resolver,
+        )
+        denied, _ = self.request("POST", "/v1/copilot/sessions", {"title": "Sin identidad"})
+        self.assertEqual(denied["status"], "403 Forbidden")
+
+        created, session = self.request(
+            "POST", "/v1/copilot/sessions", {"title": "SCC session"}, principal="user-a"
+        )
+        self.assertEqual(created["status"], "201 Created")
+        self.assertEqual(session["principal_id"], "user-a")
+
+        turn, response = self.request(
+            "POST", "/v1/copilot/sessions/" + session["session_id"] + "/turn",
+            {"message": "Resume el proyecto"}, principal="user-a"
+        )
+        self.assertEqual(turn["status"], "200 OK")
+        self.assertEqual(response["content"], "Respuesta: Resume el proyecto")
+        history = memory.get_history(session_id=session["session_id"], principal_id="user-a")
+        self.assertEqual([item.role for item in history], ["user", "assistant"])
+
+        foreign, body = self.request(
+            "POST", "/v1/copilot/sessions/" + session["session_id"] + "/turn",
+            {"message": "No autorizado"}, principal="user-b"
+        )
+        self.assertEqual(foreign["status"], "404 Not Found")
+        self.assertEqual(body["error"], "Copilot session not found")
+
+    def test_copilot_http_rejects_untyped_or_unprivileged_principals(self):
+        class FakeCopilot:
+            def respond(self, message, *, history=()):
+                return CopilotResponse("must not run", (), 1)
+
+        sessions = SCCCopilotSessionService(
+            copilot=FakeCopilot(), memory=CopilotMemoryStore(self.service.store.database)
+        )
+
+        self.app = create_app(
+            self.service, "unit-test-token", copilot_sessions=sessions,
+            principal_resolver=lambda environ: environ.get("scc.authenticated_principal"),
+        )
+        untyped, _ = self.request(
+            "POST", "/v1/copilot/sessions", {"title": "Unverified"},
+            principal="user-a",
+        )
+        self.assertEqual(untyped["status"], "403 Forbidden")
+
+        self.app = create_app(
+            self.service, "unit-test-token", copilot_sessions=sessions,
+            principal_resolver=lambda _environ: AuthenticatedPrincipal(
+                "user-a", frozenset(), "test-issuer"
+            ),
+        )
+        unprivileged, body = self.request(
+            "POST", "/v1/copilot/sessions", {"title": "No permission"},
+            principal="user-a",
+        )
+        self.assertEqual(unprivileged["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+    def test_authenticated_principal_rejects_invalid_claims(self):
+        with self.assertRaises(ValidationError):
+            AuthenticatedPrincipal("user-a", {"copilot:use"}, "test-issuer")
+        with self.assertRaises(ValidationError):
+            AuthenticatedPrincipal("user-a", frozenset({"bad\npermission"}), "test-issuer")
+        with self.assertRaises(ValidationError):
+            AuthenticatedPrincipal(" " * 2, frozenset(), "test-issuer")
+
+    def test_copilot_http_rejects_client_supplied_identity_fields(self):
+        class FakeCopilot:
+            def respond(self, message, *, history=()):
+                return CopilotResponse("ok", (), 1)
+
+        sessions = SCCCopilotSessionService(
+            copilot=FakeCopilot(), memory=CopilotMemoryStore(self.service.store.database)
+        )
+        self.app = create_app(
+            self.service, "unit-test-token", copilot_sessions=sessions,
+            principal_resolver=trusted_test_resolver,
+        )
+        result, body = self.request(
+            "POST", "/v1/copilot/sessions",
+            {"title": "Spoof", "principal_id": "admin"}, principal="user-a"
+        )
+        self.assertEqual(result["status"], "400 Bad Request")
+        self.assertIn("unsupported", body["error"])
+
+    def test_contradiction_dossier_http_endpoint_is_read_only_and_project_scoped(self):
+        _, project = self.request(
+            "POST", "/v1/projects", {"name": "Dossier API project"}
+        )
+        # Initialize the memory schema before stores that depend on it.
+        ProjectMemoryStore(self.service.store.database)
+        sources = ProjectMemorySourceStore(self.service.store.database)
+        candidates = ProjectMemoryCandidateStore(self.service.store.database)
+        ingestion = ProjectMemoryIngestionService(sources, candidates)
+        ingestion.ingest_text_document(
+            project_id=project["project_id"], source_ref="api-left.md",
+            title="API left", content="Dato: El sistema usa SQLite.",
+            media_type="text/markdown",
+        )
+        ingestion.ingest_text_document(
+            project_id=project["project_id"], source_ref="api-right.md",
+            title="API right", content="Dato: El sistema no usa SQLite.",
+            media_type="text/markdown",
+        )
+        staged = ProjectMemoryContradictionStager(
+            str(self.service.store.database)
+        ).stage_project(project_id=project["project_id"])
+        self.assertEqual(staged.findings_count, 1)
+        case_id = staged.case_ids[0]
+
+        result, dossier = self.request(
+            "GET",
+            f"/v1/projects/{project['project_id']}/contradictions/{case_id}/dossier",
+        )
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(dossier["project_id"], project["project_id"])
+        self.assertEqual(dossier["case_id"], case_id)
+        self.assertEqual(dossier["review_status"], "PENDING_REVIEW")
+        self.assertEqual(len(dossier["sides"]), 2)
+        self.assertEqual(dossier["completeness"], "RESOLVED")
+        self.assertIn("timeline", dossier)
+        self.assertIn("INGESTION_COMPLETED", [item["event_type"] for item in dossier["timeline"]])
+        self.assertEqual(dossier["timeline"][-1]["event_type"], "PENDING_REVIEW")
+
+        foreign, body = self.request(
+            "GET",
+            f"/v1/projects/other-project/contradictions/{case_id}/dossier",
+        )
+        self.assertEqual(foreign["status"], "404 Not Found")
+        self.assertIn("not found", body["error"].lower())
+
+    def test_project_contradiction_list_is_paginated_filtered_and_scoped(self):
+        _, project_a = self.request("POST", "/v1/projects", {"name": "Contradictions A"})
+        _, project_b = self.request("POST", "/v1/projects", {"name": "Contradictions B"})
+        queue = ProjectMemoryContradictionReviewQueue(self.service.store.database)
+
+        created = []
+        for index in range(3):
+            created.append(queue.create_case(
+                project_id=project_a["project_id"],
+                left_content=f"A left statement {index}",
+                right_content=f"A right statement {index}",
+                left_category="FACT", right_category="FACT",
+                left_source_ref=f"a-left-{index}.md",
+                right_source_ref=f"a-right-{index}.md",
+            ))
+        queue.create_case(
+            project_id=project_b["project_id"],
+            left_content="B left", right_content="B right",
+            left_category="FACT", right_category="FACT",
+            left_source_ref="b-left.md", right_source_ref="b-right.md",
+        )
+        queue.review_case(
+            project_id=project_a["project_id"], case_id=created[0].case_id,
+            expected="CONFLICT", reviewer="reviewer-test",
+            annotation_rationale="Explicit opposite assertions.",
+        )
+
+        first, page_one = self.request(
+            "GET", f"/v1/projects/{project_a['project_id']}/contradictions",
+            query="limit=2&offset=0",
+        )
+        self.assertEqual(first["status"], "200 OK")
+        self.assertEqual(len(page_one["items"]), 2)
+        self.assertEqual(page_one["pagination"], {
+            "limit": 2, "offset": 0, "total": 3, "has_more": True,
+        })
+        self.assertTrue(all(item["project_id"] == project_a["project_id"]
+                            for item in page_one["items"]))
+
+        second, page_two = self.request(
+            "GET", f"/v1/projects/{project_a['project_id']}/contradictions",
+            query="limit=2&offset=2",
+        )
+        self.assertEqual(second["status"], "200 OK")
+        self.assertEqual(len(page_two["items"]), 1)
+        self.assertFalse(page_two["pagination"]["has_more"])
+
+        reviewed, reviewed_page = self.request(
+            "GET", f"/v1/projects/{project_a['project_id']}/contradictions",
+            query="status=REVIEWED&limit=10&offset=0",
+        )
+        self.assertEqual(reviewed["status"], "200 OK")
+        self.assertEqual(reviewed_page["pagination"]["total"], 1)
+        self.assertEqual(reviewed_page["items"][0]["status"], "REVIEWED")
+
+        isolated, project_b_page = self.request(
+            "GET", f"/v1/projects/{project_b['project_id']}/contradictions",
+        )
+        self.assertEqual(isolated["status"], "200 OK")
+        self.assertEqual(project_b_page["pagination"]["total"], 1)
+        self.assertEqual(project_b_page["items"][0]["project_id"], project_b["project_id"])
+
+    def test_oversized_body_is_rejected(self):
+        raw = b"x" * (1_048_577)
+        environ = {
+            "REQUEST_METHOD": "POST", "PATH_INFO": "/v1/projects",
+            "QUERY_STRING": "", "CONTENT_LENGTH": str(len(raw)),
+            "wsgi.input": io.BytesIO(raw),
+            "HTTP_AUTHORIZATION": "Bearer unit-test-token",
+        }
+        captured = {}
+
+        def start_response(status, headers):
+            captured["status"] = status
+
+        self.app(environ, start_response)
+        self.assertEqual(captured["status"], "400 Bad Request")
+
+
+    def test_copilot_session_is_bound_to_existing_project_and_lists_by_scope(self):
+        class ScopedCopilot:
+            def __init__(self):
+                self.project_ids = []
+
+            def respond(self, message, *, history=(), project_id=None):
+                self.project_ids.append(project_id)
+                return CopilotResponse("scoped", (), 1)
+
+        copilot = ScopedCopilot()
+        sessions = SCCCopilotSessionService(
+            copilot=copilot, memory=CopilotMemoryStore(self.service.store.database)
+        )
+        self.app = create_app(
+            self.service, "unit-test-token", copilot_sessions=sessions,
+            principal_resolver=trusted_test_resolver,
+        )
+        _, project_a = self.request("POST", "/v1/projects", {"name": "Project A"})
+        _, project_b = self.request("POST", "/v1/projects", {"name": "Project B"})
+
+        created, session_a = self.request(
+            "POST", "/v1/copilot/sessions",
+            {"title": "A session", "project_id": project_a["project_id"]},
+            principal="builder",
+        )
+        self.assertEqual(created["status"], "201 Created")
+        self.assertEqual(session_a["project_id"], project_a["project_id"])
+
+        missing, body = self.request(
+            "POST", "/v1/copilot/sessions",
+            {"title": "Unknown project", "project_id": "prj-does-not-exist"},
+            principal="builder",
+        )
+        self.assertEqual(missing["status"], "404 Not Found")
+        self.assertEqual(body["error"], "SCC project not found")
+
+        _, session_b = self.request(
+            "POST", "/v1/copilot/sessions",
+            {"title": "B session", "project_id": project_b["project_id"]},
+            principal="builder",
+        )
+        listed, sessions_a = self.request(
+            "GET", "/v1/copilot/sessions", principal="builder",
+            query="project_id=" + project_a["project_id"],
+        )
+        self.assertEqual(listed["status"], "200 OK")
+        self.assertEqual([item["session_id"] for item in sessions_a],
+                         [session_a["session_id"]])
+
+        turn, response = self.request(
+            "POST", "/v1/copilot/sessions/" + session_a["session_id"] + "/turn",
+            {"message": "Stay in project A"}, principal="builder",
+        )
+        self.assertEqual(turn["status"], "200 OK")
+        self.assertEqual(response["content"], "scoped")
+        self.assertEqual(copilot.project_ids, [project_a["project_id"]])
+        self.assertNotEqual(session_a["project_id"], session_b["project_id"])
+
+    def test_copilot_session_rejects_non_string_project_id(self):
+        class FakeCopilot:
+            def respond(self, message, *, history=()):
+                return CopilotResponse("unused", (), 1)
+
+        sessions = SCCCopilotSessionService(
+            copilot=FakeCopilot(), memory=CopilotMemoryStore(self.service.store.database)
+        )
+        self.app = create_app(
+            self.service, "unit-test-token", copilot_sessions=sessions,
+            principal_resolver=trusted_test_resolver,
+        )
+        result, body = self.request(
+            "POST", "/v1/copilot/sessions",
+            {"title": "Invalid scope", "project_id": 42}, principal="builder",
+        )
+        self.assertEqual(result["status"], "400 Bad Request")
+        self.assertIn("project_id", body["error"])
+
+
+
+    def _create_governed_intent(self, suffix="api"):
+        _, project = self.request("POST", "/v1/projects", {"name": f"Governed {suffix}"})
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": f"Task {suffix}"
+        })
+        _, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": f"Objective {suffix}"
+        })
+        _, plan = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [{"task_id": task["task_id"]}]},
+        )
+        published, _ = self.request(
+            "POST", f"/v1/plan-revisions/{plan['plan_id']}/publish", {}
+        )
+        self.assertEqual(published["status"], "200 OK")
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        authorization = governance.authorize(
+            project_id=project["project_id"],
+            plan_id=plan["plan_id"],
+            task_id=task["task_id"],
+            principal_id="trusted-owner-1",
+            decision="ALLOW",
+            policy_version="test-v1",
+            limits={},
+            expires_at="2099-01-01T00:00:00+00:00",
+            request_digest="a" * 64,
+        )
+        intent, created = governance.create_intent(
+            authorization.authorization_id,
+            idempotency_key=f"governed-{suffix}",
+            request_digest="a" * 64,
+        )
+        self.assertTrue(created)
+        return governance, project, task, authorization, intent
+
+    def test_execution_authorization_read_api_returns_minimal_record(self):
+        _, project, task, authorization, _ = self._create_governed_intent("authorization")
+        result, body = self.request(
+            "GET", f"/v1/execution-authorizations/{authorization.authorization_id}"
+        )
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(body["authorization_id"], authorization.authorization_id)
+        self.assertEqual(body["project_id"], project["project_id"])
+        self.assertEqual(body["task_id"], task["task_id"])
+        self.assertEqual(body["decision"], "ALLOW")
+        self.assertEqual(body["request_digest"], "a" * 64)
+        self.assertNotIn("principal_id", body)
+        self.assertNotIn("revocation_reason", body)
+
+    def test_dispatch_intent_read_and_fenced_submission_lifecycle(self):
+        _, _, _, authorization, intent = self._create_governed_intent("fenced")
+        result, body = self.request(
+            "GET", f"/v1/execution-dispatch-intents/{intent.intent_id}"
+        )
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(body["intent_id"], intent.intent_id)
+        self.assertEqual(body["authorization_id"], authorization.authorization_id)
+        self.assertEqual(body["state"], "PREPARED")
+        self.assertIsNone(body["runtime_execution_id"])
+
+        claim_result, claim = self.request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
+            {"lease_seconds": 60},
+            principal="cayu-bridge-1",
+        )
+        self.assertEqual(claim_result["status"], "200 OK")
+        self.assertEqual(claim["state"], "CLAIMED")
+        self.assertEqual(claim["fencing_token"], 1)
+
+        stale_start, _ = self.request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
+            {"fencing_token": 0},
+            principal="cayu-bridge-1",
+        )
+        self.assertEqual(stale_start["status"], "409 Conflict")
+
+        started_result, started = self.request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
+            {"fencing_token": 1},
+            principal="cayu-bridge-1",
+        )
+        self.assertEqual(started_result["status"], "200 OK")
+        self.assertEqual(started["state"], "SUBMISSION_STARTED")
+
+        stale_runtime, _ = self.request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
+            {
+                "fencing_token": 0,
+                "runtime_name": "cayu", "runtime_execution_id": "stale-task",
+                "status": "QUEUED",
+            },
+            principal="cayu-bridge-1",
+        )
+        self.assertEqual(stale_runtime["status"], "409 Conflict")
+
+        runtime_result, recorded = self.request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
+            {
+                "fencing_token": 1,
+                "runtime_name": "cayu", "runtime_execution_id": "cayu-task-001",
+                "status": "QUEUED",
+            },
+            principal="cayu-bridge-1",
+        )
+        self.assertEqual(runtime_result["status"], "200 OK")
+        self.assertEqual(recorded["state"], "SUBMITTED")
+        self.assertEqual(recorded["runtime_execution_id"], "cayu-task-001")
+
+    def test_worker_transition_rejects_body_identity_not_matching_verified_workload(self):
+        _, _, _, _, intent = self._create_governed_intent("worker-spoof")
+        result, body = self.request(
+            "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
+            {"worker_id": "attacker-selected-worker", "lease_seconds": 60},
+            principal="verified-worker",
+        )
+        self.assertEqual(result["status"], "400 Bad Request")
+        self.assertIn("lease_seconds only", body["error"])
+
+    def test_worker_transition_fails_closed_without_workload_resolver(self):
+        _, _, _, _, intent = self._create_governed_intent("worker-no-resolver")
+        app = create_app(self.service, "unit-test-token")
+        raw = json.dumps({"lease_seconds": 60}).encode()
+        environ = {
+            "REQUEST_METHOD": "POST",
+            "PATH_INFO": f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
+            "QUERY_STRING": "",
+            "CONTENT_LENGTH": str(len(raw)),
+            "wsgi.input": io.BytesIO(raw),
+            "HTTP_AUTHORIZATION": "Bearer unit-test-token",
+        }
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        payload = b"".join(app(environ, start_response))
+        self.assertEqual(captured["status"], "403 Forbidden")
+        self.assertEqual(json.loads(payload)["error"], "forbidden")
+
+    def test_execution_dispatch_intent_machine_api_requires_bearer_token(self):
+        result, body = self.request(
+            "POST", "/v1/execution-dispatch-intents/intent-1/claim",
+            {"lease_seconds": 60},
+            token="invalid-token",
+        )
+        self.assertEqual(result["status"], "401 Unauthorized")
+        self.assertEqual(body["error"], "unauthorized")
+
+    def test_execution_authorization_read_api_returns_not_found_for_unknown_id(self):
+        result, body = self.request(
+            "GET", "/v1/execution-authorizations/auth-does-not-exist"
+        )
+        self.assertEqual(result["status"], "404 Not Found")
+        self.assertIn("Authorization not found", body["error"])
+
+
+    def _create_opportunity_dispatch_intent(self):
+        _, project = self.request("POST", "/v1/projects", {"name": "Opportunity dispatch"})
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Evaluate opportunity"
+        })
+        _, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": "Opportunity plan"
+        })
+        _, plan = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [{"task_id": task["task_id"]}]},
+        )
+        self.request("POST", f"/v1/plan-revisions/{plan['plan_id']}/publish", {})
+        payload = {
+            "project_id": project["project_id"],
+            "plan_id": plan["plan_id"],
+            "scc_task_id": task["task_id"],
+            "request_id": "request-opportunity-1",
+            "idea": "Evaluate a governed opportunity",
+            "context": {"sector": "software"},
+        }
+        digest = opportunity_request_digest(**payload)
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        authorization = governance.authorize(
+            project_id=project["project_id"],
+            plan_id=plan["plan_id"],
+            task_id=task["task_id"],
+            principal_id="trusted-owner-1",
+            decision="ALLOW",
+            policy_version="test-v1",
+            limits={"max_tokens": 10000},
+            expires_at="2099-01-01T00:00:00+00:00",
+            request_digest=digest,
+        )
+        intent, _ = governance.create_intent(
+            authorization.authorization_id,
+            idempotency_key="opportunity-dispatch-1",
+            request_digest=digest,
+        )
+        body = {
+            **payload,
+            "authorization_ref": authorization.authorization_id,
+            "request_digest": digest,
+        }
+        return intent, body
+
+    def test_opportunity_intent_dispatch_requires_execution_principal(self):
+        intent, body = self._create_opportunity_dispatch_intent()
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/dispatch"
+
+        # A valid service bearer alone is insufficient for a human-authorized dispatch.
+        result, response = self.request("POST", path, body)
+        self.assertEqual(result["status"], "403 Forbidden")
+        self.assertEqual(response["error"], "forbidden")
+
+        app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "viewer", frozenset({"copilot:use"}), "test-issuer"
+            ),
+        )
+        previous = self.app
+        self.app = app
+        try:
+            result, response = self.request("POST", path, body)
+            self.assertEqual(result["status"], "403 Forbidden")
+            self.assertEqual(response["error"], "forbidden")
+        finally:
+            self.app = previous
+
+    def test_opportunity_intent_dispatch_calls_cayu_only_after_scope_and_digest_checks(self):
+        from unittest.mock import patch
+
+        intent, body = self._create_opportunity_dispatch_intent()
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/dispatch"
+        app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "trusted-owner-1", frozenset({"execution:dispatch"}), "test-issuer"
+            ),
+        )
+        previous = self.app
+        self.app = app
+        try:
+            with patch("scc_core.api._submit_to_cayu") as submit:
+                submit.return_value = {
+                    "task_id": "cayu-task-001",
+                    "dispatch_intent_ref": intent.intent_id,
+                    "status": "SUBMITTED",
+                }
+                result, response = self.request("POST", path, body)
+                self.assertEqual(result["status"], "202 Accepted")
+                self.assertEqual(response["task_id"], "cayu-task-001")
+                self.assertEqual(
+                    submit.call_args.args[0]["dispatch_intent_ref"], intent.intent_id
+                )
+                reservation = BudgetLedger(self.service.store.database).get(intent.intent_id)
+                self.assertEqual(reservation.state, "RESERVED")
+                self.assertEqual(reservation.reserved_tokens, 10000)
+
+            altered = dict(body, idea="Different content with old digest")
+            with patch("scc_core.api._submit_to_cayu") as submit:
+                result, response = self.request("POST", path, altered)
+                self.assertEqual(result["status"], "403 Forbidden")
+                self.assertEqual(response["error"], "forbidden")
+                submit.assert_not_called()
+        finally:
+            self.app = previous
+
+
+    def test_opportunity_reconciliation_endpoint_requires_dedicated_trusted_permission(self):
+        intent, _body = self._create_opportunity_dispatch_intent()
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/reconcile"
+        previous = self.app
+        try:
+            self.app = create_app(
+                self.service,
+                "unit-test-token",
+                principal_resolver=lambda _env: AuthenticatedPrincipal(
+                    "dispatcher-only", frozenset({"execution:dispatch"}), "test-issuer"
+                ),
+            )
+            denied, body = self.request("POST", path, {})
+            self.assertEqual(denied["status"], "403 Forbidden")
+            self.assertEqual(body["error"], "forbidden")
+
+            self.app = create_app(
+                self.service,
+                "unit-test-token",
+                principal_resolver=lambda _env: AuthenticatedPrincipal(
+                    "reconciler-1", frozenset({"execution:reconcile"}), "test-issuer"
+                ),
+            )
+            unavailable, body = self.request("POST", path, {})
+            self.assertEqual(unavailable["status"], "503 Service Unavailable")
+            self.assertEqual(body["error"], "runtime_unavailable")
+        finally:
+            self.app = previous
+
+
+    def test_route_c11_endpoint_fails_closed_without_application(self):
+        result, body = self.request(
+            "POST", "/v1/route-c/c11/authorize", {}, principal="reviewer-1"
+        )
+        self.assertEqual(result["status"], "503 Service Unavailable")
+        self.assertEqual(body["error"], "runtime_unavailable")
+
+    def test_route_c11_endpoint_requires_trusted_principal_and_permission(self):
+        class FakeRouteC:
+            def authorize_stage_11(self, **_kwargs):
+                raise AssertionError("must not be called")
+
+        self.app = create_app(
+            self.service, "unit-test-token", route_c_application=FakeRouteC()
+        )
+        denied, body = self.request(
+            "POST", "/v1/route-c/c11/authorize", {}, principal="spoofed"
+        )
+        self.assertEqual(denied["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+        self.app = create_app(
+            self.service, "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "viewer-1", frozenset({"copilot:use"}), "test-issuer"
+            ),
+            route_c_application=FakeRouteC(),
+        )
+        denied, body = self.request("POST", "/v1/route-c/c11/authorize", {})
+        self.assertEqual(denied["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+    def test_route_c11_endpoint_uses_verified_identity_and_rejects_body_identity(self):
+        calls = []
+        allowed_fields = {
+            "c6_dossier_id", "c10_dossier_id", "c6_review_id", "c10_review_id",
+            "c6_decision_id", "c10_decision_id", "plan_id", "task_id",
+            "action", "motor_id", "idea", "context",
+            "authorization_idempotency_key", "dispatch_idempotency_key",
+        }
+
+        class FakeRouteC:
+            def authorize_stage_11(self, *, principal, payload):
+                if set(payload) != allowed_fields:
+                    raise ValueError("unsupported Route C fields")
+                calls.append((principal.principal_id, dict(payload)))
+                return {
+                    "authorization_id": "auth-1",
+                    "dispatch_intent_id": "intent-1",
+                    "created_or_reused": "CREATED",
+                }
+
+        self.app = create_app(
+            self.service, "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "verified-reviewer", frozenset({"route-c:authorize-execution"}),
+                "test-issuer",
+            ),
+            route_c_application=FakeRouteC(),
+        )
+        payload = {field: "value" for field in allowed_fields}
+        payload["context"] = {}
+        accepted, response = self.request(
+            "POST", "/v1/route-c/c11/authorize", payload
+        )
+        self.assertEqual(accepted["status"], "201 Created")
+        self.assertEqual(calls[0][0], "verified-reviewer")
+
+        spoofed = dict(payload, execution_principal_id="attacker")
+        rejected, body = self.request(
+            "POST", "/v1/route-c/c11/authorize", spoofed
+        )
+        self.assertEqual(rejected["status"], "400 Bad Request")
+        self.assertIn("unsupported Route C fields", body["error"])
+
+if __name__ == "__main__":
+    unittest.main()

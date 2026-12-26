@@ -1,0 +1,44 @@
+{
+  "schema_version": "1.0.0",
+  "project": "AGENT-COMPONENTS-LAB",
+  "execution_mode": "MANUAL_BOOTSTRAP_UNTIL_CAYU_ADAPTER_VALIDATED",
+  "agent_roles": [
+    {
+      "id": "prompt-engineering-agent",
+      "path": "agents/prompt-engineering-agent/AGENT.md",
+      "responsibility": "author_component_specific_prompts"
+    },
+    {
+      "id": "component-evaluation-agent",
+      "path": "agents/component-evaluation-agent/AGENT.md",
+      "responsibility": "evaluate_one_component_and_write_evidence"
+    },
+    {
+      "id": "evaluation-evidence-reviewer",
+      "path": "agents/evaluation-evidence-reviewer/AGENT.md",
+      "responsibility": "independently_audit_evaluation_artifacts"
+    }
+  ],
+  "workflow": [
+    "DISCOVERED",
+    "IDENTITY_VERIFIED",
+    "PROMPT_DRAFT",
+    "PROMPT_READY",
+    "EVALUATION_IN_PROGRESS",
+    "EVALUATION_SUBMITTED",
+    "REVIEW_IN_PROGRESS",
+    "PASS",
+    "PASS_WITH_FINDINGS",
+    "REVISION_REQUIRED",
+    "BLOCKED",
+    "REJECTED"
+  ],
+  "constraints": {
+    "parallel_component_limit": 1,
+    "default_execution": "STATIC_READ_ONLY",
+    "functional_execution_requires_authorization": true,
+    "integration_requires_scc_governance": true,
+    "reviewer_must_be_independent": true
+  },
+  "initial_queue": []
+}

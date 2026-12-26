@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://scc.local/schemas/ecc-execution-evidence.schema.json",
+  "title": "ECC Sandbox Execution Evidence",
+  "description": "Immutable evidence envelope returned to SCC after an authorized sandbox attempt. Evidence does not itself establish acceptance.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "run_id", "proposal_id", "authorization_id", "source_hash", "sandbox_image_digest", "command", "started_at", "finished_at", "terminal_status", "exit_code", "resource_usage", "artifacts", "environment", "model_attribution"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "run_id": {"type": "string", "minLength": 1},
+    "proposal_id": {"type": "string", "pattern": "^[a-f0-9]{20}$"},
+    "authorization_id": {"type": "string", "minLength": 8},
+    "source_hash": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+    "sandbox_image_digest": {"type": "string", "pattern": "^sha256:[a-f0-9]{64}$"},
+    "command": {
+      "type": "object",
+      "required": ["executable", "args"],
+      "properties": {
+        "executable": {"type": "string"},
+        "args": {"type": "array", "items": {"type": "string"}}
+      },
+      "additionalProperties": false
+    },
+    "started_at": {"type": "string", "format": "date-time"},
+    "finished_at": {"type": "string", "format": "date-time"},
+    "terminal_status": {"enum": ["passed", "failed", "timed_out", "killed", "rejected", "runner_error"]},
+    "exit_code": {"type": ["integer", "null"]},
+    "resource_usage": {
+      "type": "object",
+      "required": ["wall_seconds", "cpu_seconds", "peak_memory_mb", "peak_disk_mb", "peak_pids"],
+      "properties": {
+        "wall_seconds": {"type": "number", "minimum": 0},
+        "cpu_seconds": {"type": "number", "minimum": 0},
+        "peak_memory_mb": {"type": "integer", "minimum": 0},
+        "peak_disk_mb": {"type": "integer", "minimum": 0},
+        "peak_pids": {"type": "integer", "minimum": 0}
+      },
+      "additionalProperties": false
+    },
+    "artifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "sha256", "size_bytes", "media_type"],
+        "properties": {
+          "path": {"type": "string"},
+          "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
+          "size_bytes": {"type": "integer", "minimum": 0},
+          "media_type": {"type": "string"}
+        },
+        "additionalProperties": false
+      }
+    },
+    "logs": {
+      "type": "object",
+      "properties": {
+        "stdout_redacted": {"type": "string"},
+        "stderr_redacted": {"type": "string"},
+        "redaction_applied": {"type": "boolean"}
+      },
+      "additionalProperties": false
+    },
+    "environment": {
+      "type": "object",
+      "required": ["runtime", "host_identity", "network_policy", "credentials_present"],
+      "properties": {
+        "runtime": {"type": "string"},
+        "host_identity": {"type": "string"},
+        "network_policy": {"const": "deny"},
+        "credentials_present": {"const": false},
+        "gpu_device_identity": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    },
+    "model_attribution": {
+      "type": "object",
+      "required": ["evaluator_id", "model_id", "prompt_version"],
+      "properties": {
+        "evaluator_id": {"type": "string"},
+        "model_id": {"type": "string"},
+        "prompt_version": {"type": "string"}
+      },
+      "additionalProperties": false
+    },
+    "scc_acceptance": {
+      "type": "object",
+      "required": ["status", "decision_id"],
+      "properties": {
+        "status": {"enum": ["pending", "accepted", "rejected", "needs_review"]},
+        "decision_id": {"type": ["string", "null"]},
+        "rationale": {"type": ["string", "null"]}
+      },
+      "additionalProperties": false
+    }
+  }
+}
