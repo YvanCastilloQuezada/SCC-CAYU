@@ -2166,3 +2166,8 @@ SCC ahora exige que el dossier contenga el reviewer `scc.reviewer` aprobado, con
 ### 24.44.3 Alineación del contador de uso en SCC
 
 La segunda CI identificó seis fallos por un contrato de uso todavía limitado a cinco sesiones. Se corrigió el conjunto de sesiones esperadas en SCC para incluir `reviewer` (commit `dedd44cd6862fbeae68d624e49d13aca2d164f5f`). El workflow OPC y el contenedor SCC habían pasado; se repite la suite completa.
+
+
+### 24.44.4 Aserción de tokens actualizada
+
+La tercera CI tuvo 723 passed, 34 subtests y una única aserción desactualizada que esperaba 75 tokens en vez de 90 para seis sesiones. Se corrigió en `ce3d0e8df9de83a0e89d62b38a9d5a67b604e895`. CI pendiente de repetición.
