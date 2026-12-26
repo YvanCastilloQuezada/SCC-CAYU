@@ -247,7 +247,11 @@ class DesignStandardStore:
             for a in artifacts:
                 if a["artifact_type"] not in latest or a["version"] > latest[a["artifact_type"]]["version"]:
                     latest[a["artifact_type"]] = dict(a)
-            manifest = {k: latest[k] for k in sorted(latest)}
+            manifest = {
+                key: {"artifact_id": item["artifact_id"], "artifact_type": item["artifact_type"],
+                      "version": item["version"], "content_digest": item["content_digest"]}
+                for key, item in sorted(latest.items())
+            }
             if set(manifest) != set(DESIGN_ARTIFACTS):
                 raise ConflictError("formal review requires all eleven Design Package artifacts")
             for artifact in manifest.values():
@@ -297,6 +301,12 @@ class DesignStandardStore:
                                   (project_id,)).fetchone()
             if review is None or review["decision"] != "APPROVED":
                 raise ConflictError("formal design review APPROVED is required")
+            if review["artifact_manifest_digest"] != _digest({
+                key: {"artifact_id": item["artifact_id"], "artifact_type": item["artifact_type"],
+                      "version": item["version"], "content_digest": item["content_digest"]}
+                for key, item in sorted(latest.items())
+            }):
+                raise ConflictError("formal review does not match the latest Design Package versions")
             manifest = {"route": route, "phases": phase_map, "artifacts": latest,
                         "controls": latest_controls, "review_id": review["review_id"],
                         "review_manifest_digest": review["artifact_manifest_digest"]}
