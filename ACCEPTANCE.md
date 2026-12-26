@@ -16,3 +16,8 @@
 | Security | auth/loopback/network tests | observed settings and denied unauthorized requests | Not run |
 
 No item may be marked PASS based on successful file creation alone.
+
+
+## Acceptance gate — native CAYU task creation receipt
+
+A governed E2E is not accepted as replay-safe until the SCC operation identity and request digest are passed through a supported public CAYU boundary that invokes native `TaskCreationOperation` and returns its durable receipt. The current public scoped `POST /tasks` route invokes `TaskStore.create_task`; deterministic task IDs and existing-task lookup do not prove atomic create/replay after an ambiguous timeout. Required tests: exact replay, conflicting content under the same operation ID, restart recovery, cancellation after commit and receipt-write rollback.
