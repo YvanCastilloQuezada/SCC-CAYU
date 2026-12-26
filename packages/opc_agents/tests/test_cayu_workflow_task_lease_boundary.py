@@ -34,7 +34,7 @@ def test_child_steps_never_attach_the_parent_task_lease():
     )
 
 
-def test_all_five_agent_steps_use_the_same_workflow_options():
+def test_all_six_model_contributions_use_the_same_workflow_options():
     tree = _workflow_tree()
     step_calls = [
         node
@@ -43,7 +43,7 @@ def test_all_five_agent_steps_use_the_same_workflow_options():
         and isinstance(node.func, ast.Name)
         and node.func.id == "step"
     ]
-    assert len(step_calls) == 5
+    assert len(step_calls) == 6
     assert all(
         any(keyword.arg == "run_options" for keyword in call.keywords)
         for call in step_calls
