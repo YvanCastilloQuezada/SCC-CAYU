@@ -1914,3 +1914,6 @@ Se realizó una segunda pasada de endurecimiento sobre la implementación ejecut
 7. La API de Design Standard valida campos obligatorios y opcionales por endpoint y rechaza campos desconocidos o ausentes como errores de validación.
 
 **Límite de verificación:** estos cambios están publicados en la rama de integración, pero no se declara suite ejecutada ni CI verde sobre el nuevo HEAD. Tampoco se declara E2E real de CAYU. Permanecen pendientes la comprobación automatizada del HEAD exacto, la autenticidad de referencias externas de evidencia, la garantía de identidad humana productiva y la atomicidad distribuida entre la autorización SCC existente y el estado del Snapshot. PR #52 permanece abierto como Draft; no se fusiona ni se habilita ejecución productiva.
+
+8. Una decisión terminal de aceptación queda protegida contra una segunda decisión contradictoria sobre el mismo Snapshot; la selección de la revisión formal más reciente usa orden determinista.
+
