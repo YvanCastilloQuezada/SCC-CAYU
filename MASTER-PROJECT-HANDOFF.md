@@ -671,3 +671,11 @@ Se incorporó en el documento rector, sección 24.12, una matriz única que cone
 La matriz conserva la separación entre trabajo y decisión: SCC decide; especialistas y QCID producen/revisan evidencia; CAYU ejecuta después de la autorización G9. Se explicitan los hard stops de G4/G7/G8/G9, la diferencia entre aceptación G10 y release G11, y el uso de las etapas 13–14 como mantenimiento/aprendizaje que alimentan una nueva iteración, sin inventar G12.
 
 **Límite:** actualización normativa/documental. No se añadieron gates automatizados ni se ejecutaron pruebas/E2E. La cobertura operativa sigue requiriendo demostrar persistencia y enforcement en runtime. PR #52 permanece Draft, abierto y sin merge.
+
+## 18. Implementación de intake híbrido y auditoría de gates — 2026-12-26
+
+Se extendió `packages/opc_agents/src/opc_agents/project_intake.py` para seleccionar Ruta C mediante `project_kind=HYBRID`. La clasificación exige workstreams NEW y EXISTING, owners/scope, IDs únicos y dependencias resolubles; los workstreams SHARED exigen owners de proveedor y consumidor. Se añadieron pruebas para la partición válida y rechazos de entradas incompletas. Se actualizó `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md`.
+
+La inspección de `execution_governance.py`, `governed_dispatch.py` y `api.py` confirma autorización persistente, digest exacto, idempotencia, permisos y fencing. No demuestra todavía un registro persistente de decisiones G0–G11 vinculado a cada fase de Ruta A/B/C ni enforcement de todos esos gates en cada transición. El intake no debe confundirse con ese enforcement.
+
+**Validación:** archivos releídos desde GitHub; pruebas añadidas, no ejecutadas. No se crea un segundo motor de gates ni otro almacén de gobierno. El siguiente trabajo debe localizar el `LifecycleGovernanceService` existente citado por la documentación y reutilizarlo; no se inferirá una ruta de archivo ni se creará un sustituto. PR #52 permanece Draft, abierto y sin merge.
