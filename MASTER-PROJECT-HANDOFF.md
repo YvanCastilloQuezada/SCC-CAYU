@@ -1437,3 +1437,18 @@ fallo del kernel, daño del dispositivo ni corrupción física. Tampoco cubre
 backup/restauración, multi-host o E2E HTTP completo SCC→CAYU.
 
 PR #56 continúa Draft, abierta y sin fusionar.
+
+### Recuperación tras muerte abrupta del proceso escritor — CI 2026-12-26
+
+Se incorporó y ejecutó en CI una prueba de fallo abrupto real del proceso, distinta de la simulación mediante excepción:
+
+- Test: `test_dispatch_bridge_recovers_after_writer_process_dies_post_commit` en `cayu-app/tests/test_opportunity_dispatch.py`.
+- Un proceso hijo abre CAYU 0.28.0 con `SQLiteTaskStore`, despacha una intención SCC en estado SUBMITTED y ejecuta `os._exit(73)` después de que la operación nativa de creación retorna desde SQLite y antes de que el bridge reciba el acknowledgement.
+- El proceso padre comprueba el código de salida 73 y la señal posterior al commit; abre una instancia CAYU nueva sobre la misma base y reintenta la intención.
+- Se verifica recuperación de la misma tarea, exactamente una tarea persistida y rechazo de reutilización del mismo operation_id con contenido inmutable alterado (`TaskCreationConflict`).
+
+**Evidencia CI:** workflow run `51924886091`, 4/4 jobs completados con éxito. En `cayu-app`: `cayu check --fail-on warning --json` devolvió `diagnostics: []`; suite CAYU: 69 passed, 1 warning de deprecación Starlette/httpx; adaptador OPC ArtifactStore: 4 passed. La prueba de muerte abrupta está incluida en los 69 tests.
+
+**Alcance:** evidencia de recuperación de la operación SQLite confirmada frente a muerte del proceso escritor después del commit, bajo el escenario reproducible de esta prueba. No certifica pérdida de energía, fallo del kernel/host, corrupción física, fallos del dispositivo, recuperación de copias de seguridad ni operación multi-host. `diagnostics: []` no es certificación de seguridad o readiness productivo.
+
+**Siguiente endurecimiento:** copia lógica y restauración SQLite usando `sqlite3.Connection.backup()`, con reapertura CAYU, replay idempotente y comprobaciones de integridad y claves foráneas. No copiar archivos SQLite activos con operaciones de archivos ordinarias ni habilitar producción.
