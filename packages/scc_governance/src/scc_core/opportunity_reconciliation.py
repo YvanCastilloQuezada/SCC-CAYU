@@ -305,7 +305,7 @@ def verify_cayu_opportunity_evidence(
         result.get("usage_digest_sha256") != usage_digest_hex
         or receipt.get("usage_digest_sha256") != usage_digest_hex
     ):
-        raise ConflictError("CAYU usage digest does not match the measured usage payload")
+        raise ConflictError("CAYU usage_digest_sha256 does not match the measured usage payload")
 
     artifact_id = _required_text(receipt.get("artifact_id"), "artifact_id")
     artifact = artifact_reader(runtime_id, artifact_id)
