@@ -462,3 +462,10 @@ Los fallos de PR #13 deben corregirse en la sucesora reconciliada, no mediante c
 ## Gate transversal adicional: recibo nativo de creación CAYU
 
 Cada corrida E2E debe demostrar que la creación de la tarea CAYU consume el Dispatch Intent autorizado y devuelve el recibo durable de `TaskCreationOperation`. La ruta pública actual `POST /tasks` usa `TaskStore.create_task`; por tanto, la prueba de una tarea creada no es suficiente para demostrar replay seguro ante timeout ambiguo. Hasta disponer de una frontera pública soportada que invoque la operación nativa y retenga el recibo atómicamente, la corrida puede demostrar el flujo nominal, pero no se acepta como prueba de recuperación/idempotencia productiva.
+
+
+## Reconciliación de ingreso y evaluación — 2026-12-26
+
+La secuencia general se ha corregido en el documento rector (edición 1.6.0). El usuario ingresa por Copilot; SCC registra administrativamente sin aprobar; Memory Manager recupera contexto; Project Director dirige clasificación preliminar; Discovery, prefactibilidad y factibilidad preceden a la decisión SCC; solo después se formalizan objetivos y alcance, se diseña, se fija Snapshot/digest y se solicita autorización de ejecución. La ejecución CAYU y la aceptación SCC/QCID son etapas posteriores y distintas.
+
+Esta reconciliación es documental. No acredita que todas las transiciones estén aplicadas como enforcement runtime. Las pruebas deben demostrar estado, autoridad, evidencia, rechazo de transiciones prematuras y recuperación. Se mantiene el gate nativo de `TaskCreationOperation`: el adaptador actual que utiliza `CayuApp.create_task` no acredita recibo/replay atómico ante timeout ambiguo. No habilitar despacho productivo hasta cerrar ese contrato y la E2E completa.
