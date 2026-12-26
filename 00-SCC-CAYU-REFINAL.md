@@ -1742,3 +1742,31 @@ Se inspeccionaron de nuevo los archivos activos de la rama: `cayu-app/README.md`
 **Siguiente implementación autorizable técnicamente:** seleccionar primero el mecanismo de identidad humana real disponible en el entorno y definir el contrato de claims confiables. Para workload, implementar/verificar un verificador de credenciales machine-to-machine con issuer, audience, motor, subject, expiración, key id, rotación y protección anti-replay persistente; integrar su resultado con `workload_principal_resolver`. No aceptar identidad desde JSON ni desde headers arbitrarios. Añadir pruebas negativas de firma inválida, audiencia/issuer incorrectos, expiración, replay, motor no autorizado y separación entre identidad humana y workload.
 
 **Estado:** auditoría de código/documentación completada. No se cambió el contrato de autenticación ni se habilitó deployment. No se ejecutaron tests, lint, compile ni E2E. La rama no dispone de proveedor humano real; no se inventa uno para cerrar artificialmente esta brecha.
+
+
+## 24.33 Absorción de identidad workload y servicio SCC en la línea canónica — 2026-12-26
+
+Se contrastaron PR #29–#32 con el HEAD de esta rama. El código de identidad HMAC, Motor Registry, bootstrap administrativo, servidor SCC y deployment existía en una cadena separada de PRs, pero no estaba absorbido en la línea #51/#52. La ausencia se comprobó directamente: los módulos `workload_auth.py`, `motor_registry.py`, `server.py`, `Dockerfile.scc` y el servicio SCC de Compose no existían en el HEAD previo de esta rama.
+
+**Absorción realizada en esta rama de integración:**
+
+- Se incorporaron `workload_auth.py` y `motor_registry.py` desde la implementación previamente validada de PR #29.
+- Se incorporó el bootstrap de una sola vez mediante `scc-admin bootstrap-motor`, reutilizando el mismo Motor Registry y sin crear un segundo ledger ni permisos de despacho.
+- Se incorporó `AuthenticatedPrincipal.motor_id` para transportar la identidad de motor verificada.
+- Se conectó `WorkloadTokenVerifier` al `create_app()` canónico cuando existe configuración protegida `SCC_WORKLOAD_TOKEN_KEYS`; los resolvers explícitamente inyectados continúan disponibles para pruebas.
+- Las mutaciones de ciclo de vida worker verifican también la vinculación activa issuer/subject/motor en el Motor Registry.
+- Se incorporaron `scc_core.server.create_deployment_app()`, `Dockerfile.scc` y el servicio SCC separado en `compose.yaml`, manteniendo CAYU en su propio servicio, puerto y volumen.
+- Se portaron las pruebas de identidad, API, bootstrap, servidor y frontera multiproceso, además de la prueba del cliente OPC.
+- Se restauró en CI el job de construcción y liveness aislado del contenedor SCC.
+
+**Límites que permanecen explícitos:**
+
+1. La implementación de PR #24 es un proveedor humano de desarrollo, no un IdP productivo. No se elevó a producción ni se inventó un proveedor externo.
+2. El servidor SCC incorporado usa un runtime deliberadamente no disponible; el servicio de identidad/worker puede arrancar y responder, pero no se declara dispatch productivo.
+3. La fachada Route C y el resolver de identidad humana/credenciales del ledger todavía requieren composición con un proveedor humano confiable y una política contextual aprobada. El servidor básico no los configura automáticamente.
+4. El bootstrap CLI registra el motor y la vinculación workload; `operator_id` es un rótulo de auditoría declarado, no identidad humana autenticada.
+5. Los secretos reales, la provisión del motor, la rotación/revocación operativa y el despliegue local no se han ejecutado desde esta intervención.
+
+**Validación:** las suites de PR #29 y #32 tienen ejecuciones históricas satisfactorias en sus HEAD originales. La absorción en esta rama es un HEAD nuevo y debe validarse de nuevo. No se hereda el PASS histórico. La ejecución de CI del HEAD previo `d032bfed` falló en los tres jobs; por eso la validación de esta nueva integración es obligatoria.
+
+**Estado:** código y pruebas portados a `integration/canonical-e2e-routes-20261225`; PR #52 permanece abierto, Draft y sin merge. No se habilitó producción. Próximo paso: inspeccionar el resultado del nuevo CI, corregir cada fallo y completar las pruebas de integración de la composición SCC/Route C y el ciclo worker.
