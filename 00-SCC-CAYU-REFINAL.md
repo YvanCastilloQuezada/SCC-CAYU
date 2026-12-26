@@ -2193,3 +2193,8 @@ La prueba inicial asumió que el device estaba literal en `ExecStart`; el unit f
 ### 24.41.12 Preflight del worker exige reviewer
 
 El worker nativo ahora incluye `scc.reviewer` en `_REQUIRED_AGENTS`; no puede reclamar tareas si falta el reviewer. Se actualizaron pruebas del worker para verificar el bloqueo por reviewer ausente y el receipt v2 con identidad/generación. Commits: `95c10c8390d6272b8c8a3211bf7c955ac6c07d6a` y `3d34a4b0af235b984c8620660cbae05572aafbca`. CI pendiente.
+
+
+### 24.41.13 SQLite exclusivo en dependencias CAYU
+
+Se retiró el extra `postgres` de `cayu-app/pyproject.toml`; la dependencia queda `cayu[otel,server]==0.28.0`. La configuración de stores continúa usando SQLite (`data/cayu.db`). No se instala ni requiere PostgreSQL. Commit `eef75b220a5b0b7513961c3a2ac484f2fc6bbfe3`. CI pendiente.
