@@ -1775,3 +1775,8 @@ El PR #1 quedó `mergeable=true` y `mergeable_state=clean`. Workflow #2316 termi
 Workflow `51979532270`, HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`: **4/4 SUCCESS**. CAYU 71 passed + ArtifactStore 4 passed y `cayu check` sin diagnostics; OPC Agents 306 passed/1 skipped; SCC Governance 724 passed/34 subtests; SCC container build/start/liveness/stop SUCCESS. Permanece una advertencia no bloqueante Starlette/httpx.
 
 GitHub confirma el único PR abierto (#1) como `mergeable=true`, `mergeable_state=clean`. No se fusionó automáticamente a main. Las pruebas de componentes no equivalen a la E2E integral ni a producción.
+
+
+### 13.12 Pruebas de importación y configuración local
+
+Se añadió `packages/opc_agents/tests/test_protection_and_inference_presets.py` para importar el protocolo de protección sin side effects, comprobar separación GPU/puertos 11800/11801 y validar sintaxis de los scripts de despliegue, además de impedir comandos shell `set`/`exit`. No se ejecutan instaladores ni se habilitan servicios. CI pendiente.
