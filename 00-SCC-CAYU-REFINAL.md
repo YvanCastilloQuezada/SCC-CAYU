@@ -1842,3 +1842,19 @@ La prueba de tampering se modificó para alterar un carácter significativo del 
 Se crea una rama de revalidación a partir del HEAD de integración `cb370bfde805dd2d0c5eca0426b5220fdc0b33d8`. Incluye la absorción de workload HMAC, Motor Registry, servidor SCC aislado, bootstrap, cliente OPC con tokens de un solo uso, derivación de worker ID desde issuer/subject autenticados, contratos Route C de doce fases y las correcciones de regresión registradas en 24.34–24.38.
 
 La ejecución anterior `51893144272` confirmó CAYU, OPC y el contenedor SCC en PASS; SCC Governance registró 601 passed y un único fallo en la prueba de tampering por alterar bits de padding Base64URL. La prueba se corrigió para alterar un byte efectivo de la firma. Esta rama se utiliza para obtener una nueva ejecución CI sobre el código corregido, no para declarar el resultado anticipadamente.
+
+
+## 24.40 Absorción de D3, decisiones de recursos e identidad local de desarrollo — 2026-12-26
+
+Se amplió la auditoría a la cadena PR #23–#28. Se comprobó que contenía capacidades exclusivas ausentes de la línea #52 y se incorporaron al mismo árbol, sin crear un segundo SQLite ni otro motor:
+
+- **D3 / preparación de encargos:** `agent_preparation.py`, `lifecycle_preparation.py`, el contexto de ciclo de vida y el endpoint `POST /v1/lifecycle/preparations`. El endpoint exige principal confiable y permiso `lifecycle:prepare`, ensambla Project Director + Project Memory + Copilot Memory desde el SQLite canónico, verifica digest del contexto y persiste evidencia inmutable en el `audit_events` existente. El resultado es `PREPARED_PENDING_SCC_APPROVAL`; no autoriza ni despacha.
+- **Agent Director:** `ProjectContext` incorpora `lifecycle_context` y su digest SHA-256; ambos quedan vinculados en el prompt manifest como evidencia no confiable, no como instrucciones.
+- **Identidad local de desarrollo:** se incorporó `DevelopmentIdentityProvider`, pruebas de integración Copilot y el CLI `scc-dev-idp`. Solo se habilita con `SCC_ENVIRONMENT=development` y `SCC_DEV_IDP_ENABLED=true`. No es proveedor productivo ni se usa como identidad humana de producción.
+- **Decisiones de recursos:** se incorporaron la tabla append-only `governance_decisions`, sus triggers, validaciones de digest, idempotencia y revocación; además `GovernanceDecisionService` con política inyectada.
+- **Revisiones de recursos:** `GovernanceResourceStore` registra revisiones inmutables de `project_profile_revision` y `preparation_bundle_revision`, en el mismo archivo SQLite. `build_governance_decision_service()` compone recursos y decisiones sobre el mismo `SQLiteStore`.
+- **Documentación especializada:** se absorbieron los contratos D3, auditoría de decisiones, identidad de desarrollo, base de decisiones, servicio de decisiones, revisiones de recursos y los expedientes E2E de aceptación y rutas.
+
+**Límites preservados:** el proveedor de desarrollo no sustituye un IdP humano productivo; GovernanceDecisionService exige un authorization_resolver real y no crea roles por defecto; el adaptador D3 debe ser inyectado por el host y no produce aprobación, dispatch ni ejecución; las revisiones de recursos no implican aprobación. El servicio SCC predeterminado continúa fail-closed para runtime productivo.
+
+**Validación:** estas absorciones se incorporaron después del workflow verde 51893386256, por lo que todavía requieren una nueva suite completa. No heredan automáticamente el PASS anterior. Próximo paso: ejecutar CI de PR #52 sobre el HEAD que contiene 24.40 y corregir fallos reales. No fusionar PR #52 a main ni habilitar producción.
