@@ -1,62 +1,70 @@
-# Architecture Decision Record: CAYU as the operational core
+# Architecture Decision Record: SCC-CAYU governance and operational engine
 
-Status: Accepted as the initial architecture  
-Cayu target: 0.28.0
+Status: Accepted architecture; integration and production gates remain separately evidenced.
+CAYU target: 0.28.0.
 
 ## 1. System responsibilities
 
-### CAYU (operational authority)
+### SCC — governance authority
 
-Cayu is the sole owner of model inference, agents, task/session lifecycle, worker execution, tools, knowledge, memory, approvals, recovery, runtime budgets, evaluations, and execution environments.
+SCC owns business/project lifecycle, portfolio and opportunity governance, human decisions, project scope, Snapshot and digest, authorization, policy, workload identity registry, execution intent, evidence correlation, Project Director, Copilot, Memory Manager, Agent Selector, Prompt Director and QCID.
 
-The generated upstream application is the source of truth for its own application composition. This repository must not fork framework internals.
+SCC's human authority is distinct from service bearer credentials and workload identity. A development-only identity provider is available for local tests; no production human IdP is claimed by this repository.
 
-### SCC (governance authority; later phase)
+### CAYU 0.28.0 — operational authority
 
-SCC will own business concepts and decisions: portfolio, opportunity, project, business case, lifecycle gates, stakeholder decisions, financial budgets, schedule commitments, acceptance, and operational oversight.
+CAYU is the sole operational engine for task/session lifecycle, workers, agent execution, tools, model providers, runtime budgets, evaluations, knowledge and execution environments. CAYU does not replace SCC's business approval or acceptance authority.
 
-SCC will communicate with Cayu over authenticated, versioned public interfaces. It will not import Cayu's private Python modules or read/write Cayu's database.
+CAYU internal task/tool approvals remain CAYU runtime controls; they are not SCC business authorization.
+
+### Integration boundary
+
+SCC and CAYU use authenticated, versioned HTTP/IPC contracts. SCC owns authorization and dispatch intent; CAYU receives only the approved scope and performs operational work. The two services do not share SQLite files or private storage APIs.
 
 ## 2. Fault and ownership boundaries
 
-- Cayu can continue authorized work when SCC is offline.
-- SCC retains its own governance records when Cayu is offline.
-- A request from SCC is a request, not a grant of unlimited authority.
-- Identity, project scope, resource grants, budget limits, tool policy, and human approval are checked at the execution boundary.
-- Runtime budget and business/financial budget are separate domains.
-- A successful agent response is not automatically a governance approval or project acceptance.
+- SCC retains governance records when CAYU is offline.
+- CAYU may continue only work already authorized and accepted under the agreed execution contract.
+- A request from SCC is not an unlimited grant; the exact Snapshot, digest, authorization, project, plan, task, action and approved motor are checked.
+- Workload identity is cryptographically verified and bound to an active Motor Registry record.
+- Human approver, SCC service identity, CAYU operator and CAYU worker remain distinct principals.
+- Runtime budgets and business/financial budgets are separate domains.
+- Agent output, task completion and event presence are not automatically QCID PASS or SCC acceptance.
 
 ## 3. Deployment topology
 
-Initial topology is deliberately small:
-- one Cayu application service;
-- Cayu's generated web application/dashboard;
-- persistent Cayu storage;
-- optionally one or more separately managed Cayu workers when the generated app explicitly configures them;
-- an isolated Docker coding sandbox only when the app requires coding execution.
+The repository contains two isolated services:
 
-No database container is added without a verified need. SQLite is retained for a single-node initial deployment if generated project defaults support it. A multi-node deployment requires a deliberate PostgreSQL design and tested migration path.
+- CAYU 0.28.0 application on its own port and persistent `cayu_data` volume.
+- SCC Governance API on its own port and persistent `scc_data` volume.
+
+The SCC service has a deployment entry point, Dockerfile, Compose service and liveness check. Its default runtime adapter is deliberately unavailable for productive dispatch. Production human identity, contextual policy, trusted Route C composition and the public native task-creation replay seam remain explicit acceptance gates.
+
+No SQLite database is shared between SCC and CAYU. A single SCC SQLite database is shared by SCC governance modules, including lifecycle preparation, gate decisions, resource decisions, workload registry and evidence.
 
 ## 4. Repository strategy
 
-- `cayu-app/` is generated from the exact pinned upstream release.
-- `scripts/` and `deploy/` contain deployment glue only.
-- No GitHub Actions workflow is enabled by default; local validation is canonical, and Gitea compatibility is preferred.
-- Generated application changes are reviewed and must continue to pass the upstream `cayu check` contract.
+- `cayu-app/` tracks the pinned CAYU 0.28.0 application and only contains reviewed integration glue.
+- `packages/scc_governance/` owns SCC governance, identity verification, API and durable records.
+- `packages/opc_agents/` owns OPC agent preparation, lifecycle contracts and governance integrations.
+- `docs/` contains specialized contracts and evidence; the repository-root `00-SCC-CAYU-REFINAL.md` is the canonical living specification.
+- GitHub Actions validates CAYU, SCC, OPC and the SCC container. Historical results are never carried forward as PASS for a different HEAD.
+- Do not fork CAYU internals, access private stores, or introduce a second queue, task engine or dispatch ledger.
 
 ## 5. Version and migration policy
 
-Cayu 0.28.0 release notes say storage remains at revision 169 with compatibility floor 161 and no storage migration is required for 0.27.0 -> 0.28.0. Built-in ModelCompactor and PromptCacheCompactor execution-profile material moved from version 3 to 4; sessions using them require execution-profile adoption or a new session. This clean project creates new sessions and does not import historical sessions.
+CAYU 0.28.0 is the sole operational engine target. The repository must verify the exact pinned public API before using a capability. CAYU native `TaskCreationOperation` exists in its task-store contract, but the currently inspected public scoped HTTP `POST /tasks` route still invokes `TaskStore.create_task`, not `create_task_operation`. Do not claim safe ambiguous-timeout replay until a supported public host boundary exposes the durable operation receipt.
+
+SCC schema changes are additive and tested against reopened SQLite stores. Resource-scoped decisions and lifecycle gate decisions are distinct records in the same SCC database; they must not collide or create separate database files.
 
 ## 6. Security boundary
 
-- Bind public ingress to loopback until authenticated reverse-proxy/TLS deployment is configured.
-- `--dev` is local trusted development only.
-- Secrets are environment-injected and never committed.
-- Do not mount the whole host home directory.
-- Do not mount SSH keys, Git credentials, Docker socket, or model credentials into coding sandboxes.
-- Coding execution is not a hostile-code security boundary merely because it uses Docker. Follow Cayu's coding product documentation and use trusted repositories only.
-- Any external side effect requires an explicit policy and approval.
+- Public host bindings remain loopback-only unless authenticated reverse-proxy/TLS is explicitly configured.
+- `SCC_API_BEARER_TOKEN`, workload HMAC keys, `CAYU_SCC_DISPATCH_TOKEN` and CAYU operator BasicAuth are separate credentials.
+- Workload tokens are short-lived, audience-bound, issuer/subject/motor-bound, single-use and checked against the active Motor Registry binding.
+- The human development provider is disabled by default and cannot be used outside `SCC_ENVIRONMENT=development`.
+- No secrets, SSH keys, Git credentials or Docker socket are mounted into coding sandboxes.
+- Any external side effect requires contextual SCC policy and human authorization.
 
 
 ---
@@ -324,3 +332,10 @@ Use the following classifications consistently:
 7. Do not claim a multi-process E2E test has passed unless its exact run, commit and result are recorded.
 
 **Inspection boundary:** this correction was based on GitHub repository trees and files available on 2026-12-24, including SCC `main`, SCC's architecture branch tree and SCC-CAYU `main`. It did not inspect uncommitted local workstation state and does not claim to have run tests.
+
+
+## 7.11 Current integration reconciliation — 2026-12-26
+
+The integration branch absorbs the D3 preparation stack, development-only identity provider, resource-scoped decisions and revisions, HMAC workload identity, Motor Registry, SCC service deployment, CAYU gateway tests and E2E documentation from PR #23–#42 where applicable. The complete branch passed all four CI jobs in workflow 51894564707 before the latest documentation and native-task-boundary reconciliation. Current PR #52 remains Draft and unmerged.
+
+The remaining critical execution gap is explicit: `cayu-app/operations/opportunity_dispatch.py` still calls the public `CayuApp.create_task` path, which does not expose CAYU's native `TaskCreationOperation` durable replay receipt. A deterministic task ID and existing-task lookup do not prove atomic create/replay after an ambiguous timeout. The next integration must use a supported public CAYU host API, not private task-store access.
