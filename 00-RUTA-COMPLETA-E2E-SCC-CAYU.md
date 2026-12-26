@@ -1,9 +1,11 @@
 # 00 — RUTA COMPLETA E2E SCC-CAYU
 
 **Estado:** investigación/documentación en curso; E2E completa NO aprobada.
-**Fecha de corte:** 2026-12-23.
-**Rama:** test/scc-cross-process-workload-e2e-20261223.
-**PR:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/32
+**Fecha de corte:** 2026-12-26.
+**Rama de integración vigente:** `docs/intake-evaluation-sequence-20261226`.
+**PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/56
+
+Las referencias a PR #32 y ramas anteriores en el historial de este documento son evidencia histórica, no instrucciones para abrir otra ruta.
 **Arquitectura:** SCC gobierna y autoriza; CAYU 0.28.0 ejecuta. No crear otro motor, autorización, task store ni ciclo de vida.
 
 Este es el punto de entrada canónico para retomar la validación. Registrar cada cambio, comando, ejecución, SHA, CI, resultado, incidencia y decisión. No declarar una fase superada sin evidencia reproducible.
@@ -617,3 +619,46 @@ anteriores del ciclo completo y escenarios de fallo/recovery.
 PR #56 permanece Draft, abierta y sin fusionar. No se habilita ejecución
 productiva ni se declara aceptada ninguna fase de la E2E integral por el
 resultado de este workflow.
+
+
+---
+
+## 16. Consolidación canónica de identidad de ejecución — 2026-12-26
+
+### 16.1 Regla de continuidad
+
+Este trabajo continúa exclusivamente sobre la rama existente `docs/intake-evaluation-sequence-20261226` del PR #56. No se abre una rama funcional paralela ni otro PR para los mismos contratos. El PR #57, que inicialmente alojó el endurecimiento de identidad del worker, fue cerrado sin merge después de integrar sus cambios directamente en la rama del PR #56.
+
+### 16.2 Integración en código
+
+HEAD integrado: `0e5448734bff24a94a926c3702b0300ac61e7c9f`.
+
+Los ocho archivos modificados se encuentran en la rama canónica:
+- `cayu-app/operations/opportunity_worker.py`: el handler contrasta `worker_id` con el propietario del claim nativo y exige `claim_generation` entero positivo.
+- `cayu-app/integrations/http/__init__.py`: inspección HTTP proyecta identidad, generación y lease desde el Task nativo.
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`: el workflow task-bound exige identidad, lease y generación juntos; el recibo v2 incluye identidad de ejecutor y generación.
+- `packages/scc_governance/src/scc_core/cayu_evidence_verifier.py`: compara inspección nativa, resultado durable y recibo.
+- `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`: aplica la misma correlación durante la reconciliación efectiva.
+- `packages/scc_governance/tests/test_scc_cayu_opportunity_evidence.py`: pruebas negativas de sustitución de identidad/generación en inspección y recibo.
+- `packages/scc_governance/tests/test_scc_opportunity_reconciliation.py`: pruebas negativas de sustitución en reconciliación.
+- `MASTER-PROJECT-HANDOFF.md`: registro de decisión, alcance y evidencia.
+
+No se equipara la identidad del workload que registra submission con la identidad del worker CAYU que ejecuta la tarea. Son identidades distintas.
+
+### 16.3 Estado de CI del HEAD integrado
+
+Workflow: `51974254804` (run #2256), asociado al HEAD `0e5448734bff24a94a926c3702b0300ac61e7c9f`.
+
+Primer control observado:
+- `opc_agents`: SUCCESS.
+- `scc-container`: SUCCESS (build y liveness aislado).
+- `cayu-app`: en ejecución al registrar esta nota; `cayu check` ya completó con SUCCESS, tests y ArtifactStore aún no habían terminado.
+- `scc_governance`: en ejecución al registrar esta nota.
+
+No declarar CI completa hasta consultar el resultado terminal de los cuatro jobs y sus logs. La E2E cross-process SCC→CAYU con worker independiente y ArtifactStore real sigue sin acreditarse por este workflow.
+
+### 16.4 Criterio siguiente
+
+No crear otro harness ni duplicar el test HTTP existente. Inspeccionar y ampliar el paquete de pruebas E2E existente para que, además del proceso SCC independiente ya cubierto, arranque CAYU HTTP y el worker nativo como procesos separados, reutilice `submit_opportunity_evaluation`, SQLite temporal, `SCCAuthorizationAdapter` y ArtifactStore real. Antes de cambiar código, comprobar el entrypoint real de arranque, configuración, registro de agentes y dependencias existentes. La inferencia puede usar proveedor determinista de test; no se sustituyen por mocks SCC, dispatcher, task store, worker, adapter ni ArtifactStore.
+
+La primera prueba debe cubrir el tramo ya implementado autorización/intent → dispatch HTTP → tarea nativa → worker → recibo → artifact readback → reconciliación. Después se añaden escenarios de recuperación y fallos al mismo harness. No se considera terminada la E2E global por pasar las suites de componentes.
