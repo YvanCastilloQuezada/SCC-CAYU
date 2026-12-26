@@ -69,6 +69,14 @@ def create_app(
     if workload_principal_resolver is not None and not callable(workload_principal_resolver):
         raise ValidationError("workload_principal_resolver must be callable")
 
+    # Use the canonical SCC HMAC verifier when the deployment provides keys.
+    # An explicitly injected resolver remains available for isolated tests.
+    if workload_principal_resolver is None and os.environ.get("SCC_WORKLOAD_TOKEN_KEYS", "").strip():
+        from .workload_auth import WorkloadTokenVerifier
+        workload_principal_resolver = WorkloadTokenVerifier.from_environment(
+            service.store.database
+        ).resolve
+
     def app(environ: dict[str, Any], start_response: Callable):
         method = environ.get("REQUEST_METHOD", "GET").upper()
         path = environ.get("PATH_INFO", "/")
@@ -128,6 +136,9 @@ def create_app(
                 principal = resolver(environ)
                 if not isinstance(principal, AuthenticatedPrincipal):
                     raise AuthorizationError("verified execution principal is missing")
+                if is_worker_transition:
+                    from .motor_registry import MotorRegistry
+                    MotorRegistry(service.store.database).assert_principal_binding(principal)
                 required_permission = (
                     _EXECUTION_WORKER_PERMISSION if is_worker_transition
                     else _EXECUTION_RECONCILE_PERMISSION if path.endswith("/reconcile")
