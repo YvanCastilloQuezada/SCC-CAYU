@@ -80,14 +80,16 @@ def build_native_cayu_scc_integration(
         identity_resolver=resolve_runtime_identity,
     )
     runtime = CayuRuntimeAdapter(transport)
+    resolved_governance = governance or ExecutionGovernanceStore(store.database)
     evidence_verifier = build_cayu_opportunity_evidence_verifier(
         store=store,
         artifact_reader=transport.read_artifact,
+        intent_reader=resolved_governance.get_intent,
     )
     dispatch = GovernedDispatchCoordinator(
         store=store,
         runtime=runtime,
-        governance=governance,
+        governance=resolved_governance,
         budget=budget,
         director=director,
         policy=policy or DenyByDefaultExecutionPolicy(),
