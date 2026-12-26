@@ -718,3 +718,15 @@ El workflow `51974476877` (run #2260), ejecutado para el HEAD documental `9436f0
 Además, se verificó el contrato directamente en el código upstream de CAYU tag `v0.28.0`, archivo `src/cayu/tasks/records.py`, clase `Task`: contiene los campos nativos `worker_id`, `lease_expires_at` y `claim_generation`. Por tanto, la integración no depende de propiedades supuestas ni de reconstrucción desde el payload. La definición fuente es la versión fijada por este proyecto (`cayu==0.28.0`).
 
 La evidencia anterior cierra la validación de suites de componentes para el HEAD probado. **No cierra la E2E integral**: todavía no hay evidencia de una corrida con SCC HTTP, CAYU HTTP, worker nativo en proceso independiente, SQLite persistente compartido, ArtifactStore real, recibo y reconciliación de extremo a extremo.
+
+
+### 16.8 Revalidación del HEAD de integración — run #2262 — SUCCESS — 2026-12-26
+
+HEAD validado: `572c8ab08eb652f1e45fdd55335a6c230f17e658`. Workflow `51974702884`: **4/4 jobs SUCCESS**.
+- CAYU: 71 passed; `cayu check` diagnostics vacíos; OPC ArtifactStore adapter 4 passed.
+- SCC Governance: 721 passed, 34 subtests.
+- OPC Agents: 302 passed, 1 skipped.
+- SCC container: build/liveness/stop SUCCESS.
+- Advertencia Starlette/httpx no bloqueante.
+
+Esta es la validación más reciente de la rama antes de este asiento documental. El código productivo no cambió entre el run #2260 y este run; se volvió a validar el estado de integración completo. La E2E cross-process SCC→CAYU sigue siendo el siguiente gate técnico.
