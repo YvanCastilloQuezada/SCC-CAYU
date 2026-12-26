@@ -47,7 +47,10 @@ def test_workload_token_is_single_use_and_tamper_evident(tmp_path):
         verifier.resolve(environ)
 
     altered = _token()
-    altered = altered[:-1] + ("A" if altered[-1] != "A" else "B")
+    header, claims, signature = altered.split(".")
+    tampered_first_byte = "A" if signature[0] != "A" else "B"
+    signature = tampered_first_byte + signature[1:]
+    altered = ".".join((header, claims, signature))
     with pytest.raises(AuthorizationError):
         verifier.resolve({"HTTP_X_SCC_WORKLOAD_TOKEN": altered})
 
