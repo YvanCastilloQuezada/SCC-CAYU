@@ -170,3 +170,17 @@ Se implementó una primera corrección del contrato de evidencia de oportunidad 
 Los recibos v1 históricos no se reinterpretan como v2 ni se migran retroactivamente. La aceptación A12/C12 permanece condicionada a la correlación completa y a la identidad de ejecutor. No se declara cerrado el gate de aceptación ni habilitada producción.
 
 **Estado de pruebas:** se añadieron pruebas de contrato, pero el CI del nuevo HEAD debe finalizar antes de afirmar PASS. La implementación de RoutePhaseId continúa siendo una especificación, no enforcement runtime.
+
+
+### 10.1 Reconciliación final con el intent canónico
+
+La verificación final SCC se amplió para recibir un `intent_reader` y recuperar el registro canónico por `dispatch_intent_ref`. El reconciliador exige que el intent recuperado coincida en:
+
+- intent ID y authorization ID;
+- project, plan y task;
+- Snapshot ID y digest aprobado;
+- runtime `cayu`, runtime_execution_id y estado `SUBMITTED`.
+
+La composición nativa SCC-CAYU inyecta `ExecutionGovernanceStore.get_intent` como lector canónico. La verificación falla cerrada si no se proporciona el lector, el intent no existe o cualquiera de esos campos difiere. El digest de evidencia incorpora las referencias de autorización, intent y Snapshot verificadas.
+
+Se añadieron pruebas que proporcionan un intent persistido simulado y verifican rechazos de receipt alterado. La identidad de workload independiente sigue sin estar demostrada: no se debe equiparar el actor SCC, el worker de despacho ni el task ID a una identidad autenticada del proceso CAYU sin un contrato verificable. Ese control queda abierto.
