@@ -16,7 +16,7 @@ def setup(tmp_path):
     return db, project, DesignStandardStore(db)
 
 
-def phase_evidence(route, phase):
+def phase_evidence(route, phase, review_id="formal-review-1"):
     fields = {
         0: {"mandate": "approved", "sponsor": "sponsor", "problem_statement": "problem"},
         1: {"research_findings": "research", "user_segments": ["users"], "alternatives": ["option-a"]},
@@ -26,7 +26,7 @@ def phase_evidence(route, phase):
         5: {"requirements": ["r1"], "scope": "scope", "success_metrics": ["metric"]},
         6: {"ux": "flows", "ui": "screens", "architecture": "design", "adr_refs": ["adr-1"]},
         7: {"threat_model": "threats", "integration_contracts": ["api"], "test_strategy": "tests"},
-        8: {"review_id": "formal-review-1"},
+        8: {"review_id": review_id},
         9: {"technical_specification": "spec", "implementation_plan": "plan", "baseline_acceptance_criteria": ["criteria"]},
     }
     result = dict(fields[phase])
@@ -50,6 +50,25 @@ def add_complete_package(store, project_id):
             rationale=f"Control {key} independently checked against the evidence.",
             evidence_refs=[f"evidence:control:{key.lower()}"], reviewer_id="reviewer",
         )
+
+
+def complete_design(store, project_id, route):
+    add_complete_package(store, project_id)
+    review_id = store.record_formal_review(
+        project_id=project_id, decision="APPROVED",
+        reviewer_id="formal-independent-reviewer", findings=[], conditions=[],
+    )
+    for phase in range(8):
+        store.record_phase(project_id=project_id, route=route, phase=phase,
+                           status="READY", evidence=phase_evidence(route, phase),
+                           recorded_by="owner")
+    store.record_phase(project_id=project_id, route=route, phase=8,
+                       status="READY", evidence=phase_evidence(route, 8, review_id),
+                       recorded_by="owner")
+    store.record_phase(project_id=project_id, route=route, phase=9,
+                       status="READY", evidence=phase_evidence(route, 9),
+                       recorded_by="owner")
+    return review_id
 
 
 def test_phase_sequence_blocks_skips_and_is_idempotent(tmp_path):
@@ -117,15 +136,18 @@ def test_na_control_requires_substantive_justification(tmp_path):
 
 def test_baseline_requires_all_artifacts_controls_and_formal_review(tmp_path):
     _, project, store = setup(tmp_path)
-    for phase in range(10):
-        store.record_phase(project_id=project.project_id, route="B", phase=phase,
-                           status="READY", evidence=phase_evidence("B", phase),
-                           recorded_by="owner")
     add_complete_package(store, project.project_id)
     with pytest.raises(ConflictError, match="formal design review"):
         store.freeze_baseline(project_id=project.project_id, route="B", created_by="owner")
-    store.record_formal_review(project_id=project.project_id, decision="APPROVED",
-                               reviewer_id="independent-reviewer", findings=[], conditions=[])
+    review_id = store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+                               reviewer_id="formal-independent-reviewer", findings=[], conditions=[])
+    for phase in range(8):
+        store.record_phase(project_id=project.project_id, route="B", phase=phase,
+                           status="READY", evidence=phase_evidence("B", phase), recorded_by="owner")
+    store.record_phase(project_id=project.project_id, route="B", phase=8,
+                       status="READY", evidence=phase_evidence("B", 8, review_id), recorded_by="owner")
+    store.record_phase(project_id=project.project_id, route="B", phase=9,
+                       status="READY", evidence=phase_evidence("B", 9), recorded_by="owner")
     snapshot = store.freeze_baseline(project_id=project.project_id, route="B", created_by="owner")
     assert snapshot.status == "FROZEN"
     assert len(snapshot.digest) == 64
@@ -133,27 +155,47 @@ def test_baseline_requires_all_artifacts_controls_and_formal_review(tmp_path):
 
 def test_failed_control_blocks_baseline(tmp_path):
     _, project, store = setup(tmp_path)
-    for phase in range(10):
-        store.record_phase(project_id=project.project_id, route="C", phase=phase,
-                           status="READY", evidence=phase_evidence("C", phase), recorded_by="owner")
     add_complete_package(store, project.project_id)
     store.record_control(project_id=project.project_id, control_key="THREAT_MODEL",
                          status="FAIL", rationale="Threats remain unmitigated.",
                          evidence_refs=["security:review"], reviewer_id="reviewer")
-    store.record_formal_review(project_id=project.project_id, decision="APPROVED",
-                               reviewer_id="reviewer", findings=[], conditions=[])
+    review_id = store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+                               reviewer_id="formal-independent-reviewer", findings=[], conditions=[])
+    for phase in range(8):
+        store.record_phase(project_id=project.project_id, route="C", phase=phase,
+                           status="READY", evidence=phase_evidence("C", phase), recorded_by="owner")
+    store.record_phase(project_id=project.project_id, route="C", phase=8,
+                       status="READY", evidence=phase_evidence("C", 8, review_id), recorded_by="owner")
+    store.record_phase(project_id=project.project_id, route="C", phase=9,
+                       status="READY", evidence=phase_evidence("C", 9), recorded_by="owner")
     with pytest.raises(ConflictError, match="failed critical control"):
         store.freeze_baseline(project_id=project.project_id, route="C", created_by="owner")
 
 
-def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
+def test_phase_eight_requires_real_approved_review_and_independent_reviewer(tmp_path):
     _, project, store = setup(tmp_path)
-    for phase in range(10):
+    add_complete_package(store, project.project_id)
+    with pytest.raises(ConflictError, match="independent"):
+        store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+                                   reviewer_id="designer", findings=[], conditions=[])
+    review_id = store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+                                           reviewer_id="formal-independent-reviewer",
+                                           findings=[], conditions=[])
+    for phase in range(8):
         store.record_phase(project_id=project.project_id, route="A", phase=phase,
                            status="READY", evidence=phase_evidence("A", phase), recorded_by="owner")
-    add_complete_package(store, project.project_id)
-    store.record_formal_review(project_id=project.project_id, decision="APPROVED",
-                               reviewer_id="independent-reviewer", findings=[], conditions=[])
+    with pytest.raises(ConflictError, match="APPROVED formal review"):
+        store.record_phase(project_id=project.project_id, route="A", phase=8,
+                           status="READY", evidence=phase_evidence("A", 8, "fake-review"),
+                           recorded_by="owner")
+    assert store.record_phase(project_id=project.project_id, route="A", phase=8,
+                              status="READY", evidence=phase_evidence("A", 8, review_id),
+                              recorded_by="owner")
+
+
+def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
+    _, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
     snapshot = store.freeze_baseline(project_id=project.project_id, route="A", created_by="owner")
     with pytest.raises(NotFoundError):
         store.authorize_execution(snapshot_id=snapshot.snapshot_id,
