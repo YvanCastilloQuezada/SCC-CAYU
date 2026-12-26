@@ -130,6 +130,12 @@ class DesignStandardStore:
                 created_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 UNIQUE(project_id, revision)
             );
+            CREATE TABLE IF NOT EXISTS design_verifications(
+                verification_id TEXT PRIMARY KEY, snapshot_id TEXT NOT NULL REFERENCES design_snapshots(snapshot_id),
+                snapshot_digest TEXT NOT NULL, authorization_id TEXT NOT NULL, intent_id TEXT NOT NULL,
+                evidence_json TEXT NOT NULL, verified_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE(snapshot_id, intent_id)
+            );
             CREATE TABLE IF NOT EXISTS design_acceptance(
                 acceptance_id TEXT PRIMARY KEY, snapshot_id TEXT NOT NULL REFERENCES design_snapshots(snapshot_id),
                 snapshot_digest TEXT NOT NULL, result TEXT NOT NULL CHECK(result IN ('ACCEPTED','REJECTED')),
@@ -365,6 +371,37 @@ class DesignStandardStore:
             if snapshot["status"] != "FROZEN": raise ConflictError("snapshot is not available for authorization")
             conn.execute("UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=?", (snapshot_id,))
         return authorization.authorization_id
+    def verify_execution(self, *, snapshot_id: str, snapshot_digest: str,
+                         authorization_id: str, intent_id: str,
+                         evidence: dict, verified_by: str) -> str:
+        """Verify the exact successful CAYU dispatch authorized by SCC."""
+        from .execution_governance import ExecutionGovernanceStore
+        if not isinstance(evidence, dict) or not evidence:
+            raise ValidationError("verification evidence is required")
+        governance = ExecutionGovernanceStore(self.database)
+        authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
+        intent = governance.get_intent(_required(intent_id, "intent_id"))
+        if intent.state != "SUCCEEDED":
+            raise ConflictError("CAYU dispatch intent must be SUCCEEDED before verification")
+        if intent.authorization_id != authorization.authorization_id:
+            raise ConflictError("dispatch intent does not consume the supplied SCC authorization")
+        if authorization.snapshot_id != snapshot_id or authorization.snapshot_digest_sha256 != snapshot_digest:
+            raise ConflictError("SCC authorization does not match the exact design Snapshot")
+        if intent.snapshot_id != snapshot_id or intent.approved_snapshot_digest != snapshot_digest:
+            raise ConflictError("CAYU dispatch intent does not match the exact design Snapshot")
+        with closing(self._connect()) as conn:
+            snapshot = conn.execute("SELECT status,digest FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
+            if snapshot is None: raise NotFoundError("design snapshot not found")
+            if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
+            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING"}:
+                raise ConflictError("Snapshot is not in an executable state")
+            verification_id = new_id("design_verification")
+            conn.execute("INSERT INTO design_verifications VALUES(?,?,?,?,?,?,?,?)",
+                         (verification_id, snapshot_id, snapshot_digest, authorization_id, intent_id,
+                          _json(evidence), _required(verified_by, "verified_by"), utc_now()))
+            conn.execute("UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?", (snapshot_id,))
+            return verification_id
+
     def accept(self, *, snapshot_id: str, snapshot_digest: str, result: str,
                evidence: dict, accepted_by: str) -> str:
         if result not in {"ACCEPTED", "REJECTED"}: raise ValidationError("invalid acceptance result")
@@ -372,8 +409,8 @@ class DesignStandardStore:
             snapshot = conn.execute("SELECT * FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("acceptance snapshot digest mismatch")
-            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED"}:
-                raise ConflictError("snapshot has not passed governed execution")
+            if snapshot["status"] != "VERIFIED":
+                raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
             if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
             acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
