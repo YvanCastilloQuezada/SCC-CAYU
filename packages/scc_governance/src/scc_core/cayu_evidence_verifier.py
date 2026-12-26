@@ -320,6 +320,13 @@ def verify_cayu_opportunity_evidence(
                 f"canonical SCC dispatch intent mismatch: {field}"
             )
 
+    workload_identity_ref = intent_value("claim_owner")
+    if (
+        not isinstance(workload_identity_ref, str)
+        or not re.fullmatch(r"workload:[0-9a-f]{64}", workload_identity_ref)
+    ):
+        raise CayuEvidenceError("canonical SCC dispatch intent has no authenticated workload claim owner")
+
     if (
         raw.get("id") != runtime_id
         or raw.get("runtime_execution_id") != runtime_id
@@ -356,6 +363,7 @@ def verify_cayu_opportunity_evidence(
         ("request_id", request_text("request_id")),
         ("authorization_ref", request_text("authorization_ref")),
         ("dispatch_intent_ref", dispatch_intent_ref),
+        ("workload_identity_ref", workload_identity_ref),
         ("snapshot_id", expected_snapshot_id),
         ("snapshot_digest_sha256", expected_snapshot_digest),
         ("runtime_execution_id", runtime_id),
