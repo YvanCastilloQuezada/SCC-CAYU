@@ -413,6 +413,22 @@ class SQLiteGovernanceStore:
                     raise GovernanceError("transition idempotency key was reused with different content")
                 db.execute("COMMIT")
                 return existing_item
+            # A request is bound to one lifecycle route. Switching A/B/C
+            # requires a separately governed replanification event; an ordinary
+            # stage transition must never silently start a second route.
+            route_rows = db.execute(
+                """
+                SELECT DISTINCT route FROM lifecycle_transitions
+                WHERE project_id=? AND request_id=?
+                """,
+                (project_id, request_id),
+            ).fetchall()
+            established_routes = {str(row["route"]) for row in route_rows}
+            if established_routes and established_routes != {route}:
+                raise GovernanceError(
+                    "lifecycle route is already established; route changes require governed replanification"
+                )
+
             # Enforce the lifecycle order inside the same write transaction.
             # The append-only ledger is the source of truth; callers cannot bypass
             # this check by invoking the store directly or racing another writer.
