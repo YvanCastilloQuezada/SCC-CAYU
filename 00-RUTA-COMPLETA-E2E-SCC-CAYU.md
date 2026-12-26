@@ -730,3 +730,16 @@ HEAD validado: `572c8ab08eb652f1e45fdd55335a6c230f17e658`. Workflow `51974702884
 - Advertencia Starlette/httpx no bloqueante.
 
 Esta es la validación más reciente de la rama antes de este asiento documental. El código productivo no cambió entre el run #2260 y este run; se volvió a validar el estado de integración completo. La E2E cross-process SCC→CAYU sigue siendo el siguiente gate técnico.
+
+
+## 17. Consolidación del historial PR #20–#57 — 2026-12-26
+
+Se adopta una sola línea de integración: rama `docs/intake-evaluation-sequence-20261226`, PR #56. La auditoría de commits confirma que los HEAD de PR #22, #51 y #52 son ancestros de la rama actual de #56 (respectivamente 835, 527 y 146 commits por delante, sin divergencia desde esos HEAD). Por tanto, #56 ya contiene la cadena de trabajo y puede retargetearse a la base original de #22 para representar la integración completa en un solo PR.
+
+La auditoría de inventarios de archivos registrada en PR #54 confirma cero rutas ausentes para PR #23–#32 y conciliación de archivos compartidos en sus versiones más avanzadas. El inventario de PR #52 contiene además los artefactos de PR #33–#38. Los contratos D3, resource decisions/revisions, workload HMAC, Motor Registry, SCC service/deployment, bootstrap, E2E multiproceso, Route A/B/C y matrices de capacidades se mantienen en el árbol integrado.
+
+PR #20 se considera parcialmente absorbido y parcialmente supersedido: `agent_preparation.py` es idéntico al código actual y está consumido por `lifecycle_preparation.py`; el adaptador `governed_admission.py` no se importa porque el camino de ejecución se consolidó en el dispatcher nativo CAYU 0.28.0 (`opportunity_dispatch.py` / `TaskCreationOperation`). No se introducirá un segundo adaptador de admission ni una segunda cola. PR #21 queda supersedido por esta matriz y los documentos rectores actuales.
+
+El PR #54 es documental (dos archivos de raíz) y su acta de absorción se replica en `MASTER-PROJECT-HANDOFF.md` y `00-SCC-CAYU-REFINAL.md`; no debe mantenerse como PR separado. #57 se cerró sin merge tras integrar su código en #56. Los PR #43–#49 ya están fusionados y no se vuelven a integrar.
+
+**Operación de consolidación:** retargetear #56 a la base original de #22; verificar el diff y CI resultantes; cerrar #20–#38 y #51/#52/#54 como absorbidos/supersedidos. Mantener #56 Draft hasta la E2E cross-process real. No borrar referencias de rama sin verificar dependencia; cierre de PR y borrado de rama son operaciones distintas.
