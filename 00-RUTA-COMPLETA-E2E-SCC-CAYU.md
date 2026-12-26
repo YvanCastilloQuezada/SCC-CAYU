@@ -837,3 +837,12 @@ La suma correcta de los seis fixtures de uso durable es 48 tokens; se corrigió 
 ### 20.7 CI de los contratos consolidados
 
 Run #2374 (`51980855684`) terminó 4/4 SUCCESS: 309 OPC Agents passed/1 skipped; 72 CAYU passed + 4 ArtifactStore; 724 SCC Governance passed/34 subtests; contenedor SCC build/liveness/stop SUCCESS. SQLite-only y seis contribuciones validados por CI. La E2E cross-process integral sigue pendiente.
+
+
+### 16.8 Worker nativo Compose y validación del grafo — 2026-12-26
+
+Se añadió el proceso CAYU `worker opportunity` al despliegue existente mediante el perfil opt-in `worker`, compartiendo el volumen `cayu_data` con el servidor CAYU. Los endpoints de inferencia en el contenedor usan host-gateway y los puertos existentes 11800/11801. El procedimiento está en `OPERATIONS.md`; no se crea un runtime adicional.
+
+El workflow existente ahora ejecuta `docker compose config --quiet` antes de construir SCC. Run #2385 (`51983391762`) estaba queued al documentar este cambio. El estado se actualizará solo con el resultado real.
+
+La E2E integral sigue pendiente: el worker de Compose aún no se ha arrancado en el host y no existe evidencia de ejecución GPU, ArtifactStore/readback y reconciliación de una misma operación completa.
