@@ -1832,3 +1832,12 @@ Workflow `51977974291`: OPC Agents SUCCESS; SCC container SUCCESS; SCC Governanc
 ### 51.5 Cuarta CI: fixture de ArtifactStore alineado al reviewer
 
 Workflow `51978095121`: OPC Agents y SCC Governance SUCCESS; SCC container SUCCESS; CAYU app 71 passed pero el subtest ArtifactStore reportó cuatro fallos porque `test_opportunity_artifacts.py` seguía llamando al builder sin `reviewer_raw`. Se añadió el reviewer aprobado y su sexta referencia de sesión al fixture existente. Commit `703371f139665f010cd54d3e9a927664efc4002e`. La siguiente CI debe confirmar los cuatro casos de ArtifactStore.
+
+
+## 51. Absorción del PR #16 — revisión independiente SCC — 2026-12-26
+
+Se comparó el PR #16 contra la línea canónica y se verificó que su aportación funcional está incorporada en versiones más recientes: registro de seis agentes (incluido `scc.reviewer`) sobre los dos proveedores GPU independientes, workflow de seis contribuciones, contrato/digest del reviewer, agregación de uso para seis sesiones, dispatch nativo, autorización SCC y sus pruebas.
+
+No se copió el archivo histórico `cayu-app/scripts/run_cayu_http_server.py`: la rama canónica utiliza el entrypoint actual de servidor y el worker CAYU 0.28.0. Reintroducir ese wrapper antiguo crearía una segunda ruta de arranque. Las rutas restantes del PR existen en la rama canónica, con versiones más nuevas y endurecimiento de claim identity/receipt. El test GPU canónico ya afirma explícitamente los seis agentes y sus asignaciones.
+
+**Estado:** PR #16 se cierra como absorbido/superado, sin merge separado. La validación de la línea consolidada depende del CI del HEAD actual; no se infiere PASS a partir de un CI anterior.
