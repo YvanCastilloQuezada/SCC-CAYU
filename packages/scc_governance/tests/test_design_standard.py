@@ -368,3 +368,46 @@ def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
             authorization_id="missing-authorization", intent_id="missing-intent",
             evidence={"tests": "pass"}, verified_by="independent-verifier",
         )
+
+
+def test_snapshot_readback_reopens_sqlite_and_verifies_manifest_digest(tmp_path):
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+
+    reopened = DesignStandardStore(db)
+    recovered = reopened.get_snapshot(
+        snapshot_id=snapshot.snapshot_id, project_id=project.project_id
+    )
+
+    assert recovered == snapshot
+    assert recovered.digest == snapshot.digest
+    assert recovered.status == "FROZEN"
+
+
+def test_snapshot_readback_rejects_manifest_tampering_and_wrong_project(tmp_path):
+    import sqlite3
+
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+
+    with pytest.raises(NotFoundError, match="for project"):
+        store.get_snapshot(
+            snapshot_id=snapshot.snapshot_id, project_id="another-project"
+        )
+
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "UPDATE design_snapshots SET manifest_json=? WHERE snapshot_id=?",
+            ('{"tampered":true}', snapshot.snapshot_id),
+        )
+
+    with pytest.raises(ConflictError, match="manifest digest verification failed"):
+        DesignStandardStore(db).get_snapshot(
+            snapshot_id=snapshot.snapshot_id, project_id=project.project_id
+        )
