@@ -2188,3 +2188,8 @@ La prueba no instala servicios ni ejecuta los instaladores. CI pendiente para el
 ### 24.41.11 Corrección de prueba de preset GPU
 
 La prueba inicial asumió que el device estaba literal en `ExecStart`; el unit file usa variables de entorno (`SCC_LLAMA_3060_DEVICE`/`SCC_LLAMA_A400_DEVICE`) y el env example define CUDA0/CUDA1. Se ajustó el test para verificar el contrato real sin endurecer una forma de configuración distinta. Commit: `d63f8cfc14a77a40407b80031b7349f866a526cf`. CI pendiente.
+
+
+### 24.41.12 Preflight del worker exige reviewer
+
+El worker nativo ahora incluye `scc.reviewer` en `_REQUIRED_AGENTS`; no puede reclamar tareas si falta el reviewer. Se actualizaron pruebas del worker para verificar el bloqueo por reviewer ausente y el receipt v2 con identidad/generación. Commits: `95c10c8390d6272b8c8a3211bf7c955ac6c07d6a` y `3d34a4b0af235b984c8620660cbae05572aafbca`. CI pendiente.
