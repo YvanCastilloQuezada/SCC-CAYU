@@ -1313,3 +1313,41 @@ journal mode ni estrategia de reintento sin evidencia de fallo.
 Commit de prueba: `5f4d01452c8e6a12320721f1da49d6a458fabf44`.
 Estado de validación al registrar esta sección: CI en ejecución;
 no declarar multiproceso PASS hasta consultar el job `cayu-app`.
+
+
+### Resultado CI — concurrencia multiproceso SQLite — 2026-12-26
+
+La ejecución GitHub Actions **51922436633** terminó con los cuatro jobs en
+`success`: `cayu-app`, `scc_governance`, `opc_agents` y
+`scc-container`.
+
+Detalle del job `cayu-app` (`160532650892`):
+- `cayu check --fail-on warning --json`: código de salida correcto y
+  `diagnostics: []`. Los valores de `diagnostic_codes` son el catálogo de
+  códigos disponibles, no diagnósticos emitidos en esta ejecución.
+- Suite completa `cayu-app`: **68 passed**, 1 warning de deprecación
+  Starlette/httpx, en 27.40 s.
+- OPC ArtifactStore adapter: **4 passed**.
+- Dependencia resuelta: `cayu==0.28.0`.
+
+Por tanto, el test multiproceso añadido en el commit
+`5f4d01452c8e6a12320721f1da49d6a458fabf44` pasó dentro de la suite. El
+escenario validado usa dos procesos locales con contexto `spawn`, dos
+instancias independientes de CAYU y SQLite compartido en archivo. Tras la
+competencia por la misma operación, se recupera una única tarea persistida.
+
+La advertencia Starlette/httpx es deprecación de integración de test client;
+no hizo fallar la suite. No se debe ocultar ni confundir con fallo funcional.
+
+**Límites de la evidencia:** este test acredita concurrencia multiproceso
+local en el escenario implementado; no acredita multi-host, estrés prolongado,
+cortes de energía, corrupción física de almacenamiento, backup/restauración
+ni operación productiva. Tampoco demuestra por sí solo el E2E HTTP completo
+SCC→CAYU. `cayu check` informa `service_evidence` como no evaluada/no
+declarada en varias dimensiones; una salida sin diagnostics no equivale a
+certificación de seguridad ni readiness productivo.
+
+Run: `51922436633`. Job CAYU: `160532650892`.
+Commit de prueba: `5f4d01452c8e6a12320721f1da49d6a458fabf44`.
+PR #56 continúa Draft, abierta y sin fusionar. No se habilitó ejecución
+productiva.
