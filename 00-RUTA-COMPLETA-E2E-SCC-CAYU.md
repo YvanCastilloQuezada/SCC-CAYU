@@ -1042,3 +1042,18 @@ Comandos que el job debe ejecutar:
 - Suite completa: `PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q`
 
 La ausencia de un run no es evidencia de fallo de tests. Es una brecha de observabilidad/ejecución CI pendiente de resolver; no se debe cerrar como PASS.
+
+### 24.7. Revalidación CI del HEAD consolidado — 2026-12-26
+
+Se volvió a consultar GitHub Actions para el HEAD exacto `dbc45ff73cc82bb7c85370859638a12a29b856ac`. A diferencia de la consulta anterior sobre los SHAs intermedios, esta vez existen dos ejecuciones completas asociadas al mismo HEAD:
+
+| Evento | Run | Resultado | Jobs |
+|---|---:|---|---:|
+| push | [52013247544](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52013247544) | SUCCESS | 4/4 |
+| pull_request | [52013251679](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52013251679) | SUCCESS | 4/4 |
+
+En ambas ejecuciones finalizaron en `success` los jobs `opc_agents`, `cayu-app`, `scc_governance` y `scc-container`. En particular, el step `Route A intake persistence regression tests` terminó correctamente en ambos eventos. También finalizaron correctamente `cayu check`, la suite pytest de CAYU, los adaptadores OPC ArtifactStore, la suite completa SCC governance, la validación Compose y el smoke aislado del contenedor SCC.
+
+Esta evidencia valida el HEAD y los componentes cubiertos por esos jobs. **No cierra la E2E integral de Ruta A**: el job de contenedor sigue arrancando SCC aislado, no la composición simultánea SCC HTTP + CAYU HTTP + worker nativo que recorre A1–A12. Tampoco demuestra inferencia GPU real ni aceptación funcional de un proyecto nuevo completo.
+
+La consulta actual del PR #1 devuelve `open`, `draft=true` y `mergeable=true`. Se mantiene abierto y en Draft; no se fusiona con `main` ni se habilita producción.
