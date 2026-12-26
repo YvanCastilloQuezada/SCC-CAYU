@@ -2139,3 +2139,10 @@ El paquete contiene perfiles Prompt Engineering, Component Evaluation y Evaluati
 Se incorporaron 27 archivos del PR #8 y se amplió el test de digest ya existente. El submódulo `vendor/ECC` queda fijado al commit `794513ac4b188d2bca645a9e44e258c89c8ba92e` (v2.2.3). ECC queda como biblioteca de capacidades para OpenCode; SCC mantiene gobierno y CAYU 0.28.0 el único motor operativo.
 
 La incorporación no ejecuta ni activa ECC: no se inicializó el submódulo, no se ejecutó el instalador, no se instalaron paquetes npm ni se habilitaron hooks/permisos. Commit: `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
+
+
+## 24.44 Revisor independiente SCC integrado en el workflow — 2026-12-26
+
+El workflow de evaluación mantiene cinco fases, pero ahora tiene seis contribuciones model-backed: tres dictámenes independientes, Red Team, integrador y revisor SCC independiente. El revisor se ejecuta antes de la verificación determinista y publicación. Rechaza el expediente ante issues critical/important; su identidad, sesión, findings y digest forman parte del dossier. Los seis usos de sesión deben estar medidos antes del handoff.
+
+El revisor se registra en el proveedor A400. Los endpoints GPU permanecen independientes y no se combinan memorias VRAM. Se preserva la correlación del recibo v2 con identidad nativa y generación del claim. CI pendiente para el HEAD actual; no hay afirmación de inferencia GPU live ni E2E integral.
