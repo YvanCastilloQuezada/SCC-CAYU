@@ -83,3 +83,5 @@ The following defensive controls were added to the implementation:
 - Design API routes now enforce endpoint-specific required and optional JSON fields and reject missing or unsupported fields with a validation response instead of allowing a missing-key exception to surface as an internal error.
 
 These are code-level hardening changes. They do not establish production identity assurance, external evidence authenticity, full transactionality across SCC authorization and design snapshot stores, or live CAYU E2E completion. Those remain explicit validation boundaries.
+
+- A Snapshot can now receive only one terminal acceptance decision; a later contradictory ACCEPTED/REJECTED decision is rejected. Formal-review selection uses a deterministic timestamp/row order.
