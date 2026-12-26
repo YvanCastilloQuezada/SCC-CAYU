@@ -191,8 +191,10 @@ class DesignStandardStore:
         if missing_fields:
             raise ValidationError(f"phase {phase} evidence missing required fields: {missing_fields}")
         actor = _required(recorded_by, "recorded_by")
+        project_id = _required(project_id, "project_id")
         evidence_json = _json(evidence)
         with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             prior = conn.execute("SELECT * FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                  (project_id, route, phase)).fetchone()
             if prior:
@@ -205,6 +207,13 @@ class DesignStandardStore:
                                            (project_id, route, phase-1)).fetchone()
                 if predecessor is None or predecessor["status"] != "READY":
                     raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
+            if phase == 8:
+                review = conn.execute(
+                    "SELECT decision FROM design_reviews WHERE review_id=? AND project_id=?",
+                    (evidence["review_id"], project_id),
+                ).fetchone()
+                if review is None or review["decision"] != "APPROVED":
+                    raise ConflictError("phase 8 requires an APPROVED formal review for this project")
             if phase in {10, 11} and status != "READY":
                 raise ConflictError("authorization and acceptance phases must be READY to advance")
             if phase == 10:
@@ -289,7 +298,16 @@ class DesignStandardStore:
             raise ValidationError("invalid formal design review decision")
         if decision == "APPROVED" and findings:
             raise ConflictError("APPROVED review cannot retain unresolved findings")
+        project_id = _required(project_id, "project_id")
+        reviewer = _required(reviewer_id, "reviewer_id")
+        if not isinstance(findings, list) or not all(isinstance(x, str) and x.strip() for x in findings):
+            raise ValidationError("findings must be a list of non-empty strings")
+        if not isinstance(conditions, list) or not all(isinstance(x, str) and x.strip() for x in conditions):
+            raise ValidationError("conditions must be a list of non-empty strings")
+        if decision == "APPROVED" and conditions:
+            raise ConflictError("APPROVED review cannot retain unresolved conditions")
         with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest,owner_id FROM design_artifacts WHERE project_id=?",
                                      (project_id,)).fetchall()
             latest = {}
@@ -303,6 +321,9 @@ class DesignStandardStore:
             }
             if set(manifest) != set(DESIGN_ARTIFACTS):
                 raise ConflictError("formal review requires all eleven Design Package artifacts")
+            owners = {item["owner_id"] for item in latest.values()}
+            if reviewer in owners:
+                raise ConflictError("formal design reviewer must be independent from all artifact owners")
             for artifact in manifest.values():
                 review = conn.execute("SELECT reviewer_id,decision FROM design_artifact_reviews WHERE artifact_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
                                       (artifact["artifact_id"],)).fetchone()
@@ -312,7 +333,7 @@ class DesignStandardStore:
                 raise ConflictError("complete Design Package required")
             review_id = new_id("design_review")
             conn.execute("INSERT INTO design_reviews VALUES(?,?,?,?,?,?,?,?)",
-                         (review_id, project_id, decision, _required(reviewer_id, "reviewer_id"),
+                         (review_id, project_id, decision, reviewer,
                           _digest(manifest), _json(findings), _json(conditions), utc_now()))
             return review_id
 
@@ -320,9 +341,16 @@ class DesignStandardStore:
         route = _required(route, "route").upper()
         if route not in ROUTES: raise ValidationError("route must be A, B, C or Q")
         with closing(self._connect()) as conn:
-            phases = conn.execute("SELECT phase,status FROM design_phase_evidence WHERE project_id=? AND route=?",
+            conn.execute("BEGIN IMMEDIATE")
+            phases = conn.execute("SELECT phase,status,evidence_digest,evidence_json,recorded_by FROM design_phase_evidence WHERE project_id=? AND route=?",
                                   (project_id, route)).fetchall()
             phase_map = {r["phase"]: r["status"] for r in phases}
+            phase_evidence = {
+                str(r["phase"]): {
+                    "status": r["status"], "evidence_digest": r["evidence_digest"],
+                    "evidence": json.loads(r["evidence_json"]), "recorded_by": r["recorded_by"],
+                } for r in phases
+            }
             missing_phases = [p for p in range(10) if phase_map.get(p) != "READY"]
             if missing_phases: raise ConflictError(f"baseline blocked; phases not READY: {missing_phases}")
             artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest FROM design_artifacts WHERE project_id=?",
@@ -356,7 +384,7 @@ class DesignStandardStore:
                 for key, item in sorted(latest.items())
             }):
                 raise ConflictError("formal review does not match the latest Design Package versions")
-            manifest = {"route": route, "phases": phase_map, "artifacts": latest,
+            manifest = {"route": route, "phases": phase_map, "phase_evidence": phase_evidence, "artifacts": latest,
                         "controls": latest_controls, "review_id": review["review_id"],
                         "review_manifest_digest": review["artifact_manifest_digest"]}
             digest = _digest(manifest)
@@ -402,8 +430,13 @@ class DesignStandardStore:
                          evidence: dict, verified_by: str) -> str:
         """Verify the exact successful CAYU dispatch authorized by SCC."""
         from .execution_governance import ExecutionGovernanceStore
+        snapshot_id = _required(snapshot_id, "snapshot_id")
+        snapshot_digest = _required(snapshot_digest, "snapshot_digest")
+        if len(snapshot_digest) != 64 or any(c not in "0123456789abcdef" for c in snapshot_digest):
+            raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("verification evidence is required")
+        _required(verified_by, "verified_by")
         governance = ExecutionGovernanceStore(self.database)
         authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
         intent = governance.get_intent(_required(intent_id, "intent_id"))
@@ -437,7 +470,14 @@ class DesignStandardStore:
     def accept(self, *, snapshot_id: str, snapshot_digest: str, result: str,
                evidence: dict, accepted_by: str) -> str:
         if result not in {"ACCEPTED", "REJECTED"}: raise ValidationError("invalid acceptance result")
+        snapshot_id = _required(snapshot_id, "snapshot_id")
+        snapshot_digest = _required(snapshot_digest, "snapshot_digest")
+        if len(snapshot_digest) != 64 or any(c not in "0123456789abcdef" for c in snapshot_digest):
+            raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
+        if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
+        accepted_by = _required(accepted_by, "accepted_by")
         with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             snapshot = conn.execute("SELECT * FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("acceptance snapshot digest mismatch")
@@ -447,7 +487,7 @@ class DesignStandardStore:
             acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
                          (acceptance_id, snapshot_id, snapshot_digest, result, _json(evidence),
-                          _required(accepted_by, "accepted_by"), utc_now()))
+                          accepted_by, utc_now()))
             conn.execute("UPDATE design_snapshots SET status=? WHERE snapshot_id=?",
                          ("ACCEPTED" if result == "ACCEPTED" else "VERIFIED", snapshot_id))
             return acceptance_id
