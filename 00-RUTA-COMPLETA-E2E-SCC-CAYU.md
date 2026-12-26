@@ -1071,3 +1071,18 @@ Se corrigieron los límites de validación de `SQLiteGovernanceStore.record_deci
 Se incorporaron pruebas para registrar, aprobar y persistir secuencialmente A1–A12, verificar el readback ordenado y rechazar A13. Esto corrige una brecha real del ledger de gobernanza que impedía registrar A11/A12.
 
 **No confundir alcance:** el cambio no amplía `LifecycleGovernanceService` ni añade dossier/review verifiers de dominio para A11/A12. Los contratos históricos A1–A10 permanecen intactos. La ejecución de A11 sigue requiriendo Snapshot/digest y autorización exacta; A12 requiere receipts, reconciliación, QCID y aceptación humana. No se considera completa la E2E.
+
+
+## 24.10 Corrección de regresión de límite Route A — 2026-12-26
+
+En el HEAD `a309940b6777c51b71bef75876e93dfa190b5634`, los workflows push `52016211058` y pull request `52016214176` terminaron con fallo únicamente en el job `opc_agents`. Los otros tres jobs (CAYU app, SCC Governance y SCC Container) finalizaron correctamente en ambos workflows.
+
+La descarga del log del job `160829734910` identificó exactamente una prueba obsoleta:
+`tests/test_governance_gate.py::test_route_stage_bounds_are_enforced[A-11]`.
+El test todavía esperaba que Route A rechazara A11, contradiciendo el cambio ya implementado que amplió el ledger de Route A a doce fases. La suite informó 1 fallo, 323 pasadas y 1 omitida; el test focalizado de intake no se ejecutó por la parada temprana del job.
+
+Corrección aplicada en el test: el caso de límite superior inválido de Route A pasa de A11 a A13. Se conserva el rechazo de B8, C13 y la ruta D. No se modificó la lógica de producción: el defecto era la expectativa residual del test, no el límite de gobernanza.
+
+Commit de corrección: `a8c6d90031afb47ba84c4644d71a6e888f580be1`.
+
+**Estado:** corrección incorporada; CI del nuevo HEAD pendiente de ejecución/confirmación. No declarar la suite aprobada hasta verificar ambos workflows y los cuatro jobs. La E2E completa de SCC HTTP + CAYU HTTP + worker nativo + receipts/readback/reconciliation continúa sin acreditarse como un único recorrido integrado.
