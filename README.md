@@ -1,5 +1,7 @@
 # SCC-CAYU
 
+**Documento rector canónico:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md). Define arquitectura, ciclo general, rutas A/B/C, Design Package y programa de ocho líneas E2E. Esta rama de integración incorpora la revisión 1.5.0.
+
 **CAYU 0.28.0 is the operational engine. SCC is the governance layer.**
 
 This repository starts a clean implementation. It does not copy the former SCC execution engine. It uses the upstream Cayu scaffold and runtime, and adds only deployment, configuration, acceptance, and future governance integration around documented Cayu interfaces.
@@ -109,3 +111,12 @@ These contracts are governance records, not execution engines. They do not authe
 The OPC package defines a separate seven-stage Route B for existing products: B1 diagnosis/discovery, B2 condition and viability assessment, B3 intervention strategy, B4 target architecture and plan, B5 controlled execution, B6 validation/acceptance, and B7 operations/evolution. It does not reuse Route A stage numbers or pretend that an existing product is a new-product opportunity.
 
 The Route B contracts and tests are in `packages/opc_agents/src/opc_agents/route_b.py` and `packages/opc_agents/tests/test_route_b.py`. The full lifecycle definition is in `docs/ROUTE_B_EXISTING_PRODUCT.md`. These are digest-bound governance contracts, not an autonomous scanner or execution engine. B1 is read-only; B5 records explicitly registered changes; external-effect changes require authorization references; evidence verification, authenticated SCC review, durable audit persistence and CAYU runtime execution remain separate integration responsibilities.
+
+
+## Ruta C — Iniciativa híbrida
+
+La Ruta C combina una capacidad nueva con intervención o dependencia de activos existentes. Se organiza en workstreams nuevo, existente y compartido/interfaz, con una línea base as-is, arquitectura integrada to-be, contratos, seguridad, migración, pruebas y aceptación diferenciada. Su secuencia de doce fases está definida en el documento rector. No crea un tercer motor operativo.
+
+## Programa E2E y estado de evidencia
+
+El documento rector establece ocho líneas de trabajo: consolidación, continuidad Project Director–CAYU–QCID, conexiones empresariales, pruebas, reconciliación documental y corridas E2E de Ruta A, B y C. Las pruebas escritas no se consideran ejecutadas. Los resultados históricos de distintos commits no se agregan. Cada corrida requiere Snapshot/digest, autorización SCC, Dispatch Intent, identidad de ejecutor verificable, recibos, artefactos, pruebas, QCID y aceptación SCC.
