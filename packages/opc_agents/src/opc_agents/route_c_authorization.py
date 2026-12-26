@@ -7,6 +7,7 @@ creates a parallel authorization ledger.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from scc_core.errors import AuthorizationError, ConflictError, ValidationError
@@ -160,6 +161,49 @@ class RouteCExecutionAuthorizationService:
             idea=idea,
             context=normalized_context,
         )
+        existing_authorization = self.execution_governance.get_authorization_by_idempotency_key(
+            authorization_idempotency_key
+        )
+        if existing_authorization is not None:
+            if (
+                existing_authorization.project_id != c10_dossier.project_id
+                or existing_authorization.plan_id != plan_id
+                or existing_authorization.task_id != task_id
+                or existing_authorization.principal_id != c6_approval.actor_id
+                or existing_authorization.request_digest != request_digest
+                or existing_authorization.snapshot_id != c10_dossier.snapshot_id
+                or existing_authorization.snapshot_digest_sha256 != c10_dossier.snapshot_digest_sha256
+                or existing_authorization.authorized_workstream_ids != approved_ids
+            ):
+                raise ConflictError(
+                    "C11 authorization idempotency key is bound to a different Snapshot or scope"
+                )
+            if existing_authorization.decision != "ALLOW" or existing_authorization.revoked_at is not None:
+                raise AuthorizationError("Existing C11 authorization is not active")
+            try:
+                existing_expiry = datetime.fromisoformat(
+                    existing_authorization.expires_at.replace("Z", "+00:00")
+                )
+            except (AttributeError, TypeError, ValueError):
+                raise AuthorizationError("Existing C11 authorization expiry is invalid") from None
+            if existing_expiry.tzinfo is None or existing_expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+                raise AuthorizationError("Existing C11 authorization has expired")
+            intent, created = self.execution_governance.create_intent(
+                existing_authorization.authorization_id,
+                idempotency_key=dispatch_idempotency_key,
+                request_digest=request_digest,
+                approved_snapshot_digest=c10_dossier.snapshot_digest_sha256,
+                snapshot_id=c10_dossier.snapshot_id,
+                authorized_workstream_ids=approved_ids,
+            )
+            if intent.authorization_id != existing_authorization.authorization_id:
+                raise ConflictError("C11 Dispatch Intent references another authorization")
+            return RouteCAuthorizationResult(
+                authorization=existing_authorization,
+                dispatch_intent=intent,
+                created_or_reused="CREATED" if created else "REUSED",
+            )
+
         policy_payload = {
             "project_id": c10_dossier.project_id,
             "request_id": c10_dossier.request_id,
