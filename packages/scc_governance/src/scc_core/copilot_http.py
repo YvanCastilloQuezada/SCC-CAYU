@@ -28,6 +28,7 @@ def create_copilot_http_app(
     memory: CopilotMemoryStore | None = None,
     director_store: ProjectDirectorStore | None = None,
     project_memory_store: ProjectMemoryStore | None = None,
+    lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
 ):
     """Build the authenticated SCC HTTP app with persistent Copilot sessions.
 
@@ -43,6 +44,8 @@ def create_copilot_http_app(
         raise TypeError("service must be an SCCService")
     if not callable(principal_resolver):
         raise TypeError("principal_resolver must be callable")
+    if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
+        raise TypeError("lifecycle_preparation_adapter must be callable")
 
     database = getattr(service.store, "database", None)
     if not isinstance(database, (str, Path)) or str(database) == ":memory:":
@@ -63,6 +66,7 @@ def create_copilot_http_app(
         model=model,
         director_store=director_store,
         project_memory_store=project_memory_store,
+        lifecycle_preparation_adapter=lifecycle_preparation_adapter,
     )
     sessions = SCCCopilotSessionService(copilot=copilot, memory=memory)
     return create_app(
@@ -70,6 +74,7 @@ def create_copilot_http_app(
         bearer_token,
         copilot_sessions=sessions,
         principal_resolver=principal_resolver,
+        lifecycle_preparation_adapter=lifecycle_preparation_adapter,
     )
 
 
@@ -82,6 +87,7 @@ def create_copilot_http_app_from_env(
     memory: CopilotMemoryStore | None = None,
     director_store: ProjectDirectorStore | None = None,
     project_memory_store: ProjectMemoryStore | None = None,
+    lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
     verify_model: bool = True,
 ):
     """Build the real-model Copilot app from SCC_MODEL_* environment variables.
