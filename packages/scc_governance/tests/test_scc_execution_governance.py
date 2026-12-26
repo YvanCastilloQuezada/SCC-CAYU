@@ -530,7 +530,7 @@ class ExecutionGovernanceTests(unittest.TestCase):
                 intent.intent_id, worker_id="reconciler"
             )
 
-    def test_schema_v1_is_migrated_additively_to_v4(self):
+    def test_schema_v1_is_migrated_additively_to_v5(self):
         with sqlite3.connect(self.database) as conn:
             conn.execute(
                 "UPDATE governance_meta SET value='1' WHERE key='schema_version'"
@@ -543,7 +543,7 @@ class ExecutionGovernanceTests(unittest.TestCase):
             table = conn.execute(
                 "SELECT 1 FROM sqlite_master WHERE type='table' AND name='governance_capacity_limits'"
             ).fetchone()
-        self.assertEqual(version, "4")
+        self.assertEqual(version, "5")
         self.assertIsNotNone(table)
         self.assertIsNotNone(migrated)
 
