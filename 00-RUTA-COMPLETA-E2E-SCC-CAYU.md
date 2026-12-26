@@ -817,3 +817,8 @@ El worker CAYU no inicia si `scc.reviewer` no está registrado. El handler conse
 ### 20.3 Dependencias runtime SQLite-only
 
 La dependencia de CAYU 0.28.0 ya no solicita el extra PostgreSQL; el runtime permanece en SQLite (`data/cayu.db`). No se instala PostgreSQL. CI pendiente.
+
+
+### 20.4 Prueba de persistencia SQLite exclusiva
+
+El app factory rechaza `CAYU_DATABASE_URL` PostgreSQL y construye stores de tareas exclusivamente con SQLite. Se añadió test de rechazo de PostgreSQL. CI pendiente.
