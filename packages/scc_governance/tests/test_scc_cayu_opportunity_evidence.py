@@ -29,8 +29,12 @@ REQUEST_PAYLOAD = {
     "scc_task_id": IDENTITY["task_id"],
     "request_id": "request-001",
     "authorization_ref": "authorization-001",
+    "dispatch_intent_ref": "intent-001",
     "idea": "A governed opportunity.",
-    "context": {},
+    "context": {
+        "snapshot_id": "snapshot-001",
+        "snapshot_digest": "e" * 64,
+    },
 }
 
 
@@ -102,12 +106,16 @@ def _fixture():
     usage = _usage()
     usage_digest = hashlib.sha256(_canonical_json(usage)).hexdigest()
     receipt = {
-        "receipt_contract": "scc.opportunity.dossier.receipt.v1",
+        "receipt_contract": "scc.opportunity.dossier.receipt.v2",
         "project_id": REQUEST_PAYLOAD["project_id"],
         "plan_id": REQUEST_PAYLOAD["plan_id"],
         "scc_task_id": REQUEST_PAYLOAD["scc_task_id"],
         "request_id": REQUEST_PAYLOAD["request_id"],
         "authorization_ref": REQUEST_PAYLOAD["authorization_ref"],
+        "dispatch_intent_ref": REQUEST_PAYLOAD["dispatch_intent_ref"],
+        "snapshot_id": REQUEST_PAYLOAD["context"]["snapshot_id"],
+        "snapshot_digest_sha256": REQUEST_PAYLOAD["context"]["snapshot_digest"],
+        "runtime_execution_id": RUNTIME_ID,
         "task_id": RUNTIME_ID,
         "artifact_store_id": "local-test-store",
         "artifact_id": "art_" + "1" * 32,
@@ -232,3 +240,39 @@ def test_builder_loads_operation_from_scc_store():
 
     assert seen == [IDENTITY["operation_id"]]
     assert evidence.actual_tokens == 75
+
+
+def test_rejects_receipt_with_different_dispatch_intent():
+    raw, context, request, artifact = _fixture()
+    raw["result"]["receipt"]["dispatch_intent_ref"] = "intent-other"
+    artifact["receipt"] = raw["result"]["receipt"]
+
+    with pytest.raises(CayuEvidenceError, match="dispatch_intent_ref"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+        )
+
+
+def test_rejects_receipt_with_different_snapshot_digest():
+    raw, context, request, artifact = _fixture()
+    raw["result"]["receipt"]["snapshot_digest_sha256"] = "f" * 64
+    artifact["receipt"] = raw["result"]["receipt"]
+
+    with pytest.raises(CayuEvidenceError, match="snapshot_digest_sha256"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+        )
+
+
+def test_rejects_receipt_without_dispatch_intent_reference():
+    raw, context, request, artifact = _fixture()
+    raw["result"]["receipt"].pop("dispatch_intent_ref")
+    artifact["receipt"] = raw["result"]["receipt"]
+
+    with pytest.raises(CayuEvidenceError, match="dispatch_intent_ref"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+        )
