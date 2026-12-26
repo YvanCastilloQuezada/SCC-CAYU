@@ -2009,3 +2009,16 @@ Se establece que las doce fases canónicas A1–A12 de `project_intake.py` repre
 La correspondencia de cobertura, los contratos existentes y las brechas se registran en [docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md](docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md). La arquitectura objetivo mantiene identidades separadas `RoutePhaseId` y `LifecycleContractId`, y requiere un registro persistente de fases canónicas en el almacén SCC existente, con evidencia, autoridad, digest, replay, concurrencia y recuperación. No se renumeran ni migran automáticamente expedientes históricos.
 
 **Evidencia CI:** el workflow completo del PR #56 sobre HEAD `f0c3e28f5c0f80230290ef06891ed3762fbb23b7` finalizó en `success` en los cuatro jobs: `opc_agents`, `cayu-app`, `scc_governance` y `scc-container`. Este resultado no constituye E2E integral ni demuestra enforcement individual de las doce fases Route A.
+
+
+## 8.3 Correlación de autorización, despacho y recibo CAYU — 2026-12-26
+
+La inspección del código de la rama documental confirma que `ExecutionGovernanceStore` conserva autorización e intent en el SQLite canónico, con Snapshot ID/digest y workstreams; `create_intent()` valida decisión ALLOW, vigencia, revocación, scope, digest e idempotencia. El adaptador SCC de CAYU verifica la autorización, el intent, su relación, el estado SUBMITTED y el runtime_execution_id. La composición Route C exige que los ledgers de lifecycle y execution compartan el mismo archivo SQLite.
+
+Se identificó una brecha posterior al despacho: el productor de `scc.opportunity.dossier.receipt.v1` incluye `authorization_ref`, `snapshot_id` y `snapshot_digest`, pero no `dispatch_intent_ref`; el verificador de recibo inspeccionado no exige ni coteja esos campos con el intent persistido. Tampoco se acredita en ese recibo una identidad de workload/ejecutor independiente del task ID. En consecuencia, no está cerrada la correlación íntegra autorización → intent → runtime → receipt.
+
+**Acción requerida:** versionar el contrato de recibo para CAYU 0.28.0, incluir las referencias exactas a autorización/intent/Snapshot/digest/runtime/operación y la identidad autenticada del workload; hacer que SCC recupere el intent y verifique la correlación antes de aceptar la evidencia. Añadir pruebas negativas de sustitución, ausencia, receipt cruzado y mismatch de identidad. Los recibos históricos v1 no se reescriben ni se elevan retroactivamente al nuevo gate.
+
+**Estado:** brecha identificada y documentada en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`, sección 9. No se declara corregida ni se cierra A12/C12 por este hallazgo. La persistencia de `RoutePhaseId` continúa siendo diseño y no enforcement runtime.
+
+**CI:** workflow `51912393287` (HEAD `7bb3f157f44657a81e878fd288bdda53912d6aea`) finalizó con 4/4 jobs success. El commit posterior `20624080fe354a1aabd77c4a53935db7d24f90c7` actualizó esta auditoría y aún no tiene workflow asociado; el PASS anterior no se atribuye a ese commit.
