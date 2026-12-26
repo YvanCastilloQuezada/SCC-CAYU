@@ -1795,3 +1795,8 @@ Se endureció el preflight del worker CAYU para exigir los seis agentes, incluid
 ### 13.15 Dependencias CAYU alineadas a SQLite exclusivo
 
 Se eliminó el extra `postgres` de la dependencia CAYU 0.28.0 en `cayu-app/pyproject.toml`; queda `cayu[otel,server]==0.28.0`. La sesión usa SQLite en `data/cayu.db`. No se instala PostgreSQL. Commit `eef75b220a5b0b7513961c3a2ac484f2fc6bbfe3`. CI pendiente.
+
+
+### 13.16 Enforcement SQLite-only en la composición CAYU
+
+`configuration/storage.py` ahora rechaza PostgreSQL URLs antes de abrir stores, elimina el uso de `PostgresTaskStepStore` y siempre construye `SQLiteTaskStepStore`. Se añadió prueba de rechazo de `CAYU_DATABASE_URL=postgresql://...`. Commits `961c9154a8853d21d53ce54841c4f3f50452fa38`, `15921e40d2001ebe2571821e0ebe47b8bbcac5cf`. CI pendiente.
