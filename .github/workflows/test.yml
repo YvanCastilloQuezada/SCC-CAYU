@@ -119,6 +119,11 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Validate Compose service graph
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+
       - name: Build SCC governance image
         run: docker build --file Dockerfile.scc --tag scc-governance:ci .
 
