@@ -850,3 +850,14 @@ Se revisó el contrato real de identidad. `AuthenticatedPrincipal` representa cl
 Se corrigió la comparación de la base SQLite usada por Route C: el servicio ahora compara rutas expandidas y resueltas, rechaza bases en memoria y acepta representaciones relativas/absolutas del mismo archivo. Se modificó el test de composición para cubrir ese caso.
 
 **Estado de validación:** código y test actualizados en PR #52. No se ejecutaron pytest, lint, compile ni integración con proveedor real; el test añadido no se declara aprobado. No se inventó autenticación, no se añadieron secretos, no se tocó deployment ni se habilitó producción. Detalle canónico: sección 24.31 de `00-SCC-CAYU-REFINAL.md`.
+
+
+## 36. Separación de autenticación CAYU operador y workload SCC — 2026-12-26
+
+Se confirmó en la rama activa que CAYU 0.28.0 protege el Developer Dashboard con HTTP Basic mediante `CAYU_OPERATOR_USERNAME` y `CAYU_OPERATOR_PASSWORD`. Esa identidad de operador no equivale a identidad de worker ni a identidad humana de gobierno SCC.
+
+En SCC, `create_app()` usa un bearer compartido como frontera inicial y requiere resolvers inyectados para los principales humanos y workload. El resolver de workload presente en `test_scc_api.py` es un doble de prueba basado en `scc.authenticated_principal`; no valida firma ni credencial de producción. No se encontraron en el HEAD activo los módulos históricos de workload HMAC, servidor de deployment ni registro de motor que aparecen en documentos/resultados antiguos. No deben tratarse como código disponible.
+
+**Decisión:** mantener separadas las tres identidades: operador CAYU, aprobador humano SCC y workload CAYU. No reutilizar credenciales Basic del dashboard ni elevar el bearer compartido a identidad. Antes de un deployment SCC se necesita proveedor humano real y verificador machine-to-machine con claims, expiración, rotación y anti-replay persistente.
+
+**Estado:** auditoría documentada; sin cambio de autenticación, sin secretos y sin activación. No se ejecutaron pruebas. Detalle canónico: sección 24.32 de `00-SCC-CAYU-REFINAL.md`.
