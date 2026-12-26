@@ -408,3 +408,75 @@ def test_legacy_ab_ledger_migrates_without_losing_records(tmp_path, principals):
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             db.execute("DELETE FROM governance_decisions WHERE decision_id='DEC-LEGACY'")
 
+
+
+def test_lifecycle_sequence_survives_store_reopen(tmp_path, principals):
+    database = tmp_path / "lifecycle-reopen.sqlite3"
+    first_store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    first_decision = record(
+        first_store, decision_id="DEC-REOPEN-1", idempotency_key="idem-reopen-1",
+        route="C", stage=1,
+    )
+    first_store.commit_transition(
+        credential="human-approve", transition_id="TR-REOPEN-1",
+        idempotency_key="transition-reopen-1", decision_id=first_decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="C", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+
+    reopened = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    second_decision = record(
+        reopened, decision_id="DEC-REOPEN-2", idempotency_key="idem-reopen-2",
+        route="C", stage=2, dossier_digest_sha256="b" * 64,
+    )
+    second = reopened.commit_transition(
+        credential="human-approve", transition_id="TR-REOPEN-2",
+        idempotency_key="transition-reopen-2", decision_id=second_decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="C", stage=2,
+        dossier_digest_sha256="b" * 64,
+    )
+    assert second["stage"] == 2
+    assert [item["stage"] for item in reopened.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    )] == [1, 2]
+
+
+def test_concurrent_first_transition_allows_only_one_commit(tmp_path, principals):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    database = tmp_path / "lifecycle-concurrent.sqlite3"
+    store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    decisions = [
+        record(
+            store, decision_id=f"DEC-CONCURRENT-{index}",
+            idempotency_key=f"idem-concurrent-{index}", route="C", stage=1,
+            dossier_digest_sha256=f"{index + 1:x}" * 64,
+        )
+        for index in range(2)
+    ]
+    barrier = Barrier(2)
+
+    def commit(index):
+        barrier.wait()
+        try:
+            store.commit_transition(
+                credential="human-approve",
+                transition_id=f"TR-CONCURRENT-{index}",
+                idempotency_key=f"transition-concurrent-{index}",
+                decision_id=decisions[index].decision_id,
+                project_id="PRJ-001", request_id="REQ-001", route="C", stage=1,
+                dossier_digest_sha256=f"{index + 1:x}" * 64,
+            )
+            return "COMMITTED"
+        except GovernanceError as exc:
+            return str(exc)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        outcomes = list(pool.map(commit, range(2)))
+
+    assert outcomes.count("COMMITTED") == 1
+    assert sum("stage 1 cannot be committed" in outcome for outcome in outcomes) == 1
+    assert len(store.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    )) == 1
