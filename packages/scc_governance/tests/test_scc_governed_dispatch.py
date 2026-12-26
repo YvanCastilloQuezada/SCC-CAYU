@@ -26,9 +26,11 @@ class CountingRuntime:
     def __init__(self):
         self.submit_calls = 0
         self.inspect_calls = 0
+        self.last_request = None
 
     def submit(self, request):
         self.submit_calls += 1
+        self.last_request = request
         return RuntimeSubmission(
             runtime_name="test-runtime",
             runtime_execution_id="test-execution-001",
