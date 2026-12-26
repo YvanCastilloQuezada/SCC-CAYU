@@ -1,9 +1,9 @@
 # MASTER PROJECT HANDOFF — SCC-CAYU
 
-Fecha de actualización: 2026-12-25  
-Línea de trabajo: `integration/qcid-copilot-lifecycle-20261225`  
-PR de integración: [#51](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/51)  
-Estado: Draft, abierto, no fusionado.
+Fecha de actualización: 2026-12-26  
+Línea de trabajo: `docs/intake-evaluation-sequence-20261226`  
+PR de integración: [#52](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/52)  
+Estado: rama documental derivada de HEAD `fc60a4ce6a81bbfda3d0bf8170505e806724229a`; no fusionada.
 
 ## 1. Decisión arquitectónica vigente
 
@@ -939,3 +939,14 @@ La corrida anterior tuvo CAYU y SCC container PASS; OPC y SCC fallaron por estos
 Se absorbió PR #44: provider IK_llama.cpp opcional y explícito mediante la API OpenAI-compatible, catálogo de capacidades y pruebas. Se absorbió el plan/matriz de 23 capacidades OpenCode, manteniendo claro que es planificación y no implementación operativa de 23 capacidades. Se integraron los documentos de arquitectura, selección, aislamiento Human Review, auditoría A/B y política upstream. Se restauró la exclusión explícita de CAYU 0.27.0 en la línea activa.
 
 El mapeo de CAYU 0.28.0 confirma que la integración actual sigue usando `CayuApp.create_task`, no el recibo durable de `TaskCreationOperation`. El E2E de una sola tarea no demuestra replay seguro ante timeout ambiguo. Se requiere una API pública CAYU soportada; no acceder al task store privado ni crear otro ledger. Esta brecha bloquea producción.
+
+
+## 12. Secuencia normativa de ingreso y evaluación — 2026-12-26
+
+Se corrige la secuencia de recepción para evitar que el registro administrativo se interprete como aprobación o que se definan objetivos de producto antes de investigar la necesidad.
+
+Flujo obligatorio: Copilot recibe la necesidad; SCC registra el expediente sin aprobarlo; Memory Manager recupera contexto; Project Director dirige clasificación preliminar; Discovery, prefactibilidad y factibilidad preceden a la decisión SCC; solo después se formalizan objetivos y alcance, se diseña, se fija Snapshot/digest y se solicita autorización de ejecución. CAYU 0.28.0 ejecuta dentro del alcance autorizado; QCID y SCC verifican y aceptan o rechazan. Operación y continuidad vienen después.
+
+Esta secuencia no afirma que cada transición esté automatizada. La existencia de contratos o endpoints no acredita enforcement. Se debe demostrar cada gate con pruebas de transición y rechazo. El flujo productivo permanece bloqueado mientras falte la evidencia E2E de creación durable y recibo/replay nativo CAYU.
+
+La definición normativa completa está en `00-SCC-CAYU-REFINAL.md`, sección 7. No se crea un nuevo ciclo ni se reemplazan las doce fases A/B/C.
