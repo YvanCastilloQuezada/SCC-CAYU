@@ -36,7 +36,7 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA: dict[str, Any] = {
         "authorized_workstream_ids": {
             "type": "array",
             "minItems": 1,
-            "uniqueItems": true,
+            "uniqueItems": True,
             "items": {"type": "string", "minLength": 1, "maxLength": 256},
         },
     },
