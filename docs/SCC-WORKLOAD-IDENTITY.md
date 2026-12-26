@@ -108,82 +108,34 @@ gate.
 
 ## Validation evidence
 
-GitHub Actions run `51418292837` completed successfully for bootstrap-port
-commit `71843258647f28421a5be35425bc938288ee2abc`:
+GitHub Actions runs 616 (push) and 617 (pull request) completed successfully
+on the resolver-isolation revision:
 
-- SCC Governance — complete imported SCC core test suite: PASS.
-- OPC Agents — unit tests and adapter tests: PASS.
-- CAYU 0.28.0 app — `cayu check`, pytest and OPC ArtifactStore adapter tests: PASS.
+- SCC Governance: 522 passed, 1 skipped, 31 subtests passed (Python 3.14.8).
+- CAYU 0.28.0 app: 45 passed; cayu check --fail-on warning passed; 4 OPC
+  ArtifactStore adapter tests passed (Python 3.13).
+- OPC Agents: 264 passed, 1 skipped (Python 3.14).
 
-The run validates repository CI for the bootstrap implementation. It does not
-establish a live service deployment, real credential provisioning, or
-cross-process worker lifecycle operation. The documentation-only follow-up
-commit `fd37549399274aea741dabc46b8955ec5a78e7f5` does not change the tested code.
+These results validate repository CI only. They do not establish a live service
+deployment, real credential provisioning, or cross-process operation.
 
-## Current integration state and remaining acceptance gates
+## Acceptance gates still open
 
-The isolated SCC service entry point now exists in this integration branch:
-`scc_core.server:create_deployment_app()`, `Dockerfile.scc` and the separate
-`scc` service in `compose.yaml`. Its startup requires a persistent absolute
-SQLite path, a service bearer secret and non-empty workload HMAC key configuration.
-The service's runtime adapter deliberately remains unavailable, so its presence
-is not permission to dispatch productive work. A container build/liveness CI job
-has been restored, but it must pass on the exact current integration HEAD.
-
-The one-time motor bootstrap CLI and the same canonical Motor Registry are also
-present in this branch. Do not seed production identity records by ad-hoc SQL.
-The `operator_id` supplied to bootstrap is an asserted audit label, not a
-provider-verified human identity.
-
-Remaining acceptance gates:
-
-1. Execute the SCC container build/liveness job and all regression suites on the
-   exact current integration HEAD.
-2. Provision test-only motor/key bindings through the controlled bootstrap and
-   verify invalid signature, issuer, subject, audience, expiry, replay, revoked
-   binding and inactive motor cases across a process boundary.
-3. Integrate a real human identity provider and server-side permission/policy
-   resolver. The development-only provider from PR #24 is not production
-   identity. Do not reuse CAYU operator BasicAuth or the shared service bearer.
-4. Compose Route C C11, Copilot and human governance routes only after the
-   trusted principal resolver and ledger credential resolver are supplied.
-5. Run the complete cross-process SCC/CAYU lifecycle: claim, fencing,
-   submission, native worker execution, receipt/artifact correlation, recovery
-   and reconciliation, without issuing a second authorization.
-6. Validate key rotation, revocation propagation, backup/restore and SQLite
+1. There is currently no SCC service launcher in the repository deployment
+   topology: Compose defines only the CAYU application service, while SCC is
+   described as a later governance phase. Do not pretend the WSGI factory is
+   deployed. A separately governed SCC service entry point and deployment
+   definition must be established before production launcher tests are possible.
+   It must require configured HMAC workload keys for worker routes and must not
+   fall back to a development/loopback resolver.
+2. Provision the motor record and issuer/principal binding through a controlled
+   SCC administrative bootstrap procedure. Do not seed production identity
+   records by ad-hoc SQL.
+3. Run live cross-process claim, fencing, submission, receipt correlation,
+   recovery and reconciliation against CAYU 0.28.0 without issuing a second
+   authorization.
+4. Validate key rotation, revocation propagation, backup/restore and SQLite
    concurrency in the target deployment environment.
-
-Historical CI results from PR #29 and #32 apply only to their original HEADs.
-They do not certify this ported integration branch. No real secrets, bootstrap,
-service activation or productive dispatch are claimed.
 
 No secrets, production configuration, service restart or productive execution
 were performed by this branch.
-
-## Controlled initial motor bootstrap
-
-The workload-identity branch includes the one-time bootstrap capability in the
-same canonical `MotorRegistry` used by the worker API:
-
-- `MotorRegistry.bootstrap_motor_binding()` atomically creates the initial
-  motor and issuer/subject binding in the canonical SCC database.
-- An immutable singleton `scc_bootstrap_guard` prevents a second initial
-  bootstrap.
-- Motor registration and workload-binding audit events are committed in the
-  same transaction.
-- The offline `scc-admin bootstrap-motor` command requires an absolute
-  persistent `SCC_DATABASE_PATH` and verifies a one-time token supplied
-  through a hidden prompt against `SCC_ADMIN_BOOTSTRAP_TOKEN_SHA256`.
-- The CLI is not an HTTP admin endpoint and does not grant dispatch
-  authorization.
-- `operator_id` is an asserted audit label, not proof of a human identity.
-  Operational use must be controlled outside this CLI boundary.
-
-The implementation is covered by `test_scc_admin_bootstrap.py`: atomic
-creation, one-time rejection, immutable guard and denial before database
-mutation when the supplied token is wrong.
-
-The bootstrap method and CLI were ported from PR #31 into PR #29 so workload
-verification and initial motor setup use one registry implementation. Do not
-merge or retain a second `MotorRegistry` from PR #31; reconcile its remaining
-branch-specific changes before closing that draft line.
