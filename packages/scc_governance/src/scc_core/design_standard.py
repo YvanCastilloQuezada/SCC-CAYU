@@ -384,6 +384,12 @@ class DesignStandardStore:
         governance = ExecutionGovernanceStore(self.database)
         authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
         intent = governance.get_intent(_required(intent_id, "intent_id"))
+        from datetime import datetime, timezone
+        if authorization.decision != "ALLOW" or authorization.revoked_at is not None:
+            raise ConflictError("verification requires an active ALLOW authorization")
+        expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
+        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            raise ConflictError("verification requires an unexpired authorization")
         if intent.state != "SUCCEEDED":
             raise ConflictError("CAYU dispatch intent must be SUCCEEDED before verification")
         if intent.authorization_id != authorization.authorization_id:
