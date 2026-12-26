@@ -159,7 +159,7 @@ def test_route_c_composition_factory_wires_both_scc_ledgers_to_same_database():
             execution_governance=execution,
             policy=policy,
         )
-        assert isinstance(service, object)
+        assert service.route_c_store.database == str(database)
         assert isinstance(
             service.route_c_authorization_service,
             RouteCExecutionAuthorizationService,
