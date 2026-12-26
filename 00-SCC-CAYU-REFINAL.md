@@ -2066,3 +2066,16 @@ Se añadieron pruebas para intent sin claim owner autenticado, claim owner malfo
 **Commits de implementación y pruebas:** `d0d85eab`, `c4ed7236`, `8b786567`, `f386ec97`, `2362a1a0`, `af2c723e`, `55db0a86`.
 
 **CI:** pendiente de confirmación sobre el HEAD final de esta secuencia. La ejecución CI 4/4 anterior no se atribuye a estos commits. Producción permanece deshabilitada.
+
+
+## 24.41 Consolidación de PR y absorción de trabajo — 2026-12-26
+
+Se adopta #56 como único PR integrador. Los HEAD de #22, #51 y #52 son ancestros del HEAD actual de #56; la cadena se consolidará retargeteando #56 a la base original de #22 y cerrando los PR intermedios después de comprobar el diff completo.
+
+La auditoría recursiva documentada en PR #54 encontró cero rutas ausentes entre el árbol de integración y los inventarios de PR #23–#32. Los archivos compartidos fueron conciliados en sus versiones más avanzadas: SQLiteStore único para decisiones/lifecycle/CAYU; SCC API con D3 y workload identity; Agent Director con digest de contexto; endpoint CAYU con pruebas de dispatch. El árbol de #52 contiene también las rutas de PR #33–#38: documentos de raíz/ADR, D3, governance resources, workload identity/deployment, E2E, mapping CAYU 0.28.0 y matriz OpenCode.
+
+PR #20: `agent_preparation.py` coincide exactamente con el archivo actual y se usa desde `lifecycle_preparation.py`. Su `governed_admission.py` no se incorpora porque el dispatcher actual `cayu-app/operations/opportunity_dispatch.py` usa creación nativa CAYU 0.28.0 (`TaskCreationOperation`) y mantiene una sola vía de admission. PR #21 es un mapa histórico de brechas, superado por los documentos rectores y la evidencia posterior. PR #54 es solo el acta documental de absorción, incorporada ahora en la raíz. PR #57 ya está cerrado sin merge y su código forma parte de #56.
+
+Los PR #43–#49 ya están fusionados. Los #39–#42 y #50 se mantienen cerrados como historial supersedido; no se reabren ni se repite su trabajo.
+
+**Estado:** auditoría de dependencia y contenido realizada; retarget/cierre de PR pendientes de confirmación operativa. La E2E cross-process real sigue pendiente; no declarar producción.
