@@ -296,7 +296,7 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
         "stage": data.stage, "stage_name": STAGE_DEFINITIONS[data.stage]["name"],
         "status": "READY_FOR_SCC_REVIEW", "workstreams": workstreams,
         "deliverables": deliverables, "evidence_refs": evidence,
-        "workstream_decisions": decisions, "interface_ids": interfaces,
+        "workstream_decisions": decisions, "authorized_workstream_ids": authorized_ids,\n        "interface_ids": interfaces,
         "snapshot_id": snapshot_id, "snapshot_digest_sha256": snapshot_digest,
         "authorization_ref": authorization_ref, "dispatch_intent_ref": intent_ref,
         "previous_stage": previous_stage,
@@ -336,6 +336,16 @@ def verify_route_c_dossier(dossier: RouteCStageDossier) -> bool:
             if set(dossier.workstream_decisions.values()) - {item.value for item in WorkstreamDecision}:
                 return False
         elif dossier.workstream_decisions:
+            return False
+        if dossier.stage == 11:
+            approved_ids = sorted(key for key, value in dossier.workstream_decisions.items()
+                                  if value == WorkstreamDecision.APPROVED.value)
+            if dossier.authorized_workstream_ids != approved_ids:
+                return False
+        elif dossier.stage == 12:
+            if not dossier.authorized_workstream_ids:
+                return False
+        elif dossier.authorized_workstream_ids:
             return False
         if dossier.stage == 10 and (not dossier.snapshot_id or not _valid_sha256(dossier.snapshot_digest_sha256)):
             return False
