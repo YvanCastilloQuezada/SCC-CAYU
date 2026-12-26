@@ -999,3 +999,32 @@ La existencia en CAYU 0.28.0 de `CayuApp.create_task_operation()`, `TaskCreation
 - Pruebas nuevas o CI para este hallazgo: no ejecutadas en esta intervención.
 - Producción: bloqueada; no habilitar.
 
+
+
+## 2026-12-26 — Admisión de oportunidad mediante operación exacta nativa CAYU
+
+### Cambio de código
+
+En `cayu-app/operations/opportunity_dispatch.py`, `_create_or_recover_task()` dejó de usar `CayuApp.create_task()` y la estrategia de consultar primero el task store para adoptar una tarea existente. Ahora:
+
+- exige que el task store nativo anuncie `supports_task_creation_operations`;
+- obtiene la declaración registrada mediante `CayuApp.get_task_type()`;
+- construye `TaskCreationOperation(operation_id=intent_id, declaration=declaration)`;
+- crea/reproduce mediante `CayuApp.create_task_operation(TaskCreate(...), operation)`;
+- conserva el ID determinista `scc-opportunity-{intent_id}`;
+- rechaza stores no compatibles, conflictos de operación y receipts cuyo task fue eliminado;
+- no adopta una tarea legacy que carezca del receipt nativo de creación exacta.
+
+El cambio usa contratos públicos de CAYU 0.28.0. No accede a tablas privadas ni implementa un ledger alternativo de tareas en SCC.
+
+### Pruebas añadidas/ajustadas
+
+En `cayu-app/tests/test_opportunity_dispatch.py` el fake del runtime ahora modela la operación nativa y su receipt. Se añadió cobertura de replay exacto y rechazo fail-closed de stores no compatibles; la prueba de recuperación legacy exige conflicto si existe una tarea sin receipt nativo.
+
+### Estado de validación
+
+- Código y pruebas actualizados en la rama del PR #56.
+- No se ejecutó pytest localmente desde esta intervención.
+- No se ha observado una corrida CI asociada al HEAD `01093bd1177e494457be01e4c53ba5fd6b617ae6`; no declarar PASS.
+- La implementación resuelve la creación/replay de la tarea en CAYU. **No demuestra por sí sola** atomicidad entre consumo de autorización SCC y creación CAYU, ni E2E cross-process.
+- Mantener ejecución productiva bloqueada hasta ejecutar pruebas contra el store nativo real y probar timeout después del commit, reinicio, replay, conflicto de payload y correlación de autorización/Snapshot/digest.
