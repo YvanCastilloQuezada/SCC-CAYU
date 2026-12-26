@@ -11,6 +11,7 @@ dependencies = []
 
 [project.scripts]
 scc-admin = "scc_core.admin_cli:main"
+scc-dev-idp = "scc_core.dev_identity:main"
 
 [project.optional-dependencies]
 documents = ["pypdf>=5,<7"]
