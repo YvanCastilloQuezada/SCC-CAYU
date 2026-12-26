@@ -399,7 +399,7 @@ def verify_cayu_opportunity_evidence(
     if receipt.get("usage") != usage:
         raise CayuEvidenceError("task usage and receipt usage disagree")
 
-    expected_steps = {"strategic", "technical", "financial", "red_team", "integrator"}
+    expected_steps = {"strategic", "technical", "financial", "red_team", "integrator", "reviewer"}
     if (
         usage.get("contract") != "cayu.model-usage.v1"
         or usage.get("measurement_status") != "MEASURED"
