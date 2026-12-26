@@ -126,17 +126,17 @@ Do not treat `/healthz` as readiness or authorization proof. Bootstrap and live 
 
 The repository does not add a second agent framework, custom task engine, second dispatch ledger, custom memory store, or privileged host executor. SCC is the governance API and CAYU 0.28.0 remains the only operational engine. No production human IdP, secrets, productive runtime adapter or automatic lifecycle advancement is claimed.
 
-## Route A lifecycle contracts
+## Ruta A — Producto nuevo
 
-The OPC package contains the first four Route A stage contracts (preliminary study, pre-investment, product blueprint, and feasibility) plus sequential delivery contracts for stages 5-10. Stages 5-10 require the immediately preceding dossier and its SCC review to be valid and explicitly ACCEPTED. See `docs/ROUTE_A_STAGES_05_10.md`.
+La definición rectora vigente de Ruta A tiene **12 fases A1–A12**, desde recepción, discovery, prefactibilidad y factibilidad hasta autorización SCC, ejecución CAYU, verificación, aceptación y operación. La definición canónica y sus entregables están en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección 6.2.
 
-These contracts are governance records, not execution engines. They do not authenticate reviewers, verify external evidence, execute development or deployment, authorize spending, or perform commercial actions. Tests authored for the new stages must be run in the target Python 3.14.4 environment before claiming validation.
+`docs/ROUTE_A_STAGES_05_10.md` conserva contratos especializados de las actividades A5–A10 del diseño anterior como especificación detallada de entregables y controles donde siguen siendo aplicables. No sustituye ni reduce las doce fases canónicas. Los contratos son registros de gobierno, no un motor de ejecución: no autentican por sí mismos a los revisores, no autorizan gasto ni ejecutan despliegues.
 
-## Route B — Existing product intervention
+## Ruta B — Producto existente
 
-The OPC package defines a separate seven-stage Route B for existing products: B1 diagnosis/discovery, B2 condition and viability assessment, B3 intervention strategy, B4 target architecture and plan, B5 controlled execution, B6 validation/acceptance, and B7 operations/evolution. It does not reuse Route A stage numbers or pretend that an existing product is a new-product opportunity.
+La definición rectora vigente de Ruta B tiene **12 fases B1–B12**, desde identificación e inventario de solo lectura hasta intervención autorizada, verificación, aceptación y operación. La secuencia canónica está en el documento rector, sección 6.3.
 
-The Route B contracts and tests are in `packages/opc_agents/src/opc_agents/route_b.py` and `packages/opc_agents/tests/test_route_b.py`. The full lifecycle definition is in `docs/ROUTE_B_EXISTING_PRODUCT.md`. These are digest-bound governance contracts, not an autonomous scanner or execution engine. B1 is read-only; B5 records explicitly registered changes; external-effect changes require authorization references; evidence verification, authenticated SCC review, durable audit persistence and CAYU runtime execution remain separate integration responsibilities.
+`docs/ROUTE_B_EXISTING_PRODUCT.md` conserva siete agrupaciones funcionales especializadas de diagnóstico, evaluación, estrategia, arquitectura, ejecución, validación y operación. Esas agrupaciones se mapean sobre las doce fases canónicas; no constituyen una ruta competidora ni deben renumerarse como si fueran doce etapas independientes. Los contratos están en `packages/opc_agents/src/opc_agents/route_b.py` y sus pruebas en `packages/opc_agents/tests/test_route_b.py`.
 
 
 ## Ruta C — Iniciativa híbrida
