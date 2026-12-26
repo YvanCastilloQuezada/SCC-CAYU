@@ -2,8 +2,9 @@
 
 **Estado:** investigación/documentación en curso; E2E completa NO aprobada.
 **Fecha de corte:** 2026-12-26.
-**Rama de integración vigente:** `docs/intake-evaluation-sequence-20261226`.
-**PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/56
+**Rama de integración vigente:** `feature/opc-agent-catalog-v1`.
+**PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1 (abierto, Draft; no fusionado a `main`).
+**Regla de continuidad:** el PR #56 fue absorbido en la consolidación del PR #1; no reabrir PRs pequeños ni crear una rama paralela para esta E2E.
 
 Las referencias a PR #32 y ramas anteriores en el historial de este documento son evidencia histórica, no instrucciones para abrir otra ruta.
 **Arquitectura:** SCC gobierna y autoriza; CAYU 0.28.0 ejecuta. No crear otro motor, autorización, task store ni ciclo de vida.
@@ -63,7 +64,7 @@ packages/opc_agents/src/opc_agents/scc_dispatch.py:
 - mark_submission_started()
 - record_runtime_submission()
 
-Los métodos lifecycle existen, pero la inspección no encontró una llamada desde el worker CAYU que conecte automáticamente el cliente con esas transiciones. Localizar el despachador real antes de crear uno nuevo.
+El puente vigente está en `cayu-app/operations/opportunity_dispatch.py`, función `submit_opportunity_evaluation()`. El entrypoint HTTP interno llama a esta función; el puente recupera el intent SCC, valida autorización/digest, reclama o recupera el intent, registra `SUBMISSION_STARTED`, reserva en SCC el ID determinista de tarea y crea/recupera la tarea mediante `CayuApp.create_task_operation()` y `TaskCreationOperation`. No implementar un segundo dispatcher ni sustituir la operación nativa por `create_task()`.
 
 ### 3.3 CAYU 0.28.0
 - cayu-app/operations/opportunity_worker.py: build_opportunity_authorization_adapter(), opportunity_task_handler(), run_opportunity_worker(); task store, lease, concurrencia 1 y recuperación.
@@ -92,7 +93,7 @@ Aprobador/identidad confiable
 → complete_managed_task con recibo durable
 → SCC readback/reconciliation: correlación y estado final.
 
-Este flujo es el objetivo de integración, no una afirmación de que esté implementado actualmente.
+El puente HTTP→despacho y el worker nativo están implementados en la rama de integración. Lo que todavía no está demostrado es el recorrido integral en procesos independientes que incluya SCC HTTP real, CAYU HTTP real, worker nativo real, ArtifactStore, recibo v2, readback y reconciliación del mismo intent.
 
 ## 5. Orden transaccional y riesgos
 
@@ -107,13 +108,13 @@ Reglas obligatorias:
 - No activar runtime productivo ni modificar _UnavailableRuntime para hacer pasar pruebas.
 - Runtime de prueba determinista solo es admisible si el worker nativo CAYU real consume/ejecuta la tarea y el alcance se declara.
 
-Dependencia de orden detectada:
-El worker CAYU exige que el intent esté SUBMITTED, con runtime_name=cayu y runtime_execution_id igual al ID de la tarea. El despachador debe coordinar creación/aceptación de tarea y registro de identidad SCC sin permitir ejecución no registrada ni duplicación.
+Orden implementado actualmente: SCC registra `SUBMISSION_STARTED`; luego reserva en el intent el `runtime_name=cayu` y el `runtime_execution_id` determinista; solo después se publica la tarea mediante `TaskCreationOperation`. Esta secuencia evita que el worker consuma una tarea antes de que SCC conozca su identidad. La frontera de riesgo es la interrupción entre la reserva SCC y la creación CAYU: el replay debe usar exactamente el mismo `operation_id`, `task_id` y payload, y debe recuperar el recibo nativo durable. El test SQLite de reinicio cubre esta propiedad con store real y cliente SCC simulado; aún falta demostrarla entre procesos SCC/CAYU/worker independientes.
 
 Inyectar fallos:
 - antes de crear tarea;
-- después de crear tarea y antes de registrar ID en SCC;
-- después de registrar ID y antes del claim CAYU;
+- después de reservar runtime ID en SCC y antes de persistir la tarea CAYU;
+- después de persistir tarea CAYU y antes de recibir ACK en el dispatcher;
+- después de claim CAYU y antes de completar el workflow;
 - durante ejecución;
 - después de completar CAYU y antes del readback SCC.
 
@@ -145,10 +146,10 @@ La recuperación debe demostrar que no hay tareas duplicadas y se conserva el v�
 - Run: https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/51389836250
 
 ### 6.3 Integración no acreditada
-- SCCDispatchClient contiene llamadas de lifecycle.
-- opportunity_worker.py usa task store CAYU y SCCAuthorizationAdapter.
-- No se acreditó que el worker o un despachador existente invoque SCCDispatchClient para reclamar y registrar envío.
-- Esto bloquea la E2E completa; no demuestra que no exista otro punto de orquestación. Buscar referencias en todo el repositorio antes de implementar.
+- `submit_opportunity_evaluation()` conecta el endpoint interno con `SCCDispatchClient` y `CayuApp.create_task_operation()`.
+- `opportunity_worker.py` consume la tarea nativa, valida lease, `worker_id` y `claim_generation`, verifica la autorización SCC y completa el resultado durable con recibo v2.
+- Existen pruebas unitarias del puente, replay SQLite tras reinicio, concurrencia de conexiones SQLite y handler del worker; varias usan dobles para aislar contratos.
+- La prueba cross-process actual levanta SCC independiente, pero no inicia el servidor CAYU y el worker nativo como procesos separados para recorrer una operación completa. Ese es el gap real.
 
 ## 7. Fases y criterios de salida
 
@@ -157,8 +158,8 @@ La recuperación debe demostrar que no hay tareas duplicadas y se conserva el v�
 | 00 | Inventario de entrypoints/referencias | Mapa real de llamadas y punto de orquestación |
 | 01 | Autorización → intent | Una autorización, un intent, digest exacto |
 | 02 | Cliente SCC → claim | Claim HTTP, worker derivado, lease y fencing |
-| 03 | Creación tarea CAYU | Task ID real, idempotency key estable, payload correlacionado |
-| 04 | Registro submission SCC | SUBMITTED con runtime ID real y fencing vigente |
+| 03 | Reserva determinista en SCC y creación nativa CAYU | runtime_execution_id = task_id; TaskCreationOperation y receipt durable |
+| 04 | Replay/recovery de creación | mismo operation_id, task_id y payload; conflicto ante payload distinto |
 | 05 | Worker nativo CAYU | Proceso independiente consume y ejecuta tarea |
 | 06 | Verificación CAYU | SCC adapter confirma intent, autorización, digest y runtime ID |
 | 07 | Recibo/readback | Recibo con IDs y digest coincidentes |
@@ -846,3 +847,16 @@ Se añadió el proceso CAYU `worker opportunity` al despliegue existente mediant
 El workflow existente ahora ejecuta `docker compose config --quiet` antes de construir SCC. Run #2385 (`51983391762`) estaba queued al documentar este cambio. El estado se actualizará solo con el resultado real.
 
 La E2E integral sigue pendiente: el worker de Compose aún no se ha arrancado en el host y no existe evidencia de ejecución GPU, ArtifactStore/readback y reconciliación de una misma operación completa.
+
+
+## 21. Reconciliación documental y estado de implementación — 2026-12-26
+
+Se actualizó este expediente contra el árbol de código de la rama `feature/opc-agent-catalog-v1` y la consolidación vigente del PR #1.
+
+- Se corrigió la rama/PR de integración: PR #1 es la única línea abierta; PR #56 quedó absorbido.
+- Se eliminó la afirmación obsoleta de que no existía conexión del dispatcher. El endpoint interno llama a `submit_opportunity_evaluation()`.
+- Se documentó el orden real: reserva determinista del runtime ID en SCC antes de publicar la tarea mediante `TaskCreationOperation`.
+- Se diferenció la cobertura existente (SQLite restart/replay y concurrencia con store real; worker handler y SCC cross-process) de la E2E aún pendiente (SCC HTTP + CAYU HTTP + worker nativo como procesos independientes, ArtifactStore, recibo v2 y reconciliación).
+- Se añadió como escenario obligatorio la interrupción entre reserva SCC y creación CAYU, y la pérdida del ACK después del commit SQLite.
+
+**No se declara E2E completa.** El siguiente gate es implementar y ejecutar un harness que arranque los procesos reales de forma aislada, use SQLite temporal persistente y verifique el mismo intent/authorization/digest/task/receipt/artifact de extremo a extremo. No activar inferencia ni efectos productivos durante la primera prueba de contrato; etiquetar explícitamente cualquier provider determinista de test.
