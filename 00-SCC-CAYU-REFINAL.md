@@ -1324,10 +1324,47 @@ No se declara una ruta E2E completada por tener documentos, módulos o pruebas u
 Este apartado amplía y endurece las secciones 6, 18, 22 y 23; no las sustituye. En caso de discrepancia, prevalece la estructura canónica de doce fases A/B/C y los límites de autoridad aquí establecidos. Los documentos auxiliares conservan contratos y controles específicos, pero deben mapearse a esta estructura y no mantener una secuencia competidora.
 
 Documentos auxiliares vinculados:
-- `docs/ROUTE_A_STAGES_05_10.md`: contratos específicos de entregables A5–A10.
+- `docs/ROUTE_A_STAGES_05_10.md`: contratos de las etapas especializadas 5–10, mapeados a A2–A12 según su alcance; no equivalen a las fases canónicas A5–A10.
 - `docs/ROUTE_B_EXISTING_PRODUCT.md`: controles especializados de diagnóstico, cambios, validación y operación B1–B7, mapeados a las doce fases canónicas.
 - `docs/SCC_CAYU_OPPORTUNITY_WORKER.md` y `docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md`: ejecución, recibos y reconciliación; sus contratos deben incorporar route/phase y dispatch intent sin duplicar identidad o fencing.
 - `MASTER-PROJECT-HANDOFF.md`: estado de integración, decisiones y continuidad técnica.
 
 **Estado de esta actualización:** endurecimiento normativo/documental incorporado. No implica que se haya ejecutado una nueva prueba E2E, desplegado un worker, añadido atestación criptográfica o habilitado producción. Los componentes y capacidades existentes se mantienen como baseline; solo se reabre una brecha cuando exista evidencia concreta de incumplimiento.
 
+
+## 24.11 Criterios de salida por fase para Ruta C y control de interfaces
+
+Esta matriz convierte los doce nombres de fase C1–C12 en condiciones verificables de handoff. No añade etapas ni crea otro expediente: los resultados se registran en el expediente de fase existente y en la matriz de trazabilidad del proyecto.
+
+| Fase | Evidencia/resultado mínimo de salida | Condición de avance |
+|---|---|---|
+| C1 — Recepción híbrida | Mandato, sponsor, propietario, resultado esperado, activos existentes conocidos, capacidad nueva solicitada, límites y restricciones | El carácter híbrido está justificado; activos y autoridad inicial identificados o marcados explícitamente como desconocidos |
+| C2 — Clasificación y partición | Registro de workstreams NEW/EXISTING/SHARED, alcance/exclusiones, owners, dependencias y mapa preliminar de interfaces | Cada elemento del alcance tiene un workstream dueño; los elementos compartidos tienen owners de ambos extremos; no quedan elementos huérfanos |
+| C3 — Discovery nuevo | Product Brief de la capacidad nueva, usuarios/problema, alternativas, evidencia, hipótesis y métricas de valor | Problema y valor tienen evidencia suficiente o incertidumbres explícitas con plan y responsable; no se confunde hipótesis con requisito aprobado |
+| C4 — Diagnóstico existente | Baseline as-is por activo, inventario de componentes/datos/interfaces, pruebas/operación conocidas, riesgos y desconocidos | Diagnóstico de solo lectura completado dentro del alcance; no se atribuye ausencia o salud sin evidencia; hallazgos tienen fuente y severidad |
+| C5 — Viabilidad integrada | Escenarios por workstream, TCO/costos/beneficios, recursos, calendario, riesgos, dependencias, compatibilidad y evaluación del conjunto | Viabilidad individual y de integración evaluadas; se resuelven o aceptan formalmente incompatibilidades y dependencias críticas |
+| C6 — Decisión SCC | Decisión por workstream y decisión de integración, presupuesto/límites, condiciones, riesgos aceptados y criterios de salida | Cada workstream queda APPROVED/CONDITIONAL/DEFERRED/REJECTED con autoridad y alcance; los condicionados no se ejecutan fuera de autorización específica |
+| C7 — Requisitos y arquitectura integrada | Requisitos trazados por workstream, arquitectura as-is/to-be, límites de confianza, ADR, ownership de datos y catálogo de interfaces | No hay requisito crítico sin owner/aceptación; interfaces críticas tienen contrato y responsables en ambos extremos |
+| C8 — Seguridad, migración, integración y pruebas | Threat model, contratos versionados, compatibilidad, estrategia de migración/coexistencia/rollback, matriz requisito-prueba y estrategia de evidencia | Riesgos bloqueantes resueltos o formalmente rechazados; contratos críticos revisables; rollback y pruebas de datos definidos y medibles |
+| C9 — Revisión formal | Revisión multidisciplinaria, hallazgos por severidad, disposición, excepciones, revisores y decisiones | Hallazgos bloqueantes cerrados y verificados; conflictos entre workstreams resueltos; no se acepta por silencio |
+| C10 — Design Package y baseline | Once artefactos coherentes, matriz de interfaces, baseline de workstreams, secuencia de dependencias, Snapshot integrado y digest | Snapshot referencia versiones exactas de todos los componentes/contratos; la baseline es reproducible y no contiene workstreams sin decisión |
+| C11 — Autorización y ejecución | Autorización SCC exacta, Dispatch Intent correlacionado, orden de ejecución, cambios por workstream, recibos y evidencias | Solo se ejecutan workstreams/efectos autorizados; dependencias previas satisfechas; retry conserva autorización e intent; cambios de baseline requieren nueva revisión |
+| C12 — Verificación y operación | Validación por workstream, pruebas de interfaz y sistema, reconciliación de cambios/datos, QCID, aceptación SCC y handoff operativo | Todos los workstreams aplicables y el sistema integrado cumplen criterios; fallos críticos no se compensan con PASS parciales; operación solo tras aceptación |
+
+### Contrato mínimo de interfaz compartida
+
+Cada interfaz clasificada SHARED debe tener un registro canónico dentro del Design Package, no un catálogo paralelo. El registro identifica: interface_id, workstreams proveedor/consumidor, owners de ambos extremos, propósito, versión de contrato, esquema/API/evento, autenticación/autorización, clasificación de datos, compatibilidad hacia atrás/adelante, timeouts, retries, idempotencia, orden/duplicados, errores, límites de carga, observabilidad, estrategia de evolución/deprecación y pruebas contractuales.
+
+La interfaz no queda aprobada porque ambos equipos declaren que integraron. Se exige contrato versionado revisado, prueba contractual ejecutada con evidencia y disposición de incompatibilidades. Los cambios incompatibles requieren versión/ADR, análisis de consumidores, migración/coexistencia y aprobación SCC antes de incorporarse a un Snapshot autorizado.
+
+### Regla de dependencias y aceptación
+
+El grafo de dependencias se conserva en el expediente integrado. Cada dependencia tiene productor, consumidor, versión requerida, condición de disponibilidad, evidencia de cumplimiento y responsable. C11 respeta el orden topológico aprobado; un workstream bloqueado no se ejecuta por arrastre ni se marca como terminado por el éxito de otro.
+
+C12 aplica tres niveles de decisión sin duplicar la autoridad: (1) resultado de cada workstream, (2) resultado de cada interfaz crítica y (3) aceptación del sistema integrado. QCID verifica la evidencia; SCC emite la aceptación formal. Un resultado parcial puede quedar registrado como parcial, pero no se presenta como aceptación global. La aceptación condicionada no habilita efectos no autorizados.
+
+### Regla de cambio después de congelar C10
+
+Todo cambio en componente, contrato, dato, dependencia, alcance o criterio que pueda alterar compatibilidad, seguridad, costo, secuencia o aceptación dispara análisis de impacto sobre workstreams consumidores y productores. Si cambia el alcance o contenido autorizado, se crea una nueva revisión y Snapshot/digest, y SCC decide la autorización correspondiente. No se parchea el Snapshot congelado ni se recicla una autorización de una versión distinta.
+
+**Estado:** criterios normativos de salida e interfaces añadidos al documento rector. No se afirma que se haya creado una nueva automatización de gates ni que se hayan ejecutado pruebas E2E adicionales.
