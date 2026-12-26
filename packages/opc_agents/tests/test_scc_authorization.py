@@ -52,6 +52,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
             "attempt_number": 1,
             "runtime_name": "cayu",
             "runtime_execution_id": "cayu-task-1",
+            "claim_owner": "workload:" + "a" * 64,
             "updated_at": "2026-12-19T10:00:00+00:00",
         }
         self.adapter = SCCAuthorizationAdapter(
@@ -75,6 +76,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
         verified = self.adapter.verify(self.request)
         self.assertEqual(verified.authorization_id, "auth-123")
         self.assertEqual(verified.dispatch_intent_id, "intent-123")
+        self.assertEqual(verified.workload_identity_ref, "workload:" + "a" * 64)
         self.assertEqual(verified.runtime_execution_id, "cayu-task-1")
         self.assertEqual(verified.project_id, "project-1")
         self.assertEqual(verified.plan_id, "plan-1")
