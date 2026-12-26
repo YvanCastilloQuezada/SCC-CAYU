@@ -105,6 +105,7 @@ The SCC service startup requires:
 - `SCC_DATABASE_PATH`: absolute persistent SQLite path;
 - `SCC_API_BEARER_TOKEN`: independent service-boundary secret (minimum 32 bytes);
 - `SCC_WORKLOAD_TOKEN_KEYS`: protected JSON key configuration for short-lived HMAC-SHA256 workload tokens.
+- `CAYU_SCC_DISPATCH_TOKEN`: an independent bearer secret protecting the inbound SCC-to-CAYU opportunity dispatch route. It must not be reused as the SCC API token or workload HMAC key.
 
 Worker lifecycle routes additionally verify issuer, subject, audience, motor, permissions, expiry and one-time JTI consumption, then check the active SCC Motor Registry binding. The offline `scc-admin bootstrap-motor` command creates the initial motor/binding exactly once; its operator label is an audit assertion, not proof of human identity.
 
