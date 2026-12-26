@@ -152,3 +152,46 @@ def test_service_replay_with_changed_intent_conflicts(tmp_path):
     service.record(principal(), payload())
     with pytest.raises(ConflictError, match="request_id reused with different content"):
         service.record(principal(), payload(reason="Changed after the first submission."))
+
+
+def test_composition_factory_uses_one_canonical_store_for_resources_and_decisions(tmp_path):
+    from scc_core.governance_decision_service import build_governance_decision_service
+    from scc_core.identity import AuthenticatedPrincipal
+    from scc_core.store import SQLiteStore
+
+    store = SQLiteStore(tmp_path / "canonical-scc.sqlite3")
+    project = store.create_project("Governed resource")
+    resources, decisions = build_governance_decision_service(
+        store,
+        authorization_resolver=lambda principal, action, project_id, resource_type, resource_id:
+            "policy:test:resource-approval",
+    )
+    revision = resources.create_revision(
+        project_id=project.project_id,
+        resource_type="project_profile_revision",
+        resource_id="profile-1",
+        content={"name": "Canonical project profile", "version": 1},
+    )
+    principal = AuthenticatedPrincipal(
+        "human:reviewer", frozenset({"governance:resource:approve"}), "test-issuer"
+    )
+    decision = decisions.record(principal, {
+        "request_id": "approve-profile-1",
+        "project_id": project.project_id,
+        "resource_type": "project_profile_revision",
+        "resource_id": "profile-1",
+        "revision": revision["revision"],
+        "content_digest": revision["content_digest"],
+        "decision": "APPROVE",
+        "reason": "Profile reviewed",
+        "expires_at": None,
+        "revokes_decision_id": None,
+    })
+    assert resources.database == store.database
+    assert store.resolve_governance_approval(
+        project_id=project.project_id,
+        resource_type="project_profile_revision",
+        resource_id="profile-1",
+        revision=revision["revision"],
+        content_digest=revision["content_digest"],
+    )["decision_id"] == decision["decision_id"]
