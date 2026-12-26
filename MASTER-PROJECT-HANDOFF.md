@@ -1735,3 +1735,13 @@ Estas ramas corresponden a PR cerrados y su contenido se ha absorbido, sustituid
 | 57 | `hardening/executor-attestation-e2e-20261226` |
 
 Antes de borrar, verificar que el remoto sigue apuntando a esos nombres y que no son base de ningún PR abierto distinto de #56. La rama #56 fue retargeteada a la base original de #22 y conserva el contenido consolidado.
+
+## 46. Absorción de AGENT-COMPONENTS-LAB — 2026-12-26
+
+Se absorbieron en la rama canónica del PR #56 los **45 archivos** del PR #19, sin crear otra rama ni otro PR. La incorporación se hizo reutilizando los blobs exactos del commit de origen y construyendo un único árbol/commit sobre la cabeza canónica; no se sustituyeron archivos existentes (cero colisiones).
+
+Incluye los tres perfiles de agente (Prompt Engineering, Component Evaluation y Evaluation Evidence Reviewer), inventario de 23 componentes identificados y un slot histórico no identificado, prompts DRAFT, manifiestos, cola, metodología, documentación de integración CAYU 0.28.0 y scripts de preflight/validación.
+
+**Estado real:** los perfiles y contratos están versionados; no se afirma que los agentes estén registrados o ejecutándose en CAYU, que los componentes estén instalados ni que las evaluaciones funcionales estén autorizadas. La raíz local de trabajo indicada por el expediente continúa siendo `/home/arki/AGENT-COMPONENTS-LAB`; esta absorción incorpora sus artefactos de gobierno/evaluación al repositorio canónico sin mover repositorios externos.
+
+**Commit de absorción:** `1224a4e1b79db5925b092ae445ce277d9854040c`. La suite CI del nuevo HEAD debe completar antes de considerar validada esta absorción.
