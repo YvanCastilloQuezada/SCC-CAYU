@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Callable
 
@@ -271,6 +272,19 @@ def verify_cayu_opportunity_evidence(
             raise CayuEvidenceError(f"persisted SCC payload is missing {field}")
         return value.strip()
 
+    dispatch_intent_ref = request_text("dispatch_intent_ref")
+    snapshot_context = request_payload.get("context")
+    if not isinstance(snapshot_context, dict):
+        raise CayuEvidenceError("persisted SCC payload is missing Snapshot context")
+    expected_snapshot_id = snapshot_context.get("snapshot_id")
+    expected_snapshot_digest = snapshot_context.get("snapshot_digest")
+    if (
+        not isinstance(expected_snapshot_id, str) or not expected_snapshot_id.strip()
+        or not isinstance(expected_snapshot_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", expected_snapshot_digest)
+    ):
+        raise CayuEvidenceError("persisted SCC payload has invalid Snapshot identity or digest")
+
     if (
         raw.get("id") != runtime_id
         or raw.get("runtime_execution_id") != runtime_id
@@ -306,12 +320,16 @@ def verify_cayu_opportunity_evidence(
         ("scc_task_id", identity["task_id"]),
         ("request_id", request_text("request_id")),
         ("authorization_ref", request_text("authorization_ref")),
+        ("dispatch_intent_ref", dispatch_intent_ref),
+        ("snapshot_id", expected_snapshot_id),
+        ("snapshot_digest_sha256", expected_snapshot_digest),
+        ("runtime_execution_id", runtime_id),
         ("task_id", runtime_id),
     ):
         if receipt.get(field) != expected:
             raise CayuEvidenceError(f"CAYU receipt identity mismatch: {field}")
     if (
-        receipt.get("receipt_contract") != "scc.opportunity.dossier.receipt.v1"
+        receipt.get("receipt_contract") != "scc.opportunity.dossier.receipt.v2"
         or receipt.get("readback_verified") is not True
         or receipt.get("verification_status") != "VERIFIED"
         or receipt.get("delivery_status") != "PUBLISHED"
