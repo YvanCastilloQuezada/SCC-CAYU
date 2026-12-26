@@ -902,3 +902,8 @@ El workflow anterior a estas correcciones falló en esos puntos. No declarar PAS
 ## 41. Segunda corrida CI: 3 jobs PASS y un test de firma corregido — 2026-12-26
 
 Workflow `51893144272`, HEAD `ee9e09f16c8082607e3450a1d91a641cd8b54e76`: CAYU `cayu check` + pytest + ArtifactStore PASS; contenedor SCC build/liveness PASS; OPC Agents PASS; SCC Governance 601 passed, 1 failed, 34 subtests passed. El único fallo era un test que modificaba el último carácter Base64URL de la firma HMAC, sin garantizar un cambio en los bytes decodificados por los bits de padding. Se corrigió el test para modificar un carácter significativo de la firma. Corrección publicada en HEAD `1ba81627395593b4806eec4125818887e72124ae`; aún sin workflow nuevo asociado. Reejecutar SCC Governance antes de declarar suite verde.
+
+
+## 42. Precisión final del test HMAC
+
+Se corrigió exclusivamente la prueba adversarial de tampering para modificar un byte efectivo de la firma HMAC. No se relajó ni alteró el verificador productivo. Falta reejecutar el job SCC Governance sobre el HEAD que contiene esta corrección.
