@@ -582,3 +582,27 @@ Every run must correlate project, route/phase, Design Package version, immutable
 ### Evidence status
 
 This update establishes the canonical route definitions and work program in documentation. It does not claim that the runtime has enforced every design artifact/gate, that the eight work lines are complete, or that any of the three E2E runs has passed. PR #51 remains open and unmerged. Tests must be run against the exact branch HEAD before reporting PASS.
+
+
+## 13. Auditoría de continuidad Project Director–CAYU–QCID e identidad del worker — 2026-12-25
+
+### Evidencia de código inspeccionada
+
+- `packages/scc_governance/src/scc_core/governed_dispatch.py` y `execution_governance.py`: el dispatch acepta una autorización preaprobada para el digest exacto; las pruebas cubren consumo de esa autorización sin crear una segunda.
+- `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`: el verificador vincula Snapshot, autorización, intent, task ID, recibo, artefacto y uso medido; la reconciliación usa claim con fencing.
+- `packages/scc_governance/src/scc_core/runtime.py:CayuEventReconciler`: proyección idempotente con checkpoints por sesión; se ejecuta mediante llamada explícita, no se ha demostrado un daemon de reconciliación continua.
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`: el constructor recibe `task_worker_id`/lease como datos suministrados por el host. No se observa verificación de identidad autenticada del proceso worker en este workflow. El recibo contiene correlación de proyecto/plan/tarea/solicitud/autorización/Snapshot/sesión/artefacto, pero omite el identificador explícito del Dispatch Intent y la atestación autenticada del worker. El verificador tampoco puede validar una atestación ausente.
+
+### Dictamen
+
+La cadena de gobierno y verificación de artefactos está parcialmente implementada en código y pruebas. La identidad autenticada del worker y su binding al recibo no quedan demostrados por este seam. No se debe rellenar el vacío con un `executor_id` declarativo, un `task_worker_id` no autenticado ni metadata/payload controlados por el workflow.
+
+### Siguiente implementación, sin duplicar servicios
+
+1. Localizar la frontera confiable del worker nativo CAYU/host que puede atestar la identidad del proceso y el claim vigente.
+2. Extender el contrato de recibo existente con `dispatch_intent_id` y referencia verificable de atestación, vinculada a runtime task, sesión, Snapshot digest y claim generation/fencing.
+3. Hacer que SCC verifique la atestación y rechace ausencia, sustitución, replay y claim vencido antes de reconciliar/aceptar.
+4. Añadir pruebas de contrato y seguridad sobre el productor y verificador existentes.
+5. Ejecutar pruebas por HEAD exacto; no afirmar E2E hasta demostrar la cadena completa.
+
+**Validación de este avance:** inspección estática en GitHub; no se ejecutaron pruebas ni se modificó runtime. No hay evidencia de identidad autenticada operativa ni E2E aprobado.
