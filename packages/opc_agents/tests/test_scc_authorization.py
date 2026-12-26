@@ -220,3 +220,18 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_dispatch_intent_without_authenticated_workload_owner_is_rejected(self, urlopen):
+        intent = dict(self.intent)
+        intent.pop("claim_owner")
+        urlopen.side_effect = [self._response(), self._response(intent)]
+        with self.assertRaisesRegex(SCCAuthorizationError, "authenticated workload claim owner"):
+            self.adapter.verify(self.request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_dispatch_intent_with_malformed_workload_owner_is_rejected(self, urlopen):
+        intent = dict(self.intent, claim_owner="worker:cayu")
+        urlopen.side_effect = [self._response(), self._response(intent)]
+        with self.assertRaisesRegex(SCCAuthorizationError, "authenticated workload claim owner"):
+            self.adapter.verify(self.request)
