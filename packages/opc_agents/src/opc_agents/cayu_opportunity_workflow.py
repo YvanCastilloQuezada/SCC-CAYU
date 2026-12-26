@@ -1,4 +1,4 @@
-"""CAYU 0.28.0 public-workflow adapter for five-phase opportunity review.
+"""CAYU 0.28.0 public-workflow adapter for five-phase, six-contribution opportunity review.
 
 The calling CAYU application supplies an SCC-authorized request and an existing
 workflow session. This module never authenticates SCC users or performs side effects.
@@ -60,6 +60,30 @@ INTEGRATOR_SCHEMA = {
 }
 
 
+REVIEWER_SCHEMA = {
+    "type": "object",
+    "required": ["approved", "issues", "suggestions"],
+    "additionalProperties": False,
+    "properties": {
+        "approved": {"type": "boolean"},
+        "issues": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["severity", "description"],
+                "additionalProperties": False,
+                "properties": {
+                    "severity": {"type": "string", "enum": ["critical", "important", "minor"]},
+                    "description": {"type": "string", "minLength": 1},
+                },
+            },
+        },
+        "suggestions": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+
+
 def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
 
@@ -81,8 +105,8 @@ def _output(result: Any, step_id: str) -> Mapping[str, Any]:
 
 
 async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dict[str, Any]:
-    """Read durable CAYU usage totals for each of the five model sessions."""
-    required = {"strategic", "technical", "financial", "red_team", "integrator"}
+    """Read durable CAYU usage totals for all six model-backed contributions."""
+    required = {"strategic", "technical", "financial", "red_team", "integrator", "reviewer"}
     if set(session_refs) != required:
         raise RuntimeError("usage evidence requires exactly five model sessions")
     store = getattr(app, "session_store", None)
@@ -144,14 +168,14 @@ async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dic
     }
 
 class OpportunityEvaluationWorkflow(WorkflowBase):
-    """Three parallel independent judges, Red Team, integrator and SCC handoff."""
+    """Three independent judges, Red Team, integrator, reviewer and SCC handoff."""
 
     spec = WorkflowSpec(
         name="scc-opportunity-evaluation-five-phase",
         metadata={
             "contract": "scc.opportunity.evaluation.v1",
             "phase_count": 5,
-            "agent_count": 5,
+            "agent_count": 6,
             "external_side_effects": False,
             "human_decision_required": True,
         },
@@ -207,12 +231,11 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             raise ValueError("project_id, request_id, authorization_ref and idea are required")
         # SCC remains the sole authority. Verify before opening any model step.
         verified_authorization = self._verify_scc_authorization(request)
-        # Five model-backed steps share the SCC task token ceiling. Each child
-        # session receives a fifth of the authorized total, with session scope
-        # so recovery cannot reset that child's accumulated usage.
-        per_step_token_limit = verified_authorization.limits["max_tokens"] // 5
+        # Six model-backed contributions share the SCC task token ceiling.
+        # Each child session receives one sixth of the authorized total.
+        per_step_token_limit = verified_authorization.limits["max_tokens"] // 6
         if per_step_token_limit < 1:
-            raise RuntimeError("SCC max_tokens is too small for the five-phase workflow")
+            raise RuntimeError("SCC max_tokens is too small for the six-agent workflow")
         ctx = self.context(session_id)
         project_id, request_id, authorization_ref, idea = (request[key] for key in required)
         snapshot_context = request.get("context")
