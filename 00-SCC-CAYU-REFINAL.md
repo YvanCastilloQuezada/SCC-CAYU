@@ -1814,3 +1814,19 @@ La primera ejecución posterior a la absorción de workload identity encontró f
 - Se corrigió el test multiproceso para capturar `urllib.error.HTTPError` con su nombre cualificado.
 
 El workflow anterior a estas correcciones registró fallos en esas áreas; no se heredan como PASS. La nueva ejecución debe confirmar el comportamiento de los cuatro jobs sobre el HEAD que incluye estos cambios. La identidad workload se deriva del principal verificado; el cliente no puede elegir el fencing owner mediante JSON.
+
+
+## 24.37 Segunda validación CI y corrección del test de tampering — 2026-12-26
+
+Workflow GitHub Actions `51893144272`, sobre HEAD `ee9e09f16c8082607e3450a1d91a641cd8b54e76`:
+
+| Job | Resultado |
+|---|---|
+| CAYU app: `cayu check` + pytest + ArtifactStore | PASS |
+| SCC container: build + isolated liveness | PASS |
+| OPC Agents | PASS |
+| SCC Governance | 601 passed, 1 failed, 34 subtests passed |
+
+El único fallo SCC fue `test_workload_token_is_single_use_and_tamper_evident`. La prueba alteraba el último carácter Base64URL de la firma. Ese carácter contiene bits de padding no significativos y la mutación podía decodificar al mismo byte; el test no garantizaba alterar la firma criptográfica. Se corrigió para alterar un carácter inicial de la firma, que sí cambia el material firmado y debe producir rechazo HMAC.
+
+La corrección está publicada en el HEAD posterior `1ba81627395593b4806eec4125818887e72124ae`. Todavía no hay una nueva ejecución CI asociada a ese HEAD. Por tanto, la suite SCC queda pendiente de reejecución; no declarar PASS. Los otros tres jobs sí pasaron en la ejecución anterior.
