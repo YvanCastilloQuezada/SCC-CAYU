@@ -251,3 +251,70 @@ def test_transition_idempotent_retry_detects_tampered_existing_record(tmp_path, 
         )
     with pytest.raises(GovernanceError, match="transition digest is invalid"):
         store.commit_transition(**args)
+
+def test_legacy_ab_ledger_migrates_without_losing_records(tmp_path, principals):
+    from opc_agents.governance_gate import _digest
+
+    database = tmp_path / "legacy-ab.sqlite3"
+    decision_body = {
+        "decision_id": "DEC-LEGACY", "idempotency_key": "idem-legacy",
+        "project_id": "PRJ-001", "request_id": "REQ-001", "route": "A",
+        "stage": 1, "dossier_digest_sha256": "a" * 64,
+        "decision": "APPROVED", "rationale": "Legacy approved record",
+        "actor_id": "human:owner", "actor_type": "HUMAN",
+        "created_at": "2026-12-24T10:00:00+00:00",
+    }
+    decision_digest = _digest(decision_body)
+    transition_body = {
+        "transition_id": "TR-LEGACY", "idempotency_key": "tr-idem-legacy",
+        "decision_id": "DEC-LEGACY", "project_id": "PRJ-001",
+        "request_id": "REQ-001", "route": "A", "stage": 1,
+        "dossier_digest_sha256": "a" * 64,
+        "approval_record_digest_sha256": decision_digest,
+        "actor_id": "human:owner", "created_at": "2026-12-24T10:01:00+00:00",
+    }
+    transition_digest = _digest(transition_body)
+    with sqlite3.connect(database) as db:
+        db.executescript("""
+            CREATE TABLE governance_decisions (
+                decision_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                route TEXT NOT NULL CHECK(route IN ('A','B')),
+                stage INTEGER NOT NULL CHECK(stage BETWEEN 1 AND 10),
+                dossier_digest_sha256 TEXT NOT NULL CHECK(length(dossier_digest_sha256)=64),
+                decision TEXT NOT NULL CHECK(decision IN ('APPROVED','REJECTED','RETURNED')),
+                rationale TEXT NOT NULL, actor_id TEXT NOT NULL,
+                actor_type TEXT NOT NULL CHECK(actor_type='HUMAN'),
+                created_at TEXT NOT NULL,
+                record_digest_sha256 TEXT NOT NULL CHECK(length(record_digest_sha256)=64)
+            );
+            CREATE TABLE lifecycle_transitions (
+                transition_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+                decision_id TEXT NOT NULL REFERENCES governance_decisions(decision_id),
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                route TEXT NOT NULL CHECK(route IN ('A','B')),
+                stage INTEGER NOT NULL,
+                dossier_digest_sha256 TEXT NOT NULL CHECK(length(dossier_digest_sha256)=64),
+                approval_record_digest_sha256 TEXT NOT NULL CHECK(length(approval_record_digest_sha256)=64),
+                actor_id TEXT NOT NULL, created_at TEXT NOT NULL,
+                transition_digest_sha256 TEXT NOT NULL CHECK(length(transition_digest_sha256)=64)
+            );
+        """)
+        db.execute(
+            "INSERT INTO governance_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (*decision_body.values(), decision_digest),
+        )
+        db.execute(
+            "INSERT INTO lifecycle_transitions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (*transition_body.values(), transition_digest),
+        )
+
+    store = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    assert store.list_decisions(credential="human-approve", project_id="PRJ-001")[0].decision_id == "DEC-LEGACY"
+    assert store.list_transitions(credential="human-approve", project_id="PRJ-001")[0]["transition_id"] == "TR-LEGACY"
+    with store._connection() as db:
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
+        assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='governance_decisions_no_update'").fetchone()[0] == 1
+        with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+            db.execute("DELETE FROM governance_decisions WHERE decision_id='DEC-LEGACY'")
+
