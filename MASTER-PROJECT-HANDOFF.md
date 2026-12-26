@@ -1402,3 +1402,38 @@ Run: `51923723390`. Job CAYU: `160536793988`.
 Commit de prueba: `30da422a4cf5a76de9778181f45c0ba5b23161fd`.
 Commit documental: se registra en el historial Git de esta rama.
 PR #56 permanece Draft, abierta y sin fusionar.
+
+
+
+## Prueba de muerte abrupta tras commit SQLite — 2026-12-26
+
+Se añadió `test_dispatch_bridge_recovers_after_writer_process_dies_post_commit`
+en `cayu-app/tests/test_opportunity_dispatch.py`.
+
+El test usa un proceso escritor independiente (`multiprocessing` con contexto
+`spawn`) y un `SQLiteTaskStore` real. La subclase de test delega primero en
+`super().create_task_operation()`; solo después de que la operación nativa
+retorna, emite una señal IPC al proceso padre y termina el proceso con código
+73 mediante `os._exit`. Por tanto, la terminación sucede dentro del método
+que el bridge está esperando, después del commit y antes de que la llamada
+retorne al bridge. No se sustituye la muerte abrupta por una excepción.
+
+El proceso padre exige el código de terminación 73 y la señal post-commit.
+Después abre una nueva instancia CAYU sobre el mismo archivo SQLite, repite
+el dispatch con el mismo intent/operation_id y verifica:
+- recuperación de la tarea con identidad determinista;
+- una sola tarea persistida;
+- igualdad del input recuperado;
+- conflicto al reutilizar el mismo operation_id con contenido inmutable
+  modificado, sin crear una segunda tarea.
+
+Commit de prueba: `400694c1b8779b557616566fba3fe60107d854da`.
+
+**Estado: pendiente de CI.** No se declara crash recovery aprobado hasta
+que el job `cayu-app` termine con éxito. Esta prueba acredita un proceso
+escritor terminado abruptamente después del retorno de la operación SQLite
+nativa y antes del acknowledgement del bridge; no simula pérdida de energía,
+fallo del kernel, daño del dispositivo ni corrupción física. Tampoco cubre
+backup/restauración, multi-host o E2E HTTP completo SCC→CAYU.
+
+PR #56 continúa Draft, abierta y sin fusionar.
