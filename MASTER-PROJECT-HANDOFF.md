@@ -841,3 +841,12 @@ Se verificó el árbol completo de la rama y los artefactos de deployment. Docke
 El builder IPC y las pruebas de contrato existen, pero las pruebas usan socket simulado y no hay gateway IPC productivo dentro del árbol. El bootstrap HTTP también se prueba con ejecución deshabilitada y deny-by-default; no demuestra conectividad real. Se actualizó `docs/governance/SCC_HTTP_API.md` para reflejar el endpoint autenticado C11 y sus límites: requiere facade inyectada, principal confiable, permiso específico, credencial de ledger resuelta en servidor y registros C6/C10 persistidos; no es dispatch ni ejecución.
 
 **Decisión:** SCC debe desplegarse como servicio separado, sin introducir su autoridad en `cayu-app`. No se añadió gateway IPC ficticio ni se crearon proveedores de identidad o secretos de ejemplo. No se ejecutaron pruebas, compilación ni E2E. Siguiente paso: cerrar el contrato de configuración y descubrir los proveedores reales disponibles en el entorno de deployment antes de construir el servidor SCC. PR #52 permanece Draft, abierto y sin merge. Detalle canónico: sección 24.30.
+
+
+## 35. Identidad SCC y consistencia de SQLite Route C — 2026-12-26
+
+Se revisó el contrato real de identidad. `AuthenticatedPrincipal` representa claims ya verificados, no autentica. La API conserva un bearer token compartido como frontera de servicio y requiere resolvers inyectados para identidad humana y workload en las rutas protegidas. No se encontró proveedor OIDC/JWT/JWKS, configuración verificable de issuer/audience/keys ni resolver productivo de credenciales del ledger. ProjectAccessStore aplica ACL sobre identidades confiables; OperationAuthorityResolver reconstruye autoridad desde registros SCC; ninguno autentica usuarios.
+
+Se corrigió la comparación de la base SQLite usada por Route C: el servicio ahora compara rutas expandidas y resueltas, rechaza bases en memoria y acepta representaciones relativas/absolutas del mismo archivo. Se modificó el test de composición para cubrir ese caso.
+
+**Estado de validación:** código y test actualizados en PR #52. No se ejecutaron pytest, lint, compile ni integración con proveedor real; el test añadido no se declara aprobado. No se inventó autenticación, no se añadieron secretos, no se tocó deployment ni se habilitó producción. Detalle canónico: sección 24.31 de `00-SCC-CAYU-REFINAL.md`.
