@@ -366,6 +366,31 @@ def test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_process_rest
             assert recovered.id == task_id
             assert recovered.input["dispatch_intent_ref"] == "intent-1"
             assert len(tasks) == 1
+
+            # The durable receipt must also reject reuse of the same operation ID
+            # with a different immutable payload after the process restart.
+            from cayu.tasks import TaskCreate, TaskCreationConflict, TaskCreationOperation
+            declaration = second_app.get_task_type(OPPORTUNITY_EVALUATION_TASK)
+            conflicting_request = TaskCreate(
+                task_id=task_id,
+                type=OPPORTUNITY_EVALUATION_TASK,
+                title="SCC-governed OPC opportunity evaluation",
+                description="Execute only the opportunity evaluation authorized by SCC.",
+                input={**recovered.input, "idea": "tampered after restart"},
+                metadata=dict(recovered.metadata),
+            )
+            try:
+                await second_app.create_task_operation(
+                    conflicting_request,
+                    TaskCreationOperation(operation_id="intent-1", declaration=declaration),
+                )
+            except TaskCreationConflict:
+                pass
+            else:
+                raise AssertionError(
+                    "Reusing the durable operation ID with changed content must conflict"
+                )
+            assert len(await second_app.task_store.list_tasks(TaskQuery())) == 1
         finally:
             await second_app.aclose()
 
