@@ -90,6 +90,51 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
         )
 
     @patch("opc_agents.scc_authorization.urlopen")
+    def test_route_c_requires_exact_snapshot_and_workstream_scope(self, urlopen):
+        snapshot_digest = "a" * 64
+        request = dict(
+            self.request,
+            snapshot_id="snapshot-c10-001",
+            snapshot_digest_sha256=snapshot_digest,
+            authorized_workstream_ids=["new-api", "shared-auth"],
+        )
+        authorization = dict(
+            self.record,
+            snapshot_id="snapshot-c10-001",
+            snapshot_digest_sha256=snapshot_digest,
+            authorized_workstream_ids=["new-api", "shared-auth"],
+        )
+        intent = dict(
+            self.intent,
+            approved_snapshot_digest=snapshot_digest,
+            snapshot_id="snapshot-c10-001",
+            authorized_workstream_ids=["new-api", "shared-auth"],
+        )
+        urlopen.side_effect = [self._response(authorization), self._response(intent)]
+        verified = self.adapter.verify(request)
+        self.assertEqual(verified.snapshot_id, "snapshot-c10-001")
+        self.assertEqual(verified.snapshot_digest_sha256, snapshot_digest)
+        self.assertEqual(verified.authorized_workstream_ids, ("new-api", "shared-auth"))
+
+    @patch("opc_agents.scc_authorization.urlopen")
+    def test_route_c_workstream_scope_mismatch_is_rejected(self, urlopen):
+        request = dict(
+            self.request,
+            snapshot_id="snapshot-c10-001",
+            snapshot_digest_sha256="a" * 64,
+            authorized_workstream_ids=["new-api", "shared-auth"],
+        )
+        authorization = dict(
+            self.record,
+            snapshot_id="snapshot-c10-001",
+            snapshot_digest_sha256="a" * 64,
+            authorized_workstream_ids=["new-api"],
+        )
+        urlopen.return_value = self._response(authorization)
+        with self.assertRaisesRegex(SCCAuthorizationError, "Snapshot or workstream scope mismatch"):
+            self.adapter.verify(request)
+
+    @patch("opc_agents.scc_authorization.urlopen")
     def test_unsubmitted_dispatch_intent_is_rejected(self, urlopen):
         urlopen.side_effect = [
             self._response(),
