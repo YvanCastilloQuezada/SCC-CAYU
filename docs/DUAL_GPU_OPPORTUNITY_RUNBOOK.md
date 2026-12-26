@@ -98,3 +98,38 @@ SCC creates and authorizes the operation, reserves the deterministic CAYU runtim
 - Timeout: preserve the SCC operation, dispatch intent and CAYU task for reconciliation. Do not delete or reset either database.
 
 A passing GitHub Actions suite validates code contracts only. It does not prove live GPU inference, concurrent throughput, driver stability, structured-output quality or production service isolation. The first live run must be followed by review of worker logs, both model-server logs and `nvidia-smi` telemetry.
+
+
+## 8. Identidad de workload, claim y ejecutor
+
+No confundir estas identidades:
+- `workload principal`: identidad autenticada por SCC para las mutaciones del ciclo de dispatch (claim, submission-started y runtime-submission).
+- `CAYU worker_id`: identidad nativa del worker que reclama y ejecuta la Task de CAYU.
+- `claim_generation`: generación nativa del claim, necesaria para distinguir una ejecución actual de un claim anterior o sustituido.
+
+El puente usa el Bearer de servicio SCC más un token HMAC de workload de corta duración por petición. Variables requeridas en el proceso de dispatch:
+- `SCC_WORKLOAD_KEY_ID`
+- `SCC_WORKLOAD_HMAC_SECRET` (mínimo 32 bytes)
+- `SCC_WORKLOAD_ISSUER`
+- `SCC_WORKLOAD_PRINCIPAL_ID`
+- `SCC_WORKLOAD_MOTOR_ID`
+- `SCC_WORKLOAD_TOKEN_AUDIENCE` (por defecto `scc-workload-api`)
+
+El binding de Motor Registry debe estar ACTIVE y coincidir con key, issuer, principal y motor configurados en SCC. No generar un principal nuevo por petición. No incluir secretos HMAC en payloads, prompts, logs ni argumentos visibles.
+
+El worker CAYU no debe presentarse ante SCC como si fuera el workload principal. El recibo de ejecución correlaciona la identidad nativa del worker y `claim_generation` con la Task nativa, el resultado durable y el recibo. Si no coinciden, SCC rechaza la evidencia y la reconciliación.
+
+## 9. Revocación, cancelación y evidencia remota
+
+La prueba de revocación/cancelación se ejecuta solo después de que el camino exitoso haya pasado. Debe usar una segunda operación de prueba, identificada por autorización, intent y Task exactos.
+
+1. Iniciar una operación controlada con duración suficiente para observar su fase.
+2. Confirmar en SCC y CAYU los IDs exactos de autorización, dispatch intent y Task.
+3. Revocar la autorización en SCC y solicitar la cancelación mediante la interfaz nativa de CAYU 0.28.0.
+4. Confirmar que el worker observa la cancelación persistida y que el workflow no avanza a una fase posterior.
+5. Confirmar el estado terminal durable de la Task y conservar logs del worker y del proveedor de inferencia.
+6. Verificar que no se creó una segunda Task para el mismo intent.
+
+**No declarar terminada la inferencia remota solo porque se cerró el stream HTTP del cliente.** Si el proveedor no ofrece evidencia verificable de terminación remota, registrar el resultado como “cancelación del cliente confirmada; terminación remota no demostrada”. No inferir cancelación de generación a partir de la desconexión del cliente.
+
+Los fallos de SCC, expiración/revocación de autorización, identidad incorrecta, lease vencido o discrepancia de recibo deben bloquear la continuación (fail-closed). La recuperación se hace con el mismo intent y la misma identidad de Task; no borrar ni reiniciar los almacenes SQLite para ocultar estados ambiguos.
