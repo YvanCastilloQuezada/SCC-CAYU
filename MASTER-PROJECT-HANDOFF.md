@@ -1691,7 +1691,6 @@ Comparación recursiva del árbol de integración con los archivos modificados d
 La integración cubre D3, dev identity (solo desarrollo), decisiones y revisiones de recursos, workload HMAC, Motor Registry, servicio SCC, bootstrap y E2E multiproceso. La suite completa sobre la rama canónica más reciente se ejecutó en workflow `51974702884` (run #2262): CAYU 71 + 4 ArtifactStore adapter tests, SCC Governance 721 + 34 subtests, OPC Agents 302/1 skipped y SCC container build/liveness/stop; 4/4 jobs SUCCESS.
 
 **Límite:** el PASS de componentes no acredita aún E2E integral cross-process con worker nativo independiente, ArtifactStore real, receipt/readback y reconciliación. Se mantiene fail-closed y sin habilitación productiva.
-
 ## 13.1 Ejecución de consolidación — retarget, cierres y CI — 2026-12-26
 
 - PR #56 fue retargeteado de `integration/canonical-e2e-routes-20261225` a `architecture/scc-governance-consolidation-20261219`, base original de PR #22.
