@@ -1086,3 +1086,34 @@ Corrección aplicada en el test: el caso de límite superior inválido de Route 
 Commit de corrección: `a8c6d90031afb47ba84c4644d71a6e888f580be1`.
 
 **Estado:** corrección incorporada; CI del nuevo HEAD pendiente de ejecución/confirmación. No declarar la suite aprobada hasta verificar ambos workflows y los cuatro jobs. La E2E completa de SCC HTTP + CAYU HTTP + worker nativo + receipts/readback/reconciliation continúa sin acreditarse como un único recorrido integrado.
+
+
+## 24.11 CI verde tras corregir límite obsoleto — 2026-12-26
+
+La corrección de la prueba de límite Route A se integró en el commit `a8c6d90031afb47ba84c4644d71a6e888f580be1`. Los dos workflows asociados a ese commit finalizaron correctamente:
+
+- Push run `52016513270`: SUCCESS, 4/4 jobs.
+- Pull request run `52016517871`: SUCCESS, 4/4 jobs.
+
+En ambos workflows se verificaron los cuatro jobs:
+- `opc_agents`: SUCCESS; ejecutó la suite completa y el paso focalizado `tests/test_project_intake.py tests/test_project_intake_store.py`.
+- `cayu-app`: SUCCESS; `cayu check`, suite pytest y pruebas del adaptador OPC ArtifactStore.
+- `scc_governance`: SUCCESS; suite completa de SCC Governance.
+- `scc-container`: SUCCESS; validación Compose, build, arranque, liveness y parada del contenedor aislado.
+
+La falla anterior quedó corregida: el límite negativo de Route A es A13, no A11. La suite completa de OPC Agents ya no presenta ese fallo.
+
+**Alcance de la evidencia:** estos resultados corresponden al commit de código `a8c6d90`. Después se agregó el commit documental `d409a1a`; por tanto, no se atribuye falsamente a ese último SHA una ejecución CI que no se ha observado. La PR #1 permanece abierta, Draft, sin merge y con estado mergeable en la última lectura.
+
+## 24.12 Diseño de A11/A12: separación obligatoria antes de implementar
+
+La inspección del código confirma:
+
+1. `LifecycleGovernanceService.advance()` admite Route A únicamente mediante los diez contratos históricos. Estos contratos no son las doce fases canónicas A1–A12.
+2. `delivery_lifecycle.py` implementa contratos de entrega históricos A5–A10. No es un contrato de autorización de ejecución ni de aceptación final de Snapshot.
+3. Route C dispone de `RouteCStageDossier`, `RouteCStageReview`, `SQLiteRouteCStore` y `RouteCExecutionAuthorizationService`. Su autorización C11 verifica decisiones humanas C6/C10, Snapshot ID/digest, principal, política, autorización e intent idempotentes. Es un patrón de integridad útil, pero no es evidencia de que Route A esté cubierta.
+4. El mapeo canónico ya documenta que las fases de Route A requieren identidad `RoutePhaseId` independiente de `LifecycleContractId`. No se debe cambiar el significado de los diez contratos históricos ni inferir que su stage 10 equivale a la fase canónica A10.
+
+**Diseño de implementación:** A11 debe ser un servicio SCC específico que consuma las decisiones humanas persistidas y aprobadas, valide el Snapshot exacto y reutilice la única autorización/intent SCC para el despacho CAYU. A12 debe verificar recibos y artefactos recuperados, su correlación con autorización/intent/Snapshot/tarea/ejecutor, resultados QCID y aceptación humana. Ambas fases deben referenciar registros existentes por ID y digest; no crear una segunda autorización ni un segundo almacén de decisiones.
+
+**Estado:** CI del commit de código corregido: PASS (8/8 ejecuciones de jobs contando push y PR). A11/A12: diseño delimitado, implementación pendiente. E2E integral: no demostrada.
