@@ -890,3 +890,10 @@ No se ha obtenido aún una nueva ejecución de workflow asociada al HEAD posteri
 Se identificaron tres credenciales distintas: (1) `SCC_API_BEARER_TOKEN` para la frontera de servicio CAYU→SCC; (2) HMAC workload de un solo uso, configurado por key id en SCC y emitido por el worker para mutaciones autenticadas; (3) `CAYU_SCC_DISPATCH_TOKEN` para el endpoint interno SCC→CAYU. Se añadió la tercera variable a `.env.example` y se documentó que no debe reutilizarse como bearer SCC ni como clave HMAC. La clave HMAC configurada en CAYU debe coincidir con el key id correspondiente en SCC.
 
 No se configuraron secretos reales ni se ejecutó E2E entre servicios. Próximo paso: verificar las dos direcciones de comunicación, expiración/replay y rechazo de credenciales inválidas en entorno aislado. No declarar conectividad productiva.
+
+
+## 40. Correcciones de integración HMAC, Route C y reconciliación — 2026-12-26
+
+Tras la primera ejecución de CI de la absorción se detectaron fallos adicionales. Se portó el cliente SCCDispatchClient con emisión HMAC por operación y JTI único; se cambió SCC API para derivar el worker ID de issuer+subject autenticados (SHA-256 namespaced), y se rechazó worker_id en el body. Se añadió el contrato de doce fases Route C, se corrigió la conservación/verificación de decisiones C6 en fases 7–12, se corrigió el test de SQLite relativo/absoluto, se alineó la lectura del digest de Snapshot con `approved_snapshot_digest` del Dispatch Intent y se corrigió la referencia a HTTPError en E2E multiproceso.
+
+El workflow anterior a estas correcciones falló en esos puntos. No declarar PASS por el hecho de haber escrito las correcciones. El nuevo CI sobre el HEAD actualizado debe confirmar los cuatro jobs y los logs. PR #52 sigue Draft, abierto y sin merge.
