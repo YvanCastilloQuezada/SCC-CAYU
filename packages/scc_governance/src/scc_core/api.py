@@ -731,6 +731,7 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 "attempt_number": intent.attempt_number,
                 "runtime_name": intent.runtime_name,
                 "runtime_execution_id": intent.runtime_execution_id,
+                "submission_worker_id": intent.submission_worker_id,
                 "updated_at": intent.updated_at,
             }, "200 OK"
 
