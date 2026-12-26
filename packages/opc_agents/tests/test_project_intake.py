@@ -80,6 +80,7 @@ def test_missing_project_kind_requires_clarification_and_assigns_nobody():
     assert result.initial_stage == 0
     assert result.lifecycle_phases == ()
     assert result.execution_preconditions == ()
+    assert result.missing_information == ("project_kind: NEW, EXISTING or HYBRID",)
 
 
 def test_project_identity_is_mandatory():
@@ -162,3 +163,16 @@ def test_hybrid_route_rejects_orphaned_workstream_dependency():
                  "scope": "Legacy"},
             ],
         })
+
+
+def test_invalid_project_kind_requires_clarification_and_assigns_nobody():
+    result = build_project_intake({
+        "project_id": "p-invalid",
+        "request_id": "r-invalid",
+        "project_kind": "UNKNOWN",
+        "description": "Unrecognized project kind",
+    })
+    assert result.status is IntakeStatus.CLARIFICATION_REQUIRED
+    assert result.lifecycle_route == "UNDECIDED"
+    assert result.initial_agents == ()
+    assert result.missing_information == ("project_kind: NEW, EXISTING or HYBRID",)
