@@ -827,3 +827,8 @@ El app factory rechaza `CAYU_DATABASE_URL` PostgreSQL y construye stores de tare
 ### 20.5 Uso durable centralizado
 
 El workflow de oportunidad utiliza un único agregador de uso durable, `opportunity_usage.py`, con seis sesiones obligatorias. Se eliminaron duplicados y se actualizaron las pruebas. CI pendiente.
+
+
+### 20.6 Aserción de tokens corregida
+
+La suma correcta de los seis fixtures de uso durable es 48 tokens; se corrigió la expectativa del test (commit `b2269b486eb3948e2826887a8f6c02d51f08be73`). CI pendiente.
