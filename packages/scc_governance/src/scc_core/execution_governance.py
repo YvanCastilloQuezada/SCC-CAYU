@@ -169,6 +169,13 @@ class ExecutionGovernanceStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_auth_scope
                     ON execution_authorizations(project_id, plan_id, task_id, decided_at);
+                CREATE TABLE IF NOT EXISTS authorization_idempotency (
+                    idempotency_key TEXT PRIMARY KEY,
+                    request_fingerprint_sha256 TEXT NOT NULL,
+                    authorization_id TEXT NOT NULL UNIQUE
+                        REFERENCES execution_authorizations(authorization_id),
+                    created_at TEXT NOT NULL
+                );
                 CREATE TABLE IF NOT EXISTS dispatch_intents (
                     intent_id TEXT PRIMARY KEY,
                     authorization_id TEXT NOT NULL,
@@ -368,6 +375,7 @@ class ExecutionGovernanceStore:
         limits: dict[str, Any], expires_at: str, request_digest: str,
         snapshot_id: str = "", snapshot_digest_sha256: str | None = None,
         authorized_workstream_ids: tuple[str, ...] | list[str] = (),
+        idempotency_key: str | None = None,
     ) -> ExecutionAuthorization:
         if decision not in {"ALLOW", "DENY", "REQUIRES_APPROVAL"}:
             raise ValidationError("Invalid authorization decision")
@@ -404,6 +412,23 @@ class ExecutionGovernanceStore:
             raise ValidationError("authorized_workstream_ids cannot contain duplicates")
         if bool(snapshot_id) != bool(authorized_workstream_ids):
             raise ValidationError("Snapshot identity and authorized workstream scope must be supplied together")
+        if idempotency_key is not None and (
+            not isinstance(idempotency_key, str) or not idempotency_key.strip()
+        ):
+            raise ValidationError("idempotency_key must be a non-empty string when supplied")
+        normalized_idempotency_key = idempotency_key.strip() if idempotency_key is not None else None
+        fingerprint_payload = {
+            "project_id": project_id, "plan_id": plan_id, "task_id": task_id,
+            "principal_id": principal_id, "decision": decision,
+            "policy_version": policy_version, "limits": normalized_limits,
+            "request_digest": request_digest, "snapshot_id": snapshot_id,
+            "snapshot_digest_sha256": snapshot_digest,
+            "authorized_workstream_ids": list(workstream_ids),
+            "expires_at": expiry.isoformat(timespec="microseconds"),
+        }
+        request_fingerprint = hashlib.sha256(json.dumps(
+            fingerprint_payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")).hexdigest()
         authorization = ExecutionAuthorization(
             new_id("auth"), project_id, plan_id, task_id, principal_id, decision,
             policy_version, normalized_limits, request_digest, snapshot_id,
@@ -412,6 +437,25 @@ class ExecutionGovernanceStore:
         )
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
+            if normalized_idempotency_key is not None:
+                existing_key = conn.execute(
+                    "SELECT request_fingerprint_sha256,authorization_id "
+                    "FROM authorization_idempotency WHERE idempotency_key=?",
+                    (normalized_idempotency_key,),
+                ).fetchone()
+                if existing_key is not None:
+                    if existing_key["request_fingerprint_sha256"] != request_fingerprint:
+                        raise ConflictError(
+                            "Authorization idempotency key was reused with different approval scope"
+                        )
+                    existing_auth = conn.execute(
+                        "SELECT * FROM execution_authorizations WHERE authorization_id=?",
+                        (existing_key["authorization_id"],),
+                    ).fetchone()
+                    if existing_auth is None:
+                        raise ConflictError("Authorization idempotency record is orphaned")
+                    conn.commit()
+                    return self._authorization(existing_auth)
             plan = conn.execute(
                 "SELECT project_id,status FROM plan_revisions WHERE plan_id=?", (plan_id,)
             ).fetchone()
@@ -444,6 +488,14 @@ class ExecutionGovernanceStore:
                  json.dumps(workstream_ids, separators=(",", ":")),
                  authorization.decided_at, authorization.expires_at, None, None),
             )
+            if normalized_idempotency_key is not None:
+                conn.execute(
+                    "INSERT INTO authorization_idempotency("
+                    "idempotency_key,request_fingerprint_sha256,authorization_id,created_at"
+                    ") VALUES(?,?,?,?)",
+                    (normalized_idempotency_key, request_fingerprint,
+                     authorization.authorization_id, authorization.decided_at),
+                )
             self._event(conn, "authorization", authorization.authorization_id,
                         "execution.authorization_decided", {
                             "project_id": project_id, "plan_id": plan_id,
