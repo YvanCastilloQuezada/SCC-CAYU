@@ -70,6 +70,7 @@ class FakeApp:
     def __init__(self):
         self.task_store = FakeTaskStore()
         self.created = []
+        self.fail_after_native_commit_once = False
 
     def get_task_type(self, name):
         assert name == OPPORTUNITY_EVALUATION_TASK
@@ -100,6 +101,9 @@ class FakeApp:
         )
         self.task_store.tasks[task.id] = task
         self.task_store.receipts[operation.operation_id] = (current, task)
+        if self.fail_after_native_commit_once:
+            self.fail_after_native_commit_once = False
+            raise RuntimeError("lost acknowledgement after native commit")
         return task
 
 
@@ -255,13 +259,19 @@ def test_dispatch_bridge_replays_native_creation_after_lost_acknowledgement():
             runtime_name="cayu",
             runtime_execution_id=task_id,
         )
-        first = await submit_opportunity_evaluation(
-            app, request=request, scc_dispatch_client=client, worker_id="bridge-1"
-        )
+        app.fail_after_native_commit_once = True
+        try:
+            await submit_opportunity_evaluation(
+                app, request=request, scc_dispatch_client=client, worker_id="bridge-1"
+            )
+        except RuntimeError as exc:
+            assert "lost acknowledgement" in str(exc)
+        else:
+            raise AssertionError("The first acknowledgement must be lost after native commit")
         second = await submit_opportunity_evaluation(
             app, request=request, scc_dispatch_client=client, worker_id="bridge-retry"
         )
-        assert second is first
+        assert second.id == task_id
         assert len(app.created) == 2
         assert app.created[0][1].operation_id == app.created[1][1].operation_id
         assert app.created[0][0].task_id == app.created[1][0].task_id
