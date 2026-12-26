@@ -799,3 +799,21 @@ def test_reconciliation_rejects_usage_digest_substitution():
             raw, authorization=auth, intent=intent, snapshot=snapshot,
             artifact_reader=lambda _task_id, _artifact_id: artifact,
         )
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("worker_id", "cayu-host-substituted-scc-opportunity"),
+        ("claim_generation", 4),
+    ],
+)
+def test_reconciliation_rejects_native_executor_claim_substitution(field, value):
+    auth, intent, raw, artifact, snapshot = _fixture()
+    raw[field] = value
+    with pytest.raises(ConflictError, match="native task claim identity"):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _runtime_id, _artifact_id: artifact,
+        )
