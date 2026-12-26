@@ -209,9 +209,9 @@ def build_project_intake(
     *,
     registry: AgentRegistry | None = None,
 ) -> ProjectIntake:
-    """Select Route A or B from explicit project-kind evidence.
+    """Select Route A, B or C from explicit project-kind evidence.
 
-    Never infer NEW versus EXISTING from prose. Ambiguous or missing status
+    Never infer project kind from prose. Ambiguous or missing status
     returns CLARIFICATION_REQUIRED and creates no execution assignment.
     """
     if not isinstance(event, Mapping):
@@ -243,7 +243,7 @@ def build_project_intake(
             committee_required=False,
             committee_reason="project_kind_missing_or_invalid",
             status=IntakeStatus.CLARIFICATION_REQUIRED,
-            missing_information=("project_kind: NEW or EXISTING",),
+            missing_information=("project_kind: NEW, EXISTING or HYBRID",),
             lifecycle_phases=(),
             execution_preconditions=(),
         )
