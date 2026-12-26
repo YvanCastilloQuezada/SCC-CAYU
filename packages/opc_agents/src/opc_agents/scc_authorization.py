@@ -6,6 +6,7 @@ one authorization from SCC and verifies its exact scope before model execution.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Mapping
@@ -29,6 +30,9 @@ class VerifiedSCCAuthorization:
     plan_id: str
     task_id: str
     request_digest: str
+    snapshot_id: str
+    snapshot_digest_sha256: str
+    authorized_workstream_ids: tuple[str, ...]
     decision: str
     policy_version: str
     expires_at: str
@@ -139,6 +143,33 @@ class SCCAuthorizationAdapter:
                 raise SCCAuthorizationError(
                     f"SCC authorization scope mismatch: {field}"
                 )
+        route_c_snapshot_id = request.get("snapshot_id")
+        route_c_snapshot_digest = request.get("snapshot_digest_sha256")
+        route_c_workstreams = request.get("authorized_workstream_ids")
+        if route_c_snapshot_id is not None or route_c_snapshot_digest is not None or route_c_workstreams is not None:
+            if not isinstance(route_c_snapshot_id, str) or not route_c_snapshot_id.strip():
+                raise SCCAuthorizationError("Route C requires an exact Snapshot ID")
+            if not isinstance(route_c_snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", route_c_snapshot_digest):
+                raise SCCAuthorizationError("Route C Snapshot digest must be lowercase SHA-256")
+            if not isinstance(route_c_workstreams, (list, tuple)) or not route_c_workstreams:
+                raise SCCAuthorizationError("Route C requires a non-empty authorized workstream scope")
+            normalized_workstreams = tuple(sorted(set(
+                item.strip() for item in route_c_workstreams
+                if isinstance(item, str) and item.strip()
+            )))
+            if len(normalized_workstreams) != len(route_c_workstreams):
+                raise SCCAuthorizationError("Route C workstream scope contains invalid or duplicate IDs")
+            if (
+                record.get("snapshot_id") != route_c_snapshot_id
+                or record.get("snapshot_digest_sha256") != route_c_snapshot_digest
+                or tuple(sorted(record.get("authorized_workstream_ids", []))) != normalized_workstreams
+            ):
+                raise SCCAuthorizationError("SCC authorization Snapshot or workstream scope mismatch")
+        else:
+            normalized_workstreams = tuple(record.get("authorized_workstream_ids", []))
+            route_c_snapshot_id = record.get("snapshot_id", "")
+            route_c_snapshot_digest = record.get("snapshot_digest_sha256", "")
+
         if record.get("decision") != "ALLOW":
             raise SCCAuthorizationError("SCC authorization decision is not ALLOW")
         if record.get("revoked_at") is not None:
@@ -214,6 +245,14 @@ class SCCAuthorizationAdapter:
                 )
         if intent.get("request_digest") != expected["request_digest"]:
             raise SCCAuthorizationError("SCC dispatch-intent request digest mismatch")
+        if (
+            intent.get("snapshot_id", "") != route_c_snapshot_id
+            or intent.get("approved_snapshot_digest", intent.get("request_digest")) != (
+                route_c_snapshot_digest if route_c_snapshot_id else intent.get("request_digest")
+            )
+            or tuple(sorted(intent.get("authorized_workstream_ids", []))) != normalized_workstreams
+        ):
+            raise SCCAuthorizationError("SCC dispatch-intent Snapshot or workstream scope mismatch")
         if intent.get("state") != "SUBMITTED":
             raise SCCAuthorizationError("SCC dispatch intent has not been submitted")
         if intent.get("runtime_name") != "cayu":
@@ -229,6 +268,9 @@ class SCCAuthorizationAdapter:
             plan_id=expected["plan_id"],
             task_id=expected["task_id"],
             request_digest=expected["request_digest"],
+            snapshot_id=route_c_snapshot_id,
+            snapshot_digest_sha256=route_c_snapshot_digest,
+            authorized_workstream_ids=normalized_workstreams,
             decision="ALLOW",
             policy_version=policy_version,
             expires_at=expires_at,
