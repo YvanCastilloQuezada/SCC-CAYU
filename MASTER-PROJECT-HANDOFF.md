@@ -1452,3 +1452,17 @@ Se incorporó y ejecutó en CI una prueba de fallo abrupto real del proceso, dis
 **Alcance:** evidencia de recuperación de la operación SQLite confirmada frente a muerte del proceso escritor después del commit, bajo el escenario reproducible de esta prueba. No certifica pérdida de energía, fallo del kernel/host, corrupción física, fallos del dispositivo, recuperación de copias de seguridad ni operación multi-host. `diagnostics: []` no es certificación de seguridad o readiness productivo.
 
 **Siguiente endurecimiento:** copia lógica y restauración SQLite usando `sqlite3.Connection.backup()`, con reapertura CAYU, replay idempotente y comprobaciones de integridad y claves foráneas. No copiar archivos SQLite activos con operaciones de archivos ordinarias ni habilitar producción.
+
+### Prueba de backup lógico y restauración SQLite — CI pendiente
+
+Se añadió `test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore` en `cayu-app/tests/test_opportunity_dispatch.py`.
+
+Secuencia implementada:
+1. Crea una tarea/receipt real mediante SCC dispatch bridge y CAYU 0.28.0 sobre `SQLiteTaskStore`.
+2. Cierra la instancia CAYU antes de realizar la copia.
+3. Genera una copia lógica consistente mediante la API estándar `sqlite3.Connection.backup()`; restaura esa copia a un tercer archivo SQLite con la misma API.
+4. Abre un CAYU nuevo sobre la base restaurada y reproduce la misma intención SUBMITTED con el mismo operation_id.
+5. Comprueba que se recupera la misma identidad, el contenido coincide y existe exactamente una tarea.
+6. Comprueba `PRAGMA integrity_check = ok` y `PRAGMA foreign_key_check = []` sobre la base restaurada.
+
+**Estado:** código añadido; CI aún no ejecutada para este cambio. No declarar la prueba aprobada hasta que el workflow termine y se inspeccionen los logs. La prueba cubre backup lógico/restauración local de SQLite y replay idempotente; no cubre estrategia de retención, cifrado, almacenamiento externo, restauración en otro host, RPO/RTO, backups automáticos ni recuperación ante pérdida física del dispositivo. No se copia una base activa con `shutil.copy` ni se introduce PostgreSQL: el alcance continúa siendo SQLite First.
