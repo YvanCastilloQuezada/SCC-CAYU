@@ -2208,3 +2208,8 @@ Además de retirar el extra PostgreSQL, `cayu-app/configuration/storage.py` ahor
 ### 24.41.15 Un solo agregador de uso durable
 
 Se eliminó la función duplicada `measured_model_usage` dentro de `cayu_opportunity_workflow.py`; el workflow usa ahora el único agregador `opportunity_usage.py`, actualizado para exigir seis sesiones. Las pruebas existentes se alinearon con seis contribuciones y validan suma de tokens y fail-closed si falta una sesión. Commits `6aad9128e4e5438e6b6a0851f7562a142a10d196`, `e7285f5e149b53790f0fa4a2e95f76aaca7f1437`, `84b402b977aa220596e3e6508cbd3cebabeaf47f`, `2f82222ac299f391957df92b6cec30873c6a211a`. CI pendiente.
+
+
+### 24.41.16 Corrección de total de tokens en test de seis sesiones
+
+La primera CI de la consolidación del agregador único tuvo 308 passed, 1 skipped y un fallo en el total esperado: la suma correcta de `(2 * base) + 1` para bases 1–6 es 48, no 42. Se corrigió la aserción en commit `b2269b486eb3948e2826887a8f6c02d51f08be73`. No fue un fallo del agregador ni del workflow. CI pendiente.
