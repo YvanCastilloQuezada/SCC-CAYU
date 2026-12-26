@@ -1696,3 +1696,24 @@ Se inspeccionaron el árbol completo de la rama, `.env.example`, `Dockerfile`, `
 **Decisión:** no agregar SCC al contenedor CAYU ni inventar un gateway IPC. El despliegue SCC debe ser un servicio separado, con un punto de entrada propio y proveedores reales. Antes de implementar ese punto de entrada, deben identificarse los mecanismos de identidad y credenciales que ya operan en el entorno de despliegue; los tests actuales solo proporcionan dobles de prueba y no son proveedores de producción.
 
 **Estado:** documentación de API actualizada y releída pendiente de verificación final; no se modificó código de runtime, no se añadieron credenciales, no se habilitó ejecución y no se ejecutaron tests/health/E2E. El siguiente paso es completar la matriz de contratos de configuración y localizar el mecanismo de autenticación existente en el entorno real antes de construir el servicio SCC. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 24.31 Auditoría de identidad y normalización del ledger Route C — 2026-12-26
+
+Se inspeccionaron en la rama activa `scc_core/identity.py`, `scc_core/api.py`, `scc_core/project_access.py`, `scc_core/operation_authority.py`, `route_c_application.py`, la configuración de deployment y los tests de API/composición.
+
+**Contrato de identidad observado:**
+
+- `AuthenticatedPrincipal` es una aserción de identidad ya verificada. El propio módulo declara que no autentica credenciales y que solo debe ser construido por un verificador o middleware confiable.
+- `create_app()` aplica un bearer token compartido como primera frontera de servicio. Ese token no representa una identidad humana multiusuario y no sustituye a `principal_resolver` ni a `workload_principal_resolver`.
+- Las rutas C11, Copilot y ejecución exigen resolvers inyectados y permisos explícitos; si el resolver falta, la ruta falla cerrada. No se encontró implementación de proveedor OIDC/JWT/JWKS ni configuración de issuer/audience/keys que permita afirmar que exista autenticación de producción.
+- `ProjectAccessStore` implementa ACL por proyecto, pero consume un `principal_id` ya confiable; no autentica al sujeto.
+- `OperationAuthorityResolver` reconstruye la cadena de autoridad desde registros SCC durables; es verificación de autoridad de ejecución/reconciliación, no proveedor de identidad.
+- `RouteCLifecycleApplication` resuelve la credencial del ledger mediante una función de servidor inyectada. No hay contrato de secretos ni implementación productiva de ese resolver en el deployment inspeccionado.
+- `.env.example` contiene credenciales de operador CAYU únicamente. No se deben reutilizar como identidad humana SCC.
+
+**Corrección de código:** `LifecycleGovernanceService` comparaba la identidad del archivo SQLite Route C y del ledger de ciclo de vida mediante igualdad literal de cadenas, aunque la fábrica ya comparaba rutas normalizadas. Se cambió la validación para resolver ambas rutas con `Path.expanduser().resolve()`, rechazar `:memory:` y fallar si las rutas no identifican el mismo archivo. Se amplió el test de composición para usar una ruta absoluta y otra relativa al mismo archivo, cubriendo el caso que antes se rechazaba.
+
+**Límites y decisión:** no implementar autenticación por headers arbitrarios, no elevar el bearer token compartido a identidad de usuario y no añadir un proveedor criptográfico sin issuer, audience, claves, política de rotación y fuente de configuración verificables. El siguiente seam de seguridad es una integración explícita con el proveedor real del entorno y un resolver de credenciales del ledger; ambos deben tener tests de firma/claims, expiración, audiencia, revocación, separación humano/workload y denegación por defecto.
+
+**Verificación:** los cambios se escribieron en la rama PR #52. No se ejecutaron pytest, lint, compile, tests de integración ni pruebas contra un proveedor real; por tanto, el nuevo caso está añadido pero no se declara PASS. No se modificó deployment, no se añadieron secretos y no se habilitó ejecución productiva.
