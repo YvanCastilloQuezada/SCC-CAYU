@@ -464,11 +464,15 @@ class DesignStandardStore:
             owners = {item["owner_id"] for item in latest.values()}
             if reviewer in owners:
                 raise ConflictError("formal design reviewer must be independent from all artifact owners")
+            artifact_reviewers = set()
             for artifact in manifest.values():
                 review = conn.execute("SELECT reviewer_id,decision FROM design_artifact_reviews WHERE artifact_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
                                       (artifact["artifact_id"],)).fetchone()
                 if review is None or review["decision"] not in {"REVIEWED", "APPROVED"}:
                     raise ConflictError("all Design Package artifacts require independent review")
+                artifact_reviewers.add(review["reviewer_id"])
+            if reviewer in artifact_reviewers:
+                raise ConflictError("formal design reviewer must be independent from all artifact reviewers")
             if decision == "APPROVED" and len(manifest) != 11:
                 raise ConflictError("complete Design Package required")
             review_id = new_id("design_review")
@@ -561,11 +565,19 @@ class DesignStandardStore:
         if authorization.snapshot_digest_sha256 != snapshot_digest:
             raise ConflictError("existing SCC authorization references a different Snapshot digest")
         with closing(self._connect()) as conn:
-            snapshot = conn.execute("SELECT * FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
+            conn.execute("BEGIN IMMEDIATE")
+            snapshot = conn.execute("SELECT digest,status FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("snapshot digest mismatch")
-            if snapshot["status"] != "FROZEN": raise ConflictError("snapshot is not available for authorization")
-            conn.execute("UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=?", (snapshot_id,))
+            if snapshot["status"] != "FROZEN":
+                raise ConflictError("snapshot is not available for authorization")
+            changed = conn.execute(
+                "UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=? AND digest=? AND status='FROZEN'",
+                (snapshot_id, snapshot_digest),
+            ).rowcount
+            if changed != 1:
+                raise ConflictError("Snapshot authorization was concurrently consumed or changed")
+            conn.commit()
         return authorization.authorization_id
     def verify_execution(self, *, snapshot_id: str, snapshot_digest: str,
                          authorization_id: str, intent_id: str,
