@@ -1117,3 +1117,29 @@ Se amplió `test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_proc
 El resultado exigido es `TaskCreationConflict` y el almacén debe continuar conteniendo exactamente una tarea. Esto comprueba en el mismo escenario de reinicio tanto el replay exacto como el rechazo del reuso de la clave de operación con contenido diferente. La prueba usa `TaskCreate`, `TaskCreationOperation` y `TaskCreationConflict` de la API pública CAYU 0.28.0; no inspecciona tablas privadas ni introduce un ledger SCC.
 
 Commit de prueba: `bcb1aa13e5f55d37c0aa2d73e00a413a9f5be85b`. Estado: cambio enviado a la rama; **pendiente de CI**. No declarar PASS hasta que el workflow asociado termine. El alcance sigue siendo integración bridge + SQLite CAYU; no equivale a PostgreSQL ni E2E HTTP SCC→CAYU. PR #56 permanece Draft y sin fusionar.
+
+## 2026-12-26 — Endurecimiento del límite HTTP para Route C y evaluación de PostgreSQL
+
+### Hallazgo y corrección HTTP
+
+La inspección del router real `cayu-app/integrations/http/__init__.py` detectó una discrepancia: `submit_opportunity_evaluation()` y el bridge admitían el alcance Route C (Snapshot, digest y workstreams autorizados), pero el allowlist del endpoint `POST /app/internal/scc/opportunity-evaluations` solo admitía el payload base. Por tanto, Route C era rechazado en la frontera HTTP antes de alcanzar la lógica que valida la intención SCC.
+
+Se corrigió el allowlist para aceptar exactamente:
+- el conjunto obligatorio de campos base; o
+- ese conjunto más los tres campos Route C completos: `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`.
+
+Se rechazan campos desconocidos y cualquier conjunto Route C parcial. La prueba `test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge` en `cayu-app/tests/test_web_app.py` se amplió para verificar rechazo de Route C incompleto y forwarding del payload Route C completo al bridge existente. No se creó un endpoint ni gateway adicional.
+
+Commits:
+- `6cedec69f4ad7fecf3bbfbedd120d42db7bd0682` — corrección del allowlist HTTP.
+- `f53f881bd7424417154f7f02d4d330d9b1ee2a1e` — cobertura de la frontera HTTP.
+
+### PostgreSQL: resultado de inspección, no de prueba
+
+La dependencia de `cayu-app/pyproject.toml` incluye `cayu[otel,postgres,server]==0.28.0`, y `configuration/storage.py` usa `CAYU_DATABASE_URL` para abrir los almacenes PostgreSQL configurados. Sin embargo, el workflow actual `.github/workflows/test.yml` no declara un servicio PostgreSQL ni configura `CAYU_DATABASE_URL` en el job `cayu-app`. La suite CI actual no constituye una prueba PostgreSQL.
+
+No se añadió una prueba etiquetada como PostgreSQL ni se declaró compatibilidad verificada. El siguiente incremento de infraestructura debe introducir un servicio PostgreSQL aislado en CI, inicializar/migrar el esquema CAYU 0.28.0 y ejecutar explícitamente los contratos de creación/replay/conflicto contra el store PostgreSQL real. Hasta entonces, SQLite es la única integración durable del bridge demostrada en esta secuencia.
+
+### Estado de validación
+
+Los commits de código y prueba anteriores se han enviado a la rama. **CI de estos dos commits y de esta documentación queda pendiente de consulta**. No declarar PASS antes de comprobar los workflows asociados. PR #56 permanece Draft, abierta y sin fusionar; ejecución productiva bloqueada.
