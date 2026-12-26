@@ -38,6 +38,21 @@ REQUEST_PAYLOAD = {
 }
 
 
+def _intent():
+    return SimpleNamespace(
+        intent_id=REQUEST_PAYLOAD["dispatch_intent_ref"],
+        authorization_id=REQUEST_PAYLOAD["authorization_ref"],
+        project_id=IDENTITY["project_id"],
+        plan_id=REQUEST_PAYLOAD["plan_id"],
+        task_id=IDENTITY["task_id"],
+        snapshot_id=REQUEST_PAYLOAD["context"]["snapshot_id"],
+        approved_snapshot_digest=REQUEST_PAYLOAD["context"]["snapshot_digest"],
+        runtime_name="cayu",
+        runtime_execution_id=RUNTIME_ID,
+        state="SUBMITTED",
+    )
+
+
 def _usage():
     step = {
         "usage_available": True,
@@ -209,6 +224,7 @@ def test_rejects_unmeasured_model_usage():
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
         )
 
 
@@ -232,9 +248,14 @@ def test_builder_loads_operation_from_scc_store():
             seen.append(operation_id)
             return request
 
+        def get_intent(self, intent_id):
+            assert intent_id == REQUEST_PAYLOAD["dispatch_intent_ref"]
+            return _intent()
+
     verifier = build_cayu_opportunity_evidence_verifier(
         store=FakeStore(),
         artifact_reader=lambda runtime_id, artifact_id: artifact,
+        intent_reader=FakeStore().get_intent,
     )
     evidence = verifier(raw, context)
 
