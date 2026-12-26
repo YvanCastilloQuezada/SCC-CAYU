@@ -38,3 +38,16 @@ La aceptación del flujo requiere pruebas que acrediten:
 9. QCID/SCC no aceptan automáticamente por el estado terminal de una tarea CAYU.
 
 Estos criterios están documentados; no se marcan PASS hasta que existan pruebas ejecutadas con evidencia reproducible.
+
+
+## Blocking gate — secuencia persistente de lifecycle
+
+Los siguientes controles son bloqueantes y permanecen **NOT VERIFIED**:
+
+- Ruta A: correspondencia inequívoca entre sus doce fases canónicas y los diez contratos históricos A1–A10; Discovery, prefactibilidad, factibilidad y decisión SCC deben ocurrir en el orden normativo antes de la definición formal.
+- Ruta A/B/C: el almacén SCC debe rechazar una transición que no tenga predecesor aceptado, que cambie de ruta indebidamente o que intente avanzar desde una etapa rechazada/devuelta/bloqueada.
+- La comprobación de predecesor debe ejecutarse dentro de la misma transacción que persiste la transición, con aislamiento frente a carreras concurrentes.
+- La idempotencia debe devolver el mismo resultado ante replay exacto y rechazar reutilización de clave con contenido distinto.
+- Reapertura del almacén y recuperación deben preservar el orden y la integridad de la cadena.
+
+La inspección de `SQLiteGovernanceStore.commit_transition()` encontró validación de decisión exacta e idempotencia, pero no una comprobación visible del predecesor. No marcar estos controles PASS hasta añadir pruebas reproducibles y ejecutarlas.
