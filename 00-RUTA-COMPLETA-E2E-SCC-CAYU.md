@@ -812,3 +812,8 @@ La prueba se alineó con el mapeo por EnvironmentFile del unit file; verifica lo
 ### 20.2 Preflight de worker exige las seis contribuciones
 
 El worker CAYU no inicia si `scc.reviewer` no está registrado. El handler conserva receipt v2 con identidad del ejecutor y generación del claim. Se actualizaron los tests del worker; CI pendiente.
+
+
+### 20.3 Dependencias runtime SQLite-only
+
+La dependencia de CAYU 0.28.0 ya no solicita el extra PostgreSQL; el runtime permanece en SQLite (`data/cayu.db`). No se instala PostgreSQL. CI pendiente.
