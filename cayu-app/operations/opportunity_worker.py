@@ -18,11 +18,6 @@ from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizati
 
 from agents.opportunity_gpu_registration import preflight_opportunity_gpu_targets
 from operations.opportunity_tasks import (
-
-# --- Phase 0-5 hardening imports ---
-from scc_core.security_gate import scan_request, SecurityGateError
-from scc_core.observation_store import ObservationStore
-import sys as _sys
     OPPORTUNITY_EVALUATION_TASK,
     OPPORTUNITY_TASK_MAX_RESTARTS,
 )
@@ -92,6 +87,11 @@ def _record_observation(*, project_id: str, agent_name: str, step_id: str,
                         kind: str, summary: str, detail: str = "") -> None:
     """Record an observation in SCC's ObservationStore."""
     import os
+
+# --- Phase 0-5 hardening imports ---
+from scc_core.security_gate import scan_request, SecurityGateError
+from scc_core.observation_store import ObservationStore
+import sys as _sys
     try:
         db = os.environ.get("SCC_DB_PATH", "/tmp/scc-phase-d/scc.sqlite3")
         store = ObservationStore(db)
