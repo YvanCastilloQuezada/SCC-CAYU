@@ -276,7 +276,7 @@ class SCCAuthorizationAdapter:
             raise SCCAuthorizationError("SCC dispatch intent targets a different runtime")
         if intent.get("runtime_execution_id") != cayu_task_id:
             raise SCCAuthorizationError("SCC runtime task identity does not match the claimed CAYU task")
-        workload_identity_ref = intent.get("claim_owner")
+        workload_identity_ref = intent.get("submission_worker_id")
         if not isinstance(workload_identity_ref, str) or not re.fullmatch(r"workload:[0-9a-f]{64}", workload_identity_ref):
             raise SCCAuthorizationError("SCC dispatch intent has no authenticated workload claim owner")
 
