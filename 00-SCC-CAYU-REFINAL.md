@@ -2213,3 +2213,14 @@ Se eliminó la función duplicada `measured_model_usage` dentro de `cayu_opportu
 ### 24.41.16 Corrección de total de tokens en test de seis sesiones
 
 La primera CI de la consolidación del agregador único tuvo 308 passed, 1 skipped y un fallo en el total esperado: la suma correcta de `(2 * base) + 1` para bases 1–6 es 48, no 42. Se corrigió la aserción en commit `b2269b486eb3948e2826887a8f6c02d51f08be73`. No fue un fallo del agregador ni del workflow. CI pendiente.
+
+
+### 24.41.17 CI final de SQLite-only y agregador único — run #2374
+
+Workflow `51980855684`, HEAD `27b1072caa769f7f661826b8cbdff454cf8cae52`: **4/4 SUCCESS**.
+- OPC Agents: 309 passed, 1 skipped.
+- CAYU: 72 passed, `cayu check` diagnostics vacíos, ArtifactStore adapter 4 passed; una advertencia Starlette/httpx no bloqueante.
+- SCC Governance: 724 passed, 34 subtests.
+- SCC container: build/start/liveness/stop SUCCESS.
+
+Este run valida el agregador único de seis sesiones, la eliminación del camino PostgreSQL, el rechazo de URLs PostgreSQL, el worker preflight con reviewer y los tests de seguridad/presets GPU. Sigue sin ser una corrida E2E live de todo el ciclo.
