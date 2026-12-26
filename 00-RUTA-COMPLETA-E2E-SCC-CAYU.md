@@ -704,3 +704,17 @@ Permanece una advertencia de deprecación Starlette/httpx en la suite CAYU; no c
 **Conclusión:** los tres fallos de fixtures observados en el run #2256 quedaron corregidos y la suite completa de componentes pasó en el run #2258. Esto valida el endurecimiento de identidad y las pruebas existentes para ese commit; no es la E2E cross-process integral SCC→CAYU descrita en las secciones anteriores.
 
 El commit documental posterior `9436f0519de89c45e59ff81f8beab9c1605611d5` disparó el run #2260 (`51974476877`); en la última consulta sus jobs `opc_agents`, `scc_governance` y `scc-container` estaban SUCCESS y `cayu-app` seguía en ejecución. Consultar su conclusión terminal antes de cerrar esta actualización documental.
+
+
+### 16.7 CI del HEAD documental y contrato CAYU 0.28.0 — SUCCESS — 2026-12-26
+
+El workflow `51974476877` (run #2260), ejecutado para el HEAD documental `9436f0519de89c45e59ff81f8beab9c1605611d5`, terminó con **4/4 jobs SUCCESS**:
+- `cayu-app`: 71 passed; `cayu check` `diagnostics: []`; OPC ArtifactStore adapter 4 passed.
+- `scc_governance`: 721 passed, 34 subtests passed.
+- `opc_agents`: 302 passed, 1 skipped.
+- `scc-container`: build, start, liveness y stop SUCCESS.
+- Sigue visible una advertencia Starlette/httpx; no causó fallo.
+
+Además, se verificó el contrato directamente en el código upstream de CAYU tag `v0.28.0`, archivo `src/cayu/tasks/records.py`, clase `Task`: contiene los campos nativos `worker_id`, `lease_expires_at` y `claim_generation`. Por tanto, la integración no depende de propiedades supuestas ni de reconstrucción desde el payload. La definición fuente es la versión fijada por este proyecto (`cayu==0.28.0`).
+
+La evidencia anterior cierra la validación de suites de componentes para el HEAD probado. **No cierra la E2E integral**: todavía no hay evidencia de una corrida con SCC HTTP, CAYU HTTP, worker nativo en proceso independiente, SQLite persistente compartido, ArtifactStore real, recibo y reconciliación de extremo a extremo.
