@@ -1,19 +1,22 @@
 # Roadmap SCC-CAYU
 
-**Fuente de dirección:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.3.0. Este roadmap organiza la evolución; no reabre capacidades ya confirmadas como implementadas.
+**Fuente de dirección:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.6.0. Este roadmap organiza la evolución; no reabre capacidades ya confirmadas como implementadas.
 
 ## Línea 0 — Consolidación e integración documental/arquitectónica
 
 - [x] Establecer SCC como gobierno y CAYU 0.28.0 como único motor operativo.
 - [x] Definir el ciclo general de nueve etapas.
-- [x] Definir Ruta A (10 etapas) y Ruta B (7 etapas).
-- [x] Incorporar estudios preliminares como primera etapa obligatoria de Ruta A.
+- [x] Consolidar las doce fases canónicas de las rutas A, B y C, mapeando especificaciones históricas especializadas sin crear rutas competidoras.
+- [x] Ordenar el flujo: recepción y registro → contexto/clasificación → Discovery → prefactibilidad → factibilidad → decisión SCC → definición → diseño → Snapshot/autorización → ejecución → aceptación.
 - [x] Definir AI Software Factory (14 etapas / 12 gates) y su mapeo a las rutas.
 - [x] Reconocer como integradas las capacidades transversales consolidadas por el propietario.
 - [x] Establecer documento rector y precedencia documental.
 - [x] Sincronizar los documentos rectores y especializados revisados; separar decisiones vigentes de evidencia histórica y registrar la precedencia documental. La revisión futura se limita a documentos nuevos o afectados por cambios, no a repetir auditorías sin causa.
 
 ## Línea 1 — Integración técnica gobernada
+
+- [x] Reconciliar documentalmente registro administrativo, evaluación de necesidad, decisión de inversión, definición del encargo y autorización del Snapshot.
+- [ ] Verificar en runtime que cada transición del intake y lifecycle conserva estado, autoridad, evidencia y bloqueo ante falta de aprobación.
 
 - [x] Desarrollar los componentes de identidad, autorización, intent, dispatch, worker nativo y correlación descritos en la matriz consolidada.
 - [x] Mantener la única autorización vinculada al Snapshot exacto.
