@@ -48,3 +48,31 @@ Do not blindly retry a timed-out SCC→CAYU task submission. The current public 
 El usuario inicia el encargo con Copilot. SCC registra el pedido, pero el registro no autoriza inversión ni ejecución. Project Director coordina clasificación y estudios previos; Discovery, prefactibilidad y factibilidad preceden a la decisión de inversión/intervención SCC. La definición formal de objetivos y alcance se realiza después de una decisión favorable. El diseño, Snapshot y autorización de ejecución vienen después.
 
 No usar un endpoint de preparación D3 como sustituto de la decisión SCC ni confundir `PREPARED_PENDING_SCC_APPROVAL` con aprobación. Tampoco reintentar una creación CAYU ambigua como si `CayuApp.create_task` expusiera el recibo durable nativo. Consultar el documento rector, sección 7, y la matriz de aceptación antes de operar.
+
+
+## Native CAYU worker container
+
+The HTTP server and task worker are separate CAYU 0.28.0 processes. The `cayu-worker` service is an opt-in Compose profile because it must not claim tasks until both local GPU endpoints are reachable and their configured model IDs pass preflight.
+
+After building the image and configuring `.env` with the six-agent model IDs and SCC service/workload credentials, start the HTTP services first:
+
+~~~bash
+docker compose up -d --build cayu scc
+~~~
+
+The worker uses the same `cayu_data` volume as the CAYU HTTP service and connects to host inference servers through `host.docker.internal` at ports 11800 and 11801. On Linux, Compose resolves that name through `host-gateway`. The two inference servers must listen on a host interface reachable from the container (not only 127.0.0.1); host firewall policy must restrict access to the Docker bridge as appropriate.
+
+Start the worker only after both `/v1/models` endpoints and SCC credentials have been verified:
+
+~~~bash
+docker compose --profile worker up -d cayu-worker
+docker compose logs -f cayu-worker
+~~~
+
+This launches the existing `[tool.cayu.workers].opportunity` entrypoint through `cayu worker opportunity`; it does not create a second task store or worker implementation. The service is deliberately not part of the default profile, so an unconfigured host cannot silently claim work. To stop it:
+
+~~~bash
+docker compose --profile worker stop cayu-worker
+~~~
+
+Do not start multiple opportunity worker instances against the same task store. The CAYU worker configuration requires one process for abandoned-task reconciliation.
