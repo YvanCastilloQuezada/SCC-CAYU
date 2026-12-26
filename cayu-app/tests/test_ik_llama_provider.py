@@ -111,9 +111,9 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
                     {"id": body["id"], "object": "chat.completion.chunk", "created": body["created"], "model": body["model"], "choices": [], "usage": body["usage"]},
                 ]
                 for chunk in chunks:
-                    self.wfile.write(("data: " + json.dumps(chunk) + "\\n\\n").encode("utf-8"))
+                    self.wfile.write(("data: " + json.dumps(chunk) + "\n\n").encode("utf-8"))
                     self.wfile.flush()
-                self.wfile.write(b"data: [DONE]\\n\\n")
+                self.wfile.write(b"data: [DONE]\n\n")
                 self.wfile.flush()
                 return
             encoded = json.dumps(body).encode("utf-8")
@@ -157,8 +157,11 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
         f"\\nHTTP requests observed by test server: {requests!r}"
     )
     assert "IK_LLAMA_CI_INFERENCE_OK" in completed.stdout
-    assert len(requests) == 1
-    path, payload = requests[0]
-    assert path == "/v1/chat/completions"
+    assert [path for path, _ in requests] == ["GET /v1/models", "POST /v1/chat/completions"]
+    _, models_payload = requests[0]
+    assert models_payload == {}
+    path, payload = requests[1]
+    assert path == "POST /v1/chat/completions"
     assert payload["model"] == "ci-model"
+    assert payload["stream"] is True
     assert any(message.get("role") == "user" for message in payload["messages"])
