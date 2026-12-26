@@ -21,7 +21,7 @@ Estas funciones son transversales; no son cinco agentes ejecutores ni sustituyen
 
 ## Las tres rutas de proyecto
 
-La clasificación exige un dato explícito `project_kind`. No se infiere por lenguaje libre.
+La clasificación exige un dato explícito `project_kind`: `NEW`, `EXISTING` o `HYBRID`. No se infiere por lenguaje libre. Si falta o no es válido, la salida solicita aclaración y no asigna agentes.
 
 | Entrada | Ruta | Primera etapa | Objetivo |
 |---|---|---|---|
