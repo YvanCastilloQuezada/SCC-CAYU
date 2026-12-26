@@ -305,6 +305,12 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
             raise RouteCValidationError("C12 Snapshot digest must match C11")
         if snapshot_id != data.previous_dossier.snapshot_id:
             raise RouteCValidationError("C12 Snapshot ID must match C11")
+        if authorization_ref and authorization_ref != data.previous_dossier.authorization_ref:
+            raise RouteCValidationError("C12 authorization must remain bound to C11")
+        if intent_ref and intent_ref != data.previous_dossier.dispatch_intent_ref:
+            raise RouteCValidationError("C12 dispatch intent must remain bound to C11")
+        authorization_ref = data.previous_dossier.authorization_ref
+        intent_ref = data.previous_dossier.dispatch_intent_ref
     body = {
         "contract": CONTRACT, "project_id": project_id, "request_id": request_id,
         "stage": data.stage, "stage_name": STAGE_DEFINITIONS[data.stage]["name"],
@@ -353,12 +359,15 @@ def verify_route_c_dossier(dossier: RouteCStageDossier) -> bool:
         elif dossier.workstream_decisions:
             return False
         if dossier.stage == 11:
+            if not dossier.authorization_ref or not dossier.dispatch_intent_ref:
+                return False
             approved_ids = sorted(key for key, value in dossier.workstream_decisions.items()
                                   if value == WorkstreamDecision.APPROVED.value)
             if dossier.authorized_workstream_ids != approved_ids:
                 return False
         elif dossier.stage == 12:
-            if not dossier.authorized_workstream_ids:
+            if (not dossier.authorized_workstream_ids or not dossier.authorization_ref
+                    or not dossier.dispatch_intent_ref):
                 return False
         elif dossier.authorized_workstream_ids:
             return False
