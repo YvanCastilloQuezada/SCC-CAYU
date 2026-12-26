@@ -224,6 +224,7 @@ def verify_cayu_opportunity_evidence(
     *,
     request: Any,
     artifact_reader: Callable[[str, str], dict[str, Any]],
+    intent_reader: Callable[[str], Any] | None = None,
 ) -> VerifiedExecutionEvidence:
     """Verify a CAYU opportunity task, its published bytes and measured usage.
 
@@ -273,6 +274,22 @@ def verify_cayu_opportunity_evidence(
         return value.strip()
 
     dispatch_intent_ref = request_text("dispatch_intent_ref")
+    if intent_reader is None:
+        raise CayuEvidenceError("canonical SCC dispatch-intent reader is required")
+    try:
+        dispatch_intent = intent_reader(dispatch_intent_ref)
+    except Exception as exc:
+        raise CayuEvidenceError(
+            f"canonical SCC dispatch intent is unavailable: {type(exc).__name__}"
+        ) from exc
+    if dispatch_intent is None:
+        raise CayuEvidenceError("canonical SCC dispatch intent was not found")
+
+    def intent_value(field: str) -> Any:
+        if isinstance(dispatch_intent, dict):
+            return dispatch_intent.get(field)
+        return getattr(dispatch_intent, field, None)
+
     snapshot_context = request_payload.get("context")
     if not isinstance(snapshot_context, dict):
         raise CayuEvidenceError("persisted SCC payload is missing Snapshot context")
@@ -284,6 +301,24 @@ def verify_cayu_opportunity_evidence(
         or not re.fullmatch(r"[0-9a-f]{64}", expected_snapshot_digest)
     ):
         raise CayuEvidenceError("persisted SCC payload has invalid Snapshot identity or digest")
+
+    expected_intent_fields = {
+        "intent_id": dispatch_intent_ref,
+        "authorization_id": request_text("authorization_ref"),
+        "project_id": identity["project_id"],
+        "plan_id": request_text("plan_id"),
+        "task_id": identity["task_id"],
+        "snapshot_id": expected_snapshot_id,
+        "approved_snapshot_digest": expected_snapshot_digest,
+        "runtime_name": "cayu",
+        "runtime_execution_id": runtime_id,
+        "state": "SUBMITTED",
+    }
+    for field, expected_value in expected_intent_fields.items():
+        if intent_value(field) != expected_value:
+            raise CayuEvidenceError(
+                f"canonical SCC dispatch intent mismatch: {field}"
+            )
 
     if (
         raw.get("id") != runtime_id
@@ -473,7 +508,8 @@ def verify_cayu_opportunity_evidence(
 
 
 def build_cayu_opportunity_evidence_verifier(
-    *, store: Any, artifact_reader: Callable[[str, str], dict[str, Any]]
+    *, store: Any, artifact_reader: Callable[[str, str], dict[str, Any]],
+    intent_reader: Callable[[str], Any] | None = None,
 ) -> Callable[[dict[str, Any], Any], VerifiedExecutionEvidence]:
     """Bind artifact verification to SCC's persisted OperationRequest."""
     def verify(raw: dict[str, Any], context: Any) -> VerifiedExecutionEvidence:
@@ -491,6 +527,7 @@ def build_cayu_opportunity_evidence_verifier(
             context,
             request=request,
             artifact_reader=artifact_reader,
+            intent_reader=intent_reader,
         )
 
     return verify
