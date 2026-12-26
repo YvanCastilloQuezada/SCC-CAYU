@@ -724,7 +724,7 @@ class MarkSubmittedSucceededTests(unittest.TestCase):
         import sqlite3
         from datetime import datetime, timedelta, timezone
         expired_at = (datetime.now(timezone.utc) - timedelta(seconds=5)).isoformat()
-        with sqlite3.connect(str(governance.database)) as conn:
+        with sqlite3.connect(str(self.db)) as conn:
             conn.execute(
                 "UPDATE dispatch_intents SET claim_expires_at=? WHERE intent_id=?",
                 (expired_at, intent_id),
