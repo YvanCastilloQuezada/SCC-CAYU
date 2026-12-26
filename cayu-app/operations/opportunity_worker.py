@@ -75,6 +75,11 @@ def opportunity_task_handler(
             raise ValueError(f"unsupported opportunity task type: {task.type}")
         if task.lease_expires_at is None:
             raise RuntimeError("CAYU task worker supplied no active lease expiry")
+        if getattr(task, "worker_id", None) != worker_id:
+            raise RuntimeError("CAYU task claim owner does not match the active worker")
+        claim_generation = getattr(task, "claim_generation", None)
+        if type(claim_generation) is not int or claim_generation < 1:
+            raise RuntimeError("CAYU task worker supplied no valid claim generation")
         if current_app.task_store is None:
             raise RuntimeError("CAYU task store is unavailable")
         if not isinstance(task.input, Mapping):
@@ -106,6 +111,7 @@ def opportunity_task_handler(
             environment_name=environment_name,
             task_worker_id=worker_id,
             task_lease_expires_at=task.lease_expires_at,
+            task_claim_generation=claim_generation,
             authorization_adapter=authorization_adapter,
         )
 
@@ -132,6 +138,7 @@ def opportunity_task_handler(
             # CAYU's native worker identity is part of the durable result receipt.
             # It is distinct from the SCC dispatcher/claim owner.
             "executor_id": worker_id,
+            "claim_generation": claim_generation,
             "authorization_id": verified.authorization_id,
             "dispatch_intent_id": verified.dispatch_intent_id,
             "runtime_execution_id": verified.runtime_execution_id,
