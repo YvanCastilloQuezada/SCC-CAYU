@@ -1479,3 +1479,16 @@ Evidencia del job `cayu-app`:
 - La prueba nueva ejecutó backup lógico y restauración con la API SQLite, reabrió CAYU, reprodujo la misma intención y verificó una sola tarea, identidad/contenido conservados, `PRAGMA integrity_check = ok` y `PRAGMA foreign_key_check = []`.
 
 **Conclusión limitada:** el replay idempotente de la operación SCC→CAYU y su recibo nativo se conserva en el escenario de backup lógico/restauración local probado. No es certificación de backup externo, retención, cifrado, RPO/RTO, restauración multi-host, pérdida de energía ni recuperación ante fallo físico. La advertencia deprecada se conserva como deuda de compatibilidad y no se oculta.
+
+### Matriz completa de CI — workflow 51925250227
+
+Los cuatro trabajos del workflow finalizaron en `success`:
+
+| Trabajo | Resultado observado |
+|---|---:|
+| `cayu-app` | 70 passed; 1 warning Starlette/httpx; `cayu check` diagnostics vacía; OPC ArtifactStore 4 passed |
+| `scc_governance` | 715 passed, 34 subtests passed |
+| `opc_agents` | 302 passed, 1 skipped |
+| `scc-container` | Imagen construida, contenedor aislado iniciado, liveness verificado y contenedor detenido |
+
+El resultado confirma integración de las suites y smoke de contenedor para este HEAD. No equivale a prueba E2E de servicio SCC desplegado con credenciales reales ni a habilitación productiva. Se mantienen visibles las advertencias de dependencias observadas.
