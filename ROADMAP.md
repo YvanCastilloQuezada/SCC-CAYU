@@ -56,3 +56,8 @@ Un elemento se marca completo cuando existe evidencia apropiada. No se marca com
 - [x] Implementación inicial de enforcement transaccional en `SQLiteGovernanceStore.commit_transition()`; falta ejecutar suites y validar recuperación/compatibilidad con historiales existentes.
 - [ ] Añadir pruebas de rechazo de saltos, cambios de ruta, etapa rechazada, carreras concurrentes, replay exacto y recuperación tras reabrir SQLite.
 - [ ] Ejecutar suites afectadas y documentar SHA, entorno y resultados. No declarar cierre por inspección estática.
+
+
+## Decisión de arquitectura Route A — 2026-12-26
+
+Se separan formalmente las doce `RoutePhaseId` del proceso de producto de los diez `LifecycleContractId` históricos. No son equivalentes por número ni deben renumerarse. El ledger actual garantiza la secuencia de los contratos históricos, pero no acredita por sí solo el cierre de las doce fases canónicas. La matriz de cobertura y el plan de implementación están en [docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md](docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md). El registro persistente de las fases canónicas y sus autoridades sigue siendo trabajo técnico por implementar y probar.
