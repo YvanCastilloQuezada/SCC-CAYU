@@ -143,3 +143,131 @@ class CopilotHTTPCompositionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
+    SECRET = 'development-only-secret-with-at-least-32-bytes'
+    PASSWORD = 'local-development-password'
+
+    def make_provider(self, *, clock=lambda: 1_800_000_000):
+        from scc_core.dev_identity import DevelopmentIdentityProvider
+
+        return DevelopmentIdentityProvider(
+            secret=self.SECRET,
+            users={
+                'developer': {
+                    'password_hash': DevelopmentIdentityProvider.hash_password(
+                        self.PASSWORD, salt=b'0123456789abcdef'
+                    ),
+                    'principal_id': 'dev:developer',
+                    'permissions': ['copilot:use'],
+                },
+                'observer': {
+                    'password_hash': DevelopmentIdentityProvider.hash_password(
+                        self.PASSWORD, salt=b'fedcba9876543210'
+                    ),
+                    'principal_id': 'dev:observer',
+                    'permissions': [],
+                },
+                'outsider': {
+                    'password_hash': DevelopmentIdentityProvider.hash_password(
+                        self.PASSWORD, salt=b'0123456789abcdeg'
+                    ),
+                    'principal_id': 'dev:outsider',
+                    'permissions': ['copilot:use'],
+                },
+            },
+            issuer='scc-dev-test',
+            audience='scc-test',
+            token_ttl_seconds=300,
+            clock=clock,
+        )
+
+    def http_request(self, app, token, method, path, *, body=None):
+        raw = b'' if body is None else json.dumps(body).encode('utf-8')
+        environ = {
+            'REQUEST_METHOD': method,
+            'PATH_INFO': path,
+            'QUERY_STRING': '',
+            'CONTENT_LENGTH': str(len(raw)),
+            'wsgi.input': io.BytesIO(raw),
+            'HTTP_AUTHORIZATION': 'Bearer test-service-token',
+            'HTTP_X_SCC_USER_AUTHORIZATION': 'Bearer ' + token,
+        }
+        captured = {}
+
+        def start_response(status, headers):
+            captured['status'] = status
+
+        payload = b''.join(app(environ, start_response))
+        return captured['status'], json.loads(payload)
+
+    def make_app(self, provider):
+        return create_copilot_http_app(
+            self.service,
+            'test-service-token',
+            model=FakeModel(),
+            principal_resolver=provider.principal_resolver(),
+        )
+
+    def test_development_identity_provider_authenticates_real_copilot_request(self):
+        provider = self.make_provider()
+        token = provider.authenticate('developer', self.PASSWORD)
+        app = self.make_app(provider)
+
+        status, payload = self.http_request(
+            app, token, 'POST', '/v1/copilot/sessions',
+            body={'title': 'Dev identity'},
+        )
+
+        self.assertEqual(status, '201 Created')
+        self.assertEqual(payload['principal_id'], 'dev:developer')
+
+    def test_real_identity_without_copilot_permission_is_denied(self):
+        provider = self.make_provider()
+        token = provider.authenticate('observer', self.PASSWORD)
+        app = self.make_app(provider)
+
+        status, payload = self.http_request(
+            app, token, 'POST', '/v1/copilot/sessions',
+            body={'title': 'Must be denied'},
+        )
+
+        self.assertEqual(status, '403 Forbidden')
+        self.assertEqual(payload.get('error'), 'forbidden')
+
+    def test_real_identity_cannot_access_another_principals_session(self):
+        provider = self.make_provider()
+        developer_token = provider.authenticate('developer', self.PASSWORD)
+        outsider_token = provider.authenticate('outsider', self.PASSWORD)
+        app = self.make_app(provider)
+
+        create_status, session = self.http_request(
+            app, developer_token, 'POST', '/v1/copilot/sessions',
+            body={'title': 'Private developer session'},
+        )
+        self.assertEqual(create_status, '201 Created')
+
+        foreign_status, foreign_payload = self.http_request(
+            app, outsider_token, 'POST',
+            f"/v1/copilot/sessions/{session['session_id']}/turn",
+            body={'message': 'Cross-principal access'},
+        )
+
+        self.assertEqual(foreign_status, '404 Not Found')
+        self.assertEqual(foreign_payload['error'], 'Copilot session not found')
+
+    def test_expired_real_identity_token_is_denied_by_http_boundary(self):
+        now = [1_800_000_000]
+        provider = self.make_provider(clock=lambda: now[0])
+        token = provider.authenticate('developer', self.PASSWORD)
+        app = self.make_app(provider)
+
+        now[0] += 301
+        status, payload = self.http_request(
+            app, token, 'POST', '/v1/copilot/sessions',
+            body={'title': 'Expired token'},
+        )
+
+        self.assertEqual(status, '403 Forbidden')
+        self.assertEqual(payload.get('error'), 'forbidden')
