@@ -325,7 +325,7 @@ def verify_cayu_opportunity_evidence(
         not isinstance(workload_identity_ref, str)
         or not re.fullmatch(r"workload:[0-9a-f]{64}", workload_identity_ref)
     ):
-        raise CayuEvidenceError("canonical SCC dispatch intent has no authenticated workload claim owner")
+        raise CayuEvidenceError("canonical SCC dispatch intent has no authenticated workload submission identity")
 
     if (
         raw.get("id") != runtime_id
@@ -363,7 +363,6 @@ def verify_cayu_opportunity_evidence(
         ("request_id", request_text("request_id")),
         ("authorization_ref", request_text("authorization_ref")),
         ("dispatch_intent_ref", dispatch_intent_ref),
-        ("workload_identity_ref", workload_identity_ref),
         ("workload_identity_ref", workload_identity_ref),
         ("snapshot_id", expected_snapshot_id),
         ("snapshot_digest_sha256", expected_snapshot_digest),
