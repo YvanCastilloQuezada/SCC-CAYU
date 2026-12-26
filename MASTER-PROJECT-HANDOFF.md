@@ -2004,3 +2004,43 @@ Commits:
 ### Estado de validación
 
 El cambio está registrado en la rama canónica. La prueba nueva aún debe pasar en GitHub Actions. Este seam prepara el harness de desarrollo; no acredita por sí mismo la E2E multiproceso ni permite declarar el worker real validado.
+
+## 2026-12-26 — Preparación E2E multiproceso SCC–CAYU: inspección de composición y dependencias
+
+### CI del HEAD documental anterior
+
+Se consultaron los dos workflows asociados exactamente al HEAD `b4caddb197305a19b49720b7f847b7775a03044f`:
+- Push: run `52009117219`, completed/success.
+- Pull request #1: run `52009122426`, completed/success.
+- En ambos: `opc_agents`, `cayu-app`, `scc_governance` y `scc-container` terminaron success.
+
+Esto valida la matriz CI configurada en ese HEAD; no constituye una prueba E2E de los tres procesos ni de ejecución del workflow completo.
+
+### Composición real inspeccionada
+
+Se verificaron en la rama canónica:
+- `cayu-app/integrations/http/__init__.py`: el endpoint machine-to-machine existente `POST /app/internal/scc/opportunity-evaluations` valida `CAYU_SCC_DISPATCH_TOKEN`, construye `SCCDispatchClient` y llama al bridge `submit_opportunity_evaluation()`. También expone inspección de tarea, sesiones/eventos y readback del artefacto, protegidos por el mismo token de servicio.
+- `cayu-app/operations/opportunity_dispatch.py`: la admisión reserva primero en SCC el runtime ID determinista y después usa `CayuApp.create_task_operation()`; el receipt nativo CAYU es autoridad para replay exacto y conflicto.
+- `cayu-app/operations/opportunity_worker.py`: el proceso worker verifica lease, worker ID y claim generation; consulta autorización e intent SCC; ejecuta el workflow y completa la tarea nativa. El preflight productivo exige los seis agentes y ambos endpoints de inferencia.
+- `cayu-app/agents/opportunity_gpu_registration.py`: los dos endpoints se configuran por separado y deben responder a `GET /v1/models` con los IDs exactos configurados. El mapeo de seis roles es explícito; no suma VRAM ni configura multi-GPU.
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`: workflow real de seis contribuciones (tres dictámenes, Red Team, integrador y reviewer), con autorización SCC revalidada, medición durable de uso, verificación del dossier y publicación del ArtifactStore.
+- `packages/opc_agents/src/opc_agents/opportunity_artifacts.py`: publicación de bytes canónicos, lectura inmediata de vuelta y comprobación de digest e identidad.
+- `compose.yaml`: CAYU HTTP y worker comparten el volumen `cayu_data`; SCC mantiene su propio volumen SQLite. El worker usa perfil Compose `worker`.
+
+### Diseño de prueba que se debe implementar
+
+Para no convertir una prueba unitaria en una falsa E2E, el harness CI debe arrancar procesos independientes de SCC, CAYU HTTP y worker nativo. Para la inferencia se pueden usar dos servidores locales OpenAI-compatible deterministas, separados, que implementen `/v1/models` y `/v1/chat/completions`. Así el worker conserva el preflight normal y el workflow real, sin claves comerciales ni GPU física. Las respuestas deben satisfacer los schemas estructurados de los seis roles y devolver contadores de uso medibles; no se debe reemplazar `OpportunityEvaluationWorkflow` por un fake.
+
+La prueba deberá inicializar la base SCC mediante las APIs/servicios de gobierno ya existentes, registrar el binding de motor/workload y crear un plan, autorización, intent y Snapshot válidos. Después debe enviar el dispatch por HTTP autenticado a CAYU, esperar la finalización nativa, inspeccionar task/worker/claim generation, comprobar receipt v2 y ArtifactStore readback, y ejecutar la reconciliación SCC. La fase de recovery debe reiniciar al menos el worker y verificar que no aparece una segunda tarea ni un segundo receipt para la misma operación.
+
+### Restricciones preservadas
+
+- SQLite es el único backend persistente de esta fase; no se incorpora PostgreSQL.
+- Los proveedores deterministas son exclusivamente CI/dev; no se convierten en providers productivos ni se guardan secretos reales.
+- No se añade un bypass por variable de entorno al preflight, a la autorización SCC, al fencing, a la identidad del worker ni al receipt.
+- No se crea un segundo gateway: se reutilizan el router HTTP CAYU y el bridge nativos existentes.
+- No se modifica `main`, no se fusiona PR #1 y no se habilita ejecución productiva.
+
+### Estado
+
+Inspección estática de los puntos de entrada, contratos y dependencias: completada. La implementación del harness multiproceso completo y su ejecución CI siguen pendientes; no se declara E2E PASS. El siguiente cambio de código debe añadir esa prueba al workflow CI existente, evitando otro workflow/PR redundante.
