@@ -743,3 +743,14 @@ Se endurecieron las validaciones de `ExecutionGovernanceStore.authorize()` y `cr
 Se añadieron pruebas para la propagación del scope al payload de runtime, la persistencia del intent, la ausencia de una segunda autorización y el rechazo de alcance alterado. No se ejecutaron.
 
 **Pendiente real:** el productor C11 que obtiene la decisión humana y llama a `ExecutionGovernanceStore.authorize()` con Snapshot/workstreams aún no está identificado/conectado en el repositorio. Tampoco está demostrada la verificación del scope en el worker CAYU ni la correlación de recibos en una E2E. No declarar C11 completo.
+
+
+## 25. Propagación y verificación del scope Route C en la tarea nativa — 2026-12-26
+
+Se corrigió una omisión concreta en `cayu-app/operations/opportunity_dispatch.py`: la lista blanca que construía el input de la tarea eliminaba los campos de Snapshot y workstreams antes de que CAYU ejecutara el worker. Ahora el bridge propaga `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`, rechaza scopes parciales/malformados y compara sus valores con el Dispatch Intent recuperado desde SCC.
+
+Se actualizó `cayu-app/operations/opportunity_tasks.py` para admitir estos campos opcionales en el schema estricto de la tarea. Se amplió `cayu-app/tests/test_opportunity_dispatch.py` para comprobar la propagación al input persistido y se ajustó el fake intent para representar el scope Route C persistido.
+
+El worker `opportunity_worker.py` ya entrega el input de la tarea a `SCCAuthorizationAdapter.verify()` antes del workflow; con los campos conservados, el adaptador puede comparar Snapshot y workstreams con autorización e intent SCC en la frontera previa a la ejecución.
+
+**Verificación:** los archivos fueron escritos en la rama de PR #52 y deben releerse/ejecutar las pruebas focalizadas. No se ejecutó pytest ni E2E en esta intervención. No se afirma PASS. El productor C11 sigue sin estar conectado: esta modificación conserva y verifica scope existente, pero no crea autorización ni sustituye la decisión humana/policy SCC.
