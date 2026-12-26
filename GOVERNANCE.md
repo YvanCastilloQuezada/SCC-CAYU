@@ -1,6 +1,6 @@
 # Gobierno SCC-CAYU
 
-**Documento normativo principal:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.3.0.
+**Documento normativo principal:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.6.0.
 
 ## Principios
 
@@ -16,6 +16,16 @@
 10. **Evidencia durable y correlacionada.** Conservar referencias a Snapshot, digest, autorización, intent, ejecutor, tarea, ejecución, recibo y artefactos.
 11. **Autonomía con límites.** CAYU mantiene su ciclo operativo; SCC conserva decisiones aunque CAYU no esté disponible.
 12. **Sin reimplementación paralela.** No crear task engine, worker, registry, memory store, dispatcher o workflow alternativo.
+
+## Ingreso, evaluación y decisiones separadas
+
+1. Copilot recibe la solicitud; SCC registra el expediente sin aprobarlo.
+2. Memory Manager recupera contexto y procedencia.
+3. Project Director coordina clasificación preliminar, Discovery, prefactibilidad y factibilidad.
+4. SCC adopta una decisión explícita de inversión/intervención antes de la definición formal.
+5. La autorización de ejecución es posterior y se vincula al Snapshot/digest exactos.
+
+El registro administrativo no equivale a aprobación. La decisión de inversión no equivale a autorización de ejecución. La terminación de una tarea CAYU no equivale a aceptación. Los criterios están en el documento rector, sección 7.
 
 ## Autoridad y rutas
 
