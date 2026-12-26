@@ -460,7 +460,23 @@ class GovernedDispatchCoordinator:
             if authorization.decision != "ALLOW" or authorization.revoked_at is not None:
                 raise AuthorizationError("Preapproved authorization is not active")
             if authorization.request_digest != authorization_request_digest:
-                raise AuthorizationError("Preapproved authorization does not match the exact Snapshot digest")
+                raise AuthorizationError("Preapproved authorization request digest mismatch")
+            supplied_snapshot_id = payload.get("snapshot_id")
+            supplied_snapshot_digest = payload.get("snapshot_digest_sha256")
+            supplied_workstreams = payload.get("authorized_workstream_ids")
+            if authorization.snapshot_id:
+                if (
+                    supplied_snapshot_id != authorization.snapshot_id
+                    or supplied_snapshot_digest != authorization.snapshot_digest_sha256
+                    or not isinstance(supplied_workstreams, (list, tuple))
+                    or any(not isinstance(item, str) or not item.strip() for item in supplied_workstreams)
+                    or tuple(sorted(set(item.strip() for item in supplied_workstreams)))
+                    != authorization.authorized_workstream_ids
+                    or len(supplied_workstreams) != len(authorization.authorized_workstream_ids)
+                ):
+                    raise AuthorizationError("Route C dispatch payload does not match the preapproved Snapshot and workstream scope")
+            elif supplied_snapshot_id is not None or supplied_snapshot_digest is not None or supplied_workstreams is not None:
+                raise AuthorizationError("Route C Snapshot scope requires a Route C SCC authorization")
             if payload.get("authorization_ref") not in (None, authorization_id):
                 raise AuthorizationError("Payload authorization reference does not match dispatch authorization")
             limits = authorization.limits
@@ -539,7 +555,13 @@ class GovernedDispatchCoordinator:
             idempotency_key=idempotency_key,
             request_digest=digest,
             approved_snapshot_digest=(
-                authorization_request_digest if authorization_id is not None else digest
+                authorization.snapshot_digest_sha256
+                if authorization_id is not None and authorization.snapshot_id
+                else authorization_request_digest if authorization_id is not None else digest
+            ),
+            snapshot_id=authorization.snapshot_id if authorization.snapshot_id else None,
+            authorized_workstream_ids=(
+                authorization.authorized_workstream_ids if authorization.snapshot_id else None
             ),
         )
 
