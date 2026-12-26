@@ -2079,3 +2079,14 @@ PR #20: `agent_preparation.py` coincide exactamente con el archivo actual y se u
 Los PR #43–#49 ya están fusionados. Los #39–#42 y #50 se mantienen cerrados como historial supersedido; no se reabren ni se repite su trabajo.
 
 **Estado:** auditoría de dependencia y contenido realizada; retarget/cierre de PR pendientes de confirmación operativa. La E2E cross-process real sigue pendiente; no declarar producción.
+
+
+## 24.41 Absorción completa de archivos PR #23–#32 y revalidación — 2026-12-26
+
+Se comparó recursivamente el árbol de integración con las listas de archivos modificados de PR #23–#32. Resultado: **ningún archivo de esos diez PRs queda ausente del árbol**. Las modificaciones de archivos compartidos se conciliaron en versiones canónicas más avanzadas: `store.py` mantiene un único SQLite; `api.py` combina Route C, HMAC y D3; `copilot_http.py` integra el adaptador D3; Agent Director conserva su contrato y añade digest; CAYU mantiene readback y eventos y añade pruebas de dispatch.
+
+La absorción cubre D3, identidad de desarrollo, decisiones y revisiones de recursos, workload HMAC, Motor Registry, servicio SCC, Compose, bootstrap y E2E multiproceso. No se copiaron versiones antiguas completas sobre implementaciones más nuevas.
+
+**Límites:** el IdP de desarrollo no es productivo; el IdP humano y la política contextual dependen del host; SCC permanece fail-closed por defecto; D3 requiere adapter inyectado; GovernanceDecisionService exige un `authorization_resolver` confiable y no concede aprobación automáticamente.
+
+**Validación vigente:** la suite completa posterior está acreditada por el workflow 51974702884 (run #2262) del HEAD documental del PR #56: 4/4 jobs SUCCESS. Esto sustituye la nota histórica de que la absorción esperaba revalidación. El resultado valida suites de componentes, no la E2E integral SCC→CAYU con worker separado.
