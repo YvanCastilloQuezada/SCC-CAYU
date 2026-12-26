@@ -61,6 +61,20 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
     requests = []
 
     class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/v1/models":
+                self.send_error(404)
+                return
+            encoded = json.dumps({
+                "object": "list",
+                "data": [{"id": "ci-model", "object": "model"}],
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.end_headers()
+            self.wfile.write(encoded)
+
         def do_POST(self):
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length))
