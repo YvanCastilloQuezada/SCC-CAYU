@@ -110,3 +110,45 @@ La emisión de autorización en el servicio de execution governance puede tener 
 La especificación no se considera implementada hasta que existan migración y código, pruebas unitarias y de integración ejecutadas, CI verde sobre el commit exacto y documentación de compatibilidad histórica. La aprobación de CI de otros cambios no acredita este diseño como enforcement.
 
 **Estado actual:** diseño documentado; no existe todavía tabla `route_phase_events`, servicio runtime ni enforcement de RoutePhaseId.
+
+
+## 9. Auditoría de correlación de autorización, despacho y recibo (2026-12-26)
+
+**Alcance:** inspección estática de los contratos y adaptadores presentes en el HEAD de la rama. No equivale a una prueba E2E del runtime desplegado.
+
+### 9.1 Controles confirmados en código
+
+- `ExecutionGovernanceStore` usa el SQLite file-backed canónico y declara esquema versión 5.
+- `execution_authorizations` persiste `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids_json`.
+- `dispatch_intents` persiste `authorization_id`, `request_digest`, `approved_snapshot_digest`, `snapshot_id` y workstreams.
+- `authorize()` exige digest SHA-256 explícito cuando existe Snapshot y vincula scope e idempotencia.
+- `create_intent()` comprueba decisión ALLOW, revocación, expiración, Snapshot, digest, workstreams y colisiones de idempotencia.
+- El adaptador SCC de CAYU vuelve a consultar autorización e intent; verifica el vínculo intent→authorization, el scope de proyecto/plan/tarea, el Snapshot/workstreams cuando el request los incluye, estado SUBMITTED y runtime_execution_id.
+- La composición Route C comprueba que el lifecycle ledger y execution governance compartan el mismo archivo SQLite. No se observó una base paralela en esa composición.
+- El productor de oportunidad CAYU exige Snapshot ID/digest en contexto y los incluye en el dossier y recibo.
+
+### 9.2 Brecha demostrada: recibo frente al intent autorizado
+
+El contrato actual del recibo `scc.opportunity.dossier.receipt.v1` incluye `authorization_ref`, `snapshot_id` y `snapshot_digest`, además de IDs de proyecto/plan/solicitud/tarea y evidencia de artefacto. Sin embargo:
+
+- El productor inspeccionado no incluye `dispatch_intent_ref` en el recibo.
+- El verificador `verify_cayu_opportunity_evidence()` exige `authorization_ref`, pero su lista de identidad esperada no exige `dispatch_intent_ref`, `snapshot_id` ni `snapshot_digest`.
+- El verificador de recibo no enlaza el recibo con el ID/digest exactos del Snapshot autorizado ni con la intención persistida que llegó a SUBMITTED.
+- El contrato observado tampoco acredita en el recibo una identidad de ejecutor/workload independiente del task ID. No inferir que task ID equivale a identidad de workload.
+- Por ello, el control de despacho y la verificación de artefacto existen, pero no forman todavía una cadena de evidencia completa y verificable desde el intent hasta el recibo.
+
+### 9.3 Corrección requerida antes de cerrar A12/C12
+
+1. Definir un contrato versionado de recibo de ejecución para CAYU 0.28.0; no modificar silenciosamente el contrato v1.
+2. Incluir como mínimo `authorization_ref`, `dispatch_intent_ref`, `snapshot_id`, `snapshot_digest_sha256`, `runtime_execution_id`, `operation_id`, `project_id`, `plan_id`, `scc_task_id`, identidad autenticada del workload/ejecutor y digest de evidencia/artefacto.
+3. Hacer que el productor tome los valores de identidad de la autorización/intent verificados y de la identidad de workload autenticada; no aceptar valores autodeclarados por el resultado del agente.
+4. Hacer que SCC recupere el intent por ID y compruebe autorización, Snapshot, digest, scope, runtime, operación y estado final esperado antes de aceptar el receipt.
+5. Añadir pruebas negativas para cada campo alterado/ausente, receipt cruzado entre intents, runtime ID distinto, identidad de workload no autenticada y Snapshot sustituido.
+6. Mantener compatibilidad explícita: recibos v1 históricos se pueden verificar bajo su contrato anterior, pero no satisfacen automáticamente el nuevo gate de aceptación RoutePhaseId. No reescribirlos ni elevarlos retroactivamente.
+
+### 9.4 Estado de verificación
+
+- CI del HEAD documental `7bb3f157f44657a81e878fd288bdda53912d6aea`: workflow run `51912393287`, 4/4 jobs success (`scc-container`, `scc_governance`, `opc_agents`, `cayu-app`).
+- Este CI valida el estado actual del repositorio; no demuestra la correlación completa receipt→intent descrita arriba.
+- La persistencia de `RoutePhaseId` sigue siendo diseño, no runtime.
+- La correlación completa del recibo de ejecución sigue siendo una brecha de contrato/enforcement identificada; no se declara cerrada.
