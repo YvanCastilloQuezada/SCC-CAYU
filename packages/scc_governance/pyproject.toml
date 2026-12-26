@@ -9,6 +9,9 @@ description = "SCC governance, identity, policy, project memory and execution co
 requires-python = ">=3.11"
 dependencies = []
 
+[project.scripts]
+scc-admin = "scc_core.admin_cli:main"
+
 [project.optional-dependencies]
 documents = ["pypdf>=5,<7"]
 test = ["pytest>=8", "pypdf>=5,<7"]
