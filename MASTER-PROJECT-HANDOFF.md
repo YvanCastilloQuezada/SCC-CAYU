@@ -912,3 +912,16 @@ Se corrigió exclusivamente la prueba adversarial de tampering para modificar un
 ## 43. Revalidación CI del HEAD corregido
 
 Rama `ci/revalidate-scc-cayu-integration-20261226`, creada desde el HEAD de integración `cb370bfde805dd2d0c5eca0426b5220fdc0b33d8`. Contiene únicamente la documentación de la revalidación; el código y la corrección del test HMAC están heredados del HEAD base. La corrida anterior confirmó CAYU, OPC y SCC container PASS; SCC Governance 601 passed y un fallo en el test de tampering por bits de padding Base64URL. La prueba se corrigió. La nueva corrida debe ejecutarse sobre este HEAD antes de promover o fusionar.
+
+
+## 44. Absorción de PR #23–#28: D3, decisiones y revisiones de recursos — 2026-12-26
+
+Se amplió el inventario a PR #23–#28 y se portaron sus capacidades exclusivas a la línea de PR #52:
+
+- D3: `agent_preparation.py`, `lifecycle_preparation.py`, endpoint autenticado `POST /v1/lifecycle/preparations`, ensamblaje Project Director/Project Memory/Copilot Memory y evidencia idempotente en el `audit_events` canónico.
+- Agent Director: digest de contexto de ciclo de vida incorporado al contexto del prompt manifest.
+- Desarrollo local: DevelopmentIdentityProvider, CLI `scc-dev-idp` y pruebas Copilot; estrictamente disabled-by-default y limitado a `SCC_ENVIRONMENT=development`.
+- Gobierno de recursos: tabla append-only `governance_decisions`, GovernanceDecisionService con policy resolver inyectado, GovernanceResourceStore de revisiones inmutables y factory que comparte un único SQLiteStore.
+- Se portaron pruebas de D3, decisiones, recursos, identidad y Copilot; se incorporaron documentos especializados D3, gobernanza y E2E.
+
+No se creó otro ledger ni un segundo store. El servicio de decisiones no expone un endpoint público ni concede permisos por defecto; D3 solo prepara evidencia pendiente de aprobación; el IdP de desarrollo no es productivo. La absorción se hizo después del workflow verde 51893386256 y aún requiere revalidación integral en el nuevo HEAD. Mantener PR #52 Draft y sin merge a main.
