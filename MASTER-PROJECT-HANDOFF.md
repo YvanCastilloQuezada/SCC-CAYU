@@ -1780,3 +1780,8 @@ GitHub confirma el único PR abierto (#1) como `mergeable=true`, `mergeable_stat
 ### 13.12 Pruebas de importación y configuración local
 
 Se añadió `packages/opc_agents/tests/test_protection_and_inference_presets.py` para importar el protocolo de protección sin side effects, comprobar separación GPU/puertos 11800/11801 y validar sintaxis de los scripts de despliegue, además de impedir comandos shell `set`/`exit`. No se ejecutan instaladores ni se habilitan servicios. CI pendiente.
+
+
+### 13.13 Ajuste de prueba de mapeo GPU
+
+El unit file usa `SCC_LLAMA_3060_DEVICE`/`SCC_LLAMA_A400_DEVICE` desde EnvironmentFile, no literales CUDA0/CUDA1 en ExecStart. Se ajustó la prueba para verificar variables y valores efectivos del env example, conservando endpoints independientes. Commit `d63f8cfc14a77a40407b80031b7349f866a526cf`. CI pendiente.
