@@ -1028,3 +1028,14 @@ En `cayu-app/tests/test_opportunity_dispatch.py` el fake del runtime ahora model
 - No se ha observado una corrida CI asociada al HEAD `01093bd1177e494457be01e4c53ba5fd6b617ae6`; no declarar PASS.
 - La implementación resuelve la creación/replay de la tarea en CAYU. **No demuestra por sí sola** atomicidad entre consumo de autorización SCC y creación CAYU, ni E2E cross-process.
 - Mantener ejecución productiva bloqueada hasta ejecutar pruebas contra el store nativo real y probar timeout después del commit, reinicio, replay, conflicto de payload y correlación de autorización/Snapshot/digest.
+
+
+## 2026-12-26 — Confirmación de la ruta HTTP nativa y corrección de alcance
+
+Una inspección posterior localizó el composition module correcto: `cayu-app/integrations/http/__init__.py` (paquete, no archivo `integrations/http.py`). `cayu-app/pyproject.toml` registra `integrations.http:build_router`, y ese router expone `POST /app/internal/scc/opportunity-evaluations`, protegido por `CAYU_SCC_DISPATCH_TOKEN`. El handler llama a `submit_opportunity_evaluation()`.
+
+Por tanto, no corresponde crear un segundo gateway HTTP ni un servidor alternativo. La frontera existente ya está dentro del proceso CAYU y queda conectada al cambio de `opportunity_dispatch.py`: el handler sigue siendo la entrada autenticada y la función de admisión ahora invoca la API nativa `CayuApp.create_task_operation()`.
+
+La separación de credenciales se mantiene: `CAYU_SCC_DISPATCH_TOKEN` autentica la llamada SCC→CAYU; el cliente CAYU→SCC mantiene su propia credencial de servicio y el worker conserva la verificación de autorización SCC antes de inferencia. No se deben intercambiar ni reinterpretar como identidad humana.
+
+**Estado corregido:** la ruta HTTP está declarada en el router que CAYU sirve bajo `/app`; el handler y la admisión nativa quedan conectados por importación directa. Esto confirma integración estática, no E2E ejecutado. El cambio de admisión nativa está en el HEAD `30950be8030241c3f604dc54065128298e71f083`. CI de ese HEAD no aparece aún en las ejecuciones consultadas; pytest y E2E no se han ejecutado en esta intervención.
