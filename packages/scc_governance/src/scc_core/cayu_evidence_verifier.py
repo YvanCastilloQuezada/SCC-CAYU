@@ -320,7 +320,7 @@ def verify_cayu_opportunity_evidence(
                 f"canonical SCC dispatch intent mismatch: {field}"
             )
 
-    workload_identity_ref = intent_value("claim_owner")
+    workload_identity_ref = intent_value("submission_worker_id")
     if (
         not isinstance(workload_identity_ref, str)
         or not re.fullmatch(r"workload:[0-9a-f]{64}", workload_identity_ref)
