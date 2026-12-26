@@ -383,13 +383,18 @@ class ExecutionGovernanceStore:
         snapshot_id = snapshot_id.strip()
         if snapshot_digest_sha256 is not None and not isinstance(snapshot_digest_sha256, str):
             raise ValidationError("snapshot_digest_sha256 must be a string")
-        if not isinstance(request_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", request_digest):
-            raise ValidationError("request_digest must be a lowercase SHA-256 digest")
-        snapshot_digest = snapshot_digest_sha256 or request_digest
-        if not isinstance(snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", snapshot_digest):
-            raise ValidationError("snapshot_digest_sha256 must be a lowercase SHA-256 digest")
-        if snapshot_digest_sha256 is not None and not snapshot_id:
-            raise ValidationError("snapshot_id is required when snapshot_digest_sha256 is supplied")
+        if not isinstance(request_digest, str) or not request_digest.strip():
+            raise ValidationError("request_digest is required")
+        if snapshot_id:
+            if not isinstance(snapshot_digest_sha256, str) or not re.fullmatch(
+                r"[0-9a-f]{64}", snapshot_digest_sha256
+            ):
+                raise ValidationError("Route C requires an explicit lowercase SHA-256 Snapshot digest")
+            snapshot_digest = snapshot_digest_sha256
+        else:
+            if snapshot_digest_sha256 is not None:
+                raise ValidationError("snapshot_id is required when snapshot_digest_sha256 is supplied")
+            snapshot_digest = ""
         if not isinstance(authorized_workstream_ids, (tuple, list)) or any(
             not isinstance(item, str) or not item.strip() for item in authorized_workstream_ids
         ):
