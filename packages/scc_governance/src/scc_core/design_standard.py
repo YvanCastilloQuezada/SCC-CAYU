@@ -38,17 +38,77 @@ ROUTES = {"A", "B", "C", "Q"}
 ROUTE_PHASES = {route: DESIGN_PHASES for route in ROUTES}
 PHASE_REQUIRED_FIELDS = {
     0: {"mandate", "sponsor", "problem_statement"},
-    1: {"research_findings", "user_segments", "alternatives"},
-    2: {"options", "constraints", "preliminary_cost", "preliminary_risk"},
-    3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment"},
-    4: {"decision_ref", "decision", "rationale"},
-    5: {"requirements", "scope", "success_metrics"},
-    6: {"ux", "ui", "architecture", "adr_refs"},
-    7: {"threat_model", "integration_contracts", "test_strategy"},
+    1: {"research_findings", "user_segments", "alternatives", "research_sources",
+        "sample_size", "confidence", "limitations"},
+    2: {"options", "constraints", "preliminary_cost", "preliminary_risk",
+        "cost_range", "benefit_hypothesis", "option_comparison"},
+    3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment",
+        "total_cost_of_ownership", "dependencies", "sensitivity_analysis", "delivery_capacity"},
+    4: {"decision_ref", "decision", "rationale", "decision_criteria",
+        "rejected_options", "conditions", "decision_owner"},
+    5: {"requirements", "scope", "success_metrics", "out_of_scope",
+        "acceptance_criteria", "prioritization", "traceability"},
+    6: {"ux", "ui", "architecture", "adr_refs", "accessibility",
+        "usability_validation", "architecture_quality_attributes", "design_system_refs"},
+    7: {"threat_model", "integration_contracts", "test_strategy",
+        "data_classification", "security_controls", "privacy_assessment",
+        "failure_modes", "observability"},
     8: {"review_id"},
-    9: {"technical_specification", "implementation_plan", "baseline_acceptance_criteria"},
+    9: {"technical_specification", "implementation_plan", "baseline_acceptance_criteria",
+        "release_strategy", "rollback_strategy", "resource_baseline", "change_control"},
 }
 ROUTE_INTAKE_FIELDS = {"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams", "Q": "quality_signal"}
+PHASE_ENUMS = {
+    (4, "decision"): {"GO", "NO_GO", "CONDITIONAL_GO", "DEFER"},
+}
+PHASE_LIST_FIELDS = {
+    "user_segments", "alternatives", "research_sources", "options", "constraints",
+    "dependencies", "decision_criteria", "rejected_options", "conditions",
+    "requirements", "success_metrics", "out_of_scope", "acceptance_criteria",
+    "prioritization", "traceability", "adr_refs", "design_system_refs",
+    "integration_contracts", "security_controls", "failure_modes",
+    "baseline_acceptance_criteria",
+}
+PHASE_TEXT_FIELDS = {
+    "mandate", "sponsor", "problem_statement", "research_findings", "limitations",
+    "preliminary_risk", "benefit_hypothesis", "technical_assessment",
+    "economic_assessment", "schedule", "risk_assessment", "decision_ref",
+    "rationale", "decision_owner", "scope", "ux", "ui", "architecture",
+    "accessibility", "usability_validation", "threat_model", "test_strategy",
+    "data_classification", "privacy_assessment", "observability",
+    "technical_specification", "implementation_plan", "release_strategy",
+    "rollback_strategy", "change_control",
+}
+PHASE_NUMERIC_FIELDS = {
+    "sample_size", "confidence", "preliminary_cost", "cost_range",
+    "total_cost_of_ownership", "delivery_capacity",
+}
+PHASE_OBJECT_FIELDS = {
+    "new_product_case", "existing_product_assessment", "hybrid_workstreams",
+    "quality_signal", "option_comparison", "architecture_quality_attributes",
+    "resource_baseline",
+}
+Q_PHASE_FIELDS = {
+    1: {"defect_taxonomy", "affected_population", "quality_baseline", "target_quality"},
+    2: {"containment_options", "quality_risk_register"},
+    3: {"root_cause_analysis", "corrective_cost_model", "recurrence_probability"},
+    4: {"quality_decision_owner", "residual_risk_acceptance"},
+    5: {"corrective_requirements", "regression_acceptance_criteria"},
+    6: {"quality_user_journeys", "accessibility_regression"},
+    7: {"regression_test_matrix", "security_regression", "quality_observability"},
+    8: {"independent_quality_assessor"},
+    9: {"quality_exit_thresholds", "monitoring_window", "reopen_triggers"},
+}
+Q_LIST_FIELDS = {"defect_taxonomy", "affected_population", "containment_options",
+                 "quality_risk_register", "corrective_requirements",
+                 "regression_acceptance_criteria", "quality_user_journeys",
+                 "regression_test_matrix", "security_regression", "reopen_triggers"}
+Q_TEXT_FIELDS = {"root_cause_analysis", "corrective_cost_model",
+                 "quality_decision_owner", "residual_risk_acceptance",
+                 "accessibility_regression", "quality_observability",
+                 "independent_quality_assessor", "quality_exit_thresholds",
+                 "monitoring_window"}
+Q_NUMERIC_FIELDS = {"quality_baseline", "target_quality", "recurrence_probability"}
 
 
 def _json(value: Any) -> str:
@@ -187,9 +247,35 @@ class DesignStandardStore:
             required_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
         if phase == 11:
             required_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
+        if route == "Q" and 1 <= phase <= 9:
+            required_fields.update(Q_PHASE_FIELDS.get(phase, set()))
         missing_fields = sorted(required_fields - set(evidence))
         if missing_fields:
             raise ValidationError(f"phase {phase} evidence missing required fields: {missing_fields}")
+        for field in PHASE_TEXT_FIELDS | Q_TEXT_FIELDS:
+            if field in evidence:
+                _required(evidence[field], field)
+        for field in PHASE_LIST_FIELDS | Q_LIST_FIELDS:
+            if field in evidence:
+                value = evidence[field]
+                if not isinstance(value, list) or not value:
+                    raise ValidationError(f"{field} must be a non-empty array")
+                if not all(isinstance(item, (str, dict)) and (not isinstance(item, str) or item.strip()) for item in value):
+                    raise ValidationError(f"{field} contains an invalid item")
+        for field in PHASE_NUMERIC_FIELDS | Q_NUMERIC_FIELDS:
+            if field in evidence:
+                value = evidence[field]
+                if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
+                    raise ValidationError(f"{field} must be a non-negative number")
+        if "confidence" in evidence and evidence["confidence"] > 1:
+            raise ValidationError("confidence must be between 0 and 1")
+        if "recurrence_probability" in evidence and evidence["recurrence_probability"] > 1:
+            raise ValidationError("recurrence_probability must be between 0 and 1")
+        for field in PHASE_OBJECT_FIELDS:
+            if field in evidence and (not isinstance(evidence[field], dict) or not evidence[field]):
+                raise ValidationError(f"{field} must be a non-empty object")
+        if "decision" in evidence and evidence["decision"] not in PHASE_ENUMS[(4, "decision")]:
+            raise ValidationError("decision must be GO, NO_GO, CONDITIONAL_GO or DEFER")
         actor = _required(recorded_by, "recorded_by")
         project_id = _required(project_id, "project_id")
         evidence_json = _json(evidence)
