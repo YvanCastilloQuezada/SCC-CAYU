@@ -2198,3 +2198,8 @@ El worker nativo ahora incluye `scc.reviewer` en `_REQUIRED_AGENTS`; no puede re
 ### 24.41.13 SQLite exclusivo en dependencias CAYU
 
 Se retiró el extra `postgres` de `cayu-app/pyproject.toml`; la dependencia queda `cayu[otel,server]==0.28.0`. La configuración de stores continúa usando SQLite (`data/cayu.db`). No se instala ni requiere PostgreSQL. Commit `eef75b220a5b0b7513961c3a2ac484f2fc6bbfe3`. CI pendiente.
+
+
+### 24.41.14 SQLite-only enforcement en runtime
+
+Además de retirar el extra PostgreSQL, `cayu-app/configuration/storage.py` ahora valida el target configurado y rechaza cualquier backend que no sea SQLite antes de abrir stores. El task-step store se construye únicamente con `SQLiteTaskStepStore`; se eliminó la ruta `PostgresTaskStepStore`. Se añadió una prueba que confirma rechazo de `CAYU_DATABASE_URL=postgresql://...`. Commits `961c9154a8853d21d53ce54841c4f3f50452fa38` y `15921e40d2001ebe2571821e0ebe47b8bbcac5cf`. CI pendiente.
