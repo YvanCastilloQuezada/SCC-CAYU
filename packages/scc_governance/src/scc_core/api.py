@@ -178,6 +178,12 @@ def create_app(
                     result = {"authorization_id": design_standard_store.authorize_execution(
                         snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"],
                         authorization_id=body["authorization_id"])}
+                elif path == "/v1/design/verifications":
+                    if "design:verify" not in principal.permissions: raise AuthorizationError("principal lacks design:verify permission")
+                    result = {"verification_id": design_standard_store.verify_execution(
+                        snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"],
+                        authorization_id=body["authorization_id"], intent_id=body["intent_id"],
+                        evidence=body["evidence"], verified_by=principal.principal_id)}
                 elif path == "/v1/design/acceptance":
                     if "design:accept" not in principal.permissions: raise AuthorizationError("principal lacks design:accept permission")
                     result = {"acceptance_id": design_standard_store.accept(snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"], result=body["result"], evidence=body["evidence"], accepted_by=principal.principal_id)}
