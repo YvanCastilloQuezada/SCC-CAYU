@@ -193,6 +193,25 @@ def test_phase_eight_requires_real_approved_review_and_independent_reviewer(tmp_
                               recorded_by="owner")
 
 
+def test_snapshot_cannot_receive_contradictory_acceptance_decisions(tmp_path):
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(project_id=project.project_id, route="A", created_by="owner")
+    # Isolate the acceptance invariant: execution verification is covered by
+    # the separate authorization/intent binding contract.
+    import sqlite3
+    with sqlite3.connect(db) as conn:
+        conn.execute("UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?",
+                     (snapshot.snapshot_id,))
+    store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+                 result="REJECTED", evidence={"reason": "acceptance criteria not met"},
+                 accepted_by="scc-reviewer")
+    with pytest.raises(ConflictError, match="terminal acceptance decision"):
+        store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+                     result="ACCEPTED", evidence={"reason": "changed mind"},
+                     accepted_by="another-reviewer")
+
+
 def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
     _, project, store = setup(tmp_path)
     complete_design(store, project.project_id, "A")
