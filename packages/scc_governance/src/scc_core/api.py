@@ -520,50 +520,45 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                     worker_id=f"scc-reconciler:{principal.principal_id}",
                 )
                 return adapter.reconcile(intent_id), "200 OK"
+            worker_id = None
             if method == "POST" and action in {"claim", "claim-submission-recovery", "submission-started", "runtime-submission"}:
                 if not isinstance(principal, AuthenticatedPrincipal):
                     raise AuthorizationError("trusted workload principal is required")
                 if _EXECUTION_WORKER_PERMISSION not in principal.permissions:
                     raise AuthorizationError("principal lacks execution worker permission")
-                if body.get("worker_id") != principal.principal_id:
-                    raise AuthorizationError("worker_id does not match authenticated workload subject")
+                # Worker identity is derived only from the verified workload token.
+                # It is never accepted from request JSON.
+                worker_id = principal.principal_id
             if method == "POST" and action in {"claim", "claim-submission-recovery"}:
-                if set(body) != {"worker_id", "lease_seconds"}:
-                    raise ValidationError(
-                        f"{action} requires worker_id and lease_seconds only"
-                    )
+                if set(body) != {"lease_seconds"}:
+                    raise ValidationError(f"{action} requires lease_seconds only")
                 if action == "claim":
                     intent = governance.claim_intent(
-                        intent_id, worker_id=body["worker_id"],
+                        intent_id, worker_id=worker_id,
                         lease_seconds=body["lease_seconds"],
                     )
                 else:
                     intent = governance.claim_submission_recovery(
-                        intent_id, worker_id=body["worker_id"],
+                        intent_id, worker_id=worker_id,
                         lease_seconds=body["lease_seconds"],
                     )
             elif method == "POST" and action == "submission-started":
-                if set(body) != {"worker_id", "fencing_token"}:
-                    raise ValidationError(
-                        "submission-started requires worker_id and fencing_token only"
-                    )
+                if set(body) != {"fencing_token"}:
+                    raise ValidationError("submission-started requires fencing_token only")
                 intent = governance.mark_submission_started(
-                    intent_id, worker_id=body["worker_id"],
+                    intent_id, worker_id=worker_id,
                     fencing_token=body["fencing_token"],
                 )
             elif method == "POST" and action == "runtime-submission":
-                required = {
-                    "worker_id", "fencing_token", "runtime_name",
-                    "runtime_execution_id", "status",
-                }
+                required = {"fencing_token", "runtime_name", "runtime_execution_id", "status"}
                 if set(body) != required:
                     raise ValidationError(
-                        "runtime-submission requires worker_id, fencing_token, "
-                        "runtime_name, runtime_execution_id and status only"
+                        "runtime-submission requires fencing_token, runtime_name, "
+                        "runtime_execution_id and status only"
                     )
                 intent = governance.record_runtime_submission(
                     intent_id,
-                    worker_id=body["worker_id"],
+                    worker_id=worker_id,
                     fencing_token=body["fencing_token"],
                     runtime_name=body["runtime_name"],
                     runtime_execution_id=body["runtime_execution_id"],
