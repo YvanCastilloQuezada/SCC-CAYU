@@ -734,3 +734,12 @@ Se endurecieron las validaciones de `ExecutionGovernanceStore.authorize()` y `cr
 `SCCAuthorizationAdapter` ahora rechaza scopes malformados tanto en la autorización SCC como en el Dispatch Intent, incluyendo IDs no-string, vacíos o duplicados.
 
 **Límite:** esto endurece el contrato de persistencia y lectura, pero no conecta por sí mismo el productor C11 con `authorize()`. La inspección del endpoint de dispatch confirma que el body Route C se compara con el intent y la autorización antes de enviar a CAYU; no se ha demostrado aún que el productor construya ese body con el Snapshot y workstreams autorizados ni que el worker los haga cumplir en su frontera. No se ejecutó pytest, migración SQLite ni E2E. PR #52 sigue abierto/Draft y sin merge.
+
+
+## 24. Despacho gobernado Route C — consumo de autorización existente
+
+`GovernedDispatchCoordinator` ahora compara el payload de despacho con el Snapshot ID, digest SHA-256 y workstreams de la autorización Route C preexistente. Si coincide, reutiliza la misma autorización y crea/reutiliza el Dispatch Intent heredando el alcance persistido; si difiere, bloquea antes del runtime. Se mantiene separado el digest de solicitud del digest del Snapshot, evitando asumir que son iguales.
+
+Se añadieron pruebas para la propagación del scope al payload de runtime, la persistencia del intent, la ausencia de una segunda autorización y el rechazo de alcance alterado. No se ejecutaron.
+
+**Pendiente real:** el productor C11 que obtiene la decisión humana y llama a `ExecutionGovernanceStore.authorize()` con Snapshot/workstreams aún no está identificado/conectado en el repositorio. Tampoco está demostrada la verificación del scope en el worker CAYU ni la correlación de recibos en una E2E. No declarar C11 completo.
