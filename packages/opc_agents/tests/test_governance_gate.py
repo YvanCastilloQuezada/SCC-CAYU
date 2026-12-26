@@ -119,7 +119,7 @@ def test_ledger_rejects_update_and_delete(tmp_path, principals):
             db.execute("DELETE FROM governance_decisions")
 
 
-@pytest.mark.parametrize("route,stage", [("A", 11), ("B", 8), ("C", 1)])
+@pytest.mark.parametrize("route,stage", [("A", 11), ("B", 8), ("C", 13), ("D", 1)])
 def test_route_stage_bounds_are_enforced(store, route, stage):
     with pytest.raises(GovernanceError, match="stage|route"):
         record(store, route=route, stage=stage)
