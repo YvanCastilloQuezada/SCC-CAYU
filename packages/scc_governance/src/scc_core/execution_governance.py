@@ -378,12 +378,18 @@ class ExecutionGovernanceStore:
         now = _now()
         if expiry <= now:
             raise ValidationError("Authorization expiry must be in the future")
-        snapshot_id = snapshot_id.strip() if isinstance(snapshot_id, str) else ""
+        if not isinstance(snapshot_id, str):
+            raise ValidationError("snapshot_id must be a string")
+        snapshot_id = snapshot_id.strip()
+        if snapshot_digest_sha256 is not None and not isinstance(snapshot_digest_sha256, str):
+            raise ValidationError("snapshot_digest_sha256 must be a string")
+        if not isinstance(request_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", request_digest):
+            raise ValidationError("request_digest must be a lowercase SHA-256 digest")
         snapshot_digest = snapshot_digest_sha256 or request_digest
         if not isinstance(snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", snapshot_digest):
             raise ValidationError("snapshot_digest_sha256 must be a lowercase SHA-256 digest")
-        if snapshot_id and not snapshot_id.strip():
-            raise ValidationError("snapshot_id cannot be blank")
+        if snapshot_digest_sha256 is not None and not snapshot_id:
+            raise ValidationError("snapshot_id is required when snapshot_digest_sha256 is supplied")
         if not isinstance(authorized_workstream_ids, (tuple, list)) or any(
             not isinstance(item, str) or not item.strip() for item in authorized_workstream_ids
         ):
@@ -506,12 +512,21 @@ class ExecutionGovernanceStore:
             if _timestamp(auth["expires_at"]) <= _now():
                 raise AuthorizationError("Authorization has expired")
             if auth["snapshot_id"]:
-                if snapshot_id is not None and snapshot_id != auth["snapshot_id"]:
+                if snapshot_id is not None and (
+                    not isinstance(snapshot_id, str) or snapshot_id != auth["snapshot_id"]
+                ):
                     raise AuthorizationError("Dispatch Snapshot ID does not match the authorization")
+                if authorized_workstream_ids is not None and (
+                    not isinstance(authorized_workstream_ids, (tuple, list))
+                    or any(not isinstance(item, str) or not item.strip() for item in authorized_workstream_ids)
+                ):
+                    raise ValidationError("authorized_workstream_ids must be a string array")
                 supplied_workstreams = (
-                    tuple(sorted(set(authorized_workstream_ids)))
+                    tuple(sorted(set(item.strip() for item in authorized_workstream_ids)))
                     if authorized_workstream_ids is not None else tuple(json.loads(auth["authorized_workstream_ids_json"]))
                 )
+                if authorized_workstream_ids is not None and len(supplied_workstreams) != len(authorized_workstream_ids):
+                    raise ValidationError("authorized_workstream_ids cannot contain duplicates")
                 approved_workstreams = tuple(json.loads(auth["authorized_workstream_ids_json"]))
                 if supplied_workstreams != approved_workstreams:
                     raise AuthorizationError("Dispatch workstream scope does not match the authorization")
