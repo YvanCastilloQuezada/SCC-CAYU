@@ -787,3 +787,12 @@ Se añadió `SQLiteRouteCStore` en `packages/opc_agents/src/opc_agents/route_c_s
 Se añadieron pruebas de persistencia/reapertura, integridad, inmutabilidad y asociación de review. No se ejecutaron.
 
 **Límite:** todavía no hay endpoints WSGI para registrar expedientes, registrar/revisar approvals o invocar C11 con identidad autenticada. El servicio durable existe, pero la capa HTTP y su autorización deben implementarse antes de declarar el flujo accesible en runtime. PR #52 sigue Draft y sin merge.
+
+
+## 29. Frontera API autenticada para preparación C11
+
+Se implementó RouteCLifecycleApplication como fachada de servidor para C11 y se añadió el handler WSGI POST /v1/route-c/c11/authorize mediante inyección opcional. El handler requiere AuthenticatedPrincipal de principal_resolver y el permiso route-c:authorize-execution; la fachada obtiene la credencial de lifecycle con un resolver confiable, recupera C6/C10 y sus reviews del registro SQLite por IDs y toma el principal de ejecución del principal autenticado. No acepta dossiers/reviews arbitrarios en el body ni un execution_principal_id suministrado por el cliente.
+
+Pruebas añadidas en packages/scc_governance/tests/test_scc_api.py: servicio no configurado (fail-closed), principal/permiso insuficiente y rechazo de campos de identidad no admitidos. No se ejecutaron.
+
+**Pendiente de cierre real:** composition root todavía debe inyectar la fachada y el resolver de credenciales; el API no ofrece aún endpoints de alta/consulta de dossiers/reviews. Tampoco se ha demostrado correlación criptográfica/ledger entre cada review_id y su decision_id, ni se ha ejecutado pytest o E2E. El endpoint implementa la frontera autenticada para preparar C11, no el ciclo Route C completo.
