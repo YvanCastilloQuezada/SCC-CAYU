@@ -60,6 +60,27 @@ INTEGRATOR_SCHEMA = {
 }
 
 
+REVIEWER_SCHEMA = {
+    "type": "object",
+    "required": ["approved", "issues"],
+    "properties": {
+        "approved": {"type": "boolean"},
+        "issues": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["severity", "description"],
+                "properties": {
+                    "severity": {"type": "string", "enum": ["critical", "important", "minor"]},
+                    "description": {"type": "string"},
+                },
+            },
+        },
+        "suggestions": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+
 def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
 
@@ -251,7 +272,31 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             payload={"phase": 3, "name": "integrator_synthesis"},
         )
 
-        # Phase 4: deterministic verification; model output is never its own verifier.
+                # Phase 3.5: independent verifier (adopted from Superpowers two-stage review).
+        self._verify_scc_authorization(request)
+        reviewer_result = await step(
+            ctx, agent="scc.reviewer", step_id="reviewer-verification",
+            prompt=_json({
+                **common, "phase": "3.5-reviewer",
+                "integrator_output": integrator,
+                "red_team_output": red_team,
+                "opinions": opinions,
+                "instruction": (
+                    "Revisa el resultado integrado contra los requisitos y emite tu veredicto "
+                    "con el esquema JSON solicitado."
+                ),
+            }),
+            run_options=options,
+            schema=REVIEWER_SCHEMA,
+        )
+        reviewer_payload = _output(reviewer_result, "reviewer-verification")
+        if not reviewer_payload.get("approved", False):
+            raise RuntimeError(
+                f"SCC reviewer rejected the integrated result: "
+                f"issues={reviewer_payload.get('issues', [])}"
+            )
+
+# Phase 4: deterministic verification; model output is never its own verifier.
         self._verify_scc_authorization(request)
         plan_id = request.get("plan_id")
         scc_task_id = request.get("scc_task_id")
