@@ -1466,3 +1466,16 @@ Secuencia implementada:
 6. Comprueba `PRAGMA integrity_check = ok` y `PRAGMA foreign_key_check = []` sobre la base restaurada.
 
 **Estado:** código añadido; CI aún no ejecutada para este cambio. No declarar la prueba aprobada hasta que el workflow termine y se inspeccionen los logs. La prueba cubre backup lógico/restauración local de SQLite y replay idempotente; no cubre estrategia de retención, cifrado, almacenamiento externo, restauración en otro host, RPO/RTO, backups automáticos ni recuperación ante pérdida física del dispositivo. No se copia una base activa con `shutil.copy` ni se introduce PostgreSQL: el alcance continúa siendo SQLite First.
+
+### Resultado CI — backup lógico y restauración SQLite (2026-12-26)
+
+La prueba `test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore` quedó ejecutada en el workflow `51925250227` (run #2248): **4/4 jobs success**.
+
+Evidencia del job `cayu-app`:
+- CAYU runtime: `cayu==0.28.0`.
+- `cayu check --fail-on warning --json`: `diagnostics: []`.
+- Suite CAYU: **70 passed**, 1 advertencia de deprecación Starlette/httpx, 27.36 s.
+- Adaptador OPC ArtifactStore: **4 passed**, 1.03 s.
+- La prueba nueva ejecutó backup lógico y restauración con la API SQLite, reabrió CAYU, reprodujo la misma intención y verificó una sola tarea, identidad/contenido conservados, `PRAGMA integrity_check = ok` y `PRAGMA foreign_key_check = []`.
+
+**Conclusión limitada:** el replay idempotente de la operación SCC→CAYU y su recibo nativo se conserva en el escenario de backup lógico/restauración local probado. No es certificación de backup externo, retención, cifrado, RPO/RTO, restauración multi-host, pérdida de energía ni recuperación ante fallo físico. La advertencia deprecada se conserva como deuda de compatibilidad y no se oculta.
