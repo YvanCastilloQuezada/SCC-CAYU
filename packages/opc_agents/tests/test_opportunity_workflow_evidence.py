@@ -21,13 +21,14 @@ def _summary(session_id: str, *, base: int = 10):
     )
 
 
-def test_measured_usage_reads_all_five_durable_child_sessions():
+def test_measured_usage_reads_all_six_durable_child_sessions():
     refs = {
         "strategic": "session-strategic",
         "technical": "session-technical",
         "financial": "session-financial",
         "red_team": "session-red-team",
         "integrator": "session-integrator",
+        "reviewer": "session-reviewer",
     }
 
     class Store:
@@ -45,17 +46,17 @@ def test_measured_usage_reads_all_five_durable_child_sessions():
     assert result["contract"] == "cayu.model-usage.v1"
     assert result["measurement_status"] == "MEASURED"
     assert set(result["steps"]) == set(refs)
-    assert result["input_tokens"] == 15
-    assert result["output_tokens"] == 20
-    assert result["reasoning_tokens"] == 25
-    assert result["cached_input_tokens"] == 30
-    assert result["total_tokens"] == 35
-    assert result["model_calls"] == 5
+    assert result["input_tokens"] == 21
+    assert result["output_tokens"] == 27
+    assert result["reasoning_tokens"] == 33
+    assert result["cached_input_tokens"] == 39
+    assert result["total_tokens"] == 42
+    assert result["model_calls"] == 6
     assert result["unmeasured_model_calls"] == 0
     assert all(step["usage_available"] for step in result["steps"].values())
 
 
-def test_measured_usage_fails_closed_when_one_child_session_has_no_usage():
+def test_measured_usage_fails_closed_when_one_of_six_child_sessions_has_no_usage():
     refs = {
         "strategic": "session-strategic",
         "technical": "session-technical",
