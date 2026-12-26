@@ -1,5 +1,21 @@
 # Ruta B — Intervención de producto existente
 
+## Posición dentro de la ruta corporativa canónica
+
+Este documento desarrolla siete **agrupaciones funcionales especializadas** para intervenir un producto, servicio o sistema existente. La ruta corporativa normativa sigue siendo B1–B12, definida en `00-SCC-CAYU-REFINAL.md`, secciones 6.3 y 22. Las siete agrupaciones no constituyen una ruta alternativa, abreviada ni una segunda máquina de estados.
+
+| Etapa especializada | Fases canónicas cubiertas | Delimitación |
+|---|---|---|
+| B1 — Diagnóstico y descubrimiento | B1–B3 | Recepción/identificación, discovery de solo lectura y baseline as-is con evidencia. |
+| B2 — Evaluación de estado y viabilidad | B4–B6 | Diagnóstico de salud/deuda, prefactibilidad de intervención y factibilidad/escenarios. |
+| B3 — Estrategia de intervención | B7 | Decisión SCC explícita sobre el destino del activo y sus condiciones. |
+| B4 — Arquitectura y plan objetivo | B8–B10 | Requisitos/to-be, diseño de migración/seguridad/pruebas, revisión formal y baseline/Snapshot. |
+| B5 — Ejecución controlada | B11 | Ejecución CAYU de cambios exactos autorizados por SCC. |
+| B6 — Validación y aceptación | B12 (verificación y aceptación) | Verificación de todos los cambios y criterios; no incorpora cambios nuevos. |
+| B7 — Operación y evolución | B12 (transferencia y operación) | Transferencia operativa, métricas y evolución posterior a aceptación. |
+
+B6 y B7 son dos controles consecutivos dentro de la fase canónica B12, no fases canónicas B13/B14. La transición de B6 a B7 requiere aceptación formal; la operación no se presume por el mero cierre técnico de cambios. Los controles y entregables específicos de cada agrupación se mantienen íntegros.
+
 ## Propósito y separación de rutas
 
 La Ruta B gobierna la intervención de un producto, servicio o sistema que ya existe. No es una variante abreviada de la Ruta A: su punto de partida es un activo con historia, usuarios, datos, comportamiento, dependencias y operación que deben preservarse o retirarse de forma controlada.
