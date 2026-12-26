@@ -1419,3 +1419,24 @@ Esta matriz conecta las 36 fases canónicas A1–A12, B1–B12 y C1–C12 con la
 8. Esta matriz es normativa. No afirma que los gates estén automatizados en runtime. Enforcement requiere evidencia de persistencia de decisiones, bloqueos reales y E2E por ruta.
 
 **Criterio de cierre documental:** cada fase A/B/C queda trazada a etapas de fábrica, gate(s), evidencia, productor, revisor, decisor SCC y condición de bloqueo. La cobertura operativa solo se declara cuando esos controles se demuestran en el flujo real.
+
+## 24.13 Verificación del seam de gates y ampliación del intake a Ruta C — 2026-12-26
+
+### Evidencia inspeccionada en el HEAD de integración
+
+- `packages/scc_governance/src/scc_core/execution_governance.py` persiste `execution_authorizations` y `dispatch_intents` con project/plan/task, principal, decisión, policy, request digest, Snapshot digest, expiración, revocación, idempotency key, claim/fencing y estado. Los contratos no contienen route_id, phase_id ni gate_id.
+- `GovernedDispatchCoordinator` comprueba el alcance, decisión ALLOW, revocación, digest del Snapshot, acción y motor cuando recibe `authorization_id`. Existe además una vía en la que, si no se entrega `authorization_id`, evalúa una política y crea una autorización para la operación. No se ha demostrado en este seam que G4/G7/G8 estén persistidos como precondiciones separadas.
+- `api.py` verifica principal/permisos, autorización activa, expiración y correlación del intent en el endpoint de dispatch; las mutaciones de worker exigen principal de workload y `execution:worker`. No se observó en las rutas inspeccionadas una comprobación de identificadores/decisiones G0–G11.
+- `project_intake.py` devolvía fases y precondiciones declarativas, sin aprobar gates. Antes de este cambio seleccionaba solo A/B, aunque la norma corporativa ya definía C.
+
+### Implementación acotada
+
+Se amplió `packages/opc_agents/src/opc_agents/project_intake.py` para aceptar `project_kind=HYBRID` y seleccionar Ruta C. La entrada C exige workstreams no vacíos, al menos uno NEW y uno EXISTING, IDs únicos, owner/scope, dependencias referenciadas y no autorreferentes. Cada SHARED exige owner de proveedor y consumidor. El resultado devuelve las doce fases C, precondiciones de ejecución y workstreams normalizados. No crea un motor de rutas ni autoriza tareas.
+
+Se ampliaron `packages/opc_agents/tests/test_project_intake.py` con casos de Ruta C válida, ausencia de uno de los tipos NEW/EXISTING, falta de owners SHARED y dependencias huérfanas. Se actualizó `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md` para reflejar A/B/C y sus límites.
+
+### Límite y siguiente seam
+
+La implementación de intake C no significa que los gates estén aplicados automáticamente. La evidencia actual demuestra controles de autorización/dispatch exactos, pero no una máquina de estados de gates G0–G11 ni su binding persistente a cada transición A/B/C. No se debe introducir una segunda autorización ni otro almacén de gobierno. El siguiente paso técnico es localizar y reutilizar el servicio de gobernanza de ciclo de vida existente, conectando su decisión al expediente de fase/Snapshot y comprobando el bloqueo en el dispatch existente. Antes de cambiar ese seam debe resolverse la ubicación exacta y contrato del `LifecycleGovernanceService` mencionado por la documentación especializada; no se inferirá su path ni se creará un sustituto.
+
+**Validación:** código, tests y documentación releídos desde GitHub; pytest no ejecutado. No se declara PASS, enforcement completo, E2E ni producción.
