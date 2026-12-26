@@ -1871,3 +1871,16 @@ La validación del HEAD previo encontró dos problemas de integración:
 Se añadió prueba de composición para demostrar que `GovernanceResourceStore` y `GovernanceDecisionService` comparten el `SQLiteStore` canónico. Se mantuvo la separación de responsabilidades: D3 prepara; el ledger de gates registra decisiones de ruta; el ledger de recursos registra aprobaciones de revisiones; SCC policy decide; CAYU ejecuta.
 
 El workflow anterior registró CAYU y contenedor SCC en PASS, mientras OPC y SCC fallaron por esos dos conflictos. Las correcciones están publicadas; se requiere una nueva corrida integral antes de declarar absorbido/validado el bloque PR #23–#32.
+
+
+## 24.45 IK_llama, catálogo de capacidades, OpenCode y límites de ejecución nativa — 2026-12-26
+
+Se absorbió el PR #44: CAYU 0.28.0 incorpora IK_llama.cpp como provider opcional explícito mediante Chat Completions OpenAI-compatible. La selección requiere `CAYU_PROVIDER=ik-llama`, `IK_LLAMA_BASE_URL` y un `CAYU_MODEL` exacto expuesto por `/v1/models`; el uso de HTTP plano queda restringido a loopback. Se añadieron la configuración visible no secreta, el catálogo de capacidades, pruebas del provider y documentos de arquitectura/selección.
+
+También se absorbieron la matriz de 23 capacidades OpenCode y el plan de integración de fases 1–5. **Son una matriz y un plan, no la implementación operativa de las 23 capacidades.** El catálogo actual no es un router dinámico multi-capacidad. CAYU sigue siendo el único motor operativo; OpenCode, IK_llama y los especialistas son capacidades.
+
+Se absorbieron la auditoría de rutas A/B, la evidencia de dependencias PR, la documentación de aislamiento de Human Review, el mapa maestro de arquitectura y el registro de versiones upstream. Se restauró expresamente la exclusión de CAYU 0.27.0: no se copia ni ejecuta en la línea activa; la evidencia histórica de Git puede permanecer.
+
+**Brecha técnica de producción confirmada por el mapeo nativo:** el adapter actual todavía llama `CayuApp.create_task`; no expone el recibo durable de `TaskCreationOperation`. La E2E de una tarea no prueba replay atómico tras timeout ambiguo. La siguiente integración requiere una frontera pública soportada en CAYU 0.28.0; no se permite acceso privado al task store ni un segundo motor.
+
+Referencias especializadas: `CAYU-0.28.0-SCC-INTERFACE-MAPPING.md`, `docs/IK-LLAMA-PROVIDER.md`, `docs/CAYU-CAPABILITY-SELECTOR.md`, `docs/OPENCODE-23-CAPABILITIES-INTEGRATION-PLAN.md`, `docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md` y `cayu-app/docs/EXECUTION_PROFILE_LOCAL_DEV.md`.
