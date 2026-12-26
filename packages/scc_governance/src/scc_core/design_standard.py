@@ -252,6 +252,17 @@ class DesignStandardStore:
         missing_fields = sorted(required_fields - set(evidence))
         if missing_fields:
             raise ValidationError(f"phase {phase} evidence missing required fields: {missing_fields}")
+        allowed_fields = set(required_fields)
+        allowed_fields.update({"confidence", "sample_size", "cost_range", "sensitivity_analysis",
+                               "evidence_refs", "quality_signal", "new_product_case",
+                               "existing_product_assessment", "hybrid_workstreams"})
+        if phase == 10:
+            allowed_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
+        if phase == 11:
+            allowed_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
+        unsupported_fields = sorted(set(evidence) - allowed_fields)
+        if unsupported_fields:
+            raise ValidationError(f"phase {phase} evidence contains unsupported fields: {unsupported_fields}")
         for field in PHASE_TEXT_FIELDS | Q_TEXT_FIELDS:
             if field in evidence:
                 _required(evidence[field], field)
@@ -312,6 +323,8 @@ class DesignStandardStore:
                 ).fetchone()
                 if review is None or review["decision"] != "APPROVED":
                     raise ConflictError("phase 8 requires an APPROVED formal review for this project")
+                if route == "Q" and evidence["independent_quality_assessor"] == review["reviewer_id"]:
+                    raise ConflictError("Route Q quality assessor must be independent from the formal reviewer")
             if phase in {10, 11} and status != "READY":
                 raise ConflictError("authorization and acceptance phases must be READY to advance")
             if phase == 10:
