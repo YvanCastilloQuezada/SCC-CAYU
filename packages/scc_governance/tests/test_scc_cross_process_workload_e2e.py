@@ -243,7 +243,7 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
             try:
                 with urlopen(req, timeout=2) as response:
                     return json.loads(response.read().decode("utf-8"))
-            except HTTPError as exc:
+            except urllib.error.HTTPError as exc:
                 detail = exc.read().decode("utf-8", errors="replace")
                 raise AssertionError(
                     f"SCC {method} {path} returned HTTP {exc.code}: {detail}"
