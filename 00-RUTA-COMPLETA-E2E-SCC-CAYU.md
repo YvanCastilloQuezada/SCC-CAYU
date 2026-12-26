@@ -743,3 +743,14 @@ PR #20 se considera parcialmente absorbido y parcialmente supersedido: `agent_pr
 El PR #54 es documental (dos archivos de raíz) y su acta de absorción se replica en `MASTER-PROJECT-HANDOFF.md` y `00-SCC-CAYU-REFINAL.md`; no debe mantenerse como PR separado. #57 se cerró sin merge tras integrar su código en #56. Los PR #43–#49 ya están fusionados y no se vuelven a integrar.
 
 **Operación de consolidación:** retargetear #56 a la base original de #22; verificar el diff y CI resultantes; cerrar #20–#38 y #51/#52/#54 como absorbidos/supersedidos. Mantener #56 Draft hasta la E2E cross-process real. No borrar referencias de rama sin verificar dependencia; cierre de PR y borrado de rama son operaciones distintas.
+
+
+## 18. Consolidación aplicada — 2026-12-26
+
+PR #56 quedó como único PR abierto del bloque #20–#57. Se retargeteó a `architecture/scc-governance-consolidation-20261219`, base original de PR #22. La comparación Git confirma que los HEAD de PR #22, #51 y #52 son ancestros de #56; el diff consolidado ahora contiene 175 archivos.
+
+Se cerraron PR #20–#38, #51, #52 y #54 como absorbidos/supersedidos. PR #57 ya estaba cerrado sin merge. No se fusionó #56 a `main`.
+
+**CI posterior al retarget:** workflow `51975364114` (run #2265), HEAD `bd30710381c51e0dfe0c6894ca1a417a9817ed6a`: 4/4 jobs SUCCESS (CAYU, SCC Governance, OPC Agents y SCC container). Este PASS valida las suites automatizadas del diff consolidado, no la E2E cross-process integral ni la habilitación productiva.
+
+El cierre de PR no elimina las ramas remotas. La eliminación de refs queda separada y requiere operación explícita con Git después de confirmar la absorción; no borrar ramas que sigan siendo base de PR #1–#19 u otros trabajos.
