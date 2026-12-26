@@ -453,3 +453,109 @@ def test_dispatch_bridge_concurrent_sqlite_connections_replay_one_native_operati
             await second_app.aclose()
 
     asyncio.run(exercise())
+
+
+def _run_multiprocess_sqlite_dispatch(database, request, start_barrier, result_queue, worker_id):
+    """Child-process entrypoint: independently open CAYU and dispatch one intent."""
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    async def exercise():
+        app = CayuApp(
+            task_store=SQLiteTaskStore(database),
+            enable_logging=False,
+        )
+        register_opportunity_evaluation_task_type(app)
+        try:
+            client = FakeDispatchClient(state="SUBMITTED")
+            client.intent.update(
+                request_digest=request["request_digest"],
+                runtime_name="cayu",
+                runtime_execution_id="scc-opportunity-intent-1",
+            )
+            start_barrier.wait(timeout=20)
+            task = await submit_opportunity_evaluation(
+                app,
+                request=request,
+                scc_dispatch_client=client,
+                worker_id=worker_id,
+            )
+            result_queue.put(("ok", task.id, task.input))
+        finally:
+            await app.aclose()
+
+    try:
+        asyncio.run(exercise())
+    except BaseException as exc:
+        result_queue.put(("error", worker_id, type(exc).__name__, str(exc)))
+        raise
+
+
+def test_dispatch_bridge_multiprocess_sqlite_replay_creates_one_task(tmp_path):
+    """Separate OS processes race on one durable SQLite operation receipt."""
+    import multiprocessing
+
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+
+    database = str(tmp_path / "cayu-multiprocess-native-task-store.sqlite")
+    request = valid_request()
+
+    async def initialize_schema():
+        app = CayuApp(
+            task_store=SQLiteTaskStore(database),
+            enable_logging=False,
+        )
+        await app.aclose()
+
+    asyncio.run(initialize_schema())
+
+    context = multiprocessing.get_context("spawn")
+    barrier = context.Barrier(2)
+    results = context.Queue()
+    workers = [
+        context.Process(
+            target=_run_multiprocess_sqlite_dispatch,
+            args=(database, request, barrier, results, f"process-worker-{index}"),
+        )
+        for index in range(2)
+    ]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join(timeout=45)
+    try:
+        alive = [worker for worker in workers if worker.is_alive()]
+        if alive:
+            for worker in alive:
+                worker.terminate()
+                worker.join(timeout=5)
+            raise AssertionError("Concurrent SQLite dispatch processes did not finish")
+        assert [worker.exitcode for worker in workers] == [0, 0]
+        outcomes = [results.get(timeout=5) for _ in workers]
+        assert all(outcome[0] == "ok" for outcome in outcomes), outcomes
+        assert {outcome[1] for outcome in outcomes} == {"scc-opportunity-intent-1"}
+        assert outcomes[0][2] == outcomes[1][2]
+    finally:
+        results.close()
+        results.join_thread()
+
+    async def verify_one_task():
+        from cayu import CayuApp
+        from cayu.storage.sqlite import SQLiteTaskStore
+        from cayu.tasks import TaskQuery
+
+        app = CayuApp(
+            task_store=SQLiteTaskStore(database),
+            enable_logging=False,
+        )
+        try:
+            tasks = await app.task_store.list_tasks(TaskQuery())
+            assert len(tasks) == 1
+            assert tasks[0].id == "scc-opportunity-intent-1"
+            assert tasks[0].input == outcomes[0][2]
+        finally:
+            await app.aclose()
+
+    asyncio.run(verify_one_task())
