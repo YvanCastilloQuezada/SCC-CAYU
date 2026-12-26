@@ -68,3 +68,18 @@ python -m pytest -q tests/test_design_standard.py
 ```
 
 Then run the full governance suite and the repository's complete CI workflow. Record the exact tested commit SHA and workflow result before declaring this implementation verified.
+
+
+## Hardening pass — 2026-12-26
+
+The following defensive controls were added to the implementation:
+
+- Phase 8 now requires a real APPROVED formal review belonging to the same project; arbitrary or fabricated review identifiers are rejected.
+- Formal review input validates findings and conditions as arrays of non-empty strings. An APPROVED review cannot retain findings or conditions.
+- Formal review is independent from all current Design Package artifact owners, in addition to the per-artifact independent review rule.
+- Baseline creation now uses an immediate SQLite write transaction and includes the complete phase evidence payload, its digest, actor and status in the frozen manifest. The Snapshot digest therefore binds evidence content, not only phase status.
+- Phase recording uses an immediate write transaction to serialize competing writers around the unique project/route/phase invariant.
+- Verification and acceptance validate the supplied Snapshot digest as lowercase SHA-256 hexadecimal and validate actor/evidence inputs before persistence. Acceptance is serialized with an immediate transaction.
+- Design API routes now enforce endpoint-specific required and optional JSON fields and reject missing or unsupported fields with a validation response instead of allowing a missing-key exception to surface as an internal error.
+
+These are code-level hardening changes. They do not establish production identity assurance, external evidence authenticity, full transactionality across SCC authorization and design snapshot stores, or live CAYU E2E completion. Those remain explicit validation boundaries.
