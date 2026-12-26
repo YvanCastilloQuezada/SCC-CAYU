@@ -1682,3 +1682,12 @@ La integración se concentra en la rama existente `docs/intake-evaluation-sequen
 - El conector GitHub disponible permite cerrar PR y retargetear base, pero no ofrece una operación de borrado de branch. Las ramas obsoletas se eliminan después desde GitHub o con `git push origin --delete <branch>`, una vez verificada su absorción.
 - No se eliminan archivos únicos ni se borra evidencia de auditoría. Los documentos redundantes solo se retiran cuando su contenido está representado en la raíz y no hay enlaces o dependencias vigentes.
 - No se fusiona `main` ni se habilita ejecución productiva como efecto de esta limpieza.
+
+
+## 45. Reconciliación de la cadena PR #23–#32
+
+Comparación recursiva del árbol de integración con los archivos modificados de PR #23–#32: cero rutas ausentes. Se integraron las modificaciones compartidas en las versiones más avanzadas, no mediante reemplazo indiscriminado: SQLiteStore conserva un único ledger y combina lifecycle preparation, governance decisions y proyección CAYU; SCC API combina Route C, HMAC y D3; Copilot HTTP acepta el adaptador D3; Agent Director conserva los campos actuales y añade el digest de contexto; CAYU mantiene readback/eventos y suma pruebas de dispatch.
+
+La integración cubre D3, dev identity (solo desarrollo), decisiones y revisiones de recursos, workload HMAC, Motor Registry, servicio SCC, bootstrap y E2E multiproceso. La suite completa sobre la rama canónica más reciente se ejecutó en workflow `51974702884` (run #2262): CAYU 71 + 4 ArtifactStore adapter tests, SCC Governance 721 + 34 subtests, OPC Agents 302/1 skipped y SCC container build/liveness/stop; 4/4 jobs SUCCESS.
+
+**Límite:** el PASS de componentes no acredita aún E2E integral cross-process con worker nativo independiente, ArtifactStore real, receipt/readback y reconciliación. Se mantiene fail-closed y sin habilitación productiva.
