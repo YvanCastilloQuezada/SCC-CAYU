@@ -22,6 +22,32 @@ services:
       - ALL
     init: true
 
+  cayu-worker:
+    image: scc-cayu:0.28.0
+    container_name: scc-cayu-opportunity-worker
+    profiles: ["worker"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    command: ["worker", "opportunity"]
+    environment:
+      SCC_OPC_GPU3060_BASE_URL: "http://host.docker.internal:11800/v1"
+      SCC_OPC_GPU_A400_BASE_URL: "http://host.docker.internal:11801/v1"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - cayu_data:/opt/cayu/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid,nodev
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    init: true
+    depends_on:
+      - cayu
+
   scc:
     build:
       context: .
