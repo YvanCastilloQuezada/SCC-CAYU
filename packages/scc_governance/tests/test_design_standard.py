@@ -69,6 +69,21 @@ def test_phase_sequence_blocks_skips_and_is_idempotent(tmp_path):
                            status="READY", evidence={**phase_evidence("A", 0), "mandate": "changed"}, recorded_by="owner")
 
 
+def test_phase_specific_evidence_and_route_q_intake_are_enforced(tmp_path):
+    _, project, store = setup(tmp_path)
+    with pytest.raises(ValidationError, match="missing required fields"):
+        store.record_phase(project_id=project.project_id, route="Q", phase=0,
+                           status="READY", evidence={"mandate": "approved", "sponsor": "QCID",
+                           "problem_statement": "quality gap"}, recorded_by="owner")
+    evidence = phase_evidence("Q", 0)
+    assert "quality_signal" in evidence
+    store.record_phase(project_id=project.project_id, route="Q", phase=0,
+                       status="READY", evidence=evidence, recorded_by="owner")
+    with pytest.raises(ConflictError):
+        store.record_phase(project_id=project.project_id, route="Q", phase=1,
+                           status="READY", evidence={"research_findings": "x"}, recorded_by="owner")
+
+
 def test_unknown_route_and_phase_rejected(tmp_path):
     _, project, store = setup(tmp_path)
     with pytest.raises(ValidationError):
