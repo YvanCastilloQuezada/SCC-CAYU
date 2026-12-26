@@ -97,11 +97,10 @@ def build_route_c_lifecycle_service(
     if not isinstance(execution_database, str) or not isinstance(lifecycle_database, str):
         raise TypeError("both SCC governance stores must expose their database identity")
     from pathlib import Path
-    if execution_database != ":memory:" and lifecycle_database != ":memory:":
-        if Path(execution_database).expanduser().resolve() != Path(lifecycle_database).expanduser().resolve():
-            raise ValueError("Route C lifecycle and execution governance must share one SCC database")
-    elif execution_database != lifecycle_database:
-        raise ValueError("in-memory Route C governance stores must share the same database handle")
+    if execution_database == ":memory:" or lifecycle_database == ":memory:":
+        raise ValueError("Route C governance composition requires one shared file-backed SCC database")
+    if Path(execution_database).expanduser().resolve() != Path(lifecycle_database).expanduser().resolve():
+        raise ValueError("Route C lifecycle and execution governance must share one SCC database")
     authorization_service = RouteCExecutionAuthorizationService(
         lifecycle_governance=governance_store,
         execution_governance=execution_governance,
