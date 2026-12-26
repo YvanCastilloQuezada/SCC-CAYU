@@ -10,7 +10,8 @@ from scc_core.api import create_app
 from scc_core.copilot import CopilotResponse
 from scc_core.copilot_memory import CopilotMemoryStore, SCCCopilotSessionService
 from scc_core.identity import AuthenticatedPrincipal
-from scc_core.errors import ValidationError
+from scc_core.errors import AuthorizationError, ValidationError
+from scc_core.motor_registry import MotorRegistry
 from scc_core.service import SCCService
 from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
 from scc_core.budget_ledger import BudgetLedger
@@ -59,7 +60,7 @@ def trusted_workload_test_resolver(environ):
     if not isinstance(principal_id, str) or not principal_id.strip():
         return None
     return AuthenticatedPrincipal(
-        principal_id, frozenset({"execution:worker"}), "test-workload-issuer"
+        principal_id, frozenset({"execution:worker"}), "test-workload-issuer", "test-motor"
     )
 
 
@@ -68,6 +69,8 @@ class SCCAPITests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         store = SQLiteStore(Path(self.temp.name) / "scc.sqlite3")
         self.service = SCCService(store, NoopRuntime(), AllowAuthorizer())
+        self.motor_registry = MotorRegistry(store.database)
+        self.motor_registry.register_motor("test-motor", "test", created_by="unit-test")
         self.app = create_app(
             self.service, "unit-test-token",
             workload_principal_resolver=trusted_workload_test_resolver,
@@ -87,6 +90,15 @@ class SCCAPITests(unittest.TestCase):
             "HTTP_AUTHORIZATION": f"Bearer {token}" if token else "",
             "scc.authenticated_principal": principal,
         }
+        if principal and path.startswith("/v1/execution-dispatch-intents/") and path.endswith(
+            ("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission")
+        ):
+            try:
+                self.motor_registry.resolve("test-workload-issuer", principal)
+            except AuthorizationError:
+                self.motor_registry.bind_principal(
+                    "test-workload-issuer", principal, "test-motor", created_by="unit-test"
+                )
         captured = {}
 
         def start_response(status, headers):
@@ -587,7 +599,7 @@ class SCCAPITests(unittest.TestCase):
 
         claim_result, claim = self.request(
             "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
-            {"worker_id": "cayu-bridge-1", "lease_seconds": 60},
+            {"lease_seconds": 60},
             principal="cayu-bridge-1",
         )
         self.assertEqual(claim_result["status"], "200 OK")
@@ -596,14 +608,14 @@ class SCCAPITests(unittest.TestCase):
 
         stale_start, _ = self.request(
             "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
-            {"worker_id": "cayu-bridge-1", "fencing_token": 0},
+            {"fencing_token": 0},
             principal="cayu-bridge-1",
         )
         self.assertEqual(stale_start["status"], "409 Conflict")
 
         started_result, started = self.request(
             "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/submission-started",
-            {"worker_id": "cayu-bridge-1", "fencing_token": 1},
+            {"fencing_token": 1},
             principal="cayu-bridge-1",
         )
         self.assertEqual(started_result["status"], "200 OK")
@@ -612,7 +624,7 @@ class SCCAPITests(unittest.TestCase):
         stale_runtime, _ = self.request(
             "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
             {
-                "worker_id": "cayu-bridge-1", "fencing_token": 0,
+                "fencing_token": 0,
                 "runtime_name": "cayu", "runtime_execution_id": "stale-task",
                 "status": "QUEUED",
             },
@@ -623,7 +635,7 @@ class SCCAPITests(unittest.TestCase):
         runtime_result, recorded = self.request(
             "POST", f"/v1/execution-dispatch-intents/{intent.intent_id}/runtime-submission",
             {
-                "worker_id": "cayu-bridge-1", "fencing_token": 1,
+                "fencing_token": 1,
                 "runtime_name": "cayu", "runtime_execution_id": "cayu-task-001",
                 "status": "QUEUED",
             },
@@ -640,13 +652,13 @@ class SCCAPITests(unittest.TestCase):
             {"worker_id": "attacker-selected-worker", "lease_seconds": 60},
             principal="verified-worker",
         )
-        self.assertEqual(result["status"], "403 Forbidden")
-        self.assertEqual(body["error"], "forbidden")
+        self.assertEqual(result["status"], "400 Bad Request")
+        self.assertIn("lease_seconds only", body["error"])
 
     def test_worker_transition_fails_closed_without_workload_resolver(self):
         _, _, _, _, intent = self._create_governed_intent("worker-no-resolver")
         app = create_app(self.service, "unit-test-token")
-        raw = json.dumps({"worker_id": "cayu-bridge-1", "lease_seconds": 60}).encode()
+        raw = json.dumps({"lease_seconds": 60}).encode()
         environ = {
             "REQUEST_METHOD": "POST",
             "PATH_INFO": f"/v1/execution-dispatch-intents/{intent.intent_id}/claim",
@@ -665,7 +677,7 @@ class SCCAPITests(unittest.TestCase):
     def test_execution_dispatch_intent_machine_api_requires_bearer_token(self):
         result, body = self.request(
             "POST", "/v1/execution-dispatch-intents/intent-1/claim",
-            {"worker_id": "worker-1", "lease_seconds": 60},
+            {"lease_seconds": 60},
             token="invalid-token",
         )
         self.assertEqual(result["status"], "401 Unauthorized")
