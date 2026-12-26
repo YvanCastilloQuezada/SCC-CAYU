@@ -1598,3 +1598,14 @@ Se integró el endurecimiento de identidad de ejecución directamente en la rama
 **CI:** workflow `51974254804` (run #2256). En la última inspección, `opc_agents` y `scc-container` habían terminado SUCCESS; `cayu-app` y `scc_governance` seguían en ejecución. No se declara CI completa hasta consultar el resultado terminal de los cuatro jobs.
 
 **Límite:** esto endurece la correlación del ejecutor, pero no prueba por sí solo el E2E cross-process SCC→CAYU. El siguiente paso es ampliar las pruebas E2E existentes, no crear otra ruta ni otro harness paralelo. Se mantiene SQLite; no se introduce PostgreSQL. No se fusiona el PR ni se habilita producción.
+
+
+### 12.1 Resultado de la primera CI del endurecimiento y corrección de fixtures
+
+Workflow `51974254804`: `opc_agents`, `scc_governance` y `scc-container` SUCCESS; `cayu-app` FAILURE (68 passed, 3 failed). Los tres fallos eran fixtures incompletos frente al contrato nuevo: dos sin identidad/generación nativa y uno sin lease expiry.
+
+Se corrigieron los fixtures en los tests ya existentes:
+- `cayu-app/tests/test_opportunity_worker.py` — commit `832430dcd92ac5f8401636fabbfc05184fac91a1`.
+- `cayu-app/tests/test_web_app.py` — commit `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`.
+
+No se cambió código de producción por estos tres fallos. Estado: **CI pendiente de repetición**; no declarar PASS.
