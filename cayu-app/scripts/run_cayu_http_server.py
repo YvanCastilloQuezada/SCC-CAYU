@@ -37,20 +37,53 @@ def main():
             
         try:
             client = SCCDispatchClient.from_environment()
+            print(f"[HANDLER] from_environment OK: {client}", file=sys.stderr, flush=True)
         except (TypeError, ValueError) as exc:
-            raise HTTPException(status_code=503, detail=f"SCC dispatch client config error: {exc}") from None
-            
+            print(f"[HANDLER] from_environment FAILED: {type(exc).__name__}: {exc}",
+                  file=sys.stderr, flush=True)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
+            raise HTTPException(status_code=503,
+                detail=f"SCC dispatch client is not configured correctly: {exc}") from None
+        except Exception as exc:
+            print(f"[HANDLER] from_environment UNEXPECTED: {type(exc).__name__}: {exc}",
+                  file=sys.stderr, flush=True)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
+            raise HTTPException(status_code=503,
+                detail=f"SCC dispatch client unexpected error: {exc}") from None
+
+        print(f"[HANDLER] Calling submit_opportunity_evaluation with payload keys: {sorted(payload.keys())}",
+              file=sys.stderr, flush=True)
         try:
             task = await submit_opportunity_evaluation(
-                cayu_app, request=payload, scc_dispatch_client=client, worker_id=f"cayu-scc-dispatch:{uuid4().hex}"
+                cayu_app, request=payload, scc_dispatch_client=client,
+                worker_id=f"cayu-scc-dispatch:{uuid4().hex}",
             )
+            print(f"[HANDLER] submit_opportunity_evaluation OK: task_id={task.id}",
+                  file=sys.stderr, flush=True)
         except SCCDispatchAPIError as exc:
-            raise HTTPException(status_code=503, detail=f"SCC dispatch governance unavailable: {exc}") from None
+            print(f"[HANDLER] SCCDispatchAPIError: {exc}", file=sys.stderr, flush=True)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
+            raise HTTPException(status_code=503,
+                detail=f"SCC dispatch governance is unavailable: {exc}") from None
         except SCCDispatchSubmissionError as exc:
+            print(f"[HANDLER] SCCDispatchSubmissionError: {exc}", file=sys.stderr, flush=True)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
             raise HTTPException(status_code=409, detail=str(exc)) from None
         except (TypeError, ValueError) as exc:
+            print(f"[HANDLER] TypeError/ValueError: {exc}", file=sys.stderr, flush=True)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
             raise HTTPException(status_code=422, detail=f"invalid opportunity dispatch request: {exc}") from None
-            
+        except Exception as exc:
+            print(f"[HANDLER] UNEXPECTED: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
+            import traceback
+            traceback.print_exc(file=sys.stderr)
+            raise HTTPException(status_code=500, detail=f"internal error: {exc}") from None
+
         return {
             "task_id": task.id,
             "task_type": task.type,
