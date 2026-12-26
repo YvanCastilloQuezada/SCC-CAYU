@@ -855,9 +855,17 @@ class SCCAPITests(unittest.TestCase):
 
     def test_route_c11_endpoint_uses_verified_identity_and_rejects_body_identity(self):
         calls = []
+        allowed_fields = {
+            "c6_dossier_id", "c10_dossier_id", "c6_review_id", "c10_review_id",
+            "c6_decision_id", "c10_decision_id", "plan_id", "task_id",
+            "action", "motor_id", "idea", "context",
+            "authorization_idempotency_key", "dispatch_idempotency_key",
+        }
 
         class FakeRouteC:
             def authorize_stage_11(self, *, principal, payload):
+                if set(payload) != allowed_fields:
+                    raise ValueError("unsupported Route C fields")
                 calls.append((principal.principal_id, dict(payload)))
                 return {
                     "authorization_id": "auth-1",
@@ -873,13 +881,20 @@ class SCCAPITests(unittest.TestCase):
             ),
             route_c_application=FakeRouteC(),
         )
+        payload = {field: "value" for field in allowed_fields}
+        payload["context"] = {}
         accepted, response = self.request(
-            "POST", "/v1/route-c/c11/authorize",
-            {"c6_dossier_id": "c6-1", "execution_principal_id": "attacker"},
+            "POST", "/v1/route-c/c11/authorize", payload
         )
         self.assertEqual(accepted["status"], "201 Created")
         self.assertEqual(calls[0][0], "verified-reviewer")
-        self.assertIn("execution_principal_id", calls[0][1])
+
+        spoofed = dict(payload, execution_principal_id="attacker")
+        rejected, body = self.request(
+            "POST", "/v1/route-c/c11/authorize", spoofed
+        )
+        self.assertEqual(rejected["status"], "400 Bad Request")
+        self.assertIn("unsupported Route C fields", body["error"])
 
 if __name__ == "__main__":
     unittest.main()
