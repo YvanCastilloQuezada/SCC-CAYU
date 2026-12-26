@@ -457,3 +457,8 @@ Repositorio `YvanCastilloQuezada/SCC`:
 - No se debe usar el CI verde de PR #7 para declarar verde el head de PR #13 ni asumir que ambas ramas están reconciliadas.
 
 Los fallos de PR #13 deben corregirse en la sucesora reconciliada, no mediante cambios oportunistas en la rama divergente. Mantener las pruebas de Snapshot v1 y añadir regresiones para autorización única, principal con ACL correcta, motor preexistente/idempotente y despacho del Snapshot persistido.
+
+
+## Gate transversal adicional: recibo nativo de creación CAYU
+
+Cada corrida E2E debe demostrar que la creación de la tarea CAYU consume el Dispatch Intent autorizado y devuelve el recibo durable de `TaskCreationOperation`. La ruta pública actual `POST /tasks` usa `TaskStore.create_task`; por tanto, la prueba de una tarea creada no es suficiente para demostrar replay seguro ante timeout ambiguo. Hasta disponer de una frontera pública soportada que invoque la operación nativa y retenga el recibo atómicamente, la corrida puede demostrar el flujo nominal, pero no se acepta como prueba de recuperación/idempotencia productiva.
