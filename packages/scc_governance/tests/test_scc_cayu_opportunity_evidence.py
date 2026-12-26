@@ -49,6 +49,7 @@ def _intent():
         approved_snapshot_digest=REQUEST_PAYLOAD["context"]["snapshot_digest"],
         runtime_name="cayu",
         runtime_execution_id=RUNTIME_ID,
+        claim_owner="workload:" + "a" * 64,
         state="SUBMITTED",
     )
 
@@ -131,6 +132,7 @@ def _fixture():
         "snapshot_id": REQUEST_PAYLOAD["context"]["snapshot_id"],
         "snapshot_digest_sha256": REQUEST_PAYLOAD["context"]["snapshot_digest"],
         "runtime_execution_id": RUNTIME_ID,
+        "workload_identity_ref": "workload:" + "a" * 64,
         "task_id": RUNTIME_ID,
         "artifact_store_id": "local-test-store",
         "artifact_id": "art_" + "1" * 32,
@@ -324,6 +326,7 @@ def test_rejects_receipt_with_different_runtime_execution_id():
         ("snapshot_id", "snapshot-other"),
         ("approved_snapshot_digest", "f" * 64),
         ("runtime_execution_id", "cayu-runtime-other"),
+        ("claim_owner", "workload:" + "b" * 64),
         ("state", "REVOKED"),
     ],
 )
