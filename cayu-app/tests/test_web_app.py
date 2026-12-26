@@ -469,12 +469,16 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
         "dispatch_intent_ref": "intent-1",
         "status": "SUBMITTED",
     }
-    submit.assert_awaited_once()
-    args = submit.await_args
-    assert args.args[0] is app
-    assert args.kwargs["request"] == payload
-    assert args.kwargs["scc_dispatch_client"] is dispatch_client
-    assert args.kwargs["worker_id"].startswith("cayu-scc-dispatch:")
+    assert submit.await_count == 2
+    base_call, route_c_call = submit.await_args_list
+    assert base_call.args[0] is app
+    assert base_call.kwargs["request"] == payload
+    assert base_call.kwargs["scc_dispatch_client"] is dispatch_client
+    assert base_call.kwargs["worker_id"].startswith("cayu-scc-dispatch:")
+    assert route_c_call.args[0] is app
+    assert route_c_call.kwargs["request"] == route_c_payload
+    assert route_c_call.kwargs["scc_dispatch_client"] is dispatch_client
+    assert route_c_call.kwargs["worker_id"].startswith("cayu-scc-dispatch:")
     assert accepted_route_c.status_code == 200, accepted_route_c.text
     assert accepted_route_c.json()["dispatch_intent_ref"] == "intent-1"
     assert submit.await_count == 2
