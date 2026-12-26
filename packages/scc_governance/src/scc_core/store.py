@@ -151,7 +151,7 @@ class SQLiteStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_events_aggregate
                     ON audit_events(aggregate_type, aggregate_id, occurred_at);
-                CREATE TABLE IF NOT EXISTS governance_decisions (
+                CREATE TABLE IF NOT EXISTS governance_resource_decisions (
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     decision_id TEXT NOT NULL UNIQUE,
                     request_id TEXT NOT NULL,
@@ -172,19 +172,19 @@ class SQLiteStore:
                     revokes_decision_id TEXT,
                     decision_digest TEXT NOT NULL,
                     UNIQUE(principal_id, request_id),
-                    FOREIGN KEY(revokes_decision_id) REFERENCES governance_decisions(decision_id)
+                    FOREIGN KEY(revokes_decision_id) REFERENCES governance_resource_decisions(decision_id)
                 );
-                CREATE INDEX IF NOT EXISTS idx_governance_decisions_resource
-                    ON governance_decisions(
+                CREATE INDEX IF NOT EXISTS idx_governance_resource_decisions_resource
+                    ON governance_resource_decisions(
                         project_id, resource_type, resource_id, revision, sequence
                     );
-                CREATE TRIGGER IF NOT EXISTS governance_decisions_no_update
-                    BEFORE UPDATE ON governance_decisions
+                CREATE TRIGGER IF NOT EXISTS governance_resource_decisions_no_update
+                    BEFORE UPDATE ON governance_resource_decisions
                     BEGIN
                         SELECT RAISE(ABORT, 'governance decisions are append-only');
                     END;
-                CREATE TRIGGER IF NOT EXISTS governance_decisions_no_delete
-                    BEFORE DELETE ON governance_decisions
+                CREATE TRIGGER IF NOT EXISTS governance_resource_decisions_no_delete
+                    BEFORE DELETE ON governance_resource_decisions
                     BEGIN
                         SELECT RAISE(ABORT, 'governance decisions are append-only');
                     END;
@@ -872,7 +872,7 @@ class SQLiteStore:
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
             existing = conn.execute(
-                "SELECT * FROM governance_decisions WHERE principal_id=? AND request_id=?",
+                "SELECT * FROM governance_resource_decisions WHERE principal_id=? AND request_id=?",
                 (record["principal_id"], record["request_id"]),
             ).fetchone()
             if existing is not None:
@@ -901,7 +901,7 @@ class SQLiteStore:
                 return existing_record
             if record["decision"] == "REVOKE":
                 target = conn.execute(
-                    "SELECT * FROM governance_decisions WHERE decision_id=?",
+                    "SELECT * FROM governance_resource_decisions WHERE decision_id=?",
                     (record["revokes_decision_id"],),
                 ).fetchone()
                 if target is None or target["decision"] != "APPROVE":
@@ -910,7 +910,7 @@ class SQLiteStore:
                     if target[field] != record[field]:
                         raise ValidationError("REVOKE target scope does not match the decision")
                 prior_revocation = conn.execute(
-                    "SELECT decision_id FROM governance_decisions "
+                    "SELECT decision_id FROM governance_resource_decisions "
                     "WHERE decision='REVOKE' AND revokes_decision_id=?",
                     (record["revokes_decision_id"],),
                 ).fetchone()
@@ -918,7 +918,7 @@ class SQLiteStore:
                     raise ConflictError("governance approval has already been revoked")
             record["decision_digest"] = decision_digest
             conn.execute(
-                """INSERT INTO governance_decisions(
+                """INSERT INTO governance_resource_decisions(
                     decision_id, request_id, principal_id, issuer, project_id,
                     resource_type, resource_id, revision, content_digest, decision,
                     policy_ref, reason, created_at, expires_at, revokes_decision_id,
@@ -938,7 +938,7 @@ class SQLiteStore:
                 "governance.decision.recorded", record,
             )
             row = conn.execute(
-                "SELECT * FROM governance_decisions WHERE decision_id=?",
+                "SELECT * FROM governance_resource_decisions WHERE decision_id=?",
                 (record["decision_id"],),
             ).fetchone()
             conn.commit()
@@ -947,7 +947,7 @@ class SQLiteStore:
     def get_governance_decision(self, decision_id: str) -> dict[str, Any]:
         with closing(self._connect()) as conn:
             row = conn.execute(
-                "SELECT * FROM governance_decisions WHERE decision_id=?", (decision_id,)
+                "SELECT * FROM governance_resource_decisions WHERE decision_id=?", (decision_id,)
             ).fetchone()
         if row is None:
             raise NotFoundError(f"Governance decision not found: {decision_id}")
@@ -978,7 +978,7 @@ class SQLiteStore:
             raise ValidationError("content_digest must be a lowercase SHA-256 digest")
         with closing(self._connect()) as conn:
             row = conn.execute(
-                """SELECT * FROM governance_decisions
+                """SELECT * FROM governance_resource_decisions
                    WHERE project_id=? AND resource_type=? AND resource_id=?
                      AND revision=? AND content_digest=?
                    ORDER BY sequence DESC LIMIT 1""",
