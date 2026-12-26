@@ -148,7 +148,15 @@ class LifecycleGovernanceService:
         self.route_c_authorization_service = route_c_authorization_service
         self.route_c_store = route_c_store
         if route_c_store is not None:
-            if getattr(route_c_store, "database", None) != getattr(governance_store, "database", None):
+            from pathlib import Path
+            route_c_database = getattr(route_c_store, "database", None)
+            governance_database = getattr(governance_store, "database", None)
+            if not isinstance(route_c_database, str) or not isinstance(governance_database, str):
+                raise ValueError("Route C registry and lifecycle store must expose database paths")
+            if route_c_database == ":memory:" or governance_database == ":memory:":
+                raise ValueError("Route C registry must use the canonical file-backed SCC database")
+            if (Path(route_c_database).expanduser().resolve()
+                    != Path(governance_database).expanduser().resolve()):
                 raise ValueError("Route C registry must use the canonical SCC database")
         if set(self.route_a_contracts) != set(range(1, 11)):
             raise ValueError("Route A must define contracts for stages 1 through 10")
