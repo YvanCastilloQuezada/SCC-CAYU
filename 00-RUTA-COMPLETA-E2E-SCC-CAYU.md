@@ -965,3 +965,60 @@ No se acepta como E2E completo:
 
 **Estado de esta sección:** contratos y punto de partida inspeccionados; harness completo todavía no implementado ni ejecutado. La siguiente entrega debe aportar código y resultados de Actions, no repetir el diseño.
 
+## 24. Verificación específica: proyecto nuevo Ruta A — 2026-12-26
+
+### 24.1. Resultado de búsqueda del harness
+
+Se inspeccionó el árbol completo del repositorio (707 rutas) y los entrypoints de pruebas. No existe un harness que ejecute un proyecto nuevo Ruta A de extremo a extremo.
+
+Hay dos pruebas parciales que no deben confundirse con ese harness:
+- `cayu-app/web/e2e/`: Playwright para smoke/UI y Knowledge; no recorre el lifecycle de un proyecto.
+- `packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py`: proceso SCC HTTP independiente con SQLite, workload authentication, claim/fencing y runtime-submission; no inicia CAYU HTTP ni el worker para completar un proyecto Ruta A.
+
+También existe `packages/opc_agents/tests/test_project_intake.py`, que prueba clasificación NEW→A y contrato de fases, pero no persiste ni ejecuta esas fases.
+
+### 24.2. Brechas concretas que impiden una E2E Ruta A honesta
+
+1. `build_project_intake()` es un selector determinista puro. Su docstring declara que no crea tareas CAYU, no aprueba gates y no ejecuta agentes.
+2. La ruta A declara doce fases canónicas, pero `LifecycleGovernanceService._route_a_contracts()` implementa diez contratos históricos (stages 1–10). La diferencia semántica está documentada en `docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md`; no existe evidencia de un ledger runtime persistente que una las doce RoutePhaseId a esos diez contratos sin equivalencias falsas.
+3. `LifecycleGovernanceService.advance()` valida dossier, review y decisión humana, y persiste una transición. No orquesta el trabajo de cada fase ni despacha tareas CAYU.
+4. `lifecycle_preparation.py` es explícitamente preparation-only: no persiste dossier, no autoriza, no despacha, no encola CAYU ni avanza lifecycle.
+5. `create_deployment_app()` de SCC construye el servicio con `_UnavailableRuntime`. En esa composición, SCC falla cerrado para submit/inspect de runtime; no hay adaptador deployment conectado al despacho CAYU.
+6. El worker CAYU nativo inspeccionado ejecuta `scc.opportunity.evaluate` y el workflow OPC de evaluación de oportunidad (seis contribuciones). No es un worker genérico de las doce fases del proyecto nuevo.
+7. La suite CI actual no contiene un job E2E Route A ni inicia conjuntamente SCC HTTP, CAYU HTTP y worker nativo para ejecutar las doce fases y sus gates.
+
+Conclusión: **no se puede crear una prueba que pase honestamente como “proyecto nuevo Ruta A completo” solo agregando fixtures o mocks**. Hacerlo ocultaría las desconexiones de runtime arriba descritas. No se añadió un falso E2E ni se cambió el estado de aceptación.
+
+### 24.3. Caso de aceptación Ruta A que debe implementarse
+
+Un único proyecto aislado NEW debe recorrer la secuencia de doce fases y conservar una identidad inmutable de `project_id` y `request_id`:
+
+| Fase | Trabajo exigido en E2E | Gate / evidencia |
+|---|---|---|
+| A1 Recepción | Registrar necesidad y expediente SCC | Registro persistente; sin aprobación implícita |
+| A2 Discovery | Ejecutar investigación y recoger evidencia | Fuentes, findings, supuestos y digest |
+| A3 Prefactibilidad | Evaluar alternativas y descarte temprano | Dossier + review + decisión humana |
+| A4 Factibilidad | Validar dimensiones técnica, económica, operativa y legal | Dossier + review + decisión humana |
+| A5 Decisión de inversión | Resolver GO/CONDITIONAL_GO/NO_GO según contrato SCC | Decisión humana persistida; no confundir con autorización de ejecución |
+| A6 Definición | Fijar alcance, requisitos, métricas y aceptación | Baseline de requisitos con digest |
+| A7 Diseño | UX/UI y arquitectura | Design Package versionado |
+| A8 Seguridad e integración | Threat model, interfaces y plan de pruebas | Evidencia de seguridad/integración |
+| A9 Revisión formal | Revisión independiente | Cero hallazgos bloqueantes y decisión SCC |
+| A10 Especificación/baseline | Congelar once artefactos y Snapshot | Snapshot ID + digest verificado |
+| A11 Autorización/ejecución | Autorizar el Snapshot exacto y despachar CAYU 0.28.0 | Una autorización, intent, workload identity, fencing, task ID y receipt correlacionados |
+| A12 Verificación/aceptación | Reconciliar ejecución, evidencia y entrega | Readback de artefactos, QCID y aceptación humana SCC |
+
+El caso debe probar además: rechazo y retorno en gates, digest alterado, autorización revocada, replay, recuperación tras reinicio, no duplicación de tarea/receipt y persistencia tras cerrar/reabrir SQLite. Ningún mock puede sustituir el motor de workflow ni el worker que el caso afirma validar. Los proveedores de inferencia de CI sí pueden ser endpoints deterministas OpenAI-compatible si los seis agentes y el workflow real se ejecutan íntegramente y esa limitación queda declarada.
+
+### 24.4. Orden de implementación requerido
+
+1. Conectar recepción y clasificación NEW→A a un expediente SCC persistente, reutilizando Project Director/SQLite; no crear otro registro de proyectos.
+2. Definir y persistir la relación explícita entre RoutePhaseId A1–A12 y los contratos históricos A1–A10, incluyendo los gates A5, A11 y A12, sin renumerar ni fingir equivalencia.
+3. Conectar los artefactos/dossiers/reviews de cada fase con los gates SCC y con el Snapshot exacto.
+4. Exponer un runtime deployment SCC real que utilice el bridge gobernado existente; mantener `_UnavailableRuntime` como fallback fail-closed, no modificarlo para tests.
+5. Añadir la asignación/ejecución CAYU de tareas de lifecycle con contratos, identidad, límites y recibos. Reutilizar el task store nativo y worker CAYU 0.28.0; no crear otro motor.
+6. Solo entonces implementar el harness multiproceso que arranque SCC HTTP, CAYU HTTP, worker y dos proveedores HTTP deterministas, recorra A1–A12 y verifique todos los gates y la aceptación.
+7. Ejecutar el harness en CI y guardar logs/resultados. No marcar PASS por tests unitarios ni por el E2E de despacho de oportunidad.
+
+**Decisión de aceptación:** Ruta A E2E = NOT IMPLEMENTED / NOT RUN. El harness parcial existente queda reconocido, pero no se etiqueta como E2E de proyecto nuevo. Las pruebas Route B y Route C deberán ser escenarios independientes después de cerrar este contrato A.
+
