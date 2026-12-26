@@ -571,3 +571,116 @@ def test_dispatch_bridge_multiprocess_sqlite_replay_creates_one_task(tmp_path):
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
     finally:
         connection.close()
+
+
+
+def _run_sqlite_dispatch_then_die_after_commit(database, request, committed_event):
+    """Commit a real CAYU task receipt, signal the parent, then kill this process."""
+    import os
+
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    class DieAfterCommitStore(SQLiteTaskStore):
+        async def create_task_operation(self, task_request, operation):
+            task = await super().create_task_operation(task_request, operation)
+            committed_event.set()
+            os._exit(73)
+
+    async def exercise():
+        app = CayuApp(
+            task_store=DieAfterCommitStore(database),
+            enable_logging=False,
+        )
+        register_opportunity_evaluation_task_type(app)
+        client = FakeDispatchClient(state="SUBMITTED")
+        client.intent.update(
+            request_digest=request["request_digest"],
+            runtime_name="cayu",
+            runtime_execution_id="scc-opportunity-intent-1",
+        )
+        await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="crash-worker"
+        )
+
+    asyncio.run(exercise())
+
+
+def test_dispatch_bridge_recovers_after_writer_process_dies_post_commit(tmp_path):
+    """A real process death after SQLite commit must replay the same native task."""
+    import multiprocessing
+
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from cayu.tasks import TaskQuery
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    database = str(tmp_path / "cayu-post-commit-process-death.sqlite")
+    request = valid_request()
+
+    async def initialize_schema():
+        app = CayuApp(task_store=SQLiteTaskStore(database), enable_logging=False)
+        await app.aclose()
+
+    asyncio.run(initialize_schema())
+
+    context = multiprocessing.get_context("spawn")
+    committed = context.Event()
+    writer = context.Process(
+        target=_run_sqlite_dispatch_then_die_after_commit,
+        args=(database, request, committed),
+    )
+    writer.start()
+    writer.join(timeout=45)
+    if writer.is_alive():
+        writer.terminate()
+        writer.join(timeout=5)
+        raise AssertionError("Crash-injection writer did not terminate")
+    assert writer.exitcode == 73
+    assert committed.is_set(), "writer died before the post-commit signal"
+
+    async def recover_and_verify():
+        app = CayuApp(task_store=SQLiteTaskStore(database), enable_logging=False)
+        register_opportunity_evaluation_task_type(app)
+        client = FakeDispatchClient(state="SUBMITTED")
+        client.intent.update(
+            request_digest=request["request_digest"],
+            runtime_name="cayu",
+            runtime_execution_id="scc-opportunity-intent-1",
+        )
+        try:
+            recovered = await submit_opportunity_evaluation(
+                app, request=request, scc_dispatch_client=client,
+                worker_id="post-crash-recovery",
+            )
+            tasks = await app.task_store.list_tasks(TaskQuery())
+            assert recovered.id == "scc-opportunity-intent-1"
+            assert len(tasks) == 1
+            assert tasks[0].id == recovered.id
+            assert tasks[0].input == recovered.input
+
+            from cayu.tasks import TaskCreate, TaskCreationConflict, TaskCreationOperation
+            declaration = app.get_task_type(OPPORTUNITY_EVALUATION_TASK)
+            conflicting = TaskCreate(
+                task_id=recovered.id,
+                type=OPPORTUNITY_EVALUATION_TASK,
+                title="SCC-governed OPC opportunity evaluation",
+                description="Execute only the opportunity evaluation authorized by SCC.",
+                input={**recovered.input, "idea": "changed after process death"},
+                metadata=dict(recovered.metadata),
+            )
+            try:
+                await app.create_task_operation(
+                    conflicting,
+                    TaskCreationOperation(operation_id="intent-1", declaration=declaration),
+                )
+            except TaskCreationConflict:
+                pass
+            else:
+                raise AssertionError("Changed content must conflict after crash recovery")
+            assert len(await app.task_store.list_tasks(TaskQuery())) == 1
+        finally:
+            await app.aclose()
+
+    asyncio.run(recover_and_verify())
