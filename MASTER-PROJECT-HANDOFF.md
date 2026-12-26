@@ -861,3 +861,16 @@ En SCC, `create_app()` usa un bearer compartido como frontera inicial y requiere
 **Decisión:** mantener separadas las tres identidades: operador CAYU, aprobador humano SCC y workload CAYU. No reutilizar credenciales Basic del dashboard ni elevar el bearer compartido a identidad. Antes de un deployment SCC se necesita proveedor humano real y verificador machine-to-machine con claims, expiración, rotación y anti-replay persistente.
 
 **Estado:** auditoría documentada; sin cambio de autenticación, sin secretos y sin activación. No se ejecutaron pruebas. Detalle canónico: sección 24.32 de `00-SCC-CAYU-REFINAL.md`.
+
+
+## 37. Absorción de workload identity y servicio SCC en la línea canónica — 2026-12-26
+
+Se detectó que los PR #29–#32 contenían identidad HMAC, Motor Registry, bootstrap, servidor SCC y pruebas multiproceso, pero esa cadena no estaba integrada en la rama #52. Se portaron esos componentes a `integration/canonical-e2e-routes-20261225` sin fusionar PRs ni activar producción.
+
+**Cambios incorporados:** `workload_auth.py`, `motor_registry.py`, `admin_cli.py`, `server.py`, `Dockerfile.scc`, `compose.yaml`, `AuthenticatedPrincipal.motor_id`, integración automática del verificador HMAC en `create_app()`, comprobación del binding activo issuer/subject/motor en mutaciones worker, variables de entorno documentadas, pruebas de identidad/API/bootstrap/servidor/cross-process y job CI de contenedor SCC.
+
+**No confundir:** el HMAC workload autentica el motor/worker; no es identidad humana. El HTTP Basic de CAYU autentica al operador del Developer Dashboard; no autentica al aprobador SCC. El proveedor humano encontrado en PR #24 es development-only. No existe evidencia en esta rama de un proveedor humano productivo, y no se inventó uno. El runtime de deployment SCC continúa fail-closed/no disponible para dispatch productivo. Route C C11 requiere todavía composición con principal humano confiable, credencial de ledger y policy contextual.
+
+**Validación:** el CI de los HEAD originales de PR #29 y #32 pasó; esos resultados no certifican esta absorción. El HEAD anterior de PR #52 `d032bfed` falló en los tres jobs. Se restauró el job de build/liveness SCC y se espera la ejecución sobre el nuevo HEAD. No declarar PASS hasta leer el nuevo resultado.
+
+PR #52 permanece Draft, abierto y sin merge. No se configuraron secretos reales, no se ejecutó bootstrap real, no se reinició ningún servicio local y no se habilitó producción.
