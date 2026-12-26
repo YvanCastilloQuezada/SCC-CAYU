@@ -2036,3 +2036,12 @@ Se implementó el contrato `scc.opportunity.dossier.receipt.v2` en el flujo de o
 **Límites no resueltos:** el verificador final aún no vuelve a consultar el intent persistido en ExecutionGovernanceStore para comprobar su estado y scope durante la reconciliación; tampoco existe en este contrato una identidad autenticada de workload independiente del actor/identidad SCC. Por tanto, la correlación mejoró, pero no se declara cadena completa autorización→intent→runtime→receipt ni aceptación A12/C12 cerrada. Los recibos v1 históricos no se reinterpretan ni se migran retroactivamente.
 
 La implementación y sus pruebas están publicadas en la rama del PR #56. La aprobación CI debe comprobarse sobre el HEAD exacto antes de declarar PASS. La persistencia de RoutePhaseId sigue siendo diseño, no enforcement runtime.
+
+
+## 8.5 Verificación final contra el intent canónico — 2026-12-26
+
+Se amplió la verificación de evidencia de oportunidad para recuperar el intent mediante `ExecutionGovernanceStore.get_intent`, inyectado por la composición nativa SCC-CAYU. SCC compara intent ID, authorization ID, proyecto, plan, tarea, Snapshot ID/digest aprobado, runtime CAYU, runtime_execution_id y estado SUBMITTED. La verificación falla cerrada si el lector canónico no está configurado, el intent no existe o hay discrepancias.
+
+Se añadieron pruebas para validar el intent persistido y rechazar referencias de recibo alteradas. El digest de evidencia incluye la correlación autorización→intent→Snapshot→runtime.
+
+**Límite:** todavía no está acreditada una identidad autenticada de workload CAYU independiente del actor SCC, worker de despacho y task ID. No se declara cadena completa ni cierre de A12/C12 hasta resolver esa identidad y obtener CI verde sobre el HEAD exacto.
