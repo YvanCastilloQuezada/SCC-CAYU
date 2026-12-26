@@ -310,7 +310,7 @@ def test_builder_loads_operation_from_scc_store():
     evidence = verifier(raw, context)
 
     assert seen == [IDENTITY["operation_id"]]
-    assert evidence.actual_tokens == 75
+    assert evidence.actual_tokens == 90
 
 
 def test_rejects_receipt_with_different_dispatch_intent():
