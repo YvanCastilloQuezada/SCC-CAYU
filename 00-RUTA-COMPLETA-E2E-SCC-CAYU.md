@@ -1160,3 +1160,25 @@ Estas pruebas no demuestran por sí solas el recorrido completo con SCC HTTP, CA
 No añadir `RouteAPhase10BaselineDossier`, otro Snapshot store ni otra autorización. Reutilizar `DesignStandardStore` y `ExecutionGovernanceStore`. El trabajo siguiente debe endurecer y probar el puente entre el ledger de fases canónicas Route A, el baseline congelado de `DesignStandardStore` y el intent/receipt real CAYU. En particular, comprobar que el índice interno 9 de baseline y el índice 10 de autorización no puedan confundirse con la numeración externa A10/A11.
 
 **Estado:** infraestructura SCC de baseline y fases 10/11 (índices internos) existente; cobertura unitaria parcial localizada; E2E multiproceso completa aún NO demostrada. No se atribuye PASS a pruebas no ejecutadas durante esta inspección.
+
+
+## 24.14 Readback íntegro del Snapshot de diseño — 2026-12-26
+
+Se incorporó una operación de lectura explícita para los Snapshots de `DesignStandardStore`:
+
+- `get_snapshot(snapshot_id, project_id)` recupera el Snapshot por identidad exacta y scope de proyecto.
+- Recalcula SHA-256 sobre el manifiesto JSON canónico persistido y lo compara con el digest registrado.
+- Rechaza manifiestos malformados, digest alterado, estado inválido y lectura desde otro proyecto.
+- Devuelve la identidad, ruta, revisión, digest, estado y fecha de creación; no expone ni modifica el manifiesto persistido.
+- La operación funciona sobre la misma base SQLite canónica y permite readback después de reconstruir `DesignStandardStore`.
+
+Pruebas añadidas en `packages/scc_governance/tests/test_design_standard.py`:
+1. Persistencia y readback tras reabrir SQLite, conservando identidad, digest y estado FROZEN.
+2. Rechazo de un project_id distinto.
+3. Rechazo de alteración del manifiesto aunque el digest almacenado no haya cambiado.
+
+Commits:
+- Código: `4d1c93110ee73d4d7c919b4c524bd97a63c9e20c`.
+- Pruebas: `19e93f297e577e2cc5f1a8f7606ec52a37633ecb`.
+
+**Validación:** estos commits se incorporaron a la rama, pero no se ha observado todavía una ejecución CI asociada. No se declara PASS. La prueba valida readback e integridad del Snapshot; no demuestra autorización A11 ni E2E CAYU.
