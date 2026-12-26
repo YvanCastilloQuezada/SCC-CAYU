@@ -170,6 +170,23 @@ class DesignStandardStore:
                 if prior["evidence_digest"] == _digest(evidence) and prior["status"] == status:
                     return prior["evidence_id"]
                 raise ConflictError("phase evidence is immutable; create a governed new project revision")
+            if phase == 10:
+                required = {"snapshot_id", "snapshot_digest", "authorization_id"}
+                if not required.issubset(evidence):
+                    raise ValidationError("phase 10 requires exact Snapshot ID, digest and existing SCC authorization ID")
+                self.authorize_execution(snapshot_id=evidence["snapshot_id"],
+                                         snapshot_digest=evidence["snapshot_digest"],
+                                         authorization_id=evidence["authorization_id"])
+            if phase == 11:
+                required = {"snapshot_id", "snapshot_digest", "acceptance_id"}
+                if not required.issubset(evidence):
+                    raise ValidationError("phase 11 requires Snapshot ID, digest and SCC acceptance reference")
+                accepted = conn.execute(
+                    "SELECT 1 FROM design_acceptance WHERE acceptance_id=? AND snapshot_id=? AND snapshot_digest=? AND result='ACCEPTED'",
+                    (evidence["acceptance_id"], evidence["snapshot_id"], evidence["snapshot_digest"]),
+                ).fetchone()
+                if accepted is None:
+                    raise ConflictError("phase 11 requires accepted evidence for the exact Snapshot")
             if phase > 0:
                 predecessor = conn.execute("SELECT status FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                            (project_id, route, phase-1)).fetchone()
