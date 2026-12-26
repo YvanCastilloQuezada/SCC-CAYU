@@ -38,16 +38,20 @@ def sample_dossier():
         "evidence": [{"claim": "Expediente documentado", "source_ref": "evidence:dossier"}],
         "assumptions": [], "risks": [], "unresolved_questions": [],
     }
+    reviewer = {
+        "agent_id": "scc.reviewer", "approved": True,
+        "issues": [], "suggestions": [],
+    }
     return build_opportunity_dossier(
         project_id="P-1", plan_id="PLAN-1", scc_task_id="SCC-TASK-1",
         request_id="R-1", authorization_ref="SCC-AUTH-1",
         snapshot_id="pcs-1", snapshot_digest="sha256:" + "a" * 64,
         idea="Plataforma de gestión", opinions_raw=opinions, red_team_raw=red_team,
-        integrator_raw=integrator,
+        integrator_raw=integrator, reviewer_raw=reviewer,
         session_refs={
             "strategic": "session-s", "technical": "session-t",
             "financial": "session-f", "red_team": "session-r",
-            "integrator": "session-i",
+            "integrator": "session-i", "reviewer": "session-v",
         },
     )
 
@@ -58,6 +62,8 @@ def test_builds_verified_five_phase_dossier():
     assert set(dossier["opinions"]) == {"strategic", "technical", "financial"}
     assert dossier["red_team"]["agent_id"] == "sdlc.red_team"
     assert dossier["integrator"]["agent_id"] == "sdlc.committee_moderator"
+    assert dossier["reviewer"]["agent_id"] == "scc.reviewer"
+    assert dossier["reviewer"]["approved"] is True
     assert dossier["phase_status"]["5_scc_governance_handoff"] == "PENDING_SCC_DECISION"
     assert dossier["human_decision_required"] is True
     assert dossier["plan_id"] == "PLAN-1"
@@ -100,8 +106,9 @@ def test_red_team_questions_and_risks_cannot_be_erased_by_integrator():
         request_id="R-2", authorization_ref="AUTH-2", idea="Idea",
         snapshot_id="pcs-2", snapshot_digest="sha256:" + "b" * 64,
         opinions_raw=opinions, red_team_raw=red_team, integrator_raw=integrator,
+        reviewer_raw={"agent_id": "scc.reviewer", "approved": True, "issues": [], "suggestions": []},
         session_refs={key: f"session-{key}" for key in
-                      ("strategic", "technical", "financial", "red_team", "integrator")},
+                      ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")},
     )
     assert dossier["integrator"]["recommendation"] == "PIVOT"
     assert "Is there paying demand?" in dossier["integrator"]["unresolved_questions"]
@@ -158,11 +165,50 @@ def test_wrong_red_team_agent_identity_is_rejected():
             integrator_raw={"agent_id": "sdlc.committee_moderator", "recommendation": "PIVOT",
                             "executive_summary": "Review", "evidence": [], "assumptions": [],
                             "risks": [], "unresolved_questions": []},
+            reviewer_raw={"agent_id": "scc.reviewer", "approved": True, "issues": [], "suggestions": []},
             session_refs={key: f"session-{key}" for key in
-                          ("strategic", "technical", "financial", "red_team", "integrator")},
+                          ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")},
         )
 
 
 def test_canonical_digest_rejects_non_finite_json_numbers():
     with pytest.raises(OpportunityContractError, match="finite JSON"):
         canonical_digest({"invalid": float("nan")})
+
+
+def test_independent_reviewer_blocks_critical_or_important_findings():
+    dossier = sample_dossier()
+    dossier["reviewer"]["issues"] = [
+        {"severity": "critical", "description": "Authorization scope is inconsistent."}
+    ]
+    reviewer = dict(dossier["reviewer"])
+    reviewer.pop("digest_sha256")
+    dossier["reviewer"]["digest_sha256"] = canonical_digest(reviewer)
+    body = dict(dossier)
+    body.pop("digest_sha256")
+    dossier["digest_sha256"] = canonical_digest(body)
+    with pytest.raises(OpportunityContractError, match="blocking issue"):
+        verify_opportunity_dossier(dossier)
+
+
+def test_independent_reviewer_digest_tampering_is_rejected():
+    dossier = sample_dossier()
+    dossier["reviewer"]["suggestions"] = ["Tampered suggestion"]
+    body = dict(dossier)
+    body.pop("digest_sha256")
+    dossier["digest_sha256"] = canonical_digest(body)
+    with pytest.raises(OpportunityContractError, match="reviewer digest"):
+        verify_opportunity_dossier(dossier)
+
+
+def test_independent_reviewer_must_be_approved():
+    dossier = sample_dossier()
+    dossier["reviewer"]["approved"] = False
+    reviewer = dict(dossier["reviewer"])
+    reviewer.pop("digest_sha256")
+    dossier["reviewer"]["digest_sha256"] = canonical_digest(reviewer)
+    body = dict(dossier)
+    body.pop("digest_sha256")
+    dossier["digest_sha256"] = canonical_digest(body)
+    with pytest.raises(OpportunityContractError, match="did not approve"):
+        verify_opportunity_dossier(dossier)
