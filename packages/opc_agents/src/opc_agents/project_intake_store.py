@@ -78,10 +78,29 @@ class SQLiteProjectIntakeStore:
     def _encode(intake: ProjectIntake) -> dict:
         if not isinstance(intake, ProjectIntake):
             raise ProjectIntakeStoreError("intake must be a ProjectIntake")
-        if not intake.project_id.strip() or not intake.request_id.strip():
-            raise ProjectIntakeStoreError("project_id and request_id are required")
+        for field in ("project_id", "request_id", "description", "lifecycle_route"):
+            value = getattr(intake, field, None)
+            if not isinstance(value, str) or not value.strip():
+                raise ProjectIntakeStoreError(f"{field} is required")
+        if not isinstance(intake.project_kind, ProjectKind):
+            raise ProjectIntakeStoreError("project_kind must be a ProjectKind")
+        if not isinstance(intake.status, IntakeStatus):
+            raise ProjectIntakeStoreError("status must be an IntakeStatus")
         if intake.status is IntakeStatus.ROUTE_SELECTED and intake.lifecycle_route not in {"A", "B", "C"}:
             raise ProjectIntakeStoreError("selected intake must have a canonical route")
+        if intake.status is IntakeStatus.CLARIFICATION_REQUIRED and intake.lifecycle_route != "UNDECIDED":
+            raise ProjectIntakeStoreError("intake requiring clarification must remain UNDECIDED")
+        if isinstance(intake.initial_stage, bool) or not isinstance(intake.initial_stage, int) or intake.initial_stage < 1:
+            raise ProjectIntakeStoreError("initial_stage must be a positive integer")
+        for field in ("initial_agents", "transversal_functions", "missing_information",
+                      "lifecycle_phases", "execution_preconditions"):
+            value = getattr(intake, field, None)
+            if not isinstance(value, tuple) or any(not isinstance(item, str) or not item.strip() for item in value):
+                raise ProjectIntakeStoreError(f"{field} must be a tuple of non-empty strings")
+        if not isinstance(intake.workstreams, tuple) or any(
+            not isinstance(item, IntakeWorkstream) for item in intake.workstreams
+        ):
+            raise ProjectIntakeStoreError("workstreams must be a tuple of IntakeWorkstream")
         return asdict(intake)
 
     def put(self, intake_id: str, intake: ProjectIntake) -> str:
