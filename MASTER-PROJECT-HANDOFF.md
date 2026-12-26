@@ -1621,3 +1621,17 @@ Workflow `51974441072` (run #2258), commit `c9a0c8d98e23a88c1d5e6623aec82b70db19
 - Una advertencia Starlette/httpx permanece visible.
 
 Esto valida el endurecimiento de identidad y las suites para ese commit; no acredita todavía la E2E integral cross-process. El run #2260 (`51974476877`) para el HEAD documental más reciente seguía en ejecución en la última consulta.
+
+
+### 12.3 CI del HEAD documental y verificación del modelo Task CAYU
+
+Workflow `51974476877` (run #2260), HEAD `9436f0519de89c45e59ff81f8beab9c1605611d5`: **4/4 jobs SUCCESS**.
+- CAYU: 71 passed; `cayu check` sin diagnostics; OPC ArtifactStore 4 passed.
+- SCC Governance: 721 passed, 34 subtests.
+- OPC Agents: 302 passed, 1 skipped.
+- SCC container: build/liveness/stop SUCCESS.
+- Advertencia Starlette/httpx visible y no bloqueante.
+
+Se inspeccionó además el código upstream exacto CAYU `v0.28.0`, `src/cayu/tasks/records.py`, clase `Task`: declara `worker_id`, `lease_expires_at` y `claim_generation`. La integración de claim utiliza campos reales del modelo fijado, no atributos inferidos.
+
+**Límite:** las suites de componentes están verdes; la E2E integral SCC HTTP→CAYU HTTP→worker independiente→ArtifactStore/readback→reconciliación sigue sin ejecutarse.
