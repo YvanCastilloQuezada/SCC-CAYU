@@ -177,7 +177,7 @@ class SQLiteGovernanceStore:
                     decision_id TEXT NOT NULL REFERENCES governance_decisions(decision_id),
                     project_id TEXT NOT NULL,
                     request_id TEXT NOT NULL,
-                    route TEXT NOT NULL CHECK(route IN ('A', 'B')),
+                    route TEXT NOT NULL CHECK(route IN ('A', 'B', 'C')),
                     stage INTEGER NOT NULL CHECK(stage BETWEEN 1 AND 12),
                     dossier_digest_sha256 TEXT NOT NULL CHECK(length(dossier_digest_sha256)=64),
                     approval_record_digest_sha256 TEXT NOT NULL CHECK(length(approval_record_digest_sha256)=64),
@@ -278,9 +278,10 @@ class SQLiteGovernanceStore:
         project_id = _required(project_id, "project_id")
         request_id = _required(request_id, "request_id")
         route = _required(route, "route").upper()
-        if route not in {"A", "B"}:
-            raise GovernanceError("route must be A or B")
-        if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= (10 if route == "A" else 7):
+        if route not in {"A", "B", "C"}:
+            raise GovernanceError("route must be A, B or C")
+        route_limit = {"A": 10, "B": 7, "C": 12}[route]
+        if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= route_limit:
             raise GovernanceError("stage is outside the selected lifecycle route")
         dossier_digest_sha256 = _required(dossier_digest_sha256, "dossier_digest_sha256")
         if len(dossier_digest_sha256) != 64 or any(c not in "0123456789abcdef" for c in dossier_digest_sha256):
