@@ -21,6 +21,7 @@ _SUPPORTED_PROVIDERS = {
     "cayu-gateway",
     "openai-subscription",
     "openai_chat",
+    "ik-llama",
 }
 _PROVIDER_NAMES = {
     "openai": "openai",
@@ -30,6 +31,7 @@ _PROVIDER_NAMES = {
     "cayu-gateway": "cayu_gateway",
     "openai-subscription": "openai_subscription",
     "openai_chat": "openai_chat",
+    "ik-llama": "ik_llama",
 }
 _DEFAULT_MODELS = {
     "openai": "gpt-5.6-luna",
@@ -38,6 +40,7 @@ _DEFAULT_MODELS = {
     # The "primary" model slot's default; Cayu Cloud binds the slot to an approved model.
     "cayu-gateway": "bedrock/claude-sonnet-4-5",
     "openai_chat": "provider-model-unconfigured",
+    "ik-llama": "local-model-unconfigured",
 }
 
 
@@ -73,6 +76,7 @@ def configured_model() -> str:
 _UNCONFIGURED_MODELS = (
     "provider-model-unconfigured",
     "openrouter-model-unconfigured",
+    "local-model-unconfigured",
 )
 
 
@@ -111,6 +115,18 @@ def configured_chat_api_key() -> str | None:
 
 def configured_chat_base_url() -> str | None:
     return os.environ.get("CAYU_BASE_URL") or None
+
+
+def configured_ik_llama_base_url() -> str | None:
+    """OpenAI-compatible base URL of a local or remote IK_llama.cpp server."""
+
+    return os.environ.get("IK_LLAMA_BASE_URL") or None
+
+
+def configured_ik_llama_api_key() -> str | None:
+    """Optional API key; local loopback servers commonly do not require one."""
+
+    return os.environ.get("IK_LLAMA_API_KEY") or None
 
 
 def configured_openai_api_key() -> str | None:
