@@ -1988,3 +1988,15 @@ Las fases 0–9 exigen referencias de evidencia no vacías. Se validan tipos y s
 
 9. La revisión formal se vincula a una ruta concreta. No puede registrarse antes de que las fases 0–7 de esa misma ruta estén READY; la fase 8 solo acepta la revisión APPROVED del mismo proyecto y ruta. Se incorpora migración compatible para la columna de ruta; las revisiones históricas migradas quedan asociadas por defecto a A y no se reutilizan para otra ruta.
 
+
+
+## 8.1 Hallazgos de enforcement del ciclo de vida — 2026-12-26
+
+La revisión de código de la rama documental identificó dos brechas que impiden declarar enforcement completo de la secuencia de ingreso:
+
+1. **Desalineación de Ruta A.** `project_intake.py` expone doce fases A1–A12. En cambio, `lifecycle_service.py` define diez contratos A1–A10 y actualmente asocia A1 con estudio preliminar, A2 con preinversión, A3 con product blueprint y A4 con factibilidad. Esta correspondencia no representa de forma inequívoca la secuencia normativa Discovery → prefactibilidad → factibilidad → decisión SCC → definición. No renumerar ni reutilizar contratos hasta elaborar una tabla de equivalencia de artefactos, decisiones y datos persistidos; preservar compatibilidad histórica.
+2. **Secuencialidad no demostrada en persistencia.** `LifecycleGovernanceService.advance()` valida dossier/review y delega en `SQLiteGovernanceStore.commit_transition()`. El método persistente comprueba principal humano, rol, decisión exacta, alcance, digest e idempotencia. En la implementación inspeccionada no consulta ni exige que la etapa predecesora del mismo proyecto/ruta haya sido aceptada. Por tanto, la persistencia no prueba por sí sola que el ciclo no pueda saltarse etapas.
+
+**Bloqueo de aceptación:** no declarar el lifecycle A/B/C endurecido en runtime hasta resolver ambos puntos con migración compatible, pruebas de secuencia/rechazo, replay, concurrencia y recuperación. No basta con añadir una validación solo en memoria o en el servicio HTTP; el control de orden debe ser transaccional en el almacén canónico SCC.
+
+La verificación anterior es una inspección estática del código en `docs/intake-evaluation-sequence-20261226`; no es resultado de pruebas ejecutadas.
