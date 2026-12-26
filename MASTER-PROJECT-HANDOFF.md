@@ -1655,7 +1655,7 @@ El HEAD documental actualiza este estado; la lógica de producción permanece ig
 
 Se redujo el inventario de 36 PR abiertos a **un único PR abierto: #1**. El PR #56 se integró en la rama fundacional de #1 mediante un merge commit con ambos historiales y se cerró como integrado en #1. No se fusionó `main`.
 
-- PR #1: único PR abierto; título actualizado a `SCC-CAYU canonical platform consolidation`; base `main`; head actual se actualizará con este registro documental.
+- PR #1: único PR abierto; título `SCC-CAYU canonical platform consolidation`; base `main`; GitHub informa `mergeable=true` tras incorporar main como segundo padre. HEAD previo a esta actualización documental: `dd11a487fb2ed8d966af5be81de034ab740bff33`.
 - PR #56: cerrado como integrado en PR #1. Merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, padres: head consolidado de #56 `1fe466705391885ff94ec7083f8a9c8fc9adae35` y head anterior de #1 `f70468d5a17ba6fdf510686b02aec2c40e96721b`. La rama de #1 fue fast-forwarded a ese merge commit.
 - PR #5 y #6: cerrados como absorbidos en la cadena #1→#5→#6→#56.
 - PR #4: cerrado como supersedido; sus 17 rutas ya estaban en el árbol canónico con implementaciones posteriores.
@@ -1757,3 +1757,14 @@ Refs cerradas conocidas para eliminación posterior, tras verificar que no sean 
 `hardening/executor-attestation-e2e-20261226`.
 
 La eliminación remota de estas refs requiere una acción Git separada después de verificar su uso. No se borraron refs por una operación no disponible en el conector.
+
+
+### 13.10 Integración de main y servicios locales de inferencia
+
+Se incorporó la cabeza de `main` (`67a7686f232f1d2aad77b900ba22028d5538eb11`) en la rama fundacional de PR #1 mediante merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`. Se preservaron los cambios más avanzados de PR #1 en 17 rutas solapadas; 11 rutas solapadas eran idénticas. Se importaron 15 rutas de main que faltaban: `CHANGELOG.md`, ADR-0003, el protocolo de protección del repositorio (workflow y módulos) y el preset de servicios locales de inferencia.
+
+Los servicios systemd de RTX 3060 y RTX A400 permanecen separados; los endpoints se ajustaron a los puertos locales 11800 y 11801. Los scripts `deploy/inference/install.sh` y `verify.sh` cumplen la preferencia de no usar `set` ni `exit`; no se ejecutaron ni habilitaron. Se mantienen como procedimientos revisables, no como evidencia de despliegue.
+
+Se omitió el launcher antiguo `cayu-app/scripts/run_cayu_http_server.py` para no introducir un segundo entrypoint HTTP; el camino vigente es CAYU CLI `cayu serve` con el router integrado. La copia documental antigua bajo `docs/00-RUTA...` se mantiene como puntero; la E2E canónica está en la raíz.
+
+El PR #1 quedó `mergeable=true` tras el merge commit, con CI #2313 pendiente para el HEAD anterior a esta actualización documental. No se fusionó main ni se habilitó producción.
