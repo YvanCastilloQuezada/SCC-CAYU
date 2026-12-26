@@ -1057,3 +1057,9 @@ En ambas ejecuciones finalizaron en `success` los jobs `opc_agents`, `cayu-app`,
 Esta evidencia valida el HEAD y los componentes cubiertos por esos jobs. **No cierra la E2E integral de Ruta A**: el job de contenedor sigue arrancando SCC aislado, no la composición simultánea SCC HTTP + CAYU HTTP + worker nativo que recorre A1–A12. Tampoco demuestra inferencia GPU real ni aceptación funcional de un proyecto nuevo completo.
 
 La consulta actual del PR #1 devuelve `open`, `draft=true` y `mergeable=true`. Se mantiene abierto y en Draft; no se fusiona con `main` ni se habilita producción.
+
+### 24.8. Endurecimiento de frontera de intake — 2026-12-26
+
+Después de la validación SUCCESS documentada en §24.7, se endureció `SQLiteProjectIntakeStore._encode()` para validar el objeto de dominio antes de persistirlo. Se añadieron cuatro casos negativos parametrizados para tipos inválidos, contradicción de estado/ruta y booleano usado como número de etapa. La documentación específica está en `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md`.
+
+Los runs 52013247544 y 52013251679 corresponden al HEAD anterior y **no** incluyen este último cambio. La siguiente ejecución CI debe validar el nuevo HEAD antes de atribuir PASS a estos casos. La E2E multiproceso Route A permanece NOT IMPLEMENTED / NOT RUN; este endurecimiento solo cubre la frontera de persistencia del intake.
