@@ -1770,3 +1770,23 @@ Se contrastaron PR #29–#32 con el HEAD de esta rama. El código de identidad H
 **Validación:** las suites de PR #29 y #32 tienen ejecuciones históricas satisfactorias en sus HEAD originales. La absorción en esta rama es un HEAD nuevo y debe validarse de nuevo. No se hereda el PASS histórico. La ejecución de CI del HEAD previo `d032bfed` falló en los tres jobs; por eso la validación de esta nueva integración es obligatoria.
 
 **Estado:** código y pruebas portados a `integration/canonical-e2e-routes-20261225`; PR #52 permanece abierto, Draft y sin merge. No se habilitó producción. Próximo paso: inspeccionar el resultado del nuevo CI, corregir cada fallo y completar las pruebas de integración de la composición SCC/Route C y el ciclo worker.
+
+
+## 24.34 Correcciones derivadas del CI y estado de validación — 2026-12-26
+
+Se recuperaron los logs del workflow del HEAD anterior `d032bfed`. Los fallos reales fueron:
+
+- CAYU `cayu check`: `NameError: name 'true' is not defined`, originado por el booleano JSON escrito como literal Python en el schema de `cayu-app/operations/opportunity_tasks.py`.
+- OPC Agents: 23 errores de colección por `ModuleNotFoundError: No module named 'scc_core'`; el job aislado de OPC no incluía el source package SCC en `PYTHONPATH`.
+- SCC Governance: 2 fallos; token de fencing cero respondía 400 cuando el contrato de la prueba lo clasifica como claim obsoleto (409), y una prueba de migración seguía esperando schema v4 aunque el contrato actual declara `SCHEMA_VERSION = 5`.
+
+**Correcciones aplicadas en la rama:**
+
+1. Se corrigió `true` a `True` en el schema Python de la tarea CAYU.
+2. Se amplió el `PYTHONPATH` del job OPC a `src:../scc_governance/src`, resolviendo la dependencia fuente real entre paquetes en el monorepo.
+3. Se ajustó la validación de fencing para que el entero cero llegue a la comprobación de propiedad/token y se clasifique como claim obsoleto, mientras valores negativos o tipos incorrectos continúan siendo inválidos.
+4. Se actualizó la prueba de migración v1 para exigir la versión canónica actual v5, conservando la comprobación de la tabla de capacidad.
+
+**Estado de validación:** los cambios se publicaron en la rama, pero no se ha obtenido todavía un nuevo workflow asociado al HEAD posterior a estas correcciones. Los resultados previos (580 passed, 2 failed, 34 subtests en SCC) describen el HEAD anterior y no validan estas correcciones. No declarar CI verde.
+
+Siguiente paso: ejecutar el workflow completo sobre el HEAD actualizado y corregir cualquier fallo adicional. Después validar el contenedor SCC, el bootstrap de prueba, la autenticación worker y la cadena de ejecución/reconciliación. PR #52 continúa abierto, Draft y sin merge.
