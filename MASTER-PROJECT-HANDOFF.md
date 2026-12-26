@@ -1520,3 +1520,63 @@ Commit de prueba: `63161fdc8e4dccbcda73979a0ad18ce3239ecf8f`.
 el rechazo de backup truncado aprobado hasta inspeccionar la ejecución del
 workflow y los logs del job `cayu-app`. PR #56 permanece Draft, abierta y
 sin fusionar; no se habilita ejecución productiva.
+
+
+## Endurecimiento de identidad del worker CAYU y generación de claim — 2026-12-26
+
+Se inicia el cierre de la brecha entre la identidad de submission autenticada
+por SCC y la identidad del worker que realmente ejecuta la tarea CAYU. Son
+identidades distintas y no deben representarse como si fueran equivalentes.
+
+### Cambios implementados en la rama de endurecimiento
+
+- `cayu-app/operations/opportunity_worker.py`:
+  el handler exige que el `worker_id` recibido por el runtime coincida con
+  `task.worker_id`, y exige un `claim_generation` entero positivo del registro nativo.
+  Pasa ambos valores al workflow y conserva la generación en el resultado durable.
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`:
+  el workflow task-bound exige identidad, lease y generación juntos. El recibo
+  v2 incluye `executor_identity` y `claim_generation` procedentes del contexto del worker.
+- `cayu-app/integrations/http/__init__.py`:
+  la inspección machine-to-machine expone `worker_id`, `claim_generation` y
+  `lease_expires_at` desde el objeto Task nativo. No los reconstruye desde
+  el payload ni desde el resultado del workflow.
+- `packages/scc_governance/src/scc_core/cayu_evidence_verifier.py`:
+  el verificador compara inspección nativa, resultado durable y recibo; rechaza
+  identidad ausente, generación inválida o sustitución.
+- `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`:
+  aplica la misma regla durante la reconciliación efectiva, antes de asentar
+  evidencia de ejecución.
+- Se ampliaron pruebas de evidencia y reconciliación para rechazar sustitución
+  de `worker_id` y `claim_generation`.
+
+### Límite de evidencia
+
+El cambio está codificado en esta rama, pero todavía no se declara aprobado:
+no se ha ejecutado CI para este HEAD en el momento de esta anotación. También
+queda pendiente una prueba integral que arranque SCC, `cayu serve` y
+`cayu worker` como procesos independientes, ejecute el workflow con el
+proveedor/modelos configurados, inspeccione la tarea nativa terminada y haga
+reconciliación SCC contra el ArtifactStore real.
+
+La prueba HTTP previa solo acredita creación y reserva de la tarea; no acredita
+por sí misma el worker ni el recibo final. Las pruebas unitarias de evidencia
+utilizan fixtures y no sustituyen la E2E real.
+
+### Criterios de aceptación para el siguiente paso
+
+1. El worker lee identidad y generación del claim nativo CAYU.
+2. El endpoint de inspección devuelve esos valores desde el TaskStore.
+3. El recibo y el resultado durable contienen los mismos valores.
+4. SCC verifica la igualdad de los tres orígenes antes de reconciliar.
+5. Sustitución de identidad, generación, task ID, Snapshot o intent produce
+   rechazo sin asentar éxito ni consumir dos veces la autorización.
+6. La prueba se ejecuta con SCC, servidor y worker en procesos separados,
+   SQLite persistente compartido por cada servicio según su configuración y
+   ArtifactStore CAYU real.
+7. La documentación registra el comando exacto, versiones, configuración no
+   secreta, IDs de ejecución, salida completa de pruebas y límites observados.
+
+No se fusiona ni se habilita ejecución productiva por el solo hecho de haber
+añadido estos cambios. Se preserva SQLite como almacén de esta fase; no se
+introduce PostgreSQL.
