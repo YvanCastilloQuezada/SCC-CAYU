@@ -6,7 +6,7 @@ execution, leases, recovery, GPU preflight and workflow orchestration.
 from __future__ import annotations
 
 import os
-import socket
+import sys
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
@@ -25,7 +25,6 @@ from operations.opportunity_tasks import (
 # --- Phase 0-5 hardening imports ---
 from scc_core.security_gate import scan_request, SecurityGateError
 from scc_core.observation_store import ObservationStore
-import sys as _sys
 
 
 WORKFLOW_SESSION_PREFIX = "scc-opportunity-workflow-"
@@ -43,6 +42,12 @@ _REQUIRED_AGENTS = frozenset({
     "sdlc.red_team",
     "sdlc.committee_moderator",
 })
+
+TDD_STRICT_MODE = True
+
+TDD_INSTRUCTION = """
+Para cada archivo de codigo que generes, PRIMERO escribe el test, LUEGO el codigo.
+"""
 
 
 def build_opportunity_authorization_adapter() -> SCCAuthorizationAdapter:
@@ -68,16 +73,6 @@ def require_opportunity_runtime(app: CayuApp) -> None:
     preflight_opportunity_gpu_targets()
 
 
-def opportunity_task_handler(
-    app: CayuApp,
-    *,
-    authorization_adapter: SCCAuthorizationAdapter,
-    environment_name: str = ENVIRONMENT_NAME,
-) -> Callable[[CayuApp, Task, str], Awaitable[None]]:
-    """Create a handler bound to a trusted SCC client, never task-supplied URLs."""
-
-    
-
 def _security_gate_scan(request: dict) -> None:
     """Scan request before LLM. Fail closed on HIGH risk."""
     verdict = scan_request(request)
@@ -92,8 +87,6 @@ def _security_gate_scan(request: dict) -> None:
 def _record_observation(*, project_id: str, agent_name: str, step_id: str,
                         kind: str, summary: str, detail: str = "") -> None:
     """Record an observation in SCC's ObservationStore."""
-    import os
-
     try:
         db = os.environ.get("SCC_DB_PATH", "/tmp/scc-phase-d/scc.sqlite3")
         store = ObservationStore(db)
@@ -103,108 +96,112 @@ def _record_observation(*, project_id: str, agent_name: str, step_id: str,
         )
     except Exception as exc:
         print(f"[WORKER] observation store failed: {type(exc).__name__}: {exc}",
-              file=_sys.stderr, flush=True)
+              file=sys.stderr, flush=True)
 
 
-TDD_STRICT_MODE = True
+def opportunity_task_handler(
+    app: CayuApp,
+    *,
+    authorization_adapter: SCCAuthorizationAdapter,
+    environment_name: str = ENVIRONMENT_NAME,
+) -> Callable[[CayuApp, Task, str], Awaitable[None]]:
+    """Create a handler bound to a trusted SCC client, never task-supplied URLs."""
 
-TDD_INSTRUCTION = """
-Para cada archivo de codigo que generes, PRIMERO escribe el test, LUEGO el codigo.
-"""
+    async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+        if task.type != OPPORTUNITY_EVALUATION_TASK:
+            raise ValueError(f"unsupported opportunity task type: {task.type}")
+        if task.lease_expires_at is None:
+            raise RuntimeError("CAYU task worker supplied no active lease expiry")
+        if getattr(task, "worker_id", None) != worker_id:
+            raise RuntimeError("CAYU task claim owner does not match the active worker")
+        claim_generation = getattr(task, "claim_generation", None)
+        if type(claim_generation) is not int or claim_generation < 1:
+            raise RuntimeError("CAYU task worker supplied no valid claim generation")
+        if current_app.task_store is None:
+            raise RuntimeError("CAYU task store is unavailable")
+        if not isinstance(task.input, Mapping):
+            raise RuntimeError("CAYU opportunity task input must be an object")
 
-async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
-    _security_gate_scan(task.input)
-    if task.type != OPPORTUNITY_EVALUATION_TASK:
-        raise ValueError(f"unsupported opportunity task type: {task.type}")
-    if task.lease_expires_at is None:
-        raise RuntimeError("CAYU task worker supplied no active lease expiry")
-    if getattr(task, "worker_id", None) != worker_id:
-        raise RuntimeError("CAYU task claim owner does not match the active worker")
-    claim_generation = getattr(task, "claim_generation", None)
-    if type(claim_generation) is not int or claim_generation < 1:
-        raise RuntimeError("CAYU task worker supplied no valid claim generation")
-    if current_app.task_store is None:
-        raise RuntimeError("CAYU task store is unavailable")
-    if not isinstance(task.input, Mapping):
-        raise RuntimeError("CAYU opportunity task input must be an object")
+        request = dict(task.input)
+        request["task_id"] = task.id
+        try:
+            verified = authorization_adapter.verify(request)
+        except SCCAuthorizationError:
+            raise
+        except Exception as exc:
+            raise RuntimeError(
+                "SCC authorization verification failed; execution blocked"
+            ) from exc
 
-    request = dict(task.input)
-    request["task_id"] = task.id
-    try:
-        verified = authorization_adapter.verify(request)
-    except SCCAuthorizationError:
-        raise
-    except Exception as exc:
-        raise RuntimeError(
-            "SCC authorization verification failed; execution blocked"
-        ) from exc
+        # Security Gate: scan request after authorization, before LLM
+        _security_gate_scan(task.input)
 
-    registered_environment = current_app.get_environment(environment_name)
-    artifact_store = registered_environment.environment.artifact_store
-    if artifact_store is None:
-        raise RuntimeError(
-            f"CAYU environment {environment_name!r} has no ArtifactStore"
+        registered_environment = current_app.get_environment(environment_name)
+        artifact_store = registered_environment.environment.artifact_store
+        if artifact_store is None:
+            raise RuntimeError(
+                f"CAYU environment {environment_name!r} has no ArtifactStore"
+            )
+
+        workflow_session_id = f"{WORKFLOW_SESSION_PREFIX}{task.id}"
+        workflow = OpportunityEvaluationWorkflow(
+            current_app,
+            request=request,
+            artifact_store=artifact_store,
+            environment_name=environment_name,
+            task_worker_id=worker_id,
+            task_lease_expires_at=task.lease_expires_at,
+            task_claim_generation=claim_generation,
+            authorization_adapter=authorization_adapter,
         )
 
-    workflow_session_id = f"{WORKFLOW_SESSION_PREFIX}{task.id}"
-    workflow = OpportunityEvaluationWorkflow(
-        current_app,
-        request=request,
-        artifact_store=artifact_store,
-        environment_name=environment_name,
-        task_worker_id=worker_id,
-        task_lease_expires_at=task.lease_expires_at,
-        task_claim_generation=claim_generation,
-        authorization_adapter=authorization_adapter,
-    )
+        completion: dict[str, Any] | None = None
+        async for event in workflow.execute(workflow_session_id):
+            if getattr(event, "type", None) == "workflow.completed":
+                payload = getattr(event, "payload", None)
+                if not isinstance(payload, Mapping):
+                    raise RuntimeError(
+                        "completed opportunity workflow returned no result object"
+                    )
+                completion = dict(payload)
 
-    completion: dict[str, Any] | None = None
-    async for event in workflow.execute(workflow_session_id):
-        if getattr(event, "type", None) == "workflow.completed":
-            payload = getattr(event, "payload", None)
-            if not isinstance(payload, Mapping):
-                raise RuntimeError(
-                    "completed opportunity workflow returned no result object"
-                )
-            completion = dict(payload)
+        if completion is None:
+            raise RuntimeError(
+                "opportunity workflow ended without workflow.completed"
+            )
 
-    if completion is None:
-        raise RuntimeError(
-            "opportunity workflow ended without workflow.completed"
+        durable_result = {
+            **completion,
+            "workflow_session_id": workflow_session_id,
+            "workflow": "scc-opportunity-evaluation-five-phase",
+            "workflow_status": "COMPLETED",
+            "executor_id": worker_id,
+            "claim_generation": claim_generation,
+            "authorization_id": verified.authorization_id,
+            "dispatch_intent_id": verified.dispatch_intent_id,
+            "runtime_execution_id": verified.runtime_execution_id,
+            "project_id": verified.project_id,
+            "plan_id": verified.plan_id,
+            "scc_task_id": verified.task_id,
+            "request_digest": verified.request_digest,
+            "policy_version": verified.policy_version,
+        }
+
+        try:
+            _record_observation(
+                project_id=task.input.get("project_id", "unknown"),
+                agent_name="opportunity_worker",
+                step_id="workflow-completed",
+                kind="result",
+                summary=f"Task {task.id} completed",
+                detail=str(completion)[:2000],
+            )
+        except Exception:
+            pass
+
+        await complete_managed_task(
+            current_app.task_store, task, worker_id, durable_result
         )
-
-    durable_result = {
-        **completion,
-        "workflow_session_id": workflow_session_id,
-        "workflow": "scc-opportunity-evaluation-five-phase",
-        "workflow_status": "COMPLETED",
-        "executor_id": worker_id,
-        "claim_generation": claim_generation,
-        "authorization_id": verified.authorization_id,
-        "dispatch_intent_id": verified.dispatch_intent_id,
-        "runtime_execution_id": verified.runtime_execution_id,
-        "project_id": verified.project_id,
-        "plan_id": verified.plan_id,
-        "scc_task_id": verified.task_id,
-        "request_digest": verified.request_digest,
-        "policy_version": verified.policy_version,
-    }
-
-    try:
-        _record_observation(
-            project_id=task.input.get("project_id", "unknown"),
-            agent_name="opportunity_worker",
-            step_id="workflow-completed",
-            kind="result",
-            summary=f"Task {task.id} completed",
-            detail=str(completion)[:2000],
-        )
-    except Exception:
-        pass
-
-    await complete_managed_task(
-        current_app.task_store, task, worker_id, durable_result
-    )
 
     return handle
 
@@ -220,27 +217,24 @@ async def run_opportunity_worker(
     if app.task_store is None:
         raise RuntimeError("CAYU task store is not configured")
 
-    # Retain the previous worker's preflight before any task can be claimed.
     require_opportunity_runtime(app)
     adapter = build_opportunity_authorization_adapter()
     handler = opportunity_task_handler(
         app, authorization_adapter=adapter, environment_name=ENVIRONMENT_NAME
     )
-    options: dict[str, Any] = {
-        "worker_id": f"{socket.gethostname()}-{os.getpid()}-{WORKER_ID_SUFFIX}",
-        "query": TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
-        "lease_seconds": LEASE_SECONDS,
-        "poll_interval_s": POLL_INTERVAL_SECONDS,
-        "concurrency": 1,
-        "execution_timeout_s": EXECUTION_TIMEOUT_SECONDS,
-        "stop": stop,
-        "max_tasks": max_tasks,
-    }
-    if recover_abandoned:
-        options.update(
-            reconcile_abandoned_after_s=ABANDONED_RECOVERY_SECONDS,
-            restart_abandoned=True,
-            max_abandoned_restarts=OPPORTUNITY_TASK_MAX_RESTARTS,
-        )
-    return await run_task_worker(app, app.task_store, handler, **options)
-
+    return await run_task_worker(
+        app,
+        app.task_store,
+        handler,
+        worker_id=f"{WORKER_ID_SUFFIX}-{os.getpid()}",
+        query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+        stop=stop,
+        concurrency=1,
+        lease_seconds=LEASE_SECONDS,
+        poll_interval_s=POLL_INTERVAL_SECONDS,
+        max_tasks=max_tasks,
+        execution_timeout_s=EXECUTION_TIMEOUT_SECONDS,
+        reconcile_abandoned_after_s=ABANDONED_RECOVERY_SECONDS if recover_abandoned else None,
+        restart_abandoned=True if recover_abandoned else None,
+        max_abandoned_restarts=OPPORTUNITY_TASK_MAX_RESTARTS if recover_abandoned else None,
+    )
