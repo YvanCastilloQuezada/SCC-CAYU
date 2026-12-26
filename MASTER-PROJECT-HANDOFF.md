@@ -1805,3 +1805,8 @@ Se eliminó el extra `postgres` de la dependencia CAYU 0.28.0 en `cayu-app/pypro
 ### 13.17 Absorción de uso durable en un único módulo
 
 Se eliminó el agregador duplicado de `cayu_opportunity_workflow.py` y se mantuvo `opportunity_usage.py` como único dueño de la medición durable. El contrato exige seis sesiones; pruebas actualizadas para sumas y ausencia de uso. Commits `6aad9128e4e5438e6b6a0851f7562a142a10d196`, `e7285f5e149b53790f0fa4a2e95f76aaca7f1437`, `84b402b977aa220596e3e6508cbd3cebabeaf47f`, `2f82222ac299f391957df92b6cec30873c6a211a`. CI pendiente.
+
+
+### 13.18 Ajuste de aserción aritmética de uso
+
+La primera CI del agregador único reportó 308 passed, 1 skipped y una sola aserción que esperaba 42 tokens; la suma de los seis fixtures es 48. Se corrigió en `b2269b486eb3948e2826887a8f6c02d51f08be73`. CI pendiente.
