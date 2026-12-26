@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from dataclasses import asdict
+from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
@@ -27,7 +28,7 @@ class SQLiteRouteCStore:
         if self.database == ":memory:":
             raise ValueError("Route C persistence requires the canonical file-backed SCC database")
         Path(self.database).expanduser().resolve().parent.mkdir(parents=True, exist_ok=True)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS route_c_dossiers (
                     dossier_id TEXT PRIMARY KEY,
@@ -83,7 +84,7 @@ class SQLiteRouteCStore:
         if not verify_route_c_dossier(dossier):
             raise RouteCStoreError("Route C dossier failed integrity verification")
         encoded = json.dumps(asdict(dossier), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute(
                 "SELECT * FROM route_c_dossiers WHERE dossier_id=?", (dossier_id.strip(),)
@@ -104,7 +105,7 @@ class SQLiteRouteCStore:
         return dossier_id.strip()
 
     def get_dossier(self, dossier_id: str) -> RouteCStageDossier:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute(
                 "SELECT content_json FROM route_c_dossiers WHERE dossier_id=?",
                 (dossier_id,),
@@ -124,7 +125,7 @@ class SQLiteRouteCStore:
         if not verify_route_c_review(review, dossier):
             raise RouteCStoreError("Route C review does not match the persisted dossier")
         encoded = json.dumps(asdict(review), sort_keys=True, separators=(",", ":"), ensure_ascii=False)
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute(
                 "SELECT content_json FROM route_c_reviews WHERE review_id=?", (review.review_id,)
@@ -147,7 +148,7 @@ class SQLiteRouteCStore:
         return review.review_id
 
     def get_review(self, review_id: str) -> RouteCStageReview:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             row = db.execute(
                 "SELECT content_json,dossier_id FROM route_c_reviews WHERE review_id=?",
                 (review_id,),
@@ -164,7 +165,7 @@ class SQLiteRouteCStore:
         return review
 
     def get_dossier_by_scope(self, *, project_id: str, request_id: str, stage: int) -> RouteCStageDossier:
-        with self._connect() as db:
+        with closing(self._connect()) as db:
             rows = db.execute(
                 """SELECT dossier_id FROM route_c_dossiers
                    WHERE project_id=? AND request_id=? AND stage=?
