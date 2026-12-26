@@ -2224,3 +2224,12 @@ Workflow `51980855684`, HEAD `27b1072caa769f7f661826b8cbdff454cf8cae52`: **4/4 S
 - SCC container: build/start/liveness/stop SUCCESS.
 
 Este run valida el agregador único de seis sesiones, la eliminación del camino PostgreSQL, el rechazo de URLs PostgreSQL, el worker preflight con reviewer y los tests de seguridad/presets GPU. Sigue sin ser una corrida E2E live de todo el ciclo.
+
+
+### 24.41.18 Reconciliación documental de despacho y E2E — 2026-12-26
+
+Se verificó el código vigente en `feature/opc-agent-catalog-v1`: endpoint interno CAYU → `submit_opportunity_evaluation()` → SCCDispatchClient → reserva del runtime ID determinista → `CayuApp.create_task_operation(TaskCreationOperation)`; el worker nativo incorpora `worker_id` y `claim_generation` al resultado durable y el verificador SCC correlaciona el receipt v2.
+
+Se actualizaron `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, `OPERATIONS.md` y `MASTER-PROJECT-HANDOFF.md` para retirar afirmaciones obsoletas y distinguir las pruebas unitarias/SQLite restart de la E2E integral todavía no ejecutada. El gate sigue siendo la ejecución con SCC HTTP, CAYU HTTP y worker nativo independientes, ArtifactStore real, readback, reconciliación y recuperación por fallos. No se declara producción ni inferencia GPU live.
+
+Commits documentales: E2E `55a04d8c6967dfe5abb0af272dca8d66c88a090c`; OPERATIONS `59d205ec9f2f868ca1cf837c003006f7f296e132`; handoff pendiente de confirmar SHA final.
