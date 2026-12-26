@@ -1440,3 +1440,14 @@ Se ampliaron `packages/opc_agents/tests/test_project_intake.py` con casos de Rut
 La implementación de intake C no significa que los gates estén aplicados automáticamente. La evidencia actual demuestra controles de autorización/dispatch exactos, pero no una máquina de estados de gates G0–G11 ni su binding persistente a cada transición A/B/C. No se debe introducir una segunda autorización ni otro almacén de gobierno. El siguiente paso técnico es localizar y reutilizar el servicio de gobernanza de ciclo de vida existente, conectando su decisión al expediente de fase/Snapshot y comprobando el bloqueo en el dispatch existente. Antes de cambiar ese seam debe resolverse la ubicación exacta y contrato del `LifecycleGovernanceService` mencionado por la documentación especializada; no se inferirá su path ni se creará un sustituto.
 
 **Validación:** código, tests y documentación releídos desde GitHub; pytest no ejecutado. No se declara PASS, enforcement completo, E2E ni producción.
+
+
+## 24.14 Auditoría del servicio persistente de ciclo de vida — 2026-12-26
+
+Se localizó el servicio real en `packages/opc_agents/src/opc_agents/lifecycle_service.py`; la referencia previa a una ruta desconocida queda resuelta. La implementación actual admite únicamente contratos A (etapas 1–10) y B (etapas 1–7). `SQLiteGovernanceStore` en `packages/opc_agents/src/opc_agents/governance_gate.py` también restringe la persistencia de decisiones/transiciones a A/B y sus límites de etapa. Por tanto, el intake C de doce fases no puede avanzar todavía por este servicio.
+
+No se amplían las etapas C reutilizando de forma ficticia verificadores de A/B: no se localizaron contratos verificadores C equivalentes en el servicio actual. La integración correcta exige definir/identificar contratos de expediente y revisión para C y extender el almacén de gobierno existente, conservando autenticación humana, alcance por proyecto, digest, idempotencia y ledger append-only. No se crea otro motor ni otro almacén.
+
+Corrección menor implementada en intake: la aclaración para tipo ausente/inválido ahora enumera NEW, EXISTING e HYBRID; docstring y documentación también reconocen A/B/C. Se añadió prueba para tipo inválido. Los cambios de código y prueba están en esta rama; no se han ejecutado.
+
+**Estado de validación:** inspección estática de archivos y contratos; pytest no ejecutado. No se declara enforcement de Ruta C, gates G0–G11 ni E2E.
