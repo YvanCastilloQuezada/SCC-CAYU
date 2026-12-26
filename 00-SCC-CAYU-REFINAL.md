@@ -2203,3 +2203,8 @@ Se retiró el extra `postgres` de `cayu-app/pyproject.toml`; la dependencia qued
 ### 24.41.14 SQLite-only enforcement en runtime
 
 Además de retirar el extra PostgreSQL, `cayu-app/configuration/storage.py` ahora valida el target configurado y rechaza cualquier backend que no sea SQLite antes de abrir stores. El task-step store se construye únicamente con `SQLiteTaskStepStore`; se eliminó la ruta `PostgresTaskStepStore`. Se añadió una prueba que confirma rechazo de `CAYU_DATABASE_URL=postgresql://...`. Commits `961c9154a8853d21d53ce54841c4f3f50452fa38` y `15921e40d2001ebe2571821e0ebe47b8bbcac5cf`. CI pendiente.
+
+
+### 24.41.15 Un solo agregador de uso durable
+
+Se eliminó la función duplicada `measured_model_usage` dentro de `cayu_opportunity_workflow.py`; el workflow usa ahora el único agregador `opportunity_usage.py`, actualizado para exigir seis sesiones. Las pruebas existentes se alinearon con seis contribuciones y validan suma de tokens y fail-closed si falta una sesión. Commits `6aad9128e4e5438e6b6a0851f7562a142a10d196`, `e7285f5e149b53790f0fa4a2e95f76aaca7f1437`, `84b402b977aa220596e3e6508cbd3cebabeaf47f`, `2f82222ac299f391957df92b6cec30873c6a211a`. CI pendiente.
