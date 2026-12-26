@@ -82,6 +82,9 @@ class ExecutionAuthorization:
     policy_version: str
     limits: dict[str, Any]
     request_digest: str
+    snapshot_id: str
+    snapshot_digest_sha256: str
+    authorized_workstream_ids: tuple[str, ...]
     decided_at: str
     expires_at: str
     revoked_at: str | None
@@ -98,6 +101,8 @@ class DispatchIntent:
     idempotency_key: str
     request_digest: str
     approved_snapshot_digest: str
+    snapshot_id: str
+    authorized_workstream_ids: tuple[str, ...]
     state: str
     claim_owner: str | None
     claim_expires_at: str | None
@@ -112,7 +117,7 @@ class DispatchIntent:
 class ExecutionGovernanceStore:
     """SQLite persistence for authorization decisions and safe worker claims."""
 
-    SCHEMA_VERSION = 4
+    SCHEMA_VERSION = 5
     ALLOWED_LIMITS = {
         "max_concurrency", "max_task_count", "deadline_at",
         "max_wall_seconds", "max_tokens", "max_cost_microunits",
@@ -153,6 +158,9 @@ class ExecutionGovernanceStore:
                     policy_version TEXT NOT NULL,
                     limits_json TEXT NOT NULL,
                     request_digest TEXT NOT NULL,
+                    snapshot_id TEXT NOT NULL DEFAULT '',
+                    snapshot_digest_sha256 TEXT NOT NULL DEFAULT '',
+                    authorized_workstream_ids_json TEXT NOT NULL DEFAULT '[]',
                     decided_at TEXT NOT NULL,
                     expires_at TEXT NOT NULL,
                     revoked_at TEXT,
@@ -170,6 +178,8 @@ class ExecutionGovernanceStore:
                     idempotency_key TEXT NOT NULL,
                     request_digest TEXT NOT NULL,
                     approved_snapshot_digest TEXT NOT NULL DEFAULT '',
+                    snapshot_id TEXT NOT NULL DEFAULT '',
+                    authorized_workstream_ids_json TEXT NOT NULL DEFAULT '[]',
                     state TEXT NOT NULL CHECK(state IN (
                         'PREPARED','CLAIMED','SUBMISSION_STARTED','SUBMITTED',
                         'RECONCILING','UNKNOWN','SUCCEEDED','FAILED','CANCELLED'
@@ -222,7 +232,7 @@ class ExecutionGovernanceStore:
             version = int(conn.execute(
                 "SELECT value FROM governance_meta WHERE key='schema_version'"
             ).fetchone()["value"])
-            if version not in {1, 2, 3, self.SCHEMA_VERSION}:
+            if version not in {1, 2, 3, 4, self.SCHEMA_VERSION}:
                 raise RuntimeError(
                     f"Unsupported governance schema {version}; expected 1 or {self.SCHEMA_VERSION}"
                 )
@@ -251,6 +261,34 @@ class ExecutionGovernanceStore:
                     conn.execute(
                         "ALTER TABLE dispatch_intents ADD COLUMN approved_snapshot_digest TEXT NOT NULL DEFAULT ''"
                     )
+            if version < 5:
+                auth_columns = {
+                    row["name"] for row in conn.execute(
+                        "PRAGMA table_info(execution_authorizations)"
+                    ).fetchall()
+                }
+                intent_columns = {
+                    row["name"] for row in conn.execute(
+                        "PRAGMA table_info(dispatch_intents)"
+                    ).fetchall()
+                }
+                for name, declaration in (
+                    ("snapshot_id", "TEXT NOT NULL DEFAULT ''"),
+                    ("snapshot_digest_sha256", "TEXT NOT NULL DEFAULT ''"),
+                    ("authorized_workstream_ids_json", "TEXT NOT NULL DEFAULT '[]'"),
+                ):
+                    if name not in auth_columns:
+                        conn.execute(
+                            f"ALTER TABLE execution_authorizations ADD COLUMN {name} {declaration}"
+                        )
+                for name, declaration in (
+                    ("snapshot_id", "TEXT NOT NULL DEFAULT ''"),
+                    ("authorized_workstream_ids_json", "TEXT NOT NULL DEFAULT '[]'"),
+                ):
+                    if name not in intent_columns:
+                        conn.execute(
+                            f"ALTER TABLE dispatch_intents ADD COLUMN {name} {declaration}"
+                        )
                 conn.execute(
                     "UPDATE governance_meta SET value=? WHERE key='schema_version'",
                     (str(self.SCHEMA_VERSION),),
@@ -271,8 +309,11 @@ class ExecutionGovernanceStore:
             row["authorization_id"], row["project_id"], row["plan_id"],
             row["task_id"], row["principal_id"], row["decision"],
             row["policy_version"], json.loads(row["limits_json"]),
-            row["request_digest"], row["decided_at"], row["expires_at"],
-            row["revoked_at"], row["revocation_reason"],
+            row["request_digest"], row["snapshot_id"],
+            row["snapshot_digest_sha256"],
+            tuple(json.loads(row["authorized_workstream_ids_json"])),
+            row["decided_at"], row["expires_at"], row["revoked_at"],
+            row["revocation_reason"],
         )
 
     @staticmethod
@@ -280,7 +321,9 @@ class ExecutionGovernanceStore:
         return DispatchIntent(
             row["intent_id"], row["authorization_id"], row["project_id"],
             row["plan_id"], row["task_id"], row["idempotency_key"],
-            row["request_digest"], row["approved_snapshot_digest"], row["state"], row["claim_owner"],
+            row["request_digest"], row["approved_snapshot_digest"], row["snapshot_id"],
+            tuple(json.loads(row["authorized_workstream_ids_json"])),
+            row["state"], row["claim_owner"],
             row["claim_expires_at"], row["fencing_token"],
             row["attempt_number"], row["created_at"], row["updated_at"],
             row["runtime_name"], row["runtime_execution_id"],
@@ -323,6 +366,8 @@ class ExecutionGovernanceStore:
         self, *, project_id: str, plan_id: str, task_id: str,
         principal_id: str, decision: str, policy_version: str,
         limits: dict[str, Any], expires_at: str, request_digest: str,
+        snapshot_id: str = "", snapshot_digest_sha256: str | None = None,
+        authorized_workstream_ids: tuple[str, ...] | list[str] = (),
     ) -> ExecutionAuthorization:
         if decision not in {"ALLOW", "DENY", "REQUIRES_APPROVAL"}:
             raise ValidationError("Invalid authorization decision")
@@ -333,9 +378,25 @@ class ExecutionGovernanceStore:
         now = _now()
         if expiry <= now:
             raise ValidationError("Authorization expiry must be in the future")
+        snapshot_id = snapshot_id.strip() if isinstance(snapshot_id, str) else ""
+        snapshot_digest = snapshot_digest_sha256 or request_digest
+        if not isinstance(snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", snapshot_digest):
+            raise ValidationError("snapshot_digest_sha256 must be a lowercase SHA-256 digest")
+        if snapshot_id and not snapshot_id.strip():
+            raise ValidationError("snapshot_id cannot be blank")
+        if not isinstance(authorized_workstream_ids, (tuple, list)) or any(
+            not isinstance(item, str) or not item.strip() for item in authorized_workstream_ids
+        ):
+            raise ValidationError("authorized_workstream_ids must be a string array")
+        workstream_ids = tuple(sorted(set(item.strip() for item in authorized_workstream_ids)))
+        if len(workstream_ids) != len(authorized_workstream_ids):
+            raise ValidationError("authorized_workstream_ids cannot contain duplicates")
+        if bool(snapshot_id) != bool(authorized_workstream_ids):
+            raise ValidationError("Snapshot identity and authorized workstream scope must be supplied together")
         authorization = ExecutionAuthorization(
             new_id("auth"), project_id, plan_id, task_id, principal_id, decision,
-            policy_version, normalized_limits, request_digest, utc_now(),
+            policy_version, normalized_limits, request_digest, snapshot_id,
+            snapshot_digest, workstream_ids, utc_now(),
             expiry.isoformat(timespec="microseconds"), None, None,
         )
         with closing(self._connect()) as conn:
@@ -361,14 +422,16 @@ class ExecutionGovernanceStore:
             conn.execute(
                 """INSERT INTO execution_authorizations(
                     authorization_id,project_id,plan_id,task_id,principal_id,
-                    decision,policy_version,limits_json,request_digest,decided_at,
+                    decision,policy_version,limits_json,request_digest,snapshot_id,
+                    snapshot_digest_sha256,authorized_workstream_ids_json,decided_at,
                     expires_at,revoked_at,revocation_reason
-                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
                 (authorization.authorization_id, project_id, plan_id, task_id,
                  principal_id, decision, policy_version,
                  json.dumps(normalized_limits, sort_keys=True, separators=(",", ":")),
-                 request_digest, authorization.decided_at, authorization.expires_at,
-                 None, None),
+                 request_digest, snapshot_id, snapshot_digest,
+                 json.dumps(workstream_ids, separators=(",", ":")),
+                 authorization.decided_at, authorization.expires_at, None, None),
             )
             self._event(conn, "authorization", authorization.authorization_id,
                         "execution.authorization_decided", {
@@ -376,6 +439,9 @@ class ExecutionGovernanceStore:
                             "task_id": task_id, "principal_id": principal_id,
                             "decision": decision, "policy_version": policy_version,
                             "request_digest": request_digest,
+                            "snapshot_id": snapshot_id,
+                            "snapshot_digest_sha256": snapshot_digest,
+                            "authorized_workstream_ids": list(workstream_ids),
                         })
             conn.commit()
         return authorization
