@@ -165,7 +165,7 @@ def test_phase_semantics_reject_weak_or_malformed_evidence(tmp_path):
                            status="READY", evidence=bad, recorded_by="owner")
     bad = phase_evidence("A", 0)
     bad["evidence_refs"] = [" "]
-    with pytest.raises(ValidationError, match="invalid item"):
+    with pytest.raises(ValidationError, match="evidence_refs must contain"):
         store.record_phase(project_id=project.project_id, route="A", phase=0,
                            status="READY", evidence=bad, recorded_by="owner")
 
