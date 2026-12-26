@@ -1858,3 +1858,15 @@ Se amplió la auditoría a la cadena PR #23–#28. Se comprobó que contenía ca
 **Límites preservados:** el proveedor de desarrollo no sustituye un IdP humano productivo; GovernanceDecisionService exige un authorization_resolver real y no crea roles por defecto; el adaptador D3 debe ser inyectado por el host y no produce aprobación, dispatch ni ejecución; las revisiones de recursos no implican aprobación. El servicio SCC predeterminado continúa fail-closed para runtime productivo.
 
 **Validación:** estas absorciones se incorporaron después del workflow verde 51893386256, por lo que todavía requieren una nueva suite completa. No heredan automáticamente el PASS anterior. Próximo paso: ejecutar CI de PR #52 sobre el HEAD que contiene 24.40 y corregir fallos reales. No fusionar PR #52 a main ni habilitar producción.
+
+
+## 24.42 Resolución de conflictos de esquema y composición D3 — 2026-12-26
+
+La validación del HEAD previo encontró dos problemas de integración:
+
+1. La tabla `governance_decisions` ya pertenece al ledger de decisiones de gates A/B/C gestionado por `SQLiteGovernanceStore`. El ledger de decisiones de recursos tenía un esquema distinto y colisionaba con ese nombre. Se separó correctamente como `governance_resource_decisions`, manteniendo ambos dominios en el mismo SQLite canónico y sin duplicar el almacén: gate decisions siguen en `governance_decisions`; approvals de project profile/preparation bundle en `governance_resource_decisions`.
+2. `copilot_http.py` pasaba el adaptador D3 a `SCCCopilot`, cuyo constructor no lo acepta. Se corrigió la composición: el adaptador se entrega a `create_app()` y no al objeto Copilot. La factory desde environment también propaga el adaptador.
+
+Se añadió prueba de composición para demostrar que `GovernanceResourceStore` y `GovernanceDecisionService` comparten el `SQLiteStore` canónico. Se mantuvo la separación de responsabilidades: D3 prepara; el ledger de gates registra decisiones de ruta; el ledger de recursos registra aprobaciones de revisiones; SCC policy decide; CAYU ejecuta.
+
+El workflow anterior registró CAYU y contenedor SCC en PASS, mientras OPC y SCC fallaron por esos dos conflictos. Las correcciones están publicadas; se requiere una nueva corrida integral antes de declarar absorbido/validado el bloque PR #23–#32.
