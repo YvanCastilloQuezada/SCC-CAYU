@@ -756,3 +756,34 @@ def test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore(tmp_
     with sqlite3.connect(f"file:{restored}?mode=ro", uri=True) as connection:
         assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
         assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+
+def test_sqlite_rejects_truncated_backup_before_restore(tmp_path):
+    """A truncated backup must fail SQLite integrity validation before restore."""
+    import sqlite3
+
+    import pytest
+
+    source = tmp_path / "valid-source.sqlite"
+    truncated = tmp_path / "truncated-backup.sqlite"
+
+    with sqlite3.connect(source) as connection:
+        connection.execute("CREATE TABLE backup_probe (id INTEGER PRIMARY KEY, value TEXT)")
+        connection.execute(
+            "INSERT INTO backup_probe (id, value) VALUES (?, ?)",
+            (1, "committed"),
+        )
+
+    # Produce a real SQLite backup first, then simulate an incomplete transfer.
+    with sqlite3.connect(source) as source_connection:
+        with sqlite3.connect(truncated) as backup_connection:
+            source_connection.backup(backup_connection)
+
+    payload = truncated.read_bytes()
+    assert len(payload) > 100
+    truncated.write_bytes(payload[:64])
+
+    # Validation is performed read-only. A malformed artifact is rejected;
+    # it is never opened as a writable CAYU store or replayed.
+    with pytest.raises(sqlite3.DatabaseError):
+        with sqlite3.connect(f"file:{truncated}?mode=ro", uri=True) as connection:
+            connection.execute("PRAGMA integrity_check").fetchone()
