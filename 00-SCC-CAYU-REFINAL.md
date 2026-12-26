@@ -2151,3 +2151,8 @@ El revisor se registra en el proveedor A400. Los endpoints GPU permanecen indepe
 ### 24.44.1 Corrección de test tras primera CI
 
 El workflow `51977288124` detectó una expectativa antigua de cinco llamadas `step()`; la suite tuvo 305 passed, 1 skipped y ese único fallo. Se actualizó el test de límite de lease para seis contribuciones model-backed (commit `f2b834d4b02b96d4b433f97e708f30e80cb3b373`). La suite debe repetirse antes de declarar el revisor validado.
+
+
+## 24.45 Consolidación de PRs principales — 2026-12-26
+
+PR #56 ahora se basa en la rama fundacional del PR #1. Su historial contiene la cadena #1→#5→#6 y las integraciones posteriores; #5 y #6 se cerraron como absorbidos. PR #4 se cerró como supersedido por las versiones más recientes de sus 17 rutas. PR #1 queda abierto como base; PR #56 permanece Draft y sin merge. Se evitó basar #56 directamente en main porque GitHub informó estado dirty con 421 archivos en el diff. No se declara E2E global ni producción.
