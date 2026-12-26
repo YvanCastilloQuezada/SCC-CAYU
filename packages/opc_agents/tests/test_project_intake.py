@@ -86,3 +86,79 @@ def test_project_identity_is_mandatory():
     import pytest
     with pytest.raises(ValueError):
         build_project_intake({"request_id": "r", "project_kind": "NEW"})
+
+def test_hybrid_project_selects_route_c_and_validates_workstream_partition():
+    result = build_project_intake({
+        "project_id": "p-hybrid",
+        "request_id": "r-hybrid",
+        "project_kind": "HYBRID",
+        "description": "Add a new capability to an existing platform",
+        "workstreams": [
+            {"workstream_id": "new-api", "kind": "NEW", "owner": "product-team",
+             "scope": "New API capability"},
+            {"workstream_id": "legacy-core", "kind": "EXISTING", "owner": "platform-team",
+             "scope": "Preserve and adapt existing core"},
+            {"workstream_id": "shared-contract", "kind": "SHARED", "owner": "integration-lead",
+             "scope": "Versioned API contract", "dependencies": ["new-api", "legacy-core"],
+             "provider_owner": "product-team", "consumer_owner": "platform-team"},
+        ],
+    })
+    assert result.status is IntakeStatus.ROUTE_SELECTED
+    assert result.lifecycle_route == "C"
+    assert len(result.lifecycle_phases) == 12
+    assert result.lifecycle_phases[0] == "RECEPCION_ENCARGO_HIBRIDO"
+    assert result.lifecycle_phases[5] == "DECISION_SCC_POR_WORKSTREAM"
+    assert result.lifecycle_phases[-1] == "VERIFICACION_ACEPTACION_OPERACION"
+    assert len(result.workstreams) == 3
+    assert result.workstreams[2].kind == "SHARED"
+    assert result.workstreams[2].provider_owner == "product-team"
+    assert "PER_WORKSTREAM_SCC_DECISIONS_RECORDED" in result.execution_preconditions
+
+
+def test_hybrid_route_rejects_missing_new_or_existing_workstream():
+    import pytest
+    with pytest.raises(ValueError, match="at least one NEW and one EXISTING"):
+        build_project_intake({
+            "project_id": "p-hybrid",
+            "request_id": "r-hybrid",
+            "project_kind": "HYBRID",
+            "description": "Hybrid but incomplete",
+            "workstreams": [
+                {"workstream_id": "new-api", "kind": "NEW", "owner": "team",
+                 "scope": "New API"},
+            ],
+        })
+
+
+def test_hybrid_route_rejects_shared_interface_without_both_owners():
+    import pytest
+    with pytest.raises(ValueError, match="provider_owner and consumer_owner"):
+        build_project_intake({
+            "project_id": "p-hybrid",
+            "request_id": "r-hybrid",
+            "project_kind": "HYBRID",
+            "description": "Hybrid interface",
+            "workstreams": [
+                {"workstream_id": "new-api", "kind": "NEW", "owner": "team-a", "scope": "New API"},
+                {"workstream_id": "legacy", "kind": "EXISTING", "owner": "team-b", "scope": "Legacy"},
+                {"workstream_id": "contract", "kind": "SHARED", "owner": "team-a",
+                 "scope": "API contract", "provider_owner": "team-a"},
+            ],
+        })
+
+
+def test_hybrid_route_rejects_orphaned_workstream_dependency():
+    import pytest
+    with pytest.raises(ValueError, match="unknown IDs"):
+        build_project_intake({
+            "project_id": "p-hybrid",
+            "request_id": "r-hybrid",
+            "project_kind": "HYBRID",
+            "description": "Hybrid dependencies",
+            "workstreams": [
+                {"workstream_id": "new-api", "kind": "NEW", "owner": "team-a",
+                 "scope": "New API", "dependencies": ["missing"]},
+                {"workstream_id": "legacy", "kind": "EXISTING", "owner": "team-b",
+                 "scope": "Legacy"},
+            ],
+        })
