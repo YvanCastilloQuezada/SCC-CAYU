@@ -2161,3 +2161,8 @@ PR #56 ahora se basa en la rama fundacional del PR #1. Su historial contiene la 
 ### 24.44.2 SCC verifica el reviewer independientemente
 
 SCC ahora exige que el dossier contenga el reviewer `scc.reviewer` aprobado, con sesión y digest propios; valida estructura de issues y rechaza findings critical/important. Se añadieron pruebas negativas para reviewer ausente, no aprobado y con issue bloqueante. Se actualizó el fixture de uso durable de cinco a seis sesiones. CI pendiente.
+
+
+### 24.44.3 Alineación del contador de uso en SCC
+
+La segunda CI identificó seis fallos por un contrato de uso todavía limitado a cinco sesiones. Se corrigió el conjunto de sesiones esperadas en SCC para incluir `reviewer` (commit `dedd44cd6862fbeae68d624e49d13aca2d164f5f`). El workflow OPC y el contenedor SCC habían pasado; se repite la suite completa.
