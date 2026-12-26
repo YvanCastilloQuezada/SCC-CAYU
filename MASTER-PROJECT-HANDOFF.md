@@ -1138,11 +1138,11 @@ Commits:
 
 La dependencia de `cayu-app/pyproject.toml` incluye `cayu[otel,postgres,server]==0.28.0`, y `configuration/storage.py` usa `CAYU_DATABASE_URL` para abrir los almacenes PostgreSQL configurados. Sin embargo, el workflow actual `.github/workflows/test.yml` no declara un servicio PostgreSQL ni configura `CAYU_DATABASE_URL` en el job `cayu-app`. La suite CI actual no constituye una prueba PostgreSQL.
 
-No se añadió una prueba etiquetada como PostgreSQL ni se declaró compatibilidad verificada. El siguiente incremento de infraestructura debe introducir un servicio PostgreSQL aislado en CI, inicializar/migrar el esquema CAYU 0.28.0 y ejecutar explícitamente los contratos de creación/replay/conflicto contra el store PostgreSQL real. Hasta entonces, SQLite es la única integración durable del bridge demostrada en esta secuencia.
+No se añadió una prueba etiquetada como PostgreSQL ni se declaró compatibilidad verificada. Decisión arquitectónica posterior (2026-12-26): SCC-CAYU adopta SQLite como único motor de persistencia en el alcance actual. No se instalará PostgreSQL ni se añadirá un servicio PostgreSQL a CI. La presencia de extras PostgreSQL en las dependencias de CAYU 0.28.0 es una capacidad del upstream, no un requisito del proyecto. Las pruebas de creación/replay/conflicto se ejecutarán contra SQLite real. Esta decisión sustituye la propuesta anterior de incorporar PostgreSQL a CI.
 
 ### Estado de validación
 
-Los commits de código y prueba anteriores se han enviado a la rama. **CI de estos dos commits y de esta documentación queda pendiente de consulta**. No declarar PASS antes de comprobar los workflows asociados. PR #56 permanece Draft, abierta y sin fusionar; ejecución productiva bloqueada.
+Los commits de código y prueba anteriores se han enviado a la rama. El run posterior `51920842179`, disparado por el commit de prueba `54f7b9161a783fa9c8692da39d90b57b0bd13dfe`, terminó con los cuatro jobs en `success`: `cayu-app`, `scc_governance`, `opc_agents` y `scc-container`. Por tanto, la corrección HTTP Route C quedó validada por esa ejecución de CI. PR #56 permanece Draft, abierta y sin fusionar; ejecución productiva bloqueada.
 
 
 ## Corrección de contrato de prueba HTTP Route C — 2026-12-26
@@ -1181,3 +1181,48 @@ success.
 La prueba sigue siendo una prueba de frontera HTTP con bridge simulado; por sí
 sola no demuestra persistencia PostgreSQL ni E2E real SCC-CAYU. La brecha de
 PostgreSQL en CI permanece abierta y no se disfraza con pruebas SQLite.
+
+
+## Decisión de persistencia SQLite First — 2026-12-26
+
+Se fija SQLite como motor único de persistencia de SCC-CAYU en el alcance actual.
+No se requiere instalar PostgreSQL en los entornos del proyecto ni operar un
+servicio PostgreSQL en CI. La disponibilidad del extra PostgreSQL en CAYU
+0.28.0 no obliga a adoptarlo.
+
+Consecuencias operativas:
+- Los contratos de creación nativa, replay tras pérdida de acknowledgement,
+  conflicto por reutilización de `operation_id` y recuperación tras reinicio
+  se verifican contra almacenes SQLite reales.
+- CI no incorpora servicios externos de base de datos; ejecuta las pruebas
+  SQLite con archivos temporales/aislados.
+- Se conserva el uso de WAL y la configuración SQLite que corresponda al
+  runtime CAYU, validando explícitamente concurrencia, integridad y recuperación.
+- PostgreSQL queda fuera del alcance y no se presenta como una brecha pendiente
+  de implementación o validación.
+- Cualquier reconsideración futura requiere evidencia de que SQLite no satisface
+  un requisito concreto de carga, concurrencia, operación o recuperación. No se
+  migra por disponibilidad tecnológica ni por anticipación especulativa.
+
+Esta decisión no relaja los criterios de calidad: la durabilidad, integridad,
+replay idempotente, detección de conflictos y restauración deben demostrarse
+con pruebas SQLite reales. Tampoco convierte una prueba HTTP con bridge simulado
+en E2E real SCC→CAYU.
+
+### Resultado final de CI para la corrección HTTP Route C
+
+Run `51920842179`: los cuatro jobs terminaron en `success`:
+- `cayu-app (tests + check + OPC ArtifactStore)`: success.
+- `scc_governance (imported SCC core tests)`: success.
+- `opc_agents (unit tests; adapter tests in cayu-app)`: success.
+- `scc-container (build + isolated liveness smoke)`: success.
+
+El run valida la corrección de la prueba y la frontera HTTP acumulada en el
+merge ref del PR. No demuestra por sí mismo un E2E completo SCC→CAYU ni habilita
+ejecución productiva.
+
+Commits relevantes:
+- `54f7b9161a783fa9c8692da39d90b57b0bd13dfe` — corrección de aserciones
+  del bridge base + Route C.
+- `812b8835c8931741a8397818ca591be3799dbd52` — actualización documental
+  de la corrección y del estado de CI.
