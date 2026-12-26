@@ -1778,3 +1778,19 @@ Commit del documento rector: `05c3802af84d9222c8619fac047b94f9706b62b0`.
 Se revisó el contenido del PR #18. Su arquitectura de seis capacidades transversales, la separación Project Director/QCID/Copilot, la memoria por dominio, la distinción entre presupuesto financiero y cómputo, y el flujo SCC→CAYU→OpenCode ya están representados en los documentos rectores actuales y en la implementación/contratos existentes. No se incorporaron cuatro documentos históricos adicionales con estados de 2026-12-21 que describían capacidades como objetivos o pendientes; hacerlo duplicaría y podría contradecir la evidencia más reciente.
 
 La referencia normativa vigente queda en `00-SCC-CAYU-REFINAL.md` (secciones 4–8) y la evidencia técnica/continuidad en este handoff. Las suites de componentes no equivalen a aceptación E2E integral. No se vuelve a tratar el diseño de las seis capacidades como trabajo pendiente de creación; se continúa con verificación de cableado, ejecución y evidencia.
+
+
+## 51. Absorción del revisor independiente SCC — 2026-12-26
+
+Se integró el aporte funcional del PR #16 directamente en el workflow existente, sin mantener un segundo flujo ni reemplazar los endurecimientos de identidad del worker.
+
+- Se registra `scc.reviewer` en el proveedor GPU A400, manteniendo RTX 3060 y RTX A400 como endpoints independientes; no se suman VRAM ni se configura multi-GPU.
+- El reviewer ejecuta después de los tres dictámenes, Red Team e integrador, y antes de la verificación determinista/publicación.
+- El reviewer recibe los dictámenes y la síntesis como evidencia inmutable; devuelve `approved`, issues tipados y sugerencias. Un rechazo o issue critical/important bloquea la publicación.
+- La identidad, sesión, findings y digest del reviewer quedan en el dossier verificable.
+- El presupuesto SCC se distribuye entre seis contribuciones model-backed; el registro de uso durable exige las seis.
+- Se actualizaron pruebas de registro GPU y contrato del dossier; el recibo v2 conserva `executor_identity` y `claim_generation`.
+
+Archivos existentes actualizados: `cayu-app/agents/opportunity_gpu_registration.py`, `cayu-app/tests/test_opportunity_gpu_registration.py`, `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`, `packages/opc_agents/src/opc_agents/opportunity_contract.py`, `packages/opc_agents/tests/test_opportunity_contract.py`, `cayu-app/operations/opportunity_tasks.py`, `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md` y `README.md`.
+
+**Estado:** código y documentación integrados; CI del nuevo HEAD pendiente. No se declara ejecución de inferencia GPU ni E2E live. El revisor no aprueba financiación, gasto ni efectos externos; SCC conserva esas decisiones.
