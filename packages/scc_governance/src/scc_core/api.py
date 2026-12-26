@@ -175,7 +175,9 @@ def create_app(
                     result = asdict(design_standard_store.freeze_baseline(project_id=body["project_id"], route=body["route"], created_by=principal.principal_id))
                 elif path == "/v1/design/authorizations":
                     if "design:authorize-execution" not in principal.permissions: raise AuthorizationError("principal lacks design:authorize-execution permission")
-                    result = {"authorization_id": design_standard_store.authorize_execution(snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"], decision_ref=body["decision_ref"], authorized_scope=body["authorized_scope"], authorized_by=principal.principal_id)}
+                    result = {"authorization_id": design_standard_store.authorize_execution(
+                        snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"],
+                        authorization_id=body["authorization_id"])}
                 elif path == "/v1/design/acceptance":
                     if "design:accept" not in principal.permissions: raise AuthorizationError("principal lacks design:accept permission")
                     result = {"acceptance_id": design_standard_store.accept(snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"], result=body["result"], evidence=body["evidence"], accepted_by=principal.principal_id)}
