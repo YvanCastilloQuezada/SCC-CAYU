@@ -352,6 +352,53 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             payload={"phase": 3, "name": "integrator_synthesis"},
         )
 
+        # Independent quality review is a distinct model contribution. It may
+        # reject the dossier, but it cannot approve funding or external effects.
+        self._verify_scc_authorization(request)
+        reviewer_result = await step(
+            ctx, agent="scc.reviewer", step_id="reviewer-verification",
+            prompt=_json({
+                **common,
+                "phase": "3.5-reviewer",
+                "immutable_opinions": opinions,
+                "red_team_output": red_team,
+                "integrator_output": integrator,
+                "instruction": (
+                    "Audita de forma independiente la coherencia del expediente, la "
+                    "trazabilidad de afirmaciones a evidencias, cobertura de requisitos "
+                    "y pruebas, riesgos y contradicciones. No inventes defectos ni "
+                    "reinterpretes evidencia ausente como positiva. Devuelve approved=false "
+                    "si existe cualquier issue critical o important. Los issues minor "
+                    "pueden quedar registrados como observaciones."
+                ),
+            }),
+            schema=REVIEWER_SCHEMA,
+            run_options=options,
+        )
+        reviewer_payload = _output(reviewer_result, "reviewer-verification")
+        reviewer_issues = reviewer_payload.get("issues")
+        if not isinstance(reviewer_payload.get("approved"), bool) or not isinstance(reviewer_issues, list):
+            raise RuntimeError("SCC reviewer returned an invalid structured decision")
+        blocking_issues = [
+            issue for issue in reviewer_issues
+            if isinstance(issue, Mapping)
+            and issue.get("severity") in {"critical", "important"}
+        ]
+        if reviewer_payload["approved"] is not True or blocking_issues:
+            raise RuntimeError(
+                "SCC reviewer rejected the integrated result: "
+                f"issues={reviewer_issues}"
+            )
+        reviewer_session_ref = getattr(reviewer_result, "session_id", None)
+        if not isinstance(reviewer_session_ref, str) or not reviewer_session_ref:
+            raise RuntimeError("reviewer session reference missing")
+        reviewer = {"agent_id": "scc.reviewer", **reviewer_payload}
+        session_refs["reviewer"] = reviewer_session_ref
+        yield await ctx.emit_custom_event(
+            "scc.opportunity.phase.completed",
+            payload={"phase": 3, "name": "independent_quality_review"},
+        )
+
         # Usage is read from CAYU's durable session accounting before any artifact
         # is published. Missing or unmeasured usage blocks the governance handoff.
         usage = await measured_model_usage(self.app, session_refs)
@@ -371,7 +418,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             request_id=request_id, authorization_ref=authorization_ref, idea=idea,
             snapshot_id=snapshot_id, snapshot_digest=snapshot_digest,
             opinions_raw=opinions, red_team_raw=red_team,
-            integrator_raw=integrator, session_refs=session_refs,
+            integrator_raw=integrator, reviewer_raw=reviewer,
+            session_refs=session_refs,
         )
         yield await ctx.emit_custom_event(
             "scc.opportunity.phase.completed",
