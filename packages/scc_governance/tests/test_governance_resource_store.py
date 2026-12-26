@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 
 import pytest
@@ -133,3 +134,61 @@ def test_resolver_is_compatible_with_governance_decision_service(tmp_path):
     assert binding["resource_id"] == "profile"
     assert binding["revision"] == 1
     assert len(binding["content_digest"]) == 64
+
+def test_resource_registry_rejects_in_memory_database(tmp_path):
+    canonical = SQLiteStore(":memory:")
+    with pytest.raises(ValueError, match="file-backed"):
+        GovernanceResourceStore(canonical)
+
+
+def test_revision_write_records_correlated_audit_event(tmp_path):
+    canonical, project, resources = setup_store(tmp_path)
+    revision = resources.create_revision(
+        project_id=project.project_id,
+        resource_type="project_profile_revision",
+        resource_id="profile-audit",
+        content={"domain": "architecture"},
+    )
+    with sqlite3.connect(canonical.database) as db:
+        row = db.execute(
+            """SELECT event_id, aggregate_type, aggregate_id, event_type, payload_json
+               FROM audit_events WHERE event_id=?""",
+            (revision["event_id"],),
+        ).fetchone()
+    assert row is not None
+    assert row[0] == revision["event_id"]
+    assert row[1] == "governance_resource"
+    assert row[2] == json.dumps([project.project_id, "project_profile_revision", "profile-audit"], ensure_ascii=False, separators=(",", ":"))
+    assert row[3] == "governance.resource_revision.created"
+    payload = json.loads(row[4])
+    assert payload == {
+        "project_id": project.project_id,
+        "resource_type": "project_profile_revision",
+        "resource_id": "profile-audit",
+        "revision": 1,
+        "content_digest": revision["content_digest"],
+    }
+
+
+def test_readback_detects_persisted_revision_digest_tampering(tmp_path):
+    canonical, project, resources = setup_store(tmp_path)
+    revision = resources.create_revision(
+        project_id=project.project_id,
+        resource_type="project_profile_revision",
+        resource_id="profile-tamper",
+        content={"domain": "architecture"},
+    )
+    with sqlite3.connect(canonical.database) as db:
+        db.execute("DROP TRIGGER governance_resource_no_update")
+        db.execute(
+            """UPDATE governance_resource_revisions
+               SET content_digest=? WHERE project_id=? AND resource_id=?""",
+            ("0" * 64, project.project_id, "profile-tamper"),
+        )
+    with pytest.raises(ValidationError, match="digest is invalid"):
+        resources.get_revision(
+            project_id=project.project_id,
+            resource_type="project_profile_revision",
+            resource_id="profile-tamper",
+            revision=revision["revision"],
+        )
