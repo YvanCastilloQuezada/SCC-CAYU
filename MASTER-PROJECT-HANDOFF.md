@@ -1837,3 +1837,10 @@ Se cerró una brecha de composición de despliegue: Compose levantaba SCC y CAYU
 Se añadió al job `scc-container` del workflow existente `.github/workflows/test.yml` el paso `docker compose config --quiet`, usando `.env.example` como base temporal. Así, los cambios de Compose —incluido el perfil opt-in `cayu-worker`— se validan en CI junto al build/liveness de SCC. No se añaden workflows ni PRs paralelos.
 
 Commit del workflow: `e5773dacb229b3474120faa2811b5b5e03244469`. Run disparado: `51983391762` (#2385), pendiente en la última consulta. No declarar PASS hasta que los cuatro jobs terminen.
+
+
+## 13.22 Corrección del resumen ejecutivo del README — seis contribuciones — 2026-12-26
+
+Se corrigió una inconsistencia documental en el README raíz: describía cinco agentes aunque el workflow, el preflight y las pruebas canónicas exigen seis contribuciones model-backed. El README ahora incluye al revisor independiente SCC y lo asigna al endpoint RTX A400/Gemma 4 E2B, junto con Technical y Red Team. La asignación RTX 3060 permanece Strategy, Financial e Integrator. Se actualizó el enlace descriptivo del runbook a seis agentes.
+
+No se modificó el workflow ni el runtime en esta corrección. Commit README: `7d5b2c331deda4639469c20e4ca18f9acf4d38c1`.
