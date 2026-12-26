@@ -55,6 +55,7 @@ The integration uses CAYU 0.28.0 native tasks, one recoverable worker and Artifa
 - [Project intake and agent routing](docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md)
 - [Project Director monitoring, schedule and optimization contracts](docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md)
 - [Project Director system master handoff](MASTER-PROJECT-HANDOFF.md)
+- [Executable design standard enforcement](docs/DESIGN_STANDARD_ENFORCEMENT.md)
 - [Dual-GPU five-agent runbook](docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md)
 - Task type: `scc.opportunity.evaluate`
 - Five agents: Strategy, Technical Feasibility, Financial Feasibility, Red Team and Integrator.
