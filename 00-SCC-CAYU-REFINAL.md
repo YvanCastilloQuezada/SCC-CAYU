@@ -2146,3 +2146,8 @@ La incorporación no ejecuta ni activa ECC: no se inicializó el submódulo, no 
 El workflow de evaluación mantiene cinco fases, pero ahora tiene seis contribuciones model-backed: tres dictámenes independientes, Red Team, integrador y revisor SCC independiente. El revisor se ejecuta antes de la verificación determinista y publicación. Rechaza el expediente ante issues critical/important; su identidad, sesión, findings y digest forman parte del dossier. Los seis usos de sesión deben estar medidos antes del handoff.
 
 El revisor se registra en el proveedor A400. Los endpoints GPU permanecen independientes y no se combinan memorias VRAM. Se preserva la correlación del recibo v2 con identidad nativa y generación del claim. CI pendiente para el HEAD actual; no hay afirmación de inferencia GPU live ni E2E integral.
+
+
+### 24.44.1 Corrección de test tras primera CI
+
+El workflow `51977288124` detectó una expectativa antigua de cinco llamadas `step()`; la suite tuvo 305 passed, 1 skipped y ese único fallo. Se actualizó el test de límite de lease para seis contribuciones model-backed (commit `f2b834d4b02b96d4b433f97e708f30e80cb3b373`). La suite debe repetirse antes de declarar el revisor validado.
