@@ -153,6 +153,27 @@ def create_app(
                 principal = principal_resolver(environ)
                 if not isinstance(principal, AuthenticatedPrincipal):
                     raise AuthorizationError("verified design governance principal is missing")
+                design_schemas = {
+                    "/v1/design/phases": ({"project_id", "route", "phase", "status", "evidence"}, set()),
+                    "/v1/design/artifacts": ({"project_id", "artifact_type", "content", "evidence_refs"}, {"review_status"}),
+                    "/v1/design/artifact-reviews": ({"artifact_id", "decision", "rationale"}, set()),
+                    "/v1/design/controls": ({"project_id", "control_key", "status", "rationale", "evidence_refs"}, set()),
+                    "/v1/design/reviews": ({"project_id", "decision"}, {"findings", "conditions"}),
+                    "/v1/design/baselines": ({"project_id", "route"}, set()),
+                    "/v1/design/authorizations": ({"snapshot_id", "snapshot_digest", "authorization_id"}, set()),
+                    "/v1/design/verifications": ({"snapshot_id", "snapshot_digest", "authorization_id", "intent_id", "evidence"}, set()),
+                    "/v1/design/acceptance": ({"snapshot_id", "snapshot_digest", "result", "evidence"}, set()),
+                }
+                schema = design_schemas.get(path)
+                if schema is None:
+                    raise NotFoundError("Design standard route not found")
+                required_fields, optional_fields = schema
+                missing = required_fields - set(body)
+                unsupported = set(body) - required_fields - optional_fields
+                if missing or unsupported:
+                    raise ValidationError(
+                        f"design request fields invalid; missing={sorted(missing)}, unsupported={sorted(unsupported)}"
+                    )
                 if path == "/v1/design/phases":
                     if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
                     result = {"evidence_id": design_standard_store.record_phase(project_id=body["project_id"], route=body["route"], phase=body["phase"], status=body["status"], evidence=body["evidence"], recorded_by=principal.principal_id)}
