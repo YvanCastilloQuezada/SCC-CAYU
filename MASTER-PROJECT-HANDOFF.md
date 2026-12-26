@@ -925,3 +925,10 @@ Se amplió el inventario a PR #23–#28 y se portaron sus capacidades exclusivas
 - Se portaron pruebas de D3, decisiones, recursos, identidad y Copilot; se incorporaron documentos especializados D3, gobernanza y E2E.
 
 No se creó otro ledger ni un segundo store. El servicio de decisiones no expone un endpoint público ni concede permisos por defecto; D3 solo prepara evidencia pendiente de aprobación; el IdP de desarrollo no es productivo. La absorción se hizo después del workflow verde 51893386256 y aún requiere revalidación integral en el nuevo HEAD. Mantener PR #52 Draft y sin merge a main.
+
+
+## 46. Corrección de colisión de ledger y composición D3
+
+Se corrigió una colisión de nombre/esquema: `governance_decisions` permanece como ledger de decisiones de gates A/B/C; las decisiones de revisiones de recursos usan `governance_resource_decisions`. Ambos permanecen en el mismo SQLite canónico, con triggers append-only. Se corrigió además la composición de Copilot HTTP para pasar el adaptador D3 únicamente a SCC API, no al constructor SCCCopilot. Se añadió prueba de la factory de GovernanceDecisionService para confirmar un único SQLiteStore.
+
+La corrida anterior tuvo CAYU y SCC container PASS; OPC y SCC fallaron por estos conflictos. Las correcciones están escritas; falta la nueva suite completa sobre el HEAD actual. Mantener PR #52 Draft, sin merge a main ni producción.
