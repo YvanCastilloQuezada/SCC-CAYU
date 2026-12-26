@@ -1745,3 +1745,13 @@ Incluye los tres perfiles de agente (Prompt Engineering, Component Evaluation y 
 **Estado real:** los perfiles y contratos están versionados; no se afirma que los agentes estén registrados o ejecutándose en CAYU, que los componentes estén instalados ni que las evaluaciones funcionales estén autorizadas. La raíz local de trabajo indicada por el expediente continúa siendo `/home/arki/AGENT-COMPONENTS-LAB`; esta absorción incorpora sus artefactos de gobierno/evaluación al repositorio canónico sin mover repositorios externos.
 
 **Commit de absorción:** `1224a4e1b79db5925b092ae445ce277d9854040c`. La suite CI del nuevo HEAD debe completar antes de considerar validada esta absorción.
+
+
+## 47. Absorción de ECC para OpenCode — 2026-12-26
+
+Se absorbió el contenido del PR #8 directamente en la rama canónica del PR #56: 27 archivos nuevos, el submódulo `vendor/ECC` fijado al commit upstream `794513ac4b188d2bca645a9e44e258c89c8ba92e` (ECC v2.2.3), y una prueba de digest existente ampliada en su archivo canónico. No se creó una rama ni un PR nuevo.
+
+Se incorporaron configuración y contratos de evaluación, esquemas, herramientas de inventario/gestión/plan de pruebas, pruebas de esos componentes y documentación de separación de motores. ECC se mantiene como capacidad especializada de OpenCode; no es un runtime operativo alternativo, no reemplaza CAYU ni adquiere autoridad SCC.
+
+**No ejecutado:** no se inicializó el submódulo, no se ejecutó el instalador, no se hizo `npm install`, no se construyó el plugin ni se activaron hooks/permisos. La disponibilidad del código no equivale a instalación o activación. La CI del nuevo HEAD debe validar los tests incorporados.
+**Commit:** `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
