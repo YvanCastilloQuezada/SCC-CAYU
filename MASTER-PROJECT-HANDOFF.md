@@ -1492,3 +1492,31 @@ Los cuatro trabajos del workflow finalizaron en `success`:
 | `scc-container` | Imagen construida, contenedor aislado iniciado, liveness verificado y contenedor detenido |
 
 El resultado confirma integración de las suites y smoke de contenedor para este HEAD. No equivale a prueba E2E de servicio SCC desplegado con credenciales reales ni a habilitación productiva. Se mantienen visibles las advertencias de dependencias observadas.
+
+## Rechazo de backup SQLite truncado — 2026-12-26
+
+Se añadió en `cayu-app/tests/test_opportunity_dispatch.py` la prueba
+`test_sqlite_rejects_truncated_backup_before_restore`.
+
+El test crea una base SQLite válida, genera una copia mediante
+`sqlite3.Connection.backup()` y simula una transferencia incompleta truncando
+el artefacto. Después intenta validar el archivo mediante una conexión SQLite
+de solo lectura y exige que la operación produzca `sqlite3.DatabaseError`.
+La prueba no abre el artefacto como almacén CAYU escribible ni intenta ejecutar
+un replay sobre la copia inválida.
+
+**Objetivo y alcance:** demostrar que SQLite rechaza el artefacto truncado en
+la validación estructural previa a una restauración. Este test no implementa
+un servicio de backup, un manifiesto criptográfico, checksum externo,
+autenticación de origen, política de retención ni un procedimiento de
+restauración operacional. Tampoco prueba corrupción silenciosa de páginas
+arbitrarias, fallos de almacenamiento o recuperación multi-host. La
+restauración válida continúa cubierta por
+`test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore`.
+
+Commit de prueba: `63161fdc8e4dccbcda73979a0ad18ce3239ecf8f`.
+
+**Estado al documentar:** prueba añadida; ejecución CI pendiente. No declarar
+el rechazo de backup truncado aprobado hasta inspeccionar la ejecución del
+workflow y los logs del job `cayu-app`. PR #56 permanece Draft, abierta y
+sin fusionar; no se habilita ejecución productiva.
