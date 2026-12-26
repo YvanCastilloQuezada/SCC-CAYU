@@ -75,6 +75,18 @@ def _route_b_contracts() -> dict[int, LifecycleContract]:
     }
 
 
+
+def _route_c_contracts() -> dict[int, LifecycleContract]:
+    """Bind all twelve Route C phases to the integrated dossier/review verifier."""
+    return {
+        stage: LifecycleContract(
+            verify_route_c_dossier,
+            verify_route_c_review,
+            frozenset({"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}),
+        )
+        for stage in range(1, 13)
+    }
+
 def build_route_c_lifecycle_service(
     *,
     governance_store: SQLiteGovernanceStore,
