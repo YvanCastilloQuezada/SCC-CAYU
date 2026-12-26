@@ -2173,3 +2173,13 @@ Workflow `51979532270`, HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`: **4/4 j
 - Advertencia Starlette/httpx no bloqueante.
 
 GitHub informa PR #1 `mergeable=true`, `mergeable_state=clean`. El PR sigue abierto/Draft; el CI verde no sustituye la aceptación E2E integral ni autoriza producción.
+
+
+### 24.41.10 Pruebas de los activos de seguridad y despliegue
+
+Se añadió `packages/opc_agents/tests/test_protection_and_inference_presets.py` para:
+- verificar imports de los módulos de protección sin ejecutar operaciones;
+- comprobar que RTX 3060/A400 se mantienen como servicios separados en 11800/11801, sin tensor-split/multi-GPU;
+- validar sintaxis Bash de `install.sh` y `verify.sh` y hacer cumplir la preferencia de no usar comandos `set` ni `exit`.
+
+La prueba no instala servicios ni ejecuta los instaladores. CI pendiente para el nuevo test.
