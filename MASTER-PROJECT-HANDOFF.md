@@ -1609,3 +1609,15 @@ Se corrigieron los fixtures en los tests ya existentes:
 - `cayu-app/tests/test_web_app.py` — commit `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`.
 
 No se cambió código de producción por estos tres fallos. Estado: **CI pendiente de repetición**; no declarar PASS.
+
+
+### 12.2 Reejecución CI de los fixtures corregidos
+
+Workflow `51974441072` (run #2258), commit `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`: **4/4 SUCCESS**.
+- CAYU: 71 passed, `cayu check` sin diagnostics, OPC ArtifactStore 4 passed.
+- SCC Governance: 721 passed, 34 subtests.
+- OPC Agents: 302 passed, 1 skipped.
+- Contenedor SCC: build/liveness/stop SUCCESS.
+- Una advertencia Starlette/httpx permanece visible.
+
+Esto valida el endurecimiento de identidad y las suites para ese commit; no acredita todavía la E2E integral cross-process. El run #2260 (`51974476877`) para el HEAD documental más reciente seguía en ejecución en la última consulta.
