@@ -159,6 +159,11 @@ def create_app(
                 elif path == "/v1/design/artifacts":
                     if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
                     result = {"artifact_id": design_standard_store.record_artifact(project_id=body["project_id"], artifact_type=body["artifact_type"], content=body["content"], owner_id=principal.principal_id, evidence_refs=body["evidence_refs"], review_status=body.get("review_status", "DRAFT"))}
+                elif path == "/v1/design/artifact-reviews":
+                    if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
+                    result = {"artifact_review_id": design_standard_store.review_artifact(
+                        artifact_id=body["artifact_id"], reviewer_id=principal.principal_id,
+                        decision=body["decision"], rationale=body["rationale"])}
                 elif path == "/v1/design/controls":
                     if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
                     result = {"control_id": design_standard_store.record_control(project_id=body["project_id"], control_key=body["control_key"], status=body["status"], rationale=body["rationale"], evidence_refs=body["evidence_refs"], reviewer_id=principal.principal_id)}
