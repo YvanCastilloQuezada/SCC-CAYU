@@ -19,7 +19,7 @@ La recepción no debe convertir todos los proyectos en una evaluación de oportu
 
 Estas funciones son transversales; no son cinco agentes ejecutores ni sustituyen a los especialistas de OPC/CAYU.
 
-## Los dos tipos de proyecto
+## Las tres rutas de proyecto
 
 La clasificación exige un dato explícito `project_kind`. No se infiere por lenguaje libre.
 
@@ -50,7 +50,7 @@ La salida de `build_project_intake` ahora incluye `lifecycle_phases` y `executio
 
 Antes del despacho de implementación, el contrato de intake declara estas precondiciones: decisión de inversión registrada; revisión formal aprobada sin hallazgos bloqueantes; Design Package de once artefactos congelado; Implementation Baseline vinculada al Snapshot/digest exactos; autorización SCC activa para ese alcance. Son precondiciones declaradas por la ruta, no una afirmación de que el runtime ya las haga cumplir automáticamente.
 
-Ruta B expone sus siete etapas propias y no se renumera como Ruta A. Si el tipo de proyecto no está definido, la salida sigue siendo aclaración requerida y no incluye fases ni asignaciones.
+Ruta B expone sus fases canónicas B1–B12; sus siete agrupaciones especializadas se conservan como desglose subordinado. Ruta C expone C1–C12. Si la clasificación no está definida, la salida sigue siendo aclaración requerida y no incluye fases ni asignaciones.
 
 ## Asignación inicial
 
@@ -91,13 +91,13 @@ La ejecución existente realiza tres evaluaciones independientes en paralelo, de
 
 En proyectos existentes no se ejecuta automáticamente en B1. Puede activarse cuando se solicita expresamente o cuando la evaluación alcance un gate de viabilidad/inversión definido por SCC.
 
-## Implementación de este cambio
+## Implementación de las rutas A/B/C
 
 Nuevo módulo: `packages/opc_agents/src/opc_agents/project_intake.py`
 
 - `build_project_intake(event)` valida `project_id` y `request_id`.
-- Selecciona Ruta A o B únicamente con `project_kind=NEW|EXISTING`.
-- Devuelve la etapa inicial y los agentes iniciales existentes en el catálogo.
+- Selecciona Ruta A/B/C únicamente con `project_kind=NEW|EXISTING|HYBRID`; HYBRID exige partición validada de workstreams.
+- Devuelve la etapa inicial, los agentes iniciales existentes en el catálogo y, para C, workstreams validados.
 - Calcula por separado si la política existente exige comité.
 - Devuelve `CLARIFICATION_REQUIRED` y cero asignaciones cuando falta el tipo de proyecto.
 - Expone las funciones transversales como responsabilidades de gobierno/orquestación, no como agentes ejecutores.
@@ -112,7 +112,7 @@ Pruebas nuevas: `packages/opc_agents/tests/test_project_intake.py`
 ## Qué está y qué no está conectado
 
 **Existe en el repositorio:**
-- Contratos de Ruta A (A1–A10) y Ruta B (B1–B7).
+- Contratos de Ruta A/B/C de doce fases; los desgloses especializados A/B permanecen subordinados.
 - Verificadores de expedientes y revisiones y `LifecycleGovernanceService`.
 - Catálogo OPC, selección determinista, Agent Director, especificación de agentes y diseño de equipos.
 - Workflow CAYU de cinco agentes para evaluación de oportunidades.
@@ -123,7 +123,7 @@ Pruebas nuevas: `packages/opc_agents/tests/test_project_intake.py`
 - `maybe_enqueue_committee()` y `handle_committee_task()` son seams que requieren callables de CAYU; el trigger documenta que no es un registro nativo de task.
 - `LifecycleGovernanceService` verifica y persiste transiciones, pero no ejecuta el trabajo de cada etapa.
 - El paquete de Agent Director compila manifiestos y asignaciones, pero su documentación reconoce que el runtime assignment/CAYU registration no está implementado en ese paquete.
-- No se afirma todavía una coordinación automática end-to-end que, desde una única recepción, ejecute todas las etapas A/B, convoque especialistas, recoja sus entregables y solicite la revisión SCC correspondiente.
+- No se afirma todavía una coordinación automática end-to-end que, desde una única recepción, ejecute todas las etapas A/B/C, convoque especialistas, recoja entregables y solicite las revisiones SCC correspondientes.
 
 ## Validación
 
@@ -133,7 +133,7 @@ Comando previsto desde `packages/opc_agents`:
 PYTHONPATH=src python -m pytest -q tests/test_project_intake.py
 ```
 
-Los tests fueron añadidos al repositorio, pero no ejecutados durante este cambio. No declarar PASS, E2E ni despliegue operativo hasta ejecutar la suite y verificar la conexión con el worker CAYU 0.28.0 y el API SCC real.
+Se añadieron pruebas para A/B y para C (partición NEW/EXISTING/SHARED, owners de interfaz, dependencias desconocidas). Los tests no se han ejecutado durante este cambio. No declarar PASS, E2E ni despliegue operativo hasta ejecutar la suite y verificar la conexión con el worker CAYU 0.28.0 y el API SCC real.
 
 ## Próximo cierre técnico
 
@@ -144,4 +144,4 @@ Los tests fueron añadidos al repositorio, pero no ejecutados durante este cambi
 5. Hacer que el gate de inversión y la revisión formal de diseño se resuelvan en SCC y se comprueben como precondiciones del despacho de implementación, reutilizando autorización/Snapshot existentes.
 6. Recibir resultados/artefactos; Project Director actualiza observaciones, QCID evalúa evidencia y Copilot comunica bloqueos/decisiones.
 7. Avanzar solo mediante el gate SCC existente y aceptación del expediente exacto. Nunca por la mera finalización de una tarea CAYU.
-8. Probar Ruta A y Ruta B en escenarios independientes, incluyendo rechazo, aclaración, reintento, recuperación y aislamiento entre proyectos.
+8. Probar Ruta A, B y C en escenarios independientes, incluyendo rechazo, workstreams huérfanos, interfaces SHARED incompletas, reintento, recuperación y aislamiento entre proyectos.
