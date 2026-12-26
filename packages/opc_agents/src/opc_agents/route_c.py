@@ -266,6 +266,18 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
         raise RouteCValidationError("workstream decisions are only supplied in C6")
     elif data.stage > 6:
         decisions = dict(data.previous_dossier.workstream_decisions)
+    authorized_ids = _strings(data.authorized_workstream_ids, "authorized_workstream_ids")
+    if data.stage == 11:
+        approved_ids = sorted(key for key, value in decisions.items()
+                              if value == WorkstreamDecision.APPROVED.value)
+        if authorized_ids != approved_ids:
+            raise RouteCValidationError("C11 authorized workstreams must exactly match SCC-approved workstreams")
+    elif data.stage == 12:
+        if authorized_ids:
+            raise RouteCValidationError("C12 inherits authorized workstreams from C11")
+        authorized_ids = list(data.previous_dossier.authorized_workstream_ids)
+    elif authorized_ids:
+        raise RouteCValidationError("authorized workstream IDs are only valid in C11")
     interfaces = _strings(data.interface_ids, "interface_ids")
     snapshot_id = data.snapshot_id.strip() if isinstance(data.snapshot_id, str) else ""
     snapshot_digest = data.snapshot_digest_sha256.strip() if isinstance(data.snapshot_digest_sha256, str) else ""
@@ -298,7 +310,8 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
         "stage": data.stage, "stage_name": STAGE_DEFINITIONS[data.stage]["name"],
         "status": "READY_FOR_SCC_REVIEW", "workstreams": workstreams,
         "deliverables": deliverables, "evidence_refs": evidence,
-        "workstream_decisions": decisions, "authorized_workstream_ids": authorized_ids,\n        "interface_ids": interfaces,
+        "workstream_decisions": decisions, "authorized_workstream_ids": authorized_ids,
+        "interface_ids": interfaces,
         "snapshot_id": snapshot_id, "snapshot_digest_sha256": snapshot_digest,
         "authorization_ref": authorization_ref, "dispatch_intent_ref": intent_ref,
         "previous_stage": previous_stage,
