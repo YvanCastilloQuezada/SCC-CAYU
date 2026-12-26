@@ -384,7 +384,7 @@ def test_rejects_canonical_intent_without_authenticated_workload_owner():
     intent = _intent()
     intent.submission_worker_id = None
 
-    with pytest.raises(CayuEvidenceError, match="authenticated workload claim owner"):
+    with pytest.raises(CayuEvidenceError, match="authenticated workload submission identity"):
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
