@@ -3,7 +3,7 @@
 Fecha de actualización: 2026-12-26  
 Línea de trabajo: `docs/intake-evaluation-sequence-20261226`  
 PR de integración: [#56](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/56)  
-Estado: rama documental derivada de HEAD `fc60a4ce6a81bbfda3d0bf8170505e806724229a`; no fusionada.
+Estado: rama de integración existente del PR #56; Draft, abierta y sin fusionar. HEAD vigente: `0e5448734bff24a94a926c3702b0300ac61e7c9f`.
 
 ## 1. Decisión arquitectónica vigente
 
@@ -1580,3 +1580,21 @@ utilizan fixtures y no sustituyen la E2E real.
 No se fusiona ni se habilita ejecución productiva por el solo hecho de haber
 añadido estos cambios. Se preserva SQLite como almacén de esta fase; no se
 introduce PostgreSQL.
+
+
+## 12. Consolidación de identidad del worker y continuidad E2E — 2026-12-26
+
+Se integró el endurecimiento de identidad de ejecución directamente en la rama existente del PR #56; no se mantiene un PR paralelo para estos cambios. El PR #57 se cerró sin merge tras consolidar su contenido.
+
+**HEAD integrado:** `0e5448734bff24a94a926c3702b0300ac61e7c9f`.
+
+- El worker valida que el `worker_id` activo coincide con `task.worker_id` nativo y exige `claim_generation` positivo.
+- El recibo v2 y el resultado durable contienen `executor_identity` y `claim_generation`.
+- El endpoint de inspección expone worker, generación y lease desde el registro nativo.
+- SCC valida la igualdad entre Task nativo, resultado durable y recibo, tanto en verificación como en reconciliación.
+- Se añadieron pruebas negativas para sustitución de identidad y generación.
+- Los cambios y sus límites se registran en `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, documento de ruta E2E existente.
+
+**CI:** workflow `51974254804` (run #2256). En la última inspección, `opc_agents` y `scc-container` habían terminado SUCCESS; `cayu-app` y `scc_governance` seguían en ejecución. No se declara CI completa hasta consultar el resultado terminal de los cuatro jobs.
+
+**Límite:** esto endurece la correlación del ejecutor, pero no prueba por sí solo el E2E cross-process SCC→CAYU. El siguiente paso es ampliar las pruebas E2E existentes, no crear otra ruta ni otro harness paralelo. Se mantiene SQLite; no se introduce PostgreSQL. No se fusiona el PR ni se habilita producción.
