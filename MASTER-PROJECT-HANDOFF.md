@@ -1909,3 +1909,36 @@ El log recibido el 2026-12-26 corresponde a la rama local `feat/scc-cayu-cockpit
 - Siguiente auditoría: matriz PR→archivos cambiados→presencia/versión canónica→tests que cubren el cambio→disposición (absorbido, sustituido o falta integrar). Solo después se eliminarán ramas redundantes de forma selectiva.
 - La E2E integral sigue siendo la siguiente puerta técnica; los cuatro jobs de CI no la sustituyen.
 
+
+
+## 13.25 Conciliación de contenido de PR cerrados — archivos ausentes y sustituciones verificadas — 2026-12-26
+
+Se completó el inventario de archivos cambiados de los PR cerrados sin merge propio. Se consultaron todas las páginas de archivos de PR #6, #10, #52 y #56 (no se asumió que la primera página fuera el inventario completo) y se compararon las rutas contra el árbol Git recursivo del HEAD canónico `000c88ca7bddf84f49bcd18710c7c214415983eb` (706 rutas).
+
+### Cobertura de rutas
+
+Los archivos cambiados de los PR #4–#6, #8, #12, #14–#15, #17, #19, #22–#42, #50–#57 existen en el árbol canónico, con las excepciones de rutas obsoletas o sustituidas que se enumeran abajo. Esto demuestra presencia de rutas, no igualdad byte a byte ni equivalencia funcional automática. Para los PR fusionados #2, #11, #43–#49, #53, #55 y #56, se mantiene su condición histórica de merge; PR #56 quedó incorporado en PR #1.
+
+### Excepciones de ruta conciliadas
+
+| PR | Ruta que no existe en el árbol canónico | Disposición |
+|---|---|---|
+| #7, #10, #16 | `cayu-app/scripts/run_cayu_http_server.py` | Entry point histórico sustituido. La composición actual usa el servidor CAYU CLI y el router integrado; no se conserva un segundo launcher HTTP. |
+| #9 | `docs/architecture/ENTERPRISE_OPERATING_MODEL.md` | Contenido de organización empresarial y límites de autoridad está consolidado en `00-SCC-CAYU-REFINAL.md` §4 y `docs/strategy/OPERATING_ARCHITECTURE.md`. No se crea otra copia paralela. |
+| #10 | `packages/opc_agents/tests/protection/test_code_quarantine.py`, `test_security_guard.py` | Las pruebas antiguas no estaban presentes. Se añadieron pruebas de comportamiento actuales en `packages/opc_agents/tests/test_protection_controls.py` para rutas permitidas, bloqueo, rate limit, cuarentena, liberación e integridad. Se inyectó la ruta del log de SecurityGuard para aislar los tests y evitar escribir en un archivo global durante las pruebas. |
+| #13 | `cayu-app/scripts/run_cayu_http_server.py`, `cayu-app/tests/test_scc_workload_identity.py`, `docs/SCC_WORKLOAD_AUTHENTICATION.md` | El launcher antiguo fue sustituido por el entrypoint CAYU actual. El contrato de identidad se consolidó en `docs/SCC-WORKLOAD-IDENTITY.md` y los tests vigentes en `packages/opc_agents/tests/test_scc_dispatch_workload_identity.py` y la suite SCC de workload identity. |
+| #18 | `docs/AI-SOFTWARE-FACTORY-OPERATING-STANDARD.md`, `docs/DOCUMENTATION-AND-EVIDENCE-INDEX.md`, `docs/OPENCODE-ECC-CAYU-SKILL-CAPABILITY-QUALIFICATION.md`, `docs/PROJECT-DIRECTION-AND-MEMORY-ARCHITECTURE.md` | El contenido operativo y las decisiones vigentes están absorbidos por el documento rector `00-SCC-CAYU-REFINAL.md`, el handoff `MASTER-PROJECT-HANDOFF.md`, `docs/OPENCODE-23-CAPABILITIES-INTEGRATION-PLAN.md` y los documentos ECC bajo `docs/architecture/`. Los estados históricos de ramas/PR del índice de 2026-12-21 no se copian como estado actual. |
+| #20 | `packages/opc_agents/src/opc_agents/governed_admission.py`, `packages/opc_agents/tests/test_agent_preparation.py`, `packages/opc_agents/tests/test_governed_admission.py` | `governed_admission.py` se excluyó porque representaba un segundo seam de admisión anterior. La preparación actual se mantiene en `agent_preparation.py` y `lifecycle_preparation.py`; la autorización y dispatch nativos permanecen en SCC → CAYU `TaskCreationOperation`. Las pruebas vigentes están en `test_lifecycle_preparation.py` y las pruebas del dispatch nativo. |
+| #21 | `docs/TRANSVERSAL-LIFECYCLE-INTEGRATION-GAP-MAP.md` | El mapa histórico D1–D5 y sus resultados se absorbieron en el handoff y en los documentos canónicos de lifecycle, preparación D3, E2E y persistencia. No se mantiene un segundo ledger de continuidad con estados históricos contradictorios. |
+
+### Pruebas de protección añadidas en esta consolidación
+
+Se incorporó `packages/opc_agents/tests/test_protection_controls.py` con cinco pruebas de comportamiento. El cambio de `SecurityGuard` añade el parámetro opcional `violation_log_path`; el valor por defecto conserva compatibilidad, mientras los tests pueden usar su propio directorio aislado. No se ejecuta ni se modifica el sistema de archivos del usuario.
+
+**Estado de validación:** el código y las pruebas ya están en la rama canónica. La aprobación depende de los dos runs de GitHub Actions disparados por el nuevo HEAD; no se declara PASS hasta que ambos terminen con los cuatro jobs verdes.
+
+### Límite de esta auditoría
+
+La comprobación de rutas y la lectura de las excepciones permite clasificar las sustituciones principales, pero no es una comparación semántica línea por línea de cada versión histórica de cada archivo modificado. Los PR #4–#57 quedan conciliados a nivel de inventario de archivos y disposición de excepciones; no se afirma que todos sus commits sean ancestros del PR #1 ni que cada versión histórica sea idéntica al código actual.
+
+No se borran ramas remotas todavía. La eliminación se hará después de validar CI de estas pruebas y comprobar que ninguna rama cerrada es base de otra rama que aún deba conservarse. No se elimina historial de commits ni se fuerza ningún merge a `main`.
