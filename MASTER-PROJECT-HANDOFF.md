@@ -2044,3 +2044,24 @@ La prueba deberá inicializar la base SCC mediante las APIs/servicios de gobiern
 ### Estado
 
 Inspección estática de los puntos de entrada, contratos y dependencias: completada. La implementación del harness multiproceso completo y su ejecución CI siguen pendientes; no se declara E2E PASS. El siguiente cambio de código debe añadir esa prueba al workflow CI existente, evitando otro workflow/PR redundante.
+
+## 13.26. Verificación CI y preparación E2E multiproceso — 2026-12-26
+
+Se verificaron las ejecuciones asociadas al commit `1f9d5ed06fb4f808123adfce2e8de8f8e8784fb2`:
+
+- Push run `52009898715`: **success**, 4/4 jobs.
+- Pull request run `52009903279`: **success**, 4/4 jobs.
+- En ambos finalizaron correctamente `opc_agents`, `cayu-app`, `scc_governance` y `scc-container`.
+- PR #1 continúa abierto y en Draft. No se integró a `main`.
+
+La lectura de implementación confirma:
+1. El registro de inferencia OPC exige dos endpoints distintos y valida `GET /v1/models` contra los IDs configurados. Registra seis roles con asignación explícita entre los dos proveedores.
+2. El worker nativo `operations.opportunity_worker:run_opportunity_worker` ejecuta el preflight productivo por defecto antes de reclamar tareas. No se introducirá una variable de entorno para omitirlo.
+3. El endpoint interno CAYU `POST /app/internal/scc/opportunity-evaluations` valida un bearer independiente y delega al bridge real `submit_opportunity_evaluation`.
+4. La creación de tareas usa identidad determinista derivada del intent y la operación nativa exacta de CAYU; una tarea existente sin receipt de creación coincidente no se adopta como replay válido.
+5. El worker verifica autorización SCC, lease, worker ID y claim generation antes de ejecutar el workflow.
+6. La configuración de almacenamiento de CAYU rechaza explícitamente backends no SQLite. SCC y CAYU mantienen bases SQLite separadas.
+7. Ya existe una prueba SCC multiproceso que prepara proyecto, plan, autorización, intent y reserva presupuestaria mediante servicios de dominio, inicia SCC HTTP independiente y valida claim/fencing/submission/readback. Es reutilizable como base, pero no sustituye el E2E completo SCC+CAYU+worker.
+
+**Estado:** CI de las suites existentes aprobado. E2E completo aún no ejecutado. La siguiente implementación debe reutilizar el ciclo SCC ya probado y añadir CAYU HTTP y worker nativo como procesos independientes, dos servidores de inferencia deterministas con respuestas que cumplan los esquemas JSON del workflow, y verificaciones de receipt, artefacto, digest, reconciliación y replay. La inferencia real sobre GPU permanece como validación local separada. No declarar E2E aprobado hasta tener evidencia de ejecución de esa ruta completa.
+
