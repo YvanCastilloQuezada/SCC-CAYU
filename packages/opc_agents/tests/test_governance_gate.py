@@ -175,7 +175,7 @@ def test_route_c_stage_12_cannot_skip_predecessor(store):
         store, decision_id="DEC-C12", idempotency_key="idem-C12",
         route="C", stage=12,
     )
-    with pytest.raises(GovernanceError, match="requires an accepted stage 11"):
+    with pytest.raises(GovernanceError, match="requires all earlier accepted transitions"):
         store.commit_transition(
             credential="human-approve", transition_id="TR-C12",
             idempotency_key="transition-C12", decision_id=decision.decision_id,
