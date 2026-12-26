@@ -1,6 +1,19 @@
-# Ruta A — Etapas 5 a 10
+# Ruta A — Etapas especializadas 5 a 10
 
-Este documento describe los contratos de entrega secuencial. Estas etapas pertenecen a la **Ruta A: creación de un producto nuevo**. No deben aplicarse automáticamente a la Ruta B de intervención de un producto existente.
+Este documento describe contratos de entrega secuencial para la **Ruta A: creación de un producto nuevo**. Es una especificación especializada subordinada al mapa corporativo de doce fases A1–A12 de `00-SCC-CAYU-REFINAL.md`, secciones 6.2 y 22. No constituye una segunda ruta ni sustituye las fases de discovery, prefactibilidad, factibilidad, decisión de inversión, autorización o aceptación.
+
+## Correspondencia con las doce fases canónicas
+
+| Etapa especializada de este documento | Correspondencia canónica | Regla de interpretación |
+|---|---|---|
+| Etapa 5 — Plan de negocio | Insumos de A2–A4 y decisión A5 | El plan aporta evidencia comercial/financiera a prefactibilidad y factibilidad. No equivale por sí solo a la decisión de inversión SCC de A5. |
+| Etapa 6 — Desarrollo | A6–A10 | Agrupa definición/requisitos, UX/UI/arquitectura, seguridad/integración/pruebas, revisión formal y baseline. No habilita ejecución antes de A11. |
+| Etapa 7 — Ejecución e implementación | A11 | Solo se ejecuta contra Snapshot/digest y autorización SCC exactos, mediante CAYU dentro del alcance autorizado. |
+| Etapa 8 — Lanzamiento y comercialización | A12, después de aceptación | El lanzamiento externo requiere aceptación y autorización explícita; no se infiere de completar la implementación. |
+| Etapa 9 — Operación y mantenimiento | A12 | La operación comienza con ownership, controles y criterios de aceptación; SLA declarados no demuestran desempeño. |
+| Etapa 10 — Optimización y evolución | A12 y eventual nuevo ciclo | La mejora continua conserva trazabilidad. Una iniciativa mayor abre un ciclo gobernado nuevo sin sobrescribir el historial. |
+
+Las etapas 5–10 son agrupaciones de trabajo especializadas, no una renumeración de A5–A10. En caso de aparente discrepancia prevalece la secuencia A1–A12 del documento rector; los controles específicos de este documento se conservan y se aplican dentro de la fase canónica correspondiente.
 
 ## Regla común de gobierno
 
