@@ -33,7 +33,7 @@ _MAX_BODY_BYTES = 1_048_576
 _COPILOT_USE_PERMISSION = "copilot:use"
 _EXECUTION_DISPATCH_PERMISSION = "execution:dispatch"
 _EXECUTION_RECONCILE_PERMISSION = "execution:reconcile"
-_EXECUTION_WORKER_PERMISSION = "execution:worker"
+_EXECUTION_WORKER_PERMISSION = "execution:worker"\n_ROUTE_C_AUTHORIZE_PERMISSION = "route-c:authorize-execution"
 
 
 def _json_default(value: Any) -> Any:
@@ -78,7 +78,7 @@ def create_app(
         try:
             body = _read_json_body(environ) if method in {"POST", "PUT", "PATCH"} else {}
             query = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=False)
-            if path.startswith("/v1/copilot/"):
+            if method == "POST" and path == "/v1/route-c/c11/authorize":\n                if route_c_application is None:\n                    raise RuntimeUnavailableError("Route C application service is not configured")\n                if principal_resolver is None:\n                    raise AuthorizationError("trusted principal resolver is required for Route C")\n                principal = principal_resolver(environ)\n                if not isinstance(principal, AuthenticatedPrincipal):\n                    raise AuthorizationError("verified Route C principal is missing")\n                if _ROUTE_C_AUTHORIZE_PERMISSION not in principal.permissions:\n                    raise AuthorizationError("principal lacks Route C authorization permission")\n                result = route_c_application.authorize_stage_11(\n                    principal=principal, payload=body\n                )\n                status = "201 Created" if result.get("created_or_reused") == "CREATED" else "200 OK"\n            elif path.startswith("/v1/copilot/"):
                 if copilot_sessions is None:
                     raise RuntimeUnavailableError("Copilot session service is not configured")
                 if principal_resolver is None:
