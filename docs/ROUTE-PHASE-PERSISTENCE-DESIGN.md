@@ -184,3 +184,12 @@ La verificación final SCC se amplió para recibir un `intent_reader` y recupera
 La composición nativa SCC-CAYU inyecta `ExecutionGovernanceStore.get_intent` como lector canónico. La verificación falla cerrada si no se proporciona el lector, el intent no existe o cualquiera de esos campos difiere. El digest de evidencia incorpora las referencias de autorización, intent y Snapshot verificadas.
 
 Se añadieron pruebas que proporcionan un intent persistido simulado y verifican rechazos de receipt alterado. La identidad de workload independiente sigue sin estar demostrada: no se debe equiparar el actor SCC, el worker de despacho ni el task ID a una identidad autenticada del proceso CAYU sin un contrato verificable. Ese control queda abierto.
+
+
+### 10.2 Cobertura negativa del intent canónico
+
+Se añadieron pruebas parametrizadas que modifican el registro devuelto por el lector canónico en `authorization_id`, `snapshot_id`, `approved_snapshot_digest`, `runtime_execution_id` y `state`. Cada modificación debe ser rechazada por el verificador SCC. Se añadieron además casos para intent inexistente y lector no configurado.
+
+Commit: `a79db9129b8e47cc40b9fcaab67514c3d91f91c0`.
+
+La consulta de ejecuciones CI por SHA no devolvió un workflow asociado en el momento de documentar este cambio. No se infiere que las pruebas hayan sido ejecutadas ni se declara PASS. La identidad autenticada del workload permanece como brecha independiente.
