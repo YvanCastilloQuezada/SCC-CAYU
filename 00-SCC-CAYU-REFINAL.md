@@ -2146,7 +2146,7 @@ El uso durable requiere las seis sesiones. El reviewer se registra en A400; RTX 
 
 ### 24.41.7 Estado de PR y límites
 
-El PR #56 fue consolidado en el PR #1 mediante merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, cuyos padres son el HEAD consolidado de #56 y el HEAD actualizado de #1. La rama fundacional de #1 fue fast-forwarded a ese commit. **Solo queda PR #1 abierto**. Su base es `main` y GitHub informa `mergeable=true` tras incorporar la cabeza de main como segundo padre en el merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`. CI #2313 está pendiente; no se fusiona el PR ni se declara listo para producción.
+El PR #56 fue consolidado en el PR #1 mediante merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, cuyos padres son el HEAD consolidado de #56 y el HEAD actualizado de #1. La rama fundacional de #1 fue fast-forwarded a ese commit. **Solo queda PR #1 abierto**. Su base es `main` y GitHub informa `mergeable=true` tras incorporar la cabeza de main como segundo padre en el merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`. CI #2316 terminó 4/4 SUCCESS; el PR #1 está clean/mergeable frente a main, pero permanece abierto/Draft y no se fusiona automáticamente.
 
 Las suites de componentes están verdes en el run #2301. La E2E integral en una sola corrida —SCC HTTP independiente, CAYU HTTP, worker nativo independiente, SQLite persistente, ArtifactStore real, recibo/readback, reconciliación, interrupción, recuperación y replay— todavía no está acreditada. Tampoco se ha demostrado inferencia GPU live ni terminación remota de inferencia tras cancelación.
 
@@ -2162,3 +2162,14 @@ Los presets mantienen RTX 3060 y RTX A400 como servicios separados; se actualiza
 No se importó `cayu-app/scripts/run_cayu_http_server.py`: el launcher separado quedó supersedido por el CLI nativo `cayu serve` y el router de integración ya existente. Tampoco se recuperó la copia antigua de `docs/00-RUTA-COMPLETA-E2E-SCC-CAYU.md`; se conserva el documento canónico en raíz y el puntero de compatibilidad.
 
 El PR #1 ahora es mergeable frente a main, pero permanece abierto/Draft hasta el CI nuevo y la E2E integral.
+
+### 24.41.9 Validación final de integración de main — run #2316
+
+Workflow `51979532270`, HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`: **4/4 jobs SUCCESS** tras incorporar main, los módulos de protección, los presets de inferencia y la corrección de puertos:
+- CAYU: 71 passed; `cayu check` diagnostics vacíos; ArtifactStore adapter 4 passed.
+- OPC Agents: 306 passed, 1 skipped.
+- SCC Governance: 724 passed, 34 subtests.
+- SCC container: build/start/liveness/stop SUCCESS.
+- Advertencia Starlette/httpx no bloqueante.
+
+GitHub informa PR #1 `mergeable=true`, `mergeable_state=clean`. El PR sigue abierto/Draft; el CI verde no sustituye la aceptación E2E integral ni autoriza producción.
