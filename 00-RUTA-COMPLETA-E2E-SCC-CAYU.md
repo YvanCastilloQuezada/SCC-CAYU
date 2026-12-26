@@ -1117,3 +1117,46 @@ La inspección del código confirma:
 **Diseño de implementación:** A11 debe ser un servicio SCC específico que consuma las decisiones humanas persistidas y aprobadas, valide el Snapshot exacto y reutilice la única autorización/intent SCC para el despacho CAYU. A12 debe verificar recibos y artefactos recuperados, su correlación con autorización/intent/Snapshot/tarea/ejecutor, resultados QCID y aceptación humana. Ambas fases deben referenciar registros existentes por ID y digest; no crear una segunda autorización ni un segundo almacén de decisiones.
 
 **Estado:** CI del commit de código corregido: PASS (8/8 ejecuciones de jobs contando push y PR). A11/A12: diseño delimitado, implementación pendiente. E2E integral: no demostrada.
+
+
+## 24.13 Reconciliación del contrato real de baseline y fases — 2026-12-26
+
+La inspección directa de `packages/scc_governance/src/scc_core/design_standard.py` corrige una conclusión demasiado amplia de §24.12: **SCC ya contiene infraestructura ejecutable de baseline, Snapshot, autorización, verificación y aceptación**. No corresponde crear un segundo contrato de Snapshot ni otro almacén.
+
+### Implementación existente comprobada en el código
+
+- `DesignStandardStore` mantiene en la base SQLite canónica las tablas `design_phase_evidence`, `design_artifacts`, `design_reviews`, `design_snapshots`, `design_verifications` y `design_acceptance`.
+- `freeze_baseline(project_id, route, created_by)` crea un Snapshot inmutable por revisión y guarda el digest y manifiesto.
+- `authorize_execution(snapshot_id, snapshot_digest, authorization_id)` recupera la autorización existente mediante `ExecutionGovernanceStore.get_authorization()`; exige ALLOW, no revocada, no expirada, Snapshot ID y digest exactos, y cambia el Snapshot de FROZEN a AUTHORIZED. El método no crea una autorización.
+- `verify_execution(... authorization_id, intent_id ...)` exige intent SCC SUCCEEDED, autorización activa, relación intent/autorización exacta y coincidencia de Snapshot ID/digest antes de registrar la verificación.
+- `accept(...)` exige estado VERIFIED y bloquea una segunda decisión terminal contradictoria.
+- Los triggers protegen de UPDATE/DELETE los artefactos, controles, revisiones y Snapshots.
+
+### Alineación ordinal que debe respetarse
+
+`DESIGN_PHASES` está indexado desde cero (0–11), mientras que las fases canónicas A1–A12 se expresan desde uno. Por tanto:
+
+| Fase canónica | Índice interno | Contrato en DesignStandard |
+|---|---:|---|
+| A9 — revisión formal | 8 | FORMAL_DESIGN_REVIEW |
+| A10 — especificación/baseline | 9 | TECHNICAL_SPECIFICATION_BASELINE |
+| A11 — autorización/ejecución | 10 | SCC_AUTHORIZATION_CAYU_EXECUTION |
+| A12 — verificación/aceptación | 11 | VERIFICATION_ACCEPTANCE_OPERATION |
+
+La evidencia requerida por `record_phase(phase=10)` —Snapshot ID, digest y authorization ID— corresponde al índice interno A11, no a A10. El baseline A10 es el índice 9 y se materializa mediante el flujo de artefactos/revisión y `freeze_baseline()`. Esta distinción evita desplazar fases o inventar un contrato paralelo.
+
+### Cobertura de pruebas localizada
+
+`packages/scc_governance/tests/test_design_standard.py` incluye pruebas de:
+- rechazo de autorización inexistente;
+- rechazo de aceptación antes de verificación de ejecución CAYU;
+- rechazo de verificación con autorización inexistente;
+- rechazo de decisiones terminales contradictorias.
+
+Estas pruebas no demuestran por sí solas el recorrido completo con SCC HTTP, CAYU HTTP y worker nativo. Tampoco se ha inspeccionado en esta revisión una prueba que construya una autorización ALLOW real, ejecute el worker, persista el intent SUCCEEDED y complete `verify_execution()` y `accept()` con el mismo Snapshot. Esa es la siguiente frontera de pruebas.
+
+### Decisión técnica
+
+No añadir `RouteAPhase10BaselineDossier`, otro Snapshot store ni otra autorización. Reutilizar `DesignStandardStore` y `ExecutionGovernanceStore`. El trabajo siguiente debe endurecer y probar el puente entre el ledger de fases canónicas Route A, el baseline congelado de `DesignStandardStore` y el intent/receipt real CAYU. En particular, comprobar que el índice interno 9 de baseline y el índice 10 de autorización no puedan confundirse con la numeración externa A10/A11.
+
+**Estado:** infraestructura SCC de baseline y fases 10/11 (índices internos) existente; cobertura unitaria parcial localizada; E2E multiproceso completa aún NO demostrada. No se atribuye PASS a pruebas no ejecutadas durante esta inspección.
