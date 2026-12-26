@@ -30,7 +30,7 @@ All routes require the SCC API bearer boundary plus an injected trusted principa
 | `POST /v1/design/controls` | `design:review` | Record a critical control result |
 | `POST /v1/design/reviews` | `design:review` | Record formal design review |
 | `POST /v1/design/baselines` | `design:manage` | Freeze the design baseline |
-| `POST /v1/design/authorizations` | `design:authorize-execution` | Bind an existing SCC decision reference to the exact Snapshot/digest |
+| `POST /v1/design/authorizations` | `design:authorize-execution` | Consume the existing SCC execution authorization for the exact Snapshot/digest |
 | `POST /v1/design/acceptance` | `design:accept` | Record acceptance/rejection against the exact Snapshot/digest |
 
 The principal ID is taken from the trusted resolver, not from the request body.
@@ -49,7 +49,7 @@ The implementation persists and validates the route identifier and applies the c
 1. Phase evidence and artifact content are submitted by callers; the service does not autonomously conduct user research, financial analysis, threat modeling, UX design or test execution.
 2. Evidence references are stored and digest-bound, but this module does not independently fetch or validate every referenced external artifact.
 3. The API relies on the host-injected trusted principal resolver and permissions. It does not itself provide a production human IdP.
-4. The authorization endpoint records a Snapshot-bound authorization reference. It does not yet prove that the referenced decision is an approved record in the canonical SCC governance decision service.
+4. The authorization endpoint looks up the existing ExecutionGovernanceStore authorization and requires ALLOW, unrevoked, unexpired, and exact Snapshot ID/digest. It does not mint a second authorization. It still relies on the existing SCC authorization creation path to have checked its own decision inputs.
 5. The design authorization binding is not yet consumed by the existing governed dispatch path. This must be completed before claiming the design baseline is a real dispatch precondition or that end-to-end execution is enforced.
 6. No live CAYU execution, product release or E2E Route A/B/C/Q run is claimed by these unit contracts.
 
