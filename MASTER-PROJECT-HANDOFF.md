@@ -950,3 +950,13 @@ Flujo obligatorio: Copilot recibe la necesidad; SCC registra el expediente sin a
 Esta secuencia no afirma que cada transición esté automatizada. La existencia de contratos o endpoints no acredita enforcement. Se debe demostrar cada gate con pruebas de transición y rechazo. El flujo productivo permanece bloqueado mientras falte la evidencia E2E de creación durable y recibo/replay nativo CAYU.
 
 La definición normativa completa está en `00-SCC-CAYU-REFINAL.md`, sección 7. No se crea un nuevo ciclo ni se reemplazan las doce fases A/B/C.
+
+
+## 13. Bloqueos de implementación detectados — 2026-12-26
+
+La revisión del código identificó dos trabajos de implementación obligatorios antes de declarar el flujo de ingreso endurecido:
+
+1. Reconciliar el contrato de doce fases de Ruta A con los diez contratos históricos A1–A10 de `LifecycleGovernanceService`. No renumerar etapas ni cambiar artefactos sin matriz de compatibilidad.
+2. Añadir al almacén SCC enforcement transaccional de predecesor aceptado. `commit_transition()` valida actualmente la decisión exacta y la idempotencia, pero el código inspeccionado no exige la transición anterior. La secuencia no debe depender únicamente del llamador.
+
+Pruebas requeridas: saltos de etapa, ruta alterada, decisión rechazada/devuelta, dos transiciones concurrentes, replay idéntico, clave reutilizada con contenido distinto y recuperación SQLite. Estado: identificado por inspección estática; aún no implementado ni probado en esta rama.
