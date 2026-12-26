@@ -220,7 +220,7 @@ class SQLiteGovernanceStore:
         route = _required(route, "route").upper()
         if route not in {"A", "B", "C"}:
             raise GovernanceError("route must be A, B or C")
-        route_limit = {"A": 10, "B": 7, "C": 12}[route]
+        route_limit = {"A": 12, "B": 7, "C": 12}[route]
         if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= route_limit:
             raise GovernanceError("stage is outside the selected lifecycle route")
         digest = _required(dossier_digest_sha256, "dossier_digest_sha256")
@@ -280,7 +280,7 @@ class SQLiteGovernanceStore:
         route = _required(route, "route").upper()
         if route not in {"A", "B", "C"}:
             raise GovernanceError("route must be A, B or C")
-        route_limit = {"A": 10, "B": 7, "C": 12}[route]
+        route_limit = {"A": 12, "B": 7, "C": 12}[route]
         if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= route_limit:
             raise GovernanceError("stage is outside the selected lifecycle route")
         dossier_digest_sha256 = _required(dossier_digest_sha256, "dossier_digest_sha256")
