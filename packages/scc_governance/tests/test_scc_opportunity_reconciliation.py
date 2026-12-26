@@ -190,6 +190,7 @@ def _fixture():
         "artifact_id": "artifact-1",
         "artifact_store_id": "store-1",
         "dossier_digest_sha256": dossier["digest_sha256"],
+        "usage_digest_sha256": usage_digest,
         "snapshot_id": snapshot["snapshot_id"],
         "snapshot_digest": snapshot["snapshot_digest"],
         "content_digest_sha256": content_digest,
@@ -217,6 +218,7 @@ def _fixture():
         "artifact_id": "artifact-1",
         "artifact_store_id": "store-1",
         "dossier_digest": dossier["digest_sha256"],
+        "usage_digest_sha256": usage_digest,
         "snapshot_id": snapshot["snapshot_id"],
         "snapshot_digest": snapshot["snapshot_digest"],
         "receipt": receipt,
@@ -763,6 +765,30 @@ def test_verifier_rejects_receipt_workload_identity_substitution():
     raw = json.loads(json.dumps(raw))
     raw["result"]["receipt"]["workload_identity_ref"] = "workload:" + "b" * 64
     with pytest.raises(ConflictError, match="workload_identity_ref"):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
+
+
+def test_reconciliation_rejects_per_session_usage_total_mismatch():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    raw = json.loads(json.dumps(raw))
+    raw["result"]["usage"]["steps"]["strategic"]["total_tokens"] = 99
+
+    with pytest.raises(ValidationError, match="usage total does not reconcile for strategic"):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
+
+
+def test_reconciliation_rejects_usage_digest_substitution():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    raw = json.loads(json.dumps(raw))
+    raw["result"]["receipt"]["usage_digest_sha256"] = "0" * 64
+
+    with pytest.raises(ConflictError, match="usage_digest_sha256"):
         verify_cayu_opportunity_evidence(
             raw, authorization=auth, intent=intent, snapshot=snapshot,
             artifact_reader=lambda _task_id, _artifact_id: artifact,
