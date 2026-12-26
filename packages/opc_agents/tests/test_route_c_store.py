@@ -70,3 +70,29 @@ def test_route_c_review_cannot_be_stored_against_another_dossier(tmp_path):
     )
     with pytest.raises(RouteCStoreError, match="does not match"):
         store.put_review("dossier-store-1", replace(review, decision="REJECTED"))
+
+def test_route_c_review_governance_decision_binding_is_immutable_and_exact(tmp_path):
+    store = SQLiteRouteCStore(tmp_path / "scc.sqlite3")
+    dossier = make_dossier()
+    store.put_dossier("dossier-store-1", dossier)
+    review = record_route_c_review(
+        dossier, review_id="review-bound-1", decision="ACCEPTED",
+        reviewer_ref="scc:reviewer-1", reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    store.put_review("dossier-store-1", review)
+    binding = {
+        "review_id": review.review_id,
+        "decision_id": "decision-human-1",
+        "decision_record_digest_sha256": "a" * 64,
+        "created_at": "2026-12-26T00:00:00+00:00",
+    }
+    store.bind_review_decision(**binding)
+    assert store.get_review_decision_binding(review.review_id) == binding
+    store.bind_review_decision(**binding)
+    with pytest.raises(RouteCStoreError, match="already bound"):
+        store.bind_review_decision(
+            review_id=review.review_id, decision_id="decision-human-2",
+            decision_record_digest_sha256="b" * 64,
+            created_at="2026-12-26T00:01:00+00:00",
+        )
+    assert store.get_dossier_for_review(review.review_id) == dossier
