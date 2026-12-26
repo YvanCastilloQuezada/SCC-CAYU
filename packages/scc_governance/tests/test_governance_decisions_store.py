@@ -154,12 +154,12 @@ def test_decisions_are_append_only_at_database_boundary(tmp_path):
     with sqlite3.connect(database) as db:
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             db.execute(
-                "UPDATE governance_decisions SET reason='rewritten' "
+                "UPDATE governance_resource_decisions SET reason='rewritten' "
                 "WHERE decision_id='decision-001'"
             )
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             db.execute(
-                "DELETE FROM governance_decisions WHERE decision_id='decision-001'"
+                "DELETE FROM governance_resource_decisions WHERE decision_id='decision-001'"
             )
 
 
@@ -186,9 +186,9 @@ def test_approval_resolution_rejects_tampered_persisted_decision(tmp_path):
     store.record_governance_decision(decision())
 
     with sqlite3.connect(database) as db:
-        db.execute("DROP TRIGGER governance_decisions_no_update")
+        db.execute("DROP TRIGGER governance_resource_decisions_no_update")
         db.execute(
-            "UPDATE governance_decisions SET reason='tampered' "
+            "UPDATE governance_resource_decisions SET reason='tampered' "
             "WHERE decision_id='decision-001'"
         )
 
@@ -271,6 +271,6 @@ def test_approval_cannot_be_revoked_twice_with_distinct_requests(tmp_path):
     assert len(events) == 1
     with sqlite3.connect(store.database) as db:
         assert db.execute(
-            "SELECT COUNT(*) FROM governance_decisions "
+            "SELECT COUNT(*) FROM governance_resource_decisions "
             "WHERE decision_id='decision-revoke-002'"
         ).fetchone()[0] == 0
