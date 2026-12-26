@@ -170,22 +170,73 @@ def test_transition_is_persisted_only_after_matching_approval(store):
     assert store.list_transitions(credential="human-approve", project_id="PRJ-001") == (transition,)
 
 
-def test_fresh_ledger_persists_route_c_stage_12(store):
+def test_route_c_stage_12_cannot_skip_predecessor(store):
     decision = record(
         store, decision_id="DEC-C12", idempotency_key="idem-C12",
         route="C", stage=12,
     )
-    transition = store.commit_transition(
-        credential="human-approve", transition_id="TR-C12",
-        idempotency_key="transition-C12", decision_id=decision.decision_id,
-        project_id="PRJ-001", request_id="REQ-001", route="C", stage=12,
-        dossier_digest_sha256="a" * 64,
-    )
-    assert transition["route"] == "C"
-    assert transition["stage"] == 12
+    with pytest.raises(GovernanceError, match="requires an accepted stage 11"):
+        store.commit_transition(
+            credential="human-approve", transition_id="TR-C12",
+            idempotency_key="transition-C12", decision_id=decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="C", stage=12,
+            dossier_digest_sha256="a" * 64,
+        )
     assert store.list_transitions(
         credential="human-approve", project_id="PRJ-001"
-    ) == (transition,)
+    ) == ()
+
+
+def test_route_c_requires_contiguous_accepted_transitions(store):
+    first_decision = record(
+        store, decision_id="DEC-C1", idempotency_key="idem-C1",
+        route="C", stage=1,
+    )
+    first = store.commit_transition(
+        credential="human-approve", transition_id="TR-C1",
+        idempotency_key="transition-C1", decision_id=first_decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="C", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    second_decision = record(
+        store, decision_id="DEC-C2", idempotency_key="idem-C2",
+        route="C", stage=2, dossier_digest_sha256="b" * 64,
+    )
+    second = store.commit_transition(
+        credential="human-approve", transition_id="TR-C2",
+        idempotency_key="transition-C2", decision_id=second_decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="C", stage=2,
+        dossier_digest_sha256="b" * 64,
+    )
+    assert [item["stage"] for item in store.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    )] == [1, 2]
+    assert first["stage"] == 1
+    assert second["stage"] == 2
+
+
+def test_route_c_cannot_commit_same_stage_twice_with_new_key(store):
+    first_decision = record(
+        store, decision_id="DEC-C1", idempotency_key="idem-C1",
+        route="C", stage=1,
+    )
+    store.commit_transition(
+        credential="human-approve", transition_id="TR-C1",
+        idempotency_key="transition-C1", decision_id=first_decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="C", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    second_decision = record(
+        store, decision_id="DEC-C1-ALT", idempotency_key="idem-C1-ALT",
+        route="C", stage=1, dossier_digest_sha256="b" * 64,
+    )
+    with pytest.raises(GovernanceError, match="stage 1 cannot be committed"):
+        store.commit_transition(
+            credential="human-approve", transition_id="TR-C1-ALT",
+            idempotency_key="transition-C1-ALT", decision_id=second_decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="C", stage=1,
+            dossier_digest_sha256="b" * 64,
+        )
 
 
 def test_transition_is_idempotent(store):
