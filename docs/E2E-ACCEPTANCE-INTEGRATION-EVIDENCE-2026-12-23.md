@@ -661,3 +661,130 @@ Additional PR #34 commits:
 - `01d460ae3baae4e5c854b5e781ef24370aeba5c8` — assert the unambiguous JSON aggregate key.
 
 The latest PR #34 head at this evidence update is `01d460ae3baae4e5c854b5e781ef24370aeba5c8`. The initial CI pass applies only to the initial synchronized commit. No CI result has yet been observed for this latest head; acceptance remains blocked until a fresh run completes successfully.
+
+## Phase 2 — dependency graph closure and evidence-ledger successor
+
+A fresh GitHub compare of each adjacent branch confirms the active dependency chain is now linear, with zero commits behind at every edge:
+
+| Parent | Successor | Compare |
+|---|---|---|
+| PR #23 — lifecycle preparation binding | PR #24 — development identity provider | 22 ahead / 0 behind |
+| PR #24 — development identity provider | PR #25 — resource decision persistence | 5 ahead / 0 behind |
+| PR #25 — resource decision persistence | PR #26 — governance decision service | 11 ahead / 0 behind |
+| PR #26 — governance decision service | PR #34 — synchronized resource revisions | 9 ahead / 0 behind |
+| PR #34 — synchronized resource revisions | PR #35 — E2E evidence ledger | Fast-forward only; 0 behind |
+
+The original PR #27 is preserved as historical evidence and remains open/draft; its head is still seven commits behind the current PR #26 branch and must not be merged. PR #34 is its synchronized successor and retains the three unique resource-revision files while preserving the complete current PR #26 history.
+
+The original PR #28 is also preserved as historical evidence. Its evidence ledger has been carried forward to PR #35, which is based directly on PR #34 and changes only the E2E evidence document. PR #35 has a clean linear comparison: fast-forward only, zero commits behind, and one file changed.
+
+### Current CI status
+
+Workflow run #755 (`Tests`) completed with `success` for code/test commit `01d460ae3baae4e5c854b5e781ef24370aeba5c8`. All three jobs passed:
+- `opc_agents`;
+- `cayu-app`, including `cayu check`, pytest and OPC ArtifactStore adapter tests;
+- `scc_governance`, including the complete governance suite.
+
+The only PR #34 commit after that tested code commit is the D3-D documentation correction `a16c1711c0a70751e7d58273ad3a2685f66fcddc`; no runtime code changed after the tested commit. PR #34 remains open and draft.
+
+PR #35 is documentation-only, open and draft. No PR was merged, no branch was deleted, no productive approval endpoint was exposed, and no production execution was enabled.
+
+## Phase 3 readiness — cross-process SCC/CAYU acceptance boundary
+
+A source-level inspection of the governed dispatch and worker paths confirms that the implementation contains the required control primitives:
+
+- SCC `ExecutionGovernanceStore`: one authorization bound to project, published plan, task, principal, request digest, limits and expiry; one idempotent dispatch intent; worker claims, leases and fencing tokens; explicit ambiguous-submission and reconciliation states.
+- SCC `GovernedDispatchCoordinator`: durable link between SCC operation, dispatch intent, project, idempotency key and request digest; recovery reuses the same operation identity and checks CAYU's receipt.
+- CAYU `opportunity_worker.py`: the native CAYU task worker verifies SCC authorization before workflow execution and writes the verified authorization, dispatch intent, runtime task ID, project, plan, SCC task, request digest and policy version into the durable task result.
+- CAYU worker contract: artifact readback checks task/project/plan/SCC task/request/authorization/dispatch-intent/digest/ArtifactStore identity, filename, content type and SHA-256; SCC independently verifies the returned artifact digest.
+- `SCCAuthorizationAdapter`: read-only HTTP client verifies the exact authorization and submitted dispatch intent, including scope, digest, runtime identity and fail-closed behavior.
+
+### Test evidence limitation
+
+The existing tests establish important unit and adapter properties, but the inspected tests are not a true cross-process acceptance run:
+- `test_scc_governed_dispatch.py` uses in-process `CountingRuntime` and `LostAcknowledgementRuntime` fakes.
+- `test_opportunity_worker.py` uses `FakeAuthorizationAdapter` and `FakeWorkflow`.
+- `test_scc_authorization.py` tests the HTTP client through mocked `urlopen`.
+- The governance/reconciliation worker tests exercise the in-process stores and adapters.
+
+Therefore the green CI does not prove that separately running SCC API, SCC dispatch worker, CAYU API, and native CAYU worker complete the full handshake against durable databases and real HTTP boundaries. This is the next acceptance gap, not a reason to rebuild the existing primitives.
+
+### Phase 3 acceptance run required
+
+Run one isolated, non-production integration environment with:
+1. A file-backed canonical SCC database and a separate file-backed CAYU database.
+2. SCC API and its governed dispatch/reconciliation workers as independent processes.
+3. CAYU 0.28.0 API and its native task worker as independent processes.
+4. A single published plan/task and one exact approved execution authorization; the dispatch must consume that authorization, not mint a second one.
+5. One idempotency key and one request digest carried unchanged through the SCC operation, dispatch intent, CAYU task input and durable CAYU result.
+6. Readback of the exact CAYU receipt/artifact and independent SHA-256 verification by SCC.
+7. Forced failure cases: lost dispatch acknowledgement, worker restart, expired claim/fencing-token replacement, SCC unavailable before execution, CAYU unavailable during submission, stale/revoked authorization and altered digest.
+8. Database readback proving one authorization, one dispatch intent, one CAYU task identity, exact executor identity, and complete terminal/reconciliation evidence.
+
+The run must capture process IDs/roles, HTTP request correlation, database row counts, event sequence, authorization ID, intent ID, CAYU task ID, request/snapshot digest, executor identity, fencing token and final receipt digest. Secrets must be redacted. It must not use production credentials or enable external side effects.
+
+**Current disposition:** the code architecture is ready for a controlled cross-process test harness, but end-to-end acceptance remains NOT PROVEN until that run and its failure injections pass. Preserve the existing implementation; do not introduce a second worker, queue, dispatcher, authorization, database or audit store.
+
+### Phase 3 correction — active CAYU HTTP dispatcher confirmed
+
+A follow-up comparison against the canonical E2E route document and the active CAYU tree narrows the gap further. The dispatcher and HTTP entrypoint already exist; they must not be recreated.
+
+Verified implementation:
+- `cayu-app/integrations/http/__init__.py`: active POST `/app/internal/scc/opportunity-evaluations` authenticates the machine token and invokes `submit_opportunity_evaluation()` using the real `SCCDispatchClient`.
+- The same router exposes task readback and artifact readback endpoints with receipt, task identity, authorization, intent, digest and SHA-256 checks.
+- `cayu-app/operations/opportunity_dispatch.py`: deterministic task ID `scc-opportunity-{intent_id}`; registers the runtime identity with SCC before publishing the task to CAYU workers; recovers the same task instead of creating another.
+- `cayu-app/operations/opportunity_worker.py`: native CAYU worker verifies the submitted intent through the read-only SCC authorization adapter and persists the correlated result/receipt.
+- The historical `run_cayu_http_server.py` remains excluded and must not be revived.
+
+Existing test coverage is still not the complete E2E:
+- `cayu-app/tests/test_opportunity_dispatch.py`: five tests, using fake dispatch client/app/task store.
+- `cayu-app/tests/test_opportunity_worker.py`: fake authorization adapter and workflow.
+- `cayu-app/tests/test_web_app.py`: real FastAPI router with TestClient for GET readback/artifact checks, but in-memory task store and simulated task; no POST dispatch through real SCC.
+- No inspected test invokes the active CAYU POST route against an independent SCC HTTP process and then runs the native CAYU worker against persistent temporary stores.
+
+The remaining test task is therefore precisely bounded: two independent processes, real SCC deployment API, real CAYU 0.28.0 router and task store, real `SCCDispatchClient`, real `submit_opportunity_evaluation`, real native worker, real `SCCAuthorizationAdapter`, durable receipt and artifact readback. Only external model inference may be deterministic/stubbed.
+
+### Snapshot-binding question to verify, not assume
+
+The active execution-governance, governed-dispatch and CAYU opportunity files inspected in this pass contain `request_digest`, project/plan/task IDs, authorization ID and dispatch-intent ID, but no explicit `snapshot_id` or `snapshot_digest` field. The canonical E2E acceptance contract describes authorization for one operation/Snapshot. The harness must determine whether the exact Snapshot is already represented by an immutable request/plan artifact and its digest, or whether the canonical dispatch contract needs an explicit Snapshot reference. Do not silently equate a plan ID or generic request digest with a Snapshot identity without proving that equivalence.
+
+This is a contract-verification gate, not permission to create a second authorization or an alternate dispatch path.
+
+## Phase 3 follow-up — workload identity/deployment stack synchronized
+
+The PR #29–#32 chain was also based on the obsolete PR #27 branch. Its branches were compared:
+- PR #29 → PR #30: diverged; PR #30 was 8 commits behind the current PR #29 head.
+- PR #30 → PR #31: linear, 7 commits ahead / 0 behind.
+- PR #31 → PR #32: linear, 11 commits ahead / 0 behind.
+
+The bootstrap implementation had already been partially ported from PR #31 into PR #29. The final PR #32 source tree contains the remaining bootstrap/deployment updates; the synchronized successor carries that final implementation once, rather than adding a second MotorRegistry or bootstrap service.
+
+### PR #36 — synchronized successor
+
+[PR #36](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/36) was created on top of PR #34:
+- branch: feat/scc-workload-identity-stack-sync-20261223;
+- source snapshot: PR #32 head c2c074ec6a0e898d0ff60eb5457513e7145121a5;
+- head code commit: bb0601d116f6ac862697e7616e80dd2eff58cbdc;
+- 23 files carried forward from the PR #29–#32 line;
+- Fast-forward only / 0 commits behind PR #34;
+- resource-revision source, tests and D3-D contract were verified byte-identical to PR #34 after the transfer.
+
+The original PR #29–#32 remain open/draft and unchanged as historical records. They must not be merged on top of the old PR #27 ancestry.
+
+### PR #36 CI
+
+Workflow Tests #766 completed with SUCCESS for commit bb0601d116f6ac862697e7616e80dd2eff58cbdc. All four jobs passed:
+- CAYU app: cayu check, pytest and OPC ArtifactStore adapter tests;
+- SCC governance: complete suite;
+- SCC container: image build and isolated liveness smoke;
+- OPC agents: unit and adapter tests.
+
+The only later PR #36 commit is documentation-only: accc31eaf09fe49acd5407a1960e2adf389ec388.
+
+### Exact boundary of the E2E proof
+
+The PR #32 cross-process test proves SCC HTTP/HMAC workload authentication in a separate SCC process, including invalid-token and JTI replay rejection. It does not execute the CAYU POST dispatcher, native worker, durable receipt or cross-service recovery. The new PR #36 synchronizes this capability but does not change that proof boundary.
+
+The source files inspected for execution governance and CAYU opportunity dispatch contain request_digest, project/plan/task IDs, authorization ID and dispatch-intent ID, but no explicit snapshot_id or snapshot_digest. The exact immutable Snapshot represented by the request must be identified and cryptographically bound before claiming the one-authorization-for-one-Snapshot requirement is satisfied. Do not assume plan ID or a generic request digest is an equivalent Snapshot identifier.
+
+**Current phase 3 status:** infrastructure and CI are synchronized/green; full SCC HTTP → CAYU HTTP → native worker → receipt/readback cross-process execution remains NOT PROVEN. The next implementation must add only the missing test harness and any narrowly demonstrated Snapshot binding, using the active entrypoints and stores already present.
