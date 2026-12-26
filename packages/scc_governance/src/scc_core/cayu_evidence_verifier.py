@@ -452,8 +452,12 @@ def verify_cayu_opportunity_evidence(
         raise CayuEvidenceError("SCC dossier does not contain all five verified phases")
 
     evidence_payload = {
-        "contract": "scc.cayu.opportunity.evidence.v1",
+        "contract": "scc.cayu.opportunity.evidence.v2",
         **identity,
+        "authorization_ref": request_text("authorization_ref"),
+        "dispatch_intent_ref": dispatch_intent_ref,
+        "snapshot_id": expected_snapshot_id,
+        "snapshot_digest_sha256": expected_snapshot_digest,
         "runtime_execution_id": runtime_id,
         "artifact_id": artifact_id,
         "content_digest_sha256": content_digest_hex,
