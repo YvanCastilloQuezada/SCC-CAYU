@@ -1800,3 +1800,8 @@ Se eliminó el extra `postgres` de la dependencia CAYU 0.28.0 en `cayu-app/pypro
 ### 13.16 Enforcement SQLite-only en la composición CAYU
 
 `configuration/storage.py` ahora rechaza PostgreSQL URLs antes de abrir stores, elimina el uso de `PostgresTaskStepStore` y siempre construye `SQLiteTaskStepStore`. Se añadió prueba de rechazo de `CAYU_DATABASE_URL=postgresql://...`. Commits `961c9154a8853d21d53ce54841c4f3f50452fa38`, `15921e40d2001ebe2571821e0ebe47b8bbcac5cf`. CI pendiente.
+
+
+### 13.17 Absorción de uso durable en un único módulo
+
+Se eliminó el agregador duplicado de `cayu_opportunity_workflow.py` y se mantuvo `opportunity_usage.py` como único dueño de la medición durable. El contrato exige seis sesiones; pruebas actualizadas para sumas y ausencia de uso. Commits `6aad9128e4e5438e6b6a0851f7562a142a10d196`, `e7285f5e149b53790f0fa4a2e95f76aaca7f1437`, `84b402b977aa220596e3e6508cbd3cebabeaf47f`, `2f82222ac299f391957df92b6cec30873c6a211a`. CI pendiente.
