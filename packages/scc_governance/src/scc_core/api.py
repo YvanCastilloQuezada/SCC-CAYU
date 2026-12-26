@@ -1065,3 +1065,21 @@ def _respond(start_response: Callable, status: str, payload: Any):
         ("Cache-Control", "no-store"),
     ])
     return [encoded]
+
+# --- Threading WSGI server (adopted from Phase D.1) ---
+class ThreadingWSGIServer:
+    """Placeholder class. Use wsgiref ThreadingMixIn in the entrypoint."""
+    pass
+
+
+def build_threaded_server(host: str, port: int, app: Callable) -> Any:
+    """Build a threaded WSGI server for the given app."""
+    from socketserver import ThreadingMixIn
+    from wsgiref.simple_server import WSGIServer, WSGIRequestHandler, make_server
+
+    class _ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+        daemon_threads = True
+        allow_reuse_address = True
+
+    return make_server(host, port, app, server_class=_ThreadingWSGIServer,
+                       handler_class=WSGIRequestHandler)
