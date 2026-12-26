@@ -932,3 +932,10 @@ No se creó otro ledger ni un segundo store. El servicio de decisiones no expone
 Se corrigió una colisión de nombre/esquema: `governance_decisions` permanece como ledger de decisiones de gates A/B/C; las decisiones de revisiones de recursos usan `governance_resource_decisions`. Ambos permanecen en el mismo SQLite canónico, con triggers append-only. Se corrigió además la composición de Copilot HTTP para pasar el adaptador D3 únicamente a SCC API, no al constructor SCCCopilot. Se añadió prueba de la factory de GovernanceDecisionService para confirmar un único SQLiteStore.
 
 La corrida anterior tuvo CAYU y SCC container PASS; OPC y SCC fallaron por estos conflictos. Las correcciones están escritas; falta la nueva suite completa sobre el HEAD actual. Mantener PR #52 Draft, sin merge a main ni producción.
+
+
+## 49. Integración de provider IK_llama, OpenCode y frontera nativa CAYU
+
+Se absorbió PR #44: provider IK_llama.cpp opcional y explícito mediante la API OpenAI-compatible, catálogo de capacidades y pruebas. Se absorbió el plan/matriz de 23 capacidades OpenCode, manteniendo claro que es planificación y no implementación operativa de 23 capacidades. Se integraron los documentos de arquitectura, selección, aislamiento Human Review, auditoría A/B y política upstream. Se restauró la exclusión explícita de CAYU 0.27.0 en la línea activa.
+
+El mapeo de CAYU 0.28.0 confirma que la integración actual sigue usando `CayuApp.create_task`, no el recibo durable de `TaskCreationOperation`. El E2E de una sola tarea no demuestra replay seguro ante timeout ambiguo. Se requiere una API pública CAYU soportada; no acceder al task store privado ni crear otro ledger. Esta brecha bloquea producción.
