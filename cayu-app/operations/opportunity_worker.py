@@ -162,13 +162,16 @@ async def run_opportunity_worker(
     *,
     max_tasks: int | None = None,
     recover_abandoned: bool = True,
+    runtime_preflight: Callable[[CayuApp], None] = require_opportunity_runtime,
 ) -> int:
     """Run the sole native CAYU worker for SCC-governed opportunity tasks."""
     if app.task_store is None:
         raise RuntimeError("CAYU task store is not configured")
 
-    # Retain the previous worker's preflight before any task can be claimed.
-    require_opportunity_runtime(app)
+    # The production default remains fail-closed. A hermetic development harness
+    # may inject its own explicit preflight without changing process environment,
+    # weakening SCC authorization, or changing the native task worker.
+    runtime_preflight(app)
     adapter = build_opportunity_authorization_adapter()
     handler = opportunity_task_handler(
         app, authorization_adapter=adapter, environment_name=ENVIRONMENT_NAME
