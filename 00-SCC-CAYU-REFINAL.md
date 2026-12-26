@@ -809,6 +809,7 @@ La instrucción de evolución es **absorber e integrar primero; retirar después
 ## 16.2 Qué se retira y qué no
 
 Retirar:
+- CAYU 0.27.0 y sus entrypoints, dependencias y artefactos operativos asociados de la línea activa; la cuarentena es una restricción de exclusión, no una versión alternativa. La evidencia histórica de Git puede conservarse, pero no se copia ni ejecuta en la línea activa;
 - duplicados de motores, dispatchers, workers, stores, registries, routers o ciclos;
 - entrypoints históricos sustituidos por rutas activas;
 - dependencias que ya no se importan ni son requeridas;
