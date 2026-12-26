@@ -821,3 +821,14 @@ Se inspeccionaron el árbol del repositorio, `cayu-app/app.py`, `cayu-app/run.py
 No se debe insertar SCC dentro de `cayu-app/app.py`. SCC necesita su propio ensamblaje de autoridad con SQLite canónico, ledger humano, ExecutionGovernanceStore, Route C lifecycle/store, política versionada, resolvers confiables y adaptador CAYU autenticado. `SCCService` usa deny-by-default y no puede sustituirse por una política permisiva de conveniencia. La ausencia de proveedores reales de identidad/credenciales/política impide una activación segura.
 
 Se documentó el resultado y el contrato mínimo en `00-SCC-CAYU-REFINAL.md`, sección 24.28. No se creó un composition root ficticio ni se habilitó ejecución. No se ejecutaron pruebas. Siguiente implementación: identificar/configurar proveedores confiables y crear el ensamblaje SCC en la frontera de despliegue propia, con fail-closed, lifecycle de recursos y pruebas de arranque/HTTP. PR #52 sigue abierto, Draft y sin merge.
+
+
+## 33. Auditoría de seams de identidad, policy y runtime CAYU — 2026-12-26
+
+Se revisaron los módulos de identidad, política, ejecución durable, dispatch gobernado, adaptadores HTTP/IPC, servicio SCC y API WSGI. Se confirma que `AuthenticatedPrincipal` es un resultado de verificación confiable, no un mecanismo de autenticación; la API depende de resolvers inyectados que aún no tienen proveedor productivo identificado. La policy configurable actual solo allowlistea acciones y aplica un límite global de tokens; no alcanza para autorizar por principal/proyecto/plan/tarea/motor ni para Route C. Se mantiene deny-by-default.
+
+El runtime nativo ya tiene builder `build_native_cayu_scc_integration()`, con `CayuIPCTransport`, `CayuRuntimeAdapter`, evidence verifier y `GovernedDispatchCoordinator`. El builder no inicia CAYU, no verifica health en construcción y no habilita ejecución por defecto. El gateway local y su protocolo/allowlist deben existir del lado CAYU. El builder HTTP es alternativa de transporte, no un segundo motor. La selección de transporte debe ser única por deployment.
+
+Se confirmó que el dispatch preautorizado verifica authorization_id, principal, scope, digest de solicitud, Snapshot, workstreams, acción y motor; el camino genérico sin authorization_id crea una autorización a partir de la policy y no debe usarse como sustituto de la autorización C11. El handler genérico de operaciones no pasa el authorization_id C11 y no es el endpoint de despacho Route C.
+
+**Siguiente seam:** composition root SCC separado de CAYU, conectado únicamente a proveedores reales de identidad humana/workload, credenciales del ledger, policy contextual versionada y secretos. No se inventaron proveedores ni se activó ejecución. No se ejecutaron pruebas, compilación, health check ni E2E. PR #52 sigue Draft, abierto y sin merge. Detalle canónico: sección 24.29 de `00-SCC-CAYU-REFINAL.md`.
