@@ -1,4 +1,9 @@
-"""Explicit provider construction for this application."""
+"""Explicit provider construction for this application.
+
+IK_llama.cpp is consumed through its OpenAI-compatible HTTP API. It is a
+provider capability, not a second runtime or a mandatory gateway for other
+capabilities.
+"""
 
 from cayu.providers import (
     AnthropicProvider,
@@ -18,6 +23,8 @@ from configuration.settings import (
     configured_anthropic_api_key,
     configured_gateway_api_key,
     configured_gateway_base_url,
+    configured_ik_llama_api_key,
+    configured_ik_llama_base_url,
     configured_model_override,
     configured_openai_api_key,
     configured_openai_base_url,
@@ -59,8 +66,28 @@ def configured_provider() -> ModelProvider:
             name="unconfigured",
             setup_error=(
                 "no provider is selected; set CAYU_PROVIDER to openai, anthropic, "
-                "openrouter, cayu-gateway, or openai-subscription (credentials do not select a provider)"
+                "openrouter, cayu-gateway, openai-subscription, or ik-llama (credentials do not select a provider)"
             ),
+        )
+    if choice == "ik-llama":
+        base_url = configured_ik_llama_base_url()
+        model = configured_model_override()
+        if not base_url:
+            return _ScaffoldPlaceholderProvider(
+                name="ik_llama",
+                setup_error="provider 'ik-llama' requires IK_LLAMA_BASE_URL (for example http://127.0.0.1:11810/v1)",
+            )
+        if not model:
+            return _ScaffoldPlaceholderProvider(
+                name="ik_llama",
+                setup_error="provider 'ik-llama' requires CAYU_MODEL matching a model id exposed by the selected /v1/models endpoint",
+            )
+        return ChatCompletionsProvider(
+            name="ik_llama",
+            api_key=configured_ik_llama_api_key(),
+            api_key_env="IK_LLAMA_API_KEY",
+            base_url=base_url,
+            allow_http=openai_base_url_is_local(base_url),
         )
     if choice == "openai-subscription":
         return OpenAISubscriptionProvider()
