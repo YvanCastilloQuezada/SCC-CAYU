@@ -270,6 +270,17 @@ def verify_cayu_opportunity_evidence(
         or not re.fullmatch(r"workload:[0-9a-f]{64}", workload_identity_ref)
     ):
         raise ConflictError("SCC dispatch intent has no authenticated workload submission identity")
+    executor_identity = raw.get("worker_id")
+    claim_generation = raw.get("claim_generation")
+    if not isinstance(executor_identity, str) or not executor_identity.strip():
+        raise ConflictError("CAYU native task inspection omitted executor identity")
+    if type(claim_generation) is not int or claim_generation < 1:
+        raise ConflictError("CAYU native task inspection omitted a valid claim generation")
+    if (
+        result.get("executor_id") != executor_identity
+        or result.get("claim_generation") != claim_generation
+    ):
+        raise ConflictError("CAYU durable result does not match native task claim identity")
     receipt_expected = {
         "receipt_contract": "scc.opportunity.dossier.receipt.v2",
         "project_id": intent.project_id,
@@ -279,6 +290,8 @@ def verify_cayu_opportunity_evidence(
         "authorization_ref": authorization.authorization_id,
         "dispatch_intent_ref": intent.intent_id,
         "workload_identity_ref": workload_identity_ref,
+        "executor_identity": executor_identity,
+        "claim_generation": claim_generation,
         "snapshot_id": snapshot_id,
         "snapshot_digest_sha256": snapshot_digest,
         "runtime_execution_id": runtime_id,
@@ -371,6 +384,8 @@ def verify_cayu_opportunity_evidence(
         "scc_task_id": intent.task_id,
         "runtime_execution_id": runtime_id,
         "workload_identity_ref": workload_identity_ref,
+        "executor_identity": executor_identity,
+        "claim_generation": claim_generation,
         "request_digest": intent.request_digest,
         "snapshot_id": snapshot_id,
         "snapshot_digest": snapshot_digest,
