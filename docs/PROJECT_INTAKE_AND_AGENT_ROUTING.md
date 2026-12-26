@@ -238,3 +238,11 @@ El paso separa visiblemente la regresión de clasificación NEW→A y la persist
 `PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q`
 
 No se declara que ninguno de estos comandos haya sido ejecutado por esta sesión. La ejecución debe quedar acreditada por un job CI o log reproducible antes de marcar pruebas como aprobadas.
+
+## Endurecimiento de validación del intake — 2026-12-26
+
+La frontera de persistencia se endureció para rechazar objetos de dominio malformados antes de serializarlos o abrir una transacción de escritura. Ahora valida tipos y presencia de `project_id`, `request_id`, `description` y `lifecycle_route`; enumera los tipos esperados para `project_kind` y `status`; exige una ruta canónica para `ROUTE_SELECTED` y `UNDECIDED` para `CLARIFICATION_REQUIRED`; y valida `initial_stage`, colecciones de roles/fases y workstreams.
+
+Se añadieron cuatro casos parametrizados de regresión: identificador nulo, estado con tipo incorrecto, contradicción entre estado de aclaración y ruta seleccionada, y etapa booleana (que Python trataría como entero si no se excluye expresamente).
+
+**Validación CI:** el commit anterior `dbc45ff73cc82bb7c85370859638a12a29b856ac` sí tiene dos ejecuciones SUCCESS (push y pull_request, cuatro jobs cada una), pero esas ejecuciones preceden a este endurecimiento. Los nuevos casos quedan pendientes de la siguiente ejecución CI; no se les atribuye PASS todavía.
