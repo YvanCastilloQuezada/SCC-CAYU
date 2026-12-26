@@ -214,6 +214,13 @@ class DesignStandardStore:
                 self.authorize_execution(snapshot_id=evidence["snapshot_id"],
                                          snapshot_digest=evidence["snapshot_digest"],
                                          authorization_id=evidence["authorization_id"])
+            if phase == 8:
+                review = conn.execute(
+                    "SELECT decision FROM design_reviews WHERE review_id=? AND project_id=?",
+                    (evidence["review_id"], project_id),
+                ).fetchone()
+                if review is None or review["decision"] != "APPROVED":
+                    raise ConflictError("formal design phase requires an APPROVED review for this project")
             if phase == 11:
                 required = {"snapshot_id", "snapshot_digest", "acceptance_id"}
                 if not required.issubset(evidence):
