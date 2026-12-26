@@ -805,3 +805,10 @@ Se añadió almacenamiento append-only de vínculos review_id → decision_id en
 Se añadió prueba de persistencia, idempotencia exacta y rechazo de reasignación del vínculo. No se ejecutó pytest ni E2E.
 
 **Límite:** falta integrar este método en el flujo autenticado de registro/revisión y completar la composición root de la aplicación. No declarar el flujo Route C completo ni activo en runtime.
+
+
+## 31. Corrección del handler HTTP Route C C11 — 2026-12-26
+
+Se corrigió `packages/scc_governance/src/scc_core/api.py`: el handler C11 contenía secuencias de escape literales que rompían la sintaxis y `create_app()` no declaraba el argumento `route_c_application` usado por el handler y por sus pruebas. Se restauraron los saltos de línea, se añadió la inyección opcional de la fachada y se mapeó `PermissionError` a 403. El archivo fue releído desde la rama y se comprobó que la firma y el bloque del handler están conectados estructuralmente.
+
+No se ejecutó Python compile, pytest ni una prueba HTTP. No declarar PASS. Próximo seam: localizar el composition root real y conectar allí la factory Route C, el resolver de credenciales y el principal confiable; no inventar un punto de entrada alternativo. La creación/consulta autenticada de dossiers y reviews sigue sin estar expuesta por HTTP. PR #52 permanece Draft, abierto y sin merge.
