@@ -14,6 +14,7 @@ from scc_core.store import SQLiteStore
 
 from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
 from opc_agents.route_c_authorization import RouteCExecutionAuthorizationService
+from opc_agents.lifecycle_service import build_route_c_lifecycle_service
 
 
 class AllowRouteCPolicy:
@@ -137,3 +138,55 @@ def test_c11_authorization_reuses_exact_auth_and_intent_after_retry():
         assert first.authorization.authorized_workstream_ids == ("new-api",)
         assert policy.calls == 1
         assert second.created_or_reused == "REUSED"
+
+
+def test_route_c_composition_factory_wires_both_scc_ledgers_to_same_database():
+    with tempfile.TemporaryDirectory() as temp:
+        database = Path(temp) / "scc.sqlite3"
+        principal = Principal(
+            principal_id="human-reviewer",
+            principal_type="HUMAN",
+            roles=frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            project_ids=frozenset({"project-1"}),
+        )
+        lifecycle = SQLiteGovernanceStore(
+            database, lambda credential: principal if credential == "valid" else None
+        )
+        execution = ExecutionGovernanceStore(database)
+        policy = AllowRouteCPolicy()
+        service = build_route_c_lifecycle_service(
+            governance_store=lifecycle,
+            execution_governance=execution,
+            policy=policy,
+        )
+        assert isinstance(service, object)
+        assert isinstance(
+            service.route_c_authorization_service,
+            RouteCExecutionAuthorizationService,
+        )
+
+
+def test_route_c_composition_factory_rejects_split_governance_databases():
+    with tempfile.TemporaryDirectory() as temp:
+        lifecycle_db = Path(temp) / "lifecycle.sqlite3"
+        execution_db = Path(temp) / "execution.sqlite3"
+        principal = Principal(
+            principal_id="human-reviewer",
+            principal_type="HUMAN",
+            roles=frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            project_ids=frozenset({"project-1"}),
+        )
+        lifecycle = SQLiteGovernanceStore(
+            lifecycle_db, lambda credential: principal if credential == "valid" else None
+        )
+        execution = ExecutionGovernanceStore(execution_db)
+        try:
+            build_route_c_lifecycle_service(
+                governance_store=lifecycle,
+                execution_governance=execution,
+                policy=AllowRouteCPolicy(),
+            )
+        except ValueError as exc:
+            assert "share one SCC database" in str(exc)
+        else:
+            raise AssertionError("split SCC governance databases must be rejected")
