@@ -180,7 +180,7 @@ class DesignStandardStore:
                                            (project_id, route, phase-1)).fetchone()
                 if predecessor is None or predecessor["status"] != "READY":
                     raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
-            evidence_id = new_id()
+            evidence_id = new_id("phase_evidence")
             conn.execute("INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
                          (evidence_id, project_id, route, phase, status, evidence_json,
                           _digest(evidence), actor, utc_now()))
@@ -199,7 +199,7 @@ class DesignStandardStore:
             row = conn.execute("SELECT COALESCE(MAX(version),0) AS v FROM design_artifacts WHERE project_id=? AND artifact_type=?",
                                (project_id, kind)).fetchone()
             version = int(row["v"]) + 1
-            artifact_id = new_id()
+            artifact_id = new_id("design_artifact")
             conn.execute("INSERT INTO design_artifacts VALUES(?,?,?,?,?,?,?,?,?,?)",
                          (artifact_id, project_id, kind, version, _json(content), _digest(content),
                           _required(owner_id, "owner_id"), _json(refs), review_status, utc_now()))
@@ -217,7 +217,7 @@ class DesignStandardStore:
             reviewer = _required(reviewer_id, "reviewer_id")
             if reviewer == artifact["owner_id"]:
                 raise ConflictError("artifact review must be independent from its author")
-            review_id = new_id()
+            review_id = new_id("artifact_review")
             conn.execute("INSERT INTO design_artifact_reviews VALUES(?,?,?,?,?,?)", (review_id, artifact_id, reviewer, decision, reason, utc_now()))
             return review_id
 
@@ -233,7 +233,7 @@ class DesignStandardStore:
         if status == "PASS" and not refs:
             raise ValidationError("PASS requires evidence references")
         with closing(self._connect()) as conn:
-            control_id = new_id()
+            control_id = new_id("design_control")
             conn.execute("INSERT INTO design_controls VALUES(?,?,?,?,?,?,?,?)",
                          (control_id, project_id, key, status, reason, _json(refs),
                           _required(reviewer_id, "reviewer_id"), utc_now()))
@@ -262,7 +262,7 @@ class DesignStandardStore:
                     raise ConflictError("all Design Package artifacts require independent review")
             if decision == "APPROVED" and len(manifest) != 11:
                 raise ConflictError("complete Design Package required")
-            review_id = new_id()
+            review_id = new_id("design_review")
             conn.execute("INSERT INTO design_reviews VALUES(?,?,?,?,?,?,?,?)",
                          (review_id, project_id, decision, _required(reviewer_id, "reviewer_id"),
                           _digest(manifest), _json(findings), _json(conditions), utc_now()))
@@ -309,7 +309,7 @@ class DesignStandardStore:
             row = conn.execute("SELECT COALESCE(MAX(revision),0) AS v FROM design_snapshots WHERE project_id=?",
                                (project_id,)).fetchone()
             revision = int(row["v"]) + 1
-            snapshot_id = new_id()
+            snapshot_id = new_id("design_snapshot")
             conn.execute("INSERT INTO design_snapshots VALUES(?,?,?,?,?,?,?,?,?)",
                          (snapshot_id, project_id, route, revision, digest, _json(manifest),
                           "FROZEN", _required(created_by, "created_by"), utc_now()))
@@ -326,7 +326,7 @@ class DesignStandardStore:
             if snapshot["status"] != "FROZEN": raise ConflictError("snapshot is not available for authorization")
             if not isinstance(authorized_scope, dict) or not authorized_scope:
                 raise ValidationError("authorized scope is required")
-            authorization_id = new_id()
+            authorization_id = new_id("design_authorization")
             conn.execute("INSERT INTO design_execution_authorizations VALUES(?,?,?,?,?,?,?)",
                          (authorization_id, snapshot_id, snapshot_digest, _required(decision_ref, "decision_ref"),
                           _json(authorized_scope), _required(authorized_by, "authorized_by"), utc_now()))
@@ -343,7 +343,7 @@ class DesignStandardStore:
             if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED"}:
                 raise ConflictError("snapshot has not passed governed execution")
             if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
-            acceptance_id = new_id()
+            acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
                          (acceptance_id, snapshot_id, snapshot_digest, result, _json(evidence),
                           _required(accepted_by, "accepted_by"), utc_now()))
