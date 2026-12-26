@@ -361,14 +361,18 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         # The event is a delivery receipt, not a second copy of the dossier.
         # SCC retrieves the immutable artifact and verifies its digest independently.
         receipt = {
-            "receipt_contract": "scc.opportunity.dossier.receipt.v1",
+            "receipt_contract": "scc.opportunity.dossier.receipt.v2",
             "project_id": project_id,
             "plan_id": plan_id,
             "scc_task_id": scc_task_id,
             "request_id": request_id,
-            "authorization_ref": authorization_ref,
-            "snapshot_id": snapshot_id,
-            "snapshot_digest": snapshot_digest,
+            "authorization_ref": verified_authorization.authorization_id,
+            "dispatch_intent_ref": verified_authorization.dispatch_intent_id,
+            "snapshot_id": verified_authorization.snapshot_id or snapshot_id,
+            "snapshot_digest_sha256": (
+                verified_authorization.snapshot_digest_sha256 or snapshot_digest
+            ),
+            "runtime_execution_id": verified_authorization.runtime_execution_id,
             "workflow_session_id": session_id,
             "artifact_store_id": artifact_ref["store_id"],
             "artifact_id": artifact_ref["artifact_id"],
