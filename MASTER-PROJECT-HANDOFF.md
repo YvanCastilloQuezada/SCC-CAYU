@@ -1771,3 +1771,10 @@ Se absorbió el contenido útil del PR #9 directamente en la sección 4 del docu
 La actualización distingue autoridad humana/profesional de perfiles de IA, separa presupuesto empresarial de límites de cómputo y mantiene SCC como autoridad, CAYU como motor operativo y OpenCode/ECC como capacidades especializadas. No afirma que todas las áreas o flujos estén implementados como procesos ejecutables.
 
 Commit del documento rector: `05c3802af84d9222c8619fac047b94f9706b62b0`.
+
+
+## 50. Consolidación de la documentación de Project Director y memoria — 2026-12-26
+
+Se revisó el contenido del PR #18. Su arquitectura de seis capacidades transversales, la separación Project Director/QCID/Copilot, la memoria por dominio, la distinción entre presupuesto financiero y cómputo, y el flujo SCC→CAYU→OpenCode ya están representados en los documentos rectores actuales y en la implementación/contratos existentes. No se incorporaron cuatro documentos históricos adicionales con estados de 2026-12-21 que describían capacidades como objetivos o pendientes; hacerlo duplicaría y podría contradecir la evidencia más reciente.
+
+La referencia normativa vigente queda en `00-SCC-CAYU-REFINAL.md` (secciones 4–8) y la evidencia técnica/continuidad en este handoff. Las suites de componentes no equivalen a aceptación E2E integral. No se vuelve a tratar el diseño de las seis capacidades como trabajo pendiente de creación; se continúa con verificación de cableado, ejecución y evidencia.
