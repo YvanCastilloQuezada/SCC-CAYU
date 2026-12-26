@@ -556,3 +556,29 @@ Se amplió el contrato existente `packages/opc_agents/src/opc_agents/project_int
 - `MASTER-PROJECT-HANDOFF.md`
 
 **Validación:** archivos releídos en la rama y contenido comprobado. Las pruebas fueron ampliadas, pero no ejecutadas en este entorno; no se declara PASS, CI, E2E ni producción. PR #51 continúa abierto/Draft; no se fusionó ni se habilitó ejecución productiva.
+
+
+## 12. Canonical route and E2E integration program — 2026-12-25
+
+The current working line is `integration/canonical-e2e-routes-20261225`. The repository-root `00-SCC-CAYU-REFINAL.md` is the governing source for the 12-phase Route A, 12-phase Route B, 12-phase Route C, the common 11-artifact Design Package, the nine critical design controls and the eight-line integration/E2E program.
+
+The seven-stage Route B document remains a detailed functional specification. Its stages are grouped into the 12-phase corporate route; it is not a competing lifecycle. Route C is hybrid classification and workstream orchestration, not a separate runtime.
+
+### Eight work lines
+
+1. Consolidate the integration line and reconcile PR #22/#51 with the canonical root standard.
+2. Close Project Director–CAYU–QCID continuity without treating projected events as acceptance or executor authentication.
+3. Complete enterprise connections while reusing existing governance stores and services.
+4. Execute tests by exact HEAD and retain reproducible evidence.
+5. Reconcile canonical documentation and remove only verified duplicates.
+6. Run E2E Route A with a new scientific calculator product.
+7. Run E2E Route B against an existing product intervention.
+8. Run E2E Route C for a new capability integrated with existing assets.
+
+### Non-negotiable E2E evidence
+
+Every run must correlate project, route/phase, Design Package version, immutable Snapshot ID/digest, SCC authorization, Dispatch Intent, authenticated CAYU executor identity, task/session, durable receipt, artifacts/digests, test results, independent QCID verification and SCC acceptance. Event projection alone is not proof of executor identity or quality PASS.
+
+### Evidence status
+
+This update establishes the canonical route definitions and work program in documentation. It does not claim that the runtime has enforced every design artifact/gate, that the eight work lines are complete, or that any of the three E2E runs has passed. PR #51 remains open and unmerged. Tests must be run against the exact branch HEAD before reporting PASS.
