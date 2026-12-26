@@ -1790,3 +1790,8 @@ El unit file usa `SCC_LLAMA_3060_DEVICE`/`SCC_LLAMA_A400_DEVICE` desde Environme
 ### 13.14 Preflight del worker y recibo v2
 
 Se endureció el preflight del worker CAYU para exigir los seis agentes, incluido `scc.reviewer`. Las pruebas comprueban que la ausencia del reviewer bloquea el arranque antes del preflight GPU y que el handler reporta receipt v2 con executor identity y claim generation. Commits `95c10c8390d6272b8c8a3211bf7c955ac6c07d6a`, `3d34a4b0af235b984c8620660cbae05572aafbca`. CI pendiente.
+
+
+### 13.15 Dependencias CAYU alineadas a SQLite exclusivo
+
+Se eliminó el extra `postgres` de la dependencia CAYU 0.28.0 en `cayu-app/pyproject.toml`; queda `cayu[otel,server]==0.28.0`. La sesión usa SQLite en `data/cayu.db`. No se instala PostgreSQL. Commit `eef75b220a5b0b7513961c3a2ac484f2fc6bbfe3`. CI pendiente.
