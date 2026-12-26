@@ -41,3 +41,10 @@ La integración utiliza un servicio SCC independiente y almacenamiento separado.
 ## Native task creation and retry policy
 
 Do not blindly retry a timed-out SCC→CAYU task submission. The current public scoped CAYU `POST /tasks` route does not expose the native `TaskCreationOperation` receipt/replay contract. A stable task ID is not a substitute for an atomic durable operation receipt. Until the supported public host boundary is available, keep the operation fail-closed after ambiguous submission and reconcile using durable evidence; do not access CAYU private stores.
+
+
+## Intake, evaluación y autorización
+
+El usuario inicia el encargo con Copilot. SCC registra el pedido, pero el registro no autoriza inversión ni ejecución. Project Director coordina clasificación y estudios previos; Discovery, prefactibilidad y factibilidad preceden a la decisión de inversión/intervención SCC. La definición formal de objetivos y alcance se realiza después de una decisión favorable. El diseño, Snapshot y autorización de ejecución vienen después.
+
+No usar un endpoint de preparación D3 como sustituto de la decisión SCC ni confundir `PREPARED_PENDING_SCC_APPROVAL` con aprobación. Tampoco reintentar una creación CAYU ambigua como si `CayuApp.create_task` expusiera el recibo durable nativo. Consultar el documento rector, sección 7, y la matriz de aceptación antes de operar.
