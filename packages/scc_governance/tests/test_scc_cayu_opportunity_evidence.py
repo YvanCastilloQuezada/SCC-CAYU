@@ -203,6 +203,7 @@ def test_verifies_scc_identity_dossier_digest_and_measured_tokens():
         context,
         request=request,
         artifact_reader=lambda runtime_id, artifact_id: artifact,
+        intent_reader=lambda intent_id: _intent(),
     )
 
     assert evidence.actual_tokens == 75
@@ -236,6 +237,7 @@ def test_rejects_artifact_bytes_changed_after_publication():
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
         )
 
 
@@ -252,10 +254,11 @@ def test_builder_loads_operation_from_scc_store():
             assert intent_id == REQUEST_PAYLOAD["dispatch_intent_ref"]
             return _intent()
 
+    store = FakeStore()
     verifier = build_cayu_opportunity_evidence_verifier(
-        store=FakeStore(),
+        store=store,
         artifact_reader=lambda runtime_id, artifact_id: artifact,
-        intent_reader=FakeStore().get_intent,
+        intent_reader=store.get_intent,
     )
     evidence = verifier(raw, context)
 
@@ -272,6 +275,7 @@ def test_rejects_receipt_with_different_dispatch_intent():
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
         )
 
 
@@ -284,6 +288,7 @@ def test_rejects_receipt_with_different_snapshot_digest():
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
         )
 
 
@@ -296,6 +301,7 @@ def test_rejects_receipt_without_dispatch_intent_reference():
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
         )
 
 
@@ -308,4 +314,5 @@ def test_rejects_receipt_with_different_runtime_execution_id():
         verify_cayu_opportunity_evidence(
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
         )
