@@ -1475,3 +1475,22 @@ Corrección implementada en el mismo store:
 La restricción SQL de etapa continúa siendo el rango estructural 1–12; los límites diferenciados A/B/C se validan en la capa de aplicación. La migración y la nueva prueba siguen sin ejecución local: el cambio corrige la inconsistencia por inspección del código y añade cobertura, pero no se declara PASS.
 
 **Límite vigente:** el servicio de ciclo de vida aún requiere doce contratos C explícitos y no existen en este cambio verificadores de dominio C por fase. Tampoco se demuestra enforcement G0–G11 ni E2E. No se habilita producción.
+
+## 24.17 Contrato integrador ejecutable de Ruta C — 2026-12-26
+
+Se incorporó `packages/opc_agents/src/opc_agents/route_c.py` como contrato integrador de las doce fases híbridas. No reemplaza los contratos de dominio A/B: proporciona una envoltura común, secuencial y verificable para enlazar los resultados por proyecto, solicitud, workstreams, evidencia, revisión y digest.
+
+Controles implementados:
+- C1–C12 exigen el conjunto exacto de entregables definido por fase y referencias de evidencia no vacías por cada entregable.
+- La partición NEW/EXISTING/SHARED exige IDs únicos, owner/scope, dependencias existentes, ausencia de autorreferencias y owners de proveedor/consumidor para SHARED.
+- La partición de workstreams permanece idéntica a lo largo de la cadena de fases; cada fase posterior exige dossier y review aceptados de la fase anterior, enlazados al digest exacto.
+- C6 exige una decisión SCC por cada workstream: APPROVED, CONDITIONAL, DEFERRED o REJECTED.
+- C10 exige Snapshot ID y SHA-256; C11 exige que el Snapshot coincida exactamente, referencias de autorización SCC e intent existente, y que los workstreams autorizados coincidan exactamente con los aprobados en C6.
+- C12 mantiene el mismo Snapshot ID/digest y hereda el conjunto autorizado de C11.
+- Los reviews están enlazados al digest del dossier, proyecto, solicitud y fase.
+
+Se conectó `LifecycleGovernanceService` a los verificadores reales de Route C por defecto para C1–C12. La inyección explícita de contratos sigue disponible para pruebas/control especializado, pero ya no es requisito para usar la ruta integrada. El ledger SCC existente continúa siendo el único que persiste la decisión humana y transición; este contrato no crea otro almacén ni autoriza side effects.
+
+Se añadió `tests/test_route_c.py` con pruebas para cadena de doce fases, integridad de digest, workstreams incompletos, owners SHARED, dependencias huérfanas, deriva de partición, decisión por workstream, alcance de autorización y correlación Snapshot.
+
+**Límite importante:** las referencias de evidencia son referencias declaradas y verificadas estructuralmente; este contrato no abre ni autentica por sí mismo los artefactos externos, no ejecuta pruebas de interfaz y no demuestra que un Snapshot/authorization/intent referenciado exista en sus sistemas propietarios. Tampoco sustituye los verificadores A/B de origen por fase. La prueba de código aún debe ejecutarse sobre el HEAD exacto; no se declara PASS ni E2E.
