@@ -18,6 +18,10 @@ from .preliminary_study import verify_preliminary_study, verify_preliminary_stud
 from .product_blueprint import verify_product_blueprint, verify_blueprint_review
 from .route_b import verify_route_b_dossier, verify_route_b_review
 from .route_c import verify_route_c_dossier, verify_route_c_review
+from .route_c_authorization import (
+    RouteCAuthorizationResult,
+    RouteCExecutionAuthorizationService,
+)
 
 
 class LifecycleServiceError(ValueError):
@@ -85,6 +89,7 @@ class LifecycleGovernanceService:
         route_a_contracts: Mapping[int, LifecycleContract] | None = None,
         route_b_contracts: Mapping[int, LifecycleContract] | None = None,
         route_c_contracts: Mapping[int, LifecycleContract] | None = None,
+        route_c_authorization_service: RouteCExecutionAuthorizationService | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -92,12 +97,33 @@ class LifecycleGovernanceService:
         self.route_a_contracts = dict(route_a_contracts or _route_a_contracts())
         self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())
         self.route_c_contracts = dict(route_c_contracts) if route_c_contracts is not None else _route_c_contracts()
+        if route_c_authorization_service is not None and not isinstance(
+            route_c_authorization_service, RouteCExecutionAuthorizationService
+        ):
+            raise TypeError("route_c_authorization_service must be RouteCExecutionAuthorizationService")
+        self.route_c_authorization_service = route_c_authorization_service
         if set(self.route_a_contracts) != set(range(1, 11)):
             raise ValueError("Route A must define contracts for stages 1 through 10")
         if set(self.route_b_contracts) != set(range(1, 8)):
             raise ValueError("Route B must define contracts for stages 1 through 7")
         if self.route_c_contracts is not None and set(self.route_c_contracts) != set(range(1, 13)):
             raise ValueError("Route C must define explicit contracts for stages 1 through 12")
+
+    def authorize_route_c_stage_11(self, **authorization_inputs: Any) -> RouteCAuthorizationResult:
+        """Prepare the SCC authorization and intent needed to build final C11.
+
+        This is intentionally a pre-dossier operation: callers use the returned
+        references when constructing C11, then submit C11 through advance() for
+        its own human review and persisted lifecycle transition.
+        """
+        if self.route_c_authorization_service is None:
+            raise LifecycleServiceError(
+                "Route C C11 authorization service is not configured; fail closed"
+            )
+        try:
+            return self.route_c_authorization_service.authorize_c11(**authorization_inputs)
+        except (GovernanceError, ValueError, TypeError):
+            raise
 
     @staticmethod
     def _field(value: Any, name: str) -> Any:
