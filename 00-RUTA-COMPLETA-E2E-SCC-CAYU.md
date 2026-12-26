@@ -802,3 +802,8 @@ Se preservó la arquitectura de SQLite exclusivo, SCC gobierno y CAYU 0.28.0 ún
 ## 20. Pruebas de protección y presets GPU — 2026-12-26
 
 Se añadieron pruebas de importación de las capacidades de protección del repositorio, separación de servicios GPU (RTX 3060/11800 y RTX A400/11801), ausencia de multi-GPU y sintaxis de scripts de instalación/verificación sin comandos `set` ni `exit`. Los scripts no se ejecutan durante las pruebas. El resultado de CI del nuevo HEAD queda pendiente.
+
+
+### 20.1 Corrección de prueba del mapeo GPU
+
+La prueba se alineó con el mapeo por EnvironmentFile del unit file; verifica los valores CUDA0/CUDA1 en el env example y los puertos 11800/11801, sin exigir literales en ExecStart. CI pendiente.
