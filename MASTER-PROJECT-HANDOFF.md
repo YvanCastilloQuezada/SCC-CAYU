@@ -1277,3 +1277,39 @@ forzado del proceso.
 
 Run: `51921617574`; job CAYU: `160529935231`.
 Commit de prueba: `7c11a6624855c643e1e55fdccd9c761187ee3adc`.
+
+
+## Prueba multiproceso SQLite — dispatch CAYU 0.28.0 — 2026-12-26
+
+Se incorporó `test_dispatch_bridge_multiprocess_sqlite_replay_creates_one_task`
+en `cayu-app/tests/test_opportunity_dispatch.py`. A diferencia del test
+anterior de dos instancias, este crea dos procesos del sistema operativo
+(`multiprocessing` con contexto `spawn`). Cada proceso abre su propia
+instancia `CayuApp` y `SQLiteTaskStore`, y ambos se sincronizan mediante una
+barrera para competir por la misma intención y recibo nativo.
+
+La prueba inicializa el esquema antes de crear los procesos, sincroniza el
+inicio del dispatch, recoge los resultados de ambos procesos, comprueba sus
+códigos de salida y vuelve a abrir SQLite para verificar que existe exactamente
+una tarea con la identidad y el payload esperados. Los procesos tienen timeout
+y se terminan si quedan bloqueados; el test no modifica los parámetros SQLite
+del runtime.
+
+### Fundamento del runtime inspeccionado
+
+En el upstream CAYU 0.28.0:
+- `src/cayu/storage/_sqlite_connection.py` configura
+  `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 5000` y WAL para
+  bases de datos en archivo.
+- El helper `_transaction()` inicia escrituras con `BEGIN IMMEDIATE`.
+- `SQLiteTaskStore._create_task()` realiza la consulta del recibo, la
+  inserción de tarea y la inserción del recibo dentro de la transacción
+  protegida por `TimedStoreLock` local a la instancia.
+
+Por ello, la serialización entre procesos depende de los bloqueos y
+transacciones de SQLite, no del lock Python local. No se alteran timeout,
+journal mode ni estrategia de reintento sin evidencia de fallo.
+
+Commit de prueba: `5f4d01452c8e6a12320721f1da49d6a458fabf44`.
+Estado de validación al registrar esta sección: CI en ejecución;
+no declarar multiproceso PASS hasta consultar el job `cayu-app`.
