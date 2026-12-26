@@ -1799,3 +1799,12 @@ Archivos existentes actualizados: `cayu-app/agents/opportunity_gpu_registration.
 ### 51.1 Primera CI del revisor independiente y corrección del test de cardinalidad
 
 Workflow `51977288124` (run #2288), HEAD `3c9874c1a9659346b6289a8423b4af94b52ce54c`: la suite OPC Agents terminó con 305 passed, 1 skipped y un fallo en `test_cayu_workflow_task_lease_boundary.py`; el test todavía esperaba cinco llamadas `step()`. El workflow actualizado añade seis contribuciones model-backed. Se corrigió la expectativa y el nombre del test en `packages/opc_agents/tests/test_cayu_workflow_task_lease_boundary.py`, commit `f2b834d4b02b96d4b433f97e708f30e80cb3b373`. No se cambió lógica de producción por ese fallo. CI pendiente de repetición.
+
+
+## 52. Consolidación de la cadena principal de PR — 2026-12-26
+
+Se retargeteó el PR #56 para que su base sea `feature/opc-agent-catalog-v1` (head del PR #1). El head del PR #56 es descendiente de la cadena #1→#5→#6→#22→integración posterior; por tanto, el diff del PR #56 ahora contiene los cambios de #5 y #6 además de las integraciones posteriores. Los PR #5 y #6 se cerraron como absorbidos, sin merges separados.
+
+El PR #4 se cerró como supersedido: sus 17 rutas están presentes en el árbol actual con versiones posteriores que incorporan task creation operation receipts, recuperación, workload HMAC, identidad/generación del worker y receipt v2. El PR #1 se conserva abierto como base fundacional; no se declara fusionado con `main`. El PR #56 permanece Draft, abierto y sin merge.
+
+**Estado de consolidación:** #56 es la única línea de integración de las fases posteriores; #1 es su base pendiente de integración a main. No se fuerza retarget de #56 a main porque GitHub reportó `mergeable_state=dirty` y 421 archivos en conflicto potencial al intentar esa base. Se prioriza una cadena limpia sobre un único PR artificialmente enorme. La próxima reducción será integrar/fast-forward el head consolidado en la línea fundacional solo después de que la CI del nuevo contrato de seis contribuciones pase.
