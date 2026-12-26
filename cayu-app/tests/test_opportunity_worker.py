@@ -54,6 +54,8 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
     FakeWorkflow.instances.clear()
     task = SimpleNamespace(
         id="cayu-task-1",
+        worker_id="worker-1",
+        claim_generation=1,
         type=OPPORTUNITY_EVALUATION_TASK,
         input={
             "project_id": "project-1",
@@ -194,6 +196,8 @@ def test_authorization_denial_prevents_workflow_and_task_completion():
 
     task = SimpleNamespace(
         id="cayu-task-1",
+        worker_id="worker-1",
+        claim_generation=1,
         type=OPPORTUNITY_EVALUATION_TASK,
         input={
             "project_id": "project-1",
