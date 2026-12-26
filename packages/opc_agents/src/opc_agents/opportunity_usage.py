@@ -1,4 +1,4 @@
-"""Measured token-usage evidence for the five opportunity model sessions."""
+"""Measured token-usage evidence for the six opportunity model contributions."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -6,10 +6,10 @@ from typing import Any
 
 
 async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dict[str, Any]:
-    """Read durable CAYU usage totals for each of the five model sessions."""
-    required = {"strategic", "technical", "financial", "red_team", "integrator"}
+    """Read durable CAYU usage totals for all six model-backed contributions."""
+    required = {"strategic", "technical", "financial", "red_team", "integrator", "reviewer"}
     if set(session_refs) != required:
-        raise RuntimeError("usage evidence requires exactly five model sessions")
+        raise RuntimeError("usage evidence requires exactly six model sessions")
     store = getattr(app, "session_store", None)
     if store is None or not callable(getattr(store, "read_session_usage_totals", None)):
         raise RuntimeError("CAYU session store cannot provide durable usage accounting")
