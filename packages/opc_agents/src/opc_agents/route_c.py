@@ -250,6 +250,8 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
     evidence = {key: _strings(data.evidence_refs[key], f"evidence_refs.{key}", required=True)
                 for key in STAGE_DEFINITIONS[data.stage]["deliverables"]}
     known_workstreams = {item["workstream_id"] for item in workstreams}
+    if data.stage > 1 and workstreams != data.previous_dossier.workstreams:
+        raise RouteCValidationError("workstream partition must remain identical across the accepted phase chain")
     decisions: dict[str, str] = {}
     if data.stage == 6:
         if not isinstance(data.workstream_decisions, Mapping) or set(data.workstream_decisions) != known_workstreams:
@@ -268,10 +270,16 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
     if data.stage == 10 and (not snapshot_id or not _valid_sha256(snapshot_digest)):
         raise RouteCValidationError("C10 requires an exact Snapshot ID and SHA-256 digest")
     if data.stage == 11:
+        if data.previous_dossier.stage != 10:
+            raise RouteCValidationError("C11 requires the accepted C10 baseline")
         if not snapshot_id or not _valid_sha256(snapshot_digest):
             raise RouteCValidationError("C11 requires the frozen C10 Snapshot and digest")
         if not authorization_ref or not intent_ref:
             raise RouteCValidationError("C11 requires existing SCC authorization and dispatch intent references")
+        approved = {key for key, value in data.previous_dossier.workstream_decisions.items()
+                    if value == WorkstreamDecision.APPROVED.value}
+        if not approved or not set(known_workstreams).intersection(approved):
+            raise RouteCValidationError("C11 cannot execute without an SCC-approved workstream")
         if data.previous_dossier.snapshot_id != snapshot_id or data.previous_dossier.snapshot_digest_sha256 != snapshot_digest:
             raise RouteCValidationError("C11 Snapshot must match the accepted C10 baseline exactly")
     if data.stage == 12:
@@ -279,6 +287,8 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
             raise RouteCValidationError("C12 requires the accepted C11 execution dossier")
         if data.previous_dossier.snapshot_digest_sha256 != snapshot_digest:
             raise RouteCValidationError("C12 Snapshot digest must match C11")
+        if snapshot_id != data.previous_dossier.snapshot_id:
+            raise RouteCValidationError("C12 Snapshot ID must match C11")
     body = {
         "contract": CONTRACT, "project_id": project_id, "request_id": request_id,
         "stage": data.stage, "stage_name": STAGE_DEFINITIONS[data.stage]["name"],
