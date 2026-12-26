@@ -49,7 +49,7 @@ def _intent():
         approved_snapshot_digest=REQUEST_PAYLOAD["context"]["snapshot_digest"],
         runtime_name="cayu",
         runtime_execution_id=RUNTIME_ID,
-        claim_owner="workload:" + "a" * 64,
+        submission_worker_id="workload:" + "a" * 64,
         state="SUBMITTED",
     )
 
