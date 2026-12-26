@@ -16,6 +16,25 @@ def setup(tmp_path):
     return db, project, DesignStandardStore(db)
 
 
+def phase_evidence(route, phase):
+    fields = {
+        0: {"mandate": "approved", "sponsor": "sponsor", "problem_statement": "problem"},
+        1: {"research_findings": "research", "user_segments": ["users"], "alternatives": ["option-a"]},
+        2: {"options": ["option-a"], "constraints": ["budget"], "preliminary_cost": 1, "preliminary_risk": "medium"},
+        3: {"technical_assessment": "feasible", "economic_assessment": "viable", "schedule": "plan", "risk_assessment": "medium"},
+        4: {"decision_ref": "decision-1", "decision": "GO", "rationale": "supported"},
+        5: {"requirements": ["r1"], "scope": "scope", "success_metrics": ["metric"]},
+        6: {"ux": "flows", "ui": "screens", "architecture": "design", "adr_refs": ["adr-1"]},
+        7: {"threat_model": "threats", "integration_contracts": ["api"], "test_strategy": "tests"},
+        8: {"review_id": "formal-review-1"},
+        9: {"technical_specification": "spec", "implementation_plan": "plan", "baseline_acceptance_criteria": ["criteria"]},
+    }
+    result = dict(fields[phase])
+    if phase == 0:
+        result[{"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams", "Q": "quality_signal"}[route]] = "case"
+    return result
+
+
 def add_complete_package(store, project_id):
     for kind in DESIGN_ARTIFACTS:
         artifact_id = store.record_artifact(
@@ -37,9 +56,9 @@ def test_phase_sequence_blocks_skips_and_is_idempotent(tmp_path):
     _, project, store = setup(tmp_path)
     with pytest.raises(ConflictError):
         store.record_phase(project_id=project.project_id, route="A", phase=1,
-                           status="READY", evidence={"report": "x"}, recorded_by="owner")
+                           status="READY", evidence=phase_evidence("A", 1), recorded_by="owner")
     first = store.record_phase(project_id=project.project_id, route="A", phase=0,
-                               status="READY", evidence={"mandate": "approved intake"},
+                               status="READY", evidence=phase_evidence("A", 0),
                                recorded_by="owner")
     replay = store.record_phase(project_id=project.project_id, route="A", phase=0,
                                 status="READY", evidence={"mandate": "approved intake"},
@@ -47,7 +66,7 @@ def test_phase_sequence_blocks_skips_and_is_idempotent(tmp_path):
     assert first == replay
     with pytest.raises(ConflictError):
         store.record_phase(project_id=project.project_id, route="A", phase=0,
-                           status="READY", evidence={"mandate": "changed"}, recorded_by="owner")
+                           status="READY", evidence={**phase_evidence("A", 0), "mandate": "changed"}, recorded_by="owner")
 
 
 def test_unknown_route_and_phase_rejected(tmp_path):
@@ -85,7 +104,7 @@ def test_baseline_requires_all_artifacts_controls_and_formal_review(tmp_path):
     _, project, store = setup(tmp_path)
     for phase in range(10):
         store.record_phase(project_id=project.project_id, route="B", phase=phase,
-                           status="READY", evidence={"phase": phase, "evidence": f"ref:{phase}"},
+                           status="READY", evidence=phase_evidence("B", phase),
                            recorded_by="owner")
     add_complete_package(store, project.project_id)
     with pytest.raises(ConflictError, match="formal design review"):
@@ -101,7 +120,7 @@ def test_failed_control_blocks_baseline(tmp_path):
     _, project, store = setup(tmp_path)
     for phase in range(10):
         store.record_phase(project_id=project.project_id, route="C", phase=phase,
-                           status="READY", evidence={"phase": phase}, recorded_by="owner")
+                           status="READY", evidence=phase_evidence("C", phase), recorded_by="owner")
     add_complete_package(store, project.project_id)
     store.record_control(project_id=project.project_id, control_key="THREAT_MODEL",
                          status="FAIL", rationale="Threats remain unmitigated.",
@@ -116,7 +135,7 @@ def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
     _, project, store = setup(tmp_path)
     for phase in range(10):
         store.record_phase(project_id=project.project_id, route="A", phase=phase,
-                           status="READY", evidence={"phase": phase}, recorded_by="owner")
+                           status="READY", evidence=phase_evidence("A", phase), recorded_by="owner")
     add_complete_package(store, project.project_id)
     store.record_formal_review(project_id=project.project_id, decision="APPROVED",
                                reviewer_id="independent-reviewer", findings=[], conditions=[])
