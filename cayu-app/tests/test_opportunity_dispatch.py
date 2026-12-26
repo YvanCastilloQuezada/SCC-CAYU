@@ -559,3 +559,15 @@ def test_dispatch_bridge_multiprocess_sqlite_replay_creates_one_task(tmp_path):
             await app.aclose()
 
     asyncio.run(verify_one_task())
+
+
+    # Inspect SQLite's own integrity and foreign-key invariants after both
+    # writer processes have exited and a fresh CAYU store has reopened the DB.
+    import sqlite3
+
+    connection = sqlite3.connect(f"file:{database}?mode=ro", uri=True)
+    try:
+        assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
+    finally:
+        connection.close()
