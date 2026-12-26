@@ -1702,3 +1702,36 @@ La integración cubre D3, dev identity (solo desarrollo), decisiones y revisione
 - PR #56 permanece Draft y sin fusionar a `main`. La E2E integral cross-process sigue pendiente.
 
 **Límite de eliminación:** los PR están cerrados, pero sus ramas Git no se han borrado. El conector disponible permite cerrar PR y retargetear, pero no borrar refs; no se afirma que esas ramas estén eliminadas. Se requiere borrar las refs remotas tras verificar que #56 conserva los commits (ver lista de ramas en el cierre de esta conversación).
+
+
+### Inventario de refs remotas cerradas para limpieza posterior
+
+Estas ramas corresponden a PR cerrados y su contenido se ha absorbido, sustituido o descartado de forma explícita en la línea #56. La rama #56 no se incluye en borrado. La operación de borrado remoto aún no se ha ejecutado porque el conector no expone delete-ref.
+
+| PR | Rama remota |
+|---:|---|
+| 20 | `feat/transversal-agent-preparation-20261222` |
+| 21 | `docs/transversal-lifecycle-integration-gap-map-20261222` |
+| 22 | `feat/scc-lifecycle-context-assembler-20261223` |
+| 23 | `feat/d3-lifecycle-preparation-binding-20261223` |
+| 24 | `feat/scc-development-identity-provider-20261223` |
+| 25 | `feat/scc-resource-decisions-foundation-20261223` |
+| 26 | `feat/scc-governance-decision-service-20261223` |
+| 27 | `feat/scc-governance-resource-revisions-20261223` |
+| 28 | `docs/e2e-acceptance-evidence-20261223` |
+| 29 | `feat/scc-workload-identity-registry-20261223` |
+| 30 | `feat/scc-service-deployment-boundary-20261223` |
+| 31 | `feat/scc-governed-motor-bootstrap-20261223` |
+| 32 | `test/scc-cross-process-workload-e2e-20261223` |
+| 33 | `docs/00-scc-cayu-refinal-20261223` |
+| 34 | `feat/scc-governance-resource-revisions-sync-20261223` |
+| 35 | `docs/e2e-acceptance-evidence-sync-20261223` |
+| 36 | `feat/scc-workload-identity-stack-sync-20261223` |
+| 37 | `docs/cayu-0280-task-creation-boundary-20261223` |
+| 38 | `docs/opencode-23-capabilities-phases-1-5-20261223` |
+| 51 | `integration/qcid-copilot-lifecycle-20261225` |
+| 52 | `integration/canonical-e2e-routes-20261225` |
+| 54 | `ci/validate-full-pr23-32-absorption-20261226` |
+| 57 | `hardening/executor-attestation-e2e-20261226` |
+
+Antes de borrar, verificar que el remoto sigue apuntando a esos nombres y que no son base de ningún PR abierto distinto de #56. La rama #56 fue retargeteada a la base original de #22 y conserva el contenido consolidado.
