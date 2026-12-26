@@ -5,7 +5,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from cayu import CayuApp
-from cayu.tasks import Task, TaskCreate
+from cayu.tasks import Task, TaskCreate, TaskCreationOperation, TaskCreationConflict, TaskCreationResultDeleted
 
 from opc_agents.opportunity_digest import opportunity_request_digest
 
@@ -79,35 +79,61 @@ async def _create_or_recover_task(
     authorization_id: str,
     digest: str,
 ) -> Task:
-    existing = await app.task_store.load_task(task_id)
-    if existing is not None:
-        _assert_same_task(existing, expected_input=request_input)
-        return existing
-    try:
-        task = await app.create_task(
-            TaskCreate(
-                task_id=task_id,
-                type=OPPORTUNITY_EVALUATION_TASK,
-                title="SCC-governed OPC opportunity evaluation",
-                description="Execute only the opportunity evaluation authorized by SCC.",
-                event_id=f"scc-dispatch-intent:{intent_id}",
-                input=request_input,
-                metadata={
-                    "scc_dispatch_intent_id": intent_id,
-                    "scc_authorization_id": authorization_id,
-                    "scc_request_digest": digest,
-                },
-            )
-        )
-    except Exception:
-        # A task-store commit may have succeeded before the response was lost.
-        recovered = await app.task_store.load_task(task_id)
-        if recovered is None:
-            raise
-        task = recovered
-    _assert_same_task(task, expected_input=request_input)
-    return task
+    """Create or replay one task through CAYU's native exact-operation API.
 
+    The native creation receipt, not a preflight task lookup, is the authority
+    for ambiguous retries. A legacy task without the retained operation receipt
+    must conflict; it must never be silently adopted as an exact replay.
+    """
+    store = app.task_store
+    if store is None or not store.supports_task_creation_operations:
+        raise SCCDispatchSubmissionError(
+            "CAYU task store does not support native exact task-creation operations"
+        )
+
+    try:
+        declaration = app.get_task_type(OPPORTUNITY_EVALUATION_TASK)
+    except KeyError:
+        raise SCCDispatchSubmissionError(
+            "CAYU opportunity task type is not registered"
+        ) from None
+
+    request = TaskCreate(
+        task_id=task_id,
+        type=OPPORTUNITY_EVALUATION_TASK,
+        title="SCC-governed OPC opportunity evaluation",
+        description="Execute only the opportunity evaluation authorized by SCC.",
+        input=request_input,
+        metadata={
+            "scc_dispatch_intent_id": intent_id,
+            "scc_authorization_id": authorization_id,
+            "scc_request_digest": digest,
+        },
+    )
+    operation = TaskCreationOperation(
+        operation_id=intent_id,
+        declaration=declaration,
+    )
+    try:
+        task = await app.create_task_operation(request, operation)
+    except TaskCreationResultDeleted as exc:
+        raise SCCDispatchSubmissionError(
+            "CAYU's exact task-creation receipt exists but its task was deleted"
+        ) from exc
+    except TaskCreationConflict as exc:
+        raise SCCDispatchSubmissionError(
+            "CAYU rejected exact task replay because operation identity or content conflicts"
+        ) from exc
+    except NotImplementedError as exc:
+        raise SCCDispatchSubmissionError(
+            "CAYU task store does not implement native exact task creation"
+        ) from exc
+    _assert_same_task(task, expected_input=request_input)
+    if task.id != task_id:
+        raise SCCDispatchSubmissionError(
+            "CAYU native creation returned a task identity different from the stable operation identity"
+        )
+    return task
 
 async def submit_opportunity_evaluation(
     app: CayuApp,
