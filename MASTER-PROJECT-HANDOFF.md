@@ -1226,3 +1226,31 @@ Commits relevantes:
   del bridge base + Route C.
 - `812b8835c8931741a8397818ca591be3799dbd52` — actualización documental
   de la corrección y del estado de CI.
+
+
+## Concurrencia SQLite — prueba de dispatch simultáneo — 2026-12-26
+
+Se añadió en `cayu-app/tests/test_opportunity_dispatch.py` la prueba
+`test_dispatch_bridge_concurrent_sqlite_connections_replay_one_native_operation`.
+La prueba abre dos instancias independientes de `CayuApp`, cada una con su
+propia conexión/store `SQLiteTaskStore`, contra el mismo archivo SQLite.
+Ambas reciben simultáneamente la misma intención SCC ya registrada como
+`SUBMITTED`, con el mismo `operation_id`, identidad de tarea y payload
+inmutable.
+
+Criterios de aceptación:
+- Ambas llamadas deben recuperar/devolver la misma identidad de tarea.
+- Los payloads observados deben ser idénticos.
+- El almacén compartido debe contener exactamente una tarea.
+- Las dos aplicaciones se cierran en bloque `finally`.
+
+Commit de la prueba: `7c11a6624855c643e1e55fdccd9c761187ee3adc`.
+
+**Estado: prueba añadida; ejecución CI todavía no acreditada.** El workflow
+`.github/workflows/test.yml` ejecuta la suite completa de `cayu-app`, por lo
+que el nuevo caso se incluye en el job `cayu-app` cuando se dispare la CI.
+No se afirma todavía que SQLite resuelva la carrera correctamente: el resultado
+de CI debe confirmar o refutar este contrato. Si falla por bloqueo/contención,
+se inspeccionará el comportamiento real de CAYU 0.28.0 antes de ajustar timeout,
+transacciones o estrategia de serialización; no se añadirá un retry genérico
+que pueda ocultar conflictos.
