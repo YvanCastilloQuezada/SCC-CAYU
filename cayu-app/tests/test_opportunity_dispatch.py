@@ -684,3 +684,75 @@ def test_dispatch_bridge_recovers_after_writer_process_dies_post_commit(tmp_path
             await app.aclose()
 
     asyncio.run(recover_and_verify())
+
+
+def test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore(tmp_path):
+    """SQLite online backup restores the durable CAYU receipt and replay identity."""
+    import sqlite3
+
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from cayu.tasks import TaskQuery
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    source = str(tmp_path / "cayu-backup-source.sqlite")
+    backup = str(tmp_path / "cayu-logical-backup.sqlite")
+    restored = str(tmp_path / "cayu-restored.sqlite")
+    request = valid_request()
+    task_id = "scc-opportunity-intent-1"
+
+    def submitted_client():
+        client = FakeDispatchClient(state="SUBMITTED")
+        client.intent.update(
+            request_digest=request["request_digest"],
+            runtime_name="cayu",
+            runtime_execution_id=task_id,
+        )
+        return client
+
+    async def create_source_receipt():
+        app = CayuApp(task_store=SQLiteTaskStore(source), enable_logging=False)
+        register_opportunity_evaluation_task_type(app)
+        try:
+            created = await submit_opportunity_evaluation(
+                app, request=request, scc_dispatch_client=submitted_client(),
+                worker_id="backup-source-writer",
+            )
+            assert created.id == task_id
+            assert len(await app.task_store.list_tasks(TaskQuery())) == 1
+        finally:
+            await app.aclose()
+
+    asyncio.run(create_source_receipt())
+
+    # SQLite's backup API produces a consistent database image, including WAL
+    # state; do not copy a live database file with ordinary filesystem copying.
+    with sqlite3.connect(source) as source_connection:
+        with sqlite3.connect(backup) as backup_connection:
+            source_connection.backup(backup_connection)
+
+    with sqlite3.connect(backup) as backup_connection:
+        with sqlite3.connect(restored) as restored_connection:
+            backup_connection.backup(restored_connection)
+
+    async def reopen_restored_store_and_replay():
+        app = CayuApp(task_store=SQLiteTaskStore(restored), enable_logging=False)
+        register_opportunity_evaluation_task_type(app)
+        try:
+            replayed = await submit_opportunity_evaluation(
+                app, request=request, scc_dispatch_client=submitted_client(),
+                worker_id="backup-restore-replay",
+            )
+            tasks = await app.task_store.list_tasks(TaskQuery())
+            assert replayed.id == task_id
+            assert len(tasks) == 1
+            assert tasks[0].id == task_id
+            assert tasks[0].input == replayed.input
+        finally:
+            await app.aclose()
+
+    asyncio.run(reopen_restored_store_and_replay())
+
+    with sqlite3.connect(f"file:{restored}?mode=ro", uri=True) as connection:
+        assert connection.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+        assert connection.execute("PRAGMA foreign_key_check").fetchall() == []
