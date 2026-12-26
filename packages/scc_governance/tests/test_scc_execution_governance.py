@@ -49,6 +49,54 @@ class ExecutionGovernanceTests(unittest.TestCase):
             request_digest=request_digest,
         )
 
+    def test_authorization_creation_is_idempotent_for_exact_route_c_scope(self):
+        expires = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+        values = {
+            "project_id": self.project.project_id,
+            "plan_id": self.plan.plan_id,
+            "task_id": self.task.task_id,
+            "principal_id": "route-c-principal",
+            "decision": "ALLOW",
+            "policy_version": "route-c-policy-v1",
+            "limits": {"max_tokens": 200, "allowed_actions": ["code.change"]},
+            "expires_at": expires,
+            "request_digest": "b" * 64,
+            "snapshot_id": "snapshot-c10-1",
+            "snapshot_digest_sha256": "a" * 64,
+            "authorized_workstream_ids": ["new-api", "shared-auth"],
+            "idempotency_key": "route-c-c11-project-request-snapshot",
+        }
+        first = self.governance.authorize(**values)
+        second = self.governance.authorize(**values)
+        self.assertEqual(first.authorization_id, second.authorization_id)
+        self.assertEqual(
+            self.governance.get_authorization(first.authorization_id).authorized_workstream_ids,
+            ("new-api", "shared-auth"),
+        )
+
+    def test_authorization_idempotency_key_rejects_changed_snapshot_or_scope(self):
+        expires = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+        values = {
+            "project_id": self.project.project_id,
+            "plan_id": self.plan.plan_id,
+            "task_id": self.task.task_id,
+            "principal_id": "route-c-principal",
+            "decision": "ALLOW",
+            "policy_version": "route-c-policy-v1",
+            "limits": {"max_tokens": 200, "allowed_actions": ["code.change"]},
+            "expires_at": expires,
+            "request_digest": "b" * 64,
+            "snapshot_id": "snapshot-c10-1",
+            "snapshot_digest_sha256": "a" * 64,
+            "authorized_workstream_ids": ["new-api", "shared-auth"],
+            "idempotency_key": "route-c-c11-project-request-snapshot",
+        }
+        self.governance.authorize(**values)
+        changed = dict(values)
+        changed["authorized_workstream_ids"] = ["new-api"]
+        with self.assertRaises(ConflictError):
+            self.governance.authorize(**changed)
+
     def test_recovery_candidate_query_is_bounded_and_includes_uncertain_states(self):
         BudgetLedger(self.database)
         auth = self._authorize(limits={})
