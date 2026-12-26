@@ -486,6 +486,8 @@ class ExecutionGovernanceStore:
     def create_intent(
         self, authorization_id: str, *, idempotency_key: str, request_digest: str,
         approved_snapshot_digest: str | None = None,
+        snapshot_id: str | None = None,
+        authorized_workstream_ids: tuple[str, ...] | list[str] | None = None,
     ) -> tuple[DispatchIntent, bool]:
         if not idempotency_key.strip() or not request_digest.strip():
             raise ValidationError("idempotency_key and request_digest are required")
@@ -503,7 +505,27 @@ class ExecutionGovernanceStore:
                 raise AuthorizationError("Authorization has been revoked")
             if _timestamp(auth["expires_at"]) <= _now():
                 raise AuthorizationError("Authorization has expired")
-            approved_digest = approved_snapshot_digest or request_digest
+            if auth["snapshot_id"]:
+                if snapshot_id is not None and snapshot_id != auth["snapshot_id"]:
+                    raise AuthorizationError("Dispatch Snapshot ID does not match the authorization")
+                supplied_workstreams = (
+                    tuple(sorted(set(authorized_workstream_ids)))
+                    if authorized_workstream_ids is not None else tuple(json.loads(auth["authorized_workstream_ids_json"]))
+                )
+                approved_workstreams = tuple(json.loads(auth["authorized_workstream_ids_json"]))
+                if supplied_workstreams != approved_workstreams:
+                    raise AuthorizationError("Dispatch workstream scope does not match the authorization")
+                if approved_snapshot_digest is not None and approved_snapshot_digest != auth["snapshot_digest_sha256"]:
+                    raise AuthorizationError("Dispatch Snapshot digest does not match the authorization")
+                approved_digest = auth["snapshot_digest_sha256"]
+                intent_snapshot_id = auth["snapshot_id"]
+                intent_workstreams = approved_workstreams
+            else:
+                if snapshot_id or authorized_workstream_ids:
+                    raise AuthorizationError("Snapshot workstream scope was not included in the SCC authorization")
+                approved_digest = approved_snapshot_digest or request_digest
+                intent_snapshot_id = ""
+                intent_workstreams = ()
             existing = conn.execute(
                 "SELECT * FROM dispatch_intents WHERE project_id=? AND idempotency_key=?",
                 (auth["project_id"], idempotency_key),
@@ -513,15 +535,17 @@ class ExecutionGovernanceStore:
                     existing["request_digest"] != request_digest
                     or existing["approved_snapshot_digest"] != approved_digest
                     or existing["authorization_id"] != authorization_id
+                    or existing["snapshot_id"] != intent_snapshot_id
+                    or tuple(json.loads(existing["authorized_workstream_ids_json"])) != intent_workstreams
                 ):
                     raise ConflictError("Idempotency key reused with different dispatch or approval evidence")
-                if auth["request_digest"] != approved_digest:
+                if (auth["snapshot_digest_sha256"] if auth["snapshot_id"] else auth["request_digest"]) != approved_digest:
                     raise AuthorizationError(
                         "Approved Snapshot digest does not match the authorization"
                     )
                 conn.commit()
                 return self._intent(existing), False
-            if auth["request_digest"] != approved_digest:
+            if (auth["snapshot_digest_sha256"] if auth["snapshot_id"] else auth["request_digest"]) != approved_digest:
                 raise AuthorizationError(
                     "Approved Snapshot digest does not match the authorization"
                 )
@@ -530,16 +554,21 @@ class ExecutionGovernanceStore:
                 """INSERT INTO dispatch_intents(
                     intent_id,authorization_id,project_id,plan_id,task_id,
                     idempotency_key,request_digest,approved_snapshot_digest,
+                    snapshot_id,authorized_workstream_ids_json,
                     state,claim_owner,claim_expires_at,fencing_token,attempt_number,
                     created_at,updated_at
-                ) VALUES(?,?,?,?,?,?,?,?, 'PREPARED',NULL,NULL,0,0,?,?)""",
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,'PREPARED',NULL,NULL,0,0,?,?)""",
                 (intent_id, authorization_id, auth["project_id"], auth["plan_id"],
-                 auth["task_id"], idempotency_key, request_digest, approved_digest, now, now),
+                 auth["task_id"], idempotency_key, request_digest, approved_digest,
+                 intent_snapshot_id, json.dumps(intent_workstreams, separators=(",", ":")), now, now),
             )
             self._event(conn, "dispatch_intent", intent_id,
                         "execution.dispatch_intent_prepared", {
                             "authorization_id": authorization_id,
                             "task_id": auth["task_id"], "request_digest": request_digest,
+                            "snapshot_id": intent_snapshot_id,
+                            "approved_snapshot_digest": approved_digest,
+                            "authorized_workstream_ids": list(intent_workstreams),
                         })
             row = conn.execute(
                 "SELECT * FROM dispatch_intents WHERE intent_id=?", (intent_id,)
