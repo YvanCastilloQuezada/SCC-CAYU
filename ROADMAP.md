@@ -53,6 +53,6 @@ Un elemento se marca completo cuando existe evidencia apropiada. No se marca com
 ## Bloqueos técnicos identificados en revisión de lifecycle — 2026-12-26
 
 - [ ] Reconciliar Ruta A: doce fases canónicas de intake frente a diez contratos históricos A1–A10; definir equivalencias sin alterar silenciosamente IDs ni artefactos existentes.
-- [ ] Implementar enforcement transaccional de etapa predecesora aceptada en el almacén SCC para A/B/C.
+- [x] Implementación inicial de enforcement transaccional en `SQLiteGovernanceStore.commit_transition()`; falta ejecutar suites y validar recuperación/compatibilidad con historiales existentes.
 - [ ] Añadir pruebas de rechazo de saltos, cambios de ruta, etapa rechazada, carreras concurrentes, replay exacto y recuperación tras reabrir SQLite.
 - [ ] Ejecutar suites afectadas y documentar SHA, entorno y resultados. No declarar cierre por inspección estática.
