@@ -499,6 +499,36 @@ def verify_cayu_opportunity_evidence(
         or dossier["integrator"].get("recommendation") not in {"GO", "NO_GO", "PIVOT"}
     ):
         raise CayuEvidenceError("SCC independently verified dossier identity or digest mismatch")
+    reviewer = dossier.get("reviewer")
+    if not isinstance(reviewer, dict):
+        raise CayuEvidenceError("SCC dossier is missing independent reviewer evidence")
+    reviewer_body = dict(reviewer)
+    reviewer_digest = reviewer_body.pop("digest_sha256", None)
+    if (
+        reviewer.get("agent_id") != "scc.reviewer"
+        or not isinstance(reviewer_digest, str)
+        or reviewer_digest != hashlib.sha256(_canonical_json(reviewer_body)).hexdigest()
+        or reviewer.get("approved") is not True
+        or not isinstance(reviewer.get("session_ref"), str)
+        or not reviewer["session_ref"].strip()
+        or not isinstance(reviewer.get("issues"), list)
+        or not isinstance(reviewer.get("suggestions"), list)
+    ):
+        raise CayuEvidenceError("SCC independent reviewer evidence is invalid or unapproved")
+    for index, issue in enumerate(reviewer["issues"]):
+        if not isinstance(issue, dict):
+            raise CayuEvidenceError(f"SCC reviewer issue {index} is malformed")
+        severity = issue.get("severity")
+        description = issue.get("description")
+        if (
+            severity not in {"critical", "important", "minor"}
+            or not isinstance(description, str)
+            or not description.strip()
+        ):
+            raise CayuEvidenceError(f"SCC reviewer issue {index} is malformed")
+        if severity in {"critical", "important"}:
+            raise CayuEvidenceError("SCC reviewer has a blocking issue")
+
     expected_phases = {
         "1_independent_assessments": "COMPLETED",
         "2_adversarial_review": "COMPLETED",
