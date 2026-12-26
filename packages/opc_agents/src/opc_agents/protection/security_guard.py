@@ -17,10 +17,12 @@ class SecurityGuard:
                  policy_version: str = "v3",
                  allowed_base_paths: List[str] = None,
                  max_operations_per_minute: int = 60,
-                 max_violations_before_block: int = 5):
+                 max_violations_before_block: int = 5,
+                 violation_log_path: str = "/tmp/cayu-security-violations.json"):
         self.policy_version = policy_version
         self.max_operations_per_minute = max_operations_per_minute
         self.max_violations_before_block = max_violations_before_block
+        self.violation_log_path = Path(violation_log_path)
         
         self.allowed_base_paths = allowed_base_paths or [
             "/home/arki/",
@@ -141,7 +143,8 @@ class SecurityGuard:
                 self.blocked_agents.add(agent_id)
         
         # Log a archivo
-        log_file = Path("/tmp/cayu-security-violations.json")
+        log_file = self.violation_log_path
+        log_file.parent.mkdir(parents=True, exist_ok=True)
         logs = []
         if log_file.exists():
             logs = json.loads(log_file.read_text())
