@@ -1,0 +1,65 @@
+# SCC-CAYU — Design Standard Enforcement
+
+Date: 2026-12-26  
+Canonical implementation: `packages/scc_governance/src/scc_core/design_standard.py`  
+API integration: `packages/scc_governance/src/scc_core/api.py`  
+Tests: `packages/scc_governance/tests/test_design_standard.py`
+
+## Purpose and boundary
+
+This implementation makes part of section 22 of `00-SCC-CAYU-REFINAL.md` executable in SCC. It uses the canonical SCC SQLite database and the existing authenticated SCC API. It does not create another project engine, task engine, approval authority, dispatch service or worker runtime. CAYU 0.28.0 remains the sole execution engine.
+
+## Implemented contracts
+
+- Twelve ordered design phases, numbered 0–11: intake, discovery, prefeasibility, feasibility, investment decision, product definition, UX/UI and architecture, security/integration/tests, formal design review, technical specification/baseline, SCC authorization/CAYU execution, and verification/acceptance/operation.
+- Eleven versioned Design Package artifact types: Product Brief, Requirements Specification, UX/UI Design, Architecture Design, ADR Register, Threat Model, Integration Contracts, Test Strategy, Operational Design, Design Review Record and Implementation Baseline.
+- Nine critical controls: product discovery/UX, measurable NFR, ADR, threat model, integration contracts, test strategy, operability by design, formal approval and end-to-end traceability.
+- Independent artifact review: an artifact author cannot review their own artifact. Artifact versions and reviews are append-only.
+- Baseline freeze: requires phases 0–9 READY, all eleven artifact types present and independently reviewed, all nine controls recorded with no latest FAIL, and a formal APPROVED design review. The frozen manifest is digest-bound.
+- Execution authorization binding and acceptance records are bound to the exact Snapshot ID and digest.
+
+## API
+
+All routes require the SCC API bearer boundary plus an injected trusted principal resolver. The permission requirements are:
+
+| Endpoint | Permission | Function |
+|---|---|---|
+| `POST /v1/design/phases` | `design:manage` | Record sequential phase evidence |
+| `POST /v1/design/artifacts` | `design:manage` | Create a versioned DRAFT artifact |
+| `POST /v1/design/artifact-reviews` | `design:review` | Record independent artifact review |
+| `POST /v1/design/controls` | `design:review` | Record a critical control result |
+| `POST /v1/design/reviews` | `design:review` | Record formal design review |
+| `POST /v1/design/baselines` | `design:manage` | Freeze the design baseline |
+| `POST /v1/design/authorizations` | `design:authorize-execution` | Bind an existing SCC decision reference to the exact Snapshot/digest |
+| `POST /v1/design/acceptance` | `design:accept` | Record acceptance/rejection against the exact Snapshot/digest |
+
+The principal ID is taken from the trusted resolver, not from the request body.
+
+## Routes A/B/C/Q
+
+- A: new product/software.
+- B: intervention in an existing product.
+- C: hybrid initiative with new and existing workstreams.
+- Q: quality remediation and continuous-improvement work led by QCID, without treating it as a new-product route.
+
+The implementation persists and validates the route identifier and applies the common 12-phase governance skeleton. It does not yet encode separate per-route deliverable schemas or a dedicated Q workstream policy. Existing Route B and Route C dossier contracts remain in place and are not replaced.
+
+## Important limits — do not overclaim
+
+1. Phase evidence and artifact content are submitted by callers; the service does not autonomously conduct user research, financial analysis, threat modeling, UX design or test execution.
+2. Evidence references are stored and digest-bound, but this module does not independently fetch or validate every referenced external artifact.
+3. The API relies on the host-injected trusted principal resolver and permissions. It does not itself provide a production human IdP.
+4. The authorization endpoint records a Snapshot-bound authorization reference. It does not yet prove that the referenced decision is an approved record in the canonical SCC governance decision service.
+5. The design authorization binding is not yet consumed by the existing governed dispatch path. This must be completed before claiming the design baseline is a real dispatch precondition or that end-to-end execution is enforced.
+6. No live CAYU execution, product release or E2E Route A/B/C/Q run is claimed by these unit contracts.
+
+## Validation
+
+Run from the governance package:
+
+```bash
+cd packages/scc_governance
+python -m pytest -q tests/test_design_standard.py
+```
+
+Then run the full governance suite and the repository's complete CI workflow. Record the exact tested commit SHA and workflow result before declaring this implementation verified.
