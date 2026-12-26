@@ -43,6 +43,7 @@ def _fixture():
         runtime_name="cayu",
         runtime_execution_id="cayu-task-1",
         state="RECONCILING",
+        submission_worker_id="workload:" + "a" * 64,
         fencing_token=7,
         updated_at="2026-12-19T12:25:00+00:00",
     )
@@ -174,14 +175,17 @@ def _fixture():
     content_digest = _sha(content)
     usage_digest = _sha(_canonical(usage))
     receipt = {
-        "receipt_contract": "scc.opportunity.dossier.receipt.v1",
+        "receipt_contract": "scc.opportunity.dossier.receipt.v2",
         "project_id": "project-1",
         "plan_id": "plan-1",
         "scc_task_id": "scc-task-1",
         "request_id": "request-1",
         "authorization_ref": "auth-1",
+        "dispatch_intent_ref": "intent-1",
+        "workload_identity_ref": "workload:" + "a" * 64,
         "snapshot_id": snapshot["snapshot_id"],
-        "snapshot_digest": snapshot["snapshot_digest"],
+        "snapshot_digest_sha256": snapshot["snapshot_digest"],
+        "runtime_execution_id": "cayu-task-1",
         "task_id": "cayu-task-1",
         "artifact_id": "artifact-1",
         "artifact_store_id": "store-1",
@@ -269,7 +273,7 @@ def test_verifier_rejects_artifact_bytes_that_do_not_match_receipt():
 def test_verifier_rejects_receipt_snapshot_substitution():
     auth, intent, raw, artifact, snapshot = _fixture()
     raw = json.loads(json.dumps(raw))
-    raw["result"]["receipt"]["snapshot_digest"] = "sha256:" + "0" * 64
+    raw["result"]["receipt"]["snapshot_digest_sha256"] = "sha256:" + "0" * 64
     with pytest.raises(ConflictError, match="snapshot_digest"):
         verify_cayu_opportunity_evidence(
             raw, authorization=auth, intent=intent, snapshot=snapshot,
@@ -752,3 +756,14 @@ def test_persisted_snapshot_resolver_rejects_dispatch_intent_identity_substituti
     with pytest.raises(ConflictError):
         resolver(tampered_intent)
 
+
+
+def test_verifier_rejects_receipt_workload_identity_substitution():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    raw = json.loads(json.dumps(raw))
+    raw["result"]["receipt"]["workload_identity_ref"] = "workload:" + "b" * 64
+    with pytest.raises(ConflictError, match="workload_identity_ref"):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
