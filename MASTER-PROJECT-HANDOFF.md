@@ -716,3 +716,12 @@ Se creó `packages/opc_agents/src/opc_agents/route_c.py` y se conectó al servic
 `LifecycleGovernanceService` usa ahora los verificadores integrados de C1–C12 por defecto. La decisión y transición siguen persistiendo en el ledger SCC existente; no se creó un segundo almacén ni una autorización paralela. Se añadieron pruebas en `tests/test_route_c.py` y se adaptó `tests/test_lifecycle_service.py`.
 
 **Límite:** el contrato valida referencias estructurales, no existencia/autenticidad del artefacto, Snapshot, autorización o intent en sus sistemas propietarios. Tampoco demuestra ejecución real de pruebas ni sustituye los contratos A/B de dominio. No se ejecutó pytest; no declarar PASS ni E2E.
+
+
+## 22. Enlace persistente de autorización Route C al Snapshot — 2026-12-26
+
+Se extendió el almacén `ExecutionGovernanceStore` a schema v5 para persistir Snapshot ID, digest SHA-256 y workstreams autorizados en la autorización SCC, y propagar el mismo alcance al Dispatch Intent. La creación/reutilización idempotente del intent comprueba que autorización, Snapshot y workstreams no hayan cambiado. Los endpoints de lectura exponen el alcance; el endpoint de dispatch lo compara con el intent antes del envío al runtime.
+
+El adaptador `SCCAuthorizationAdapter` verifica esos mismos campos en autorización e intent. Las autorizaciones antiguas quedan como legacy sin Snapshot ID y no se elevan implícitamente a Route C.
+
+**Pendiente de verificación real:** conectar el productor de autorización C11 con los nuevos argumentos de `ExecutionGovernanceStore.authorize`; verificar la migración v4→v5 sobre copia de base; completar pruebas de almacén/API/adaptador; confirmar que el payload llega al worker CAYU y que los recibos correlacionan Snapshot, autorización, intent, identidad y fencing. No se ejecutó pytest ni E2E en esta intervención. PR #52 permanece abierto/Draft y sin merge.
