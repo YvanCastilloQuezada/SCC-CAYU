@@ -1,4 +1,4 @@
-"""CAYU 0.28.0 public-workflow adapter for five-phase opportunity review.
+"""CAYU 0.28.0 public-workflow adapter for five-phase, six-contribution opportunity review.
 
 The calling CAYU application supplies an SCC-authorized request and an existing
 workflow session. This module never authenticates SCC users or performs side effects.
@@ -60,6 +60,30 @@ INTEGRATOR_SCHEMA = {
 }
 
 
+REVIEWER_SCHEMA = {
+    "type": "object",
+    "required": ["approved", "issues", "suggestions"],
+    "additionalProperties": False,
+    "properties": {
+        "approved": {"type": "boolean"},
+        "issues": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["severity", "description"],
+                "additionalProperties": False,
+                "properties": {
+                    "severity": {"type": "string", "enum": ["critical", "important", "minor"]},
+                    "description": {"type": "string", "minLength": 1},
+                },
+            },
+        },
+        "suggestions": {"type": "array", "items": {"type": "string"}},
+    },
+}
+
+
+
 def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
 
@@ -81,14 +105,14 @@ def _output(result: Any, step_id: str) -> Mapping[str, Any]:
 
 
 class OpportunityEvaluationWorkflow(WorkflowBase):
-    """Three parallel independent judges, Red Team, integrator and SCC handoff."""
+    """Three independent judges, Red Team, integrator, reviewer and SCC handoff."""
 
     spec = WorkflowSpec(
         name="scc-opportunity-evaluation-five-phase",
         metadata={
             "contract": "scc.opportunity.evaluation.v1",
             "phase_count": 5,
-            "agent_count": 5,
+            "agent_count": 6,
             "external_side_effects": False,
             "human_decision_required": True,
         },
@@ -99,6 +123,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         environment_name: str = "local", spec=None, journal_factory=None,
         task_worker_id: str | None = None,
         task_lease_expires_at: datetime | None = None,
+        task_claim_generation: int | None = None,
         authorization_adapter: Any | None = None,
     ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
@@ -114,14 +139,19 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             not isinstance(self.task_id, str) or not self.task_id.strip()
         ):
             raise ValueError("task_id must be a nonblank string when supplied")
-        if (task_worker_id is None) != (task_lease_expires_at is None):
-            raise ValueError("task_worker_id and task_lease_expires_at must be supplied together")
+        if len({task_worker_id is None, task_lease_expires_at is None, task_claim_generation is None}) != 1:
+            raise ValueError("worker identity, lease expiry and claim generation must be supplied together")
+        if task_claim_generation is not None and (
+            type(task_claim_generation) is not int or task_claim_generation < 1
+        ):
+            raise ValueError("task_claim_generation must be a positive integer")
         if task_worker_id is not None and (
             not isinstance(self.task_id, str) or not self.task_id.strip()
         ):
             raise ValueError("task-bound workflow requires task_id")
         self.task_worker_id = task_worker_id
         self.task_lease_expires_at = task_lease_expires_at
+        self.task_claim_generation = task_claim_generation
         self.authorization_adapter = authorization_adapter
 
     def _verify_scc_authorization(self, request: Mapping[str, Any]):
@@ -138,14 +168,22 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             raise ValueError("project_id, request_id, authorization_ref and idea are required")
         # SCC remains the sole authority. Verify before opening any model step.
         verified_authorization = self._verify_scc_authorization(request)
-        # Five model-backed steps share the SCC task token ceiling. Each child
-        # session receives a fifth of the authorized total, with session scope
-        # so recovery cannot reset that child's accumulated usage.
-        per_step_token_limit = verified_authorization.limits["max_tokens"] // 5
+        # Six model-backed contributions share the SCC task token ceiling.
+        # Each child session receives one sixth of the authorized total.
+        per_step_token_limit = verified_authorization.limits["max_tokens"] // 6
         if per_step_token_limit < 1:
-            raise RuntimeError("SCC max_tokens is too small for the five-phase workflow")
+            raise RuntimeError("SCC max_tokens is too small for the six-agent workflow")
         ctx = self.context(session_id)
         project_id, request_id, authorization_ref, idea = (request[key] for key in required)
+        snapshot_context = request.get("context")
+        if not isinstance(snapshot_context, Mapping):
+            raise ValueError("SCC Snapshot context is required")
+        snapshot_id = snapshot_context.get("snapshot_id")
+        snapshot_digest = snapshot_context.get("snapshot_digest")
+        if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+            raise ValueError("SCC Snapshot ID is required")
+        if not isinstance(snapshot_digest, str) or not snapshot_digest.strip():
+            raise ValueError("SCC Snapshot digest is required")
         yield await ctx.start({
             "contract": "scc.opportunity.evaluation.v1",
             "project_id": project_id,
@@ -251,6 +289,59 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             payload={"phase": 3, "name": "integrator_synthesis"},
         )
 
+        # Independent quality review is a distinct model contribution. It may
+        # reject the dossier, but it cannot approve funding or external effects.
+        self._verify_scc_authorization(request)
+        reviewer_result = await step(
+            ctx, agent="scc.reviewer", step_id="reviewer-verification",
+            prompt=_json({
+                **common,
+                "phase": "3.5-reviewer",
+                "immutable_opinions": opinions,
+                "red_team_output": red_team,
+                "integrator_output": integrator,
+                "instruction": (
+                    "Audita de forma independiente la coherencia del expediente, la "
+                    "trazabilidad de afirmaciones a evidencias, cobertura de requisitos "
+                    "y pruebas, riesgos y contradicciones. No inventes defectos ni "
+                    "reinterpretes evidencia ausente como positiva. Devuelve approved=false "
+                    "si existe cualquier issue critical o important. Los issues minor "
+                    "pueden quedar registrados como observaciones."
+                ),
+            }),
+            schema=REVIEWER_SCHEMA,
+            run_options=options,
+        )
+        reviewer_payload = _output(reviewer_result, "reviewer-verification")
+        reviewer_issues = reviewer_payload.get("issues")
+        if not isinstance(reviewer_payload.get("approved"), bool) or not isinstance(reviewer_issues, list):
+            raise RuntimeError("SCC reviewer returned an invalid structured decision")
+        blocking_issues = [
+            issue for issue in reviewer_issues
+            if isinstance(issue, Mapping)
+            and issue.get("severity") in {"critical", "important"}
+        ]
+        if reviewer_payload["approved"] is not True or blocking_issues:
+            raise RuntimeError(
+                "SCC reviewer rejected the integrated result: "
+                f"issues={reviewer_issues}"
+            )
+        reviewer_session_ref = getattr(reviewer_result, "session_id", None)
+        if not isinstance(reviewer_session_ref, str) or not reviewer_session_ref:
+            raise RuntimeError("reviewer session reference missing")
+        reviewer = {"agent_id": "scc.reviewer", **reviewer_payload}
+        session_refs["reviewer"] = reviewer_session_ref
+        yield await ctx.emit_custom_event(
+            "scc.opportunity.phase.completed",
+            payload={"phase": 3, "name": "independent_quality_review"},
+        )
+
+        # Usage is read from CAYU's durable session accounting before any artifact
+        # is published. Missing or unmeasured usage blocks the governance handoff.
+        usage = await measured_model_usage(self.app, session_refs)
+        if usage.get("measurement_status") != "MEASURED":
+            raise RuntimeError("five-phase opportunity usage is incomplete; SCC handoff blocked")
+
         # Phase 4: deterministic verification; model output is never its own verifier.
         self._verify_scc_authorization(request)
         plan_id = request.get("plan_id")
@@ -262,8 +353,10 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         dossier = build_opportunity_dossier(
             project_id=project_id, plan_id=plan_id, scc_task_id=scc_task_id,
             request_id=request_id, authorization_ref=authorization_ref, idea=idea,
+            snapshot_id=snapshot_id, snapshot_digest=snapshot_digest,
             opinions_raw=opinions, red_team_raw=red_team,
-            integrator_raw=integrator, session_refs=session_refs,
+            integrator_raw=integrator, reviewer_raw=reviewer,
+            session_refs=session_refs,
         )
         yield await ctx.emit_custom_event(
             "scc.opportunity.phase.completed",
@@ -282,13 +375,22 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         # The event is a delivery receipt, not a second copy of the dossier.
         # SCC retrieves the immutable artifact and verifies its digest independently.
         receipt = {
-            "receipt_contract": "scc.opportunity.dossier.receipt.v1",
+            "receipt_contract": "scc.opportunity.dossier.receipt.v2",
             "project_id": project_id,
             "plan_id": plan_id,
             "scc_task_id": scc_task_id,
             "request_id": request_id,
-            "authorization_ref": authorization_ref,
+            "authorization_ref": verified_authorization.authorization_id,
+            "dispatch_intent_ref": verified_authorization.dispatch_intent_id,
+            "workload_identity_ref": verified_authorization.workload_identity_ref,
+            "snapshot_id": verified_authorization.snapshot_id or snapshot_id,
+            "snapshot_digest_sha256": (
+                verified_authorization.snapshot_digest_sha256 or snapshot_digest
+            ),
+            "runtime_execution_id": verified_authorization.runtime_execution_id,
             "workflow_session_id": session_id,
+            "executor_identity": self.task_worker_id,
+            "claim_generation": self.task_claim_generation,
             "artifact_store_id": artifact_ref["store_id"],
             "artifact_id": artifact_ref["artifact_id"],
             "dossier_digest_sha256": artifact_ref["dossier_digest_sha256"],
@@ -301,8 +403,9 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "external_side_effects_allowed": False,
         }
         task_id = request.get("task_id")
-        if isinstance(task_id, str) and task_id.strip():
-            receipt["task_id"] = task_id
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise RuntimeError("CAYU task_id is required for the SCC receipt")
+        receipt["task_id"] = task_id
 
         yield await ctx.emit_custom_event(
             "scc.opportunity.dossier.ready_for_governance",
@@ -312,7 +415,6 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 "receipt": receipt,
             },
         )
-        usage = await measured_model_usage(self.app, session_refs)
         yield await ctx.completed({
             "status": "READY_FOR_SCC_REVIEW",
             "project_id": project_id,
@@ -321,6 +423,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "task_id": request.get("task_id"),
             "request_id": request_id,
             "authorization_ref": authorization_ref,
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
             "dossier_digest": dossier["digest_sha256"],
             "artifact_id": artifact_ref["artifact_id"],
             "artifact_store_id": artifact_ref["store_id"],

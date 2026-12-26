@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "scc-governance"
+version = "0.1.0"
+description = "SCC governance, identity, policy, project memory and execution control plane"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+scc-admin = "scc_core.admin_cli:main"
+scc-dev-idp = "scc_core.dev_identity:main"
+
+[project.optional-dependencies]
+documents = ["pypdf>=5,<7"]
+test = ["pytest>=8", "pypdf>=5,<7"]
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

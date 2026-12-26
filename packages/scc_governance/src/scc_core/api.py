@@ -1,0 +1,1067 @@
+"""Minimal authenticated WSGI API for SCC's canonical project/task/operation surface.
+
+This module uses only the Python standard library. It deliberately exposes SCC,
+not Cayu's API. Production deployment still requires TLS termination, secret
+management, network restrictions, and a real identity/authorization provider.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import hmac
+import json
+import os
+from dataclasses import asdict, is_dataclass
+from enum import Enum
+from pathlib import Path
+from datetime import datetime, timezone
+from typing import Any, Callable
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
+from urllib.request import Request, urlopen
+from urllib.parse import parse_qs
+
+from .errors import (
+    AuthorizationError, ConflictError, InvalidTransitionError, NotFoundError,
+    RuntimeUnavailableError, ValidationError,
+)
+from .identity import AuthenticatedPrincipal
+from .models import OperationStatus, TaskStatus
+from .planning import PlannedTask
+from .project_director import ProjectDirectorStore
+from .service import SCCService
+
+_MAX_BODY_BYTES = 1_048_576
+_COPILOT_USE_PERMISSION = "copilot:use"
+_EXECUTION_DISPATCH_PERMISSION = "execution:dispatch"
+_EXECUTION_RECONCILE_PERMISSION = "execution:reconcile"
+_EXECUTION_WORKER_PERMISSION = "execution:worker"
+_ROUTE_C_AUTHORIZE_PERMISSION = "route-c:authorize-execution"
+_LIFECYCLE_PREPARE_PERMISSION = "lifecycle:prepare"
+
+
+def _json_default(value: Any) -> Any:
+    if isinstance(value, Enum):
+        return value.value
+    if is_dataclass(value):
+        return asdict(value)
+    raise TypeError(f"Cannot JSON encode {type(value).__name__}")
+
+
+def create_app(
+    service: SCCService,
+    bearer_token: str,
+    *,
+    copilot_sessions=None,
+    principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
+    workload_principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
+    route_c_application: Any | None = None,
+    lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
+    design_standard_store: Any | None = None,
+) -> Callable:
+    """Create a WSGI app protected by one constant-time checked bearer token.
+
+    The token is an initial service boundary, not a multi-user identity system.
+    Actor IDs in request bodies are correlation labels and MUST NOT be trusted
+    as authenticated identity in a public deployment.
+    """
+    if design_standard_store is None:
+        database = getattr(service.store, "database", None)
+        if isinstance(database, (str, Path)) and str(database) != ":memory:":
+            from .design_standard import DesignStandardStore
+            design_standard_store = DesignStandardStore(database)
+
+    if not bearer_token or not bearer_token.strip():
+        raise ValidationError("SCC API bearer token cannot be empty")
+
+    director = ProjectDirectorStore(service.store.database)
+    lifecycle_project_memory = None
+    lifecycle_copilot_memory = None
+    if lifecycle_preparation_adapter is not None:
+        database = getattr(service.store, "database", None)
+        if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+            raise ValidationError(
+                "Lifecycle preparation requires a file-backed canonical SCC SQLite database"
+            )
+        canonical_database = Path(database).expanduser().resolve()
+        from .copilot_memory import CopilotMemoryStore
+        from .project_memory import ProjectMemoryStore
+        lifecycle_project_memory = ProjectMemoryStore(canonical_database)
+        configured_copilot_memory = getattr(copilot_sessions, "memory", None)
+        if configured_copilot_memory is None:
+            lifecycle_copilot_memory = CopilotMemoryStore(canonical_database)
+        else:
+            configured_database = Path(configured_copilot_memory.database).expanduser().resolve()
+            if configured_database != canonical_database:
+                raise ValidationError(
+                    "Lifecycle Copilot memory must use the canonical SCC SQLite database"
+                )
+            lifecycle_copilot_memory = configured_copilot_memory
+    if principal_resolver is not None and not callable(principal_resolver):
+        raise ValidationError("principal_resolver must be callable")
+    if workload_principal_resolver is not None and not callable(workload_principal_resolver):
+        raise ValidationError("workload_principal_resolver must be callable")
+    if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
+        raise ValidationError("lifecycle_preparation_adapter must be callable")
+
+    # Use the canonical SCC HMAC verifier when the deployment provides keys.
+    # An explicitly injected resolver remains available for isolated tests.
+    if workload_principal_resolver is None and os.environ.get("SCC_WORKLOAD_TOKEN_KEYS", "").strip():
+        from .workload_auth import WorkloadTokenVerifier
+        workload_principal_resolver = WorkloadTokenVerifier.from_environment(
+            service.store.database
+        ).resolve
+
+    def app(environ: dict[str, Any], start_response: Callable):
+        method = environ.get("REQUEST_METHOD", "GET").upper()
+        path = environ.get("PATH_INFO", "/")
+        supplied = environ.get("HTTP_AUTHORIZATION", "")
+        expected = f"Bearer {bearer_token}"
+        if not hmac.compare_digest(supplied, expected):
+            return _respond(start_response, "401 Unauthorized", {"error": "unauthorized"})
+
+        try:
+            body = _read_json_body(environ) if method in {"POST", "PUT", "PATCH"} else {}
+            query = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=False)
+            if path.startswith("/v1/design/"):
+                if method != "POST" or design_standard_store is None:
+                    raise RuntimeUnavailableError("Design standard service is not configured for POST")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required for design governance")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified design governance principal is missing")
+                design_schemas = {
+                    "/v1/design/phases": ({"project_id", "route", "phase", "status", "evidence"}, set()),
+                    "/v1/design/artifacts": ({"project_id", "artifact_type", "content", "evidence_refs"}, {"review_status"}),
+                    "/v1/design/artifact-reviews": ({"artifact_id", "decision", "rationale"}, set()),
+                    "/v1/design/controls": ({"project_id", "control_key", "status", "rationale", "evidence_refs"}, set()),
+                    "/v1/design/reviews": ({"project_id", "route", "decision"}, {"findings", "conditions"}),
+                    "/v1/design/baselines": ({"project_id", "route"}, set()),
+                    "/v1/design/authorizations": ({"snapshot_id", "snapshot_digest", "authorization_id"}, set()),
+                    "/v1/design/verifications": ({"snapshot_id", "snapshot_digest", "authorization_id", "intent_id", "evidence"}, set()),
+                    "/v1/design/acceptance": ({"snapshot_id", "snapshot_digest", "result", "evidence"}, set()),
+                }
+                schema = design_schemas.get(path)
+                if schema is None:
+                    raise NotFoundError("Design standard route not found")
+                required_fields, optional_fields = schema
+                missing = required_fields - set(body)
+                unsupported = set(body) - required_fields - optional_fields
+                if missing or unsupported:
+                    raise ValidationError(
+                        f"design request fields invalid; missing={sorted(missing)}, unsupported={sorted(unsupported)}"
+                    )
+                if path == "/v1/design/phases":
+                    if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
+                    result = {"evidence_id": design_standard_store.record_phase(project_id=body["project_id"], route=body["route"], phase=body["phase"], status=body["status"], evidence=body["evidence"], recorded_by=principal.principal_id)}
+                elif path == "/v1/design/artifacts":
+                    if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
+                    result = {"artifact_id": design_standard_store.record_artifact(project_id=body["project_id"], artifact_type=body["artifact_type"], content=body["content"], owner_id=principal.principal_id, evidence_refs=body["evidence_refs"], review_status=body.get("review_status", "DRAFT"))}
+                elif path == "/v1/design/artifact-reviews":
+                    if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
+                    result = {"artifact_review_id": design_standard_store.review_artifact(
+                        artifact_id=body["artifact_id"], reviewer_id=principal.principal_id,
+                        decision=body["decision"], rationale=body["rationale"])}
+                elif path == "/v1/design/controls":
+                    if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
+                    result = {"control_id": design_standard_store.record_control(project_id=body["project_id"], control_key=body["control_key"], status=body["status"], rationale=body["rationale"], evidence_refs=body["evidence_refs"], reviewer_id=principal.principal_id)}
+                elif path == "/v1/design/reviews":
+                    if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
+                    result = {"review_id": design_standard_store.record_formal_review(project_id=body["project_id"], route=body["route"], decision=body["decision"], reviewer_id=principal.principal_id, findings=body.get("findings", []), conditions=body.get("conditions", []))}
+                elif path == "/v1/design/baselines":
+                    if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
+                    result = asdict(design_standard_store.freeze_baseline(project_id=body["project_id"], route=body["route"], created_by=principal.principal_id))
+                elif path == "/v1/design/authorizations":
+                    if "design:authorize-execution" not in principal.permissions: raise AuthorizationError("principal lacks design:authorize-execution permission")
+                    result = {"authorization_id": design_standard_store.authorize_execution(
+                        snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"],
+                        authorization_id=body["authorization_id"])}
+                elif path == "/v1/design/verifications":
+                    if "design:verify" not in principal.permissions: raise AuthorizationError("principal lacks design:verify permission")
+                    result = {"verification_id": design_standard_store.verify_execution(
+                        snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"],
+                        authorization_id=body["authorization_id"], intent_id=body["intent_id"],
+                        evidence=body["evidence"], verified_by=principal.principal_id)}
+                elif path == "/v1/design/acceptance":
+                    if "design:accept" not in principal.permissions: raise AuthorizationError("principal lacks design:accept permission")
+                    result = {"acceptance_id": design_standard_store.accept(snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"], result=body["result"], evidence=body["evidence"], accepted_by=principal.principal_id)}
+                else:
+                    raise NotFoundError("Design standard route not found")
+                status = "201 Created"
+            if method == "POST" and path == "/v1/route-c/c11/authorize":
+                if route_c_application is None:
+                    raise RuntimeUnavailableError("Route C application service is not configured")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required for Route C")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified Route C principal is missing")
+                if _ROUTE_C_AUTHORIZE_PERMISSION not in principal.permissions:
+                    raise AuthorizationError("principal lacks Route C authorization permission")
+                result = route_c_application.authorize_stage_11(
+                    principal=principal, payload=body
+                )
+                status = "201 Created" if result.get("created_or_reused") == "CREATED" else "200 OK"
+            elif path.startswith("/v1/lifecycle/preparations"):
+                if method != "POST" or path != "/v1/lifecycle/preparations":
+                    raise NotFoundError("Lifecycle preparation route not found")
+                if lifecycle_preparation_adapter is None:
+                    raise RuntimeUnavailableError("Lifecycle preparation adapter is not configured")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified lifecycle principal is missing")
+                if _LIFECYCLE_PREPARE_PERMISSION not in principal.permissions:
+                    raise AuthorizationError("principal lacks lifecycle preparation permission")
+                required = {
+                    "request_id", "stage_id", "project_id", "objective_id",
+                    "plan_id", "task_id",
+                }
+                optional = {"copilot_session_id", "memory_query", "memory_limit"}
+                if required - set(body) or set(body) - required - optional:
+                    raise ValidationError("lifecycle preparation request has missing or unsupported fields")
+                request_id = body.get("request_id")
+                if not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128:
+                    raise ValidationError("request_id must contain 1..128 characters")
+                for field in ("stage_id", "project_id", "objective_id", "plan_id", "task_id"):
+                    value = body.get(field)
+                    if not isinstance(value, str) or not value.strip() or len(value) > 128:
+                        raise ValidationError(f"{field} must contain 1..128 characters")
+                if body["stage_id"] != "PREPARACION_ENCARGO":
+                    raise ValidationError(
+                        "agent preparation endpoint is restricted to PREPARACION_ENCARGO"
+                    )
+                from .lifecycle_context import LifecycleContextAssembler
+                assembler = LifecycleContextAssembler(
+                    core=service.store,
+                    director=director,
+                    project_memory=lifecycle_project_memory,
+                    copilot_memory=lifecycle_copilot_memory,
+                )
+                assembled = assembler.assemble(
+                    principal_id=principal.principal_id,
+                    request_id=request_id,
+                    stage_id=body["stage_id"],
+                    project_id=body["project_id"],
+                    objective_id=body["objective_id"],
+                    plan_id=body["plan_id"],
+                    task_id=body["task_id"],
+                    copilot_session_id=body.get("copilot_session_id"),
+                    memory_query=body.get("memory_query"),
+                    memory_limit=body.get("memory_limit", 20),
+                )
+                existing = service.store.find_lifecycle_preparation_request(
+                    principal_id=principal.principal_id, request_id=request_id,
+                )
+                if existing is not None:
+                    prior = existing["evidence"]
+                    expected_scope = {
+                        "principal_id": principal.principal_id,
+                        "request_id": request_id,
+                        "stage_id": "PREPARACION_ENCARGO",
+                        "project_id": body["project_id"],
+                        "objective_id": body["objective_id"],
+                        "plan_id": body["plan_id"],
+                        "plan_revision": assembled.plan_revision["revision"],
+                        "task_id": body["task_id"],
+                        "context_digest": assembled.context_digest,
+                        "readiness": "PREPARED_PENDING_SCC_APPROVAL",
+                        "requires_scc_approval": True,
+                    }
+                    if any(prior.get(key) != value for key, value in expected_scope.items()):
+                        raise ConflictError(
+                            "request_id already exists for a different lifecycle context; use a new request_id"
+                        )
+                    return _respond(start_response, "200 OK", {
+                        "preparation_id": prior["preparation_id"],
+                        "event_id": existing["event_id"],
+                        "context_digest": prior["context_digest"],
+                        "evidence_digest": prior["evidence_digest"],
+                        "readiness": prior["readiness"],
+                        "requires_scc_approval": prior["requires_scc_approval"],
+                        "created": False,
+                    })
+                prepared = lifecycle_preparation_adapter(assembled)
+                # The frozen context DTO contains nested mappings. Recompute its
+                # digest after the adapter returns to detect accidental or hostile
+                # mutation across the trusted extension boundary.
+                assembled_payload = assembled.to_dict()
+                claimed_context_digest = assembled_payload.pop("context_digest", None)
+                recomputed_context_digest = hashlib.sha256(json.dumps(
+                    assembled_payload, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                ).encode("utf-8")).hexdigest()
+                if recomputed_context_digest != claimed_context_digest:
+                    raise ConflictError("lifecycle context was mutated by the preparation adapter")
+                evidence_object = getattr(prepared, "evidence", None)
+                if evidence_object is None or not callable(getattr(evidence_object, "to_dict", None)):
+                    raise ValidationError("lifecycle adapter must return evidence with to_dict()")
+                evidence = evidence_object.to_dict()
+                if not isinstance(evidence, dict):
+                    raise ValidationError("lifecycle preparation evidence must be an object")
+                # Dataclass tuples are serialized as JSON arrays by the audit store.
+                # Normalize once so the persisted read-back comparison is structural.
+                evidence = json.loads(json.dumps(
+                    evidence, ensure_ascii=False, sort_keys=True, allow_nan=False,
+                ))
+                expected_scope = {
+                    "principal_id": principal.principal_id,
+                    "request_id": request_id,
+                    "stage_id": "PREPARACION_ENCARGO",
+                    "project_id": body["project_id"],
+                    "objective_id": body["objective_id"],
+                    "plan_id": body["plan_id"],
+                    "plan_revision": assembled.plan_revision["revision"],
+                    "task_id": body["task_id"],
+                    "context_digest": assembled.context_digest,
+                    "readiness": "PREPARED_PENDING_SCC_APPROVAL",
+                    "requires_scc_approval": True,
+                }
+                if any(evidence.get(key) != value for key, value in expected_scope.items()):
+                    raise AuthorizationError("prepared evidence does not match authenticated lifecycle scope")
+                stored = service.store.record_lifecycle_preparation(evidence)
+                verified = service.store.get_lifecycle_preparation(stored["preparation_id"])
+                if verified != evidence:
+                    raise ConflictError("persisted lifecycle evidence read-back differs from preparation result")
+                result = {
+                    "preparation_id": stored["preparation_id"],
+                    "event_id": stored["event_id"],
+                    "context_digest": assembled.context_digest,
+                    "evidence_digest": stored["evidence_digest"],
+                    "readiness": verified["readiness"],
+                    "requires_scc_approval": verified["requires_scc_approval"],
+                    "created": stored["created"],
+                }
+                return _respond(start_response, "201 Created" if stored["created"] else "200 OK", result)
+            elif path.startswith("/v1/copilot/"):
+                if copilot_sessions is None:
+                    raise RuntimeUnavailableError("Copilot session service is not configured")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is not configured")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified principal is missing")
+                if _COPILOT_USE_PERMISSION not in principal.permissions:
+                    raise AuthorizationError("principal lacks Copilot permission")
+                result, status = _copilot_route(
+                    copilot_sessions, principal.principal_id, method, path, query, body
+                )
+            elif (
+                method == "POST"
+                and (
+                    path == "/v1/operations/dispatch"
+                    or (
+                        path.startswith("/v1/execution-dispatch-intents/")
+                        and path.endswith(("/dispatch", "/reconcile"))
+                    )
+                    or (
+                        path.startswith("/v1/execution-dispatch-intents/")
+                        and path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
+                    )
+                )
+            ):
+                is_worker_transition = path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
+                resolver = workload_principal_resolver if is_worker_transition else principal_resolver
+                if resolver is None:
+                    raise AuthorizationError("trusted workload identity resolver is required" if is_worker_transition else "trusted principal resolver is required for execution")
+                principal = resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified execution principal is missing")
+                if is_worker_transition:
+                    from .motor_registry import MotorRegistry
+                    MotorRegistry(service.store.database).assert_principal_binding(principal)
+                required_permission = (
+                    _EXECUTION_WORKER_PERMISSION if is_worker_transition
+                    else _EXECUTION_RECONCILE_PERMISSION if path.endswith("/reconcile")
+                    else _EXECUTION_DISPATCH_PERMISSION
+                )
+                if required_permission not in principal.permissions:
+                    raise AuthorizationError("principal lacks required execution permission")
+                result, status = _route(
+                    service, director, method, path, query, body, principal=principal
+                )
+            else:
+                result, status = _route(service, director, method, path, query, body)
+            return _respond(start_response, status, result)
+        except NotFoundError as exc:
+            return _respond(start_response, "404 Not Found", {"error": str(exc)})
+        except (ValidationError, ValueError, json.JSONDecodeError) as exc:
+            return _respond(start_response, "400 Bad Request", {"error": str(exc)})
+        except ConflictError as exc:
+            return _respond(start_response, "409 Conflict", {"error": str(exc)})
+        except (AuthorizationError, PermissionError):
+            return _respond(start_response, "403 Forbidden", {"error": "forbidden"})
+        except InvalidTransitionError as exc:
+            return _respond(start_response, "409 Conflict", {"error": str(exc)})
+        except RuntimeUnavailableError:
+            return _respond(start_response, "503 Service Unavailable",
+                            {"error": "runtime_unavailable"})
+        except Exception:
+            # Do not leak stack traces, request payloads, tokens, or provider data.
+            return _respond(start_response, "500 Internal Server Error",
+                            {"error": "internal_error"})
+
+    return app
+
+
+def _read_json_body(environ: dict[str, Any]) -> dict[str, Any]:
+    raw_length = environ.get("CONTENT_LENGTH") or "0"
+    try:
+        length = int(raw_length)
+    except ValueError:
+        raise ValidationError("Invalid Content-Length") from None
+    if length < 0 or length > _MAX_BODY_BYTES:
+        raise ValidationError("Request body exceeds the 1 MiB limit")
+    stream = environ["wsgi.input"]
+    raw = stream.read(length)
+    if len(raw) != length:
+        raise ValidationError("Request body ended before Content-Length")
+    if not raw:
+        return {}
+    try:
+        value = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise ValidationError("Request body must be valid UTF-8 JSON") from None
+    if not isinstance(value, dict):
+        raise ValidationError("Request JSON body must be an object")
+    return value
+
+
+def _int_query(query: dict[str, list[str]], name: str, default: int) -> int:
+    values = query.get(name)
+    return default if not values else int(values[0])
+
+
+def _copilot_route(copilot_sessions, principal_id: str, method: str, path: str,
+                   query: dict[str, list[str]], body: dict[str, Any]):
+    """Principal-scoped Copilot transport; identity comes only from trusted middleware."""
+    if method == "POST" and path == "/v1/copilot/sessions":
+        if set(body) - {"title", "project_id"}:
+            raise ValidationError("unsupported Copilot session fields")
+        title = body.get("title")
+        if not isinstance(title, str):
+            raise ValidationError("title must be a string")
+        project_id = body.get("project_id")
+        if project_id is not None and (
+            not isinstance(project_id, str) or not project_id.strip()
+            or len(project_id) > 128
+        ):
+            raise ValidationError("project_id must be a non-empty string")
+        return copilot_sessions.create_session(
+            principal_id=principal_id, title=title, project_id=project_id
+        ), "201 Created"
+
+    if method == "GET" and path == "/v1/copilot/sessions":
+        project_values = query.get("project_id")
+        project_id = project_values[0] if project_values else None
+        if project_id is not None and (not project_id.strip() or len(project_id) > 128):
+            raise ValidationError("project_id query parameter is invalid")
+        return copilot_sessions.list_sessions(
+            principal_id=principal_id, project_id=project_id,
+            limit=_int_query(query, "limit", 50),
+            offset=_int_query(query, "offset", 0),
+        ), "200 OK"
+
+    parts = path.strip("/").split("/")
+    if len(parts) == 5 and parts[:3] == ["v1", "copilot", "sessions"]:
+        session_id, action = parts[3], parts[4]
+        if not session_id or len(session_id) > 128:
+            raise ValidationError("session_id is invalid")
+        if method == "POST" and action == "turn":
+            if set(body) - {"message"}:
+                raise ValidationError("unsupported Copilot turn fields")
+            message = body.get("message")
+            if not isinstance(message, str) or not message.strip():
+                raise ValidationError("message must be a non-empty string")
+            return copilot_sessions.respond(
+                session_id=session_id, principal_id=principal_id,
+                user_message=message,
+            ), "200 OK"
+        if method == "POST" and action == "archive":
+            if body:
+                raise ValidationError("archive request body must be empty")
+            return copilot_sessions.archive_session(
+                session_id=session_id, principal_id=principal_id,
+            ), "200 OK"
+
+    return {"error": "not_found"}, "404 Not Found"
+
+
+def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
+    """Submit one already-authorized SCC dispatch intent to the trusted CAYU route."""
+    endpoint = os.environ.get("CAYU_SCC_DISPATCH_URL", "").strip()
+    token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+    if not endpoint or not token:
+        raise RuntimeUnavailableError("CAYU dispatch adapter is not configured")
+    parsed = urlsplit(endpoint)
+    loopback = parsed.hostname in {"localhost", "127.0.0.1", "::1"}
+    allow_http = (
+        os.environ.get("CAYU_SCC_DISPATCH_ALLOW_HTTP_INTERNAL", "").strip().lower()
+        == "true"
+    )
+    if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+        raise ValidationError("CAYU dispatch URL must be an absolute HTTP(S) URL")
+    if parsed.scheme == "http" and not (loopback or allow_http):
+        raise ValidationError(
+            "Remote CAYU dispatch requires HTTPS or explicit internal HTTP opt-in"
+        )
+    try:
+        timeout = float(os.environ.get("CAYU_SCC_DISPATCH_TIMEOUT_SECONDS", "10"))
+    except ValueError:
+        raise ValidationError("CAYU dispatch timeout must be numeric") from None
+    if timeout <= 0:
+        raise ValidationError("CAYU dispatch timeout must be positive")
+    request = Request(
+        endpoint,
+        data=json.dumps(
+            payload, ensure_ascii=False, separators=(",", ":"), allow_nan=False
+        ).encode("utf-8"),
+        headers={
+            "Accept": "application/json",
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {token}",
+        },
+        method="POST",
+    )
+    try:
+        with urlopen(request, timeout=timeout) as response:
+            status = getattr(response, "status", 200)
+            raw = response.read()
+    except HTTPError as exc:
+        if exc.code == 409:
+            raise ConflictError("CAYU rejected dispatch due to an intent conflict") from None
+        raise RuntimeUnavailableError(
+            f"CAYU dispatch adapter returned HTTP {exc.code}"
+        ) from None
+    except (URLError, TimeoutError, OSError):
+        raise RuntimeUnavailableError(
+            "CAYU dispatch adapter is unavailable; intent must be reconciled"
+        ) from None
+    if status < 200 or status >= 300:
+        raise RuntimeUnavailableError(f"CAYU dispatch adapter returned HTTP {status}")
+    try:
+        result = json.loads(raw.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise RuntimeUnavailableError("CAYU dispatch adapter returned invalid JSON") from None
+    if not isinstance(result, dict):
+        raise RuntimeUnavailableError("CAYU dispatch adapter response must be an object")
+    return result
+
+
+def _route(service: SCCService, director: ProjectDirectorStore, method: str, path: str,
+           query: dict[str, list[str]], body: dict[str, Any],
+           *, principal: AuthenticatedPrincipal | None = None):
+    if method == "POST" and path.startswith("/v1/execution-dispatch-intents/") and path.endswith("/dispatch"):
+        if not isinstance(principal, AuthenticatedPrincipal):
+            raise AuthorizationError("trusted execution principal is required")
+        if _EXECUTION_DISPATCH_PERMISSION not in principal.permissions:
+            raise AuthorizationError("principal lacks execution dispatch permission")
+        parts = path.strip("/").split("/")
+        if len(parts) != 4 or parts[0:2] != ["v1", "execution-dispatch-intents"]:
+            raise NotFoundError("Dispatch intent not found")
+        intent_id = parts[2]
+        required_fields = {
+            "project_id", "plan_id", "scc_task_id", "request_id",
+            "authorization_ref", "request_digest", "idea", "context",
+        }
+        optional_fields = {
+            "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
+        }
+        if (
+            not intent_id
+            or not required_fields.issubset(body)
+            or set(body) - required_fields - optional_fields
+        ):
+            raise ValidationError("dispatch payload has missing or unsupported fields")
+
+        from .execution_governance import ExecutionGovernanceStore, opportunity_request_digest
+        governance = ExecutionGovernanceStore(service.store.database)
+        intent = governance.get_intent(intent_id)
+        authorization = governance.get_authorization(intent.authorization_id)
+
+        if (
+            body.get("authorization_ref") != authorization.authorization_id
+            or body.get("project_id") != intent.project_id
+            or body.get("plan_id") != intent.plan_id
+            or body.get("scc_task_id") != intent.task_id
+            or body.get("request_digest") != intent.request_digest
+        ):
+            raise AuthorizationError("Dispatch payload does not match the authorized intent")
+        if intent.snapshot_id:
+            expected_workstreams = list(intent.authorized_workstream_ids)
+            if (
+                body.get("snapshot_id") != intent.snapshot_id
+                or body.get("snapshot_digest_sha256") != intent.approved_snapshot_digest
+                or body.get("authorized_workstream_ids") != expected_workstreams
+                or authorization.snapshot_id != intent.snapshot_id
+                or authorization.snapshot_digest_sha256 != intent.approved_snapshot_digest
+                or authorization.authorized_workstream_ids != intent.authorized_workstream_ids
+            ):
+                raise AuthorizationError("Dispatch Snapshot or workstream scope does not match SCC authorization")
+        elif set(body) & optional_fields:
+            raise AuthorizationError("Dispatch supplied a Snapshot scope absent from its SCC authorization")
+
+        if authorization.decision != "ALLOW" or authorization.revoked_at is not None:
+            raise AuthorizationError("Execution authorization is not active")
+        try:
+            expiry = datetime.fromisoformat(
+                authorization.expires_at.replace("Z", "+00:00")
+            )
+        except (AttributeError, TypeError, ValueError):
+            raise AuthorizationError("Execution authorization expiry is invalid") from None
+        if expiry.tzinfo is None or expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            raise AuthorizationError("Execution authorization has expired")
+
+        try:
+            computed_digest = opportunity_request_digest(
+                project_id=body["project_id"],
+                plan_id=body["plan_id"],
+                scc_task_id=body["scc_task_id"],
+                request_id=body["request_id"],
+                idea=body["idea"],
+                context=body.get("context"),
+            )
+        except (TypeError, ValueError, ValidationError):
+            raise ValidationError("Opportunity dispatch payload is invalid") from None
+        if computed_digest != intent.request_digest:
+            raise AuthorizationError("Opportunity request digest does not match authorization")
+
+        from .budget_ledger import BudgetLedger
+        budget = BudgetLedger(service.store.database)
+        reserved_tokens = authorization.limits.get("max_tokens")
+        reserved_cost = authorization.limits.get("max_cost_microunits")
+        if reserved_tokens is None and reserved_cost is None:
+            raise AuthorizationError(
+                "SCC authorization must include a token or cost ceiling before dispatch"
+            )
+        budget.reserve(
+            intent_id,
+            reserved_tokens=reserved_tokens,
+            reserved_cost_microunits=reserved_cost,
+        )
+
+        if intent.state == "SUBMITTED" and intent.runtime_execution_id:
+            return {
+                "task_id": intent.runtime_execution_id,
+                "dispatch_intent_ref": intent.intent_id,
+                "status": "SUBMITTED",
+                "recovered": True,
+            }, "202 Accepted"
+        if intent.state not in {"PREPARED", "CLAIMED", "SUBMISSION_STARTED", "UNKNOWN"}:
+            raise ConflictError("Dispatch intent is not in a dispatchable state")
+
+        payload = dict(body)
+        payload["dispatch_intent_ref"] = intent_id
+        result = _submit_to_cayu(payload)
+        if result.get("dispatch_intent_ref") != intent_id:
+            raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
+        if not isinstance(result.get("task_id"), str) or not result["task_id"].strip():
+            raise RuntimeUnavailableError("CAYU returned no runtime task identity")
+        if result.get("status") != "SUBMITTED":
+            raise RuntimeUnavailableError("CAYU did not confirm task submission")
+        return result, "202 Accepted"
+
+    if method == "GET" and path.startswith("/v1/execution-authorizations/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3 and parts[2]:
+            from .execution_governance import ExecutionGovernanceStore
+            governance = ExecutionGovernanceStore(service.store.database)
+            authorization = governance.get_authorization(parts[2])
+            # Minimal verification projection; do not expose principal or revocation text.
+            return {
+                "authorization_id": authorization.authorization_id,
+                "project_id": authorization.project_id,
+                "plan_id": authorization.plan_id,
+                "task_id": authorization.task_id,
+                "decision": authorization.decision,
+                "policy_version": authorization.policy_version,
+                "limits": authorization.limits,
+                "request_digest": authorization.request_digest,
+                "snapshot_id": authorization.snapshot_id,
+                "snapshot_digest_sha256": authorization.snapshot_digest_sha256,
+                "authorized_workstream_ids": list(authorization.authorized_workstream_ids),
+                "decided_at": authorization.decided_at,
+                "expires_at": authorization.expires_at,
+                "revoked_at": authorization.revoked_at,
+            }, "200 OK"
+
+    if method == "GET" and path.startswith("/v1/execution-dispatch-intents/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3 and parts[2]:
+            from .execution_governance import ExecutionGovernanceStore
+            governance = ExecutionGovernanceStore(service.store.database)
+            intent = governance.get_intent(parts[2])
+            return {
+                "intent_id": intent.intent_id,
+                "authorization_id": intent.authorization_id,
+                "project_id": intent.project_id,
+                "plan_id": intent.plan_id,
+                "task_id": intent.task_id,
+                "idempotency_key": intent.idempotency_key,
+                "request_digest": intent.request_digest,
+                "approved_snapshot_digest": intent.approved_snapshot_digest,
+                "snapshot_id": intent.snapshot_id,
+                "authorized_workstream_ids": list(intent.authorized_workstream_ids),
+                "state": intent.state,
+                "fencing_token": intent.fencing_token,
+                "attempt_number": intent.attempt_number,
+                "runtime_name": intent.runtime_name,
+                "runtime_execution_id": intent.runtime_execution_id,
+                "submission_worker_id": intent.submission_worker_id,
+                "updated_at": intent.updated_at,
+            }, "200 OK"
+
+    if path.startswith("/v1/execution-dispatch-intents/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "execution-dispatch-intents"]:
+            from .execution_governance import ExecutionGovernanceStore
+            governance = ExecutionGovernanceStore(service.store.database)
+            intent_id, action = parts[2], parts[3]
+            if not intent_id:
+                raise ValidationError("intent_id is required")
+            if method == "POST" and action == "reconcile":
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("trusted execution principal is required")
+                if set(body):
+                    raise ValidationError("reconcile accepts no request body fields")
+                from .budget_ledger import BudgetLedger
+                from .opportunity_reconciliation import SCCOpportunityReconciliationAdapter
+                from .runtime import CayuOpportunityHTTPTransport
+
+                base_url = os.environ.get("CAYU_SCC_READBACK_BASE_URL", "").strip()
+                token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+                if not base_url or not token:
+                    raise RuntimeUnavailableError("CAYU opportunity readback is not configured")
+                try:
+                    timeout = float(os.environ.get("CAYU_SCC_READBACK_TIMEOUT_SECONDS", "15"))
+                except ValueError:
+                    raise ValidationError("CAYU readback timeout must be numeric") from None
+                transport = CayuOpportunityHTTPTransport(
+                    base_url=base_url,
+                    bearer_token=token,
+                    timeout_seconds=timeout,
+                    allow_insecure_internal_http=(
+                        os.environ.get("CAYU_SCC_READBACK_ALLOW_HTTP_INTERNAL", "").strip().lower()
+                        == "true"
+                    ),
+                )
+                adapter = SCCOpportunityReconciliationAdapter(
+                    runtime=transport,
+                    governance=governance,
+                    budget=BudgetLedger(service.store.database),
+                    worker_id=f"scc-reconciler:{principal.principal_id}",
+                )
+                return adapter.reconcile(intent_id), "200 OK"
+            worker_id = None
+            if method == "POST" and action in {"claim", "claim-submission-recovery", "submission-started", "runtime-submission"}:
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("trusted workload principal is required")
+                if _EXECUTION_WORKER_PERMISSION not in principal.permissions:
+                    raise AuthorizationError("principal lacks execution worker permission")
+                # Worker identity is derived only from the verified workload token.
+                # It is never accepted from request JSON.
+                worker_id = "workload:" + hashlib.sha256(
+                    (principal.issuer + chr(0) + principal.principal_id).encode("utf-8")
+                ).hexdigest()
+            if method == "POST" and action in {"claim", "claim-submission-recovery"}:
+                if set(body) != {"lease_seconds"}:
+                    raise ValidationError(f"{action} requires lease_seconds only")
+                if action == "claim":
+                    intent = governance.claim_intent(
+                        intent_id, worker_id=worker_id,
+                        lease_seconds=body["lease_seconds"],
+                    )
+                else:
+                    intent = governance.claim_submission_recovery(
+                        intent_id, worker_id=worker_id,
+                        lease_seconds=body["lease_seconds"],
+                    )
+            elif method == "POST" and action == "submission-started":
+                if set(body) != {"fencing_token"}:
+                    raise ValidationError("submission-started requires fencing_token only")
+                intent = governance.mark_submission_started(
+                    intent_id, worker_id=worker_id,
+                    fencing_token=body["fencing_token"],
+                )
+            elif method == "POST" and action == "runtime-submission":
+                required = {"fencing_token", "runtime_name", "runtime_execution_id", "status"}
+                if set(body) != required:
+                    raise ValidationError(
+                        "runtime-submission requires fencing_token, runtime_name, "
+                        "runtime_execution_id and status only"
+                    )
+                intent = governance.record_runtime_submission(
+                    intent_id,
+                    worker_id=worker_id,
+                    fencing_token=body["fencing_token"],
+                    runtime_name=body["runtime_name"],
+                    runtime_execution_id=body["runtime_execution_id"],
+                    status=body["status"],
+                )
+            else:
+                intent = None
+            if intent is not None:
+                return {
+                    "intent_id": intent.intent_id,
+                    "authorization_id": intent.authorization_id,
+                    "project_id": intent.project_id,
+                    "plan_id": intent.plan_id,
+                    "task_id": intent.task_id,
+                    "idempotency_key": intent.idempotency_key,
+                    "request_digest": intent.request_digest,
+                    "state": intent.state,
+                    "claim_owner": intent.claim_owner,
+                    "claim_expires_at": intent.claim_expires_at,
+                    "fencing_token": intent.fencing_token,
+                    "attempt_number": intent.attempt_number,
+                    "runtime_name": intent.runtime_name,
+                    "runtime_execution_id": intent.runtime_execution_id,
+                    "updated_at": intent.updated_at,
+                }, "200 OK"
+
+    # Project Director read models: WBS, Kanban, dependency network, resources and risks.
+    if path.startswith("/v1/plan-revisions/"):
+        from .project_control_views import ProjectControlViewService
+        views = ProjectControlViewService(service.store.database)
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "plan-revisions"]:
+            plan_id, view_name = parts[2], parts[3]
+            if method == "GET" and view_name == "wbs":
+                return views.wbs(plan_id), "200 OK"
+            if method == "POST" and view_name == "wbs":
+                raw_entries = body.get("entries")
+                if not isinstance(raw_entries, list):
+                    raise ValidationError("entries must be a JSON array")
+                return views.define_wbs(plan_id, tuple(raw_entries)), "201 Created"
+            if method == "GET" and view_name == "kanban":
+                return views.kanban(plan_id), "200 OK"
+            if method == "GET" and view_name in {"dependencies", "dependency-network"}:
+                return views.dependency_network(plan_id), "200 OK"
+
+    if path.startswith("/v1/projects/"):
+        from .project_control_views import ProjectControlViewService
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "projects"]:
+            project_id, view_name = parts[2], parts[3]
+            views = ProjectControlViewService(service.store.database)
+            if method == "GET" and view_name == "resources":
+                return views.resource_capacity(project_id, query.get("plan_id", [None])[0]), "200 OK"
+            if method == "GET" and view_name == "risks":
+                return views.risk_register(project_id, query.get("plan_id", [None])[0]), "200 OK"
+            if method == "GET" and view_name in {"dashboard", "executive-dashboard"}:
+                return views.executive_dashboard(project_id), "200 OK"
+
+    if method == "GET" and path.startswith("/v1/plan-revisions/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "plan-revisions"] and parts[3] == "engines":
+            from .project_director_engines import ProjectDirectorEngines
+            engines = ProjectDirectorEngines(service.store.database, store=service.store)
+            return engines.inspect_plan(
+                parts[2],
+                token_warning_threshold=_int_query(query, "token_warning_threshold", 100000),
+            ), "200 OK"
+
+    if method == "GET" and path.startswith("/v1/plan-revisions/"):
+        from .project_recommendations import ProjectRecommendationEngine
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[0:2] == ["v1", "plan-revisions"] and parts[3] == "recommendations":
+            from .project_director import ProjectDirectorStore
+            from .project_director_records import ProjectDirectorRecordStore
+            from .project_schedule import ProjectScheduleStore
+            from .specialist_assignments import SpecialistAssignmentStore
+            engine = ProjectRecommendationEngine(
+                director=ProjectDirectorStore(service.store.database),
+                store=service.store,
+                assignments=SpecialistAssignmentStore(service.store.database),
+                schedules=ProjectScheduleStore(service.store.database),
+                records=ProjectDirectorRecordStore(service.store.database),
+            )
+            return engine.analyze(
+                parts[2],
+                token_warning_threshold=_int_query(query, "token_warning_threshold", 100000),
+            ), "200 OK"
+
+    if method == "GET" and path == "/health":
+        return {"status": "ok", "service": "scc"}, "200 OK"
+
+    if method == "GET" and path.startswith("/v1/projects/"):
+        parts = path.strip("/").split("/")
+        if (
+            len(parts) == 4
+            and parts[0] == "v1"
+            and parts[1] == "projects"
+            and parts[3] == "contradictions"
+        ):
+            from .project_memory_contradiction_review import (
+                ProjectMemoryContradictionReviewQueue,
+            )
+            project_id = parts[2]
+            status_values = query.get("status")
+            status = status_values[0] if status_values else None
+            queue = ProjectMemoryContradictionReviewQueue(service.store.database)
+            total = queue.count_cases(project_id=project_id, status=status)
+            limit = _int_query(query, "limit", 50)
+            offset = _int_query(query, "offset", 0)
+            items = queue.list_cases(
+                project_id=project_id, status=status, limit=limit, offset=offset,
+            )
+            return {
+                "project_id": project_id,
+                "items": items,
+                "pagination": {
+                    "limit": limit, "offset": offset, "total": total,
+                    "has_more": offset + len(items) < total,
+                },
+            }, "200 OK"
+        if (
+            len(parts) == 6
+            and parts[0] == "v1"
+            and parts[1] == "projects"
+            and parts[3] == "contradictions"
+            and parts[5] == "dossier"
+        ):
+            from .project_memory_contradiction_dossier import (
+                ProjectMemoryContradictionDossier,
+            )
+            dossier = ProjectMemoryContradictionDossier(
+                service.store.database
+            ).get_dossier(project_id=parts[2], case_id=parts[4])
+            return dossier, "200 OK"
+
+    if method == "POST" and path == "/v1/projects":
+        project = service.create_project(
+            str(body.get("name", "")), str(body.get("description", ""))
+        )
+        return project, "201 Created"
+
+    if method == "GET" and path == "/v1/projects":
+        return service.store.list_projects(
+            limit=_int_query(query, "limit", 100),
+            offset=_int_query(query, "offset", 0),
+        ), "200 OK"
+
+
+    if method == "POST" and path == "/v1/objectives":
+        return director.create_objective(
+            str(body.get("project_id", "")), str(body.get("title", "")),
+            str(body.get("description", "")),
+        ), "201 Created"
+
+    if method == "GET" and path == "/v1/objectives":
+        project_id = query.get("project_id", [None])[0]
+        if not project_id:
+            raise ValidationError("project_id query parameter is required")
+        return director.list_objectives(
+            project_id, limit=_int_query(query, "limit", 100),
+            offset=_int_query(query, "offset", 0),
+        ), "200 OK"
+
+    if method == "GET" and path.startswith("/v1/objectives/") and path.endswith("/plans"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 4:
+            return director.list_plan_revisions(
+                parts[2], limit=_int_query(query, "limit", 100),
+                offset=_int_query(query, "offset", 0),
+            ), "200 OK"
+
+    if method == "POST" and path.startswith("/v1/objectives/") and path.endswith("/plans"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 4:
+            raw_tasks = body.get("tasks")
+            if not isinstance(raw_tasks, list):
+                raise ValidationError("tasks must be a JSON array")
+            planned = []
+            for item in raw_tasks:
+                if not isinstance(item, dict):
+                    raise ValidationError("each task entry must be an object")
+                dependencies = item.get("depends_on", [])
+                if not isinstance(dependencies, list) or not all(
+                    isinstance(value, str) for value in dependencies
+                ):
+                    raise ValidationError("depends_on must be an array of task IDs")
+                planned.append(PlannedTask(
+                    task_id=str(item.get("task_id", "")),
+                    depends_on=tuple(dependencies),
+                    priority=int(item.get("priority", 50)),
+                ))
+            return director.create_plan_revision(parts[2], planned), "201 Created"
+
+    if method == "GET" and path.startswith("/v1/plan-revisions/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[3] == "tasks":
+            return director.get_plan_tasks(parts[2]), "200 OK"
+        if len(parts) == 2:
+            return director.get_plan_revision(parts[1]), "200 OK"
+
+    if method == "POST" and path.startswith("/v1/plan-revisions/") and path.endswith("/publish"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 4 and parts[1] == "plan-revisions" and parts[3] == "publish":
+            return director.publish_plan_revision(parts[2]), "200 OK"
+
+    if method == "POST" and path == "/v1/tasks":
+        task = service.create_task(
+            project_id=str(body.get("project_id", "")),
+            title=str(body.get("title", "")),
+            description=str(body.get("description", "")),
+            priority=int(body.get("priority", 50)),
+        )
+        return task, "201 Created"
+
+    if method == "GET" and path == "/v1/tasks":
+        raw_status = query.get("status", [None])[0]
+        status = None if raw_status is None else TaskStatus(raw_status)
+        return service.store.list_tasks(
+            project_id=query.get("project_id", [None])[0],
+            status=status,
+            limit=_int_query(query, "limit", 100),
+            offset=_int_query(query, "offset", 0),
+        ), "200 OK"
+
+    if method == "GET" and path == "/v1/operations":
+        raw_status = query.get("status", [None])[0]
+        status = None if raw_status is None else OperationStatus(raw_status)
+        return service.store.list_operations(
+            project_id=query.get("project_id", [None])[0],
+            task_id=query.get("task_id", [None])[0],
+            status=status,
+            limit=_int_query(query, "limit", 100),
+            offset=_int_query(query, "offset", 0),
+        ), "200 OK"
+
+    if method == "POST" and path == "/v1/operations/dispatch":
+        if not isinstance(principal, AuthenticatedPrincipal):
+            raise AuthorizationError("trusted execution principal is required")
+        required = ("project_id", "plan_id", "task_id", "action", "idempotency_key")
+        missing = [key for key in required if not body.get(key)]
+        if missing:
+            raise ValidationError(f"Missing required fields: {', '.join(missing)}")
+        payload = body.get("payload", {})
+        if not isinstance(payload, dict):
+            raise ValidationError("payload must be a JSON object")
+        operation = service.dispatch(
+            project_id=body["project_id"],
+            plan_id=body["plan_id"],
+            task_id=body["task_id"],
+            principal_id=principal.principal_id,
+            action=body["action"],
+            payload=payload,
+            idempotency_key=body["idempotency_key"],
+        )
+        return operation, "202 Accepted"
+
+    return {"error": "not_found"}, "404 Not Found"
+
+
+def _respond(start_response: Callable, status: str, payload: Any):
+    encoded = json.dumps(
+        payload, default=_json_default, ensure_ascii=False,
+        sort_keys=True, separators=(",", ":"),
+    ).encode("utf-8")
+    start_response(status, [
+        ("Content-Type", "application/json; charset=utf-8"),
+        ("Content-Length", str(len(encoded))),
+        ("Cache-Control", "no-store"),
+    ])
+    return [encoded]

@@ -1,49 +1,63 @@
-# Roadmap — SCC-CAYU
+# Roadmap SCC-CAYU
 
-This roadmap is a qualification and consolidation plan, not a declaration that previously implemented capabilities are missing. The consolidated owner matrix remains implemented; work below verifies evidence or closes concrete integration gaps only.
+**Fuente de dirección:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), edición 1.6.0. Este roadmap organiza la evolución; no reabre capacidades ya confirmadas como implementadas.
 
-## P0 — Canonical repository and documentation
+## Línea 0 — Consolidación e integración documental/arquitectónica
 
-- [x] Establish SCC as governance authority and CAYU 0.28.0 as sole operational engine.
-- [x] Establish SCC-CAYU Cockpit as interface, not another runtime.
-- [x] Record the six transversal capabilities and nine lifecycle stages as integrated according to the owner's consolidated matrix.
-- [x] Complete three-pass GitHub audit of Route A/B, OPC committee, Project Director, QCID, administrative profiles, workload identity and available CI evidence; see docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md.
-- [ ] Reconcile open PRs and branch histories selectively; absorb unique changes once and retain historical evidence until verified.
-- [ ] Port lifecycle preparation from PR #23 onto the canonical base after dependency reconciliation; its current base is divergent from main.
-- [ ] Establish a single document index and mark superseded documentation without deleting unique evidence prematurely.
+- [x] Establecer SCC como gobierno y CAYU 0.28.0 como único motor operativo.
+- [x] Definir el ciclo general de nueve etapas.
+- [x] Consolidar las doce fases canónicas de las rutas A, B y C, mapeando especificaciones históricas especializadas sin crear rutas competidoras.
+- [x] Ordenar el flujo: recepción y registro → contexto/clasificación → Discovery → prefactibilidad → factibilidad → decisión SCC → definición → diseño → Snapshot/autorización → ejecución → aceptación.
+- [x] Definir AI Software Factory (14 etapas / 12 gates) y su mapeo a las rutas.
+- [x] Reconocer como integradas las capacidades transversales consolidadas por el propietario.
+- [x] Establecer documento rector y precedencia documental.
+- [x] Sincronizar los documentos rectores y especializados revisados; separar decisiones vigentes de evidencia histórica y registrar la precedencia documental. La revisión futura se limita a documentos nuevos o afectados por cambios, no a repetir auditorías sin causa.
 
-## P1 — Evidence qualification of integrated capabilities
+## Línea 1 — Integración técnica gobernada
 
-- [x] Memory Manager, Copilot, Project Director, Agent Selector and Prompt Director integrated in lifecycle.
-- [x] QCID integrated as transversal quality and continuous-improvement function.
-- [x] Nine lifecycle stages integrated.
-- [ ] Verify concrete end-to-end seams only where a decision or change depends on them; do not redesign or reimplement these capabilities.
-- [x] Consolidated implementation matrix, including workload identity, governed dispatch, native worker, receipt correlation, UCE and scientific calculator pilot, treated as implemented per owner direction.
+- [x] Reconciliar documentalmente registro administrativo, evaluación de necesidad, decisión de inversión, definición del encargo y autorización del Snapshot.
+- [ ] Verificar en runtime que cada transición del intake y lifecycle conserva estado, autoridad, evidencia y bloqueo ante falta de aprobación.
 
-## P2 — Runtime and capability qualification
+- [x] Desarrollar los componentes de identidad, autorización, intent, dispatch, worker nativo y correlación descritos en la matriz consolidada.
+- [x] Mantener la única autorización vinculada al Snapshot exacto.
+- [ ] Demostrar la cadena completa SCC+CAYU en E2E multiproceso: autorización existente, intent/digest, dispatch, worker nativo, tarea/ejecución real, recibo durable, readback y recuperación sin duplicados.
+- [ ] Verificar el arranque coordinado con los entrypoints canónicos existentes, sin crear motor o supervisor paralelo.
+- [ ] Cerrar las incidencias reales que surjan de la E2E y conservar evidencia reproducible.
 
-- [x] CAYU 0.28.0 is the sole operational engine.
-- [x] IK_llama.cpp explicit provider integration and capability-selection primitive are present on their feature branch.
-- [x] HTTP contract test against an isolated OpenAI-compatible server is present on the stacked test branch.
-- [ ] Qualify actual local inference separately from the HTTP mock contract.
-- [ ] Verify capability adapters and health/discovery behavior only where an operational consumer requires them.
-- [ ] Preserve native CAYU task/session/worker lifecycle; do not add a parallel dispatcher or runtime.
+## Línea 2 — Operación controlada
 
-## P3 — Cross-process acceptance evidence
+- [ ] Confirmar proveedor/modelo y ejecutar inferencia real.
+- [ ] Validar persistencia y recuperación de tareas/sesiones tras reinicio.
+- [ ] Validar autenticación, permisos por proyecto y límites de recursos.
+- [ ] Validar despliegue, backup/restore, observabilidad y respuesta a incidentes.
+- [ ] Aceptación operativa por SCC con QCID y verificación independiente.
 
-- [ ] Reconcile and retain exact evidence for SCC workload identity, one-time token use and replay rejection.
-- [ ] Qualify the full SCC authorization → CAYU native dispatch → worker → durable receipt/readback/recovery chain with exact correlation; PR #32 currently proves only a bounded cross-process/HTTP and native-task-creation slice.
-- [ ] Demonstrate recovery without second authorization or duplicate task under ambiguous outcomes.
-- [ ] Keep Human Review tenant-isolation claims within the limits of the tests actually performed.
+## Línea 3 — AI Software Factory
 
-## P4 — Operational hardening
+- [ ] Aplicar Ruta A completa al piloto de calculadora científica, incluyendo estudios preliminares y gates pertinentes.
+- [ ] Aplicar Ruta B a la evolución de software existente.
+- [ ] Demostrar entregas repetibles con requisitos, arquitectura, pruebas, seguridad, documentación, operación y mejora.
+- [ ] Medir calidad, tiempo, costo, defectos, recuperación y satisfacción.
 
-- [ ] Connect Project Director monitoring to durable CAYU task/workflow state using existing SCC evidence persistence; preserve immutable published plan revisions.
-- [ ] Bind OPC administrative profiles to authenticated SCC principals, scoped capabilities, policy limits and audited operations; profile names alone grant no authority.
-- [ ] Reconcile deployment, backup/restore, observability, security and incident runbooks with the actual deployed topology.
-- [ ] Validate production readiness only against explicit operational acceptance criteria.
-- [ ] Maintain Gitea-compatible local validation; do not add GitHub Actions as a default dependency.
+## Línea 4 — Productos y comercialización
 
-## Completion rule
+- [ ] Validar OPC AI Operating System y AI Software Factory como usos internos.
+- [ ] Pilotear ARE Project Intelligence, Urban Intelligence, WebAR Station Management y AI Research Operations.
+- [ ] Productizar únicamente cuando haya evidencia de valor, demanda, soporte y sostenibilidad.
 
-A checkbox is completed only with evidence appropriate to its scope. Do not reopen owner-confirmed implementation as missing work; verify a concrete seam when necessary. Do not claim production readiness from source presence or isolated tests.
+## Regla de avance
+
+Un elemento se marca completo cuando existe evidencia apropiada. No se marca como pendiente una capacidad que el propietario ya declaró desarrollada e integrada; se verifica solo la conexión o comportamiento específico que corresponda. No fusionar PRs ni activar producción sin autorización explícita.
+
+
+## Bloqueos técnicos identificados en revisión de lifecycle — 2026-12-26
+
+- [ ] Reconciliar Ruta A: doce fases canónicas de intake frente a diez contratos históricos A1–A10; definir equivalencias sin alterar silenciosamente IDs ni artefactos existentes.
+- [x] Implementación inicial de enforcement transaccional en `SQLiteGovernanceStore.commit_transition()`; falta ejecutar suites y validar recuperación/compatibilidad con historiales existentes.
+- [ ] Añadir pruebas de rechazo de saltos, cambios de ruta, etapa rechazada, carreras concurrentes, replay exacto y recuperación tras reabrir SQLite.
+- [ ] Ejecutar suites afectadas y documentar SHA, entorno y resultados. No declarar cierre por inspección estática.
+
+
+## Decisión de arquitectura Route A — 2026-12-26
+
+Se separan formalmente las doce `RoutePhaseId` del proceso de producto de los diez `LifecycleContractId` históricos. No son equivalentes por número ni deben renumerarse. El ledger actual garantiza la secuencia de los contratos históricos, pero no acredita por sí solo el cierre de las doce fases canónicas. La matriz de cobertura y el plan de implementación están en [docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md](docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md). El registro persistente de las fases canónicas y sus autoridades sigue siendo trabajo técnico por implementar y probar.

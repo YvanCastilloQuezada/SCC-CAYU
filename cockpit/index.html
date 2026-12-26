@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#111b28"><title>SCC-CAYU · Operator Cockpit</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header class="top"><div class="brand"><span class="mark">SC</span><div><b>SCC-CAYU</b><small>OPERATOR COCKPIT</small></div></div><div class="projectbar"><label for="project">PROYECTO</label><select id="project"><option value="">Seleccionar proyecto</option></select><span id="route-chip" class="chip">Sin ruta</span><span id="stage-chip" class="chip muted">Sin etapa activa</span></div><div class="top-status"><span class="dot"></span> Vista de diseño · fuentes no conectadas</div></header>
+<nav id="modules" class="modules" aria-label="Módulos"></nav>
+<div class="workspace">
+<aside class="rail left"><div class="rail-head"><b>CONTEXTO</b><span>Información</span></div><section id="context"></section><div class="rail-foot">Estado de fuente: <b>No conectado</b></div></aside>
+<main class="center"><div class="center-head"><div><b id="center-title">Espacio de trabajo</b><small id="center-subtitle">Selecciona una vista o un proyecto</small></div><div class="pane-actions"><button id="single">Una pantalla</button><button id="split" class="selected">Dos pantallas</button></div></div><div id="panes" class="panes split"><section class="pane" id="pane-a"><header><b>Panel A</b><select aria-label="Vista panel A" id="view-a"></select></header><div class="pane-body" id="body-a"></div></section><section class="pane" id="pane-b"><header><b>Panel B</b><select aria-label="Vista panel B" id="view-b"></select></header><div class="pane-body" id="body-b"></div></section></div></main>
+<aside class="rail config"><div class="rail-head"><b>CONFIGURACIÓN</b><span>Variables y parámetros</span></div><section id="configuration"></section></aside>
+<aside class="rail copilot"><div class="rail-head"><b>COPILOTO</b><span>Asistente de operación</span></div><div class="copilot-body" id="copilot-log"><div class="message system">Indica el objetivo. El copiloto deberá preparar un plan, identificar participantes y solicitar autorización SCC antes de ejecutar acciones protegidas.</div></div><form id="composer"><textarea id="request" placeholder="Describe lo que quieres construir, recuperar, analizar o ejecutar..." rows="4"></textarea><div><small>La solicitud se registra como intención; no ejecuta acciones en esta maqueta.</small><button type="submit">Preparar solicitud</button></div></form></aside>
+</div><script src="./app.js"></script></body></html>

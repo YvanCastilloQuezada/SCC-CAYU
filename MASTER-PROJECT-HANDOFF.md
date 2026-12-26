@@ -1,0 +1,1846 @@
+# MASTER PROJECT HANDOFF — SCC-CAYU
+
+Fecha de actualización: 2026-12-26  
+Línea de trabajo: `docs/intake-evaluation-sequence-20261226`  
+PR de integración: [#56](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/56)  
+Estado: rama de integración existente del PR #56; Draft, abierta y sin fusionar. HEAD de código integrado: `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`; HEAD documental validado: `572c8ab08eb652f1e45fdd55335a6c230f17e658`.
+
+## 1. Decisión arquitectónica vigente
+
+- **SCC** es la autoridad de gobierno: identidad, alcance, políticas, permisos, presupuesto, autorizaciones, decisiones, gates, auditoría y aceptación.
+- **CAYU 0.28.0** es el único motor operativo: agentes, tareas, sesiones, workers, herramientas, workflows y recuperación.
+- **Project Director** dirige el proyecto: objetivos, descomposición, planificación, programación, supervisión, riesgos y optimización.
+- **Agent Director/Selector** selecciona especialistas; **Prompt Director** prepara encargos y manifiestos.
+- **Memory Manager** administra contexto y conocimiento; **Copilot** es la interfaz conversacional y coordinador.
+- **QCID** verifica calidad y evidencia, y conduce mejora continua.
+- Ninguna de estas funciones sustituye la autoridad de SCC ni duplica el motor CAYU.
+
+## 2. Project Director — alcance funcional aprobado
+
+Project Director se define como Sistema Inteligente de Dirección y Optimización de Proyectos. No se limita a un cronograma/Gantt.
+
+Capacidades:
+1. Dirección estratégica: objetivos, alcance, entregables, criterios de aceptación.
+2. Planificación: EDT/WBS, tareas, dependencias, ruta crítica, olas, hitos y revisiones.
+3. Dirección de especialistas: selección mediante Agent Director, asignación autorizada, capacidad y seguimiento.
+4. Coordinación: secuenciación, paralelismo seguro, preparación de encargos y coordinación de entregas.
+5. Supervisión: planificado frente a real, progreso por tarea, bloqueos, desviaciones y evidencias.
+6. Optimización: cuellos de botella, reasignación propuesta, alternativas, costos, tiempo, calidad y riesgo.
+7. Calidad y riesgos: riesgos, mitigaciones, arquitectura, integración, deuda técnica y lecciones.
+8. Continuidad: replanificación versionada, recuperación y portafolio.
+
+## 3. Contratos básicos incorporados
+
+Módulo: `packages/scc_governance/src/scc_core/project_director_contracts.py`.
+
+Incluye contratos inmutables para:
+- ScheduleEntry, ScheduleRevision, TaskActuals y ScheduleVariance.
+- ResourceDemand y ResourceCapacity.
+- RiskRecord y Recommendation.
+- Scenario y ArchitectureDecision.
+- IntegrationCheckpoint y TechnicalDebtItem.
+- LessonRecord y PortfolioProject.
+- ProjectControlSnapshot.
+
+Incluye validaciones iniciales de timestamps ISO-8601 con zona horaria, intervalos, pertenencia de tareas al plan, actuals verificados, evidencia obligatoria en recomendaciones y puntuaciones básicas de riesgo/deuda.
+
+Estos contratos son una base de dominio. No se debe confundir su existencia con persistencia completa, API, UI, optimizador validado ni ejecución autónoma.
+
+## 4. Componentes existentes reutilizados
+
+- `ProjectDirectorStore`: objetivos y revisiones inmutables de planes.
+- `DependencyPlanner`: validación DAG, orden y olas de ejecución.
+- `SQLiteStore`: tareas y operaciones canónicas.
+- `cayu_event_projection`: evidencia de observaciones CAYU correlacionadas.
+- `SpecialistAssignmentStore`: asignaciones append-only ligadas a autorización ALLOW vigente y al ámbito exacto proyecto/plan/tarea.
+- `ProjectMonitoringService`: proyección de solo lectura para supervisión.
+- Copilot project-bound: herramientas de lectura de monitorización y evidencias.
+- QCID: evaluación de calidad y evidencias, sin convertir eventos en PASS automático.
+
+## 5. Distribución de responsabilidades
+
+| Dominio | Responsable | Regla |
+|---|---|---|
+| Gobierno, permisos, presupuesto, gates | SCC | Autoridad exclusiva |
+| Objetivos y plan de proyecto | Project Director | Plan versionado |
+| Especialistas | Agent Director/Selector | Selección; SCC registra autorización |
+| Encargos y manifiestos | Prompt Director | Digest y contexto trazables |
+| Ejecución | CAYU 0.28.0 | Solo tareas autorizadas |
+| Memoria | Memory Manager | Contexto y conocimiento |
+| Interacción | Copilot | Coordinación, no autoridad |
+| Evidencia/calidad | QCID | Verificación independiente |
+| Portafolio | SCC + Project Director | Reutilizar catálogo canónico de proyectos |
+
+## 6. Reglas de integridad no negociables
+
+- Un único registro canónico de proyectos, tareas, planes, asignaciones, autorizaciones y operaciones.
+- Gantt, Kanban, ruta crítica y dashboards son vistas; no son bases de datos paralelas.
+- Los planes publicados y cronogramas publicados son inmutables. Replanificar crea una revisión nueva.
+- Una recomendación no autoriza ni ejecuta cambios.
+- No inferir fechas reales, identidad de agente, identidad del ejecutor CAYU ni aceptación desde texto de agentes.
+- Las fechas reales requieren evidencia durable verificada.
+- No ejecutar paralelismo si existen dependencias técnicas o conflictos de escritura.
+- Medidas de tokens/GPU/costos requieren telemetría identificable; no inventar consumo.
+- Predicción de retrasos solo después de disponer de historial suficiente y calibración.
+- No crear un motor de ejecución alternativo a CAYU ni una segunda autoridad a SCC.
+
+## 7. Estado de implementación
+
+### Existente en la línea de integración
+- Objetivos y planes versionados.
+- Dependencias, orden y olas.
+- Proyección de supervisión de solo lectura.
+- Asignaciones autorizadas de especialistas ligadas a SCC.
+- Evidencia de eventos CAYU proyectada y consultas acotadas.
+- Herramientas Copilot project-bound de monitorización/evidencia.
+- Contratos básicos de programación, recursos, riesgos, recomendaciones, escenarios, arquitectura, integración, deuda, lecciones y portafolio.
+
+### Pendiente de endurecimiento
+- Persistencia transaccional y append-only de ScheduleRevision.
+- Vincular asignaciones y cronogramas con la proyección de supervisión.
+- Derivar actual_start/actual_finish solo desde timestamps durables y reconciliación verificada.
+- Repositorios y ACL para riesgos, recomendaciones, decisiones, deuda y lecciones.
+- Simulador reproducible de escenarios y cálculo de ruta crítica con duración/recursos.
+- Fuentes reales de disponibilidad de agentes, modelos, GPU y presupuesto.
+- Vistas cockpit Gantt/Kanban/portfolio y herramientas Copilot project-bound.
+- Integración E2E, pruebas de aislamiento, migraciones y pruebas de regresión.
+
+
+
+## 8.1. Avance funcional adicional — cronograma, registros y algoritmos
+
+Implementado en la rama de integración:
+
+- `ProjectScheduleStore`: persistencia de cronogramas DRAFT/PUBLISHED, validación de plan/proyecto/tareas, fechas ISO-8601 con zona horaria, revisiones enlazadas y triggers de inmutabilidad.
+- `ProjectMonitoringService`: consulta la última revisión publicada y proyecta fechas planificadas; no fabrica fechas reales.
+- `ProjectDirectorRecordStore`: persistencia append-only/versionada para riesgos, recomendaciones, escenarios, decisiones de arquitectura, checkpoints de integración, deuda técnica, lecciones, demanda y capacidad de recursos.
+- SCC Copilot: `scc.project_plan_monitoring` muestra el cronograma y el resumen; `scc.project_director_records` permite lectura project-bound de registros.
+- Algoritmos deterministas: CPM básico con holgura/ruta crítica y comprobación demanda/capacidad.
+- Pruebas añadidas para cronograma, registros, CPM, capacidad y monitorización.
+
+Los timestamps reales de inicio/fin siguen sin informarse: falta un contrato de ejecución CAYU que los pruebe de forma autenticada. Los registros append-only no equivalen a aprobaciones automáticas. El portafolio sigue reutilizando proyectos SCC, no una base paralela.
+
+## 9. Pruebas y evidencia
+
+Prueba nueva: `packages/scc_governance/tests/test_project_director_contracts.py`.
+
+Comando previsto:
+```bash
+cd packages/scc_governance
+python -m pytest -q tests/test_project_director_contracts.py tests/test_project_monitoring.py tests/test_scc_specialist_assignments.py
+```
+
+Las pruebas añadidas no se han ejecutado en este cambio. No declarar PASS, CI, Actions, E2E o despliegue hasta disponer de evidencia.
+
+## 10. Próxima secuencia de endurecimiento
+
+1. Persistencia versionada de cronogramas y validación de pertenencia al plan.
+2. Integración read-only de asignaciones y cronogramas en ProjectMonitoringService.
+3. Reconciliación de actuals con fuentes de tiempo confiables.
+4. Repositorios gobernados para riesgos, recomendaciones y decisiones.
+5. Motor determinista de ruta crítica, capacidad y escenarios.
+6. Contratos de integración, deuda técnica y lecciones con evidencia.
+7. Exposición project-bound en Copilot y cockpit.
+8. Pruebas unitarias, migración, aislamiento, regresión y E2E con CAYU 0.28.0.
+
+## 11. Estado de PR y operación
+
+PR #51 permanece Draft y abierto. No se fusiona, no se habilita ejecución productiva y no se ejecutan GitHub Actions como parte de este trabajo. Los cambios se mantienen en la rama de integración para revisión y endurecimiento posterior.
+
+
+## 8.2. Aclaración de alcance: Project Director es un sistema integrado
+
+El Project Director no es un Gantt ni un único módulo. Su función de Sistema Inteligente de Dirección y Optimización de Proyectos se implementa de forma distribuida y coordinada en SCC-CAYU:
+
+- Dirección estratégica: objetivos/planes persistentes, intake y rutas A/B.
+- Planificación: DependencyPlanner, dependencias/olas, revisiones, CPM y cronograma versionado.
+- Dirección de especialistas: OPC Agent Director/Selector + Prompt Director + SpecialistAssignmentStore con autorización SCC.
+- Coordinación: SCC governed dispatch y CAYU como runtime operativo.
+- Supervisión: ProjectMonitoringService con tarea, dependencia, operación, asignación, cronograma y registros.
+- Optimización/recomendaciones: CPM, comprobación de capacidad, registros de recomendaciones y escenarios.
+- Calidad/riesgos: QCID, hallazgos, verificación, recomendaciones de gates, mitigaciones y registros de riesgo.
+- Mejora continua: propuestas QCID, lecciones y registros versionados.
+- Replanificación/continuidad: nuevas revisiones de plan y cronograma enlazadas, memoria de proyecto y continuidad.
+
+Esta es la arquitectura integrada; no se debe duplicar en un segundo Project Director. La implementación de los módulos se considera presente en esta línea, con límites operativos explícitos: actuals de CAYU requieren timestamps autenticados; disponibilidad dinámica requiere telemetría real; CPM y capacidad no son aún un solver de recursos multi-restricción; la aprobación y los gates siguen siendo decisiones SCC. Las pruebas de los últimos cambios se han escrito pero no se han ejecutado en este entorno.
+
+
+## 8.3. Auditoría de cockpit, Gantt, WBS, Kanban y tableros
+
+La inspección del árbol de PR #51 confirma que no existe todavía un frontend de cockpit SCC. Los módulos web encontrados bajo `cayu-app/web` pertenecen a la interfaz de CAYU y no se reutilizarán para gobierno SCC.
+
+Estado real:
+- Gantt: backend de cronogramas y fechas planificadas presente; vista visual no implementada.
+- EDT/WBS: planes y tareas ordenadas presentes; jerarquía padre/hijo, códigos EDT y paquetes de trabajo no acreditados.
+- Kanban: estados de tareas disponibles; tablero visual no implementado.
+- Red de dependencias: relaciones `depends_on`, DependencyPlanner y CPM presentes; vista de red no implementada.
+- Capacidad/recursos: contratos y comparación básica presentes; optimizador multi-recurso no implementado.
+- Riesgos: registros persistentes presentes; panel/matriz y tendencias no implementados.
+- Tablero ejecutivo: snapshot de indicadores por plan presente; dashboard agregado de portafolio no implementado.
+- Decisiones: registros de decisiones de arquitectura presentes; vista de registro no implementada.
+- Calidad/evidencias: QCID y evidencias persistentes presentes; dashboard de tendencias y series temporales no implementado.
+
+La documentación especializada `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md` contiene la matriz de auditoría y los límites. Próximo incremento de interfaz: cockpit SCC independiente, de solo lectura, conectado a contratos SCC canónicos. No modificar la web de CAYU para convertirla en consola de gobierno.
+
+
+## Actualización de continuidad — ingeniería, integración, deuda, optimización y aprendizaje (2026-12-25)
+
+Estado vigente de Project Director: las capacidades básicas de ingeniería de dependencias, gestión de integración, deuda técnica, optimización de recursos/modelos y aprendizaje del rendimiento quedan conectadas a los componentes existentes. Esta actualización prevalece sobre listas anteriores que las describan como contratos aislados o trabajo aún no integrado.
+
+- **Dependencias:** ProjectDirectorStore + DependencyPlanner + ProjectControlViewService; grafo, WBS, CPM y análisis de bloqueos/trabajo independiente.
+- **Integración:** ProjectDirectorRecordStore (`INTEGRATION_CHECKPOINT`) conectado a QCID/SCC; el motor detecta pruebas/evidencias faltantes, pero no acepta entregables.
+- **Deuda técnica:** ProjectDirectorRecordStore (`TECHNICAL_DEBT`) conectado al motor de recomendaciones; priorización inicial por impacto/costo.
+- **Recursos/modelos:** RESOURCE_DEMAND/RESOURCE_CAPACITY y telemetría CAYU explícita consumidas por Project Director; detecta presión de capacidad y presenta métricas disponibles para análisis de eficiencia. No cambia modelos ni configuración GPU.
+- **Aprendizaje:** registros LESSON conectados a Project Director y Memory Manager; se identifican causas raíz repetidas y se proponen acciones preventivas. No implica entrenamiento automático de modelos.
+- **Interfaz de coordinación:** API de recomendaciones y herramienta project-bound `scc.project_recommendations` en SCC Copilot, con validación proyecto/plan.
+
+Motor: `packages/scc_governance/src/scc_core/project_recommendations.py`. Pruebas añadidas: `packages/scc_governance/tests/test_project_recommendations.py`. Documentación técnica canónica: `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`.
+
+No se han ejecutado pruebas en esta actualización. No declarar PASS ni repetir auditorías/pruebas sin un cambio de código, una falla concreta o nueva evidencia que lo justifique. Los límites de heurísticas, telemetría y autoridad están descritos en el documento técnico.
+
+
+
+### Endurecimiento del motor Project Director — continuación 2026-12-25
+
+- La herramienta project-bound `scc.project_recommendations` está conectada a SCC Copilot y valida el vínculo exacto entre proyecto y plan.
+- La lectura de capacidad conserva la última declaración por recurso y rechaza comparaciones entre unidades diferentes.
+- Las recomendaciones de presión de recursos requieren unidades compatibles.
+- La memoria GPU se resume como pico observado y no como suma de muestras.
+- Pruebas añadidas para aislamiento de Copilot, revisiones de capacidad y unidades incompatibles. Estado: escritas, aún no ejecutadas.
+
+Documentación técnica y límites: `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`. No se crea motor paralelo, no se cambia la autoridad SCC y no se ejecutan acciones automáticas sobre modelos, recursos o gates.
+
+
+### Endurecimiento de integridad de consultas y ventanas de recursos — 2026-12-25
+
+Se corrigieron tres riesgos concretos de integridad en las proyecciones del Project Director:
+
+- **Resolución exacta de tareas:** recomendaciones y WBS/Kanban ya resuelven las tareas enumeradas por la revisión del plan mediante el identificador canónico de cada tarea. Se elimina la dependencia de una página fija de 500 tareas; el Kanban anterior solicitaba 5.000 aunque el almacén solo admite páginas de hasta 500, lo que podía producir un error de validación.
+- **Aislamiento de proyecto:** cada tarea recuperada se comprueba contra el identificador de proyecto de la revisión. Una referencia fuera del proyecto se rechaza y no se incorpora a la proyección.
+- **Ventanas temporales de recursos:** las fechas con zona horaria se normalizan a instantes UTC antes de ordenar los límites de intervalos. Esto evita que cadenas ISO-8601 con offsets diferentes alteren el cálculo de concurrencia.
+- **Prueba fuente:** el archivo tests/test_project_control_views.py contenía secuencias literales \\n en código Python, que impedían interpretar correctamente varias líneas. Se reparó el formato y se añadió una prueba para ventanas con offsets distintos que representan intervalos no solapados.
+
+Estado de verificación: cambios y prueba añadidos a la rama; **no ejecutados** en un entorno Python. No se declara PASS. No se modifican autorizaciones, estados de tareas, planes publicados, dispatch ni ejecución CAYU.
+
+
+### Arquitectura explícita de los tres motores Project Director — 2026-12-25
+
+La auditoría distingue entre capacidades existentes y motores coordinados. Antes de este cambio existían los componentes funcionales —DependencyPlanner/ProjectScheduleStore, ProjectMonitoringService/ProjectControlViewService y ProjectRecommendationEngine—, pero no había un punto de composición explícito que los presentara y coordinara como tres motores del Project Director. Por tanto, no era correcto afirmar que ya existían tres motores integrados como unidades reconocibles.
+
+Se creó `scc_core.project_director_engines.ProjectDirectorEngines` como raíz de composición, reutilizando los stores SCC canónicos y sin crear almacenes, estados, workers ni autoridades adicionales:
+
+1. **PlanningSchedulingEngine:** inspecciona revisión de plan, tareas, olas, dependencias, CPM y última revisión publicada del cronograma. No publica ni modifica planes/cronogramas.
+2. **SupervisionControlEngine:** integra `ProjectMonitoringService` y las vistas Kanban para observar estados, operaciones, asignaciones, programación y observaciones. No despacha, reasigna, acepta entregables ni avanza gates.
+3. **IntelligenceOptimizationEngine:** integra el motor determinista de recomendaciones, capacidad de recursos y registro de riesgos. No aplica recomendaciones ni cambia modelos, recursos, planes o autorizaciones.
+
+Se añadió `GET /v1/plan-revisions/{plan_id}/engines` en la API SCC autenticada. Devuelve los tres resultados bajo un contrato coordinado `scc.project_director.three_engines.v1`, correlacionados con el mismo proyecto, plan y revisión. La respuesta es de solo lectura. SCC conserva gobierno y autorización; CAYU 0.28.0 conserva ejecución; Agent Director/Selector conserva selección de especialistas; QCID conserva verificación de calidad.
+
+También se endureció `ProjectMonitoringService`: ahora resuelve las tareas exactas de la revisión y valida pertenencia al proyecto, evitando truncamiento por la consulta fija de 500 tareas.
+
+Prueba añadida: `tests/test_project_director_engines.py`, que verifica presencia de los tres motores, correlación al mismo plan y ausencia de mutación de tareas. Estado: prueba escrita, no ejecutada. No se declara PASS ni E2E.
+
+### Endurecimiento de completitud y correlación de los tres motores — 2026-12-25
+
+Se eliminaron límites silenciosos de lectura que podían sesgar la supervisión y las recomendaciones:
+
+- `ProjectDirectorRecordStore.list_records` admite ahora `offset` con validación estricta y orden determinista (`created_at DESC, record_id`). La consulta conserva el almacén append-only existente.
+- `ProjectDirectorStore.list_execution_observations` admite paginación por `offset`, validada con la misma regla de páginas (1–500).
+- `ProjectMonitoringService` recorre todas las páginas de registros del proyecto/plan y todas las páginas de observaciones por tarea. Expone `evidence_completeness`, cantidades leídas y `ALL_PAGES_READ`; no confunde una página de 500 con el conjunto completo.
+- `ProjectRecommendationEngine` recorre todas las páginas de registros antes de producir recomendaciones e informa `source_record_count` y `source_records_complete`.
+- `ProjectDirectorStore.plan_revision_digest` calcula SHA-256 determinista sobre la identidad de la revisión, orden de tareas, olas, dependencias y prioridades persistidas.
+- `ProjectDirectorEngines.inspect_plan` publica una única huella `plan_revision_digest_sha256` en el contrato conjunto y la replica en los tres resultados, haciendo verificable que planifican, supervisan y recomiendan sobre la misma revisión.
+- Se ampliaron `test_project_director_engines.py` para comprobar la huella común y completitud declarada; se añadió a `test_project_director_records.py` una prueba de paginación por offset y rechazo de offset negativo.
+
+**Validación:** los cambios y pruebas están incorporados a la rama. No se han ejecutado en un entorno Python; no se declara PASS ni E2E. La paginación usa lecturas secuenciales sobre el almacén canónico; no se ha añadido un ledger alternativo. La respuesta sigue siendo de solo lectura y no autoriza dispatch, reasignación, aceptación ni avance de gates. No se ejecutó CI/Actions, no se fusionó PR #51 ni se habilitó producción.
+
+### Consistencia y API de los tres motores Project Director — 2026-12-25
+
+La composición de los tres motores ahora calcula la huella SHA-256 de la revisión antes y después de las proyecciones. Si un plan DRAFT cambia durante la consulta, la operación falla cerrada en vez de asociar salidas de revisiones distintas. La respuesta declara `consistency.plan_digest_verified_before_and_after`. Se añadió prueba HTTP autenticada para `GET /v1/plan-revisions/{plan_id}/engines`, verificando el contrato y la misma huella en los tres motores.
+
+Límite explícito: esta comprobación no convierte todas las lecturas de tareas, asignaciones, registros, cronograma y observaciones en una única transacción SQLite. No se afirma snapshot multialmacén atómico. Pruebas escritas, aún no ejecutadas; sin CI/Actions, merge ni producción.
+
+
+### Continuidad — cursores estables y cinco gestores Project Director (2026-12-25)
+
+Se sustituyeron los recorridos internos por LIMIT/OFFSET por paginación keyset:
+- Registros: cursor compuesto created_at DESC, record_id ASC.
+- Observaciones CAYU: cursor compuesto projected_at ASC, session_id ASC, sequence ASC.
+- Monitorización y recomendaciones usan cursores; los parámetros offset se conservan solo por compatibilidad. Esto evita que inserciones nuevas en la cabecera desplacen páginas posteriores. No se declara snapshot multialmacén atómico.
+
+Se incorporó scc_core.project_director_managers y se conectó a ProjectDirectorEngines:
+- ProjectPortfolioManager: proyección del catálogo SCC existente y metadatos PORTFOLIO opcionales.
+- ArchitectureGovernanceIntegrationManager: fachadas sobre ARCHITECTURE_DECISION e INTEGRATION_CHECKPOINT.
+- TechnicalDebtManager: alta/consulta de TECHNICAL_DEBT; priorización inicial existente en recomendaciones.
+- KnowledgeLessonManager: alta/consulta de LESSON y filtro reusable; Memory Manager conserva la gestión de memoria.
+- ScenarioSimulator: estimación determinista de ruta crítica, esfuerzo y costo con duraciones/tarifa suministradas; no modela recursos/calendarios ni muta estado.
+
+Se añadió tests/test_project_director_managers.py para portafolio, gestores de registros, simulación y paginación de observaciones. Se amplió tests/test_project_director_records.py para cursor estable frente a inserción concurrente en cabeza. Estado: pruebas escritas, no ejecutadas. No se declara PASS.
+
+No se crean bases de datos, catálogos, ledgers ni motores de ejecución paralelos. SCC mantiene gobierno; CAYU 0.28.0, ejecución; QCID, verificación; Memory Manager, memoria. PR #51 continúa Draft y abierto, sin merge, Actions ni producción.
+
+
+### Endurecimiento doble de los cinco gestores Project Director — 2026-12-25
+
+Se aplicaron dos capas de controles: validación estricta de parámetros y reglas de dominio en los cinco gestores; después, validación de integridad en el almacén append-only compartido (identidades, tipo/estado, JSON, evidencia y supersesión sin bifurcaciones). El simulador ahora exige planes publicados, cobertura exacta de tareas, dependencias válidas y números finitos. El portafolio valida metadatos y marca límites de lectura. Arquitectura/integración, deuda y lecciones rechazan registros incompletos o incoherentes. Se añadieron pruebas adversariales para entradas no finitas/booleanas, escenarios incompletos/no publicados y registros inválidos.
+
+Estado: código, pruebas y documentación publicados en PR #51. Las pruebas no se han ejecutado; no se declara PASS, CI, E2E ni producción. No se alteran autorizaciones, dispatch, aceptación ni gates.
+
+
+### Inteligencia de optimización: contrato de nueve pasos integrado — 2026-12-25
+
+Se completó en el ProjectRecommendationEngine existente el flujo problema → evidencia → impacto → alternativas → comparación tiempo/costo/calidad/riesgo → recomendación principal → confianza/supuestos → autorización SCC → resultado posterior a la decisión. La comparación declara explícitamente ausencia de datos cuando no hay métricas verificables; no inventa tiempo, costo ni calidad. El resultado posterior queda inicialmente pendiente y puede persistirse con decisión, resultado observado y referencias de evidencia en el ProjectDirectorRecordStore canónico; no se permite duplicar el outcome de una misma recomendación.
+
+En la misma intervención se corrigió el bucle de lectura de telemetría de tokens que no procesaba todos los eventos ni avanzaba el cursor; el recorrido ahora es paginado y usa la tupla completa, incluido runtime_execution_id. Se incorporaron pruebas del contrato, la telemetría y el resultado posterior. Las pruebas aún no se han ejecutado localmente; no se declara PASS, CI ni E2E.
+
+## Validación de PR #51 — corrección de sintaxis de Copilot (2026-12-25)
+
+- Se inspeccionó el workflow existente `51772328045` (run 1303) del PR #51; no se inició un workflow nuevo.
+- Los jobs `cayu-app` y `opc_agents` finalizaron correctamente. El job `scc_governance` falló durante la colección de pytest: siete módulos no pudieron importarse por `SyntaxError: unterminated string literal` en `src/scc_core/copilot.py:513`.
+- La causa estaba en el bloque que construye el contexto de recuperación de memoria de proyecto: saltos de línea literales dentro de cadenas entrecomilladas.
+- Se corrigió el bloque usando escapes `\\n`, preservando el contenido del mensaje y la serialización JSON. Commit de corrección: `14706b41ac7a96043aaaa72e86b10206b36cbb46`.
+- Estado de validación tras la corrección: **pendiente de nueva ejecución**. No se declara PASS, no se ejecutó CI nuevo y no se afirma validación local.
+- PR #51 permanece abierto, Draft y sin merge. La ejecución productiva continúa deshabilitada.
+
+
+### Seguimiento de validación local — corrección adicional QCID Copilot (25/12/2026)
+
+- Evidencia recibida desde el entorno local: el checkout del commit `86e2cbf04ff5138a82fe5a5430f6457317184c1d` ejecutó `compileall` y `pytest` en `packages/scc_governance` con Python 3.14.4.
+- La compilación detectó un segundo error en `src/scc_core/copilot.py:306`: `SyntaxError: '(' was never closed`. Los siete módulos de Copilot/QCID/API/model gateway fallaron durante la recolección por ese mismo error de importación; no son siete fallos funcionales independientes.
+- Causa inspeccionada: el registro de herramientas QCID contenía un segundo `**({` anidado dentro del diccionario condicional que ya agrupaba las herramientas QCID.
+- Corrección aplicada: ambos registros QCID quedan dentro de un único diccionario condicional. Se preservan nombres, esquemas, handlers y condición de disponibilidad.
+- Commit correctivo: `b4c92e9adeac6526c738bdfea707f4ba3662f626`.
+- Estado: corrección aplicada en la rama; todavía **no verificada** mediante `compileall` ni `pytest` sobre este nuevo HEAD. No declarar PASS ni iniciar GitHub Actions.
+- Siguiente verificación: repetir primero `compileall` y después `pytest -q` desde el worktree, apuntando al HEAD actualizado; registrar salida completa y corregir únicamente errores reproducibles.
+
+
+## Continuidad de validación y brecha Snapshot baseline — 25/12/2026
+
+Se incorporó la auditoría detallada de los 20 fallos y la ausencia del contrato persistente de baseline en `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`. Evidencia local aportada: `compileall` correcto y `pytest`: 20 failed, 516 passed, 1 skipped, 34 subtests passed, sobre SHA `4aff0fce954f59e606e63cfc5dd350f0ce7788a9`. No se debe atribuir ese resultado a otro SHA. El builder Snapshot consume `ProjectDirectorStore.get_approved_baseline()`, pero el store inspeccionado solo implementa objetivos y revisiones de plan; las pruebas llaman métodos de baseline inexistentes. El SnapshotStore no es dueño de baseline. No se modificaron código ni pruebas en esta auditoría. Próximo paso: implementar un único contrato SCC persistente, con migración compatible, digest, aprobación por principal, alcance por proyecto e inmutabilidad; luego validar Snapshot y paquete completo. PR #51 sigue Draft/abierto y depende de #22. Sin Actions, merge, E2E ni producción.
+
+
+## Implementación Project Baseline — 25/12/2026
+
+Se implementó el registro canónico de baseline dentro de `ProjectDirectorStore` y la misma base SQLite: tabla aditiva `project_baseline_revisions`, dataclass `BaselineRevision`, creación de borrador con digest SHA-256, aprobación explícita con principal/referencia/timestamp, consulta estricta por proyecto y estado aprobado, verificación del digest al leer y triggers que impiden modificar/eliminar revisiones aprobadas. Se añadieron pruebas específicas en `tests/test_project_baseline.py` para aprobación, aislamiento, idempotencia/conflicto, inmutabilidad SQL y JSON finito. El builder Snapshot ya consume el método `get_approved_baseline` implementado; no se cambió su contrato ni se creó un segundo almacén.
+
+Commits de código/pruebas: `81e62b14bdfa2b65c165380e7215e3ed79a18497`, `64993d2f8dee16ab62d1723b287e07e5f4f16a48`. Pruebas escritas, **no ejecutadas** en este entorno. No declarar PASS, CI, E2E, producción ni merge. La auditoría y los comandos reproducibles están en `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`. Próximo paso: ejecutar compileall, pruebas focalizadas de baseline + Snapshot y luego el paquete completo sobre el HEAD actualizado, registrando SHA y resultados.
+
+
+Corrección de fuente posterior a la implementación baseline: se detectó y corrigió una unión de líneas que había pegado la firma de `_objective()` con su primera instrucción. Commit `e6f7b7cc29b0ba4f76f68cf311347f460a10c4df`. Inspección textual posterior confirma el límite de método, el esquema y los tres métodos baseline; no es compilación. Tests continúan escritos pero sin ejecutar. Detalle en `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`.
+
+## Seguimiento de correcciones tras 17 fallos — 25/12/2026
+
+La última ejecución local conocida sobre SHA `340e33c6a56d70c54dfdaa910fcc7bf6e619cc7b` obtuvo 523 passed, 17 failed, 1 skipped y 34 subtests; tres fallos focalizados Snapshot/baseline se debían a `ProjectMemoryStore.is_current_memory()` ausente. Se corrigió la consulta de vigencia de memoria y se separó estado de registro de resultado de decisión. También se completó en el coordinador la ruta de consumo de autorización preaprobada del Snapshot exacto, con digest, acción, principal, proyecto/plan/tarea y motor permitido; esta ruta no crea segunda autorización ni reevalúa política en recuperación ambigua. Se actualizaron pruebas desfasadas para respetar contratos JSON, estados, identidad, eventos auditables, evidencia QCID, expiración y fencing. Los commits y comandos están registrados en `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`. **No hay aún una nueva ejecución de compileall/pytest sobre estos commits**; no declarar los fallos resueltos ni PR validado. Mantener PR #51 Draft, sin merge ni Actions.
+
+## Corrección de sintaxis de test Copilot — 25/12/2026
+
+La ejecución local sobre `0f9f9f6c96277f9cb776a03c5b12a86590a59898` confirmó 10/10 pruebas focalizadas de baseline/Snapshot, pero `compileall` y la suite completa se detuvieron al importar `tests/test_scc_copilot.py:426`: una lista de herramientas esperaba saltos de línea, pero el archivo contenía secuencias literales `\\n`. Corregido en commit `1ef79500c18a01ae30a3ded0a6840ecee4d01bc9`. El worktree local contiene `?? packages/scc_governance/uv.lock`; preservarlo. La suite completa todavía no está validada. El detalle y comandos están en `docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md`.
+
+
+## Seguimiento de validación SCC Governance — 25/12/2026
+
+Sobre el HEAD `bbd48267bbe26bddc53e5fe849304bbc7ef143f6`, la evidencia local confirmó compilación correcta y suite con 537 passed, 1 skipped, 34 subtests y 3 fallos. Se corrigieron los dos defectos raíz: proyección del resultado de decisión persistido en Project Recommendation Engine y lectura no inicializada de `policy_decision` en dispatch con autorización preaprobada. La ruta preaprobada reserva el techo presupuestario aprobado antes de enviar; no reevalúa política ni genera otra autorización.
+
+Commits: `dfda3c0e4e3cd8f50817a5b790c878f5d190389a`, `baf8494b217c9b560b0d8a6bcfad8ba5326ba849`, `2efde5987bc3d7c17eb60141740e5cf9f61baee2`, documentación `f8f6d497e4508a53779f9bdeac3046ec25b523d9`.
+
+Validación del nuevo HEAD pendiente. No declarar suite verde, E2E ni producción. PR #51 permanece Draft/abierto, sin merge ni Actions. Preservar `packages/scc_governance/uv.lock` local sin seguimiento.
+
+## Validación local confirmada de SCC Governance — 25/12/2026
+
+El usuario validó el HEAD `8d12db2dd96eb4a5e80242dc55d51ce0c2954711` con Python 3.14.4: `compileall` correcto; pruebas focalizadas Project Recommendations + Governed Dispatch: **17 passed**; suite completa de `packages/scc_governance`: **540 passed, 1 skipped, 34 subtests passed** en 6.35 s. Los tres fallos de la ejecución anterior quedaron corregidos y no se reproducen en este HEAD.
+Se preservó `packages/scc_governance/uv.lock` como archivo local sin seguimiento. Esta evidencia valida el paquete SCC Governance, no un E2E contra CAYU 0.28.0 ni todos los paquetes del monorepo. PR #51 permanece abierto y Draft, sin merge ni Actions; producción sigue deshabilitada.
+
+
+## Bloqueo de correlación detectado tras suite verde — 25/12/2026
+
+Después de validar `scc_governance` (540 passed, 1 skipped, 34 subtests), la inspección estática de `GovernedDispatchCoordinator.dispatch()` frente a `PersistedSnapshotResolver` identificó una brecha: el flujo preaprobado usa el digest de autorización/Snapshot como digest del dispatch intent/link, pero el resolver recomputa el digest de la solicitud operativa persistida. Además, el resolver requiere `authorization_id` y `dispatch_intent_ref` en el payload final; el dispatch no acredita que los incorpore de manera canónica. Los tests actuales de preaprobación no ejecutan el resolver contra la operación resultante.
+
+Estado: suite de paquete verde, integración Snapshot→autorización→intent→OperationRequest→resolver no demostrada. Próximo cambio debe separar Snapshot digest y dispatch request digest, resolver la dependencia de identidad intent/payload sin circularidad, e incluir pruebas de corrupción/replay. La identidad autenticada del executor CAYU sigue sin contrato verificado; no confundirla con principal/worker SCC. No habilitar producción ni fusionar PR #51.
+
+
+## Implementación inicial: separación de digests de autorización y despacho — 25/12/2026
+
+Se aplicó en la rama de integración una migración aditiva de governance schema v4 para persistir `DispatchIntent.approved_snapshot_digest` sin alterar registros históricos. `ExecutionAuthorization.request_digest` sigue representando la evidencia aprobada; `DispatchIntent.request_digest` pasa a representar la solicitud operativa. El dispatch normaliza `plan_id` y `authorization_id`, calcula el digest operativo y añade `dispatch_intent_ref` después de crear el intent. El resolver excluye ese campo de correlación del recálculo y valida el digest aprobado contra el Snapshot persistido. Los reintentos comparan ambas evidencias y la autorización exacta.
+
+Se añadió una aserción al test de despacho preaprobado. **Estado: implementación escrita, no validada por ejecución.** Pendiente ejecutar compileall, pruebas enfocadas y suite completa; registrar SHA y salida. No inferir compatibilidad E2E con CAYU 0.28.0 ni autenticación del executor a partir de estos cambios.
+
+## Validación integrada de despacho y Snapshot — 25/12/2026
+
+Sobre el commit `b6b74d026001048c1ca5d0bb27191c1bfb8df2f6`, el entorno local ejecutó `compileall` con Python 3.14 y la suite focalizada de despacho/reconciliación: **24 passed, 0 failed, 0.41 s**.
+
+La prueba integrada recorre la operación real de `GovernedDispatchCoordinator.dispatch()`, recupera el intent vinculado a la operación y resuelve el Snapshot inmutable desde `PersistedSnapshotResolver`. Comprueba igualdad exacta del Snapshot persistido, correlación del digest aprobado y una sola llamada de submit al runtime simulado. No usa un vínculo de operación construido manualmente.
+
+Alcance: prueba integrada SCC con runtime simulado. No equivale a E2E con CAYU 0.28.0, no autentica al executor CAYU y no valida la suite completa del monorepo. La validación de 24 pruebas tampoco debe confundirse con la suite completa de `scc_governance`. PR #51 permanece Draft/abierto, sin merge, CI/Actions ni habilitación productiva.
+
+
+## Validación completa SCC Governance y sustitución del bootstrap legado CAYU — 25/12/2026
+
+Se sustituyó `packages/scc_governance/tests/test_scc_cayu_bootstrap.py`: la prueba antigua dependía de CAYU 0.27.0 y se omitía cuando ese paquete no estaba en `PYTHONPATH`. La nueva prueba valida el bootstrap del adaptador actual mediante `build_cayu_scc_integration()`, sin importar ni recuperar CAYU 0.27.0. Verifica runtime `cayu`, transporte configurado, ejecución deshabilitada y política `DenyByDefaultExecutionPolicy`. No inicia workers ni hace solicitudes de red.
+
+La primera ejecución encontró un error en la propia prueba: se intentaba acceder a `integration.runtime.transport`, propiedad inexistente en `CayuRuntimeAdapter`. La prueba se corrigió para comprobar `integration.runtime._transport`, que corresponde al atributo real del adaptador. No fue necesario modificar el runtime.
+
+**Evidencia local aportada por el usuario:**
+- Rama: `integration/qcid-copilot-lifecycle-20261225`.
+- HEAD validado: `c5e5c1f4a63f836539f6fae56364fea77aa3c44e`.
+- Python: 3.14.4.
+- `python3.14 -m compileall -q src tests`: correcto.
+- Suite completa de `packages/scc_governance`: **542 passed, 34 subtests passed in 6.50s**, cero fallos y cero omitidas (`pytest -q -rs`).
+
+El resultado anterior de 541 aprobadas y 1 omitida queda superado por esta ejecución del nuevo HEAD. La prueba bootstrap que reemplazó el skip se ejecutó dentro de la suite completa.
+
+**Límite de aceptación:** este resultado valida el paquete SCC Governance y su contrato local de construcción del adaptador. No demuestra E2E con un servicio CAYU 0.28.0 desplegado, autenticación real, ejecución de workers ni identidad autenticada del executor. Tampoco valida todos los paquetes del monorepo. Se mantienen deshabilitadas las ejecuciones productivas. PR #51 continúa abierto y Draft, sin merge ni CI/Actions.
+
+## Endurecimiento de alcance de autorización en reconciliación — 25/12/2026
+
+Se reforzó `SCCOpportunityReconciliationAdapter.reconcile()` para comparar el registro persistido de `ExecutionAuthorization` con el `DispatchIntent` antes de aceptar evidencia: ID de autorización, proyecto, plan, tarea y digest aprobado del Snapshot. Después de resolver el Snapshot inmutable, se exige que el principal de la autorización coincida con `snapshot.request.principal_id`.
+
+El digest comparado es `ExecutionAuthorization.request_digest` contra `DispatchIntent.approved_snapshot_digest`. No se compara contra `DispatchIntent.request_digest`, que representa el digest operativo del despacho.
+
+Se añadieron pruebas negativas para sustitución de esos cinco campos y para discrepancia del principal del Snapshot. **Pruebas añadidas, todavía no ejecutadas** en el momento de esta documentación. La reserva no se liquida si alguna comparación falla; permanece UNKNOWN para manejo gobernado.
+
+Esta comprobación acredita consistencia del principal SCC autorizado con el principal del Snapshot, no identidad autenticada del ejecutor CAYU. No se creó un registro de autorización paralelo ni se alteró el contrato de identidad del runtime. PR #51 sigue Draft/abierto, sin merge, CI/Actions ni producción.
+
+
+## Validación de alcance de autorización persistida — 25/12/2026
+
+En el worktree aislado `/tmp/SCC-CAYU-PR51-validation`, sobre HEAD `a3d5c0e36d62ddc17b8c30d841c95371c31d012e`, con Python 3.14.4, se ejecutó:
+
+- `python3.14 -m compileall -q src tests`: correcto.
+- Pruebas focalizadas de reconciliación y despacho gobernado: **39 passed** en 0.51 s.
+- Suite completa de `packages/scc_governance`: **557 passed, 34 subtests passed** en 6.45 s; cero fallos y cero skips.
+
+La suite valida los controles fail-closed de alcance de autorización persistida y correspondencia del principal con el Snapshot. Es validación del paquete SCC Governance, no una E2E con CAYU 0.28.0 desplegado. La identidad autenticada del ejecutor CAYU continúa sin demostración mediante un contrato confiable de identidad de runtime. PR #51 permanece abierto y Draft; no se ejecutó Actions/CI, no se fusionó y no se habilitó producción.
+
+
+## Integridad de referencia OperationRequest — 25/12/2026
+
+Se endureció `PersistedSnapshotResolver`: un vínculo durable que apunta a una operación inexistente o a una OperationRequest persistida inválida ahora se clasifica como conflicto fail-closed. Se añadieron pruebas para (1) sustituir `dispatch_operation_links.operation_id` por un ID inexistente y (2) modificar el payload y recalcular correctamente su `payload_digest` interno, dejando intacto el digest canónico del despacho. La segunda prueba verifica la separación entre integridad de la fila OperationRequest y correlación de despacho.
+
+Commit de código: `0b6867060c23658f5258041bb36dbca41e78ed09`. Commit de pruebas: `c3fe46c0ee88a12f8dc03fe08d11fd435e616576`. Pruebas pendientes de ejecución; no se declara PASS para este incremento.
+
+
+### Ajuste de expectativa fail-closed en prueba de resolver — 2026-12-25
+
+La primera ejecución de las pruebas focalizadas después del hardening encontró una única discrepancia de expectativa: la prueba histórica `test_persisted_snapshot_resolver_rejects_snapshot_actor_scope_mismatch` esperaba `ValidationError` directamente, pero el resolver ahora encapsula los errores de integridad/ausencia de la OperationRequest enlazada como `ConflictError` fail-closed. El comportamiento del resolver es intencional; se actualizó la prueba para exigir ese contrato público estable. No se modificó la lógica de validación. Cambio de prueba: commit `90eb826f25cb20e2a5d79c11c5405aef7d01847f`. La suite focalizada debe repetirse; el incremento aún no se declara PASS.
+
+
+## Validación integrada de dependencias y suites CAYU / OPC / SCC — 25/12/2026
+
+Se corrigió una inconsistencia reproducible entre `cayu-app/pyproject.toml` y `cayu-app/uv.lock`: el proyecto declaraba `scc-governance==0.1.0` como dependencia editable local, pero el lockfile no contenía ni la dependencia del proyecto ni el paquete editable. En consecuencia, el entorno congelado no instalaba `scc_core`; los imports del worker nativo fallaban sin un `PYTHONPATH` manual.
+
+Se regeneró el lockfile con `uv lock --python 3.14.4`. El cambio incorpora `scc-governance` como dependencia editable de `cayu-app`, con fuente `../packages/scc_governance` y sus metadatos de extras. Se verificó `uv lock --check` y se instaló con `uv sync --frozen --python 3.14.4 --group dev`.
+
+**Evidencia local aportada por el usuario** en `/tmp/SCC-CAYU-PR51-validation`:
+- `uv run --frozen --no-sync python -c "import scc_core; print(scc_core.__file__)"`: import correcto desde `packages/scc_governance/src/scc_core`.
+- `uv run --frozen --no-sync python -c "import operations.scc_task_worker; print('SCC native worker import OK')"`: import correcto.
+- Suite completa `cayu-app`: **47 passed**, 1 warning de deprecación Starlette/httpx, 17.45 s.
+- Suite completa `packages/opc_agents/tests`, con CAYU y SCC instalados: **261 passed**, 2.40 s.
+- Suite completa `packages/scc_governance`: **559 passed, 34 subtests passed**, 6.59 s.
+- No se reportaron fallos ni skips en las tres ejecuciones.
+
+La corrección elimina la necesidad de anteponer `packages/scc_governance/src` a `PYTHONPATH` para importar el paquete desde el entorno de `cayu-app`. La suite OPC se ejecutó con `PYTHONPATH=../packages/opc_agents/src` para hacer disponible el paquete editable OPC al invocar sus pruebas desde `cayu-app`; esto no sustituye la instalación SCC, que fue comprobada sin esa ruta.
+
+**Límite de evidencia:** estos resultados son suites locales de paquetes y comprobaciones de importación. No constituyen E2E autenticada de SCC → CAYU 0.28.0 → executor → reconciliación/QCID, ni prueban identidad autenticada del executor CAYU. No se ejecutó `compileall` en esta última tanda. La advertencia Starlette/httpx permanece como deuda de compatibilidad de test, no como fallo de prueba.
+
+PR #51 permanece abierto y Draft. No se ejecutó GitHub Actions, no se fusionó el PR y no se habilitó producción.
+
+
+## 2026-12-25 — Corrección de descubrimiento de prueba
+
+Durante el endurecimiento del PR #51 se detectó que
+`test_project_director_reads_task_scoped_cayu_observations_without_plan_mutation`
+había quedado después del bloque `if __name__ == "__main__"`, con indentación dentro
+de dicho bloque. Pytest no descubre esa función como método de
+`ProjectDirectorPersistenceTests`.
+
+Corrección aplicada en el commit
+`4b494115a894a3653f6acad9e8cc94d9cd540d85`: el método se reubicó dentro de la
+clase de pruebas y antes del bloque de ejecución directa del módulo.
+
+Estado de evidencia:
+- Corrección de ubicación integrada en la rama del PR.
+- La suite debe volver a ejecutarse contra el HEAD posterior a la corrección.
+- No se atribuye todavía PASS a esta prueba ni a la suite posterior al cambio.
+- No se ejecutó CI/Actions ni E2E.
+
+
+## Validación de SCC Governance y hardening del transporte HTTP CAYU — 2026-12-25
+
+**Validación recibida del usuario sobre el HEAD anterior** `7d1fb8d3198763eaae8b7e0744c866ce876fae9a`, en worktree aislado `/tmp/SCC-CAYU-PR51-hardening`, Python 3.14.4:
+- Pruebas focalizadas Project Director + Quality Director + QCID Copilot: **29 passed**.
+- Suite completa `packages/scc_governance`: **560 passed, 34 subtests passed**.
+- El worktree anterior `/tmp/SCC-CAYU-PR51-validation` y su `uv.lock` local se preservan sin modificación.
+
+Después de esa validación se endureció `CayuOpportunityHTTPTransport`:
+- Validación estricta de URL base: sin userinfo, query, fragmentos, controles ni puertos inválidos.
+- Rechazo de bearer tokens con whitespace/control characters.
+- Timeout finito y positivo; límite de bytes entero y positivo; rechazo explícito de booleanos.
+- Rechazo de redirecciones HTTP para impedir que el bearer SCC se reenvíe a un destino distinto.
+- Lectura de respuesta acotada y validación JSON existentes preservadas.
+
+Se añadió `packages/scc_governance/tests/test_cayu_opportunity_http_transport_security.py` para URLs ambiguas, tokens/límites inválidos, redirección sin seguir el destino y límite de tamaño. La documentación de contrato está en `docs/SCC_CAYU_OPPORTUNITY_WORKER.md`.
+
+Commits del incremento:
+- Tests: `72d685b8e4e628afbf1d9cc5d84f3fde60fc861c`.
+- Runtime: `e29ab7913b3685d4e0f68437d11d19f70a8b711e`.
+- Validación numérica explícita: `f658f383c652ea582985dd2c1efec53e3e4467c1`.
+- Ajuste de test: `10246586dd8f16ad558a79ebd8d6eba4e6f0de87`.
+- Runbook: `e44eae8a19936d086336b85ad0b54a62586797bf`.
+
+**Estado actual:** código, pruebas y documentación están en la rama PR #51; el nuevo hardening aún no ha sido ejecutado. No atribuir los 29/560 PASS al HEAD nuevo. Próximo paso: validar el HEAD exacto `e44eae8a19936d086336b85ad0b54a62586797bf` con compileall, módulo de seguridad, suite SCC Governance y suites CAYU/OPC si las dependencias congeladas lo permiten.
+
+No se ha demostrado identidad autenticada del executor CAYU ni E2E completa SCC→CAYU 0.28.0. PR #51 permanece abierto y Draft; sin Actions/CI, merge ni habilitación productiva.
+
+
+## Seguimiento de pruebas del transporte HTTP CAYU — 2026-12-25
+
+Sobre HEAD aa3b48444abc625e14f302393b5ad53dcf53bee6, el usuario ejecutó compileall correctamente, 13 pruebas adversariales HTTP y 58 pruebas focalizadas de gobernanza (ambas suites focalizadas pasaron). La suite completa obtuvo **570 passed, 34 subtests passed y 3 failed**. Los tres fallos eran tests preexistentes de transporte que parcheaban scc_core.runtime.urlopen, pero el nuevo control de redirecciones usa urllib.request.build_opener. El cambio de seam de transporte hizo que los mocks antiguos no interceptaran las llamadas; no se observó un fallo en las aserciones funcionales de digest/lectura cuando se adapta el mock al opener.
+
+Corrección: commit 3b6de74c63e24b94536b621fac87f53d98df1376 actualiza esos tres tests para simular build_opener().open(), conservando las verificaciones de URL, bearer y digest. El worktree aislado contiene además un uv.lock local sin seguimiento; debe preservarse.
+
+**Estado:** suite completa todavía pendiente de repetición sobre el nuevo HEAD. Los 13 tests adversariales y 58 focalizados no deben confundirse con una suite completa verde. Sin CI/Actions, merge ni producción.
+
+## Auditoría de identidad del worker CAYU y procedencia de eventos — 25/12/2026
+
+Sobre el HEAD previo `d77404d24ca283b546d87786acdbeb39d5e20a91` se inspeccionaron el worker nativo de oportunidad, el handler SCC, el composition root y el artefacto instalado CAYU 0.28.0.
+
+- `operations/opportunity_worker.py` deriva `worker_id` de hostname, PID y sufijo. CAYU lo usa para claim/lease y lo entrega al handler. Es un identificador operativo, no identidad autenticada.
+- `operations/scc_task_worker.py` reenvía el `worker_id` a `RunRequest.task_worker_id`; no acredita por separado el proceso ni el emisor de eventos.
+- `pyproject.toml` registra como worker configurado `operations.opportunity_worker:run_opportunity_worker`. `app.py:build_app()` no registra `handle_scc_task`; la existencia del módulo y de sus tests no demuestra que esté activado en el worker configurado.
+- El modelo `Event` de CAYU 0.28.0 no contiene identidad estructurada autenticada del workload/emisor. La cadena de eventos protege la integridad del contenido encadenado, pero no autentica al productor original.
+
+**Conclusión operativa:** mantener separadas cuatro identidades: principal SCC que autoriza, worker SCC que despacha/reconcilia, worker CAYU que reclama/ejecuta y actor que emite cada evento. Los campos actuales `worker_id`, `task_worker_id`, `agent_name` y `environment_name` no acreditan criptográficamente las dos últimas.
+
+No se añadió un campo declarativo `executor_id` ni se modificó el modelo de eventos. El siguiente incremento de código debe comenzar por una frontera de confianza del worker y una atestación verificable vinculada al task, sesión, intent, Snapshot digest y fencing/claim generation. La evidencia debe rechazarse si la identidad no se autentica o la correlación no coincide.
+
+**Validación del HEAD anterior:** 17 pruebas HTTP/seguridad y suite completa SCC Governance: **573 passed, 34 subtests passed**, cero fallos, confirmadas por el usuario sobre `d77404d24ca283b546d87786acdbeb39d5e20a91`. Esto no es E2E CAYU ni prueba de identidad autenticada. PR #51 sigue Draft y sin merge/producción.
+
+
+## 2026-12-25 — Verificación del contrato de identidad en CAYU 0.28.0
+
+Se completó una inspección adicional contra el tag upstream exacto `v0.28.0` de `cayu-dev/cayu` (no solo contra `main`). La nota detallada está en `docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md`.
+
+Resultado:
+- CAYU 0.28.0 mantiene heartbeat del lease y fencing mediante worker ID + claim generation al completar/fallar tareas.
+- El propio contrato de `RunRequest` advierte que `task_worker_id` puede reutilizarse tras expirar un lease y no es autoridad por sí solo.
+- CAYU diferencia procedencia raíz `SERVER_VERIFIED`, `HOST_ASSERTED` y `UNATTRIBUTED`. `InvocationOriginClaim` es una afirmación del host para llamadas SDK; no es identidad autenticada del proceso worker.
+- `AuthContext` sí representa caller verificado en la frontera HTTP, pero no convierte ese caller en el executor de la tarea.
+- El modelo `Event` no contiene identidad autenticada del worker ni del productor del evento.
+
+Decisión: reutilizar la procedencia raíz de CAYU para identificar el origen/caller, sin confundirla con worker executor o event emitter. No agregar un `executor_id` declarativo ni aceptar metadata/payload como atestación. Antes de proyectar evidencia atribuible, exigir identidad del worker obtenida desde el host/plataforma confiable y una atestación verificable correlacionada con task, sesión, intent, Snapshot digest y claim generation/lease. Mantener actor emisor separado cuando sea distinto del worker.
+
+La inspección del tag no demuestra por sí sola que el wheel instalado/desplegado corresponda byte-a-byte a ese tag; la verificación de procedencia del artefacto queda pendiente de evidencia de build/hash del entorno real. No se hizo cambio de runtime, E2E, CI/Actions, merge ni habilitación productiva.
+
+
+### Verificación de integridad del artefacto CAYU 0.28.0
+
+El SHA-256 del wheel declarado en `cayu-app/uv.lock` (`dd86a4c105606fdb05195a3c8a4b24dfc7f3f44f01903c220a976c484ac05e6e`) coincide con el checksum publicado por PyPI para `cayu-0.28.0-py3-none-any.whl`. PyPI muestra además atestación Trusted Publishing desde `cayu-dev/cayu`, commit de publicación `c170ae4f2f3c44dc1520885873f13407129ac50c`. Esto valida la referencia de artefacto fijada por el lock; no prueba que los archivos ya instalados en un host activo no hayan sido alterados. La comprobación de bytes instalados requiere ejecutarse en ese entorno.
+
+
+## 2026-12-25 — Enrutamiento de intake alineado con la secuencia completa de producto nuevo
+
+Se amplió el contrato existente `packages/opc_agents/src/opc_agents/project_intake.py`, sin crear un segundo ciclo ni un nuevo orquestador:
+
+- `ProjectIntake.lifecycle_phases` expone la secuencia ordenada de doce fases para Ruta A: recepción, discovery, prefactibilidad, factibilidad, decisión de inversión SCC, requisitos, UX/UI y arquitectura, seguridad/integración/pruebas, revisión formal, línea base, autorización/ejecución CAYU y verificación/aceptación/operación.
+- `ProjectIntake.execution_preconditions` declara las cinco condiciones previas al despacho de implementación: decisión de inversión registrada, revisión de diseño aprobada sin hallazgos bloqueantes, Design Package de once artefactos congelado, baseline ligada al Snapshot/digest y autorización SCC exacta activa.
+- Ruta B expone sus siete etapas propias y precondiciones de diagnóstico, baseline de intervención y autorización exacta.
+- Un intake sin `project_kind` continúa en `CLARIFICATION_REQUIRED`, sin fases ni asignaciones.
+- Se ampliaron `packages/opc_agents/tests/test_project_intake.py` para comprobar los contratos de ambas rutas y el estado de aclaración.
+- Se actualizó `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md` con secuencia, precondiciones, límites y siguiente cierre técnico.
+
+**Límite importante:** esto integra la secuencia en el contrato de enrutamiento OPC, pero todavía no constituye enforcement del despacho SCC. El propio módulo declara fases y precondiciones; no las persiste, no decide gates, no emite autorizaciones y no encola tareas CAYU. La revisión formal, inversión y autorización deben validarse en SCC contra el Snapshot exacto antes de que el dispatch admita una tarea de implementación. No se debe presentar el contrato de ruta como bloqueo runtime ya operativo.
+
+**Archivos modificados:**
+- `packages/opc_agents/src/opc_agents/project_intake.py`
+- `packages/opc_agents/tests/test_project_intake.py`
+- `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md`
+- `MASTER-PROJECT-HANDOFF.md`
+
+**Validación:** archivos releídos en la rama y contenido comprobado. Las pruebas fueron ampliadas, pero no ejecutadas en este entorno; no se declara PASS, CI, E2E ni producción. PR #51 continúa abierto/Draft; no se fusionó ni se habilitó ejecución productiva.
+
+
+## 12. Canonical route and E2E integration program — 2026-12-25
+
+The current working line is `integration/canonical-e2e-routes-20261225`. The repository-root `00-SCC-CAYU-REFINAL.md` is the governing source for the 12-phase Route A, 12-phase Route B, 12-phase Route C, the common 11-artifact Design Package, the nine critical design controls and the eight-line integration/E2E program.
+
+The seven-stage Route B document remains a detailed functional specification. Its stages are grouped into the 12-phase corporate route; it is not a competing lifecycle. Route C is hybrid classification and workstream orchestration, not a separate runtime.
+
+### Eight work lines
+
+1. Consolidate the integration line and reconcile PR #22/#51 with the canonical root standard.
+2. Close Project Director–CAYU–QCID continuity without treating projected events as acceptance or executor authentication.
+3. Complete enterprise connections while reusing existing governance stores and services.
+4. Execute tests by exact HEAD and retain reproducible evidence.
+5. Reconcile canonical documentation and remove only verified duplicates.
+6. Run E2E Route A with a new scientific calculator product.
+7. Run E2E Route B against an existing product intervention.
+8. Run E2E Route C for a new capability integrated with existing assets.
+
+### Non-negotiable E2E evidence
+
+Every run must correlate project, route/phase, Design Package version, immutable Snapshot ID/digest, SCC authorization, Dispatch Intent, authenticated CAYU executor identity, task/session, durable receipt, artifacts/digests, test results, independent QCID verification and SCC acceptance. Event projection alone is not proof of executor identity or quality PASS.
+
+### Evidence status
+
+This update establishes the canonical route definitions and work program in documentation. It does not claim that the runtime has enforced every design artifact/gate, that the eight work lines are complete, or that any of the three E2E runs has passed. PR #51 remains open and unmerged. Tests must be run against the exact branch HEAD before reporting PASS.
+
+
+## 13. Auditoría de continuidad Project Director–CAYU–QCID e identidad del worker — 2026-12-25
+
+### Evidencia de código inspeccionada
+
+- `packages/scc_governance/src/scc_core/governed_dispatch.py` y `execution_governance.py`: el dispatch acepta una autorización preaprobada para el digest exacto; las pruebas cubren consumo de esa autorización sin crear una segunda.
+- `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`: el verificador vincula Snapshot, autorización, intent, task ID, recibo, artefacto y uso medido; la reconciliación usa claim con fencing.
+- `packages/scc_governance/src/scc_core/runtime.py:CayuEventReconciler`: proyección idempotente con checkpoints por sesión; se ejecuta mediante llamada explícita, no se ha demostrado un daemon de reconciliación continua.
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`: el constructor recibe `task_worker_id`/lease como datos suministrados por el host. No se observa verificación de identidad autenticada del proceso worker en este workflow. El recibo contiene correlación de proyecto/plan/tarea/solicitud/autorización/Snapshot/sesión/artefacto, pero omite el identificador explícito del Dispatch Intent y la atestación autenticada del worker. El verificador tampoco puede validar una atestación ausente.
+
+### Dictamen
+
+La cadena de gobierno y verificación de artefactos está parcialmente implementada en código y pruebas. La identidad autenticada del worker y su binding al recibo no quedan demostrados por este seam. No se debe rellenar el vacío con un `executor_id` declarativo, un `task_worker_id` no autenticado ni metadata/payload controlados por el workflow.
+
+### Siguiente implementación, sin duplicar servicios
+
+1. Localizar la frontera confiable del worker nativo CAYU/host que puede atestar la identidad del proceso y el claim vigente.
+2. Extender el contrato de recibo existente con `dispatch_intent_id` y referencia verificable de atestación, vinculada a runtime task, sesión, Snapshot digest y claim generation/fencing.
+3. Hacer que SCC verifique la atestación y rechace ausencia, sustitución, replay y claim vencido antes de reconciliar/aceptar.
+4. Añadir pruebas de contrato y seguridad sobre el productor y verificador existentes.
+5. Ejecutar pruebas por HEAD exacto; no afirmar E2E hasta demostrar la cadena completa.
+
+**Validación de este avance:** inspección estática en GitHub; no se ejecutaron pruebas ni se modificó runtime. No hay evidencia de identidad autenticada operativa ni E2E aprobado.
+
+## 14. Endurecimiento de identidad en la API de Dispatch Intent — 2026-12-25
+
+Se actualizó `packages/scc_governance/src/scc_core/api.py`: las cuatro mutaciones de worker (`claim`, `claim-submission-recovery`, `submission-started`, `runtime-submission`) requieren ahora `workload_principal_resolver`, permiso `execution:worker` y coincidencia exacta entre `worker_id` y el subject autenticado. La ausencia del resolver falla cerrada. Dispatch y reconciliación mantienen sus resolvers/permisos separados.
+
+Se actualizaron `packages/scc_governance/tests/test_scc_api.py` para probar identidad de workload en el ciclo de claim y rechazo de spoofing/ausencia de resolver.
+
+**Brecha restante:** el resolver todavía debe conectarse a un verificador criptográfico real. En la rama inspeccionada no se encontró `scc_core/workload_auth.py` ni bootstrap de servidor que implemente HMAC, issuer/audience, expiración y JTI de un solo uso. El resolver de prueba no es evidencia de seguridad productiva. Hasta integrar esa frontera real, las mutaciones de worker permanecen bloqueadas por diseño si no se inyecta un resolver confiable.
+
+**Validación:** código y pruebas releídos desde GitHub; pytest no ejecutado. No se declara E2E ni autenticación productiva.
+
+
+## 15. Endurecimiento documental de rutas A/B/C y handoffs — 2026-12-26
+
+Se actualizó el documento rector `00-SCC-CAYU-REFINAL.md`, sección 24, para reforzar las tres rutas y sus fases sin reabrir ni reconstruir las capacidades ya integradas.
+
+### Decisión canónica
+
+- Ruta A: producto/capacidad nueva, doce fases A1–A12.
+- Ruta B: intervención de producto/activo existente, doce fases B1–B12.
+- Ruta C: iniciativa híbrida con workstreams NEW, EXISTING y SHARED, doce fases C1–C12.
+- Ciclo general: nueve etapas, transversal a las tres rutas.
+- AI Software Factory: catorce etapas especializadas y doce gates G0–G11. No es un ciclo alternativo ni añade una fase decimotercera.
+
+Los documentos especializados de Ruta A (entregables A5–A10) y Ruta B (siete agrupaciones especializadas) se conservan; quedan subordinados y mapeados a las doce fases canónicas. No se eliminan sus controles propios ni se permite que sus secuencias históricas sustituyan la estructura A/B/C.
+
+### Endurecimiento incorporado
+
+- Selección de ruta y reclasificación con evidencia, decisión SCC e historial no destructivo.
+- Expedientes por fase con digest de entrada/salida, entregables, criterios medibles, riesgos, responsables, evidencia resoluble y decisión SCC.
+- Separación entre observación, estimación, supuesto y desconocido.
+- A: separación explícita entre decisión de inversión, baseline/Snapshot, autorización de ejecución y aceptación.
+- B: diagnóstico de solo lectura, cambios trazables, reversibilidad, reconciliación integral de cambios y protección de datos/activos.
+- C: workstreams clasificados, contratos de interfaces, factibilidad individual y conjunta, Snapshot integrado y aceptación por workstream y del conjunto.
+- Mapeo de las rutas con las catorce etapas de fábrica y doce gates.
+- Cadena común Snapshot → autorización → Dispatch Intent → claim/fencing CAYU → ejecución → recibo → reconciliación → QCID → aceptación SCC.
+- Separación de principal SCC, servicio de despacho, workload CAYU y emisor de eventos; ninguna identidad se infiere de worker_id/hostname/PID/payload.
+- Recibo reforzado conceptualmente para correlacionar ruta/fase, Snapshot/digest, autorización, intent, runtime, executor attestation, fencing y artefactos.
+
+### Límite de esta actualización
+
+Este commit es documental/normativo. No afirma que se haya implementado una nueva atestación criptográfica, que se haya modificado el worker CAYU, que se haya desplegado el runtime ni que se haya ejecutado una E2E adicional. Tampoco invalida el baseline de capacidades integradas que el propietario ya confirmó. Las brechas se reabren solo con evidencia concreta.
+
+Documento rector: `00-SCC-CAYU-REFINAL.md`, sección 24. PR #52 conserva el estado Draft y no se fusiona.
+
+
+## 16. Cierre de correspondencia especializada y endurecimiento de Ruta C — 2026-12-26
+
+Se alinearon los documentos especializados de Ruta A y Ruta B con el mapa corporativo de doce fases, sin eliminar sus contratos específicos:
+- Ruta A: las etapas especializadas 5–10 son agrupaciones de entregables; etapa 5 aporta insumos a discovery/factibilidad y no sustituye la decisión SCC A5. La etapa 6 agrupa definición/diseño/revisión/baseline; la ejecución se gobierna en A11 y lanzamiento/operación/evolución en A12.
+- Ruta B: las siete agrupaciones especializadas se mapean a B1–B12. B6 (validación) y B7 (operación/evolución) son controles consecutivos dentro de B12, no fases canónicas adicionales.
+
+El documento rector `00-SCC-CAYU-REFINAL.md` incorpora la sección 24.11 con criterios de salida para cada fase C1–C12, contrato mínimo de interfaz SHARED, control del grafo de dependencias, aceptación por workstream/interfaz/sistema y regla de cambio posterior al Snapshot C10.
+
+Se corrigió además la referencia del documento rector a `docs/ROUTE_A_STAGES_05_10.md` para que no sugiera una equivalencia incorrecta entre las etapas auxiliares 5–10 y las fases canónicas A5–A10.
+
+**Límite de evidencia:** son cambios de alineación y endurecimiento documental/normativo. No se añadieron automatizaciones nuevas de gates, no se modificó el runtime de rutas y no se ejecutaron E2E adicionales. PR #52 permanece abierto/Draft y sin merge.
+
+## 17. Matriz única de trazabilidad A/B/C–AI Software Factory — 2026-12-26
+
+Se incorporó en el documento rector, sección 24.12, una matriz única que conecta las 36 fases de Ruta A/B/C con las catorce etapas de AI Software Factory y los doce gates G0–G11. Para cada gate se especifican las fases relacionadas, las etapas que aportan trabajo, evidencia mínima, autoridad decisora y condición de bloqueo. Se añadió una tabla complementaria de cobertura de las catorce etapas.
+
+La matriz conserva la separación entre trabajo y decisión: SCC decide; especialistas y QCID producen/revisan evidencia; CAYU ejecuta después de la autorización G9. Se explicitan los hard stops de G4/G7/G8/G9, la diferencia entre aceptación G10 y release G11, y el uso de las etapas 13–14 como mantenimiento/aprendizaje que alimentan una nueva iteración, sin inventar G12.
+
+**Límite:** actualización normativa/documental. No se añadieron gates automatizados ni se ejecutaron pruebas/E2E. La cobertura operativa sigue requiriendo demostrar persistencia y enforcement en runtime. PR #52 permanece Draft, abierto y sin merge.
+
+## 18. Implementación de intake híbrido y auditoría de gates — 2026-12-26
+
+Se extendió `packages/opc_agents/src/opc_agents/project_intake.py` para seleccionar Ruta C mediante `project_kind=HYBRID`. La clasificación exige workstreams NEW y EXISTING, owners/scope, IDs únicos y dependencias resolubles; los workstreams SHARED exigen owners de proveedor y consumidor. Se añadieron pruebas para la partición válida y rechazos de entradas incompletas. Se actualizó `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md`.
+
+La inspección de `execution_governance.py`, `governed_dispatch.py` y `api.py` confirma autorización persistente, digest exacto, idempotencia, permisos y fencing. No demuestra todavía un registro persistente de decisiones G0–G11 vinculado a cada fase de Ruta A/B/C ni enforcement de todos esos gates en cada transición. El intake no debe confundirse con ese enforcement.
+
+**Validación:** archivos releídos desde GitHub; pruebas añadidas, no ejecutadas. No se crea un segundo motor de gates ni otro almacén de gobierno. El siguiente trabajo debe localizar el `LifecycleGovernanceService` existente citado por la documentación y reutilizarlo; no se inferirá una ruta de archivo ni se creará un sustituto. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 19. Auditoría del LifecycleGovernanceService y corrección de intake — 2026-12-26
+
+Se localizó `packages/opc_agents/src/opc_agents/lifecycle_service.py`. El servicio existente valida dossier/review y persiste transiciones a través de `SQLiteGovernanceStore`, pero su contrato actual cubre A1–A10 y B1–B7, no A/B/C de doce fases. El store restringe las rutas a A/B. La Ruta C seleccionada por intake no puede avanzar por este seam todavía.
+
+No se forzó C a través de verificadores A/B ni se creó un servicio paralelo. Para completar la integración se requiere definir/identificar verificadores de dossier y review de C y extender el store existente con migración compatible, manteniendo identidad humana SCC, scope, digest, idempotencia y ledger append-only.
+
+Se corrigió la aclaración de intake para incluir NEW, EXISTING e HYBRID y se añadió prueba para tipo inválido. Se actualizó la documentación de intake. Cambios escritos directamente en la rama del PR #52. Pruebas añadidas pero no ejecutadas; no se declara PASS ni E2E.
+
+## 19. Route C — gobierno persistente y límite de verificación (2026-12-25)
+
+Se amplió `packages/opc_agents/src/opc_agents/governance_gate.py` para admitir decisiones y transiciones de la Ruta C (fases 1–12). La inicialización incorpora una migración SQLite transaccional para los ledgers A/B existentes: reconstruye las dos tablas con las restricciones A/B/C, copia las filas, restaura índices y triggers append-only y ejecuta `foreign_key_check` antes de confirmar la transacción. Los límites funcionales históricos de A (1–10) y B (1–7) se conservan en validación; C admite 1–12.
+
+`packages/opc_agents/src/opc_agents/lifecycle_service.py` admite ahora un mapa explícito de doce contratos C. No se inventaron verificadores de dossier/revisión para C: si no se inyectan los doce contratos, la ruta falla cerrada. Esto habilita la extensión del seam de gobierno, pero **no equivale a disponer de los doce verificadores de dominio C ni a demostrar la Ruta C E2E**.
+
+Pruebas añadidas/ajustadas:
+- Persistencia de decisión y transición C en fase 12.
+- Rechazo de rutas y fases fuera de límites.
+- Rechazo de avance C sin doce contratos explícitos.
+- Avance C con contratos inyectados y aprobación humana exacta.
+
+Estado de verificación: cambios escritos en la rama de integración. No se ejecutó pytest ni una migración contra una base SQLite real durante esta intervención; por tanto, la migración y las pruebas permanecen **pendientes de ejecución local**. Antes de usar una base existente, realizar copia de seguridad y ejecutar primero la batería de pruebas de migración/persistencia en una copia. No habilitar ejecución productiva ni declarar C completa.
+
+## 20. Corrección de persistencia de transiciones Ruta C — 2026-12-26
+
+La inspección de la implementación del ledger reveló que el esquema SQLite de bases nuevas mantenía lifecycle_transitions limitado a A/B y que authorize_transition también rechazaba C. Se corrigió el esquema para admitir A/B/C y la autorización para aplicar límites A1–A10, B1–B7 y C1–C12. Se añadió test_fresh_ledger_persists_route_c_stage_12 para cubrir una base nueva, decisión C12, transición C12 y lectura del ledger.
+
+Se documentó la corrección en 00-SCC-CAYU-REFINAL.md, sección 24.16. Los cambios están escritos en la rama de PR #52. No se ejecutó pytest ni se probó la migración en una base real; no se declara validación PASS. La Ruta C sigue condicionada a contratos reales de expediente/revisión por fase; no hay afirmación de gates G0–G11 automatizados ni E2E.
+
+## 21. Implementación del contrato integrador de Ruta C — 2026-12-26
+
+Se creó `packages/opc_agents/src/opc_agents/route_c.py` y se conectó al servicio de ciclo de vida existente. El contrato valida C1–C12 con entregables exactos por fase, evidencia referenciada, cadena secuencial de dossier/review y digest, partición NEW/EXISTING/SHARED, dependencias, ownership compartido, decisiones SCC por workstream en C6 y alcance autorizado exacto en C11. C10–C12 preservan la identidad y digest del Snapshot.
+
+`LifecycleGovernanceService` usa ahora los verificadores integrados de C1–C12 por defecto. La decisión y transición siguen persistiendo en el ledger SCC existente; no se creó un segundo almacén ni una autorización paralela. Se añadieron pruebas en `tests/test_route_c.py` y se adaptó `tests/test_lifecycle_service.py`.
+
+**Límite:** el contrato valida referencias estructurales, no existencia/autenticidad del artefacto, Snapshot, autorización o intent en sus sistemas propietarios. Tampoco demuestra ejecución real de pruebas ni sustituye los contratos A/B de dominio. No se ejecutó pytest; no declarar PASS ni E2E.
+
+
+## 22. Enlace persistente de autorización Route C al Snapshot — 2026-12-26
+
+Se extendió el almacén `ExecutionGovernanceStore` a schema v5 para persistir Snapshot ID, digest SHA-256 y workstreams autorizados en la autorización SCC, y propagar el mismo alcance al Dispatch Intent. La creación/reutilización idempotente del intent comprueba que autorización, Snapshot y workstreams no hayan cambiado. Los endpoints de lectura exponen el alcance; el endpoint de dispatch lo compara con el intent antes del envío al runtime.
+
+El adaptador `SCCAuthorizationAdapter` verifica esos mismos campos en autorización e intent. Las autorizaciones antiguas quedan como legacy sin Snapshot ID y no se elevan implícitamente a Route C.
+
+**Pendiente de verificación real:** conectar el productor de autorización C11 con los nuevos argumentos de `ExecutionGovernanceStore.authorize`; verificar la migración v4→v5 sobre copia de base; completar pruebas de almacén/API/adaptador; confirmar que el payload llega al worker CAYU y que los recibos correlacionan Snapshot, autorización, intent, identidad y fencing. No se ejecutó pytest ni E2E en esta intervención. PR #52 permanece abierto/Draft y sin merge.
+
+
+## 23. Endurecimiento del scope Route C en autorización y adaptador — 2026-12-25
+
+Se endurecieron las validaciones de `ExecutionGovernanceStore.authorize()` y `create_intent()` para evitar tipos incorrectos, digest Snapshot implícito y workstream IDs malformados. Se conserva compatibilidad: autorizaciones legacy sin Snapshot no reciben digest Snapshot ni se reinterpretan como Route C; una autorización Route C requiere Snapshot ID y digest SHA-256 explícitos, junto con workstreams aprobados.
+
+`SCCAuthorizationAdapter` ahora rechaza scopes malformados tanto en la autorización SCC como en el Dispatch Intent, incluyendo IDs no-string, vacíos o duplicados.
+
+**Límite:** esto endurece el contrato de persistencia y lectura, pero no conecta por sí mismo el productor C11 con `authorize()`. La inspección del endpoint de dispatch confirma que el body Route C se compara con el intent y la autorización antes de enviar a CAYU; no se ha demostrado aún que el productor construya ese body con el Snapshot y workstreams autorizados ni que el worker los haga cumplir en su frontera. No se ejecutó pytest, migración SQLite ni E2E. PR #52 sigue abierto/Draft y sin merge.
+
+
+## 24. Despacho gobernado Route C — consumo de autorización existente
+
+`GovernedDispatchCoordinator` ahora compara el payload de despacho con el Snapshot ID, digest SHA-256 y workstreams de la autorización Route C preexistente. Si coincide, reutiliza la misma autorización y crea/reutiliza el Dispatch Intent heredando el alcance persistido; si difiere, bloquea antes del runtime. Se mantiene separado el digest de solicitud del digest del Snapshot, evitando asumir que son iguales.
+
+Se añadieron pruebas para la propagación del scope al payload de runtime, la persistencia del intent, la ausencia de una segunda autorización y el rechazo de alcance alterado. No se ejecutaron.
+
+**Pendiente real:** el productor C11 que obtiene la decisión humana y llama a `ExecutionGovernanceStore.authorize()` con Snapshot/workstreams aún no está identificado/conectado en el repositorio. Tampoco está demostrada la verificación del scope en el worker CAYU ni la correlación de recibos en una E2E. No declarar C11 completo.
+
+
+## 25. Propagación y verificación del scope Route C en la tarea nativa — 2026-12-26
+
+Se corrigió una omisión concreta en `cayu-app/operations/opportunity_dispatch.py`: la lista blanca que construía el input de la tarea eliminaba los campos de Snapshot y workstreams antes de que CAYU ejecutara el worker. Ahora el bridge propaga `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`, rechaza scopes parciales/malformados y compara sus valores con el Dispatch Intent recuperado desde SCC.
+
+Se actualizó `cayu-app/operations/opportunity_tasks.py` para admitir estos campos opcionales en el schema estricto de la tarea. Se amplió `cayu-app/tests/test_opportunity_dispatch.py` para comprobar la propagación al input persistido y se ajustó el fake intent para representar el scope Route C persistido.
+
+El worker `opportunity_worker.py` ya entrega el input de la tarea a `SCCAuthorizationAdapter.verify()` antes del workflow; con los campos conservados, el adaptador puede comparar Snapshot y workstreams con autorización e intent SCC en la frontera previa a la ejecución.
+
+**Verificación:** los archivos fueron escritos en la rama de PR #52 y deben releerse/ejecutar las pruebas focalizadas. No se ejecutó pytest ni E2E en esta intervención. No se afirma PASS. El productor C11 sigue sin estar conectado: esta modificación conserva y verifica scope existente, pero no crea autorización ni sustituye la decisión humana/policy SCC.
+
+
+## 26. Productor C11 conectado al ledger humano y a la autorización SCC
+
+Se creó `packages/opc_agents/src/opc_agents/route_c_authorization.py`. El servicio comprueba dossiers C6/C10, decisiones humanas APPROVED y transiciones persistidas exactas; deriva el conjunto de workstreams únicamente de los APPROVED en C6; verifica Snapshot ID/digest C10; evalúa la política SCC con una identidad de ejecución explícita y persiste/reutiliza la autorización e intent en los almacenes SCC existentes.
+
+Se añadió idempotencia transaccional al `ExecutionGovernanceStore`: la clave de autorización se vincula a un fingerprint de todo el scope y a una única autorización persistida. Un retry exacto recupera la misma autorización; una reutilización de clave con Snapshot, principal, workstreams, límites o decisión distintos produce conflicto. El productor consulta primero la autorización existente, valida vigencia/revocación/scope y no vuelve a evaluar política cuando recupera una autorización exacta activa. Si el proceso cae entre autorización e intent, el retry completa el intent bajo la misma autorización.
+
+Se añadió `packages/opc_agents/tests/test_route_c_authorization.py` y se ampliaron las pruebas del almacén de ejecución para cubrir idempotencia y rechazo de scope alterado.
+
+La secuencia C11 ahora es: aprobaciones humanas C6/C10 verificadas → policy SCC → autorización → Dispatch Intent → dossier final C11 con referencias → review/transition C11. El productor no ejecuta CAYU ni sustituye el gate de aceptación C11.
+
+**Estado de verificación:** archivos escritos en la rama. No se ejecutó pytest, migración SQLite ni E2E; no declarar PASS. El principal de ejecución debe provenir de identidad confiable SCC y la policy debe incluir acción y motor autorizados. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 27. Composición del productor C11 en el servicio de ciclo de vida
+
+Se integró el productor de autorización C11 en `LifecycleGovernanceService` mediante `authorize_route_c_stage_11()`, con fallo cerrado cuando no se configura. Se añadió `build_route_c_lifecycle_service()` como factory canónica que compone ledger humano, almacén de autorización/intent y política SCC. La factory verifica que los dos almacenes compartan el mismo archivo SQLite y rechaza bases separadas o `:memory:`.
+
+El flujo resultante prepara autorización e intent antes de construir el dossier C11; después el dossier final sigue sujeto a review humano y transición persistida mediante `advance()`. Se añadieron pruebas para el seam fail-closed y para la invariancia de base SQLite única.
+
+**Límite de integración:** todavía no se ha identificado un endpoint/API o caller productivo que instancie la factory y ejecute esta secuencia en runtime. No declarar integración productiva ni E2E. No se ejecutaron pytest ni migración SQLite. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 28. Registro persistente Route C y recuperación de C6/C10 por identificador
+
+Se añadió `SQLiteRouteCStore` en `packages/opc_agents/src/opc_agents/route_c_store.py`, usando el mismo archivo SQLite canónico de SCC. Persiste dossiers y reviews Route C con digest, proyecto, solicitud y fase; las tablas son append-only mediante triggers, y las lecturas vuelven a verificar integridad y vínculo review→dossier. La reutilización de IDs solo se admite para contenido idéntico.
+
+`LifecycleGovernanceService` ahora puede recuperar C6/C10 y sus reviews por IDs persistidos mediante `authorize_route_c_stage_11_from_store()`. Verifica fase, decisión de aceptación y digest exacto antes de delegar a la autorización C11. La factory canónica crea este registro junto con el productor y exige la base SQLite SCC compartida.
+
+Se añadieron pruebas de persistencia/reapertura, integridad, inmutabilidad y asociación de review. No se ejecutaron.
+
+**Límite:** todavía no hay endpoints WSGI para registrar expedientes, registrar/revisar approvals o invocar C11 con identidad autenticada. El servicio durable existe, pero la capa HTTP y su autorización deben implementarse antes de declarar el flujo accesible en runtime. PR #52 sigue Draft y sin merge.
+
+
+## 29. Frontera API autenticada para preparación C11
+
+Se implementó RouteCLifecycleApplication como fachada de servidor para C11 y se añadió el handler WSGI POST /v1/route-c/c11/authorize mediante inyección opcional. El handler requiere AuthenticatedPrincipal de principal_resolver y el permiso route-c:authorize-execution; la fachada obtiene la credencial de lifecycle con un resolver confiable, recupera C6/C10 y sus reviews del registro SQLite por IDs y toma el principal de ejecución del principal autenticado. No acepta dossiers/reviews arbitrarios en el body ni un execution_principal_id suministrado por el cliente.
+
+Pruebas añadidas en packages/scc_governance/tests/test_scc_api.py: servicio no configurado (fail-closed), principal/permiso insuficiente y rechazo de campos de identidad no admitidos. No se ejecutaron.
+
+**Pendiente de cierre real:** composition root todavía debe inyectar la fachada y el resolver de credenciales; el API no ofrece aún endpoints de alta/consulta de dossiers/reviews. Tampoco se ha demostrado correlación criptográfica/ledger entre cada review_id y su decision_id, ni se ha ejecutado pytest o E2E. El endpoint implementa la frontera autenticada para preparar C11, no el ciclo Route C completo.
+
+
+## 30. Correlación de reviews Route C con decisiones humanas
+
+Se añadió almacenamiento append-only de vínculos review_id → decision_id en SQLiteRouteCStore, incluyendo el digest del registro de decisión. LifecycleGovernanceService.bind_route_c_review_to_decision() recupera el dossier exacto de la review, verifica la decisión humana aprobada en el ledger SCC y exige la transición persistida con scope y digest idénticos antes de crear el vínculo. El productor C11 ahora exige que los IDs C6/C10 suministrados coincidan con los vínculos durables recuperados.
+
+Se añadió prueba de persistencia, idempotencia exacta y rechazo de reasignación del vínculo. No se ejecutó pytest ni E2E.
+
+**Límite:** falta integrar este método en el flujo autenticado de registro/revisión y completar la composición root de la aplicación. No declarar el flujo Route C completo ni activo en runtime.
+
+
+## 31. Corrección del handler HTTP Route C C11 — 2026-12-26
+
+Se corrigió `packages/scc_governance/src/scc_core/api.py`: el handler C11 contenía secuencias de escape literales que rompían la sintaxis y `create_app()` no declaraba el argumento `route_c_application` usado por el handler y por sus pruebas. Se restauraron los saltos de línea, se añadió la inyección opcional de la fachada y se mapeó `PermissionError` a 403. El archivo fue releído desde la rama y se comprobó que la firma y el bloque del handler están conectados estructuralmente.
+
+No se ejecutó Python compile, pytest ni una prueba HTTP. No declarar PASS. Próximo seam: localizar el composition root real y conectar allí la factory Route C, el resolver de credenciales y el principal confiable; no inventar un punto de entrada alternativo. La creación/consulta autenticada de dossiers y reviews sigue sin estar expuesta por HTTP. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 32. Auditoría del ensamblaje de SCC y frontera de despliegue — 2026-12-26
+
+Se inspeccionaron el árbol del repositorio, `cayu-app/app.py`, `cayu-app/run.py`, `deploy/entrypoint.sh`, `Dockerfile`, `compose.yaml`, `scc_core/api.py` y los servicios de SCC/Route C. El composition root encontrado (`cayu-app/app.py`) pertenece exclusivamente a CAYU 0.28.0 y construye el motor operativo. Los archivos de despliegue actuales arrancan CAYU, no SCC. No se localizó un composition root SCC ni un servidor WSGI de SCC; los usos visibles de `create_app()` son de pruebas.
+
+No se debe insertar SCC dentro de `cayu-app/app.py`. SCC necesita su propio ensamblaje de autoridad con SQLite canónico, ledger humano, ExecutionGovernanceStore, Route C lifecycle/store, política versionada, resolvers confiables y adaptador CAYU autenticado. `SCCService` usa deny-by-default y no puede sustituirse por una política permisiva de conveniencia. La ausencia de proveedores reales de identidad/credenciales/política impide una activación segura.
+
+Se documentó el resultado y el contrato mínimo en `00-SCC-CAYU-REFINAL.md`, sección 24.28. No se creó un composition root ficticio ni se habilitó ejecución. No se ejecutaron pruebas. Siguiente implementación: identificar/configurar proveedores confiables y crear el ensamblaje SCC en la frontera de despliegue propia, con fail-closed, lifecycle de recursos y pruebas de arranque/HTTP. PR #52 sigue abierto, Draft y sin merge.
+
+
+## 33. Auditoría de seams de identidad, policy y runtime CAYU — 2026-12-26
+
+Se revisaron los módulos de identidad, política, ejecución durable, dispatch gobernado, adaptadores HTTP/IPC, servicio SCC y API WSGI. Se confirma que `AuthenticatedPrincipal` es un resultado de verificación confiable, no un mecanismo de autenticación; la API depende de resolvers inyectados que aún no tienen proveedor productivo identificado. La policy configurable actual solo allowlistea acciones y aplica un límite global de tokens; no alcanza para autorizar por principal/proyecto/plan/tarea/motor ni para Route C. Se mantiene deny-by-default.
+
+El runtime nativo ya tiene builder `build_native_cayu_scc_integration()`, con `CayuIPCTransport`, `CayuRuntimeAdapter`, evidence verifier y `GovernedDispatchCoordinator`. El builder no inicia CAYU, no verifica health en construcción y no habilita ejecución por defecto. El gateway local y su protocolo/allowlist deben existir del lado CAYU. El builder HTTP es alternativa de transporte, no un segundo motor. La selección de transporte debe ser única por deployment.
+
+Se confirmó que el dispatch preautorizado verifica authorization_id, principal, scope, digest de solicitud, Snapshot, workstreams, acción y motor; el camino genérico sin authorization_id crea una autorización a partir de la policy y no debe usarse como sustituto de la autorización C11. El handler genérico de operaciones no pasa el authorization_id C11 y no es el endpoint de despacho Route C.
+
+**Siguiente seam:** composition root SCC separado de CAYU, conectado únicamente a proveedores reales de identidad humana/workload, credenciales del ledger, policy contextual versionada y secretos. No se inventaron proveedores ni se activó ejecución. No se ejecutaron pruebas, compilación, health check ni E2E. PR #52 sigue Draft, abierto y sin merge. Detalle canónico: sección 24.29 de `00-SCC-CAYU-REFINAL.md`.
+
+
+## 34. Auditoría de deployment SCC, gateway IPC y API Route C — 2026-12-26
+
+Se verificó el árbol completo de la rama y los artefactos de deployment. Dockerfile, compose.yaml y deploy/entrypoint.sh arrancan exclusivamente CAYU 0.28.0. No hay servicio WSGI SCC, composition root SCC ni supervisor para la API. El worker run_scc_reconciliation.py es solo reconciliador y requiere una base SCC existente. `.env.example` configura operador CAYU, no identidad/policy/secretos SCC.
+
+El builder IPC y las pruebas de contrato existen, pero las pruebas usan socket simulado y no hay gateway IPC productivo dentro del árbol. El bootstrap HTTP también se prueba con ejecución deshabilitada y deny-by-default; no demuestra conectividad real. Se actualizó `docs/governance/SCC_HTTP_API.md` para reflejar el endpoint autenticado C11 y sus límites: requiere facade inyectada, principal confiable, permiso específico, credencial de ledger resuelta en servidor y registros C6/C10 persistidos; no es dispatch ni ejecución.
+
+**Decisión:** SCC debe desplegarse como servicio separado, sin introducir su autoridad en `cayu-app`. No se añadió gateway IPC ficticio ni se crearon proveedores de identidad o secretos de ejemplo. No se ejecutaron pruebas, compilación ni E2E. Siguiente paso: cerrar el contrato de configuración y descubrir los proveedores reales disponibles en el entorno de deployment antes de construir el servidor SCC. PR #52 permanece Draft, abierto y sin merge. Detalle canónico: sección 24.30.
+
+
+## 35. Identidad SCC y consistencia de SQLite Route C — 2026-12-26
+
+Se revisó el contrato real de identidad. `AuthenticatedPrincipal` representa claims ya verificados, no autentica. La API conserva un bearer token compartido como frontera de servicio y requiere resolvers inyectados para identidad humana y workload en las rutas protegidas. No se encontró proveedor OIDC/JWT/JWKS, configuración verificable de issuer/audience/keys ni resolver productivo de credenciales del ledger. ProjectAccessStore aplica ACL sobre identidades confiables; OperationAuthorityResolver reconstruye autoridad desde registros SCC; ninguno autentica usuarios.
+
+Se corrigió la comparación de la base SQLite usada por Route C: el servicio ahora compara rutas expandidas y resueltas, rechaza bases en memoria y acepta representaciones relativas/absolutas del mismo archivo. Se modificó el test de composición para cubrir ese caso.
+
+**Estado de validación:** código y test actualizados en PR #52. No se ejecutaron pytest, lint, compile ni integración con proveedor real; el test añadido no se declara aprobado. No se inventó autenticación, no se añadieron secretos, no se tocó deployment ni se habilitó producción. Detalle canónico: sección 24.31 de `00-SCC-CAYU-REFINAL.md`.
+
+
+## 36. Separación de autenticación CAYU operador y workload SCC — 2026-12-26
+
+Se confirmó en la rama activa que CAYU 0.28.0 protege el Developer Dashboard con HTTP Basic mediante `CAYU_OPERATOR_USERNAME` y `CAYU_OPERATOR_PASSWORD`. Esa identidad de operador no equivale a identidad de worker ni a identidad humana de gobierno SCC.
+
+En SCC, `create_app()` usa un bearer compartido como frontera inicial y requiere resolvers inyectados para los principales humanos y workload. El resolver de workload presente en `test_scc_api.py` es un doble de prueba basado en `scc.authenticated_principal`; no valida firma ni credencial de producción. No se encontraron en el HEAD activo los módulos históricos de workload HMAC, servidor de deployment ni registro de motor que aparecen en documentos/resultados antiguos. No deben tratarse como código disponible.
+
+**Decisión:** mantener separadas las tres identidades: operador CAYU, aprobador humano SCC y workload CAYU. No reutilizar credenciales Basic del dashboard ni elevar el bearer compartido a identidad. Antes de un deployment SCC se necesita proveedor humano real y verificador machine-to-machine con claims, expiración, rotación y anti-replay persistente.
+
+**Estado:** auditoría documentada; sin cambio de autenticación, sin secretos y sin activación. No se ejecutaron pruebas. Detalle canónico: sección 24.32 de `00-SCC-CAYU-REFINAL.md`.
+
+
+## 37. Absorción de workload identity y servicio SCC en la línea canónica — 2026-12-26
+
+Se detectó que los PR #29–#32 contenían identidad HMAC, Motor Registry, bootstrap, servidor SCC y pruebas multiproceso, pero esa cadena no estaba integrada en la rama #52. Se portaron esos componentes a `integration/canonical-e2e-routes-20261225` sin fusionar PRs ni activar producción.
+
+**Cambios incorporados:** `workload_auth.py`, `motor_registry.py`, `admin_cli.py`, `server.py`, `Dockerfile.scc`, `compose.yaml`, `AuthenticatedPrincipal.motor_id`, integración automática del verificador HMAC en `create_app()`, comprobación del binding activo issuer/subject/motor en mutaciones worker, variables de entorno documentadas, pruebas de identidad/API/bootstrap/servidor/cross-process y job CI de contenedor SCC.
+
+**No confundir:** el HMAC workload autentica el motor/worker; no es identidad humana. El HTTP Basic de CAYU autentica al operador del Developer Dashboard; no autentica al aprobador SCC. El proveedor humano encontrado en PR #24 es development-only. No existe evidencia en esta rama de un proveedor humano productivo, y no se inventó uno. El runtime de deployment SCC continúa fail-closed/no disponible para dispatch productivo. Route C C11 requiere todavía composición con principal humano confiable, credencial de ledger y policy contextual.
+
+**Validación:** el CI de los HEAD originales de PR #29 y #32 pasó; esos resultados no certifican esta absorción. El HEAD anterior de PR #52 `d032bfed` falló en los tres jobs. Se restauró el job de build/liveness SCC y se espera la ejecución sobre el nuevo HEAD. No declarar PASS hasta leer el nuevo resultado.
+
+PR #52 permanece Draft, abierto y sin merge. No se configuraron secretos reales, no se ejecutó bootstrap real, no se reinició ningún servicio local y no se habilitó producción.
+
+
+## 38. Corrección de tres fallos CI observados — 2026-12-26
+
+Se inspeccionaron los logs del workflow de `d032bfed`, no solo el resumen de estado. Se identificaron: (1) booleano JSON `true` usado como nombre Python en el schema de tarea CAYU, que causó `NameError` en `cayu check`; (2) `scc_core` ausente del `PYTHONPATH` del job aislado OPC, causando 23 errores de colección; (3) dos fallos SCC: fencing token cero clasificado como ValidationError/400 en lugar de conflicto de claim obsoleto/409 y prueba de migración que esperaba schema v4 cuando el código declara v5.
+
+Se corrigió el booleano a `True`, se añadió `../scc_governance/src` al `PYTHONPATH` de OPC, se dejó que fencing token cero se valide contra el claim persistido y se actualizó la prueba de migración a schema v5. Los cambios están publicados en PR #52.
+
+No se ha obtenido aún una nueva ejecución de workflow asociada al HEAD posterior a estas correcciones. Por tanto, las correcciones están escritas, pero no verificadas por CI. No declarar PASS. Próximo paso: ejecutar la suite completa sobre el HEAD actual, inspeccionar logs y corregir fallos reales. Mantener PR Draft, sin merge ni activación productiva.
+
+
+## 39. Separación de secretos y doble frontera HTTP SCC/CAYU — 2026-12-26
+
+Se identificaron tres credenciales distintas: (1) `SCC_API_BEARER_TOKEN` para la frontera de servicio CAYU→SCC; (2) HMAC workload de un solo uso, configurado por key id en SCC y emitido por el worker para mutaciones autenticadas; (3) `CAYU_SCC_DISPATCH_TOKEN` para el endpoint interno SCC→CAYU. Se añadió la tercera variable a `.env.example` y se documentó que no debe reutilizarse como bearer SCC ni como clave HMAC. La clave HMAC configurada en CAYU debe coincidir con el key id correspondiente en SCC.
+
+No se configuraron secretos reales ni se ejecutó E2E entre servicios. Próximo paso: verificar las dos direcciones de comunicación, expiración/replay y rechazo de credenciales inválidas en entorno aislado. No declarar conectividad productiva.
+
+
+## 40. Correcciones de integración HMAC, Route C y reconciliación — 2026-12-26
+
+Tras la primera ejecución de CI de la absorción se detectaron fallos adicionales. Se portó el cliente SCCDispatchClient con emisión HMAC por operación y JTI único; se cambió SCC API para derivar el worker ID de issuer+subject autenticados (SHA-256 namespaced), y se rechazó worker_id en el body. Se añadió el contrato de doce fases Route C, se corrigió la conservación/verificación de decisiones C6 en fases 7–12, se corrigió el test de SQLite relativo/absoluto, se alineó la lectura del digest de Snapshot con `approved_snapshot_digest` del Dispatch Intent y se corrigió la referencia a HTTPError en E2E multiproceso.
+
+El workflow anterior a estas correcciones falló en esos puntos. No declarar PASS por el hecho de haber escrito las correcciones. El nuevo CI sobre el HEAD actualizado debe confirmar los cuatro jobs y los logs. PR #52 sigue Draft, abierto y sin merge.
+
+
+## 41. Segunda corrida CI: 3 jobs PASS y un test de firma corregido — 2026-12-26
+
+Workflow `51893144272`, HEAD `ee9e09f16c8082607e3450a1d91a641cd8b54e76`: CAYU `cayu check` + pytest + ArtifactStore PASS; contenedor SCC build/liveness PASS; OPC Agents PASS; SCC Governance 601 passed, 1 failed, 34 subtests passed. El único fallo era un test que modificaba el último carácter Base64URL de la firma HMAC, sin garantizar un cambio en los bytes decodificados por los bits de padding. Se corrigió el test para modificar un carácter significativo de la firma. Corrección publicada en HEAD `1ba81627395593b4806eec4125818887e72124ae`; aún sin workflow nuevo asociado. Reejecutar SCC Governance antes de declarar suite verde.
+
+
+## 42. Precisión final del test HMAC
+
+Se corrigió exclusivamente la prueba adversarial de tampering para modificar un byte efectivo de la firma HMAC. No se relajó ni alteró el verificador productivo. Falta reejecutar el job SCC Governance sobre el HEAD que contiene esta corrección.
+
+
+## 43. Revalidación CI del HEAD corregido
+
+Rama `ci/revalidate-scc-cayu-integration-20261226`, creada desde el HEAD de integración `cb370bfde805dd2d0c5eca0426b5220fdc0b33d8`. Contiene únicamente la documentación de la revalidación; el código y la corrección del test HMAC están heredados del HEAD base. La corrida anterior confirmó CAYU, OPC y SCC container PASS; SCC Governance 601 passed y un fallo en el test de tampering por bits de padding Base64URL. La prueba se corrigió. La nueva corrida debe ejecutarse sobre este HEAD antes de promover o fusionar.
+
+
+## 44. Absorción de PR #23–#28: D3, decisiones y revisiones de recursos — 2026-12-26
+
+Se amplió el inventario a PR #23–#28 y se portaron sus capacidades exclusivas a la línea de PR #52:
+
+- D3: `agent_preparation.py`, `lifecycle_preparation.py`, endpoint autenticado `POST /v1/lifecycle/preparations`, ensamblaje Project Director/Project Memory/Copilot Memory y evidencia idempotente en el `audit_events` canónico.
+- Agent Director: digest de contexto de ciclo de vida incorporado al contexto del prompt manifest.
+- Desarrollo local: DevelopmentIdentityProvider, CLI `scc-dev-idp` y pruebas Copilot; estrictamente disabled-by-default y limitado a `SCC_ENVIRONMENT=development`.
+- Gobierno de recursos: tabla append-only `governance_resource_decisions`, separada de `governance_decisions` (ledger de decisiones de gates de ciclo de vida), GovernanceDecisionService con policy resolver inyectado, GovernanceResourceStore de revisiones inmutables y factory que comparte un único SQLiteStore.
+- Se portaron pruebas de D3, decisiones, recursos, identidad y Copilot; se incorporaron documentos especializados D3, gobernanza y E2E.
+
+No se creó otro ledger ni un segundo store. El servicio de decisiones no expone un endpoint público ni concede permisos por defecto; D3 solo prepara evidencia pendiente de aprobación; el IdP de desarrollo no es productivo. La absorción se hizo después del workflow verde 51893386256 y aún requiere revalidación integral en el nuevo HEAD. Mantener PR #52 Draft y sin merge a main.
+
+
+## 46. Corrección de colisión de ledger y composición D3
+
+Se corrigió una colisión de nombre/esquema: `governance_decisions` permanece como ledger de decisiones de gates A/B/C; las decisiones de revisiones de recursos usan `governance_resource_decisions`. Ambos permanecen en el mismo SQLite canónico, con triggers append-only. Se corrigió además la composición de Copilot HTTP para pasar el adaptador D3 únicamente a SCC API, no al constructor SCCCopilot. Se añadió prueba de la factory de GovernanceDecisionService para confirmar un único SQLiteStore.
+
+La corrida anterior tuvo CAYU y SCC container PASS; OPC y SCC fallaron por estos conflictos. Las correcciones están escritas; falta la nueva suite completa sobre el HEAD actual. Mantener PR #52 Draft, sin merge a main ni producción.
+
+
+## 49. Integración de provider IK_llama, OpenCode y frontera nativa CAYU
+
+Se absorbió PR #44: provider IK_llama.cpp opcional y explícito mediante la API OpenAI-compatible, catálogo de capacidades y pruebas. Se absorbió el plan/matriz de 23 capacidades OpenCode, manteniendo claro que es planificación y no implementación operativa de 23 capacidades. Se integraron los documentos de arquitectura, selección, aislamiento Human Review, auditoría A/B y política upstream. Se restauró la exclusión explícita de CAYU 0.27.0 en la línea activa.
+
+El mapeo de CAYU 0.28.0 confirma que la integración actual sigue usando `CayuApp.create_task`, no el recibo durable de `TaskCreationOperation`. El E2E de una sola tarea no demuestra replay seguro ante timeout ambiguo. Se requiere una API pública CAYU soportada; no acceder al task store privado ni crear otro ledger. Esta brecha bloquea producción.
+
+
+## 12. Secuencia normativa de ingreso y evaluación — 2026-12-26
+
+Se corrige la secuencia de recepción para evitar que el registro administrativo se interprete como aprobación o que se definan objetivos de producto antes de investigar la necesidad.
+
+Flujo obligatorio: Copilot recibe la necesidad; SCC registra el expediente sin aprobarlo; Memory Manager recupera contexto; Project Director dirige clasificación preliminar; Discovery, prefactibilidad y factibilidad preceden a la decisión SCC; solo después se formalizan objetivos y alcance, se diseña, se fija Snapshot/digest y se solicita autorización de ejecución. CAYU 0.28.0 ejecuta dentro del alcance autorizado; QCID y SCC verifican y aceptan o rechazan. Operación y continuidad vienen después.
+
+Esta secuencia no afirma que cada transición esté automatizada. La existencia de contratos o endpoints no acredita enforcement. Se debe demostrar cada gate con pruebas de transición y rechazo. El flujo productivo permanece bloqueado mientras falte la evidencia E2E de creación durable y recibo/replay nativo CAYU.
+
+La definición normativa completa está en `00-SCC-CAYU-REFINAL.md`, sección 7. No se crea un nuevo ciclo ni se reemplazan las doce fases A/B/C.
+
+
+## 13. Bloqueos de implementación detectados — 2026-12-26
+
+La revisión del código identificó dos trabajos de implementación obligatorios antes de declarar el flujo de ingreso endurecido:
+
+1. Reconciliar el contrato de doce fases de Ruta A con los diez contratos históricos A1–A10 de `LifecycleGovernanceService`. No renumerar etapas ni cambiar artefactos sin matriz de compatibilidad.
+2. Añadir al almacén SCC enforcement transaccional de predecesor aceptado. `commit_transition()` valida actualmente la decisión exacta y la idempotencia, pero el código inspeccionado no exige la transición anterior. La secuencia no debe depender únicamente del llamador.
+
+Pruebas requeridas: saltos de etapa, ruta alterada, decisión rechazada/devuelta, dos transiciones concurrentes, replay idéntico, clave reutilizada con contenido distinto y recuperación SQLite. Estado: identificado por inspección estática; aún no implementado ni probado en esta rama.
+
+## 2026-12-26 — Invariante de operación nativa CAYU 0.28.0
+
+### Decisión arquitectónica obligatoria
+
+Toda capacidad operativa pertenece nativamente a CAYU 0.28.0. SCC conserva exclusivamente autoridad de gobierno: identidad y autorización, decisiones, políticas, límites, supervisión, verificación y auditoría. SCC no implementará un motor alternativo de tareas, workers, almacenamiento operativo, receipts, replay ni recuperación.
+
+### Evidencia inspeccionada en HEAD c44a1ebff35965182ddd86a595d78636448ea159
+
+- `cayu-app/app.py` construye el `CayuApp`, registra providers, agents y task types. No monta en ese composition root una frontera SCC autenticada de admisión.
+- `cayu-app/pyproject.toml` registra `integrations.http:build_router` como router de servicio CAYU. No se encontró en los archivos inspeccionados evidencia de un gateway IPC SCC que consuma operaciones de creación exacta.
+- `packages/scc_governance/src/scc_core/cayu_ipc.py` limita el protocolo a `health`, `submit_task`, `inspect_task` y `read_artifact`. El contrato de `submit_task` valida `operation_id` y la identidad de respuesta, pero el transporte SCC no demuestra por sí mismo que el lado CAYU llame a `CayuApp.create_task_operation()`.
+- `packages/scc_governance/src/scc_core/cayu_native_integration.py` crea el transporte y el coordinador SCC. Su docstring declara que no inicia CAYU y que el socket debe ser creado por un gateway nativo administrado separadamente.
+- El archivo `cayu-app/app.py` inspeccionado registra el task type de evaluación; no contiene el gateway nativo ni la conexión de admisión exacta.
+
+### Conclusión
+
+La existencia en CAYU 0.28.0 de `CayuApp.create_task_operation()`, `TaskCreationOperation` y receipts durables está confirmada por el mapeo upstream, pero la ruta de admisión de esta aplicación todavía no está probada como consumidora de ese contrato. El protocolo IPC actual tampoco prueba esa conexión. Por tanto, no se declara replay durable end-to-end.
+
+### Implementación requerida en CAYU
+
+1. Implementar en el lado CAYU el gateway autenticado y administrado por CAYU; no crear un dispatcher o task store paralelo en SCC.
+2. Validar en esa frontera la decisión SCC, la identidad autenticada, el Snapshot aprobado y su digest. No aceptar proyecciones de autorización suministradas libremente por el caller.
+3. Derivar determinísticamente `task_id` y `operation_id` desde la identidad estable de la operación autorizada y llamar a la API pública nativa `CayuApp.create_task_operation(request, operation)`.
+4. Devolver y conservar el receipt nativo de CAYU. Replay exacto debe devolver el mismo resultado; reutilización del identificador con contenido distinto debe producir conflicto.
+5. Resolver pérdida de confirmación y consumo de autorización de un solo uso sin doble ejecución. Si no se puede demostrar atomicidad/replay seguro entre la autorización SCC y la creación nativa CAYU, la admisión debe fallar cerrada; no se debe inventar un segundo ledger de tareas.
+6. Ejecutar pruebas del gateway CAYU: creación inicial, replay idéntico, conflicto por payload distinto, timeout después del commit, reinicio entre commit y respuesta, receipt readback, autorización inválida/revocada y correlación con Snapshot/digest/identidad.
+7. Mantener ejecución deshabilitada y PR Draft hasta que la evidencia automatizada y E2E confirme el contrato.
+
+### Estado al corte
+
+- Inspección estática de los archivos citados: completada.
+- API nativa de creación exacta CAYU 0.28.0: confirmada en el mapeo de upstream.
+- Gateway SCC autenticado integrado en composition root CAYU: no demostrado.
+- Llamada real a `create_task_operation()` desde la admisión SCC: no demostrada.
+- Replay/receipt end-to-end: no demostrado.
+- Pruebas nuevas o CI para este hallazgo: no ejecutadas en esta intervención.
+- Producción: bloqueada; no habilitar.
+
+
+
+## 2026-12-26 — Admisión de oportunidad mediante operación exacta nativa CAYU
+
+### Cambio de código
+
+En `cayu-app/operations/opportunity_dispatch.py`, `_create_or_recover_task()` dejó de usar `CayuApp.create_task()` y la estrategia de consultar primero el task store para adoptar una tarea existente. Ahora:
+
+- exige que el task store nativo anuncie `supports_task_creation_operations`;
+- obtiene la declaración registrada mediante `CayuApp.get_task_type()`;
+- construye `TaskCreationOperation(operation_id=intent_id, declaration=declaration)`;
+- crea/reproduce mediante `CayuApp.create_task_operation(TaskCreate(...), operation)`;
+- conserva el ID determinista `scc-opportunity-{intent_id}`;
+- rechaza stores no compatibles, conflictos de operación y receipts cuyo task fue eliminado;
+- no adopta una tarea legacy que carezca del receipt nativo de creación exacta.
+
+El cambio usa contratos públicos de CAYU 0.28.0. No accede a tablas privadas ni implementa un ledger alternativo de tareas en SCC.
+
+### Pruebas añadidas/ajustadas
+
+En `cayu-app/tests/test_opportunity_dispatch.py` el fake del runtime ahora modela la operación nativa y su receipt. Se añadió cobertura de replay exacto y rechazo fail-closed de stores no compatibles; la prueba de recuperación legacy exige conflicto si existe una tarea sin receipt nativo.
+
+### Estado de validación
+
+- Código y pruebas actualizados en la rama del PR #56.
+- No se ejecutó pytest localmente desde esta intervención.
+- No se ha observado una corrida CI asociada al HEAD `01093bd1177e494457be01e4c53ba5fd6b617ae6`; no declarar PASS.
+- La implementación resuelve la creación/replay de la tarea en CAYU. **No demuestra por sí sola** atomicidad entre consumo de autorización SCC y creación CAYU, ni E2E cross-process.
+- Mantener ejecución productiva bloqueada hasta ejecutar pruebas contra el store nativo real y probar timeout después del commit, reinicio, replay, conflicto de payload y correlación de autorización/Snapshot/digest.
+
+
+## 2026-12-26 — Confirmación de la ruta HTTP nativa y corrección de alcance
+
+Una inspección posterior localizó el composition module correcto: `cayu-app/integrations/http/__init__.py` (paquete, no archivo `integrations/http.py`). `cayu-app/pyproject.toml` registra `integrations.http:build_router`, y ese router expone `POST /app/internal/scc/opportunity-evaluations`, protegido por `CAYU_SCC_DISPATCH_TOKEN`. El handler llama a `submit_opportunity_evaluation()`.
+
+Por tanto, no corresponde crear un segundo gateway HTTP ni un servidor alternativo. La frontera existente ya está dentro del proceso CAYU y queda conectada al cambio de `opportunity_dispatch.py`: el handler sigue siendo la entrada autenticada y la función de admisión ahora invoca la API nativa `CayuApp.create_task_operation()`.
+
+La separación de credenciales se mantiene: `CAYU_SCC_DISPATCH_TOKEN` autentica la llamada SCC→CAYU; el cliente CAYU→SCC mantiene su propia credencial de servicio y el worker conserva la verificación de autorización SCC antes de inferencia. No se deben intercambiar ni reinterpretar como identidad humana.
+
+**Estado corregido:** la ruta HTTP está declarada en el router que CAYU sirve bajo `/app`; el handler y la admisión nativa quedan conectados por importación directa. Esto confirma integración estática, no E2E ejecutado. El cambio de admisión nativa está en el HEAD `30950be8030241c3f604dc54065128298e71f083`. CI de ese HEAD no aparece aún en las ejecuciones consultadas; pytest y E2E no se han ejecutado en esta intervención.
+
+
+## 2026-12-26 — Corrección de replay nativo tras pérdida de acknowledgement
+
+El workflow CI `51919700679` ejecutado sobre el HEAD anterior `edb9b979ad7af4d6cf49b15dd1c1242686e19a41` detectó un fallo en `cayu-app/tests/test_opportunity_dispatch.py::test_dispatch_bridge_replays_native_creation_after_lost_acknowledgement`: la segunda llamada no alcanzaba `create_task_operation()` porque el bridge devolvía anticipadamente una tarea encontrada por `load_task()`. El resultado era 1 invocación, cuando la prueba esperaba 2.
+
+El fallo expuso una brecha real en el contrato: **la presencia de una tarea con el ID determinista no demuestra que el `operation_id` nativo haya creado exactamente ese payload ni que exista el recibo durable correspondiente**. La ruta SUBMITTED/SUCCEEDED no debe usar `load_task()` como autoridad de replay.
+
+Corrección aplicada en `cayu-app/operations/opportunity_dispatch.py`:
+- Las solicitudes con intent SCC ya SUBMITTED o SUCCEEDED vuelven a invocar `CayuApp.create_task_operation()` con el mismo `operation_id`, declaración y payload determinista.
+- El recibo nativo de CAYU es la autoridad para replay exacto y conflicto.
+- Se elimina la aceptación anticipada basada solamente en `load_task()`.
+- La recuperación no crea un segundo ID ni un ledger paralelo.
+
+Corrección de prueba en `cayu-app/tests/test_opportunity_dispatch.py`:
+- El fake confirma el commit de tarea/recibo y después simula pérdida de acknowledgement.
+- El primer intento propaga el error de acknowledgement perdido.
+- El reintento usa el mismo intent/operation ID y recupera la misma tarea mediante replay nativo.
+- Esta prueba sigue siendo un test unitario con fake; no sustituye una prueba de integración con el store SQLite/Postgres real de CAYU.
+
+Commits:
+- `543f238678794053303bd23d4a519628b9a42522` — replay nativo en cada retry SUBMITTED/SUCCEEDED.
+- `d3a3f08be5fbc5bc3cffdafbdacf41b8cd9e042f` — prueba de pérdida de acknowledgement después del commit nativo.
+
+Estado de verificación: cambios enviados a la rama `docs/intake-evaluation-sequence-20261226`. No se declara PASS hasta que un nuevo CI confirme el resultado. La integración real contra el almacén nativo y la E2E cross-process siguen sin demostrarse. PR #56 permanece Draft, abierta y sin fusionar; no habilitar producción.
+
+
+## 2026-12-26 — CI verde tras corregir replay nativo CAYU
+
+Se verificaron los workflows posteriores a la corrección de replay:
+- Run `51919949004`, commit `d3a3f08be5fbc5bc3cffdafbdacf41b8cd9e042f`: completed/success; 4/4 jobs correctos. Incluye `scc_governance`, `opc_agents`, `cayu-app` y build/liveness aislado de SCC.
+- Run `51919973574`, commit `32ebe4b347a1926742b0d995cc11e4ce179cd9d9`: completed/success; 4/4 jobs correctos. En `cayu-app` pasaron `cayu check`, `pytest` y las pruebas del adaptador OPC ArtifactStore.
+
+La primera ejecución valida el cambio de código y la prueba de pérdida de acknowledgement; la segunda valida el HEAD que además incorpora esta documentación. Esto resuelve el fallo del run `51919700679` (64 passed, 1 failed) en la prueba de replay.
+
+Alcance de la evidencia: CI verde de las suites configuradas. La prueba de replay de `opportunity_dispatch` continúa usando un FakeApp/FakeTaskStore. Las pruebas del adaptador OPC ArtifactStore no equivalen a una prueba del contrato `TaskCreationOperation` sobre el TaskStore real. No se declara validación nativa durable ni E2E cross-process.
+
+
+## 2026-12-26 — Prueba de integración del bridge contra SQLite nativo CAYU 0.28.0
+
+Se inspeccionó el código y la suite upstream fijados exactamente en `cayu==0.28.0`, no la documentación más reciente de otra versión. La prueba upstream `tests/core/test_task_creation_operations.py` confirma la construcción de `CayuApp(task_store=SQLiteTaskStore(...))`, registro de `TaskTypeSpec`, replay exacto, conflicto por contenido distinto y persistencia del recibo SQLite al cerrar y volver a abrir la aplicación.
+
+Con ese contrato como referencia se añadió a `cayu-app/tests/test_opportunity_dispatch.py`:
+- `test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_process_restart`.
+- Usa el `SQLiteTaskStore` real de CAYU 0.28.0 y el registro real de `scc.opportunity.evaluate`.
+- Un store de prueba delega la creación al método SQLite real y simula pérdida de acknowledgement después de que la operación nativa ya retornó con el commit efectuado.
+- Se cierra la primera instancia de `CayuApp`; se crea una segunda instancia con un nuevo `SQLiteTaskStore` sobre el mismo archivo.
+- Se reenvía el mismo intent SCC, con el mismo `operation_id`, task ID y payload.
+- La prueba exige recuperar el mismo task ID y que exista exactamente una tarea en el almacén.
+
+Esta prueba es una integración real con el TaskStore SQLite de CAYU 0.28.0, con simulación controlada de pérdida de acknowledgement y reinicio de la aplicación. No demuestra por sí sola el endpoint HTTP, el almacén PostgreSQL, concurrencia multiproceso, credenciales desplegadas ni E2E SCC+CAYU completo.
+
+Referencias técnicas fijadas:
+- CAYU tag `v0.28.0`, `tests/core/test_task_creation_operations.py`.
+- CAYU tag `v0.28.0`, `src/cayu/storage/tasks_sqlite.py` y `src/cayu/storage/sqlite.py`.
+- Contrato público `CayuApp.create_task_operation(TaskCreate, TaskCreationOperation)`; el almacén SQLite conserva la autoridad de recibo. No se añade ledger en SCC.
+
+Estado: test agregado a la rama `docs/intake-evaluation-sequence-20261226`; pendiente CI para el commit de prueba. No declarar PASS antes del resultado. PR #56 permanece Draft, abierta y sin fusionar.
+
+## 2026-12-26 — Verificación CI de recuperación SQLite tras reinicio
+
+El workflow `51920196260`, disparado para el commit de prueba `e5945e866d8a6ee72650a93f21635691f51cc7d3`, terminó con **4/4 jobs completed/success**:
+- `cayu-app (tests + check + OPC ArtifactStore)`: success; pasos `cayu check`, `pytest` y pruebas del adaptador completados.
+- `scc-container (build + isolated liveness smoke)`: success.
+- `scc_governance (imported SCC core tests)`: success.
+- `opc_agents (unit tests; adapter tests in cayu-app)`: success.
+
+Además, el commit documental HEAD `7aedf19507ee436ccb56fe8f495c7cabf307214e` tiene workflow asociado `51920209546`, completed/success. La evidencia confirma que el test SQLite de recuperación y la documentación que lo registra pasaron por la matriz CI configurada.
+
+**Límite de alcance:** esta validación no sustituye pruebas de conflicto por reutilización del mismo `operation_id` con payload distinto en el bridge, PostgreSQL, concurrencia multiproceso ni E2E HTTP SCC→CAYU. Esas fronteras deben verificarse por separado antes de habilitar ejecución productiva. PR #56 continúa Draft, abierta y sin fusionar.
+
+## 2026-12-26 — Endurecimiento de conflicto de replay SQLite tras reinicio
+
+Se amplió `test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_process_restart` en `cayu-app/tests/test_opportunity_dispatch.py`. Después de cerrar la primera aplicación y recuperar el mismo task desde una segunda instancia CAYU conectada al mismo SQLite, la prueba vuelve a invocar `CayuApp.create_task_operation()` con el mismo `operation_id` (`intent-1`) pero con el campo inmutable `idea` alterado.
+
+El resultado exigido es `TaskCreationConflict` y el almacén debe continuar conteniendo exactamente una tarea. Esto comprueba en el mismo escenario de reinicio tanto el replay exacto como el rechazo del reuso de la clave de operación con contenido diferente. La prueba usa `TaskCreate`, `TaskCreationOperation` y `TaskCreationConflict` de la API pública CAYU 0.28.0; no inspecciona tablas privadas ni introduce un ledger SCC.
+
+Commit de prueba: `bcb1aa13e5f55d37c0aa2d73e00a413a9f5be85b`. Estado: cambio enviado a la rama; **pendiente de CI**. No declarar PASS hasta que el workflow asociado termine. El alcance sigue siendo integración bridge + SQLite CAYU; no equivale a PostgreSQL ni E2E HTTP SCC→CAYU. PR #56 permanece Draft y sin fusionar.
+
+## 2026-12-26 — Endurecimiento del límite HTTP para Route C y evaluación de PostgreSQL
+
+### Hallazgo y corrección HTTP
+
+La inspección del router real `cayu-app/integrations/http/__init__.py` detectó una discrepancia: `submit_opportunity_evaluation()` y el bridge admitían el alcance Route C (Snapshot, digest y workstreams autorizados), pero el allowlist del endpoint `POST /app/internal/scc/opportunity-evaluations` solo admitía el payload base. Por tanto, Route C era rechazado en la frontera HTTP antes de alcanzar la lógica que valida la intención SCC.
+
+Se corrigió el allowlist para aceptar exactamente:
+- el conjunto obligatorio de campos base; o
+- ese conjunto más los tres campos Route C completos: `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`.
+
+Se rechazan campos desconocidos y cualquier conjunto Route C parcial. La prueba `test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge` en `cayu-app/tests/test_web_app.py` se amplió para verificar rechazo de Route C incompleto y forwarding del payload Route C completo al bridge existente. No se creó un endpoint ni gateway adicional.
+
+Commits:
+- `6cedec69f4ad7fecf3bbfbedd120d42db7bd0682` — corrección del allowlist HTTP.
+- `f53f881bd7424417154f7f02d4d330d9b1ee2a1e` — cobertura de la frontera HTTP.
+
+### PostgreSQL: resultado de inspección, no de prueba
+
+La dependencia de `cayu-app/pyproject.toml` incluye `cayu[otel,postgres,server]==0.28.0`, y `configuration/storage.py` usa `CAYU_DATABASE_URL` para abrir los almacenes PostgreSQL configurados. Sin embargo, el workflow actual `.github/workflows/test.yml` no declara un servicio PostgreSQL ni configura `CAYU_DATABASE_URL` en el job `cayu-app`. La suite CI actual no constituye una prueba PostgreSQL.
+
+No se añadió una prueba etiquetada como PostgreSQL ni se declaró compatibilidad verificada. Decisión arquitectónica posterior (2026-12-26): SCC-CAYU adopta SQLite como único motor de persistencia en el alcance actual. No se instalará PostgreSQL ni se añadirá un servicio PostgreSQL a CI. La presencia de extras PostgreSQL en las dependencias de CAYU 0.28.0 es una capacidad del upstream, no un requisito del proyecto. Las pruebas de creación/replay/conflicto se ejecutarán contra SQLite real. Esta decisión sustituye la propuesta anterior de incorporar PostgreSQL a CI.
+
+### Estado de validación
+
+Los commits de código y prueba anteriores se han enviado a la rama. El run posterior `51920842179`, disparado por el commit de prueba `54f7b9161a783fa9c8692da39d90b57b0bd13dfe`, terminó con los cuatro jobs en `success`: `cayu-app`, `scc_governance`, `opc_agents` y `scc-container`. Por tanto, la corrección HTTP Route C quedó validada por esa ejecución de CI. PR #56 permanece Draft, abierta y sin fusionar; ejecución productiva bloqueada.
+
+
+## Corrección de contrato de prueba HTTP Route C — 2026-12-26
+
+La ejecución de CI `51920647694` encontró un fallo exclusivamente en
+`cayu-app/tests/test_web_app.py::test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge`.
+El endpoint había aceptado el payload base y el payload Route C completo, y
+rechazado el payload Route C parcial; sin embargo, la prueba mantenía una
+aserción heredada (`submit.assert_awaited_once()`) incompatible con las dos
+solicitudes válidas efectuadas en el mismo caso.
+
+Corrección aplicada en `cayu-app/tests/test_web_app.py`:
+- Verificar exactamente dos invocaciones del bridge.
+- Comprobar por separado el payload base y el payload Route C.
+- Comprobar para ambas invocaciones la aplicación, el cliente de dispatch y
+  el prefijo de identidad del worker.
+- Mantener la comprobación de que el payload Route C parcial devuelve HTTP 422
+  y el completo HTTP 200.
+
+Evidencia de CI previa a la corrección:
+- Run: `51920647694`.
+- `scc_governance`: success.
+- `opc_agents`: success.
+- `scc-container`: success.
+- `cayu-app`: failure; 65 passed, 1 failed. El fallo fue la aserción de
+  cardinalidad descrita arriba; `cayu check` terminó correctamente sin
+  diagnósticos.
+- El run evaluó el merge ref `ced63e001d622b0845b8df41d2aad78b7364461c`.
+
+Commit de corrección de prueba: `54f7b9161a783fa9c8692da39d90b57b0bd13dfe`.
+Estado posterior: corrección publicada en la rama del PR #56; pendiente de
+una nueva ejecución CI para confirmar el resultado. No declarar el conjunto
+de pruebas como PASS hasta que el nuevo run termine con todos los jobs en
+success.
+
+La prueba sigue siendo una prueba de frontera HTTP con bridge simulado; por sí
+sola no demuestra persistencia PostgreSQL ni E2E real SCC-CAYU. La brecha de
+PostgreSQL en CI permanece abierta y no se disfraza con pruebas SQLite.
+
+
+## Decisión de persistencia SQLite First — 2026-12-26
+
+Se fija SQLite como motor único de persistencia de SCC-CAYU en el alcance actual.
+No se requiere instalar PostgreSQL en los entornos del proyecto ni operar un
+servicio PostgreSQL en CI. La disponibilidad del extra PostgreSQL en CAYU
+0.28.0 no obliga a adoptarlo.
+
+Consecuencias operativas:
+- Los contratos de creación nativa, replay tras pérdida de acknowledgement,
+  conflicto por reutilización de `operation_id` y recuperación tras reinicio
+  se verifican contra almacenes SQLite reales.
+- CI no incorpora servicios externos de base de datos; ejecuta las pruebas
+  SQLite con archivos temporales/aislados.
+- Se conserva el uso de WAL y la configuración SQLite que corresponda al
+  runtime CAYU, validando explícitamente concurrencia, integridad y recuperación.
+- PostgreSQL queda fuera del alcance y no se presenta como una brecha pendiente
+  de implementación o validación.
+- Cualquier reconsideración futura requiere evidencia de que SQLite no satisface
+  un requisito concreto de carga, concurrencia, operación o recuperación. No se
+  migra por disponibilidad tecnológica ni por anticipación especulativa.
+
+Esta decisión no relaja los criterios de calidad: la durabilidad, integridad,
+replay idempotente, detección de conflictos y restauración deben demostrarse
+con pruebas SQLite reales. Tampoco convierte una prueba HTTP con bridge simulado
+en E2E real SCC→CAYU.
+
+### Resultado final de CI para la corrección HTTP Route C
+
+Run `51920842179`: los cuatro jobs terminaron en `success`:
+- `cayu-app (tests + check + OPC ArtifactStore)`: success.
+- `scc_governance (imported SCC core tests)`: success.
+- `opc_agents (unit tests; adapter tests in cayu-app)`: success.
+- `scc-container (build + isolated liveness smoke)`: success.
+
+El run valida la corrección de la prueba y la frontera HTTP acumulada en el
+merge ref del PR. No demuestra por sí mismo un E2E completo SCC→CAYU ni habilita
+ejecución productiva.
+
+Commits relevantes:
+- `54f7b9161a783fa9c8692da39d90b57b0bd13dfe` — corrección de aserciones
+  del bridge base + Route C.
+- `812b8835c8931741a8397818ca591be3799dbd52` — actualización documental
+  de la corrección y del estado de CI.
+
+
+## Concurrencia SQLite — prueba de dispatch simultáneo — 2026-12-26
+
+Se añadió en `cayu-app/tests/test_opportunity_dispatch.py` la prueba
+`test_dispatch_bridge_concurrent_sqlite_connections_replay_one_native_operation`.
+La prueba abre dos instancias independientes de `CayuApp`, cada una con su
+propia conexión/store `SQLiteTaskStore`, contra el mismo archivo SQLite.
+Ambas reciben simultáneamente la misma intención SCC ya registrada como
+`SUBMITTED`, con el mismo `operation_id`, identidad de tarea y payload
+inmutable.
+
+Criterios de aceptación:
+- Ambas llamadas deben recuperar/devolver la misma identidad de tarea.
+- Los payloads observados deben ser idénticos.
+- El almacén compartido debe contener exactamente una tarea.
+- Las dos aplicaciones se cierran en bloque `finally`.
+
+Commit de la prueba: `7c11a6624855c643e1e55fdccd9c761187ee3adc`.
+
+**Estado: prueba añadida; ejecución CI todavía no acreditada.** El workflow
+`.github/workflows/test.yml` ejecuta la suite completa de `cayu-app`, por lo
+que el nuevo caso se incluye en el job `cayu-app` cuando se dispare la CI.
+No se afirma todavía que SQLite resuelva la carrera correctamente: el resultado
+de CI debe confirmar o refutar este contrato. Si falla por bloqueo/contención,
+se inspeccionará el comportamiento real de CAYU 0.28.0 antes de ajustar timeout,
+transacciones o estrategia de serialización; no se añadirá un retry genérico
+que pueda ocultar conflictos.
+
+
+### Resultado de CI — concurrencia SQLite — 2026-12-26
+
+La ejecución `51921617574` terminó con los cuatro jobs en `success`.
+En el job `cayu-app`:
+- `cayu check --fail-on warning --json`: completó sin diagnostics.
+- Suite `cayu-app`: **67 passed**, 1 warning deprecación Starlette/httpx.
+- OPC ArtifactStore adapter: **4 passed**.
+
+La prueba nueva de concurrencia quedó incluida en la suite y pasó. Evidencia:
+dos instancias `CayuApp`, dos `SQLiteTaskStore` independientes sobre el mismo
+archivo SQLite, dos dispatches concurrentes para la misma intención y
+verificación de una única tarea persistida con identidad y payload iguales.
+
+Este resultado demuestra el contrato de concurrencia probado en el escenario
+de dos instancias dentro de un mismo proceso de test. No debe extrapolarse a
+una prueba de estrés multi-proceso/multi-host ni a cualquier patrón de carga.
+Tampoco sustituye pruebas de backup/restauración o de integridad tras corte
+forzado del proceso.
+
+Run: `51921617574`; job CAYU: `160529935231`.
+Commit de prueba: `7c11a6624855c643e1e55fdccd9c761187ee3adc`.
+
+
+## Prueba multiproceso SQLite — dispatch CAYU 0.28.0 — 2026-12-26
+
+Se incorporó `test_dispatch_bridge_multiprocess_sqlite_replay_creates_one_task`
+en `cayu-app/tests/test_opportunity_dispatch.py`. A diferencia del test
+anterior de dos instancias, este crea dos procesos del sistema operativo
+(`multiprocessing` con contexto `spawn`). Cada proceso abre su propia
+instancia `CayuApp` y `SQLiteTaskStore`, y ambos se sincronizan mediante una
+barrera para competir por la misma intención y recibo nativo.
+
+La prueba inicializa el esquema antes de crear los procesos, sincroniza el
+inicio del dispatch, recoge los resultados de ambos procesos, comprueba sus
+códigos de salida y vuelve a abrir SQLite para verificar que existe exactamente
+una tarea con la identidad y el payload esperados. Los procesos tienen timeout
+y se terminan si quedan bloqueados; el test no modifica los parámetros SQLite
+del runtime.
+
+### Fundamento del runtime inspeccionado
+
+En el upstream CAYU 0.28.0:
+- `src/cayu/storage/_sqlite_connection.py` configura
+  `PRAGMA foreign_keys = ON`, `PRAGMA busy_timeout = 5000` y WAL para
+  bases de datos en archivo.
+- El helper `_transaction()` inicia escrituras con `BEGIN IMMEDIATE`.
+- `SQLiteTaskStore._create_task()` realiza la consulta del recibo, la
+  inserción de tarea y la inserción del recibo dentro de la transacción
+  protegida por `TimedStoreLock` local a la instancia.
+
+Por ello, la serialización entre procesos depende de los bloqueos y
+transacciones de SQLite, no del lock Python local. No se alteran timeout,
+journal mode ni estrategia de reintento sin evidencia de fallo.
+
+Commit de prueba: `5f4d01452c8e6a12320721f1da49d6a458fabf44`.
+Estado de validación al registrar esta sección: CI en ejecución;
+no declarar multiproceso PASS hasta consultar el job `cayu-app`.
+
+
+### Resultado CI — concurrencia multiproceso SQLite — 2026-12-26
+
+La ejecución GitHub Actions **51922436633** terminó con los cuatro jobs en
+`success`: `cayu-app`, `scc_governance`, `opc_agents` y
+`scc-container`.
+
+Detalle del job `cayu-app` (`160532650892`):
+- `cayu check --fail-on warning --json`: código de salida correcto y
+  `diagnostics: []`. Los valores de `diagnostic_codes` son el catálogo de
+  códigos disponibles, no diagnósticos emitidos en esta ejecución.
+- Suite completa `cayu-app`: **68 passed**, 1 warning de deprecación
+  Starlette/httpx, en 27.40 s.
+- OPC ArtifactStore adapter: **4 passed**.
+- Dependencia resuelta: `cayu==0.28.0`.
+
+Por tanto, el test multiproceso añadido en el commit
+`5f4d01452c8e6a12320721f1da49d6a458fabf44` pasó dentro de la suite. El
+escenario validado usa dos procesos locales con contexto `spawn`, dos
+instancias independientes de CAYU y SQLite compartido en archivo. Tras la
+competencia por la misma operación, se recupera una única tarea persistida.
+
+La advertencia Starlette/httpx es deprecación de integración de test client;
+no hizo fallar la suite. No se debe ocultar ni confundir con fallo funcional.
+
+**Límites de la evidencia:** este test acredita concurrencia multiproceso
+local en el escenario implementado; no acredita multi-host, estrés prolongado,
+cortes de energía, corrupción física de almacenamiento, backup/restauración
+ni operación productiva. Tampoco demuestra por sí solo el E2E HTTP completo
+SCC→CAYU. `cayu check` informa `service_evidence` como no evaluada/no
+declarada en varias dimensiones; una salida sin diagnostics no equivale a
+certificación de seguridad ni readiness productivo.
+
+Run: `51922436633`. Job CAYU: `160532650892`.
+Commit de prueba: `5f4d01452c8e6a12320721f1da49d6a458fabf44`.
+PR #56 continúa Draft, abierta y sin fusionar. No se habilitó ejecución
+productiva.
+
+
+## Verificación SQLite post-concurrencia — integridad física y referencial — 2026-12-26
+
+Se amplió el test multiproceso de dispatch para inspeccionar el archivo SQLite
+después de que ambos procesos escritores terminan y una instancia nueva de
+CAYU vuelve a abrir el almacén. Además de verificar una sola tarea y el payload
+esperado, el test abre una conexión SQLite de solo lectura y exige:
+- `PRAGMA integrity_check` = `ok`.
+- `PRAGMA foreign_key_check` = lista vacía.
+
+La comprobación no altera el almacén ni ejecuta reparaciones automáticas.
+Se realiza después del cierre de los escritores y de la reapertura/verificación
+a través de CAYU. Esto amplía la evidencia a integridad estructural y
+referencial de SQLite para el escenario multiproceso concreto; no demuestra
+resistencia a fallo físico, pérdida de energía, corrupción deliberada ni
+política de backup/restauración.
+
+Commit de prueba: `30da422a4cf5a76de9778181f45c0ba5b23161fd`.
+
+### Resultado CI — integridad SQLite — 2026-12-26
+
+La ejecución GitHub Actions `51923723390` terminó con los cuatro jobs en
+`success`: `cayu-app`, `scc_governance`, `opc_agents` y
+`scc-container`.
+
+Detalle del job `cayu-app` (`160536793988`):
+- `cayu check --fail-on warning --json`: código de salida correcto y
+  `diagnostics: []`. Esto no certifica seguridad ni readiness productivo;
+  el propio informe marca varias dimensiones de service_evidence como no
+  evaluadas/no declaradas.
+- Suite completa: **68 passed**, 1 warning de deprecación Starlette/httpx,
+  en 25.40 s.
+- OPC ArtifactStore adapter: **4 passed**.
+- Dependencia resuelta: `cayu==0.28.0`.
+
+Por tanto, pasó el test multiproceso que verifica dispatch idempotente,
+reapertura del almacén, existencia de una sola tarea, `PRAGMA integrity_check`
+igual a `ok` y `PRAGMA foreign_key_check` vacío. La advertencia Starlette/httpx
+no hizo fallar la suite.
+
+**Límites de la evidencia:** se valida la integridad estructural y referencial
+después del escenario de concurrencia multiproceso implementado. No se acredita
+todavía muerte abrupta del proceso entre commit y acknowledgement, fallo de
+energía, corrupción física, backup/restauración, multi-host ni E2E HTTP completo
+SCC→CAYU. No se habilita ejecución productiva.
+
+Run: `51923723390`. Job CAYU: `160536793988`.
+Commit de prueba: `30da422a4cf5a76de9778181f45c0ba5b23161fd`.
+Commit documental: se registra en el historial Git de esta rama.
+PR #56 permanece Draft, abierta y sin fusionar.
+
+
+
+## Prueba de muerte abrupta tras commit SQLite — 2026-12-26
+
+Se añadió `test_dispatch_bridge_recovers_after_writer_process_dies_post_commit`
+en `cayu-app/tests/test_opportunity_dispatch.py`.
+
+El test usa un proceso escritor independiente (`multiprocessing` con contexto
+`spawn`) y un `SQLiteTaskStore` real. La subclase de test delega primero en
+`super().create_task_operation()`; solo después de que la operación nativa
+retorna, emite una señal IPC al proceso padre y termina el proceso con código
+73 mediante `os._exit`. Por tanto, la terminación sucede dentro del método
+que el bridge está esperando, después del commit y antes de que la llamada
+retorne al bridge. No se sustituye la muerte abrupta por una excepción.
+
+El proceso padre exige el código de terminación 73 y la señal post-commit.
+Después abre una nueva instancia CAYU sobre el mismo archivo SQLite, repite
+el dispatch con el mismo intent/operation_id y verifica:
+- recuperación de la tarea con identidad determinista;
+- una sola tarea persistida;
+- igualdad del input recuperado;
+- conflicto al reutilizar el mismo operation_id con contenido inmutable
+  modificado, sin crear una segunda tarea.
+
+Commit de prueba: `400694c1b8779b557616566fba3fe60107d854da`.
+
+**Estado: pendiente de CI.** No se declara crash recovery aprobado hasta
+que el job `cayu-app` termine con éxito. Esta prueba acredita un proceso
+escritor terminado abruptamente después del retorno de la operación SQLite
+nativa y antes del acknowledgement del bridge; no simula pérdida de energía,
+fallo del kernel, daño del dispositivo ni corrupción física. Tampoco cubre
+backup/restauración, multi-host o E2E HTTP completo SCC→CAYU.
+
+PR #56 continúa Draft, abierta y sin fusionar.
+
+### Recuperación tras muerte abrupta del proceso escritor — CI 2026-12-26
+
+Se incorporó y ejecutó en CI una prueba de fallo abrupto real del proceso, distinta de la simulación mediante excepción:
+
+- Test: `test_dispatch_bridge_recovers_after_writer_process_dies_post_commit` en `cayu-app/tests/test_opportunity_dispatch.py`.
+- Un proceso hijo abre CAYU 0.28.0 con `SQLiteTaskStore`, despacha una intención SCC en estado SUBMITTED y ejecuta `os._exit(73)` después de que la operación nativa de creación retorna desde SQLite y antes de que el bridge reciba el acknowledgement.
+- El proceso padre comprueba el código de salida 73 y la señal posterior al commit; abre una instancia CAYU nueva sobre la misma base y reintenta la intención.
+- Se verifica recuperación de la misma tarea, exactamente una tarea persistida y rechazo de reutilización del mismo operation_id con contenido inmutable alterado (`TaskCreationConflict`).
+
+**Evidencia CI:** workflow run `51924886091`, 4/4 jobs completados con éxito. En `cayu-app`: `cayu check --fail-on warning --json` devolvió `diagnostics: []`; suite CAYU: 69 passed, 1 warning de deprecación Starlette/httpx; adaptador OPC ArtifactStore: 4 passed. La prueba de muerte abrupta está incluida en los 69 tests.
+
+**Alcance:** evidencia de recuperación de la operación SQLite confirmada frente a muerte del proceso escritor después del commit, bajo el escenario reproducible de esta prueba. No certifica pérdida de energía, fallo del kernel/host, corrupción física, fallos del dispositivo, recuperación de copias de seguridad ni operación multi-host. `diagnostics: []` no es certificación de seguridad o readiness productivo.
+
+**Siguiente endurecimiento:** copia lógica y restauración SQLite usando `sqlite3.Connection.backup()`, con reapertura CAYU, replay idempotente y comprobaciones de integridad y claves foráneas. No copiar archivos SQLite activos con operaciones de archivos ordinarias ni habilitar producción.
+
+### Prueba de backup lógico y restauración SQLite — CI pendiente
+
+Se añadió `test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore` en `cayu-app/tests/test_opportunity_dispatch.py`.
+
+Secuencia implementada:
+1. Crea una tarea/receipt real mediante SCC dispatch bridge y CAYU 0.28.0 sobre `SQLiteTaskStore`.
+2. Cierra la instancia CAYU antes de realizar la copia.
+3. Genera una copia lógica consistente mediante la API estándar `sqlite3.Connection.backup()`; restaura esa copia a un tercer archivo SQLite con la misma API.
+4. Abre un CAYU nuevo sobre la base restaurada y reproduce la misma intención SUBMITTED con el mismo operation_id.
+5. Comprueba que se recupera la misma identidad, el contenido coincide y existe exactamente una tarea.
+6. Comprueba `PRAGMA integrity_check = ok` y `PRAGMA foreign_key_check = []` sobre la base restaurada.
+
+**Estado:** código añadido; CI aún no ejecutada para este cambio. No declarar la prueba aprobada hasta que el workflow termine y se inspeccionen los logs. La prueba cubre backup lógico/restauración local de SQLite y replay idempotente; no cubre estrategia de retención, cifrado, almacenamiento externo, restauración en otro host, RPO/RTO, backups automáticos ni recuperación ante pérdida física del dispositivo. No se copia una base activa con `shutil.copy` ni se introduce PostgreSQL: el alcance continúa siendo SQLite First.
+
+### Resultado CI — backup lógico y restauración SQLite (2026-12-26)
+
+La prueba `test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore` quedó ejecutada en el workflow `51925250227` (run #2248): **4/4 jobs success**.
+
+Evidencia del job `cayu-app`:
+- CAYU runtime: `cayu==0.28.0`.
+- `cayu check --fail-on warning --json`: `diagnostics: []`.
+- Suite CAYU: **70 passed**, 1 advertencia de deprecación Starlette/httpx, 27.36 s.
+- Adaptador OPC ArtifactStore: **4 passed**, 1.03 s.
+- La prueba nueva ejecutó backup lógico y restauración con la API SQLite, reabrió CAYU, reprodujo la misma intención y verificó una sola tarea, identidad/contenido conservados, `PRAGMA integrity_check = ok` y `PRAGMA foreign_key_check = []`.
+
+**Conclusión limitada:** el replay idempotente de la operación SCC→CAYU y su recibo nativo se conserva en el escenario de backup lógico/restauración local probado. No es certificación de backup externo, retención, cifrado, RPO/RTO, restauración multi-host, pérdida de energía ni recuperación ante fallo físico. La advertencia deprecada se conserva como deuda de compatibilidad y no se oculta.
+
+### Matriz completa de CI — workflow 51925250227
+
+Los cuatro trabajos del workflow finalizaron en `success`:
+
+| Trabajo | Resultado observado |
+|---|---:|
+| `cayu-app` | 70 passed; 1 warning Starlette/httpx; `cayu check` diagnostics vacía; OPC ArtifactStore 4 passed |
+| `scc_governance` | 715 passed, 34 subtests passed |
+| `opc_agents` | 302 passed, 1 skipped |
+| `scc-container` | Imagen construida, contenedor aislado iniciado, liveness verificado y contenedor detenido |
+
+El resultado confirma integración de las suites y smoke de contenedor para este HEAD. No equivale a prueba E2E de servicio SCC desplegado con credenciales reales ni a habilitación productiva. Se mantienen visibles las advertencias de dependencias observadas.
+
+## Rechazo de backup SQLite truncado — 2026-12-26
+
+Se añadió en `cayu-app/tests/test_opportunity_dispatch.py` la prueba
+`test_sqlite_rejects_truncated_backup_before_restore`.
+
+El test crea una base SQLite válida, genera una copia mediante
+`sqlite3.Connection.backup()` y simula una transferencia incompleta truncando
+el artefacto. Después intenta validar el archivo mediante una conexión SQLite
+de solo lectura y exige que la operación produzca `sqlite3.DatabaseError`.
+La prueba no abre el artefacto como almacén CAYU escribible ni intenta ejecutar
+un replay sobre la copia inválida.
+
+**Objetivo y alcance:** demostrar que SQLite rechaza el artefacto truncado en
+la validación estructural previa a una restauración. Este test no implementa
+un servicio de backup, un manifiesto criptográfico, checksum externo,
+autenticación de origen, política de retención ni un procedimiento de
+restauración operacional. Tampoco prueba corrupción silenciosa de páginas
+arbitrarias, fallos de almacenamiento o recuperación multi-host. La
+restauración válida continúa cubierta por
+`test_dispatch_bridge_replays_same_operation_after_sqlite_backup_restore`.
+
+Commit de prueba: `63161fdc8e4dccbcda73979a0ad18ce3239ecf8f`.
+
+**Estado al documentar:** prueba añadida; ejecución CI pendiente. No declarar
+el rechazo de backup truncado aprobado hasta inspeccionar la ejecución del
+workflow y los logs del job `cayu-app`. PR #56 permanece Draft, abierta y
+sin fusionar; no se habilita ejecución productiva.
+
+
+## Endurecimiento de identidad del worker CAYU y generación de claim — 2026-12-26
+
+Se inicia el cierre de la brecha entre la identidad de submission autenticada
+por SCC y la identidad del worker que realmente ejecuta la tarea CAYU. Son
+identidades distintas y no deben representarse como si fueran equivalentes.
+
+### Cambios implementados en la rama de endurecimiento
+
+- `cayu-app/operations/opportunity_worker.py`:
+  el handler exige que el `worker_id` recibido por el runtime coincida con
+  `task.worker_id`, y exige un `claim_generation` entero positivo del registro nativo.
+  Pasa ambos valores al workflow y conserva la generación en el resultado durable.
+- `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`:
+  el workflow task-bound exige identidad, lease y generación juntos. El recibo
+  v2 incluye `executor_identity` y `claim_generation` procedentes del contexto del worker.
+- `cayu-app/integrations/http/__init__.py`:
+  la inspección machine-to-machine expone `worker_id`, `claim_generation` y
+  `lease_expires_at` desde el objeto Task nativo. No los reconstruye desde
+  el payload ni desde el resultado del workflow.
+- `packages/scc_governance/src/scc_core/cayu_evidence_verifier.py`:
+  el verificador compara inspección nativa, resultado durable y recibo; rechaza
+  identidad ausente, generación inválida o sustitución.
+- `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`:
+  aplica la misma regla durante la reconciliación efectiva, antes de asentar
+  evidencia de ejecución.
+- Se ampliaron pruebas de evidencia y reconciliación para rechazar sustitución
+  de `worker_id` y `claim_generation`.
+
+### Límite de evidencia
+
+El cambio está codificado en esta rama, pero todavía no se declara aprobado:
+no se ha ejecutado CI para este HEAD en el momento de esta anotación. También
+queda pendiente una prueba integral que arranque SCC, `cayu serve` y
+`cayu worker` como procesos independientes, ejecute el workflow con el
+proveedor/modelos configurados, inspeccione la tarea nativa terminada y haga
+reconciliación SCC contra el ArtifactStore real.
+
+La prueba HTTP previa solo acredita creación y reserva de la tarea; no acredita
+por sí misma el worker ni el recibo final. Las pruebas unitarias de evidencia
+utilizan fixtures y no sustituyen la E2E real.
+
+### Criterios de aceptación para el siguiente paso
+
+1. El worker lee identidad y generación del claim nativo CAYU.
+2. El endpoint de inspección devuelve esos valores desde el TaskStore.
+3. El recibo y el resultado durable contienen los mismos valores.
+4. SCC verifica la igualdad de los tres orígenes antes de reconciliar.
+5. Sustitución de identidad, generación, task ID, Snapshot o intent produce
+   rechazo sin asentar éxito ni consumir dos veces la autorización.
+6. La prueba se ejecuta con SCC, servidor y worker en procesos separados,
+   SQLite persistente compartido por cada servicio según su configuración y
+   ArtifactStore CAYU real.
+7. La documentación registra el comando exacto, versiones, configuración no
+   secreta, IDs de ejecución, salida completa de pruebas y límites observados.
+
+No se fusiona ni se habilita ejecución productiva por el solo hecho de haber
+añadido estos cambios. Se preserva SQLite como almacén de esta fase; no se
+introduce PostgreSQL.
+
+
+## 12. Consolidación de identidad del worker y continuidad E2E — 2026-12-26
+
+Se integró el endurecimiento de identidad de ejecución directamente en la rama existente del PR #56; no se mantiene un PR paralelo para estos cambios. El PR #57 se cerró sin merge tras consolidar su contenido.
+
+**HEAD integrado:** `0e5448734bff24a94a926c3702b0300ac61e7c9f`.
+
+- El worker valida que el `worker_id` activo coincide con `task.worker_id` nativo y exige `claim_generation` positivo.
+- El recibo v2 y el resultado durable contienen `executor_identity` y `claim_generation`.
+- El endpoint de inspección expone worker, generación y lease desde el registro nativo.
+- SCC valida la igualdad entre Task nativo, resultado durable y recibo, tanto en verificación como en reconciliación.
+- Se añadieron pruebas negativas para sustitución de identidad y generación.
+- Los cambios y sus límites se registran en `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, documento de ruta E2E existente.
+
+**CI:** workflow `51974254804` (run #2256). En la última inspección, `opc_agents` y `scc-container` habían terminado SUCCESS; `cayu-app` y `scc_governance` seguían en ejecución. No se declara CI completa hasta consultar el resultado terminal de los cuatro jobs.
+
+**Límite:** esto endurece la correlación del ejecutor, pero no prueba por sí solo el E2E cross-process SCC→CAYU. El siguiente paso es ampliar las pruebas E2E existentes, no crear otra ruta ni otro harness paralelo. Se mantiene SQLite; no se introduce PostgreSQL. No se fusiona el PR ni se habilita producción.
+
+
+### 12.1 Resultado de la primera CI del endurecimiento y corrección de fixtures
+
+Workflow `51974254804`: `opc_agents`, `scc_governance` y `scc-container` SUCCESS; `cayu-app` FAILURE (68 passed, 3 failed). Los tres fallos eran fixtures incompletos frente al contrato nuevo: dos sin identidad/generación nativa y uno sin lease expiry.
+
+Se corrigieron los fixtures en los tests ya existentes:
+- `cayu-app/tests/test_opportunity_worker.py` — commit `832430dcd92ac5f8401636fabbfc05184fac91a1`.
+- `cayu-app/tests/test_web_app.py` — commit `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`.
+
+No se cambió código de producción por estos tres fallos. Estado: **CI pendiente de repetición**; no declarar PASS.
+
+
+### 12.2 Reejecución CI de los fixtures corregidos
+
+Workflow `51974441072` (run #2258), commit `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`: **4/4 SUCCESS**.
+- CAYU: 71 passed, `cayu check` sin diagnostics, OPC ArtifactStore 4 passed.
+- SCC Governance: 721 passed, 34 subtests.
+- OPC Agents: 302 passed, 1 skipped.
+- Contenedor SCC: build/liveness/stop SUCCESS.
+- Una advertencia Starlette/httpx permanece visible.
+
+Esto valida el endurecimiento de identidad y las suites para ese commit; no acredita todavía la E2E integral cross-process. El run #2260 (`51974476877`) para el HEAD documental más reciente seguía en ejecución en la última consulta.
+
+
+### 12.3 CI del HEAD documental y verificación del modelo Task CAYU
+
+Workflow `51974476877` (run #2260), HEAD `9436f0519de89c45e59ff81f8beab9c1605611d5`: **4/4 jobs SUCCESS**.
+- CAYU: 71 passed; `cayu check` sin diagnostics; OPC ArtifactStore 4 passed.
+- SCC Governance: 721 passed, 34 subtests.
+- OPC Agents: 302 passed, 1 skipped.
+- SCC container: build/liveness/stop SUCCESS.
+- Advertencia Starlette/httpx visible y no bloqueante.
+
+Se inspeccionó además el código upstream exacto CAYU `v0.28.0`, `src/cayu/tasks/records.py`, clase `Task`: declara `worker_id`, `lease_expires_at` y `claim_generation`. La integración de claim utiliza campos reales del modelo fijado, no atributos inferidos.
+
+**Límite:** las suites de componentes están verdes; la E2E integral SCC HTTP→CAYU HTTP→worker independiente→ArtifactStore/readback→reconciliación sigue sin ejecutarse.
+
+
+### 12.4 Revalidación del HEAD de integración — run #2262
+
+HEAD validado `572c8ab08eb652f1e45fdd55335a6c230f17e658`; workflow `51974702884`: **4/4 SUCCESS**.
+- CAYU: 71 passed; check sin diagnostics; ArtifactStore adapter 4 passed.
+- SCC Governance: 721 passed, 34 subtests.
+- OPC Agents: 302 passed, 1 skipped.
+- SCC container: build/liveness/stop SUCCESS.
+- Warning Starlette/httpx no bloqueante.
+
+El HEAD documental actualiza este estado; la lógica de producción permanece igual. La E2E cross-process integral sigue pendiente.
+
+
+## 13. Consolidación canónica del repositorio y absorción de PRs — 2026-12-26
+
+### 13.1 Estado final de la consolidación
+
+Se redujo el inventario de 36 PR abiertos a **un único PR abierto: #1**. El PR #56 se integró en la rama fundacional de #1 mediante un merge commit con ambos historiales y se cerró como integrado en #1. No se fusionó `main`.
+
+- PR #1: único PR abierto; título `SCC-CAYU canonical platform consolidation`; base `main`; GitHub informa `mergeable=true` tras incorporar main como segundo padre. HEAD previo a esta actualización documental: `dd11a487fb2ed8d966af5be81de034ab740bff33`.
+- PR #56: cerrado como integrado en PR #1. Merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, padres: head consolidado de #56 `1fe466705391885ff94ec7083f8a9c8fc9adae35` y head anterior de #1 `f70468d5a17ba6fdf510686b02aec2c40e96721b`. La rama de #1 fue fast-forwarded a ese merge commit.
+- PR #5 y #6: cerrados como absorbidos en la cadena #1→#5→#6→#56.
+- PR #4: cerrado como supersedido; sus 17 rutas ya estaban en el árbol canónico con implementaciones posteriores.
+- PR #16: cerrado como absorbido tras portar el reviewer independiente y la verificación SCC; los contratos antiguos de receipt v1/usage aggregator no sustituyeron las implementaciones actuales.
+- PR #8, #9, #12, #14, #15, #17, #18, #19, #20, #21, #23–#38, #51, #52, #54 y #57: cerrados como absorbidos/supersedidos o reconciliados. PR #43–#49 ya estaban fusionados; #39–#42 y #50 se mantienen cerrados como historial.
+- No se creó una nueva rama de consolidación. Se trabajó sobre las ramas ya existentes de PR #56 y PR #1.
+
+### 13.2 Auditoría de absorción de PR #23–#38
+
+La auditoría recursiva documentada por PR #54 comparó el inventario de archivos de PR #23–#32 con el árbol de integración y encontró cero rutas ausentes. Los cambios compartidos se conciliaron en versiones más avanzadas: SQLiteStore único; SCC API con D3, HMAC y Route C; Agent Director con digest; CAYU con dispatch nativo, readback y pruebas. El árbol de integración también contiene los archivos de PR #33–#38: documentos rectores/ADR, decisiones y revisiones de recursos, evidencia E2E, stack de workload identity, mapping CAYU 0.28.0 y matriz de capacidades OpenCode.
+
+PR #20: `agent_preparation.py` ya era idéntico al actual y está consumido por `lifecycle_preparation.py`. Su adaptador antiguo `governed_admission.py` no se copió porque el camino operativo vigente es `opportunity_dispatch.py` + `TaskCreationOperation`, sin un segundo mecanismo de admission.
+
+### 13.3 AGENT-COMPONENTS-LAB
+
+Se absorbieron 45 archivos del PR #19 mediante commit `1224a4e1b79db5925b092ae445ce277d9854040c`, sin colisiones. Incluyen perfiles Prompt Engineering, Component Evaluation y Evaluation Evidence Reviewer; inventario inicial de 23 componentes y un slot histórico sin identificar; prompts DRAFT, metodología, manifiestos, cola, preflight CAYU 0.28.0 y validadores.
+
+La absorción versiona perfiles y contratos, no acredita agentes en ejecución ni componentes instalados/evaluados. La raíz local `/home/arki/AGENT-COMPONENTS-LAB` no se movió ni se duplicó como otro repositorio.
+
+### 13.4 ECC para OpenCode
+
+Se absorbieron 27 archivos del PR #8 y se amplió el test de digest existente. `vendor/ECC` queda fijado al commit upstream `794513ac4b188d2bca645a9e44e258c89c8ba92e` (ECC v2.2.3); commit de absorción `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
+
+ECC es una capacidad especializada de OpenCode; no reemplaza CAYU 0.28.0 ni adquiere autoridad SCC. No se inicializó el submódulo, no se ejecutó el instalador, no se hizo npm install ni se activaron hooks/permisos.
+
+### 13.5 Modelo empresarial, Project Director y runbook
+
+- PR #9 se integró en la sección 4 de `00-SCC-CAYU-REFINAL.md`: Dirección, Operaciones, Finanzas, Contabilidad, Administración, Compras/Logística, Talento, Legal/Cumplimiento, Tecnología, Gestión de Proyectos, divisiones técnicas y Calidad/Riesgo/Auditoría. Los perfiles de IA no sustituyen autoridad legal o profesional humana.
+- PR #18 se cerró como supersedido. Su arquitectura de seis capacidades transversales y memoria por dominio ya está en secciones 4–8 y en la implementación/contratos actuales; no se conservaron cuatro documentos históricos duplicados con estados obsoletos.
+- PR #14 se absorbió en `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`: workload HMAC, separación de workload principal y worker CAYU, claim generation, revocación y criterios de cancelación. No se añadió otro runbook.
+- PR #15 y #17 se verificaron byte a byte como ya presentes en el árbol canónico.
+
+### 13.6 Revisor independiente SCC: integración funcional
+
+Se portó la contribución de PR #16 al workflow existente:
+- Seis contribuciones model-backed en cinco fases: tres dictámenes independientes, Red Team, integrador y reviewer SCC independiente.
+- Reviewer registrado en GPU A400; RTX 3060 y RTX A400 son endpoints independientes. No se suman VRAM ni se configura multi-GPU.
+- El reviewer se ejecuta antes de verificación determinista/publicación. Rechazo o issue critical/important bloquea el dossier.
+- Reviewer identity, session, issues, suggestions y digest forman parte del dossier.
+- SCC verifica de forma independiente reviewer, digest, aprobación y ausencia de findings bloqueantes.
+- El presupuesto y la medición durable exigen las seis sesiones.
+- Se conserva receipt v2, workload identity y correlación de worker nativo con claim_generation.
+
+Archivos existentes actualizados: `cayu-app/agents/opportunity_gpu_registration.py`, sus pruebas, `cayu_opportunity_workflow.py`, `opportunity_contract.py`, pruebas de contrato y ArtifactStore, `cayu_evidence_verifier.py`, pruebas SCC, task registration, runbook y README. El antiguo agregador de cinco sesiones no es el camino activo: el workflow lee el accounting durable del session store CAYU. No se afirma inferencia GPU live.
+
+### 13.7 CI y correcciones observadas
+
+- Run #2258 (`51974441072`): 4/4 SUCCESS; CAYU 71 + ArtifactStore 4; SCC Governance 721 + 34 subtests; OPC Agents 302/1 skipped; SCC container build/liveness/stop.
+- Run #2260 (`51974476877`): 4/4 SUCCESS; CAYU `cayu check` sin diagnostics.
+- Run #2288 (`51977288124`): una expectativa de cinco llamadas `step()`; corregida para seis.
+- Run #2295 (`51977828108`): SCC esperaba cinco sesiones; corregido a seis.
+- Run #2299 (`51978095121`): una aserción esperaba 75 tokens y cuatro fixtures ArtifactStore omitían reviewer; corregidos.
+- Run #2301 (`51978344737`), HEAD `1fe466705391885ff94ec7083f8a9c8fc9adae35`: **4/4 SUCCESS**. CAYU 71 passed, `cayu check` diagnostics vacíos, ArtifactStore adapter 4 passed; OPC Agents 306 passed/1 skipped; SCC Governance 724 passed/34 subtests; SCC container build/start/liveness/stop SUCCESS. Advertencia Starlette/httpx no bloqueante.
+- El merge commit #1 `d8cc9e014f14d64aeacfd444deb02eb1c6b93272` y los documentos finales necesitan el CI de la cabeza actual; no se presume que el run #2301 cubra commits posteriores.
+
+### 13.8 Límites E2E y producción
+
+Las suites de componentes están verdes en run #2301. Todavía no hay evidencia de una única E2E live que levante SCC HTTP, CAYU HTTP y worker nativo como procesos independientes, use SQLite persistente y ArtifactStore real, ejecute receipt/readback/reconciliación y pruebe interrupción, recuperación y replay. Tampoco se ha demostrado inferencia GPU live ni terminación remota tras cancelación. No habilitar producción ni fusionar main por el mero PASS de componentes.
+
+### 13.9 Ramas remotas cerradas
+
+Los PR están cerrados, pero sus refs remotas no se borraron. El conector GitHub disponible permite cerrar PR y actualizar refs, pero no expone delete-ref. No se afirma que las ramas estén eliminadas. La rama activa de PR #1 (`feature/opc-agent-catalog-v1`) no debe borrarse.
+
+Refs cerradas conocidas para eliminación posterior, tras verificar que no sean base de otro PR abierto:
+`feat/opc-scc-authorization-adapter-v1`,
+`integration/scc-cayu-single-governed-worker`,
+`architecture/scc-governance-consolidation-20261219`,
+`integration/opencode-ecc-library`,
+`architecture/enterprise-operating-model-20261220`,
+`integration/scc-cayu-test-readiness-20261220`,
+`feat/scc-cayu-cockpit-foundation`,
+`fix/opportunity-independent-reviewer-20261221`,
+`docs/strategic-foundation-operating-model-20261221`,
+`docs/project-direction-and-memory-architecture-20261221`,
+`feat/agent-components-lab-inventory`,
+`feat/transversal-agent-preparation-20261222`,
+`docs/transversal-lifecycle-integration-gap-map-20261222`,
+`feat/scc-lifecycle-context-assembler-20261223`,
+`feat/d3-lifecycle-preparation-binding-20261223`,
+`feat/scc-development-identity-provider-20261223`,
+`feat/scc-resource-decisions-foundation-20261223`,
+`feat/scc-governance-decision-service-20261223`,
+`feat/scc-governance-resource-revisions-20261223`,
+`docs/e2e-acceptance-evidence-20261223`,
+`feat/scc-workload-identity-registry-20261223`,
+`feat/scc-service-deployment-boundary-20261223`,
+`feat/scc-governed-motor-bootstrap-20261223`,
+`test/scc-cross-process-workload-e2e-20261223`,
+`docs/00-scc-cayu-refinal-20261223`,
+`feat/scc-governance-resource-revisions-sync-20261223`,
+`docs/e2e-acceptance-evidence-sync-20261223`,
+`feat/scc-workload-identity-stack-sync-20261223`,
+`docs/cayu-0280-task-creation-boundary-20261223`,
+`docs/opencode-23-capabilities-phases-1-5-20261223`,
+`integration/qcid-copilot-lifecycle-20261225`,
+`integration/canonical-e2e-routes-20261225`,
+`ci/validate-full-pr23-32-absorption-20261226`,
+`docs/intake-evaluation-sequence-20261226`,
+`hardening/executor-attestation-e2e-20261226`.
+
+La eliminación remota de estas refs requiere una acción Git separada después de verificar su uso. No se borraron refs por una operación no disponible en el conector.
+
+
+### 13.10 Integración de main y servicios locales de inferencia
+
+Se incorporó la cabeza de `main` (`67a7686f232f1d2aad77b900ba22028d5538eb11`) en la rama fundacional de PR #1 mediante merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`. Se preservaron los cambios más avanzados de PR #1 en 17 rutas solapadas; 11 rutas solapadas eran idénticas. Se importaron 15 rutas de main que faltaban: `CHANGELOG.md`, ADR-0003, el protocolo de protección del repositorio (workflow y módulos) y el preset de servicios locales de inferencia.
+
+Los servicios systemd de RTX 3060 y RTX A400 permanecen separados; los endpoints se ajustaron a los puertos locales 11800 y 11801. Los scripts `deploy/inference/install.sh` y `verify.sh` cumplen la preferencia de no usar `set` ni `exit`; no se ejecutaron ni habilitaron. Se mantienen como procedimientos revisables, no como evidencia de despliegue.
+
+Se omitió el launcher antiguo `cayu-app/scripts/run_cayu_http_server.py` para no introducir un segundo entrypoint HTTP; el camino vigente es CAYU CLI `cayu serve` con el router integrado. La copia documental antigua bajo `docs/00-RUTA...` se mantiene como puntero; la E2E canónica está en la raíz.
+
+El PR #1 quedó `mergeable=true` y `mergeable_state=clean`. Workflow #2316 terminó 4/4 SUCCESS en el HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`. No se fusionó main ni se habilitó producción.
+
+
+### 13.11 Validación final de la integración — run #2316
+
+Workflow `51979532270`, HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`: **4/4 SUCCESS**. CAYU 71 passed + ArtifactStore 4 passed y `cayu check` sin diagnostics; OPC Agents 306 passed/1 skipped; SCC Governance 724 passed/34 subtests; SCC container build/start/liveness/stop SUCCESS. Permanece una advertencia no bloqueante Starlette/httpx.
+
+GitHub confirma el único PR abierto (#1) como `mergeable=true`, `mergeable_state=clean`. No se fusionó automáticamente a main. Las pruebas de componentes no equivalen a la E2E integral ni a producción.
+
+
+### 13.12 Pruebas de importación y configuración local
+
+Se añadió `packages/opc_agents/tests/test_protection_and_inference_presets.py` para importar el protocolo de protección sin side effects, comprobar separación GPU/puertos 11800/11801 y validar sintaxis de los scripts de despliegue, además de impedir comandos shell `set`/`exit`. No se ejecutan instaladores ni se habilitan servicios. CI pendiente.
+
+
+### 13.13 Ajuste de prueba de mapeo GPU
+
+El unit file usa `SCC_LLAMA_3060_DEVICE`/`SCC_LLAMA_A400_DEVICE` desde EnvironmentFile, no literales CUDA0/CUDA1 en ExecStart. Se ajustó la prueba para verificar variables y valores efectivos del env example, conservando endpoints independientes. Commit `d63f8cfc14a77a40407b80031b7349f866a526cf`. CI pendiente.
+
+
+### 13.14 Preflight del worker y recibo v2
+
+Se endureció el preflight del worker CAYU para exigir los seis agentes, incluido `scc.reviewer`. Las pruebas comprueban que la ausencia del reviewer bloquea el arranque antes del preflight GPU y que el handler reporta receipt v2 con executor identity y claim generation. Commits `95c10c8390d6272b8c8a3211bf7c955ac6c07d6a`, `3d34a4b0af235b984c8620660cbae05572aafbca`. CI pendiente.
+
+
+### 13.15 Dependencias CAYU alineadas a SQLite exclusivo
+
+Se eliminó el extra `postgres` de la dependencia CAYU 0.28.0 en `cayu-app/pyproject.toml`; queda `cayu[otel,server]==0.28.0`. La sesión usa SQLite en `data/cayu.db`. No se instala PostgreSQL. Commit `eef75b220a5b0b7513961c3a2ac484f2fc6bbfe3`. CI pendiente.
+
+
+### 13.16 Enforcement SQLite-only en la composición CAYU
+
+`configuration/storage.py` ahora rechaza PostgreSQL URLs antes de abrir stores, elimina el uso de `PostgresTaskStepStore` y siempre construye `SQLiteTaskStepStore`. Se añadió prueba de rechazo de `CAYU_DATABASE_URL=postgresql://...`. Commits `961c9154a8853d21d53ce54841c4f3f50452fa38`, `15921e40d2001ebe2571821e0ebe47b8bbcac5cf`. CI pendiente.
+
+
+### 13.17 Absorción de uso durable en un único módulo
+
+Se eliminó el agregador duplicado de `cayu_opportunity_workflow.py` y se mantuvo `opportunity_usage.py` como único dueño de la medición durable. El contrato exige seis sesiones; pruebas actualizadas para sumas y ausencia de uso. Commits `6aad9128e4e5438e6b6a0851f7562a142a10d196`, `e7285f5e149b53790f0fa4a2e95f76aaca7f1437`, `84b402b977aa220596e3e6508cbd3cebabeaf47f`, `2f82222ac299f391957df92b6cec30873c6a211a`. CI pendiente.
+
+
+### 13.18 Ajuste de aserción aritmética de uso
+
+La primera CI del agregador único reportó 308 passed, 1 skipped y una sola aserción que esperaba 42 tokens; la suma de los seis fixtures es 48. Se corrigió en `b2269b486eb3948e2826887a8f6c02d51f08be73`. CI pendiente.
+
+
+### 13.19 CI final de SQLite-only y uso durable — run #2374
+
+Workflow `51980855684`, HEAD `27b1072caa769f7f661826b8cbdff454cf8cae52`: **4/4 SUCCESS**. OPC Agents 309 passed/1 skipped; CAYU 72 passed + ArtifactStore adapter 4 passed y `cayu check` sin diagnostics; SCC Governance 724 passed/34 subtests; SCC container build/liveness/stop SUCCESS. Una advertencia Starlette/httpx no bloqueante.
+
+Validado: uso durable consolidado en un solo módulo y seis sesiones; runtime CAYU SQLite-only con rechazo de PostgreSQL; worker preflight exige reviewer; pruebas de protección y presets GPU. No equivale a E2E live completa.
+
+
+## 13.20 Proceso nativo CAYU worker en Compose — 2026-12-26
+
+Se cerró una brecha de composición de despliegue: Compose levantaba SCC y CAYU HTTP, pero no declaraba el proceso nativo `cayu worker opportunity`. Se reutilizó el entrypoint de contenedor existente y se añadió el servicio `cayu-worker` bajo el perfil opt-in `worker`; no se creó otro worker ni otra ruta de código.
+
+- `deploy/entrypoint.sh` admite el subcomando `worker` y delega al CLI oficial CAYU 0.28.0.
+- `compose.yaml` declara el worker con el mismo volumen `cayu_data:/opt/cayu/data` que el servidor CAYU, para compartir SQLite y ArtifactStore.
+- Los endpoints GPU dentro del contenedor apuntan a `host.docker.internal:11800/11801`, con `host-gateway` en Linux. Los servidores del host deben escuchar en una interfaz accesible desde el bridge; el firewall debe restringir el acceso.
+- El perfil es opt-in: no arranca hasta que el operador verifique los dos modelos, credenciales SCC y configuración. Esto evita que un worker no preparado reclame tareas.
+- `OPERATIONS.md` contiene el procedimiento de arranque y parada. No se cambia SCC ni se introduce PostgreSQL.
+
+**Validación pendiente para este cambio:** CI de la nueva cabeza y `docker compose config` en un host Docker. No se declara que el worker esté arrancado ni que la inferencia GPU esté disponible.
+
+
+## 13.21 CI valida también el grafo Compose — 2026-12-26
+
+Se añadió al job `scc-container` del workflow existente `.github/workflows/test.yml` el paso `docker compose config --quiet`, usando `.env.example` como base temporal. Así, los cambios de Compose —incluido el perfil opt-in `cayu-worker`— se validan en CI junto al build/liveness de SCC. No se añaden workflows ni PRs paralelos.
+
+Commit del workflow: `e5773dacb229b3474120faa2811b5b5e03244469`. Run disparado: `51983391762` (#2385), pendiente en la última consulta. No declarar PASS hasta que los cuatro jobs terminen.
+
+
+## 13.22 Corrección del resumen ejecutivo del README — seis contribuciones — 2026-12-26
+
+Se corrigió una inconsistencia documental en el README raíz: describía cinco agentes aunque el workflow, el preflight y las pruebas canónicas exigen seis contribuciones model-backed. El README ahora incluye al revisor independiente SCC y lo asigna al endpoint RTX A400/Gemma 4 E2B, junto con Technical y Red Team. La asignación RTX 3060 permanece Strategy, Financial e Integrator. Se actualizó el enlace descriptivo del runbook a seis agentes.
+
+No se modificó el workflow ni el runtime en esta corrección. Commit README: `7d5b2c331deda4639469c20e4ca18f9acf4d38c1`.

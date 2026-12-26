@@ -2,11 +2,11 @@
 ## Documento rector vivo: empresa, arquitectura, estado y plan integral de evolución
 
 **Identificador:** SCC-CAYU-00  
-**Versión:** 1.4.0  
-**Fecha de actualización:** 2026-12-25  
-**Estado:** documento rector vivo; edición 1.4.0 — consolidación de arquitectura y precedencia documental  
+**Versión:** 1.6.0  
+**Fecha de actualización:** 2026-12-26  
+**Estado:** documento rector vivo; edición 1.6.0 — secuencia normativa de ingreso, estudios previos, decisión y ejecución  
 **Repositorio:** `YvanCastilloQuezada/SCC-CAYU`  
-**Rama de consolidación:** `consolidation/scc-cayu-canonical-20261225`  
+**Rama de integración:** `integration/canonical-e2e-routes-20261225`  
 **Propietario de las decisiones:** titular del proyecto SCC-CAYU  
 **Autoridad de gobierno:** SCC  
 **Motor operativo:** CAYU 0.28.0
@@ -89,26 +89,52 @@ IA-LAB se mantiene como software independiente. Cualquier conexión con SCC-CAYU
 
 La prioridad comercial de los productos verticales no se considera validada por el mero hecho de estar documentada.
 
-# 4. Organización de la fábrica de software
+# 4. Organización empresarial y fábrica de software
 
-El estándar operativo define áreas funcionales permanentes. No significa crear un microservicio o agente permanente por cada cargo. Los equipos de proyecto son temporales y se conforman según el trabajo real.
+SCC representa una organización empresarial permanente y, dentro de ella, las capacidades de producción de software. No es solo un servicio técnico de autorizaciones. Las áreas se modelan como mandatos, responsabilidades, autoridad, procesos, indicadores, recursos y rutas de escalamiento; no se crea un microservicio ni un agente permanente por cada cargo.
 
-Áreas funcionales:
-1. Dirección General y Dirección de Producto.
-2. Gestión de Producto y Análisis de Negocio.
-3. Dirección y Gestión de Proyectos/Programas.
-4. Ingeniería de Requisitos.
-5. Arquitectura y Diseño de Software.
-6. Ingeniería y Desarrollo.
-7. Ingeniería de Integración.
-8. Ingeniería de Calidad y Pruebas.
-9. Seguridad, Privacidad y Cumplimiento.
-10. DevOps, Plataforma y SRE.
-11. Documentación y Experiencia de Desarrollo.
-12. Operaciones y Soporte.
-13. Calidad y Mejora Continua.
+## 4.1 Áreas empresariales permanentes
 
-Cada paquete de trabajo debe tener responsable accountable, colaboradores, revisor independiente cuando corresponda, dependencias, alcance, evidencia y criterio de aceptación. Los roles se asignan por competencia demostrada; no se sobredimensiona el equipo ni se convoca un roster fijo para todas las tareas.
+1. **Dirección General:** estrategia, objetivos, portafolio, prioridades, decisiones ejecutivas y rendición de cuentas.
+2. **Chief of Staff / Coordinación Ejecutiva:** seguimiento de prioridades y acciones inter-área; no sustituye al Project Director.
+3. **Operaciones / COO:** procesos administrativos y operativos, capacidad, productividad, niveles de servicio y coordinación de recursos.
+4. **Finanzas / CFO:** presupuestos de negocio y proyecto, flujo de caja, previsiones, rentabilidad, riesgo financiero y reportes.
+5. **Contabilidad / Controller:** registros, conciliaciones, cuentas por pagar/cobrar, controles y evidencia tributaria/financiera, conforme a requisitos profesionales y legales locales.
+6. **Administración:** gestión documental, contratos, registros de proveedores y soporte organizacional.
+7. **Logística y Compras:** requerimientos, cotizaciones, proveedores, solicitudes y autorizaciones de compra, activos e inventario.
+8. **Recursos Humanos y Talento:** perfiles de competencia, capacidad, asignación, incorporación y desempeño de recursos humanos y de IA.
+9. **Legal y Cumplimiento:** obligaciones, revisión contractual/regulatoria y escalamiento a asesoría humana calificada.
+10. **Tecnología y Sistemas de Información:** infraestructura, ciberseguridad, catálogo de modelos/runtime, administración de accesos y operaciones técnicas.
+11. **Gestión de Proyectos y Operaciones de Entrega:** cartera, planificación, dependencias, calendario, costes, entregables, riesgos y aceptación.
+12. **Divisiones técnicas:** arquitectura, ingeniería, software, urbanismo, paisajismo, investigación, diseño, construcción u otras especialidades requeridas por el portafolio.
+13. **Calidad, Riesgo y Auditoría:** verificación independiente, evidencia, cumplimiento, incidentes y trazabilidad.
+
+Los cargos de Finanzas, Contabilidad, Compras, Legal y otros roles no otorgan autoridad legal ni profesional por existir como perfiles de IA. Las decisiones reservadas a personas o profesionales habilitados siguen requiriendo la autoridad correspondiente.
+
+## 4.2 Especialidades de la fábrica de software
+
+Dentro de las áreas anteriores, la fábrica de software organiza responsabilidades especializadas:
+- Gestión de Producto y Análisis de Negocio.
+- Ingeniería de Requisitos.
+- Arquitectura y Diseño de Software.
+- Ingeniería y Desarrollo.
+- Ingeniería de Integración.
+- Ingeniería de Calidad y Pruebas.
+- Seguridad, Privacidad y Cumplimiento.
+- DevOps, Plataforma y SRE.
+- Documentación y Experiencia de Desarrollo.
+- Operaciones y Soporte.
+- Calidad y Mejora Continua.
+
+Las áreas permanentes no se confunden con los equipos de proyecto. Cada encargo forma un equipo multidisciplinario temporal según sus competencias, riesgo y alcance. Cada paquete de trabajo tiene un único responsable accountable, colaboradores, revisor independiente cuando corresponda, dependencias, alcance, evidencia y criterio de aceptación. No se convoca un roster fijo para todas las tareas.
+
+## 4.3 Separación de autoridad y ejecución
+
+- SCC mantiene estructura, políticas, delegaciones, autoridad empresarial, presupuesto, decisiones, memoria institucional, auditoría y aceptación.
+- CAYU 0.28.0 coordina la ejecución operativa y administra tareas, workers, leases, workflows, recuperación y evidencia.
+- OpenCode + ECC proveen capacidades especializadas de ingeniería dentro de permisos acotados.
+- Finanzas de negocio/proyecto y límites de cómputo/runtime son dominios distintos; se relacionan para reportes, pero no se confunden.
+- Ningún resultado exitoso de un agente constituye por sí solo aprobación financiera, contractual, legal o aceptación del proyecto.
 
 # 5. Seis capacidades transversales
 
@@ -159,40 +185,62 @@ No son tres ciclos competidores. Se relacionan por trazabilidad y mapeo; no se i
 
 Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director y QCID atraviesan este ciclo. La clasificación decide qué ruta corresponde. Las etapas se activan según el encargo y no como una secuencia ciega de llamadas a agentes.
 
-## 6.2 Ruta A — Producto o software nuevo (10 etapas)
+## 6.2 Ruta A — Producto o software nuevo (12 fases)
 
-| Código | Etapa | Propósito |
+| Código | Fase | Resultado obligatorio |
 |---|---|---|
-| A1 | Estudios preliminares | Investigar problema, usuarios, contexto, alternativas, mercado e hipótesis |
-| A2 | Preinversión | Evaluar oportunidad comercial, técnica, legal y financiera; justificar inversión |
-| A3 | Anteproyecto de producto | Definir concepto, propuesta de valor, alcance inicial, usuarios y blueprint |
-| A4 | Factibilidad | Comprobar viabilidad comercial, técnica, legal, financiera y operativa |
-| A5 | Plan de negocio | Establecer modelo de negocio, estrategia, recursos, economía y comercialización |
-| A6 | Desarrollo | Construir el producto con requisitos, arquitectura, ingeniería y pruebas |
-| A7 | Ejecución e implementación | Preparar y realizar implantación controlada y transferencia |
-| A8 | Lanzamiento y comercialización | Preparar oferta, canales, marketing, ventas e incorporación |
-| A9 | Operación y mantenimiento | Prestar el servicio, monitorear, soportar, mantener y asegurar continuidad |
-| A10 | Optimización y evolución | Medir resultados, priorizar mejoras, gestionar deuda e innovación |
+| A1 | Recepción y registro de necesidad | Encargo, patrocinador, problema inicial y contexto |
+| A2 | Discovery de producto | Usuarios, problema, mercado, alternativas y evidencia |
+| A3 | Prefactibilidad | Filtro comercial, técnico, legal, financiero y operativo |
+| A4 | Factibilidad | Costos, beneficios, riesgos, recursos, arquitectura viable y escenarios |
+| A5 | Decisión de inversión SCC | Decisión explícita: aprobar, rechazar, aplazar o piloto limitado |
+| A6 | Definición de producto y requisitos | Alcance, reglas, requisitos funcionales/no funcionales y aceptación |
+| A7 | Diseño UX/UI y arquitectura | Experiencia, datos, componentes, arquitectura y ADR |
+| A8 | Seguridad, integración y estrategia de pruebas | Threat model, contratos, pruebas y diseño operativo |
+| A9 | Revisión formal de diseño | Revisión especializada, hallazgos y resolución de bloqueantes |
+| A10 | Especificación técnica y línea base | Design Package de 11 artefactos versionado y Snapshot/digest |
+| A11 | Autorización SCC y ejecución CAYU | Autorización para el Snapshot exacto y ejecución controlada |
+| A12 | Verificación, aceptación y operación | QCID, aceptación SCC, lanzamiento autorizado y operación |
 
-A1–A4 y A5–A10 tienen documentos de definición en la rama de catálogo OPC. La presencia de estos contratos y documentos no demuestra por sí sola que todas las actividades de investigación, evaluación, producción y aceptación se ejecuten automáticamente de extremo a extremo.
+La fase A5 no se sustituye por una recomendación de agentes. A11 no puede despachar un Snapshot distinto del autorizado. La calculadora científica piloto debe recorrer las fases aplicables; el piloto no exime de los controles de inversión, diseño, seguridad ni aceptación.
 
-**Regla crítica:** la calculadora científica piloto no debe saltarse los estudios previos que correspondan. Primero se define la necesidad y se evalúa el producto mediante Ruta A; luego se desarrolla y acepta.
+## 6.3 Ruta B — Producto o software existente (12 fases)
 
-## 6.3 Ruta B — Producto o software existente (7 etapas)
-
-| Código | Etapa | Propósito |
+| Código | Fase | Resultado obligatorio |
 |---|---|---|
-| B1 | Diagnóstico y descubrimiento | Inventariar y levantar línea base verificable; solo lectura |
-| B2 | Evaluación de estado y viabilidad | Evaluar arquitectura, calidad, seguridad, operación, economía y riesgos |
-| B3 | Estrategia de intervención | Decidir continuar, recuperar, modernizar, mejorar, transformar, reemplazar o cerrar |
-| B4 | Arquitectura y plan objetivo | Definir destino, brechas, migración, recursos, riesgos y criterios de aceptación |
-| B5 | Ejecución controlada | Ejecutar cambios trazables, reversibles y autorizados |
-| B6 | Validación y aceptación | Verificar los cambios de B5, regresiones, seguridad, datos y aceptación |
-| B7 | Operación y evolución | Transferir a operación, medir, mantener y evolucionar |
+| B1 | Recepción e identificación del activo | Mandato, propietario, límites y criticidad |
+| B2 | Discovery e inventario de solo lectura | Repositorios, versiones, usuarios, datos, servicios y dependencias |
+| B3 | Línea base as-is y evidencia | Arquitectura, comportamiento, pruebas, operación e incidentes |
+| B4 | Diagnóstico de salud y deuda | Calidad, seguridad, mantenibilidad, deuda y riesgos priorizados |
+| B5 | Prefactibilidad de intervención | Opciones iniciales, restricciones y viabilidad preliminar |
+| B6 | Factibilidad y escenarios | Costos, beneficios, recursos, riesgos, migración y reversibilidad |
+| B7 | Decisión SCC de intervención | Continuar, recuperar, mejorar, modernizar, transformar, reemplazar o cerrar |
+| B8 | Requisitos y arquitectura to-be | Brechas, requisitos, ADR, compatibilidad y contratos |
+| B9 | Diseño de migración, seguridad y pruebas | Datos, coexistencia, rollback, threat model y estrategia de pruebas |
+| B10 | Revisión formal y línea base | Design Package, cambios autorizables y Snapshot/digest |
+| B11 | Autorización SCC y ejecución CAYU | Cambios exactos autorizados, trazables y reversibles |
+| B12 | Verificación, aceptación y operación | Regresión, integridad, QCID, aceptación y evolución |
 
-B1 es de solo lectura salvo autorización separada para acciones con efectos. B6 debe validar el conjunto completo de cambios de B5; no puede omitir cambios ni introducir cambios nuevos durante la validación.
+B1–B3 son de solo lectura salvo autorización separada para acciones con efectos. Las siete etapas del documento especializado `docs/ROUTE_B_EXISTING_PRODUCT.md` se conservan como agrupaciones funcionales: B1–B3 cubren diagnóstico/descubrimiento; B4–B6 evaluación/viabilidad; B7 estrategia; B8–B10 arquitectura, diseño y línea base; B11 ejecución; B12 validación, aceptación y transferencia a operación. Esta correspondencia no crea una segunda ruta ni invalida los controles específicos del documento especializado.
 
-Ruta A crea un producto nuevo. Ruta B transforma un activo existente preservando su historia, datos, dependencias y continuidad. Comparten SCC, CAYU, capacidades, políticas y contratos comunes, pero conservan expedientes, estados, decisiones y criterios propios.
+## 6.4 Ruta C — Iniciativa híbrida (12 fases)
+
+| Código | Fase | Resultado obligatorio |
+|---|---|---|
+| C1 | Recepción del encargo híbrido | Necesidad, activos existentes y capacidad nueva solicitada |
+| C2 | Clasificación y partición de alcance | Workstreams nuevo, existente y compartido/interfaz |
+| C3 | Discovery de la capacidad nueva | Usuarios, problema, mercado, alternativas y oportunidad |
+| C4 | Diagnóstico as-is de activos existentes | Línea base, dependencias, datos, interfaces y riesgos |
+| C5 | Prefactibilidad y factibilidad integradas | Viabilidad por workstream y viabilidad de integración |
+| C6 | Decisión SCC de inversión/intervención | Decisión y condiciones diferenciadas por workstream |
+| C7 | Requisitos y arquitectura integrada | To-be, límites, interfaces, datos, ADR y compatibilidad |
+| C8 | Seguridad, migración, integración y pruebas | Threat model, contratos, coexistencia, rollback y pruebas |
+| C9 | Revisión formal multidisciplinaria | Revisión cruzada de workstreams y resolución de bloqueantes |
+| C10 | Design Package y línea base integrada | Artefactos, responsables, criterios y Snapshot/digest |
+| C11 | Autorización SCC y ejecución CAYU | Ejecución gobernada por workstream y dependencias |
+| C12 | Verificación, aceptación y operación | Aceptación diferenciada y del conjunto, transición y evolución |
+
+Ruta C no es un tercer motor. Aplica discovery y factibilidad de Ruta A a la capacidad nueva, y diagnóstico/intervención de Ruta B a cada activo existente. Mantiene expedientes y criterios diferenciados por workstream, con un único paquete integrado y trazabilidad de interfaces.
 
 ## 6.4 Estándar de producción: 14 etapas y 12 gates
 
@@ -217,26 +265,73 @@ Sus gates G0–G11 controlan claridad y autoridad del encargo, comprensión del 
 
 Estos 14 pasos describen la disciplina de producción de software. Se mapean sobre el ciclo general de nueve etapas y la ruta A o B correspondiente. No deben convertirse en una segunda implementación del ciclo general ni en un sustituto de las rutas.
 
-# 7. Flujo operativo integrado
+# 7. Flujo operativo integrado — secuencia de ingreso, evaluación y ejecución
 
-El flujo de referencia es:
+## 7.1 Principio de entrada
 
-1. Propietario/cliente presenta necesidad.
-2. Copilot y Memory Manager recuperan contexto y aclaran la solicitud.
-3. SCC registra dirección, autoridad, proyecto, límites y decisiones.
-4. Investigación y clasificación determinan Ruta A o Ruta B.
-5. Project Director organiza objetivos, requisitos, alcance, riesgos y plan.
-6. Agent Selector propone el equipo mínimo competente y revisores independientes.
-7. Prompt Director prepara paquetes de trabajo versionados, trazables y acotados.
-8. SCC valida el Snapshot exacto y emite la autorización aplicable.
-9. CAYU 0.28.0 coordina tareas y workers dentro del ámbito autorizado.
-10. OpenCode y capacidades aprobadas realizan el trabajo técnico.
-11. QCID y los verificadores independientes evalúan calidad y evidencia durante el ciclo.
-12. CAYU conserva resultados operativos, tareas, eventos, artefactos y recibos.
-13. SCC verifica cumplimiento, toma decisiones de gobierno y registra aceptación/rechazo.
-14. El producto pasa a operación y mantenimiento; QCID mide resultados y alimenta mejora continua.
+El usuario nuevo presenta su pedido al **Copiloto** desde el SCC-CAYU Cockpit o el canal conversacional habilitado. El usuario no tiene que conocer los componentes internos ni elegir agentes. Copilot es la puerta de entrada y coordinador conversacional; no es autoridad de gobierno, no aprueba inversión y no despacha ejecución por sí mismo.
 
-Los pasos se adaptan al tipo de trabajo. La secuencia no autoriza efectos externos automáticamente. Toda transición debe respetar la autoridad SCC y los mecanismos nativos de CAYU.
+Copilot entrega el pedido a SCC para su **registro administrativo**. El registro crea trazabilidad del encargo, pero no significa que la necesidad esté validada, que el proyecto haya sido aprobado, que exista una línea base de objetivos ni que se autorice trabajo productivo.
+
+## 7.2 Secuencia normativa
+
+1. **Recepción conversacional — Copilot.** Recibe la necesidad, problema, oportunidad o solicitud en los términos del usuario. Distingue hechos, hipótesis, preferencias, restricciones conocidas y datos faltantes. No fuerza al usuario a presentar requisitos o una solución cerrada.
+2. **Registro administrativo — SCC.** Registra el encargo y su procedencia: solicitante/patrocinador declarado, fecha, canal, descripción original, responsable de seguimiento, estado y referencias iniciales. Conserva la solicitud original y su trazabilidad. Estado inicial: recibido/pendiente de evaluación; nunca aprobado por defecto.
+3. **Recuperación de contexto — Memory Manager.** Recupera antecedentes pertinentes, decisiones, documentos, activos, restricciones y lecciones con procedencia y vigencia. Copilot presenta preguntas para resolver contradicciones o vacíos. No se inventan antecedentes.
+4. **Dirección y clasificación preliminar — Project Director + SCC.** Project Director organiza el expediente inicial, identifica la clase de necesidad y propone ruta preliminar A, B o C. SCC conserva la autoridad sobre titularidad, mandato, límites y decisiones. La clasificación es provisional y puede cambiar con evidencia; Q es trabajo transversal de calidad/remediación, no una cuarta ruta equivalente.
+5. **Discovery / estudios previos — Project Director y especialistas.** Investiga el problema y la necesidad real: usuarios, contexto, evidencia, causas, alternativas, situación actual, mercado cuando corresponda, restricciones, riesgos y valor potencial. No convierte la solución sugerida por el solicitante en requisito obligatorio sin contrastarla. Ruta B comienza con inventario y diagnóstico de solo lectura; Ruta C separa capacidad nueva y activos existentes.
+6. **Prefactibilidad — equipo de evaluación.** Aplica filtros preliminares comercial, técnico, económico-financiero, legal/regulatorio, organizacional, operativo, seguridad y datos, según pertinencia. Compara alternativas y descarta temprano opciones inviables. Recomienda continuar, reformular, pilotear, aplazar o detener; no autoriza ejecución.
+7. **Factibilidad — equipo de evaluación + Project Director.** Para las alternativas que superan prefactibilidad, desarrolla escenarios, costos, beneficios, recursos, dependencias, arquitectura viable, riesgos, cronograma de alto nivel, sostenibilidad y condiciones de éxito. Declara supuestos, incertidumbre, fuentes y confianza. No se confunde con diseño detallado.
+8. **Decisión de inversión/intervención — SCC.** Con el expediente y la recomendación, SCC decide explícitamente: aprobar para definición, aprobar piloto limitado, devolver para completar, aplazar o rechazar. Registra decisión, autoridad, condiciones, presupuesto y alcance. Sin decisión favorable no se inicia la definición completa ni la ejecución productiva.
+9. **Definición del encargo — Project Director.** Solo después de la decisión favorable se establecen objetivos verificables, resultados, alcance dentro/fuera, requisitos, indicadores, restricciones, criterios de aceptación, responsables e hitos. Los objetivos iniciales del usuario se conservan como intención/hipótesis y se refinan con evidencia; no se tratan como objetivos aprobados.
+10. **Diseño y selección de solución — especialistas + Project Director.** Se desarrollan y comparan alternativas de producto/solución, requisitos, UX/UI, arquitectura, datos, integraciones, seguridad y pruebas. Se justifica la alternativa seleccionada con criterios explícitos y ADR cuando corresponda. Agent Selector propone perfiles y revisores independientes; Prompt Director prepara encargos versionados y acotados.
+11. **Revisión formal, paquete de diseño y línea base.** Se revisan calidad, seguridad, factibilidad actualizada, costos, dependencias, operación, riesgos y criterios de aceptación. Se completa el Design Package aplicable y se fija Snapshot inmutable con digest. Hallazgos bloqueantes deben resolverse o recibir disposición SCC explícita.
+12. **Autorización y despacho gobernado — SCC.** SCC autoriza el Snapshot y digest exactos, con identidad, alcance, motor y límites definidos. Agent Selector y Prompt Director preparan asignación y paquete de trabajo dentro de esa autorización. El despacho consume esa autorización; no crea otra ni amplía el alcance.
+13. **Ejecución — CAYU 0.28.0.** CAYU reclama y ejecuta tareas mediante mecanismos nativos, workers y workflows, respetando autorización, identidad, fencing y límites. OpenCode y capacidades aprobadas realizan el trabajo técnico. No se habilitan efectos externos por la mera existencia de una tarea.
+14. **Supervisión, verificación y aceptación — QCID + SCC.** Se contrastan entregables con criterios, Snapshot, autorización, intent, ejecutor, tarea, recibos y artefactos. QCID supervisa calidad; verificadores independientes evalúan evidencia. SCC acepta, rechaza o solicita corrección. La terminación de una tarea no equivale a aceptación.
+15. **Operación, aprendizaje y continuidad — SCC + Project Director + Copilot + QCID.** Tras aceptación y autorización de release aplicable, el producto pasa a operación. Se miden resultados, incidencias, costos y valor; QCID alimenta lecciones y mejora. La replanificación crea revisiones versionadas.
+
+## 7.3 Separación obligatoria de decisiones
+
+| Concepto | Significa | No significa |
+|---|---|---|
+| Recepción | El usuario comunicó una necesidad | Problema validado |
+| Registro SCC | Existe expediente trazable | Aprobación, inversión ni autorización |
+| Clasificación preliminar | Ruta inicial de evaluación | Decisión definitiva |
+| Discovery | Investigación y contraste de la necesidad | Aceptar la solución sugerida |
+| Prefactibilidad | Filtro temprano de alternativas | Diseño detallado ni autorización |
+| Factibilidad | Evaluación profunda de escenarios viables | Aprobación automática |
+| Decisión SCC | Mandato explícito para avanzar o detenerse | Autorización de ejecución de cualquier versión |
+| Definición | Objetivos, alcance y aceptación formalizados | Repetir sin contraste la solicitud inicial |
+| Diseño | Solución seleccionada y especificada | Permiso para desplegar |
+| Snapshot + autorización | Línea base exacta aprobada | Permiso para modificarla después |
+| Ejecución CAYU | Trabajo dentro del alcance autorizado | Aceptación automática |
+
+## 7.4 Reglas de transición y endurecimiento
+
+- Cada transición declara entrada, responsable, evidencia mínima, salida, criterio de paso, motivos de devolución y autoridad de excepción.
+- El expediente conserva solicitud original, revisiones, fuentes, supuestos, decisiones y responsables.
+- La ruta puede revisarse si Discovery demuestra que la clasificación inicial era incorrecta; el cambio queda motivado y trazado.
+- Los estudios previos son proporcionales al riesgo, costo, incertidumbre y reversibilidad. Ligereza no significa omitir controles críticos.
+- No exigir objetivos de producto completamente definidos antes de Discovery. Sí se registra una intención inicial, que puede ser incompleta.
+- La decisión de inversión SCC es distinta de la autorización de ejecución del Snapshot.
+- La autorización se vincula a Snapshot/digest exactos. Cambios materiales requieren revisión y decisión según política.
+- A/B/C conservan sus doce fases canónicas de las secciones 6.2–6.4. Este flujo las articula, no las sustituye.
+- Las 14 etapas de AI Software Factory y gates G0–G11 se mapean sobre el flujo. No se describe enforcement runtime sin código y prueba que lo demuestren.
+- Copilot, Memory Manager, Project Director, Agent Selector, Prompt Director y QCID atraviesan el ciclo según su responsabilidad; no son una cadena mecánica de llamadas.
+
+## 7.5 Mapeo con el ciclo general y las rutas
+
+| Flujo operativo | Ciclo general | Ruta A | Ruta B | Ruta C |
+|---|---|---|---|---|
+| Recepción y registro | 1. Recepción y continuidad | A1 | B1 | C1 |
+| Contexto, clasificación y Discovery | 2. Investigación y clasificación | A2 | B2–B4 | C2–C4 |
+| Prefactibilidad, factibilidad y decisión SCC | 2–3. Investigación / Definición | A3–A5 | B5–B7 | C5–C6 |
+| Definición y diseño | 3–5. Definición / Planificación / Preparación | A6–A10 | B8–B10 | C7–C10 |
+| Autorización y ejecución | 5–6. Preparación / Ejecución | A11 | B11 | C11 |
+| Verificación, aceptación y operación | 7–9. Supervisión / Aceptación / Continuidad | A12 | B12 | C12 |
+
+Este mapeo no afirma que todos los pasos estén automatizados. La madurez real se registra en la sección 8 y en evidencia de pruebas.
 
 # 8. Estado consolidado: qué existe y cómo debe interpretarse
 
@@ -787,6 +882,7 @@ La instrucción de evolución es **absorber e integrar primero; retirar después
 ## 16.2 Qué se retira y qué no
 
 Retirar:
+- CAYU 0.27.0 y sus entrypoints, dependencias y artefactos operativos asociados de la línea activa; la cuarentena es una restricción de exclusión, no una versión alternativa. La evidencia histórica de Git puede conservarse, pero no se copia ni ejecuta en la línea activa;
 - duplicados de motores, dispatchers, workers, stores, registries, routers o ciclos;
 - entrypoints históricos sustituidos por rutas activas;
 - dependencias que ya no se importan ni son requeridas;
@@ -839,59 +935,44 @@ Esta sección resuelve la precedencia entre los marcos de trabajo. No crea un fl
 3. Los contratos técnicos, ADR, pruebas y runbooks concretan interfaces y evidencia. No pueden redefinir por sí solos la autoridad SCC, el motor CAYU ni las rutas aprobadas.
 4. Un documento antiguo que contradiga este documento queda subordinado y debe actualizarse o marcarse expresamente como histórico/supersedido. No se puede usar como descripción del estado vigente.
 
-## 18.2 Ruta A: integración obligatoria de estudios previos
+## 18.2 Rutas A, B y C: secuencias de doce fases
 
-La Ruta A se inicia con A1 Estudios preliminares. No se autoriza saltar directamente a desarrollo por el hecho de que exista una idea, un prototipo o una prueba técnica.
+Las secuencias canónicas son las tablas A1–A12, B1–B12 y C1–C12 de la sección 6.2–6.4. Esta sección establece su correspondencia funcional con los expedientes especializados, no una secuencia alternativa.
 
-- **A1 Estudios preliminares:** problema y oportunidad; usuarios y actores; contexto y entorno; investigación de alternativas y soluciones existentes; demanda/mercado; restricciones; hipótesis; riesgos; criterios iniciales de éxito. El resultado es un expediente de estudios preliminares con fuentes, supuestos y vacíos explícitos.
-- **A2 Preinversión:** evaluación comparativa de alternativas, alcance preliminar, estimación de inversión/costos, beneficios, riesgos y conveniencia de continuar. Produce decisión documentada de continuar, reformular o detener.
-- **A3 Anteproyecto de producto:** concepto, propuesta de valor, usuarios, journeys, alcance funcional preliminar, arquitectura conceptual, experiencia y blueprint.
-- **A4 Factibilidad:** validación técnica, comercial, financiera, legal, operativa, seguridad y disponibilidad de recursos; registra dependencias y condiciones no satisfechas.
-- **A5 Plan de negocio:** modelo de ingresos/costos, mercado objetivo, posicionamiento, canales, soporte, operación, inversión y criterios de sostenibilidad.
-- **A6 Desarrollo:** requisitos aprobados, arquitectura, diseño, construcción, integración y verificación con el estándar de fábrica.
-- **A7 Ejecución e implementación:** preparación del entorno, migración, despliegue controlado, formación, transferencia y plan de reversión.
-- **A8 Lanzamiento y comercialización:** readiness, oferta, onboarding, canales, ventas, comunicación y métricas de adopción.
-- **A9 Operación y mantenimiento:** SLO/SLI, soporte, seguridad, continuidad, incidentes, mantenimiento y gestión de cambios.
-- **A10 Optimización y evolución:** medición de resultados, feedback, deuda, priorización y nuevas versiones.
+- **Ruta A:** los estudios preliminares, preinversión, anteproyecto, factibilidad y plan de negocio previos quedan distribuidos en A1–A5. La definición, diseño, seguridad, revisión y baseline se realizan en A6–A10. La autorización/ejecución y aceptación/operación se realizan en A11–A12.
+- **Ruta B:** el documento especializado de siete etapas se conserva como especificación de detalle. B1–B3 establecen recepción, discovery y línea base as-is; B4–B6 evalúan salud, viabilidad y escenarios; B7 registra la decisión SCC; B8–B10 establecen requisitos, arquitectura, seguridad, pruebas, revisión y baseline; B11 ejecuta cambios autorizados; B12 verifica, acepta y transfiere a operación.
+- **Ruta C:** C1–C4 identifican el encargo, workstreams y evidencia nueva/existente; C5–C6 evalúan y deciden; C7–C10 definen arquitectura integrada, contratos, seguridad, pruebas, revisión y baseline; C11 ejecuta el alcance autorizado; C12 verifica y acepta tanto cada workstream como el resultado integrado.
 
-Los gates entre etapas requieren evidencia y decisión de gobierno proporcional al riesgo. No se interpretan como aprobaciones automáticas.
+Las fases de estudio, diagnóstico y definición no se omiten por disponer de prototipos o componentes existentes. La intensidad de evidencia y revisión se ajusta al riesgo, pero no se omite la autoridad SCC.
 
-## 18.3 Ruta B: intervención de activos existentes
+## 18.3 Design Package común y evidencias diferenciadas
 
-Ruta B comienza con B1 de solo lectura. Su propósito es preservar continuidad y evitar cambios antes de conocer el activo.
+Las tres rutas utilizan el Design Package común de once artefactos definido en 22.3 y los nueve controles críticos de 22.4. La diferencia no está en inventar paquetes o motores por ruta, sino en la evidencia:
 
-- B1 produce inventario, línea base, mapa de dependencias, datos, interfaces, riesgos y evidencia.
-- B2 valora salud técnica/operativa, calidad, seguridad, mantenibilidad, costo y viabilidad.
-- B3 decide y justifica la estrategia de intervención.
-- B4 define arquitectura objetivo, plan de migración, compatibilidad, etapas, rollback, aceptación y responsables.
-- B5 ejecuta exclusivamente cambios autorizados y trazables.
-- B6 verifica todos los cambios de B5, integridad de datos, regresiones y aceptación independiente.
-- B7 transfiere a operación y establece seguimiento y evolución.
+- Ruta A: evidencia de problema, usuarios, mercado, oportunidad, factibilidad y arquitectura objetivo.
+- Ruta B: evidencia as-is, deuda, incidentes, integridad de datos, dependencias, compatibilidad, migración y rollback.
+- Ruta C: evidencia separada para la capacidad nueva, activos existentes y contratos compartidos/interfaz, más evidencia de integración del conjunto.
 
-No se permite que B1 se convierta en una auditoría infinita ni que B6 reabra el diseño. Los hallazgos se registran una vez, se clasifican por impacto y se convierten en decisiones concretas.
+Cada artefacto debe tener owner, versión, estado, evidencia, revisiones y trazabilidad. La baseline y el Snapshot deben representar el paquete exacto que SCC autoriza.
 
-## 18.4 Mapeo del estándar de 14 etapas / 12 gates
+## 18.4 Mapeo del estándar de fábrica y ciclo general
 
-El estándar de fábrica es una especialización de la ejecución de software. Mapeo de referencia:
+El estándar de AI Software Factory conserva sus 14 etapas especializadas y 12 gates G0–G11. Se mapea sobre las rutas A/B/C y el ciclo general de nueve etapas. El mapeo se realiza por propósito y evidencia, no por equivalencia numérica ni por creación de estados adicionales.
 
-| Estándar de fábrica | Ruta A | Ruta B | Ciclo general |
-|---|---|---|---|
-| 1 Intake | A1 | B1 | Recepción y continuidad |
-| 2 Discovery | A1 | B1–B2 | Investigación y clasificación |
-| 3 Requirements | A3–A4 | B2–B4 | Definición |
-| 4 Planning | A5–A6 | B3–B4 | Planificación |
-| 5 Architecture & Design | A3–A6 | B4 | Definición / preparación |
-| 6 Team & Prompt Design | A6 | B4–B5 | Preparación del encargo |
-| 7 Governance & Authorization | Antes de cada acción con efecto | Antes de B5 y cambios de alcance | Preparación / gobierno |
-| 8 Development | A6 | B5 | Ejecución |
-| 9 Integration | A6–A7 | B5 | Ejecución |
-| 10 Verification | A6–A7 | B6 | Supervisión y verificación |
-| 11 Release Readiness | A7–A8 | B6–B7 | Aceptación y entrega |
-| 12 Deployment & Operations | A7–A9 | B7 | Aceptación / continuidad |
-| 13 Maintenance & Evolution | A9–A10 | B7 | Replanificación y continuidad |
-| 14 Learning & Optimization | A10 | B7 | Replanificación y continuidad |
+| Disciplina de fábrica | Ruta A | Ruta B | Ruta C | Ciclo general |
+|---|---|---|---|---|
+| Intake y discovery | A1–A2 | B1–B3 | C1–C4 | Recepción; investigación |
+| Prefactibilidad/factibilidad | A3–A5 | B4–B7 | C5–C6 | Investigación; definición |
+| Requisitos y planificación | A6 | B8 | C7 | Definición; planificación |
+| Arquitectura y diseño | A7–A9 | B8–B10 | C7–C10 | Definición; preparación |
+| Equipo y prompt design | A9–A10 | B9–B10 | C9–C10 | Preparación del encargo |
+| Gobierno y autorización | A5/A11 | B7/B11 | C6/C11 | Preparación; autorización |
+| Desarrollo e integración | A11 | B11 | C11 | Ejecución |
+| Verificación | A12 | B12 | C12 | Supervisión y verificación |
+| Release y operación | A12 | B12 | C12 | Aceptación y entrega |
+| Evolución y aprendizaje | ciclo posterior A | ciclo posterior B | ciclo posterior C | Replanificación y continuidad |
 
-G0–G11 son controles de decisión del estándar, no etapas adicionales. Deben referenciar la etapa de ruta, el Snapshot, la evidencia, el responsable y la decisión SCC aplicable. No duplicar autorizaciones: el despacho consume la autorización vigente para el Snapshot exacto.
+Los gates son controles de decisión, no fases de ruta ni una máquina de estados adicional. El despacho consume la autorización SCC ya emitida para el Snapshot exacto; no crea una segunda autorización.
 
 ## 18.5 Capacidades transversales en todas las rutas
 
@@ -992,3 +1073,1154 @@ Resultado principal:
 - PR #32 aporta pruebas cross-process y de creación de tarea nativa; la CI SUCCESS citada corresponde a un commit anterior a los últimos tests añadidos.
 
 La siguiente integración se hará por absorción selectiva y pruebas de recorrido. No se crearán motores ni directores paralelos. No se declara aceptación E2E ni se habilita ejecución productiva por esta auditoría.
+
+
+# 22. Estándar canónico de diseño de software — 2026-12-25
+
+**Este capítulo integra y sustituye la propuesta de estándar de diseño documentada durante esta sesión. Es la única fuente canónica de este tema.** No mantener otro archivo paralelo con el mismo estándar.
+
+## 22.1 Propósito y límite de responsabilidades
+
+SCC-CAYU convierte una necesidad en un producto viable, aprobado, técnicamente especificado, verificable y operable antes de despachar implementación a CAYU.
+
+- **SCC gobierna:** oportunidad, inversión, alcance, requisitos, decisiones de arquitectura, riesgos, presupuesto, aprobaciones, autorizaciones y aceptación.
+- **CAYU 0.28.0 ejecuta:** el paquete técnico aprobado, mediante sus tareas, workflows y workers nativos.
+- CAYU no decide qué producto necesita el negocio ni sustituye el estudio de mercado, prefactibilidad, factibilidad o aprobación de inversión.
+- Un documento o salida de agente no equivale a aprobación.
+- La línea base aprobada es versionada e inmutable, ligada al Snapshot/digest y a la autorización SCC exacta.
+- No crear managers, motores, ciclos de vida, dispatchers ni state machines paralelos. Reutilizar Project Director, Agent Selector, Prompt Director, QCID, Memory Manager, Copilot y gobierno SCC existentes.
+
+## 22.2 Ruta completa desde la necesidad hasta la operación
+
+La Ruta A para un producto nuevo sigue la secuencia obligatoria siguiente. Las fases de estudio y decisión de inversión preceden a la definición técnica detallada y al despacho de implementación. No se permite comprimir prefactibilidad, factibilidad y decisión SCC en una sola aprobación implícita.
+
+### Fase 0 — Recepción de la necesidad
+El cliente/propietario expresa el problema, resultado esperado y contexto. Copilot ayuda a aclarar la necesidad; Memory Manager recupera antecedentes y procedencia; Project Director organiza objetivo, restricciones, dependencias e incertidumbres. SCC registra el encargo, sponsor, autoridad, ownership y límites. Salida: mandato de discovery y plan de investigación. No autoriza inversión de desarrollo ni ejecución productiva.
+
+### Fase 1 — Discovery del producto
+Investigar usuarios/clientes, problema real, contexto de uso, mercado, competencia, alternativas (comprar, asociarse, construir o no hacer), propuesta de valor, experiencia de usuario, journeys, service blueprint e hipótesis de éxito. Usar entrevistas, observación, datos y prototipos de bajo costo cuando reduzcan incertidumbre. Registrar evidencia, fuentes, hipótesis, contradicciones e incertidumbres; distinguir hechos de supuestos. Salida: Product Brief y recomendación fundamentada de continuar, reformular o detener.
+
+### Fase 2 — Prefactibilidad
+Realizar un primer filtro proporcional comercial, técnico, financiero, legal, de seguridad y operativo. Identificar alternativas débiles, restricciones determinantes, dependencias críticas, orden de magnitud de costos/recursos y riesgos que podrían invalidar la oportunidad. No fabricar precisión: registrar rangos, fuentes, supuestos y confianza. Salida: matriz de prefactibilidad, alternativas descartadas con motivo, incertidumbres críticas y recomendación de pasar a factibilidad, reformular, aplazar o detener.
+
+### Fase 3 — Factibilidad
+Profundizar la evaluación de las alternativas viables: costos de desarrollo y operación/TCO, beneficios e ingresos/ahorros, escenarios y sensibilidad, arquitectura posible, datos e integraciones, madurez tecnológica, seguridad, privacidad, propiedad intelectual/licencias, regulación, recursos y competencias, calendario/ruta crítica, soporte, despliegue, mantenimiento, continuidad y sostenibilidad. Comparar tiempo, costo, calidad, riesgo y capacidad de operación; declarar supuestos, confianza y riesgos residuales. Salida: expediente de factibilidad con alternativa recomendada, presupuesto estimado, recursos, calendario, modelo operativo y condiciones de viabilidad.
+
+### Fase 4 — Decisión de inversión de SCC
+SCC decide explícitamente **aprobar, rechazar, aplazar o autorizar un piloto limitado**. La decisión identifica autoridad/decisor, evidencia revisada, alternativa seleccionada, alcance permitido, presupuesto/techo de gasto, calendario, condiciones, responsables, riesgos aceptados, criterios de salida y fecha de revisión. Un piloto debe tener límites de tiempo, costo, datos, usuarios y efectos; no equivale a autorización de desarrollo completo ni de lanzamiento. Si se rechaza o aplaza, no se pasa a especificación de producción. La aprobación de inversión habilita continuar el diseño; no sustituye la posterior aprobación formal del diseño ni la autorización exacta de ejecución.
+
+### Fase 5 — Definición del producto y requisitos
+Establecer resultados, alcance, usuarios, funcionalidades, exclusiones, reglas de negocio, prioridades, dependencias y criterios medibles de aceptación. Los requisitos no funcionales deben definir objetivo, contexto/carga, método de medición, responsable y punto de verificación: disponibilidad/SLO, latencia, throughput/concurrencia, RTO/RPO, durabilidad, seguridad, accesibilidad, portabilidad, mantenibilidad, observabilidad, costo y entornos según aplique. Incluir clasificación, propiedad, ciclo de vida y retención de datos, privacidad y compliance. Salida: baseline aprobable de requisitos funcionales y no funcionales, trazada a la necesidad y a las condiciones de inversión SCC.
+
+### Fase 6 — Diseño UX/UI y arquitectura
+Definir journeys, arquitectura de información, flujos, wireframes/prototipos, estados, interacción y accesibilidad. Diseñar contexto y componentes, dominios, datos, estados/transiciones, ownership, interfaces, APIs/eventos, despliegue, límites de confianza, atributos de calidad, alternativas y trade-offs. Considerar capacidad, resiliencia, backup y recovery. Salida: diseño UX/UI y arquitectura revisables, consistentes con requisitos y factibilidad aprobada.
+
+### Fase 7 — Seguridad, integración y pruebas
+Completar threat model (activos, actores, límites de confianza, entry points, amenazas/abuso, mitigaciones y riesgo residual); ADR de decisiones materiales; contratos de integración versionados (schemas, APIs/eventos, authN/authZ, scopes, timeouts, retries, idempotencia, orden, errores, compatibilidad y límites); estrategia de pruebas basada en riesgo (unitarias, componente, contrato, integración, sistema, E2E, regresión, carga, seguridad, accesibilidad y recuperación); y diseño operativo (ownership, SLI/SLO, telemetría, alertas, despliegue, rollback, backup/restore, DR, soporte, runbooks y costo). Salida: artefactos completos y verificables, con responsables y evidencia prevista.
+
+### Fase 8 — Revisión formal del diseño
+Especialistas de producto/negocio, arquitectura, ingeniería, integración, seguridad/privacidad, operaciones/SRE, finanzas/legal y QCID revisan el paquete según el riesgo. El Design Review Record registra identidades/roles, versiones, observaciones, severidad, disposiciones, excepciones, riesgos aceptados, decisión y fecha. Estados: Approved, Approved with conditions, Rework required, Rejected o Deferred. Todo hallazgo bloqueante debe resolverse y verificarse antes de aprobar; las condiciones tienen responsable y fecha. La aprobación no se infiere del silencio ni de la finalización de un agente.
+
+### Fase 9 — Especificación técnica y línea base
+Consolidar y congelar las versiones aprobadas de los once artefactos del Design Package. Descomponer el trabajo en paquetes/tareas con responsables, dependencias, secuencia, especificación técnica, interfaces/estados, Definition of Done, criterios de aceptación, entornos/datos/evidencias, operación/rollback, presupuesto y capacidades permitidas. Identificar el Snapshot exacto, su digest, versión, aprobadores y timestamp. La línea base es inmutable; un cambio material requiere análisis de impacto, nueva versión, decisión SCC y nuevo Snapshot/digest. Salida: Implementation Baseline inequívoca y lista para autorización.
+
+### Fase 10 — Autorización SCC y ejecución CAYU 0.28.0
+SCC verifica que la revisión de diseño y la línea base estén aprobadas, que el Snapshot/digest recibido sea exacto y que alcance, presupuesto, riesgos y condiciones sigan vigentes. SCC emite la autorización para ese alcance exacto. El dispatch consume esa única autorización; no solicita ni crea una segunda autorización. CAYU 0.28.0 recibe el encargo técnico aprobado y ejecuta mediante sus tareas, workers y workflows nativos. Tareas, identidad autenticada del ejecutor, recibos y artefactos deben quedar correlacionados con autorización, Snapshot y digest. CAYU no amplía el alcance por sí mismo.
+
+### Fase 11 — Verificación, aceptación y operación
+QCID y verificadores independientes contrastan resultados y evidencia con requisitos, pruebas y baseline; comprueban trazabilidad, seguridad, calidad, operación y riesgos. Los defectos bloqueantes se corrigen y vuelven a verificarse. SCC acepta o rechaza formalmente; la finalización de CAYU/agente no equivale a aceptación. Tras aceptación, SCC autoriza explícitamente el lanzamiento; se ejecuta despliegue controlado con rollback, monitoreo, soporte y ownership. La operación mide resultados, SLO, costo, adopción, seguridad e incidentes y alimenta replanificación y mejora continua.
+
+**Regla de secuencia:** recepción → discovery → prefactibilidad → factibilidad → decisión de inversión SCC → definición/requisitos → UX/UI/arquitectura → seguridad/integración/pruebas → revisión formal → especificación/línea base → autorización SCC/ejecución CAYU → verificación/aceptación/operación. Un piloto autorizado es un encargo separado, limitado y trazable; no habilita automáticamente el desarrollo completo ni el lanzamiento.
+
+## 22.3 Design Package único: once artefactos
+
+| # | Artefacto | Contenido mínimo |
+|---|---|---|
+| 1 | Product Brief | Problema, usuarios, resultados, valor, evidencia, alcance, supuestos y alternativas |
+| 2 | Requirements Specification | Requisitos funcionales/NFR, reglas, prioridad, aceptación y trazabilidad |
+| 3 | UX/UI Design | Journeys, flujos, arquitectura de información, prototipos, interacción y accesibilidad |
+| 4 | Architecture Design | Contexto, componentes, datos, despliegue, atributos de calidad, interfaces y trade-offs |
+| 5 | ADR Register | Decisiones, contexto, alternativas, consecuencias, estado y supersession |
+| 6 | Threat Model | Activos, límites, amenazas/abuso, mitigaciones y riesgo residual |
+| 7 | Integration Contracts | Schemas/API/eventos, autenticación, errores, retries, idempotencia, compatibilidad y contract tests |
+| 8 | Test Strategy | Niveles, cobertura por riesgo, entornos, datos, evidencia, gates y aceptación |
+| 9 | Operational Design | SLI/SLO, observabilidad, despliegue, rollback, backup, recovery, soporte y costo |
+| 10 | Design Review Record | Revisores, versiones, hallazgos, disposiciones, riesgos aceptados y decisión formal |
+| 11 | Implementation Baseline | Paquete congelado, WBS/paquetes, especificación técnica, aceptación y vínculo Snapshot/digest/autorización |
+
+Un archivo existente no se considera completo solo por existir. Cada artefacto debe tener owner, versión, estado, fuentes/evidencia, resultado de revisión y vínculos con requisitos, riesgos, decisiones y paquetes de trabajo. Se puede combinar documentación de bajo riesgo si todos los contenidos y revisiones siguen identificables; alto riesgo exige artefactos revisables en profundidad.
+
+## 22.4 Nueve controles críticos obligatorios
+
+1. **Product discovery y UX:** evidencia de usuario/problema, Product Brief y journeys validados; o justificación de no aplicabilidad.
+2. **NFR:** objetivos medibles, contexto/carga, método y responsable de verificación.
+3. **ADR:** decisiones materiales, alternativas, consecuencias y estado accepted/rejected/superseded.
+4. **Threat modeling:** activos, trust boundaries, amenazas, mitigaciones y disposición de riesgo residual.
+5. **Contratos de integración:** interfaces/schemas versionados, auth, errores, retries, idempotencia, compatibilidad y pruebas.
+6. **Estrategia de pruebas:** mapeo requisito/riesgo-prueba, niveles, entry/exit criteria y revisión independiente.
+7. **Operatividad desde diseño:** SLI/SLO, telemetría, ownership, runbooks, despliegue/rollback y backup/recovery.
+8. **Aprobación formal:** revisores, autoridad, decisión, condiciones y versiones exactas.
+9. **Trazabilidad integral:** necesidad → resultado → requisito → diseño/ADR/riesgo/contrato → paquete de trabajo → tarea/ejecución CAYU → test → evidencia → decisión/aceptación → resultado operativo.
+
+Un control solo puede marcarse N/A con justificación y disposición de revisor autorizado; nunca por omisión silenciosa.
+
+## 22.5 Aplicación por rutas
+
+**Ruta A — Nuevo producto:** discovery de problema/usuario/mercado; prefactibilidad y factibilidad antes de comprometer inversión de desarrollo; Product Brief, requisitos y UX nuevos; arquitectura objetivo; once artefactos; aprobación formal; baseline congelada antes de CAYU.
+
+**Ruta B — Producto existente:** diagnóstico inicial de solo lectura y baseline as-is; inspección de código, arquitectura, dependencias, datos, contratos, operación, usuarios, incidentes, seguridad y deuda; separar hechos de supuestos; evaluar continuar, reparar, modernizar, transformar, reemplazar o retirar; incluir migración, compatibilidad, integridad, rollback y coexistencia; conservar decisiones válidas y superseder por ADR cuando corresponda; mismo Design Package con arquitectura as-is/to-be.
+
+**Ruta C — Híbrido:** para producto/capacidad nueva que modifica o depende de plataforma, subsistema, datos o interfaces existentes. Separar alcance en workstreams nuevo, existente y compartido/interfaz. Aplicar discovery/factibilidad de A a la propuesta nueva y diagnóstico/intervención de B a cada activo existente. Crear arquitectura, contratos, seguridad y trazabilidad cruzados; un Design Package coherente con evidencias y aceptación diferenciadas donde cambie el riesgo. Ruta C es clasificación híbrida, no tercer motor ni ciclo independiente.
+
+## 22.6 Gates de control y handoff a CAYU
+
+- G0 Intake aceptado: necesidad, sponsor, ownership y límites.
+- G1 Discovery validado: problema, usuarios, mercado, alternativas y evidencia.
+- G2 Prefactibilidad aprobada: primer filtro y descarte/reformulación de alternativas débiles.
+- G3 Factibilidad concluida: costos/beneficios, arquitectura, recursos, calendario, operación y riesgos evaluados.
+- G4 Decisión de inversión SCC: aprobar, rechazar, aplazar o autorizar piloto limitado; presupuesto y condiciones registrados.
+- G5 Requisitos aprobados: alcance, reglas, NFR y aceptación medible.
+- G6 Diseño completo: UX/UI, arquitectura, ADR, threat model, contratos, pruebas y operación.
+- G7 Revisión formal aprobada: hallazgos bloqueantes cerrados y decisión registrada.
+- G8 Implementation Baseline congelada: once artefactos, paquetes y Snapshot/digest exactos.
+- G9 Ejecución autorizada: SCC autoriza ese Snapshot; dispatch consume la autorización única y entonces CAYU ejecuta.
+- G10 Verificación y aceptación: QCID/evaluadores y SCC confirman evidencia y aceptación.
+- G11 Release/operación: autorización de lanzamiento, readiness, rollback, monitoreo, soporte y captura de resultados iniciales.
+
+Los resultados, costos, calidad e incidentes posteriores al lanzamiento alimentan la etapa transversal de replanificación y continuidad y el ciclo QCID de mejora; no constituyen un gate G12 adicional. El estándar conserva exactamente doce gates: G0–G11. **Hard stop:** no dispatch de implementación completa antes de G4 (decisión de inversión cuando aplique), G7 (revisión formal aprobada), G8 (baseline congelada) y G9 (autorización SCC exacta). Un piloto/prototipo previo solo puede ejecutarse como encargo separado, con alcance, tiempo, costo, datos, usuarios y efectos limitados, autorización SCC explícita y criterios de salida; no implica aprobación productiva ni inversión completa.
+
+## 22.7 Control de cambios
+
+Cambio material si altera resultado, alcance, requisito/NFR, frontera de arquitectura, clasificación de datos, trust boundary, contrato, riesgo, presupuesto, calendario, despliegue o aceptación. Registrar solicitud; analizar impactos en requisitos, arquitectura, ADR, threat model, integración, pruebas, operación, costo y riesgo; identificar artefactos/paquetes afectados; obtener decisión SCC; emitir nueva versión/baseline y Snapshot/digest; despachar solo alcance autorizado; conservar vínculo con baseline supersedida y evidencia previa. Correcciones editoriales no materiales siguen versionado controlado sin reabrir inversión si no cambian significado/alcance.
+
+## 22.8 Responsables existentes
+
+- Copilot: elicita/aclara necesidad y coordina dentro de autoridad.
+- Memory Manager: contexto, procedencia y continuidad.
+- Project Director: objetivos, plan, dependencias, decisiones y coordinación de baseline.
+- Agent Selector: especialistas y revisores según competencia.
+- Prompt Director: instrucciones acotadas y versionadas desde paquete aprobado.
+- QCID: calidad, evidencia, conformidad y mejora; no autocertifica.
+- SCC: inversión, riesgos, diseño, alcance, autorización y aceptación.
+- CAYU 0.28.0: ejecución autorizada y evidencia operativa nativa.
+
+No crear un agente permanente por cada rol. Revisiones de alto riesgo requieren independencia; si no es posible, declarar conflicto y exigir revisión compensatoria.
+
+## 22.9 Estado de adopción: norma documentada vs enforcement real
+
+Este capítulo establece el estándar normativo. **No declara que el runtime ya genere, almacene, valide o bloquee automáticamente todos los artefactos y gates.** Las rutas A/B, las 14 etapas/12 gates de la fábrica, las nueve etapas y capacidades transversales ya están documentadas/confirmadas según el baseline vigente. La aplicación efectiva del estándar requiere evidencia concreta para:
+- generación/versionado de artefactos por capacidades existentes;
+- verificación de completitud en revisión de diseño;
+- aprobación formal consumida como precondición real de dispatch;
+- trazabilidad persistida de necesidad a pruebas y aceptación;
+- binding del manifiesto de artefactos al Snapshot/digest y payload;
+- clasificación Ruta C y evidencias por workstream en workflow real.
+
+Cerrar esas brechas extendiendo contratos/gobierno SCC y capacidades existentes; no crear gestores, ciclos, registros o servicios de aprobación paralelos. La documentación no equivale a enforcement ni a E2E.
+
+## 22.11 Implementación ejecutable del estándar — 2026-12-26
+
+Se incorpora una primera capa ejecutable de enforcement en SCC, sin crear otro motor de tareas ni sustituir CAYU 0.28.0:
+
+- Código canónico: `packages/scc_governance/src/scc_core/design_standard.py`.
+- API SCC: `POST /v1/design/phases`, `/artifacts`, `/artifact-reviews`, `/controls`, `/reviews`, `/baselines`, `/authorizations` y `/acceptance`.
+- Pruebas: `packages/scc_governance/tests/test_design_standard.py`.
+- Persistencia: tablas `design_*` dentro de la base SQLite canónica de SCC, no una segunda base.
+
+La capa aplica secuencia de fases 0–11, exige evidencia para fases, versiona los once artefactos, exige revisión independiente de artefactos, registra los nueve controles críticos, bloquea la baseline ante controles FAIL o artefactos faltantes, exige revisión formal APPROVED y congela un Snapshot con digest. Cada fase valida campos de evidencia específicos; la fase de intake exige además un campo distinto para A/B/C/Q. La autorización consume la autorización SCC existente y exige coincidencia exacta de Snapshot/digest. La verificación exige que el intent CAYU correspondiente esté SUCCEEDED y vinculado a la misma autorización, Snapshot y digest; la aceptación queda bloqueada hasta esa verificación.
+
+**Alcance real y límites:** esta entrega implementa contratos, persistencia, validaciones y endpoints de gobierno. No genera automáticamente los once documentos desde los agentes; no acredita por sí sola la veracidad de las referencias de evidencia; no autentica revisores más allá del principal inyectado por el host; no sustituye la decisión de inversión existente; y la verificación de diseño ya consulta el intent CAYU y exige que consuma esa misma autorización, Snapshot y digest; aún falta demostrarlo mediante E2E completo en A/B/C/Q y validar la política diferenciada por ruta. No declarar ejecución CAYU ni E2E de rutas como completadas por la existencia de estos endpoints.
+
+**Rutas A/B/C/Q:** A, B y C son las rutas de producto nuevo, intervención de producto existente e iniciativa híbrida definidas en el estándar. Q se reserva como ruta de calidad/remediación/mejora continua dirigida por QCID, sin creación de producto nuevo; reutiliza el mismo control SCC y el mismo runtime CAYU. La capa actual persiste el identificador A/B/C/Q y aplica el mismo esqueleto de fases; todavía no impone entregables diferenciados por ruta ni una política Q completa. No se debe confundir esta clasificación inicial con workflows E2E terminados.
+
+## 22.10 Registro de modificación — 2026-12-25
+
+Se consolidó en este documento rector la definición completa del estándar de diseño: discovery, prefactibilidad/factibilidad, decisión de inversión, once artefactos, nueve controles, rutas A/B/C, gates, handoff a CAYU, cambio controlado, responsables y límites de evidencia. La propuesta se absorbe aquí para evitar un segundo documento canónico sobre el mismo tema.
+
+# 23. Programa de integración y validación E2E — ocho líneas de trabajo
+
+La ejecución se organiza en ocho líneas dependientes. La secuencia no crea motores ni ciclos de vida paralelos.
+
+1. **Consolidar la línea de integración:** reconciliar PR #22/#51, la rama de integración, el documento rector y los contratos existentes. Mantener una sola línea de trabajo revisable.
+2. **Cerrar continuidad Project Director–CAYU–QCID:** correlacionar planes, tareas, eventos, Snapshot, autorización, intent, identidad del ejecutor, recibos y evidencias. Los eventos no implican avance automático ni PASS.
+3. **Completar conexiones empresariales:** validar los límites SCC, CAYU, Copilot, Memory Manager, Project Director, Agent Selector, Prompt Director, QCID, OpenCode y Cockpit; reutilizar los registros y servicios canónicos.
+4. **Complementar y ejecutar pruebas:** ejecutar por HEAD identificado pruebas unitarias, contratos, integración, aislamiento, seguridad, recuperación y regresión. Registrar comandos, entorno, resultado y evidencia; no mezclar resultados de HEAD diferentes.
+5. **Reconciliar documentación:** actualizar este documento rector y los documentos especializados existentes; retirar duplicados solo tras verificar equivalencia, referencias y ausencia de contenido único.
+6. **Preparar y ejecutar E2E Ruta A:** calculadora científica nueva, desde recepción, estudios, decisión de inversión y diseño hasta autorización, ejecución, QCID y aceptación.
+7. **Preparar y ejecutar E2E Ruta B:** producto existente, diagnóstico de solo lectura, decisión de intervención, cambio autorizado, regresión, integridad y aceptación.
+8. **Preparar y ejecutar E2E Ruta C:** capacidad nueva integrada con activos existentes, workstreams diferenciados, contratos compartidos, autorización y aceptación del conjunto.
+
+## 23.1 Evidencia mínima común para cada E2E
+
+Cada corrida debe registrar: identificador de proyecto; ruta y fase; versión del Design Package; Snapshot ID y SHA-256; autorización SCC; Dispatch Intent; identidad autenticada del ejecutor CAYU; task/session IDs; recibos; artefactos y sus digests; resultados de pruebas; evaluación QCID independiente; decisión de aceptación SCC; incidencias y lecciones.
+
+Un E2E solo se considera aprobado si la cadena completa es verificable y los criterios de aceptación están satisfechos. Código presente, pruebas escritas, eventos proyectados o una respuesta correcta del agente no bastan por separado.
+
+## 23.2 Estado inicial de este programa
+
+Las capacidades existentes se reutilizan. El PR #51 y sus pruebas constituyen trabajo en integración, no una corrida E2E aprobada. Los resultados de pruebas históricos pertenecen a sus respectivos HEAD y no se agregan como si fueran una única ejecución. Las limitaciones de identidad autenticada del ejecutor CAYU deben permanecer explícitas hasta que exista un contrato verificable.
+
+
+
+## 23.3 Auditoría del seam de identidad y recibo — 2026-12-25
+
+La inspección estática del código de la línea de integración confirma que existen controles sólidos de correlación, pero no demuestra todavía la atribución criptográfica del worker CAYU:
+
+- `packages/scc_governance/src/scc_core/governed_dispatch.py` y `execution_governance.py` persisten autorización e intent; la prueba `test_dispatch_consumes_exact_preapproved_authorization_without_policy_or_second_auth` verifica que el despacho consume la autorización existente para el digest aprobado.
+- `opportunity_reconciliation.py` verifica Snapshot persistido, digest, autorización, intent, identidad de la tarea CAYU, recibo, bytes del artefacto y uso medido antes de reconciliar.
+- `runtime.py:CayuEventReconciler` proyecta eventos de forma idempotente con checkpoints por sesión. Su invocación es explícita; no constituye por sí sola un reconciliador continuo ni una fuente de identidad autenticada del worker.
+- `cayu_opportunity_workflow.py` recibe `task_worker_id` y lease como argumentos del host, pero no obtiene ni verifica una identidad autenticada del proceso worker. El recibo publicado correlaciona proyecto, plan, tarea SCC, solicitud, autorización, Snapshot, sesión y artefacto; **no incorpora `dispatch_intent_id` ni una atestación de identidad autenticada del worker**.
+- El verificador SCC compara esos campos del recibo y verifica el contenido del artefacto, pero no puede demostrar una identidad que el productor no entrega mediante una fuente confiable.
+
+Por tanto, no se debe convertir `task_worker_id`, metadata, payload o un evento declarado por el propio workflow en prueba de identidad. La identidad del worker debe derivarse en la frontera confiable de ejecución CAYU/host, separada de la identidad del caller HTTP y del actor que emite eventos. La atestación debe vincularse al task/runtime ID, sesión, Dispatch Intent, Snapshot digest y generación de claim/fencing; SCC debe verificarla antes de aceptar la evidencia atribuible.
+
+**Siguiente cambio técnico acotado:** extender el contrato existente de recibo y su verificador, no crear otro registro ni servicio. Añadir correlación explícita con Dispatch Intent y una referencia de atestación verificable emitida por la frontera confiable; propagarla desde el worker nativo CAYU y probar rechazo ante sustitución, ausencia, replay y lease/fencing obsoleto. No inferir ni fabricar el campo de identidad dentro del workflow.
+
+**Estado de validación:** auditoría estática de archivos y pruebas existentes en GitHub. No se ejecutaron pruebas en este paso. No se afirma E2E, identidad autenticada operativa ni aceptación productiva.
+
+## 23.4 Endurecimiento de la frontera HTTP de worker — 2026-12-25
+
+Se modificó `packages/scc_governance/src/scc_core/api.py` para separar la identidad humana/operativa de la identidad de workload en las transiciones del Dispatch Intent:
+
+- Se añadió `workload_principal_resolver`, independiente de `principal_resolver`.
+- `claim`, `claim-submission-recovery`, `submission-started` y `runtime-submission` ahora requieren un principal resuelto por la frontera de workload y el permiso `execution:worker`.
+- El `worker_id` del body debe coincidir exactamente con `principal.principal_id`; el body ya no puede elegir la identidad que se registra en el claim.
+- Si no existe workload resolver o no se verifica el principal, la API rechaza la transición (fail-closed).
+- `dispatch` y `reconcile` conservan sus resolvers y permisos separados.
+- Se ampliaron `packages/scc_governance/tests/test_scc_api.py` con casos de suplantación del `worker_id` y ausencia del resolver; el test de ciclo fenced usa un principal de workload de prueba.
+
+**Límite deliberado:** el resolver inyectado es una frontera de confianza; esta modificación no implementa por sí misma HMAC, validación de issuer/audience/JTI, rotación de claves ni bootstrap de credenciales. La inspección de esta rama no encontró `scc_core/workload_auth.py` ni un `server.py` que conecte un verificador real. El entorno de despliegue debe inyectar un resolver respaldado por verificación criptográfica antes de habilitar workers. Sin esa conexión, la API queda cerrada y el worker no podrá reclamar tareas.
+
+**Validación:** los archivos modificados se releen desde GitHub y se comprobaron los nuevos contratos y tests presentes. No se ejecutó pytest ni se afirma PASS. No se ha demostrado todavía autenticación HMAC operativa ni E2E.
+
+
+# 24. Endurecimiento integrado de las rutas A, B y C y sus fases — 2026-12-26
+
+## 24.1 Alcance de esta consolidación
+
+Esta actualización fortalece la norma y la trazabilidad de las tres rutas. No declara que se hayan creado tres motores ni que se haya reimplementado el resto de SCC-CAYU. Las capacidades transversales, Project Director, Copilot, Memory Manager, Agent Selector, Prompt Director, QCID, gobierno SCC y ejecución CAYU se conservan como capacidades existentes de la línea de integración. La intervención se limita a ordenar sus puntos de entrada, handoffs, controles y evidencias dentro de las rutas.
+
+La secuencia canónica de cada ruta es de doce fases: A1–A12, B1–B12 y C1–C12, según las tablas de 6.2–6.4. Las secuencias antiguas de siete etapas de Ruta B y las etapas 5–10 del documento auxiliar de Ruta A son desgloses especializados o históricos; no sustituyen ni reducen las doce fases canónicas. Sus controles y entregables específicos se conservan y se mapean a la fase canónica correspondiente.
+
+## 24.2 Regla de selección y límites entre rutas
+
+- **Ruta A** se selecciona cuando el objeto principal es crear un producto/capacidad nueva sin un producto existente cuya continuidad o migración sea parte material del encargo.
+- **Ruta B** se selecciona cuando el objeto principal es diagnosticar, recuperar, mantener, modernizar, transformar, reemplazar o cerrar un activo existente.
+- **Ruta C** se selecciona cuando el resultado exige simultáneamente desarrollar una capacidad nueva y modificar, integrar o preservar uno o más activos existentes. C no es una combinación informal ni una ruta abreviada: debe particionar el alcance en workstreams nuevos, existentes y compartidos, manteniendo la trazabilidad de cada uno y una línea base integrada.
+
+La selección se registra en SCC con motivo, evidencia, alcance, activos afectados, responsable y versión. Si la clasificación cambia, Project Director conserva el historial y SCC registra una decisión de reclasificación; no se renumeran ni reescriben retrospectivamente expedientes aceptados. Una iniciativa puede derivar de A a C o de B a C cuando se descubre una dependencia material, pero la transición exige nueva línea base, análisis de impacto y decisión SCC. No se permite usar C para eludir controles de A o B.
+
+## 24.3 Handoffs endurecidos por fase
+
+Cada fase, para cualquiera de las rutas, debe producir un expediente versionado con: identificador de proyecto y ruta; código de fase; alcance y exclusiones; responsable accountable y revisores; entradas y digest de la fase anterior; entregables; criterios de aceptación medibles; riesgos y dependencias; preguntas abiertas; referencias de evidencia resolubles; decisión SCC; y digest SHA-256 del expediente.
+
+El digest acredita integridad del contenido comparado, no autoría, identidad, firma ni veracidad de la evidencia. La aceptación SCC debe ser autenticada, durable y estar vinculada al digest exacto. Solo ACCEPTED habilita la siguiente fase. ACCEPTED_WITH_CONDITIONS, CONDITIONAL, CHANGES_REQUESTED, REJECTED o ausencia de decisión mantienen el handoff bloqueado, salvo que una política SCC explícita defina un alcance de piloto limitado y una autorización separada. Las condiciones no se convierten implícitamente en permisos.
+
+El expediente debe distinguir:
+- **Evidencia observada:** artefacto o medición efectivamente obtenida, con fuente, fecha, método, alcance y responsable.
+- **Estimación:** valor calculado o proyectado, con método, rango y sensibilidad.
+- **Supuesto:** condición aún no verificada, con propietario y fecha de resolución.
+- **Desconocido:** información ausente; no se convierte en resultado negativo ni en PASS.
+
+Los entregables y referencias deben resolverse contra un registro de evidencia. No se aceptan referencias rotas, evidencia vacía, marcadores TBD/TODO, timestamps sin zona horaria ni digest calculado sobre una representación no canónica. Una excepción debe quedar registrada por SCC con justificación, alcance y caducidad; no puede eliminar un control crítico de seguridad, integridad o autorización.
+
+## 24.4 Endurecimiento específico de Ruta A
+
+A1–A4 establecen necesidad, discovery y viabilidad antes de comprometer inversión. A5 es una decisión de inversión SCC separada de las recomendaciones automáticas. A6–A9 definen y revisan requisitos, UX/UI, arquitectura, seguridad, integración y pruebas. A10 congela la línea base mediante el Design Package común y Snapshot. A11 consume la autorización para ese Snapshot exacto y despacha a CAYU. A12 verifica el resultado, obtiene aceptación SCC y define operación.
+
+Controles reforzados:
+1. No iniciar desarrollo con requisitos críticos, riesgos de seguridad o criterios de aceptación sin resolver.
+2. Separar la aprobación de inversión A5 de la autorización de ejecución A11.
+3. Registrar cambios de alcance posteriores a A10 como nueva revisión/Snapshot; nunca modificar el Snapshot autorizado.
+4. Vincular cada requisito crítico con diseño, implementación, prueba y evidencia de aceptación.
+5. Exigir revisión independiente de arquitectura y seguridad antes de autorizar A11.
+6. En A12, distinguir pruebas ejecutadas de pruebas planeadas y resultados simulados de resultados medidos.
+
+## 24.5 Endurecimiento específico de Ruta B
+
+B1–B3 establecen inventario, línea base as-is y diagnóstico con lectura no destructiva. B4–B6 comparan alternativas y viabilidad de intervención. B7 registra la decisión SCC. B8–B10 establecen el estado to-be, migración, seguridad, pruebas, Design Package y Snapshot. B11 ejecuta solo cambios autorizados. B12 valida cada cambio contra la línea base, acepta o devuelve a ejecución y transfiere a operación.
+
+Controles reforzados:
+1. Mantener B1 como solo lectura; cualquier acción de descubrimiento con efectos requiere autorización separada.
+2. Registrar desconocidos, deuda, dependencias y riesgos sin inferir que un componente no existe por falta de evidencia.
+3. Cada cambio B11 debe vincularse a hallazgo, decisión, requisito, componente, versión base, versión resultante, prueba y reversión.
+4. B12 debe enumerar y reconciliar el conjunto completo de cambios ejecutados; no puede omitir cambios fallidos ni introducir cambios nuevos.
+5. Datos, respaldos, repositorios y entornos productivos no se destruyen durante diagnóstico ni se sobrescriben sin autorización explícita y plan de recuperación probado.
+6. Una migración requiere conteos/invariantes, reconciliación, criterio de corte y rollback; un plan escrito no acredita que el rollback haya sido probado.
+7. El cierre/reemplazo debe contemplar usuarios, datos, obligaciones, dependencias y retención.
+
+## 24.6 Endurecimiento específico de Ruta C
+
+C1–C2 registran el carácter híbrido y particionan workstreams. C3 descubre la capacidad nueva; C4 diagnostica los activos existentes. C5 evalúa viabilidad individual y conjunta; C6 toma decisiones SCC por workstream y sobre la integración. C7 define requisitos y arquitectura integrada. C8 cubre seguridad, migración, integración y pruebas. C9 revisa multidisciplinariamente. C10 congela la línea base integrada. C11 ejecuta de forma gobernada. C12 acepta los workstreams y el resultado integrado.
+
+Controles reforzados:
+1. Cada workstream debe declarar tipo NEW, EXISTING o SHARED, propietario, alcance, dependencias, ruta de origen y criterio de aceptación.
+2. Toda interfaz compartida debe tener contrato versionado, responsable de ambos extremos, compatibilidad, manejo de fallos y pruebas contractuales.
+3. La factibilidad C5 debe evaluar tanto cada workstream como el sistema integrado; no basta con sumar viabilidades individuales.
+4. La decisión C6 puede aprobar, condicionar, aplazar o rechazar workstreams de forma diferenciada, pero ninguna dependencia bloqueada puede ejecutarse por arrastre.
+5. C10 debe producir un Snapshot integrado y digest que referencie las líneas base y versiones de todos los workstreams. Un cambio en un componente o contrato compartido obliga a evaluar impacto y, si afecta el alcance autorizado, crear una nueva revisión/Snapshot.
+6. C11 debe respetar orden de dependencias y límites de autorización por workstream; la autorización del conjunto no concede automáticamente permisos externos no declarados.
+7. C12 debe verificar aceptación por workstream, pruebas de interfaces y aceptación del sistema integrado. Un workstream PASS no compensa un fallo crítico del conjunto.
+
+## 24.7 Integración de las rutas con las 14 etapas y los 12 gates
+
+Las doce fases de cada ruta son la estructura de gobierno y expediente del proyecto. Las catorce etapas de AI Software Factory describen el proceso especializado de producción. Los doce gates son puntos de control; no son fases adicionales ni se deben contar como trece gates.
+
+El mapeo es muchos-a-muchos y se registra por proyecto, sin duplicar etapas:
+- Intake/Discovery alimentan A1–A3, B1–B3 y C1–C4.
+- Requirements/Planning alimentan A4–A6, B4–B8 y C5–C7.
+- Architecture & Design y Team & Prompt Design alimentan A7–A9, B8–B10 y C7–C9.
+- Governance & Authorization controla las decisiones SCC y los handoffs A5/A11, B7/B11 y C6/C11; no es una aprobación única reutilizable para cualquier Snapshot.
+- Development e Integration se ejecutan dentro del alcance autorizado de A11, B11 o C11, con verificaciones y evidencia por cambio/workstream.
+- Verification y Release Readiness alimentan A12, B12 y C12, sin sustituir aceptación SCC.
+- Deployment & Operations, Maintenance & Evolution y Learning & Optimization continúan después de la aceptación, dentro de la etapa operativa correspondiente y del ciclo general de nueve etapas/QCID.
+
+Los gates G0–G11 se aplican según el riesgo y el tipo de entrega, con evidencia de entrada/salida. La inaplicabilidad debe justificarse y aprobarse; no se omiten controles por conveniencia. El gate no es una autorización de efectos externos: esa autoridad permanece en SCC.
+
+## 24.8 Endurecimiento de la cadena de ejecución común
+
+Todas las rutas usan la misma cadena gobernada, sin crear motores ni almacenes paralelos:
+
+Solicitud y expediente → Snapshot inmutable → digest → autorización SCC para ese Snapshot → Dispatch Intent idempotente → claim/fencing nativo CAYU → ejecución → resultado/recibo durable → reconciliación SCC → QCID independiente → aceptación SCC.
+
+Invariantes:
+- Una autorización por operación/Snapshot aprobado; recovery y reintentos consumen la misma autorización y el mismo intent.
+- El digest del Snapshot debe coincidir en la autorización, intent, payload y evidencia final.
+- Un intent idempotente no debe originar una segunda tarea por reintento; si el resultado del envío es incierto, se reconcilia antes de volver a enviar.
+- SCC valida estado, owner, lease y fencing; CAYU mantiene su mecanismo nativo de claim generation/lease. No duplicar el lease de CAYU.
+- Distinguir principal SCC que autoriza, principal de servicio que despacha/reconcilia, workload CAYU que reclama/ejecuta y actor/emisor de cada evento. Ninguna de estas identidades se infiere de hostname, PID, worker_id, task_worker_id, metadata o payload.
+- La evidencia de identidad de executor solo puede declararse VERIFIED cuando procede de una raíz de confianza externa al payload y está ligada a task, session, intent, Snapshot digest, claim generation y lease/fencing. Hasta entonces se etiqueta UNVERIFIED y no se usa para aceptación que requiera identidad autenticada.
+- El recibo debe correlacionar como mínimo project_id, route_id, phase_id, snapshot_id, snapshot_digest, authorization_id, dispatch_intent_id, runtime_name, runtime_execution_id/task_id, executor attestation/verification status, claim generation/fencing, receipt_id y digests de artefactos/resultados aplicables.
+- QCID verifica evidencia y no convierte eventos observados en PASS automático. SCC conserva la decisión final de aceptación.
+
+## 24.9 Matriz de evidencia y cierre
+
+Por cada fase se conserva una matriz de requisito/criterio → entregable → cambio o workstream → prueba → evidencia → revisión QCID → decisión SCC. La matriz se versiona junto al expediente; no se mantiene como una hoja paralela que pueda divergir del proyecto.
+
+El cierre de una ruta exige:
+- Todas las fases aplicables aceptadas por SCC y sus expedientes íntegros.
+- Design Package y Snapshot correlacionados con la autorización.
+- Dispatch Intent y runtime CAYU correlacionados, sin reautorización en recovery.
+- Recibos y artefactos persistidos, con digest y verificación de bytes cuando corresponda.
+- Pruebas ejecutadas, resultados reproducibles y excepciones aceptadas formalmente.
+- Revisión independiente QCID y aceptación humana/SCC según política.
+- Operación, soporte, observabilidad, recuperación, riesgos residuales y responsables definidos.
+
+No se declara una ruta E2E completada por tener documentos, módulos o pruebas unitarias aisladas. La declaración E2E requiere evidencia de extremo a extremo para la ruta concreta.
+
+## 24.10 Precedencia y mantenimiento documental
+
+Este apartado amplía y endurece las secciones 6, 18, 22 y 23; no las sustituye. En caso de discrepancia, prevalece la estructura canónica de doce fases A/B/C y los límites de autoridad aquí establecidos. Los documentos auxiliares conservan contratos y controles específicos, pero deben mapearse a esta estructura y no mantener una secuencia competidora.
+
+Documentos auxiliares vinculados:
+- `docs/ROUTE_A_STAGES_05_10.md`: contratos de las etapas especializadas 5–10, mapeados a A2–A12 según su alcance; no equivalen a las fases canónicas A5–A10.
+- `docs/ROUTE_B_EXISTING_PRODUCT.md`: controles especializados de diagnóstico, cambios, validación y operación B1–B7, mapeados a las doce fases canónicas.
+- `docs/SCC_CAYU_OPPORTUNITY_WORKER.md` y `docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md`: ejecución, recibos y reconciliación; sus contratos deben incorporar route/phase y dispatch intent sin duplicar identidad o fencing.
+- `MASTER-PROJECT-HANDOFF.md`: estado de integración, decisiones y continuidad técnica.
+
+**Estado de esta actualización:** endurecimiento normativo/documental incorporado. No implica que se haya ejecutado una nueva prueba E2E, desplegado un worker, añadido atestación criptográfica o habilitado producción. Los componentes y capacidades existentes se mantienen como baseline; solo se reabre una brecha cuando exista evidencia concreta de incumplimiento.
+
+
+## 24.11 Criterios de salida por fase para Ruta C y control de interfaces
+
+Esta matriz convierte los doce nombres de fase C1–C12 en condiciones verificables de handoff. No añade etapas ni crea otro expediente: los resultados se registran en el expediente de fase existente y en la matriz de trazabilidad del proyecto.
+
+| Fase | Evidencia/resultado mínimo de salida | Condición de avance |
+|---|---|---|
+| C1 — Recepción híbrida | Mandato, sponsor, propietario, resultado esperado, activos existentes conocidos, capacidad nueva solicitada, límites y restricciones | El carácter híbrido está justificado; activos y autoridad inicial identificados o marcados explícitamente como desconocidos |
+| C2 — Clasificación y partición | Registro de workstreams NEW/EXISTING/SHARED, alcance/exclusiones, owners, dependencias y mapa preliminar de interfaces | Cada elemento del alcance tiene un workstream dueño; los elementos compartidos tienen owners de ambos extremos; no quedan elementos huérfanos |
+| C3 — Discovery nuevo | Product Brief de la capacidad nueva, usuarios/problema, alternativas, evidencia, hipótesis y métricas de valor | Problema y valor tienen evidencia suficiente o incertidumbres explícitas con plan y responsable; no se confunde hipótesis con requisito aprobado |
+| C4 — Diagnóstico existente | Baseline as-is por activo, inventario de componentes/datos/interfaces, pruebas/operación conocidas, riesgos y desconocidos | Diagnóstico de solo lectura completado dentro del alcance; no se atribuye ausencia o salud sin evidencia; hallazgos tienen fuente y severidad |
+| C5 — Viabilidad integrada | Escenarios por workstream, TCO/costos/beneficios, recursos, calendario, riesgos, dependencias, compatibilidad y evaluación del conjunto | Viabilidad individual y de integración evaluadas; se resuelven o aceptan formalmente incompatibilidades y dependencias críticas |
+| C6 — Decisión SCC | Decisión por workstream y decisión de integración, presupuesto/límites, condiciones, riesgos aceptados y criterios de salida | Cada workstream queda APPROVED/CONDITIONAL/DEFERRED/REJECTED con autoridad y alcance; los condicionados no se ejecutan fuera de autorización específica |
+| C7 — Requisitos y arquitectura integrada | Requisitos trazados por workstream, arquitectura as-is/to-be, límites de confianza, ADR, ownership de datos y catálogo de interfaces | No hay requisito crítico sin owner/aceptación; interfaces críticas tienen contrato y responsables en ambos extremos |
+| C8 — Seguridad, migración, integración y pruebas | Threat model, contratos versionados, compatibilidad, estrategia de migración/coexistencia/rollback, matriz requisito-prueba y estrategia de evidencia | Riesgos bloqueantes resueltos o formalmente rechazados; contratos críticos revisables; rollback y pruebas de datos definidos y medibles |
+| C9 — Revisión formal | Revisión multidisciplinaria, hallazgos por severidad, disposición, excepciones, revisores y decisiones | Hallazgos bloqueantes cerrados y verificados; conflictos entre workstreams resueltos; no se acepta por silencio |
+| C10 — Design Package y baseline | Once artefactos coherentes, matriz de interfaces, baseline de workstreams, secuencia de dependencias, Snapshot integrado y digest | Snapshot referencia versiones exactas de todos los componentes/contratos; la baseline es reproducible y no contiene workstreams sin decisión |
+| C11 — Autorización y ejecución | Autorización SCC exacta, Dispatch Intent correlacionado, orden de ejecución, cambios por workstream, recibos y evidencias | Solo se ejecutan workstreams/efectos autorizados; dependencias previas satisfechas; retry conserva autorización e intent; cambios de baseline requieren nueva revisión |
+| C12 — Verificación y operación | Validación por workstream, pruebas de interfaz y sistema, reconciliación de cambios/datos, QCID, aceptación SCC y handoff operativo | Todos los workstreams aplicables y el sistema integrado cumplen criterios; fallos críticos no se compensan con PASS parciales; operación solo tras aceptación |
+
+### Contrato mínimo de interfaz compartida
+
+Cada interfaz clasificada SHARED debe tener un registro canónico dentro del Design Package, no un catálogo paralelo. El registro identifica: interface_id, workstreams proveedor/consumidor, owners de ambos extremos, propósito, versión de contrato, esquema/API/evento, autenticación/autorización, clasificación de datos, compatibilidad hacia atrás/adelante, timeouts, retries, idempotencia, orden/duplicados, errores, límites de carga, observabilidad, estrategia de evolución/deprecación y pruebas contractuales.
+
+La interfaz no queda aprobada porque ambos equipos declaren que integraron. Se exige contrato versionado revisado, prueba contractual ejecutada con evidencia y disposición de incompatibilidades. Los cambios incompatibles requieren versión/ADR, análisis de consumidores, migración/coexistencia y aprobación SCC antes de incorporarse a un Snapshot autorizado.
+
+### Regla de dependencias y aceptación
+
+El grafo de dependencias se conserva en el expediente integrado. Cada dependencia tiene productor, consumidor, versión requerida, condición de disponibilidad, evidencia de cumplimiento y responsable. C11 respeta el orden topológico aprobado; un workstream bloqueado no se ejecuta por arrastre ni se marca como terminado por el éxito de otro.
+
+C12 aplica tres niveles de decisión sin duplicar la autoridad: (1) resultado de cada workstream, (2) resultado de cada interfaz crítica y (3) aceptación del sistema integrado. QCID verifica la evidencia; SCC emite la aceptación formal. Un resultado parcial puede quedar registrado como parcial, pero no se presenta como aceptación global. La aceptación condicionada no habilita efectos no autorizados.
+
+### Regla de cambio después de congelar C10
+
+Todo cambio en componente, contrato, dato, dependencia, alcance o criterio que pueda alterar compatibilidad, seguridad, costo, secuencia o aceptación dispara análisis de impacto sobre workstreams consumidores y productores. Si cambia el alcance o contenido autorizado, se crea una nueva revisión y Snapshot/digest, y SCC decide la autorización correspondiente. No se parchea el Snapshot congelado ni se recicla una autorización de una versión distinta.
+
+**Estado:** criterios normativos de salida e interfaces añadidos al documento rector. No se afirma que se haya creado una nueva automatización de gates ni que se hayan ejecutado pruebas E2E adicionales.
+
+## 24.12 Matriz única de trazabilidad: rutas A/B/C × 14 etapas × gates G0–G11
+
+Esta matriz conecta las 36 fases canónicas A1–A12, B1–B12 y C1–C12 con las catorce etapas de AI Software Factory y los doce gates G0–G11. No crea fases, gates, registros ni motores. Las etapas son trabajo; los gates son controles de transición. Una etapa puede alimentar varios gates y una fase puede aportar evidencia a más de uno. SCC es el único decisor; especialistas y QCID producen/revisan evidencia y recomiendan. CAYU ejecuta solo después de G9.
+
+| Gate / transición | Ruta A | Ruta B | Ruta C | Etapas de fábrica | Evidencia mínima | Decisor / bloqueo |
+|---|---|---|---|---|---|---|
+| **G0 Intake aceptado** | A1 | B1 | C1 | 1 Intake | Encargo, sponsor/propietario, objetivo, límites, criticidad y owner | SCC. Bloquea sin autoridad, owner u objetivo identificable |
+| **G1 Discovery validado** | A2 | B2–B3 | C2–C4 | 2 Discovery; 10 Verification | Evidencia de problema/usuarios/alternativas; inventario y baseline as-is; workstreams NEW/EXISTING/SHARED y dependencias en C | SCC. Bloquea con evidencia insuficiente, activos críticos sin tratar o clasificación híbrida incompleta |
+| **G2 Prefactibilidad aprobada** | A3 | B4–B5 | C5 (prefactibilidad) | 2 Discovery; 3 Requirements preliminar; 4 Planning preliminar | Filtros comercial, técnico, legal, financiero y operativo; diagnóstico/deuda; opciones y restricciones | SCC. Bloquea sin viabilidad preliminar o disposición de riesgos críticos |
+| **G3 Factibilidad concluida** | A4 | B6 | C5 (individual e integrada) | 4 Planning; 5 Architecture & Design; 10 Verification | Costos/beneficios, recursos, calendario, arquitectura viable, riesgos, migración/reversibilidad y operación; integración evaluada en C | SCC. Bloquea sin escenarios, recursos, costos/riesgos materiales o viabilidad conjunta |
+| **G4 Decisión de inversión/intervención** | A5 | B7 | C6 | 7 Governance & Authorization; 4 Planning | Decisión explícita aprobar/rechazar/aplazar/piloto o estrategia de intervención; presupuesto, alcance, condiciones y workstreams | SCC exclusivamente. Sin decisión durable no comienza desarrollo/intervención completa |
+| **G5 Requisitos aprobados** | A6 | B8 | C7 | 3 Requirements; 2 Discovery; 4 Planning | Requisitos/NFR, reglas, prioridades, exclusiones, trazabilidad y aceptación medible; contratos/requisitos por workstream en C | SCC con revisión técnica. Bloquea requisitos críticos ambiguos o no verificables |
+| **G6 Diseño completo** | A7–A8 | B8–B9 | C7–C8 | 5 Architecture & Design; 6 Team & Prompt Design; 9 Integration; 10 Verification | UX/UI, arquitectura/ADR, threat model, contratos, NFR, estrategia de pruebas y diseño operativo | SCC tras revisión especializada/QCID. Bloquea artefactos críticos ausentes, interfaces sin contrato o amenazas sin tratamiento |
+| **G7 Revisión formal aprobada** | A9 | B9–B10 | C9 | 5 Architecture & Design; 9 Integration; 10 Verification; 11 Release Readiness como revisión de preparación | Design Review Record, revisores independientes, hallazgos/disposiciones y cierre de bloqueantes | SCC. Bloquea hallazgos críticos abiertos, conflicto no compensado o versión revisada no identificada |
+| **G8 Implementation Baseline congelada** | A10 | B10 | C10 | 4 Planning; 5 Architecture & Design; 6 Team & Prompt Design; 7 Governance & Authorization | Design Package de 11 artefactos, paquetes/WBS, dependencias, DoD, aceptación, presupuesto, Snapshot inmutable y digest | SCC. Bloquea artefactos/controles aplicables ausentes, digest discordante o cambios no reconciliados |
+| **G9 Ejecución autorizada** | A11 | B11 | C11 | 7 Governance & Authorization; 6 Team & Prompt Design; 8 Development; 9 Integration | Autorización SCC del Snapshot/digest exacto, Dispatch Intent idempotente, alcance/condiciones, workload autenticado y claim/fencing válido | SCC autoriza; CAYU ejecuta. Bloquea autorización ausente/no coincidente, intent duplicado, identidad no autenticada, fencing inválido o alcance excedido |
+| **G10 Verificación y aceptación** | A12 | B12 | C12 | 10 Verification; 9 Integration; 12 Deployment & Operations cuando aplique | Pruebas ejecutadas, requisitos/cambios reconciliados, artefactos/digests, recibos correlacionados, QCID independiente y riesgos residuales | SCC acepta/rechaza con evidencia QCID. Bloquea fallos críticos, evidencia no atribuible o criterios incumplidos |
+| **G11 Release/operación** | A12 | B12 | C12 | 11 Release Readiness; 12 Deployment & Operations | Readiness, autorización explícita de lanzamiento, rollback/recuperación, SLO, monitoreo, ownership y soporte | SCC autoriza release. Bloquea sin autorización, rollback no aceptable u observabilidad/ownership insuficientes |
+
+### Cobertura explícita de las catorce etapas
+
+| Etapa | Ruta A | Ruta B | Ruta C | Gates alimentados |
+|---|---|---|---|---|
+| 1 Intake | A1 | B1 | C1 | G0 |
+| 2 Discovery | A2–A3 | B2–B5 | C2–C5 | G1–G3 |
+| 3 Requirements | A6 | B8 | C7 | G5 |
+| 4 Planning | A4, A10–A11 | B6, B10–B11 | C5, C10–C11 | G3, G8–G9 |
+| 5 Architecture & Design | A7–A9 | B8–B10 | C7–C10 | G3, G6–G8 |
+| 6 Team & Prompt Design | A10–A11 | B10–B11 | C10–C11 | G8–G9 |
+| 7 Governance & Authorization | A5, A9–A11 | B7, B10–B11 | C6, C9–C11 | G4, G7–G9 |
+| 8 Development | A11 | B11 | C11 | G9; evidencia para G10 |
+| 9 Integration | A8–A12 | B9–B12 | C8–C12 | G6–G10 |
+| 10 Verification | A8–A12 | B3, B9–B12 | C4, C8–C12 | G1, G3, G6–G7, G10 |
+| 11 Release Readiness | A12 | B12 | C12 | Insumo de G7; readiness de G11 |
+| 12 Deployment & Operations | A12 | B12 | C12 | G11 |
+| 13 Maintenance & Evolution | A12 y ciclo siguiente | B12 y ciclo siguiente | C12 y ciclo siguiente | Alimenta nueva iteración; no crea G12 |
+| 14 Learning & Optimization | A12 y ciclo siguiente | B12 y ciclo siguiente | C12 y ciclo siguiente | Alimenta QCID/nueva iteración; no crea G12 |
+
+### Reglas de transición y cierre
+
+1. Cada decisión SCC identifica proyecto, ruta, fase, gate, versión/digest de evidencia, decisor, timestamp con zona horaria, resultado y condiciones. La recomendación de un agente/QCID no sustituye la decisión.
+2. No se supera un gate por coincidencia nominal con una fase o etapa: se exige evidencia verificable y decisión SCC.
+3. Las etapas 5, 9 y 10 pueden iterar y trabajar por workstream, pero G7/G8 exigen revisión integrada y baseline coherente. En C, cada interfaz SHARED requiere contrato, compatibilidad y prueba.
+4. G4, G7, G8, G9 y G11 son decisiones distintas: inversión/intervención, revisión formal, baseline, autorización de ejecución y release. No se fusionan ni se infieren unas de otras.
+5. **Hard stop:** no dispatch de implementación completa antes de G4 cuando aplique, G7, G8 y G9. Un piloto requiere expediente/autorización separados. G10 no equivale a tarea CAYU completada; G11 no se deriva automáticamente de G10.
+6. Las etapas 13–14 alimentan mantenimiento, aprendizaje y nueva iteración gobernada; no agregan gates ni una fase 13 a A/B/C.
+7. En Ruta C, G4/G9 declaran workstreams autorizados; G8 congela interfaces/dependencias; G10 requiere aceptación de cada workstream y del sistema. La aceptación parcial no libera el conjunto si queda bloqueada una dependencia crítica.
+8. Esta matriz es normativa. No afirma que los gates estén automatizados en runtime. Enforcement requiere evidencia de persistencia de decisiones, bloqueos reales y E2E por ruta.
+
+**Criterio de cierre documental:** cada fase A/B/C queda trazada a etapas de fábrica, gate(s), evidencia, productor, revisor, decisor SCC y condición de bloqueo. La cobertura operativa solo se declara cuando esos controles se demuestran en el flujo real.
+
+## 24.13 Verificación del seam de gates y ampliación del intake a Ruta C — 2026-12-26
+
+### Evidencia inspeccionada en el HEAD de integración
+
+- `packages/scc_governance/src/scc_core/execution_governance.py` persiste `execution_authorizations` y `dispatch_intents` con project/plan/task, principal, decisión, policy, request digest, Snapshot digest, expiración, revocación, idempotency key, claim/fencing y estado. Los contratos no contienen route_id, phase_id ni gate_id.
+- `GovernedDispatchCoordinator` comprueba el alcance, decisión ALLOW, revocación, digest del Snapshot, acción y motor cuando recibe `authorization_id`. Existe además una vía en la que, si no se entrega `authorization_id`, evalúa una política y crea una autorización para la operación. No se ha demostrado en este seam que G4/G7/G8 estén persistidos como precondiciones separadas.
+- `api.py` verifica principal/permisos, autorización activa, expiración y correlación del intent en el endpoint de dispatch; las mutaciones de worker exigen principal de workload y `execution:worker`. No se observó en las rutas inspeccionadas una comprobación de identificadores/decisiones G0–G11.
+- `project_intake.py` devolvía fases y precondiciones declarativas, sin aprobar gates. Antes de este cambio seleccionaba solo A/B, aunque la norma corporativa ya definía C.
+
+### Implementación acotada
+
+Se amplió `packages/opc_agents/src/opc_agents/project_intake.py` para aceptar `project_kind=HYBRID` y seleccionar Ruta C. La entrada C exige workstreams no vacíos, al menos uno NEW y uno EXISTING, IDs únicos, owner/scope, dependencias referenciadas y no autorreferentes. Cada SHARED exige owner de proveedor y consumidor. El resultado devuelve las doce fases C, precondiciones de ejecución y workstreams normalizados. No crea un motor de rutas ni autoriza tareas.
+
+Se ampliaron `packages/opc_agents/tests/test_project_intake.py` con casos de Ruta C válida, ausencia de uno de los tipos NEW/EXISTING, falta de owners SHARED y dependencias huérfanas. Se actualizó `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md` para reflejar A/B/C y sus límites.
+
+### Límite y siguiente seam
+
+La implementación de intake C no significa que los gates estén aplicados automáticamente. La evidencia actual demuestra controles de autorización/dispatch exactos, pero no una máquina de estados de gates G0–G11 ni su binding persistente a cada transición A/B/C. No se debe introducir una segunda autorización ni otro almacén de gobierno. El siguiente paso técnico es localizar y reutilizar el servicio de gobernanza de ciclo de vida existente, conectando su decisión al expediente de fase/Snapshot y comprobando el bloqueo en el dispatch existente. Antes de cambiar ese seam debe resolverse la ubicación exacta y contrato del `LifecycleGovernanceService` mencionado por la documentación especializada; no se inferirá su path ni se creará un sustituto.
+
+**Validación:** código, tests y documentación releídos desde GitHub; pytest no ejecutado. No se declara PASS, enforcement completo, E2E ni producción.
+
+
+## 24.14 Auditoría del servicio persistente de ciclo de vida — 2026-12-26
+
+Se localizó el servicio real en `packages/opc_agents/src/opc_agents/lifecycle_service.py`; la referencia previa a una ruta desconocida queda resuelta. La implementación actual admite únicamente contratos A (etapas 1–10) y B (etapas 1–7). `SQLiteGovernanceStore` en `packages/opc_agents/src/opc_agents/governance_gate.py` también restringe la persistencia de decisiones/transiciones a A/B y sus límites de etapa. Por tanto, el intake C de doce fases no puede avanzar todavía por este servicio.
+
+No se amplían las etapas C reutilizando de forma ficticia verificadores de A/B: no se localizaron contratos verificadores C equivalentes en el servicio actual. La integración correcta exige definir/identificar contratos de expediente y revisión para C y extender el almacén de gobierno existente, conservando autenticación humana, alcance por proyecto, digest, idempotencia y ledger append-only. No se crea otro motor ni otro almacén.
+
+Corrección menor implementada en intake: la aclaración para tipo ausente/inválido ahora enumera NEW, EXISTING e HYBRID; docstring y documentación también reconocen A/B/C. Se añadió prueba para tipo inválido. Los cambios de código y prueba están en esta rama; no se han ejecutado.
+
+**Estado de validación:** inspección estática de archivos y contratos; pytest no ejecutado. No se declara enforcement de Ruta C, gates G0–G11 ni E2E.
+
+## 24.15 Extensión del ledger de gobierno y seam de contratos Ruta C — 2026-12-26
+
+Se amplió `packages/opc_agents/src/opc_agents/governance_gate.py` para admitir decisiones y transiciones C1–C12. Para bases SQLite A/B existentes, la inicialización ejecuta una migración transaccional que reconstruye ambos ledgers, copia las filas, restablece índices y triggers append-only y valida claves foráneas antes del commit. Se conservan los límites de validación históricos del servicio para A1–A10 y B1–B7; C admite 1–12.
+
+`packages/opc_agents/src/opc_agents/lifecycle_service.py` admite `route_c_contracts` solo cuando se inyecta un conjunto exacto de doce contratos `LifecycleContract`. Si no se proporcionan, C falla cerrada. No se declaran verificadores C de dominio implementados: los contratos concretos de expediente/revisión por fase deben conectarse desde implementaciones verificadoras reales. El test con lambdas valida el seam de inyección y el flujo del servicio, no la suficiencia de los contratos de dominio.
+
+Se añadieron pruebas para persistencia C1–C12 (incluido C12), rechazo de rutas/fases inválidas, rechazo sin contratos C y migración de un ledger A/B con decisión y transición preexistentes. La prueba de migración comprueba conservación de registros, integridad referencial y trigger append-only.
+
+**Estado:** cambios y pruebas escritos en la rama de integración. No se ejecutó pytest ni se ejecutó la migración en un entorno local durante esta intervención. Hasta ejecutar las pruebas sobre el HEAD exacto y validar una copia de base real, la migración queda pendiente de verificación. No declarar Ruta C completa, gates G0–G11 aplicados ni E2E.
+
+## 24.16 Corrección del esquema SQLite para transiciones C en bases nuevas — 2026-12-26
+
+La revisión posterior de governance_gate.py detectó una divergencia en el esquema de inicialización: la tabla governance_decisions admitía A/B/C, pero lifecycle_transitions de una base nueva seguía restringida a A/B. Además, authorize_transition rechazaba C aunque record_decision y commit_transition ya contemplaban el flujo de transición.
+
+Corrección implementada en el mismo store:
+- El esquema de lifecycle_transitions para bases nuevas admite A/B/C.
+- authorize_transition admite C y aplica límites de aplicación A1–A10, B1–B7 y C1–C12.
+- La migración de bases A/B existentes mantiene su reconstrucción transaccional y los registros históricos.
+- Se añadió una prueba que construye el store desde una base nueva y persiste/recupera una transición C12 completa.
+
+La restricción SQL de etapa continúa siendo el rango estructural 1–12; los límites diferenciados A/B/C se validan en la capa de aplicación. La migración y la nueva prueba siguen sin ejecución local: el cambio corrige la inconsistencia por inspección del código y añade cobertura, pero no se declara PASS.
+
+**Límite vigente:** el servicio de ciclo de vida aún requiere doce contratos C explícitos y no existen en este cambio verificadores de dominio C por fase. Tampoco se demuestra enforcement G0–G11 ni E2E. No se habilita producción.
+
+## 24.17 Contrato integrador ejecutable de Ruta C — 2026-12-26
+
+Se incorporó `packages/opc_agents/src/opc_agents/route_c.py` como contrato integrador de las doce fases híbridas. No reemplaza los contratos de dominio A/B: proporciona una envoltura común, secuencial y verificable para enlazar los resultados por proyecto, solicitud, workstreams, evidencia, revisión y digest.
+
+Controles implementados:
+- C1–C12 exigen el conjunto exacto de entregables definido por fase y referencias de evidencia no vacías por cada entregable.
+- La partición NEW/EXISTING/SHARED exige IDs únicos, owner/scope, dependencias existentes, ausencia de autorreferencias y owners de proveedor/consumidor para SHARED.
+- La partición de workstreams permanece idéntica a lo largo de la cadena de fases; cada fase posterior exige dossier y review aceptados de la fase anterior, enlazados al digest exacto.
+- C6 exige una decisión SCC por cada workstream: APPROVED, CONDITIONAL, DEFERRED o REJECTED.
+- C10 exige Snapshot ID y SHA-256; C11 exige que el Snapshot coincida exactamente, referencias de autorización SCC e intent existente, y que los workstreams autorizados coincidan exactamente con los aprobados en C6.
+- C12 mantiene el mismo Snapshot ID/digest y hereda el conjunto autorizado de C11.
+- Los reviews están enlazados al digest del dossier, proyecto, solicitud y fase.
+
+Se conectó `LifecycleGovernanceService` a los verificadores reales de Route C por defecto para C1–C12. La inyección explícita de contratos sigue disponible para pruebas/control especializado, pero ya no es requisito para usar la ruta integrada. El ledger SCC existente continúa siendo el único que persiste la decisión humana y transición; este contrato no crea otro almacén ni autoriza side effects.
+
+Se añadió `tests/test_route_c.py` con pruebas para cadena de doce fases, integridad de digest, workstreams incompletos, owners SHARED, dependencias huérfanas, deriva de partición, decisión por workstream, alcance de autorización y correlación Snapshot.
+
+**Límite importante:** las referencias de evidencia son referencias declaradas y verificadas estructuralmente; este contrato no abre ni autentica por sí mismo los artefactos externos, no ejecuta pruebas de interfaz y no demuestra que un Snapshot/authorization/intent referenciado exista en sus sistemas propietarios. Tampoco sustituye los verificadores A/B de origen por fase. La prueba de código aún debe ejecutarse sobre el HEAD exacto; no se declara PASS ni E2E.
+
+
+## 24.18 Persistencia del Snapshot y alcance de workstreams en autorización SCC — 2026-12-26
+
+Se extendió el almacén canónico `packages/scc_governance/src/scc_core/execution_governance.py` a schema v5. La autorización persistente ahora incorpora `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`; el Dispatch Intent hereda y persiste `snapshot_id`, `approved_snapshot_digest` y el mismo conjunto de workstreams. La migración v4→v5 añade columnas con defaults compatibles para registros históricos; no reescribe ni inventa Snapshot IDs para autorizaciones antiguas.
+
+La creación de un intent para una autorización Route C exige conservar exactamente el Snapshot y el conjunto de workstreams de la autorización. El reintento con la misma idempotency key compara autorización, request digest, Snapshot digest/ID y workstreams; cualquier deriva se rechaza. La API de lectura de autorización e intent expone estos campos. El endpoint SCC de dispatch admite los campos opcionales de Ruta C y, cuando el intent contiene Snapshot, exige coincidencia exacta antes de llamar al runtime.
+
+Se extendió `SCCAuthorizationAdapter` para verificar el Snapshot y workstreams Route C contra los registros de autorización e intent recuperados desde SCC. Se añadieron dos pruebas unitarias del adaptador para scope exacto y discrepancia de workstreams.
+
+**Compatibilidad y límites:** las autorizaciones históricas sin `snapshot_id` permanecen identificadas como legacy y no se convierten automáticamente en autorizaciones Route C. Para una autorización híbrida nueva, el productor de autorización debe proporcionar explícitamente Snapshot ID, digest SHA-256 y workstreams aprobados. Este cambio no crea una autorización adicional ni un ledger paralelo. Tampoco demuestra todavía que el productor de autorización C11 esté conectado a este nuevo contrato, ni que los campos lleguen al worker CAYU en una E2E completa.
+
+**Validación:** cambios escritos en la rama; archivos actualizados mediante commits de GitHub. No se ejecutó pytest, migración SQLite real ni E2E. No declarar PASS, dispatch operativo completo ni producción.
+
+
+## 24.19 Endurecimiento de tipos y compatibilidad de autorizaciones — 2026-12-25
+
+Se endureció `ExecutionGovernanceStore` en dos puntos: `authorize()` ahora exige tipos explícitos para Snapshot ID y digest, y solo acepta un digest SHA-256 explícito cuando existe Snapshot ID; las autorizaciones legacy mantienen `snapshot_digest_sha256` vacío y siguen usando `request_digest` en el contrato anterior. Esto evita convertir accidentalmente una autorización legacy en Route C o romper compatibilidad por asumir que todo `request_digest` histórico es SHA-256.
+
+`create_intent()` valida que los workstream IDs suministrados sean una lista/tupla de strings no vacíos y sin duplicados antes de normalizarlos. `SCCAuthorizationAdapter` rechaza scopes malformados en las respuestas de autorización e intent, en lugar de ordenarlos o filtrarlos silenciosamente.
+
+**Estado:** cambios escritos en la rama de PR #52. No se ejecutaron pruebas ni migración. El productor C11 sigue sin estar conectado de forma demostrada al contrato extendido; tampoco se ha demostrado todavía el transporte y enforcement de estos campos en el worker CAYU. No declarar C11 cerrado ni E2E.
+
+
+## 24.20 Despacho gobernado consume autorización Route C preaprobada — 2026-12-25
+
+Se extendió `GovernedDispatchCoordinator.dispatch()` para consumir una autorización Route C ya persistida. Cuando recibe `authorization_id`, compara el payload con el Snapshot ID, digest SHA-256 y workstreams almacenados en esa autorización; cualquier diferencia bloquea el despacho antes de la llamada al runtime. Una autorización legacy no puede transportar campos Route C.
+
+El Dispatch Intent se crea/reutiliza con el mismo `authorization_id` y hereda Snapshot ID, digest y workstreams de la autorización. Se corrigió la separación entre `request_digest` (digest de la solicitud autorizada) y `snapshot_digest_sha256` (digest del Snapshot): no deben tratarse como el mismo valor. El scope se conserva en el payload de operación enviado al runtime.
+
+Se añadieron pruebas para comprobar consumo de autorización previa sin invocar política ni crear una segunda autorización, persistencia del scope en el intent, propagación al payload de runtime y rechazo de workstreams alterados. Las pruebas se añadieron, pero no se ejecutaron.
+
+**Límite restante:** la creación/decisión humana de la autorización Route C C11 debe seguir viniendo del flujo SCC propietario. El contrato Route C valida referencias, pero no se ha localizado un productor de C11 que construya y persista esa autorización con los argumentos extendidos. Tampoco se ha ejecutado el worker CAYU ni verificado recibo E2E.
+
+
+## 24.21 Conservación del scope Route C hasta el worker nativo CAYU — 2026-12-26
+
+La inspección del seam real encontró una pérdida de contexto entre el endpoint SCC y el task store nativo: `opportunity_dispatch._task_input()` reconstruía una lista blanca del input y omitía `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids`. Aunque SCC validaba esos campos antes de llamar al runtime y `SCCAuthorizationAdapter` podía verificarlos, el worker recibía una tarea sin el scope Route C explícito. Esto impedía demostrar la verificación de ese alcance en la frontera de ejecución.
+
+Corrección implementada:
+- El bridge conserva los tres campos Route C en el input durable de la tarea nativa.
+- Rechaza un scope parcial y valida Snapshot ID, SHA-256 lowercase y workstream IDs únicos/no vacíos antes de crear o recuperar la tarea.
+- Compara el scope recibido con el scope persistido en el Dispatch Intent SCC antes de crear/recuperar la tarea.
+- El schema de `OPPORTUNITY_EVALUATION_INPUT_SCHEMA` permite los campos Route C opcionales, manteniendo `additionalProperties: false`.
+- Se amplió `test_opportunity_dispatch.py` para comprobar que Snapshot/digest/workstreams llegan intactos a la tarea y que el fixture del intent conserva el mismo alcance.
+
+La tarea nativa ya pasa el input completo a `SCCAuthorizationAdapter.verify()` en `opportunity_worker.py`. El adaptador compara el scope de la tarea con la autorización y el Dispatch Intent consultados a SCC antes de iniciar el workflow. Esta corrección cierra la pérdida de campos en el bridge; no crea autorización ni almacén nuevo.
+
+**Límites que permanecen:** no se ha identificado/conectado el productor C11 que transforma la decisión humana C6 y el Snapshot C10 en una autorización persistente `ALLOW` mediante `ExecutionGovernanceStore.authorize()`. El bridge exige que el intent ya exista; no debe inventar principal, plan/tarea, policy, límites ni vencimiento. Tampoco se ha ejecutado pytest ni una E2E con worker/SQLite reales. Los cambios están escritos en la rama; no se declara PASS ni C11 completo.
+
+
+## 24.22 Productor SCC de autorización C11 e idempotencia de autorización — 2026-12-26
+
+Se incorporó `packages/opc_agents/src/opc_agents/route_c_authorization.py` como servicio de aplicación para conectar el ledger humano de SCC con el almacén canónico de autorización de ejecución. El servicio no crea un ledger paralelo y no delega la decisión de política a CAYU.
+
+Precondiciones verificadas:
+- Dossier C6 y C10 válidos por contrato, mismo proyecto/solicitud/partición de workstreams y decisiones heredadas.
+- C6 y C10 tienen decisión humana APPROVED persistida y transición append-only exacta, vinculadas al digest del dossier.
+- C6 contiene al menos un workstream APPROVED; el alcance autorizado se deriva exclusivamente de esas decisiones.
+- C10 aporta Snapshot ID y digest SHA-256 lowercase.
+- SCC recibe un `execution_principal_id` explícito de su frontera de identidad confiable; no se confunde el revisor humano con la identidad de ejecución.
+- El servicio de política SCC decide ALLOW/DENY/REQUIRES_APPROVAL y proporciona policy version, límites y vencimiento. Para ALLOW exige que los límites permitan explícitamente la acción y el motor solicitados.
+
+Persistencia:
+- `ExecutionGovernanceStore.authorize()` admite `idempotency_key` opcional y persiste la relación en una tabla auxiliar dentro del mismo SQLite canónico, en la misma transacción que la autorización. No se añade un segundo almacén.
+- El fingerprint cubre proyecto, plan, tarea, principal, decisión, policy version, límites, request digest, Snapshot, workstreams y vencimiento. Reutilizar la clave con contenido distinto produce conflicto.
+- `get_authorization_by_idempotency_key()` permite recuperar el registro exacto. El productor comprueba scope, decisión, revocación y vencimiento antes de reusar la autorización; después crea/reutiliza el Dispatch Intent con su idempotencia existente.
+- Si la autorización se persistió y el proceso cayó antes de crear el intent, el retry recupera esa misma autorización y completa el intent; no crea una segunda autorización ni vuelve a evaluar una política para ese mismo key.
+
+Se añadió `packages/opc_agents/tests/test_route_c_authorization.py` para cubrir approvals C6/C10 persistidas, scope Snapshot/workstream, autorización e intent únicos y retry sin segunda evaluación de política. Se añadieron dos pruebas al test de ExecutionGovernanceStore para idempotencia exacta y rechazo de scope alterado.
+
+**Secuencia correcta de C11:** verificar C6/C10 → obtener decisión de política SCC → persistir/reutilizar autorización → persistir/reutilizar intent → construir el dossier final C11 con las referencias devueltas → revisión/aceptación C11 → transición de ciclo de vida. Esto elimina la circularidad anterior de exigir que el dossier C11 contenga una autorización antes de que SCC la produzca.
+
+**Límites:** el caller debe proporcionar un principal de ejecución obtenido de la frontera confiable SCC, y una política real que autorice explícitamente acción/motor; la política deny-by-default no autoriza. El productor no activa ejecución por sí mismo. No se ejecutó pytest ni E2E en esta intervención; no declarar PASS ni Ruta C completa.
+
+
+## 24.23 Composición del productor C11 dentro del servicio de ciclo de vida — 2026-12-26
+
+Se conectó el productor C11 al servicio de aplicación de ciclo de vida mediante inyección explícita:
+- `LifecycleGovernanceService.authorize_route_c_stage_11()` delega al productor SCC y falla cerrado si no está configurado.
+- `build_route_c_lifecycle_service()` compone el servicio de ciclo de vida con `RouteCExecutionAuthorizationService`, el ledger humano y el almacén de ejecución existentes.
+- La factory exige que ambos almacenes apunten al mismo archivo SQLite SCC. Rechaza bases separadas y `:memory:`, porque las conexiones SQLite independientes no comparten el mismo estado en memoria.
+- Después de preparar la autorización e intent, el llamador construye el dossier C11 con las referencias devueltas; C11 sigue pasando por `LifecycleGovernanceService.advance()` para verificación de dossier, review y transición humana exacta.
+
+Pruebas añadidas:
+- `test_lifecycle_service.py`: el seam de preparación C11 falla cerrado cuando no se inyecta productor.
+- `test_route_c_authorization.py`: factory conecta los dos almacenes a un único archivo y rechaza bases divididas.
+
+**Estado:** composición implementada en el servicio de ciclo de vida; no se ha identificado aún un endpoint/API o caller productivo que instancie esta factory y ejecute el flujo C6/C10→C11. La factory es el seam canónico disponible, no evidencia de activación en runtime. No se ejecutaron pruebas ni E2E. PR #52 continúa Draft y sin merge.
+
+
+## 24.24 Registro durable e inmutable de expedientes y revisiones Route C — 2026-12-26
+
+La inspección del API confirmó que no existía un registro durable de dossiers/reviews Route C que permitiera al productor C11 recuperar C6 y C10 por identificador. No se conectó un endpoint que confiara en dossiers enviados por el cliente.
+
+Se añadió `packages/opc_agents/src/opc_agents/route_c_store.py`:
+- `SQLiteRouteCStore` persiste dossiers y reviews verificados en el mismo archivo SQLite canónico de SCC.
+- Las tablas `route_c_dossiers` y `route_c_reviews` mantienen digest, proyecto, solicitud, fase y contenido JSON.
+- Triggers bloquean UPDATE y DELETE; las inserciones son append-only.
+- Los IDs son idempotentes solo para contenido idéntico; reutilizarlos con otro contenido produce conflicto.
+- La lectura reconstruye dataclasses y vuelve a verificar digest y relación review→dossier.
+- La búsqueda por proyecto/solicitud/fase falla si encuentra más de un dossier, exigiendo ID exacto.
+
+Se extendió `LifecycleGovernanceService`:
+- acepta el registro Route C como dependencia opcional y comprueba que usa la misma base SCC.
+- `authorize_route_c_stage_11_from_store()` recupera C6/C10 y sus reviews por IDs, verifica que las revisiones acepten la fase y que correspondan a los digests persistidos, y solo entonces delega al productor de autorización.
+- La factory canónica construye el registro durable junto al productor C11.
+
+Se añadió `test_route_c_store.py` para persistencia/reapertura, verificación de digest, inmutabilidad y correspondencia de reviews. Se ajustó la prueba de composición para comprobar que el registro utiliza la base SCC compartida.
+
+**Límite:** el registro y el método de aplicación están implementados, pero el API WSGI todavía no expone endpoints para registrar/consultar estos expedientes ni para invocar la preparación C11. La integración productiva de esos handlers y la identidad/permisos de revisión siguen siendo necesarias. No se ejecutaron pruebas ni E2E; no declarar cierre de C11.
+
+
+## 24.25 Frontera HTTP autenticada para preparación C11 — 2026-12-26
+
+Se añadió packages/opc_agents/src/opc_agents/route_c_application.py como fachada de aplicación. No acepta objetos dossier/review ni credenciales desde el cliente: recibe identificadores persistidos C6/C10 y reviews, resuelve la credencial del ledger mediante un credential_resolver de servidor y deriva execution_principal_id exclusivamente de AuthenticatedPrincipal.principal_id.
+
+Se extendió scc_core.api.create_app() con inyección opcional route_c_application y el handler POST /v1/route-c/c11/authorize:
+- exige principal_resolver confiable y permiso route-c:authorize-execution;
+- falla cerrado con 503 si no se inyecta la fachada;
+- delega la operación a la fachada y devuelve referencias de autorización/intent y scope Snapshot;
+- no importa opc_agents desde scc_governance, evitando dependencia circular.
+
+Se añadieron pruebas API para servicio ausente, principal ausente, permiso insuficiente, identidad derivada del principal autenticado y rechazo de campos de identidad enviados en el body.
+
+**Límites aún abiertos:** este endpoint solo prepara autorización e intent C11. No existen todavía handlers HTTP para alta/consulta de dossiers y reviews; esos registros deben ser creados por un caller interno de confianza y persistidos en SQLiteRouteCStore. Además, la API no demuestra por sí sola que el caller que persiste una review sea el revisor humano autorizado ni que el review_id esté enlazado al decision_id del ledger; esa correlación debe cerrarse antes de considerar completo el flujo de aprobación. La fachada tampoco queda activa hasta que el composition root inyecte route_c_application y el resolver de credenciales. No se ejecutaron pruebas ni E2E.
+
+
+## 24.26 Correlación inmutable review Route C ↔ decisión humana SCC — 2026-12-26
+
+Se añadió la tabla append-only route_c_review_decision_bindings en el SQLite canónico. Cada vínculo contiene review_id, decision_id, digest del registro de decisión y fecha. Los triggers impiden UPDATE/DELETE; una review o decisión no puede vincularse a otro registro. SQLiteRouteCStore ahora resuelve el dossier exacto desde el review persistido.
+
+LifecycleGovernanceService.bind_route_c_review_to_decision() valida la review contra su dossier exacto, verifica la decisión humana APPROVED mediante el ledger SCC y exige que exista la transición persistida con el mismo proyecto, solicitud, fase, digest y digest de aprobación. Solo entonces añade el vínculo inmutable. authorize_route_c_stage_11_from_store() exige que los decision_id suministrados coincidan con los vínculos persistidos de C6 y C10 antes de llamar al productor C11.
+
+Se añadió una prueba del vínculo inmutable, idempotencia exacta y rechazo de reasignación. No se ejecutaron tests ni E2E. La vinculación requiere invocar explícitamente el método de lifecycle después de persistir review y transición; aún no hay endpoint de registro/revisión ni composición productiva activa.
+
+
+## 24.27 Corrección del cableado HTTP C11 y de la sintaxis de la API — 2026-12-26
+
+La relectura del archivo `packages/scc_governance/src/scc_core/api.py` encontró dos defectos introducidos en el handler C11: (1) el código del handler contenía secuencias literales `\\n` en lugar de saltos de línea Python, lo que invalidaba la sintaxis del módulo; y (2) `create_app()` no declaraba el parámetro `route_c_application`, aunque el handler y las pruebas ya intentaban inyectarlo. En consecuencia, la ruta no podía considerarse conectada ni siquiera a nivel de construcción de la aplicación.
+
+Corrección aplicada:
+- Se restituyeron los saltos de línea reales en el bloque del handler C11 y en la constante de permiso.
+- Se añadió `route_c_application: Any | None = None` a la firma de `create_app()`, manteniendo la inyección opcional y fail-closed cuando no existe fachada.
+- Se unificó el manejo de `PermissionError` con los errores de autorización para responder 403, evitando convertir una denegación de la fachada en un 500 genérico.
+- Se releyó el archivo desde la rama y se verificó que no quedan secuencias literales `\\n`, que la firma contiene el parámetro y que el handler conserva la resolución de principal y comprobación de permiso antes de delegar.
+
+**Estado de verificación:** corrección escrita y releída en GitHub. No se ejecutó compilación Python, pytest ni prueba HTTP en runtime; no se declara PASS. El composition root sigue sin estar identificado/conectado: la fachada solo queda operativa cuando el ensamblador real de la aplicación inyecta `route_c_application`, el resolver de principal y el resolver confiable de credenciales. Tampoco existen aún endpoints de alta/consulta de dossiers y reviews. PR #52 continúa Draft, abierto y sin merge.
+
+
+## 24.28 Auditoría del composition root SCC y frontera de despliegue — 2026-12-26
+
+Se inspeccionó el árbol real de la rama, no solo búsquedas de símbolos. Resultado:
+
+- `cayu-app/app.py` declara explícitamente ser el composition root de CAYU 0.28.0. Construye `CayuApp`, stores operativos, provider, environment, agentes y task types. Es el ensamblador del motor operativo y no debe recibir la autoridad ni el ledger de SCC.
+- `cayu-app/run.py` invoca `run_project_entrypoint(build_app, ...)`; `deploy/entrypoint.sh`, `Dockerfile` y `compose.yaml` despliegan únicamente el servidor generado CAYU. No son un servidor SCC ni un composition root SCC.
+- `packages/scc_governance/src/scc_core/api.py` expone `create_app(service, bearer_token, ...)`, pero no existe en el árbol inspeccionado un módulo de producción que construya `SCCService`, `SQLiteStore`, `SQLiteGovernanceStore`, `ExecutionGovernanceStore`, `RouteCLifecycleApplication` y sus resolvers y luego entregue la app a un servidor WSGI.
+- Los usos localizados de `create_app()` pertenecen a pruebas. No se debe confundir la construcción de la app de pruebas con un servidor desplegable.
+- `SCCService` usa `DenyByDefaultAuthorizer` cuando no recibe política; su dispatch exige un `GovernedDispatchCoordinator`. No es seguro construir un composition root que sustituya estos componentes por credenciales, identidades o políticas ficticias.
+- `RouteCExecutionAuthorizationService` requiere un `ExecutionPolicy` real, un ledger humano, un almacén de ejecución y credenciales/resolvers confiables. La API C11 requiere además un `principal_resolver` autenticado y el permiso `route-c:authorize-execution`. Ninguno debe derivarse de valores del body HTTP ni de valores hardcodeados.
+
+**Conclusión arquitectónica:** el composition root que falta es el de SCC, no el de CAYU. Debe residir en la frontera de despliegue/gobierno SCC y ensamblar las dependencias propietarias de SCC. No se añadió un factory improvisado ni se modificó `cayu-app/app.py`: hacerlo acoplaría el control plane a la aplicación operativa y ocultaría la ausencia de identidad/política/secret management de producción.
+
+**Contrato mínimo para implementarlo:** (1) ruta y permisos del archivo SQLite SCC canónico; (2) fuente de credenciales del ledger humano y resolver de principal autenticado; (3) proveedor de política SCC versionada y deny-by-default; (4) adaptador de runtime CAYU autenticado; (5) configuración de bearer/service secret desde entorno o secret manager, nunca desde código; (6) lifecycle, execution governance y Route C store apuntando al mismo archivo SQLite; (7) health/readiness y cierre ordenado de recursos. La factory debe fallar al arrancar si falta cualquier dependencia obligatoria y no debe habilitar dispatch por defecto.
+
+**Estado:** auditoría estructural completada con archivos y responsabilidades identificados. No existe evidencia de un servidor SCC productivo en esta rama. No se creó ni activó uno porque los proveedores confiables de identidad, credenciales y política no están configurados/identificados. No se ejecutaron pruebas. PR #52 continúa sin merge y sin activación productiva.
+
+
+## 24.29 Auditoría de identidad, política y runtime CAYU nativo — 2026-12-26
+
+Se inspeccionaron los contratos reales de `identity.py`, `execution_policy.py`, `execution_governance.py`, `runtime.py`, `governed_dispatch.py`, `cayu_native_integration.py`, `cayu_integration.py`, `cayu_ipc.py`, `service.py` y `api.py` en la rama de integración.
+
+**Hallazgos confirmados:**
+
+1. **Identidad:** `AuthenticatedPrincipal` es un contrato de identidad verificada, no un autenticador. `create_app()` requiere resolvers inyectados para usuario y workload; el bearer token de la API es una frontera adicional y no reemplaza esos resolvers. No existe proveedor real de identidad configurado en el repositorio.
+2. **Política:** `DenyByDefaultExecutionPolicy` mantiene el cierre seguro. `AllowPolicyFromConfig` solo comprueba allowlist de acciones y límites globales de tokens; no restringe principal, proyecto, plan, tarea, motor ni contexto, y su expiración debe ser válida y futura al evaluar. Por tanto, no es una política productiva suficiente para autorizar ejecución multiusuario ni Route C. No se debe habilitar con una lista de acciones genérica.
+3. **Gobernanza durable:** `ExecutionGovernanceStore` persiste autorizaciones, intents, claims y fencing en SQLite. `GovernedDispatchCoordinator.dispatch()` admite el camino preautorizado con `authorization_id`, digest exacto, motor y Snapshot/workstreams; también conserva un camino de autorización automática mediante policy cuando no se entrega `authorization_id`. Ese segundo camino no sustituye el contrato C11 y no debe utilizarse para despachar un Snapshot Route C.
+4. **Runtime:** existen dos adaptadores explícitos: HTTP (`CayuHTTPTransport`) y local nativo IPC (`CayuIPCTransport`). `build_native_cayu_scc_integration()` compone runtime, evidence verifier y dispatcher, pero no inicia CAYU, no prueba health durante la construcción y deja `execution_enabled=False` por defecto. El gateway Unix socket de CAYU debe existir y aplicar su propio allowlist/protocolo. El builder HTTP también es solo un ensamblador de adaptadores.
+5. **Servicio/API:** `SCCService` exige `GovernedDispatchCoordinator` para dispatch y bloquea la ruta directa al runtime. Sin embargo, el handler genérico `POST /v1/operations/dispatch` llama al método de servicio sin pasar autorización C11; ese handler corresponde al flujo genérico policy→authorization y no es un endpoint de dispatch preautorizado Route C. No se debe presentar como sustituto de C11.
+6. **Composición:** los builders nativos/HTTP no construyen el proveedor de identidad, el resolver de credenciales del ledger humano, la policy contextual ni el servidor WSGI. La ausencia de composition root SCC permanece confirmada.
+
+**Decisión de integración:** no crear un segundo runtime ni fusionar el gateway CAYU dentro de SCC. El próximo seam debe ser el composition root propio de SCC, pero solo después de disponer de proveedores concretos de identidad humana/workload, credenciales del ledger, política contextual versionada y secretos. El root debe seleccionar explícitamente un único transporte CAYU (IPC nativo preferido para despliegue local; HTTP solo si el despliegue lo requiere), compartir el SQLite canónico, construir la fachada Route C y exponer readiness separado de liveness. La ejecución seguirá deshabilitada por defecto.
+
+**No se modificó código de seguridad ni se habilitó ejecución:** no hay proveedor confiable real que permita completar esos enlaces sin inventar identidad, secretos o permisos. No se ejecutaron tests, compile, health check ni E2E. El código existente fue inspeccionado y sus SHA quedaron identificados durante la auditoría; PR #52 continúa Draft, abierto y sin merge.
+
+
+## 24.30 Auditoría de despliegue SCC, gateway IPC y contrato HTTP Route C — 2026-12-26
+
+Se inspeccionaron el árbol completo de la rama, `.env.example`, `Dockerfile`, `compose.yaml`, `deploy/entrypoint.sh`, `deploy/README.md`, `docs/governance/SCC_HTTP_API.md`, el script de reconciliación y los tests del bootstrap HTTP/IPC.
+
+**Hallazgos:**
+
+- Los artefactos Docker/Compose/entrypoint despliegan únicamente CAYU 0.28.0. No existe servicio SCC en Compose, servidor WSGI SCC, supervisor ni composition root productivo SCC.
+- `run_scc_reconciliation.py` es un worker de reconciliación que requiere una base SCC ya existente y credencial de readback CAYU. No inicia la API SCC y no resuelve identidad humana/workload.
+- `.env.example` documenta solo credenciales de operador CAYU; no define secretos SCC, principal resolver, workload resolver, credenciales del ledger humano ni política contextual.
+- El builder nativo IPC y sus pruebas existen. Las pruebas usan un socket simulado; el árbol no contiene un gateway IPC productivo del lado CAYU. Por tanto, el protocolo cliente tiene cobertura de contrato, pero no hay evidencia de gateway desplegable.
+- El test de bootstrap HTTP construye el adaptador con ejecución deshabilitada y una policy deny-by-default; no acredita conectividad ni ejecución real.
+- La documentación HTTP no reflejaba todavía el endpoint C11 añadido a la API. Se actualizó `docs/governance/SCC_HTTP_API.md` con su permiso, body permitido, validaciones, dependencia de fachada y límites. También se documentó que CAYU deployment y SCC deployment son fronteras separadas.
+
+**Decisión:** no agregar SCC al contenedor CAYU ni inventar un gateway IPC. El despliegue SCC debe ser un servicio separado, con un punto de entrada propio y proveedores reales. Antes de implementar ese punto de entrada, deben identificarse los mecanismos de identidad y credenciales que ya operan en el entorno de despliegue; los tests actuales solo proporcionan dobles de prueba y no son proveedores de producción.
+
+**Estado:** documentación de API actualizada y releída pendiente de verificación final; no se modificó código de runtime, no se añadieron credenciales, no se habilitó ejecución y no se ejecutaron tests/health/E2E. El siguiente paso es completar la matriz de contratos de configuración y localizar el mecanismo de autenticación existente en el entorno real antes de construir el servicio SCC. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 24.31 Auditoría de identidad y normalización del ledger Route C — 2026-12-26
+
+Se inspeccionaron en la rama activa `scc_core/identity.py`, `scc_core/api.py`, `scc_core/project_access.py`, `scc_core/operation_authority.py`, `route_c_application.py`, la configuración de deployment y los tests de API/composición.
+
+**Contrato de identidad observado:**
+
+- `AuthenticatedPrincipal` es una aserción de identidad ya verificada. El propio módulo declara que no autentica credenciales y que solo debe ser construido por un verificador o middleware confiable.
+- `create_app()` aplica un bearer token compartido como primera frontera de servicio. Ese token no representa una identidad humana multiusuario y no sustituye a `principal_resolver` ni a `workload_principal_resolver`.
+- Las rutas C11, Copilot y ejecución exigen resolvers inyectados y permisos explícitos; si el resolver falta, la ruta falla cerrada. No se encontró implementación de proveedor OIDC/JWT/JWKS ni configuración de issuer/audience/keys que permita afirmar que exista autenticación de producción.
+- `ProjectAccessStore` implementa ACL por proyecto, pero consume un `principal_id` ya confiable; no autentica al sujeto.
+- `OperationAuthorityResolver` reconstruye la cadena de autoridad desde registros SCC durables; es verificación de autoridad de ejecución/reconciliación, no proveedor de identidad.
+- `RouteCLifecycleApplication` resuelve la credencial del ledger mediante una función de servidor inyectada. No hay contrato de secretos ni implementación productiva de ese resolver en el deployment inspeccionado.
+- `.env.example` contiene credenciales de operador CAYU únicamente. No se deben reutilizar como identidad humana SCC.
+
+**Corrección de código:** `LifecycleGovernanceService` comparaba la identidad del archivo SQLite Route C y del ledger de ciclo de vida mediante igualdad literal de cadenas, aunque la fábrica ya comparaba rutas normalizadas. Se cambió la validación para resolver ambas rutas con `Path.expanduser().resolve()`, rechazar `:memory:` y fallar si las rutas no identifican el mismo archivo. Se amplió el test de composición para usar una ruta absoluta y otra relativa al mismo archivo, cubriendo el caso que antes se rechazaba.
+
+**Límites y decisión:** no implementar autenticación por headers arbitrarios, no elevar el bearer token compartido a identidad de usuario y no añadir un proveedor criptográfico sin issuer, audience, claves, política de rotación y fuente de configuración verificables. El siguiente seam de seguridad es una integración explícita con el proveedor real del entorno y un resolver de credenciales del ledger; ambos deben tener tests de firma/claims, expiración, audiencia, revocación, separación humano/workload y denegación por defecto.
+
+**Verificación:** los cambios se escribieron en la rama PR #52. No se ejecutaron pytest, lint, compile, tests de integración ni pruebas contra un proveedor real; por tanto, el nuevo caso está añadido pero no se declara PASS. No se modificó deployment, no se añadieron secretos y no se habilitó ejecución productiva.
+
+
+## 24.32 Diferenciación de autenticación CAYU operador y workload SCC — 2026-12-26
+
+Se inspeccionaron de nuevo los archivos activos de la rama: `cayu-app/README.md`, `cayu-app/pyproject.toml`, `packages/scc_governance/src/scc_core/api.py` y `packages/scc_governance/tests/test_scc_api.py`.
+
+**Evidencia de CAYU 0.28.0:**
+
+- `[tool.cayu.serve].auth` apunta a `cayu.server.environment_auth:OPERATOR_BASIC_AUTH`.
+- El servidor de deployment requiere `CAYU_OPERATOR_USERNAME` y `CAYU_OPERATOR_PASSWORD` y utiliza HTTP Basic para el Developer Dashboard.
+- El README exige exponer el listener HTTP únicamente detrás de un proxy TLS confiable.
+- Esta credencial autentica al operador del dashboard CAYU. No acredita identidad de worker CAYU ante SCC, no establece issuer/subject/motor para workload y no reemplaza el resolver de identidad humana SCC.
+
+**Evidencia de SCC:**
+
+- `create_app()` exige un bearer token compartido no vacío como frontera inicial de servicio y compara el header Authorization mediante `hmac.compare_digest`. El docstring declara expresamente que ese token no es un sistema de identidad multiusuario.
+- `principal_resolver` y `workload_principal_resolver` son dependencias inyectadas. La API valida que devuelvan `AuthenticatedPrincipal` y comprueba permisos, pero no implementa por sí misma verificación criptográfica de identidad.
+- El resolver usado por `test_scc_api.py` es `trusted_workload_test_resolver`, un doble de test que lee `scc.authenticated_principal` del entorno WSGI y construye una identidad con issuer `test-workload-issuer`. El propio docstring lo califica como test double; no debe reutilizarse en deployment.
+- No se encontró en esta rama un módulo activo `workload_auth.py`, `server.py` o `motor_registry.py` que implemente el proveedor HMAC/workload descrito en documentación histórica o resultados de búsqueda indexados. Los paths históricos no existen en el HEAD auditado y no se consideran evidencia de código activo.
+
+**Consecuencia:** no conectar la autenticación Basic de CAYU al resolver humano ni al resolver de workload SCC. Tampoco presentar el bearer compartido como identidad de usuario. El deployment SCC sigue sin composition root ni proveedores de identidad productivos acreditados.
+
+**Siguiente implementación autorizable técnicamente:** seleccionar primero el mecanismo de identidad humana real disponible en el entorno y definir el contrato de claims confiables. Para workload, implementar/verificar un verificador de credenciales machine-to-machine con issuer, audience, motor, subject, expiración, key id, rotación y protección anti-replay persistente; integrar su resultado con `workload_principal_resolver`. No aceptar identidad desde JSON ni desde headers arbitrarios. Añadir pruebas negativas de firma inválida, audiencia/issuer incorrectos, expiración, replay, motor no autorizado y separación entre identidad humana y workload.
+
+**Estado:** auditoría de código/documentación completada. No se cambió el contrato de autenticación ni se habilitó deployment. No se ejecutaron tests, lint, compile ni E2E. La rama no dispone de proveedor humano real; no se inventa uno para cerrar artificialmente esta brecha.
+
+
+## 24.33 Absorción de identidad workload y servicio SCC en la línea canónica — 2026-12-26
+
+Se contrastaron PR #29–#32 con el HEAD de esta rama. El código de identidad HMAC, Motor Registry, bootstrap administrativo, servidor SCC y deployment existía en una cadena separada de PRs, pero no estaba absorbido en la línea #51/#52. La ausencia se comprobó directamente: los módulos `workload_auth.py`, `motor_registry.py`, `server.py`, `Dockerfile.scc` y el servicio SCC de Compose no existían en el HEAD previo de esta rama.
+
+**Absorción realizada en esta rama de integración:**
+
+- Se incorporaron `workload_auth.py` y `motor_registry.py` desde la implementación previamente validada de PR #29.
+- Se incorporó el bootstrap de una sola vez mediante `scc-admin bootstrap-motor`, reutilizando el mismo Motor Registry y sin crear un segundo ledger ni permisos de despacho.
+- Se incorporó `AuthenticatedPrincipal.motor_id` para transportar la identidad de motor verificada.
+- Se conectó `WorkloadTokenVerifier` al `create_app()` canónico cuando existe configuración protegida `SCC_WORKLOAD_TOKEN_KEYS`; los resolvers explícitamente inyectados continúan disponibles para pruebas.
+- Las mutaciones de ciclo de vida worker verifican también la vinculación activa issuer/subject/motor en el Motor Registry.
+- Se incorporaron `scc_core.server.create_deployment_app()`, `Dockerfile.scc` y el servicio SCC separado en `compose.yaml`, manteniendo CAYU en su propio servicio, puerto y volumen.
+- Se portaron las pruebas de identidad, API, bootstrap, servidor y frontera multiproceso, además de la prueba del cliente OPC.
+- Se restauró en CI el job de construcción y liveness aislado del contenedor SCC.
+
+**Límites que permanecen explícitos:**
+
+1. La implementación de PR #24 es un proveedor humano de desarrollo, no un IdP productivo. No se elevó a producción ni se inventó un proveedor externo.
+2. El servidor SCC incorporado usa un runtime deliberadamente no disponible; el servicio de identidad/worker puede arrancar y responder, pero no se declara dispatch productivo.
+3. La fachada Route C y el resolver de identidad humana/credenciales del ledger todavía requieren composición con un proveedor humano confiable y una política contextual aprobada. El servidor básico no los configura automáticamente.
+4. El bootstrap CLI registra el motor y la vinculación workload; `operator_id` es un rótulo de auditoría declarado, no identidad humana autenticada.
+5. Los secretos reales, la provisión del motor, la rotación/revocación operativa y el despliegue local no se han ejecutado desde esta intervención.
+
+**Validación:** las suites de PR #29 y #32 tienen ejecuciones históricas satisfactorias en sus HEAD originales. La absorción en esta rama es un HEAD nuevo y debe validarse de nuevo. No se hereda el PASS histórico. La ejecución de CI del HEAD previo `d032bfed` falló en los tres jobs; por eso la validación de esta nueva integración es obligatoria.
+
+**Estado:** código y pruebas portados a `integration/canonical-e2e-routes-20261225`; PR #52 permanece abierto, Draft y sin merge. No se habilitó producción. Próximo paso: inspeccionar el resultado del nuevo CI, corregir cada fallo y completar las pruebas de integración de la composición SCC/Route C y el ciclo worker.
+
+
+## 24.34 Correcciones derivadas del CI y estado de validación — 2026-12-26
+
+Se recuperaron los logs del workflow del HEAD anterior `d032bfed`. Los fallos reales fueron:
+
+- CAYU `cayu check`: `NameError: name 'true' is not defined`, originado por el booleano JSON escrito como literal Python en el schema de `cayu-app/operations/opportunity_tasks.py`.
+- OPC Agents: 23 errores de colección por `ModuleNotFoundError: No module named 'scc_core'`; el job aislado de OPC no incluía el source package SCC en `PYTHONPATH`.
+- SCC Governance: 2 fallos; token de fencing cero respondía 400 cuando el contrato de la prueba lo clasifica como claim obsoleto (409), y una prueba de migración seguía esperando schema v4 aunque el contrato actual declara `SCHEMA_VERSION = 5`.
+
+**Correcciones aplicadas en la rama:**
+
+1. Se corrigió `true` a `True` en el schema Python de la tarea CAYU.
+2. Se amplió el `PYTHONPATH` del job OPC a `src:../scc_governance/src`, resolviendo la dependencia fuente real entre paquetes en el monorepo.
+3. Se ajustó la validación de fencing para que el entero cero llegue a la comprobación de propiedad/token y se clasifique como claim obsoleto, mientras valores negativos o tipos incorrectos continúan siendo inválidos.
+4. Se actualizó la prueba de migración v1 para exigir la versión canónica actual v5, conservando la comprobación de la tabla de capacidad.
+
+**Estado de validación:** los cambios se publicaron en la rama, pero no se ha obtenido todavía un nuevo workflow asociado al HEAD posterior a estas correcciones. Los resultados previos (580 passed, 2 failed, 34 subtests en SCC) describen el HEAD anterior y no validan estas correcciones. No declarar CI verde.
+
+Siguiente paso: ejecutar el workflow completo sobre el HEAD actualizado y corregir cualquier fallo adicional. Después validar el contenedor SCC, el bootstrap de prueba, la autenticación worker y la cadena de ejecución/reconciliación. PR #52 continúa abierto, Draft y sin merge.
+
+
+## 24.35 Credenciales independientes en la frontera SCC ↔ CAYU — 2026-12-26
+
+Se revisó la ruta HTTP de oportunidad en `cayu-app/integrations/http/__init__.py` y el cliente en `packages/opc_agents/src/opc_agents/scc_dispatch.py`. La frontera SCC→CAYU utiliza `CAYU_SCC_DISPATCH_TOKEN` para proteger el endpoint interno de CAYU. La comunicación CAYU→SCC usa `SCC_API_BASE_URL` y `SCC_API_BEARER_TOKEN`; las mutaciones de worker además usan `SCC_WORKLOAD_TOKEN_KEYS` y el token HMAC de un solo uso.
+
+Se añadió `CAYU_SCC_DISPATCH_TOKEN` a `.env.example` como secreto independiente. No debe reutilizarse como bearer SCC ni como clave HMAC. El secreto HMAC del cliente CAYU debe corresponder al key id configurado en `SCC_WORKLOAD_TOKEN_KEYS`; la clave se comparte únicamente entre esos dos componentes y nunca se publica.
+
+**Estado:** documentación de configuración actualizada. No se configuraron secretos reales ni se ejecutó una llamada E2E contra servicios levantados. La presencia de rutas y clientes no demuestra conectividad operativa. Próxima validación: comprobar ambos sentidos de la frontera en un entorno aislado y verificar rechazo de credenciales incorrectas.
+
+
+## 24.36 HMAC dispatch identity and Route C regression fixes — 2026-12-26
+
+La primera ejecución posterior a la absorción de workload identity encontró fallos nuevos que no podían resolverse únicamente copiando los módulos:
+
+- El cliente OPC todavía no emitía el token HMAC por operación; se portó el cliente de PR #32 que firma tokens cortos con `kid`, issuer, subject, motor, audiencia, iat, exp y JTI único. El cliente ya no transmite `worker_id` en JSON.
+- El API SCC ahora deriva el propietario del claim como `workload:` + SHA-256(issuer + NUL + subject), después de verificar el token y el binding activo en Motor Registry. No acepta identidad de worker desde el cuerpo HTTP.
+- Se definió `_route_c_contracts()` con doce contratos integrados, enlazados a los verificadores de dossier/review Route C.
+- Se corrigió la verificación de Route C para conservar y validar las decisiones C6 en las fases 7–12, en vez de rechazarlas después de C6.
+- Se corrigió el test de autorización C11 para resolver las rutas relativas/absolutas al mismo archivo SQLite.
+- Se corrigió la comparación del digest del Snapshot: el API del Dispatch Intent expone el valor como `approved_snapshot_digest`, no como `snapshot_digest_sha256`.
+- Se corrigió el test multiproceso para capturar `urllib.error.HTTPError` con su nombre cualificado.
+
+El workflow anterior a estas correcciones registró fallos en esas áreas; no se heredan como PASS. La nueva ejecución debe confirmar el comportamiento de los cuatro jobs sobre el HEAD que incluye estos cambios. La identidad workload se deriva del principal verificado; el cliente no puede elegir el fencing owner mediante JSON.
+
+
+## 24.37 Segunda validación CI y corrección del test de tampering — 2026-12-26
+
+Workflow GitHub Actions `51893144272`, sobre HEAD `ee9e09f16c8082607e3450a1d91a641cd8b54e76`:
+
+| Job | Resultado |
+|---|---|
+| CAYU app: `cayu check` + pytest + ArtifactStore | PASS |
+| SCC container: build + isolated liveness | PASS |
+| OPC Agents | PASS |
+| SCC Governance | 601 passed, 1 failed, 34 subtests passed |
+
+El único fallo SCC fue `test_workload_token_is_single_use_and_tamper_evident`. La prueba alteraba el último carácter Base64URL de la firma. Ese carácter contiene bits de padding no significativos y la mutación podía decodificar al mismo byte; el test no garantizaba alterar la firma criptográfica. Se corrigió para alterar un carácter inicial de la firma, que sí cambia el material firmado y debe producir rechazo HMAC.
+
+La corrección está publicada en el HEAD posterior `1ba81627395593b4806eec4125818887e72124ae`. Todavía no hay una nueva ejecución CI asociada a ese HEAD. Por tanto, la suite SCC queda pendiente de reejecución; no declarar PASS. Los otros tres jobs sí pasaron en la ejecución anterior.
+
+
+## 24.38 Precisión de la prueba de integridad HMAC — 2026-12-26
+
+La prueba de tampering se modificó para alterar un carácter significativo del segmento de firma, no el último carácter Base64URL cuyos bits de padding pueden no cambiar el byte decodificado. La verificación criptográfica de producción no se debilitó ni se modificó: el cambio es exclusivamente en la construcción del caso adversarial. El nuevo test está escrito en `packages/scc_governance/tests/test_scc_workload_identity.py`; falta su reejecución en CI sobre el HEAD que lo contiene.
+
+
+## 24.39 HEAD de revalidación integral — 2026-12-26
+
+Se crea una rama de revalidación a partir del HEAD de integración `cb370bfde805dd2d0c5eca0426b5220fdc0b33d8`. Incluye la absorción de workload HMAC, Motor Registry, servidor SCC aislado, bootstrap, cliente OPC con tokens de un solo uso, derivación de worker ID desde issuer/subject autenticados, contratos Route C de doce fases y las correcciones de regresión registradas en 24.34–24.38.
+
+La ejecución anterior `51893144272` confirmó CAYU, OPC y el contenedor SCC en PASS; SCC Governance registró 601 passed y un único fallo en la prueba de tampering por alterar bits de padding Base64URL. La prueba se corrigió para alterar un byte efectivo de la firma. Esta rama se utiliza para obtener una nueva ejecución CI sobre el código corregido, no para declarar el resultado anticipadamente.
+
+
+## 24.40 Absorción de D3, decisiones de recursos e identidad local de desarrollo — 2026-12-26
+
+Se amplió la auditoría a la cadena PR #23–#28. Se comprobó que contenía capacidades exclusivas ausentes de la línea #52 y se incorporaron al mismo árbol, sin crear un segundo SQLite ni otro motor:
+
+- **D3 / preparación de encargos:** `agent_preparation.py`, `lifecycle_preparation.py`, el contexto de ciclo de vida y el endpoint `POST /v1/lifecycle/preparations`. El endpoint exige principal confiable y permiso `lifecycle:prepare`, ensambla Project Director + Project Memory + Copilot Memory desde el SQLite canónico, verifica digest del contexto y persiste evidencia inmutable en el `audit_events` existente. El resultado es `PREPARED_PENDING_SCC_APPROVAL`; no autoriza ni despacha.
+- **Agent Director:** `ProjectContext` incorpora `lifecycle_context` y su digest SHA-256; ambos quedan vinculados en el prompt manifest como evidencia no confiable, no como instrucciones.
+- **Identidad local de desarrollo:** se incorporó `DevelopmentIdentityProvider`, pruebas de integración Copilot y el CLI `scc-dev-idp`. Solo se habilita con `SCC_ENVIRONMENT=development` y `SCC_DEV_IDP_ENABLED=true`. No es proveedor productivo ni se usa como identidad humana de producción.
+- **Decisiones de recursos:** se incorporaron la tabla append-only `governance_resource_decisions` (separada de `governance_decisions`, que conserva las decisiones de gates del ciclo de vida), sus triggers, validaciones de digest, idempotencia y revocación; además `GovernanceDecisionService` con política inyectada.
+- **Revisiones de recursos:** `GovernanceResourceStore` registra revisiones inmutables de `project_profile_revision` y `preparation_bundle_revision`, en el mismo archivo SQLite. `build_governance_decision_service()` compone recursos y decisiones sobre el mismo `SQLiteStore`.
+- **Documentación especializada:** se absorbieron los contratos D3, auditoría de decisiones, identidad de desarrollo, base de decisiones, servicio de decisiones, revisiones de recursos y los expedientes E2E de aceptación y rutas.
+
+**Límites preservados:** el proveedor de desarrollo no sustituye un IdP humano productivo; GovernanceDecisionService exige un authorization_resolver real y no crea roles por defecto; el adaptador D3 debe ser inyectado por el host y no produce aprobación, dispatch ni ejecución; las revisiones de recursos no implican aprobación. El servicio SCC predeterminado continúa fail-closed para runtime productivo.
+
+**Validación:** estas absorciones se incorporaron después del workflow verde 51893386256, por lo que todavía requieren una nueva suite completa. No heredan automáticamente el PASS anterior. Próximo paso: ejecutar CI de PR #52 sobre el HEAD que contiene 24.40 y corregir fallos reales. No fusionar PR #52 a main ni habilitar producción.
+
+
+## 24.42 Resolución de conflictos de esquema y composición D3 — 2026-12-26
+
+La validación del HEAD previo encontró dos problemas de integración:
+
+1. La tabla `governance_decisions` ya pertenece al ledger de decisiones de gates A/B/C gestionado por `SQLiteGovernanceStore`. El ledger de decisiones de recursos tenía un esquema distinto y colisionaba con ese nombre. Se separó correctamente como `governance_resource_decisions`, manteniendo ambos dominios en el mismo SQLite canónico y sin duplicar el almacén: gate decisions siguen en `governance_decisions`; approvals de project profile/preparation bundle en `governance_resource_decisions`.
+2. `copilot_http.py` pasaba el adaptador D3 a `SCCCopilot`, cuyo constructor no lo acepta. Se corrigió la composición: el adaptador se entrega a `create_app()` y no al objeto Copilot. La factory desde environment también propaga el adaptador.
+
+Se añadió prueba de composición para demostrar que `GovernanceResourceStore` y `GovernanceDecisionService` comparten el `SQLiteStore` canónico. Se mantuvo la separación de responsabilidades: D3 prepara; el ledger de gates registra decisiones de ruta; el ledger de recursos registra aprobaciones de revisiones; SCC policy decide; CAYU ejecuta.
+
+El workflow anterior registró CAYU y contenedor SCC en PASS, mientras OPC y SCC fallaron por esos dos conflictos. Las correcciones están publicadas; se requiere una nueva corrida integral antes de declarar absorbido/validado el bloque PR #23–#32.
+
+
+## 24.45 IK_llama, catálogo de capacidades, OpenCode y límites de ejecución nativa — 2026-12-26
+
+Se absorbió el PR #44: CAYU 0.28.0 incorpora IK_llama.cpp como provider opcional explícito mediante Chat Completions OpenAI-compatible. La selección requiere `CAYU_PROVIDER=ik-llama`, `IK_LLAMA_BASE_URL` y un `CAYU_MODEL` exacto expuesto por `/v1/models`; el uso de HTTP plano queda restringido a loopback. Se añadieron la configuración visible no secreta, el catálogo de capacidades, pruebas del provider y documentos de arquitectura/selección.
+
+También se absorbieron la matriz de 23 capacidades OpenCode y el plan de integración de fases 1–5. **Son una matriz y un plan, no la implementación operativa de las 23 capacidades.** El catálogo actual no es un router dinámico multi-capacidad. CAYU sigue siendo el único motor operativo; OpenCode, IK_llama y los especialistas son capacidades.
+
+Se absorbieron la auditoría de rutas A/B, la evidencia de dependencias PR, la documentación de aislamiento de Human Review, el mapa maestro de arquitectura y el registro de versiones upstream. Se restauró expresamente la exclusión de CAYU 0.27.0: no se copia ni ejecuta en la línea activa; la evidencia histórica de Git puede permanecer.
+
+**Brecha técnica de producción confirmada por el mapeo nativo:** el adapter actual todavía llama `CayuApp.create_task`; no expone el recibo durable de `TaskCreationOperation`. La E2E de una tarea no prueba replay atómico tras timeout ambiguo. La siguiente integración requiere una frontera pública soportada en CAYU 0.28.0; no se permite acceso privado al task store ni un segundo motor.
+
+Referencias especializadas: `CAYU-0.28.0-SCC-INTERFACE-MAPPING.md`, `docs/IK-LLAMA-PROVIDER.md`, `docs/CAYU-CAPABILITY-SELECTOR.md`, `docs/OPENCODE-23-CAPABILITIES-INTEGRATION-PLAN.md`, `docs/INTEGRATION-AUDIT-ROUTES-A-B-20261225.md` y `cayu-app/docs/EXECUTION_PROFILE_LOCAL_DEV.md`.
+
+
+## 24.46 Endurecimiento de Design Standard — 2026-12-26
+
+Se realizó una segunda pasada de endurecimiento sobre la implementación ejecutable del estándar de diseño:
+
+1. La fase 8 ya no acepta un identificador de revisión arbitrario: exige una revisión formal APPROVED existente y perteneciente al mismo proyecto.
+2. La revisión formal valida la estructura de hallazgos y condiciones; APPROVED no puede conservar hallazgos ni condiciones pendientes.
+3. El revisor formal debe ser independiente de los propietarios de todos los artefactos vigentes, además de mantenerse la revisión independiente por artefacto.
+4. El Snapshot congelado incorpora el contenido completo de la evidencia de cada fase, su digest, estado y autor. Su hash queda vinculado a la evidencia, no solamente al estado READY.
+5. La escritura de fases y la congelación del baseline se serializan con transacciones SQLite de escritura inmediata para reducir carreras entre escritores concurrentes.
+6. Verificación y aceptación validan el formato SHA-256 del Snapshot y los campos de actor/evidencia antes de persistir.
+7. La API de Design Standard valida campos obligatorios y opcionales por endpoint y rechaza campos desconocidos o ausentes como errores de validación.
+
+**Límite de verificación:** estos cambios están publicados en la rama de integración, pero no se declara suite ejecutada ni CI verde sobre el nuevo HEAD. Tampoco se declara E2E real de CAYU. Permanecen pendientes la comprobación automatizada del HEAD exacto, la autenticidad de referencias externas de evidencia, la garantía de identidad humana productiva y la atomicidad distribuida entre la autorización SCC existente y el estado del Snapshot. PR #52 permanece abierto como Draft; no se fusiona ni se habilita ejecución productiva.
+
+8. Una decisión terminal de aceptación queda protegida contra una segunda decisión contradictoria sobre el mismo Snapshot; la selección de la revisión formal más reciente usa orden determinista.
+
+
+
+## 24.47 Endurecimiento de calidad de evidencia por fase y Ruta Q — 2026-12-26
+
+Se reforzaron los contratos ejecutables de las fases 1–9 y el recorrido Q:
+
+- **Discovery:** exige hallazgos, segmentos, alternativas, fuentes, tamaño de muestra, confianza y limitaciones.
+- **Prefactibilidad:** exige opciones, restricciones, riesgo/costo preliminar, rango de costo, hipótesis de beneficio y comparación estructurada.
+- **Factibilidad:** exige evaluación técnica/económica, cronograma, riesgos, TCO, dependencias, sensibilidad y capacidad de entrega.
+- **Decisión de inversión:** exige referencia y responsable de decisión, criterios, alternativas descartadas, condiciones y justificación. CONDITIONAL_GO requiere condiciones; NO_GO requiere alternativas descartadas.
+- **Definición del producto:** exige requisitos, alcance, métricas de éxito, exclusiones, criterios de aceptación, priorización y trazabilidad.
+- **UX/UI/arquitectura:** exige UX, UI, arquitectura, ADR, accesibilidad, validación de usabilidad, atributos de calidad y referencias al sistema de diseño.
+- **Seguridad e integración:** exige threat model, contratos de integración, estrategia de pruebas, clasificación de datos, controles de seguridad, privacidad, modos de fallo y observabilidad.
+- **Revisión formal:** conserva la vinculación a una revisión APPROVED real y exige referencias de evidencia en la fase.
+- **Línea base:** exige especificación técnica, plan de implementación, criterios de aceptación, estrategia de release/rollback, recursos y control de cambios.
+
+Las fases 0–9 exigen referencias de evidencia no vacías. Se validan tipos y semántica: arreglos, objetos, texto, números no negativos, rangos de confianza/probabilidad y rechazo de campos desconocidos.
+
+**Ruta Q** incorpora requisitos adicionales por fase: señal de calidad estructurada; taxonomía de defectos, población afectada y baseline/objetivo medible; contención y registro de riesgos; análisis de causa raíz, costo correctivo y probabilidad de recurrencia; responsable de decisión y disposición del riesgo residual; requisitos correctivos y criterios de regresión; recorridos de usuario y accesibilidad; matrices de pruebas de regresión/seguridad y observabilidad; evaluador de calidad independiente; umbrales de salida, ventana de monitoreo y disparadores de reapertura. El objetivo de calidad debe superar el baseline medido y el evaluador independiente no puede ser el revisor formal.
+
+**Límite:** SCC valida estructura y consistencia de la evidencia declarada; no demuestra por sí solo que las entrevistas, estimaciones, análisis de seguridad o resultados de pruebas sean auténticos. La autenticidad de fuentes, credenciales del evaluador y E2E operativo siguen requiriendo verificación específica.
+
+9. La revisión formal se vincula a una ruta concreta. No puede registrarse antes de que las fases 0–7 de esa misma ruta estén READY; la fase 8 solo acepta la revisión APPROVED del mismo proyecto y ruta. Se incorpora migración compatible para la columna de ruta; las revisiones históricas migradas quedan asociadas por defecto a A y no se reutilizan para otra ruta.
+
+
+
+## 8.1 Hallazgos de enforcement del ciclo de vida — 2026-12-26
+
+La revisión de código de la rama documental identificó dos brechas que impiden declarar enforcement completo de la secuencia de ingreso:
+
+1. **Desalineación de Ruta A.** `project_intake.py` expone doce fases A1–A12. En cambio, `lifecycle_service.py` define diez contratos A1–A10 y actualmente asocia A1 con estudio preliminar, A2 con preinversión, A3 con product blueprint y A4 con factibilidad. Esta correspondencia no representa de forma inequívoca la secuencia normativa Discovery → prefactibilidad → factibilidad → decisión SCC → definición. No renumerar ni reutilizar contratos hasta elaborar una tabla de equivalencia de artefactos, decisiones y datos persistidos; preservar compatibilidad histórica.
+2. **Secuencialidad no demostrada en persistencia.** `LifecycleGovernanceService.advance()` valida dossier/review y delega en `SQLiteGovernanceStore.commit_transition()`. El método persistente comprueba principal humano, rol, decisión exacta, alcance, digest e idempotencia. En la implementación inspeccionada no consulta ni exige que la etapa predecesora del mismo proyecto/ruta haya sido aceptada. Por tanto, la persistencia no prueba por sí sola que el ciclo no pueda saltarse etapas.
+
+**Bloqueo de aceptación:** no declarar el lifecycle A/B/C endurecido en runtime hasta resolver ambos puntos con migración compatible, pruebas de secuencia/rechazo, replay, concurrencia y recuperación. No basta con añadir una validación solo en memoria o en el servicio HTTP; el control de orden debe ser transaccional en el almacén canónico SCC.
+
+La verificación anterior es una inspección estática del código en `docs/intake-evaluation-sequence-20261226`; no es resultado de pruebas ejecutadas.
+
+
+## 8.2 Separación de fases canónicas y contratos históricos de Ruta A — 2026-12-26
+
+Se establece que las doce fases canónicas A1–A12 de `project_intake.py` representan el proceso de producto y gobernanza del encargo. Los diez contratos A1–A10 de `LifecycleGovernanceService` representan contratos históricos de dossier/revisión y entrega. No son dos numeraciones equivalentes. El ledger de transiciones ahora exige el prefijo completo de contratos históricos y congela la ruta A/B/C por proyecto/solicitud, pero esto no acredita por sí solo el cumplimiento persistente de las doce fases canónicas.
+
+La correspondencia de cobertura, los contratos existentes y las brechas se registran en [docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md](docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md). La arquitectura objetivo mantiene identidades separadas `RoutePhaseId` y `LifecycleContractId`, y requiere un registro persistente de fases canónicas en el almacén SCC existente, con evidencia, autoridad, digest, replay, concurrencia y recuperación. No se renumeran ni migran automáticamente expedientes históricos.
+
+**Evidencia CI:** el workflow completo del PR #56 sobre HEAD `f0c3e28f5c0f80230290ef06891ed3762fbb23b7` finalizó en `success` en los cuatro jobs: `opc_agents`, `cayu-app`, `scc_governance` y `scc-container`. Este resultado no constituye E2E integral ni demuestra enforcement individual de las doce fases Route A.
+
+
+## 8.3 Correlación de autorización, despacho y recibo CAYU — 2026-12-26
+
+La inspección del código de la rama documental confirma que `ExecutionGovernanceStore` conserva autorización e intent en el SQLite canónico, con Snapshot ID/digest y workstreams; `create_intent()` valida decisión ALLOW, vigencia, revocación, scope, digest e idempotencia. El adaptador SCC de CAYU verifica la autorización, el intent, su relación, el estado SUBMITTED y el runtime_execution_id. La composición Route C exige que los ledgers de lifecycle y execution compartan el mismo archivo SQLite.
+
+Se identificó una brecha posterior al despacho: el productor de `scc.opportunity.dossier.receipt.v1` incluye `authorization_ref`, `snapshot_id` y `snapshot_digest`, pero no `dispatch_intent_ref`; el verificador de recibo inspeccionado no exige ni coteja esos campos con el intent persistido. Tampoco se acredita en ese recibo una identidad de workload/ejecutor independiente del task ID. En consecuencia, no está cerrada la correlación íntegra autorización → intent → runtime → receipt.
+
+**Acción requerida:** versionar el contrato de recibo para CAYU 0.28.0, incluir las referencias exactas a autorización/intent/Snapshot/digest/runtime/operación y la identidad autenticada del workload; hacer que SCC recupere el intent y verifique la correlación antes de aceptar la evidencia. Añadir pruebas negativas de sustitución, ausencia, receipt cruzado y mismatch de identidad. Los recibos históricos v1 no se reescriben ni se elevan retroactivamente al nuevo gate.
+
+**Estado:** brecha identificada y documentada en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`, sección 9. No se declara corregida ni se cierra A12/C12 por este hallazgo. La persistencia de `RoutePhaseId` continúa siendo diseño y no enforcement runtime.
+
+**CI:** workflow `51912393287` (HEAD `7bb3f157f44657a81e878fd288bdda53912d6aea`) finalizó con 4/4 jobs success. El commit posterior `20624080fe354a1aabd77c4a53935db7d24f90c7` actualizó esta auditoría y aún no tiene workflow asociado; el PASS anterior no se atribuye a ese commit.
+
+
+## 8.4 Primera implementación del recibo CAYU v2 — 2026-12-26
+
+Se implementó el contrato `scc.opportunity.dossier.receipt.v2` en el flujo de oportunidad:
+
+- El productor vincula el recibo al `dispatch_intent_ref` de la autorización SCC verificada.
+- El recibo transporta Snapshot ID/digest y runtime_execution_id.
+- El verificador SCC compara esos valores con el OperationRequest persistido y el contexto de Snapshot, y los incorpora al digest de evidencia.
+- Se añadieron pruebas negativas para referencia de intent ausente/alterada, digest de Snapshot distinto e identidad runtime distinta.
+
+**Límites no resueltos:** el verificador final aún no vuelve a consultar el intent persistido en ExecutionGovernanceStore para comprobar su estado y scope durante la reconciliación; tampoco existe en este contrato una identidad autenticada de workload independiente del actor/identidad SCC. Por tanto, la correlación mejoró, pero no se declara cadena completa autorización→intent→runtime→receipt ni aceptación A12/C12 cerrada. Los recibos v1 históricos no se reinterpretan ni se migran retroactivamente.
+
+La implementación y sus pruebas están publicadas en la rama del PR #56. La aprobación CI debe comprobarse sobre el HEAD exacto antes de declarar PASS. La persistencia de RoutePhaseId sigue siendo diseño, no enforcement runtime.
+
+
+## 8.5 Verificación final contra el intent canónico — 2026-12-26
+
+Se amplió la verificación de evidencia de oportunidad para recuperar el intent mediante `ExecutionGovernanceStore.get_intent`, inyectado por la composición nativa SCC-CAYU. SCC compara intent ID, authorization ID, proyecto, plan, tarea, Snapshot ID/digest aprobado, runtime CAYU, runtime_execution_id y estado SUBMITTED. La verificación falla cerrada si el lector canónico no está configurado, el intent no existe o hay discrepancias.
+
+Se añadieron pruebas para validar el intent persistido y rechazar referencias de recibo alteradas. El digest de evidencia incluye la correlación autorización→intent→Snapshot→runtime.
+
+**Límite:** todavía no está acreditada una identidad autenticada de workload CAYU independiente del actor SCC, worker de despacho y task ID. No se declara cadena completa ni cierre de A12/C12 hasta resolver esa identidad y obtener CI verde sobre el HEAD exacto.
+
+
+## 8.6 Pruebas negativas del intent canónico — 2026-12-26
+
+Se amplió `packages/scc_governance/tests/test_scc_cayu_opportunity_evidence.py` con casos negativos que alteran por separado el registro canónico recuperado: authorization ID, Snapshot ID, digest aprobado, runtime_execution_id y estado. También se verifica el rechazo cuando el intent no existe y cuando no se configura `intent_reader`.
+
+Estas pruebas comprueban el comportamiento fail-closed de la lectura canónica; no sustituyen una prueba de integración contra SQLite real ni una prueba de identidad autenticada del worker CAYU.
+
+**Commit de pruebas:** `a79db9129b8e47cc40b9fcaab67514c3d91f91c0`.  
+**CI:** aún no se ha localizado un workflow asociado a este commit mediante la consulta de ejecuciones por SHA. Por tanto, las pruebas están añadidas, pero su ejecución en CI queda pendiente de confirmación. No se declara PASS para este commit.
+
+
+## 8.7 Correlación de workload identity con el recibo — 2026-12-26
+
+Se conectó la identidad de workload ya autenticada por SCC con la evidencia final de oportunidad. `SCCAuthorizationAdapter` recupera `submission_worker_id` reconstruido desde el evento canónico de runtime submission y exige el formato derivado por SCC `workload:` + SHA-256 de `issuer + NUL + principal_id`. El valor se transporta en `VerifiedSCCAuthorization` y el productor lo incluye como `workload_identity_ref` en el recibo v2. El verificador final recupera el intent desde SQLite, deriva el valor esperado de `claim_owner`, exige igualdad con el recibo y añade la referencia al digest de evidencia.
+
+Se añadieron pruebas para intent sin claim owner autenticado, claim owner malformado, sustitución de identidad en el recibo y lectura de identidad en el adaptador. Esto vincula el recibo con el workload que SCC autenticó y que reclamó el intent. No prueba por sí solo que la clave HMAC esté aislada correctamente en el host, que el servicio SCC esté desplegado con secretos reales, ni la E2E cross-process completa.
+
+**Commits de implementación y pruebas:** `d0d85eab`, `c4ed7236`, `8b786567`, `f386ec97`, `2362a1a0`, `af2c723e`, `55db0a86`.
+
+**CI:** pendiente de confirmación sobre el HEAD final de esta secuencia. La ejecución CI 4/4 anterior no se atribuye a estos commits. Producción permanece deshabilitada.
+
+
+## 24.41 Consolidación canónica y absorción del trabajo histórico — 2026-12-26
+
+Se concentró el trabajo en una sola línea de integración y en un único PR abierto. El inventario pasó de 36 PR abiertos a **un solo PR abierto (#1)**. El PR #56 se consolidó dentro de #1 mediante un merge commit con ambos historiales y se cerró como integrado en la rama de #1. No se fusionó `main`.
+
+### 24.41.1 Absorción de PR y dependencias
+
+- PR #23–#32: auditoría recursiva documentada en PR #54; cero rutas ausentes en el árbol de integración. Las versiones compartidas se conciliaron en sus implementaciones canónicas: SQLiteStore único, SCC API con D3/HMAC/Route C, Agent Director con digest de contexto y CAYU con dispatch/readback.
+- PR #33–#38: sus documentos y cambios de governance, workload identity, E2E, CAYU 0.28.0 y OpenCode están representados en el árbol integrado.
+- PR #20: `agent_preparation.py` ya era idéntico y consumido por lifecycle preparation. El adaptador `governed_admission.py` se consideró obsoleto frente a `opportunity_dispatch.py` + `TaskCreationOperation`.
+- PR #4: las 17 rutas cambiadas están presentes en versiones posteriores; no se sobrescribieron con su implementación antigua.
+- PR #5 y #6: absorbidos por descendencia en la línea #56 y luego en #1.
+- PR #8, #9, #14, #15, #17, #18, #19 y #16: absorbidos o reconciliados en los apartados siguientes.
+- PR #21, #23–#38, #51, #52, #54 y #57: cerrados como absorbidos/supersedidos; PR #57 no se fusionó por separado.
+- PR #43–#49 ya estaban fusionados; PR #39–#42 y #50 permanecen como historial cerrado y no se reabren.
+
+### 24.41.2 AGENT-COMPONENTS-LAB
+
+Se absorbieron los 45 archivos del PR #19 en un único commit `1224a4e1b79db5925b092ae445ce277d9854040c`, sin colisiones de rutas. Incluye perfiles Prompt Engineering, Component Evaluation y Evaluation Evidence Reviewer; inventario inicial de 23 componentes y un slot sin identificar; prompts DRAFT, manifiestos, metodología, cola, preflight CAYU 0.28.0 y validadores.
+
+Esto versiona perfiles/contratos; no significa que los agentes estén registrados o ejecutándose ni que los componentes estén instalados/evaluados. La raíz local `/home/arki/AGENT-COMPONENTS-LAB` no se movió ni se duplicó como otro repositorio.
+
+### 24.41.3 ECC para OpenCode
+
+Se absorbieron 27 archivos del PR #8 y se amplió el test de digest existente. El submódulo `vendor/ECC` queda fijado al commit `794513ac4b188d2bca645a9e44e258c89c8ba92e` (ECC v2.2.3); commit de absorción `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
+
+ECC es una capacidad especializada de OpenCode, no un runtime alternativo ni una autoridad. No se inicializó el submódulo, no se ejecutó el instalador, no se instalaron paquetes npm ni se activaron hooks/permisos.
+
+### 24.41.4 Modelo empresarial y documentación
+
+- PR #9 se absorbió en esta sección 4: Dirección, Operaciones, Finanzas, Contabilidad, Administración, Compras/Logística, Talento, Legal/Cumplimiento, Tecnología, Gestión de Proyectos, divisiones técnicas y Calidad/Riesgo/Auditoría.
+- PR #18 se cerró como supersedido: sus estados de 2026-12-21 estaban desactualizados y sus capacidades ya están representadas en las secciones 4–8 y en `MASTER-PROJECT-HANDOFF.md`. No se conservaron cuatro documentos duplicados.
+- PR #14 se absorbió en el runbook existente `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`: workload HMAC, separación entre workload principal y worker CAYU, claim generation y criterios de cancelación/revocación. No se creó otro runbook.
+- PR #15 y #17 se verificaron byte a byte como ya presentes en el árbol canónico; se cerraron sin copiar de nuevo.
+
+### 24.41.5 Revisor independiente SCC
+
+El workflow conserva cinco fases y ahora incorpora seis contribuciones model-backed: tres dictámenes independientes, Red Team, integrador y reviewer SCC independiente. El reviewer se ejecuta antes de la verificación determinista/publicación; un rechazo o finding critical/important bloquea el handoff. Su identidad, sesión, issues, sugerencias y digest forman parte del dossier. SCC verifica de forma independiente reviewer, digest y ausencia de findings bloqueantes.
+
+El uso durable requiere las seis sesiones. El reviewer se registra en A400; RTX 3060 y RTX A400 siguen siendo endpoints independientes, sin sumar VRAM ni configurar multi-GPU. Se conserva el recibo v2 con `executor_identity` y `claim_generation`.
+
+### 24.41.6 Evidencia CI y correcciones
+
+- Run #2258 (`51974441072`): 4/4 SUCCESS; CAYU 71 + ArtifactStore 4; SCC Governance 721 + 34 subtests; OPC Agents 302/1 skipped; SCC container build/liveness/stop.
+- Run #2260 (`51974476877`): 4/4 SUCCESS con el mismo conjunto de suites; `cayu check` sin diagnostics.
+- Run #2288 (`51977288124`): una expectativa de cinco llamadas `step()`; corregida para seis.
+- Run #2295 (`51977828108`): SCC esperaba cinco sesiones; corregido a seis.
+- Run #2299 (`51978095121`): aserción de tokens 75→90 y fixture ArtifactStore sin reviewer; ambos corregidos.
+- Run #2301 (`51978344737`), HEAD `1fe466705391885ff94ec7083f8a9c8fc9adae35`: **4/4 SUCCESS**. CAYU 71 passed, `cayu check` diagnostics vacíos, ArtifactStore adapter 4 passed; OPC Agents 306 passed/1 skipped; SCC Governance 724 passed/34 subtests; SCC container build/start/liveness/stop SUCCESS. Advertencia Starlette/httpx no bloqueante.
+- El merge commit final `d8cc9e014f14d64aeacfd444deb02eb1c6b93272` y esta reorganización documental tienen un CI nuevo en curso; no se sustituye el resultado de #2301 por una suposición sobre ese nuevo run.
+
+### 24.41.7 Estado de PR y límites
+
+El PR #56 fue consolidado en el PR #1 mediante merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`, cuyos padres son el HEAD consolidado de #56 y el HEAD actualizado de #1. La rama fundacional de #1 fue fast-forwarded a ese commit. **Solo queda PR #1 abierto**. Su base es `main` y GitHub informa `mergeable=true` tras incorporar la cabeza de main como segundo padre en el merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`. CI #2316 terminó 4/4 SUCCESS; el PR #1 está clean/mergeable frente a main, pero permanece abierto/Draft y no se fusiona automáticamente.
+
+Las suites de componentes están verdes en el run #2301. La E2E integral en una sola corrida —SCC HTTP independiente, CAYU HTTP, worker nativo independiente, SQLite persistente, ArtifactStore real, recibo/readback, reconciliación, interrupción, recuperación y replay— todavía no está acreditada. Tampoco se ha demostrado inferencia GPU live ni terminación remota de inferencia tras cancelación.
+
+Los PR cerrados no implican borrado de sus ramas remotas. El conector disponible no expone delete-ref; no se afirma que las ramas se hayan borrado. Su eliminación requiere una operación Git remota separada después de verificar que ninguna rama cerrada sea dependencia de un PR abierto.
+
+
+### 24.41.8 Integración de main y configuración de inferencia local
+
+Se integró la cabeza de `main` (`67a7686f232f1d2aad77b900ba22028d5538eb11`) en la rama de PR #1 mediante merge commit `721d6327b1aa36830318fd46ad7d15d2afd1defb`, preservando el head anterior de PR #1 como primer padre. La comparación encontró 28 rutas tocadas por ambas líneas: 11 ya eran idénticas y 17 se resolvieron conservando las versiones más avanzadas de PR #1 (rutas A/B/C de 12 fases, workflow de seis contribuciones, receipt v2, durable usage y proveedores). Se importaron 15 rutas de main que faltaban: CHANGELOG, ADR-0003, el protocolo de protección de repositorio y los presets systemd/scripts de inferencia.
+
+Los presets mantienen RTX 3060 y RTX A400 como servicios separados; se actualizaron los puertos a **11800** y **11801** para coincidir con los endpoints locales actuales. Los scripts `install.sh` y `verify.sh` no usan `set` ni `exit`; no se ejecutaron ni se habilitaron servicios. La documentación exige verificar modelo, device mapping, puertos y disponibilidad antes de instalar.
+
+No se importó `cayu-app/scripts/run_cayu_http_server.py`: el launcher separado quedó supersedido por el CLI nativo `cayu serve` y el router de integración ya existente. Tampoco se recuperó la copia antigua de `docs/00-RUTA-COMPLETA-E2E-SCC-CAYU.md`; se conserva el documento canónico en raíz y el puntero de compatibilidad.
+
+El PR #1 ahora es mergeable frente a main, pero permanece abierto/Draft hasta el CI nuevo y la E2E integral.
+
+### 24.41.9 Validación final de integración de main — run #2316
+
+Workflow `51979532270`, HEAD `6fb8511cdcfed33c60ee17bc8f103b0e283b5682`: **4/4 jobs SUCCESS** tras incorporar main, los módulos de protección, los presets de inferencia y la corrección de puertos:
+- CAYU: 71 passed; `cayu check` diagnostics vacíos; ArtifactStore adapter 4 passed.
+- OPC Agents: 306 passed, 1 skipped.
+- SCC Governance: 724 passed, 34 subtests.
+- SCC container: build/start/liveness/stop SUCCESS.
+- Advertencia Starlette/httpx no bloqueante.
+
+GitHub informa PR #1 `mergeable=true`, `mergeable_state=clean`. El PR sigue abierto/Draft; el CI verde no sustituye la aceptación E2E integral ni autoriza producción.
+
+
+### 24.41.10 Pruebas de los activos de seguridad y despliegue
+
+Se añadió `packages/opc_agents/tests/test_protection_and_inference_presets.py` para:
+- verificar imports de los módulos de protección sin ejecutar operaciones;
+- comprobar que RTX 3060/A400 se mantienen como servicios separados en 11800/11801, sin tensor-split/multi-GPU;
+- validar sintaxis Bash de `install.sh` y `verify.sh` y hacer cumplir la preferencia de no usar comandos `set` ni `exit`.
+
+La prueba no instala servicios ni ejecuta los instaladores. CI pendiente para el nuevo test.
+
+
+### 24.41.11 Corrección de prueba de preset GPU
+
+La prueba inicial asumió que el device estaba literal en `ExecStart`; el unit file usa variables de entorno (`SCC_LLAMA_3060_DEVICE`/`SCC_LLAMA_A400_DEVICE`) y el env example define CUDA0/CUDA1. Se ajustó el test para verificar el contrato real sin endurecer una forma de configuración distinta. Commit: `d63f8cfc14a77a40407b80031b7349f866a526cf`. CI pendiente.
+
+
+### 24.41.12 Preflight del worker exige reviewer
+
+El worker nativo ahora incluye `scc.reviewer` en `_REQUIRED_AGENTS`; no puede reclamar tareas si falta el reviewer. Se actualizaron pruebas del worker para verificar el bloqueo por reviewer ausente y el receipt v2 con identidad/generación. Commits: `95c10c8390d6272b8c8a3211bf7c955ac6c07d6a` y `3d34a4b0af235b984c8620660cbae05572aafbca`. CI pendiente.
+
+
+### 24.41.13 SQLite exclusivo en dependencias CAYU
+
+Se retiró el extra `postgres` de `cayu-app/pyproject.toml`; la dependencia queda `cayu[otel,server]==0.28.0`. La configuración de stores continúa usando SQLite (`data/cayu.db`). No se instala ni requiere PostgreSQL. Commit `eef75b220a5b0b7513961c3a2ac484f2fc6bbfe3`. CI pendiente.
+
+
+### 24.41.14 SQLite-only enforcement en runtime
+
+Además de retirar el extra PostgreSQL, `cayu-app/configuration/storage.py` ahora valida el target configurado y rechaza cualquier backend que no sea SQLite antes de abrir stores. El task-step store se construye únicamente con `SQLiteTaskStepStore`; se eliminó la ruta `PostgresTaskStepStore`. Se añadió una prueba que confirma rechazo de `CAYU_DATABASE_URL=postgresql://...`. Commits `961c9154a8853d21d53ce54841c4f3f50452fa38` y `15921e40d2001ebe2571821e0ebe47b8bbcac5cf`. CI pendiente.
+
+
+### 24.41.15 Un solo agregador de uso durable
+
+Se eliminó la función duplicada `measured_model_usage` dentro de `cayu_opportunity_workflow.py`; el workflow usa ahora el único agregador `opportunity_usage.py`, actualizado para exigir seis sesiones. Las pruebas existentes se alinearon con seis contribuciones y validan suma de tokens y fail-closed si falta una sesión. Commits `6aad9128e4e5438e6b6a0851f7562a142a10d196`, `e7285f5e149b53790f0fa4a2e95f76aaca7f1437`, `84b402b977aa220596e3e6508cbd3cebabeaf47f`, `2f82222ac299f391957df92b6cec30873c6a211a`. CI pendiente.
+
+
+### 24.41.16 Corrección de total de tokens en test de seis sesiones
+
+La primera CI de la consolidación del agregador único tuvo 308 passed, 1 skipped y un fallo en el total esperado: la suma correcta de `(2 * base) + 1` para bases 1–6 es 48, no 42. Se corrigió la aserción en commit `b2269b486eb3948e2826887a8f6c02d51f08be73`. No fue un fallo del agregador ni del workflow. CI pendiente.
+
+
+### 24.41.17 CI final de SQLite-only y agregador único — run #2374
+
+Workflow `51980855684`, HEAD `27b1072caa769f7f661826b8cbdff454cf8cae52`: **4/4 SUCCESS**.
+- OPC Agents: 309 passed, 1 skipped.
+- CAYU: 72 passed, `cayu check` diagnostics vacíos, ArtifactStore adapter 4 passed; una advertencia Starlette/httpx no bloqueante.
+- SCC Governance: 724 passed, 34 subtests.
+- SCC container: build/start/liveness/stop SUCCESS.
+
+Este run valida el agregador único de seis sesiones, la eliminación del camino PostgreSQL, el rechazo de URLs PostgreSQL, el worker preflight con reviewer y los tests de seguridad/presets GPU. Sigue sin ser una corrida E2E live de todo el ciclo.

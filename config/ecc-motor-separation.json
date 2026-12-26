@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "ecc_upstream": {
+    "repository": "https://github.com/affaan-m/ECC",
+    "commit": "794513ac4b188d2bca645a9e44e258c89c8ba92e",
+    "version": "2.2.3"
+  },
+  "motors": {
+    "motor_1": {
+      "name": "CAYU + OpenCode + ECC",
+      "cayu_runtime_direct_ecc_components": [],
+      "opencode_development_skills": [
+        "coding-standards",
+        "backend-patterns",
+        "security-review",
+        "tdd-workflow",
+        "verification-loop",
+        "api-design",
+        "eval-harness"
+      ],
+      "note": "These skills are consumed by OpenCode when developing/reviewing CAYU; they are not imported into the CAYU runtime."
+    },
+    "motor_2": {
+      "name": "OpenCode + ECC",
+      "opencode_ecc_use": "complete OpenCode-compatible payload and complete shared skills catalog",
+      "cayu_dependency": false
+    }
+  },
+  "cayu_native_ownership": [
+    "agents",
+    "tools",
+    "tasks",
+    "sessions",
+    "workflows",
+    "workers",
+    "leases",
+    "retries",
+    "persistence",
+    "recovery",
+    "memory",
+    "knowledge",
+    "provider_runtime",
+    "evaluations",
+    "operational_telemetry"
+  ],
+  "ecc_must_not_duplicate": [
+    "task_scheduler",
+    "durable_state",
+    "memory_store",
+    "approval_authority",
+    "privileged_executor"
+  ],
+  "policy": "Direct ECC-to-CAYU runtime integration requires a demonstrated gap, documented CAYU extension point, SCC authorization and tests."
+}

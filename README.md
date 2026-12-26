@@ -1,51 +1,174 @@
 # SCC-CAYU
 
-**SCC es la autoridad de gobierno. CAYU 0.28.0 es el único motor operativo. SCC-CAYU Cockpit es la interfaz unificada.**
+**Documento rector canónico:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md). Define arquitectura, ciclo general, rutas A/B/C, Design Package y programa de ocho líneas E2E. Esta rama de integración incorpora la revisión 1.6.0.
 
-Este repositorio contiene la línea de integración SCC-CAYU, la aplicación CAYU 0.28.0, contratos, despliegue, configuración y evidencia técnica. SCC y Cockpit pueden residir en sus repositorios correspondientes; su ausencia en este árbol no implica que no formen parte del sistema.
+**CAYU 0.28.0 is the operational engine. SCC is the governance layer.**
 
-## Fuente única de continuidad
+This repository starts a clean implementation. It does not copy the former SCC execution engine. It uses the upstream Cayu scaffold and runtime, and adds only deployment, configuration, acceptance, and future governance integration around documented Cayu interfaces.
 
-`00-SCC-CAYU-REFINAL.md` es el documento rector para arquitectura, decisiones, estado, evidencias y continuidad. Los demás documentos se consultan solo cuando contienen contratos, estándares o procedimientos técnicos especializados; no deben duplicar el historial.
+## Architectural boundary
 
-## Lectura obligatoria
+- **CAYU** owns agents, model providers, tasks, sessions, tools, workers, knowledge, memory, recovery, evaluations, and execution.
+- **SCC** owns business/project governance: portfolio, lifecycle stages, budgets, decisions, approvals, acceptance, and oversight. The native integration uses one authenticated CAYU HTTP adapter; SCC remains the sole governance authority.
+- SCC must not reimplement CAYU runtime capabilities or access Cayu's internal database directly.
+- CAYU remains operable if SCC is unavailable. SCC retains governance records if CAYU is unavailable.
 
-1. [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md) — documento rector vivo: arquitectura, organización, ciclo de vida, rutas, estado y plan.
-2. [ARCHITECTURE.md](ARCHITECTURE.md) — arquitectura maestra y límites entre gobierno, ejecución, capacidades y evidencia.
-3. [GOVERNANCE.md](GOVERNANCE.md) — reglas de autoridad, seguridad y evidencia.
-4. [ROADMAP.md](ROADMAP.md) — evolución y calificación sin reconstruir capacidades ya integradas.
+## Version policy
 
-## Responsabilidades
+- Cayu is pinned to `0.28.0`.
+- Do not upgrade without an explicit change, review of release notes, dependency lock update, tests, and storage/profile compatibility assessment.
+- Python 3.14 is the preferred host runtime for this deployment. The project declares Python >=3.11 to match upstream.
+- The generated app is built by the installed 0.28.0 CLI, not by hand-copying framework internals.
 
-- **SCC:** gobierno, identidad, políticas, autorización, proyectos, decisiones, auditoría y aceptación.
-- **CAYU 0.28.0:** único motor de tareas, sesiones, workers, agentes, herramientas, proveedores, ejecución y recuperación.
-- **OpenCode:** capacidad subordinada de ingeniería.
-- **IK_llama.cpp y otros proveedores:** capacidades de inferencia conectadas a CAYU.
-- **SCC-CAYU Cockpit:** interfaz de supervisión y operación, sin autoridad propia.
+## Quick start (Ubuntu)
 
-## Ciclo de vida
+Requirements: Python 3.14, `uv`, Git, Docker Engine and Docker Compose plugin for the container route.
 
-El ciclo general tiene nueve etapas. Memory Manager, Copilot, Project Director, Agent Selector, Prompt Director y QCID son capacidades transversales integradas conforme a la matriz consolidada del propietario. No se deben reimplementar como motores paralelos.
+```bash
+git clone https://github.com/YvanCastilloQuezada/SCC-CAYU.git
+cd SCC-CAYU
+bash scripts/bootstrap.sh
+```
 
-## CAYU 0.28.0
+For the six-contribution SCC opportunity workflow, configure the two local inference endpoints and exact model IDs as documented in [Dual-GPU Opportunity Runbook](docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md). The worker checks both `/v1/models` endpoints before it claims a task. Do not put credentials or local environment files in Git.
 
-CAYU 0.28.0 es la única versión operativa. Los cambios sobre la aplicación generada deben respetar las interfaces públicas de upstream y conservar evidencia de validación.
+Run local validation:
 
-## Validación
+```bash
+bash scripts/validate.sh
+```
 
-Una prueba verde solo acredita lo que realmente ejercita. Distinguir:
-- pruebas unitarias;
-- contratos HTTP con servicios simulados;
-- pruebas multiproceso;
-- E2E correlacionado de autorización, despacho, worker y recibo;
-- aceptación operativa/productiva.
+Run locally after configuration:
 
-No declarar inferencia local por una prueba HTTP simulada ni E2E completo por pruebas de identidad aisladas.
+```bash
+uv run cayu serve --dev
+```
 
-## Desarrollo local
+The development server is for trusted local use only. Do not expose it to a network. For an authenticated deployment, configure the operator credentials and run `cayu serve` without `--dev`.
 
-Consultar los scripts y runbooks vigentes del repositorio antes de ejecutar bootstrap, validación o despliegue. No exponer el servidor de desarrollo a redes no confiables. Los secretos se inyectan por entorno y nunca se versionan.
+## Flujo de ingreso y evaluación de encargos
 
-## Política de cambios
+El usuario presenta el pedido al Copiloto. SCC lo registra administrativamente sin aprobarlo. Memory Manager recupera contexto; Project Director dirige la clasificación y los estudios de Discovery, prefactibilidad y factibilidad. SCC toma la decisión de inversión/intervención antes de formalizar objetivos y alcance. Después siguen definición, diseño, revisión, Snapshot, autorización exacta, ejecución CAYU y aceptación SCC/QCID. Registro, decisión de inversión y autorización de ejecución son actos distintos.
 
-No crear un segundo motor, task engine, scheduler, worker pool, model router, memory store, registry o dispatcher. Absorber cambios únicos y retirar duplicados solo después de comprobar dependencias y referencias. No fusionar PRs ni activar producción sin los controles de aceptación aplicables.
+La secuencia normativa y los criterios de transición están en [00-SCC-CAYU-REFINAL.md, sección 7](00-SCC-CAYU-REFINAL.md#7-flujo-operativo-integrado--secuencia-de-ingreso-evaluación-y-ejecución).
+
+## SCC native opportunity execution
+
+The integration uses CAYU 0.28.0 native tasks, one recoverable worker and ArtifactStore behind one authenticated HTTP machine route. It does not add a second task engine or governance database.
+
+- [Opportunity worker and authority boundary](docs/SCC_CAYU_OPPORTUNITY_WORKER.md)
+- [Governed reconciliation, QCID event evidence and executor-identity boundary](docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md)
+- [Project intake and agent routing](docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md)
+- [Project Director monitoring, schedule and optimization contracts](docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md)
+- [Project Director system master handoff](MASTER-PROJECT-HANDOFF.md)
+- [Executable design standard enforcement](docs/DESIGN_STANDARD_ENFORCEMENT.md)
+- [Dual-GPU six-agent runbook](docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md)
+- Task type: `scc.opportunity.evaluate`
+- Six model-backed contributions: Strategy, Technical Feasibility, Financial Feasibility, Red Team, Integrator and independent SCC Reviewer.
+- RTX 3060 / Gemma 4 12B: Strategy, Financial Feasibility and Integrator.
+- RTX A400 / Gemma 4 E2B: Technical Feasibility, Red Team and independent SCC Reviewer.
+- The worker verifies both live model IDs before claiming tasks.
+
+SCC remains responsible for authorization, token budget, dispatch, evidence verification, reconciliation and final acceptance. CAYU cannot approve funding or external side effects. The dossier remains pending SCC human review.
+
+The current GitHub Actions workflow passes the OPC-agent and CAYU-app jobs, including authorization-adapter, dispatch and dual-GPU preflight contract tests. This does not prove live inference or throughput on a deployment host; a local end-to-end run is still required.
+
+## Docker
+
+```bash
+cp .env.example .env
+# Edit .env and set a strong CAYU operator password and provider credentials.
+docker compose build
+docker compose run --rm cayu app-check
+docker compose up -d
+```
+
+The container listens on host loopback by default and requires `CAYU_OPERATOR_USERNAME` and `CAYU_OPERATOR_PASSWORD` for the generated operator BasicAuth. Configure the model provider separately; do not bake credentials into images. The named volume `cayu_data` persists the generated agent preset's `data/cayu.db`. Docker coding execution is a separate, no-network sandbox; see the security docs before mounting any repository into it.
+
+## Initial acceptance
+
+A green scaffold check is not proof of a live model call. Acceptance is divided into:
+1. generated application structure and dependency consistency;
+2. Cayu checks, unit tests, and packaged evaluations;
+3. provider configuration and an actual inference smoke test;
+4. restart/persistence and authorization tests;
+5. Docker runtime and network-isolation verification.
+
+Never report a stage as passed unless its evidence exists. Provider smoke tests are intentionally blocked until a provider has been configured.
+
+## Repository layout
+
+- `cayu-app/`: generated application from the official Cayu 0.28.0 scaffold.
+- `scripts/`: repeatable bootstrap, validation, provider smoke, and operations helpers.
+- `deploy/`: Docker entrypoint and healthcheck.
+- `docs/`: architecture, operations, security, and acceptance contracts.
+
+## SCC Governance service
+
+The repository now contains a separately deployable SCC Governance API service. It is not embedded in the CAYU process and uses its own persistent `scc_data` volume and loopback port 8001. CAYU remains on port 8000 and retains its own `cayu_data` volume.
+
+The SCC service startup requires:
+
+- `SCC_DATABASE_PATH`: absolute persistent SQLite path;
+- `SCC_API_BEARER_TOKEN`: independent service-boundary secret (minimum 32 bytes);
+- `SCC_WORKLOAD_TOKEN_KEYS`: protected JSON key configuration for short-lived HMAC-SHA256 workload tokens.
+- `CAYU_SCC_DISPATCH_TOKEN`: an independent bearer secret protecting the inbound SCC-to-CAYU opportunity dispatch route. It must not be reused as the SCC API token or workload HMAC key.
+
+Worker lifecycle routes additionally verify issuer, subject, audience, motor, permissions, expiry and one-time JTI consumption, then check the active SCC Motor Registry binding. The offline `scc-admin bootstrap-motor` command creates the initial motor/binding exactly once; its operator label is an audit assertion, not proof of human identity.
+
+The service's current deployment runtime is deliberately unavailable for productive dispatch. Human approval routes and Route C C11 remain fail-closed until a trusted human identity provider, ledger credential resolver and contextual SCC policy are composed. CAYU HTTP Basic authenticates only the CAYU Developer Dashboard operator; it is not SCC human or worker identity.
+
+Build and start the isolated services only after replacing every placeholder in `.env` with separately generated secrets:
+
+```bash
+cp .env.example .env
+# Replace all placeholders; never commit .env.
+docker compose build
+docker compose up -d
+curl --fail http://127.0.0.1:8001/healthz
+```
+
+Do not treat `/healthz` as readiness or authorization proof. Bootstrap and live worker lifecycle tests must be performed against a disposable test database before any production use.
+
+### D3 — preparación gobernada del encargo
+
+The optional `POST /v1/lifecycle/preparations` route is available when the host injects the OPC `build_lifecycle_preparation_adapter()`. It assembles project/plan/task scope with Project Director, Project Memory and Copilot Memory from the same canonical SQLite database. Preparation evidence is digest-bound and appended to the existing SCC `audit_events`; exact retries are idempotent. The result remains `PREPARED_PENDING_SCC_APPROVAL`: preparation does not approve, authorize, dispatch or execute work.
+
+### Resource-scoped governance decisions
+
+`GovernanceResourceStore` persists immutable project-profile and preparation-bundle revisions in the canonical SCC SQLite file. `GovernanceDecisionService` binds APPROVE/REJECT/REVOKE decisions to an exact resource revision and digest, with append-only records and revocation checks. Its authorization resolver is mandatory and host-injected; it does not create default role grants or an HTTP approval endpoint. The composition factory returns both services over the same `SQLiteStore`.
+
+### Development identity only
+
+The local `scc-dev-idp` CLI and resolver are disabled by default. They require `SCC_ENVIRONMENT=development` and `SCC_DEV_IDP_ENABLED=true`. They are for local tests only, not production identity. CAYU BasicAuth, service bearer tokens and workload HMAC remain separate identities.
+
+## Model provider and capability integration
+
+IK_llama.cpp is available as an **optional, explicitly selected CAYU 0.28.0 model provider** through its OpenAI-compatible `/v1` API. Configure `CAYU_PROVIDER=ik-llama`, `IK_LLAMA_BASE_URL`, and an exact `CAYU_MODEL` identifier exposed by the selected server. This is a provider capability, not a second runtime or a dynamic multi-capability router.
+
+The repository also contains a 23-capability connection matrix and an integration plan for OpenCode phases 1–5. Those documents are a planned integration map, not evidence that all 23 capabilities are already implemented or operational. Capability selection must continue to use CAYU's public interfaces and SCC's authorization boundary.
+
+## Scope exclusions
+
+The repository does not add a second agent framework, custom task engine, second dispatch ledger, custom memory store, or privileged host executor. SCC is the governance API and CAYU 0.28.0 remains the only operational engine. No production human IdP, secrets, productive runtime adapter or automatic lifecycle advancement is claimed.
+
+## Ruta A — Producto nuevo
+
+La definición rectora vigente de Ruta A tiene **12 fases A1–A12**, desde recepción, discovery, prefactibilidad y factibilidad hasta autorización SCC, ejecución CAYU, verificación, aceptación y operación. La definición canónica y sus entregables están en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección 6.2.
+
+`docs/ROUTE_A_STAGES_05_10.md` conserva contratos especializados de las actividades A5–A10 del diseño anterior como especificación detallada de entregables y controles donde siguen siendo aplicables. No sustituye ni reduce las doce fases canónicas. Los contratos son registros de gobierno, no un motor de ejecución: no autentican por sí mismos a los revisores, no autorizan gasto ni ejecutan despliegues.
+
+## Ruta B — Producto existente
+
+La definición rectora vigente de Ruta B tiene **12 fases B1–B12**, desde identificación e inventario de solo lectura hasta intervención autorizada, verificación, aceptación y operación. La secuencia canónica está en el documento rector, sección 6.3.
+
+`docs/ROUTE_B_EXISTING_PRODUCT.md` conserva siete agrupaciones funcionales especializadas de diagnóstico, evaluación, estrategia, arquitectura, ejecución, validación y operación. Esas agrupaciones se mapean sobre las doce fases canónicas; no constituyen una ruta competidora ni deben renumerarse como si fueran doce etapas independientes. Los contratos están en `packages/opc_agents/src/opc_agents/route_b.py` y sus pruebas en `packages/opc_agents/tests/test_route_b.py`.
+
+
+## Ruta C — Iniciativa híbrida
+
+La Ruta C combina una capacidad nueva con intervención o dependencia de activos existentes. Se organiza en workstreams nuevo, existente y compartido/interfaz, con una línea base as-is, arquitectura integrada to-be, contratos, seguridad, migración, pruebas y aceptación diferenciada. Su secuencia de doce fases está definida en el documento rector. No crea un tercer motor operativo.
+
+## Programa E2E y estado de evidencia
+
+El documento rector establece ocho líneas de trabajo: consolidación, continuidad Project Director–CAYU–QCID, conexiones empresariales, pruebas, reconciliación documental y corridas E2E de Ruta A, B y C. Las pruebas escritas no se consideran ejecutadas. Los resultados históricos de distintos commits no se agregan. Cada corrida requiere Snapshot/digest, autorización SCC, Dispatch Intent, identidad de ejecutor verificable, recibos, artefactos, pruebas, QCID y aceptación SCC. El adaptador HTTP actual aún utiliza `CayuApp.create_task`, no el recibo/replay nativo `TaskCreationOperation`; la E2E de una tarea no demuestra reintentos seguros ante timeout ambiguo. Es un gate de producción.
