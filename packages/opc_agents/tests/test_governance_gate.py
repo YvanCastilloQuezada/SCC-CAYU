@@ -170,6 +170,24 @@ def test_transition_is_persisted_only_after_matching_approval(store):
     assert store.list_transitions(credential="human-approve", project_id="PRJ-001") == (transition,)
 
 
+def test_fresh_ledger_persists_route_c_stage_12(store):
+    decision = record(
+        store, decision_id="DEC-C12", idempotency_key="idem-C12",
+        route="C", stage=12,
+    )
+    transition = store.commit_transition(
+        credential="human-approve", transition_id="TR-C12",
+        idempotency_key="transition-C12", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="C", stage=12,
+        dossier_digest_sha256="a" * 64,
+    )
+    assert transition["route"] == "C"
+    assert transition["stage"] == 12
+    assert store.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    ) == (transition,)
+
+
 def test_transition_is_idempotent(store):
     decision = record(store)
     args = dict(
