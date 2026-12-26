@@ -153,20 +153,30 @@ class SCCAuthorizationAdapter:
                 raise SCCAuthorizationError("Route C Snapshot digest must be lowercase SHA-256")
             if not isinstance(route_c_workstreams, (list, tuple)) or not route_c_workstreams:
                 raise SCCAuthorizationError("Route C requires a non-empty authorized workstream scope")
-            normalized_workstreams = tuple(sorted(set(
-                item.strip() for item in route_c_workstreams
-                if isinstance(item, str) and item.strip()
-            )))
+            if any(not isinstance(item, str) or not item.strip() for item in route_c_workstreams):
+                raise SCCAuthorizationError("Route C workstream scope contains invalid IDs")
+            normalized_workstreams = tuple(sorted(set(item.strip() for item in route_c_workstreams)))
             if len(normalized_workstreams) != len(route_c_workstreams):
                 raise SCCAuthorizationError("Route C workstream scope contains invalid or duplicate IDs")
+            record_workstreams = record.get("authorized_workstream_ids")
+            if not isinstance(record_workstreams, list) or any(
+                not isinstance(item, str) or not item.strip() for item in record_workstreams
+            ):
+                raise SCCAuthorizationError("SCC authorization workstream scope is malformed")
             if (
                 record.get("snapshot_id") != route_c_snapshot_id
                 or record.get("snapshot_digest_sha256") != route_c_snapshot_digest
-                or tuple(sorted(record.get("authorized_workstream_ids", []))) != normalized_workstreams
+                or tuple(sorted(set(item.strip() for item in record_workstreams))) != normalized_workstreams
+                or len(record_workstreams) != len(normalized_workstreams)
             ):
                 raise SCCAuthorizationError("SCC authorization Snapshot or workstream scope mismatch")
         else:
-            normalized_workstreams = tuple(record.get("authorized_workstream_ids", []))
+            legacy_workstreams = record.get("authorized_workstream_ids", [])
+            if not isinstance(legacy_workstreams, list) or any(
+                not isinstance(item, str) or not item.strip() for item in legacy_workstreams
+            ):
+                raise SCCAuthorizationError("SCC authorization workstream scope is malformed")
+            normalized_workstreams = tuple(legacy_workstreams)
             route_c_snapshot_id = record.get("snapshot_id", "")
             route_c_snapshot_digest = record.get("snapshot_digest_sha256", "")
 
@@ -245,12 +255,18 @@ class SCCAuthorizationAdapter:
                 )
         if intent.get("request_digest") != expected["request_digest"]:
             raise SCCAuthorizationError("SCC dispatch-intent request digest mismatch")
+        intent_workstreams = intent.get("authorized_workstream_ids", [])
+        if not isinstance(intent_workstreams, list) or any(
+            not isinstance(item, str) or not item.strip() for item in intent_workstreams
+        ):
+            raise SCCAuthorizationError("SCC dispatch-intent workstream scope is malformed")
         if (
             intent.get("snapshot_id", "") != route_c_snapshot_id
             or intent.get("approved_snapshot_digest", intent.get("request_digest")) != (
                 route_c_snapshot_digest if route_c_snapshot_id else intent.get("request_digest")
             )
-            or tuple(sorted(intent.get("authorized_workstream_ids", []))) != normalized_workstreams
+            or tuple(sorted(set(item.strip() for item in intent_workstreams))) != normalized_workstreams
+            or len(intent_workstreams) != len(normalized_workstreams)
         ):
             raise SCCAuthorizationError("SCC dispatch-intent Snapshot or workstream scope mismatch")
         if intent.get("state") != "SUBMITTED":
