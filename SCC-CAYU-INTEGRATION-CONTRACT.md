@@ -278,3 +278,8 @@ The source mapping in this document is not a license to implement a second integ
 Este documento conserva el contrato lógico de origen y sus ejemplos conceptuales. Su estado histórico no debe confundirse con ausencia de implementación: la integración posterior está descrita en `00-SCC-CAYU-REFINAL.md` y en el expediente `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`. El PR #32 contiene la línea concreta de integración y pruebas cross-process. No crear otro dispatcher, worker, registro de identidad ni autorización para satisfacer los ejemplos de este documento.
 
 El contrato lógico sigue siendo válido en lo que no contradiga la implementación vigente: SCC conserva autoridad de gobierno; CAYU 0.28.0 conserva el runtime; una autorización se vincula al Snapshot/digest exacto; la ejecución y los recibos deben ser idempotentes y correlacionados. La E2E completa y la preparación productiva no se consideran aprobadas hasta contar con la evidencia definida en el expediente vigente.
+
+
+## Native task-creation operation contract
+
+The SCC adapter must bind the exact authorization, Snapshot digest, Dispatch Intent, approved motor and stable operation ID to CAYU's native `TaskCreationOperation`. The public scoped `POST /tasks` route currently calls `TaskStore.create_task`, not `create_task_operation`; the adapter must not claim durable replay or exactly-once behavior based only on a deterministic task ID. A supported public CAYU host API/route must expose the native receipt, and SCC must correlate it to the original intent. No private-store access or second dispatch ledger is permitted.
