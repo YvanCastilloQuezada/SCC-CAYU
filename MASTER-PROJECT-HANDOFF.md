@@ -1691,3 +1691,15 @@ Comparación recursiva del árbol de integración con los archivos modificados d
 La integración cubre D3, dev identity (solo desarrollo), decisiones y revisiones de recursos, workload HMAC, Motor Registry, servicio SCC, bootstrap y E2E multiproceso. La suite completa sobre la rama canónica más reciente se ejecutó en workflow `51974702884` (run #2262): CAYU 71 + 4 ArtifactStore adapter tests, SCC Governance 721 + 34 subtests, OPC Agents 302/1 skipped y SCC container build/liveness/stop; 4/4 jobs SUCCESS.
 
 **Límite:** el PASS de componentes no acredita aún E2E integral cross-process con worker nativo independiente, ArtifactStore real, receipt/readback y reconciliación. Se mantiene fail-closed y sin habilitación productiva.
+
+## 13.1 Ejecución de consolidación — retarget, cierres y CI — 2026-12-26
+
+- PR #56 fue retargeteado de `integration/canonical-e2e-routes-20261225` a `architecture/scc-governance-consolidation-20261219`, base original de PR #22.
+- El nuevo diff consolidado contiene 175 archivos, 32,232 adiciones y 410 eliminaciones; GitHub reporta `mergeable=true`.
+- Se cerraron como absorbidos/supersedidos PR #20–#38, #51, #52 y #54. #57 ya estaba cerrado sin merge. PR #56 es el único PR abierto dentro del rango #20–#57.
+- PR #20: el módulo de preparación coincide exactamente con el módulo integrado y es consumido por `lifecycle_preparation.py`; su adaptador antiguo de admission no se copió porque el dispatch nativo CAYU 0.28.0 es el único camino operativo vigente.
+- PR #23–#32: su absorción se apoya en el inventario de árbol y la conciliación de archivos compartidos documentada en el registro incorporado desde PR #54. PR #33–#38 se encuentran en el inventario del árbol de #52.
+- CI del HEAD consolidado `bd30710381c51e0dfe0c6894ca1a417a9817ed6a`: workflow `51975364114` (run #2265), **4/4 jobs SUCCESS**: CAYU, SCC Governance, OPC Agents y SCC container.
+- PR #56 permanece Draft y sin fusionar a `main`. La E2E integral cross-process sigue pendiente.
+
+**Límite de eliminación:** los PR están cerrados, pero sus ramas Git no se han borrado. El conector disponible permite cerrar PR y retargetear, pero no borrar refs; no se afirma que esas ramas estén eliminadas. Se requiere borrar las refs remotas tras verificar que #56 conserva los commits (ver lista de ramas en el cierre de esta conversación).
