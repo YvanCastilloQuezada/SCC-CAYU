@@ -263,15 +263,25 @@ def verify_cayu_opportunity_evidence(
     receipt = result.get("receipt")
     if not isinstance(receipt, dict):
         raise ValidationError("CAYU task result omitted its publication receipt")
+    workload_identity_ref = getattr(intent, "submission_worker_id", None)
+    import re
+    if (
+        not isinstance(workload_identity_ref, str)
+        or not re.fullmatch(r"workload:[0-9a-f]{64}", workload_identity_ref)
+    ):
+        raise ConflictError("SCC dispatch intent has no authenticated workload submission identity")
     receipt_expected = {
-        "receipt_contract": "scc.opportunity.dossier.receipt.v1",
+        "receipt_contract": "scc.opportunity.dossier.receipt.v2",
         "project_id": intent.project_id,
         "plan_id": intent.plan_id,
         "scc_task_id": intent.task_id,
         "request_id": request_id,
         "authorization_ref": authorization.authorization_id,
+        "dispatch_intent_ref": intent.intent_id,
+        "workload_identity_ref": workload_identity_ref,
         "snapshot_id": snapshot_id,
-        "snapshot_digest": snapshot_digest,
+        "snapshot_digest_sha256": snapshot_digest,
+        "runtime_execution_id": runtime_id,
         "task_id": runtime_id,
         "artifact_id": result.get("artifact_id"),
         "artifact_store_id": result.get("artifact_store_id"),
@@ -355,6 +365,7 @@ def verify_cayu_opportunity_evidence(
         "plan_id": intent.plan_id,
         "scc_task_id": intent.task_id,
         "runtime_execution_id": runtime_id,
+        "workload_identity_ref": workload_identity_ref,
         "request_digest": intent.request_digest,
         "snapshot_id": snapshot_id,
         "snapshot_digest": snapshot_digest,
