@@ -261,7 +261,9 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
         if set(decisions.values()) - {item.value for item in WorkstreamDecision}:
             raise RouteCValidationError("C6 contains an invalid workstream decision")
     elif data.workstream_decisions:
-        raise RouteCValidationError("workstream decisions are only valid in C6")
+        raise RouteCValidationError("workstream decisions are only supplied in C6")
+    elif data.stage > 6:
+        decisions = dict(data.previous_dossier.workstream_decisions)
     interfaces = _strings(data.interface_ids, "interface_ids")
     snapshot_id = data.snapshot_id.strip() if isinstance(data.snapshot_id, str) else ""
     snapshot_digest = data.snapshot_digest_sha256.strip() if isinstance(data.snapshot_digest_sha256, str) else ""
@@ -276,7 +278,7 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
             raise RouteCValidationError("C11 requires the frozen C10 Snapshot and digest")
         if not authorization_ref or not intent_ref:
             raise RouteCValidationError("C11 requires existing SCC authorization and dispatch intent references")
-        approved = {key for key, value in data.previous_dossier.workstream_decisions.items()
+        approved = {key for key, value in decisions.items()
                     if value == WorkstreamDecision.APPROVED.value}
         if not approved or not set(known_workstreams).intersection(approved):
             raise RouteCValidationError("C11 cannot execute without an SCC-approved workstream")
