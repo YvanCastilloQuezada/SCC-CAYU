@@ -884,6 +884,53 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             ), "200 OK"
 
 
+    if method == "POST" and path == "/v1/qcid-verdicts":
+        from .governance_decisions import GovernanceDecisionsStore
+        store = GovernanceDecisionsStore(service.store.database)
+        verdict = store.record_qcid_verdict(
+            project_id=str(body.get("project_id", "")),
+            quality_score=body.get("quality_score", 0),
+            compliance_score=body.get("compliance_score", 0),
+            evidence_score=body.get("evidence_score", 0),
+            verdict=str(body.get("verdict", "")),
+            issues=str(body.get("issues", "")),
+        )
+        return {"verdict_id": verdict.verdict_id, "verdict": verdict.verdict}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/qcid-verdicts/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .governance_decisions import GovernanceDecisionsStore
+            store = GovernanceDecisionsStore(service.store.database)
+            verdict = store.latest_qcid_verdict(parts[2])
+            if verdict is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "verdict_id": verdict.verdict_id, "project_id": verdict.project_id,
+                "quality_score": verdict.quality_score,
+                "compliance_score": verdict.compliance_score,
+                "evidence_score": verdict.evidence_score,
+                "verdict": verdict.verdict, "issues": verdict.issues,
+                "created_at": verdict.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/human-decisions":
+        from .governance_decisions import GovernanceDecisionsStore
+        store = GovernanceDecisionsStore(service.store.database)
+        decision = store.record_human_decision(
+            project_id=str(body.get("project_id", "")),
+            decision=str(body.get("decision", "")),
+            rationale=str(body.get("rationale", "")),
+            signed_by=str(body.get("signed_by", "")),
+        )
+        return {"decision_id": decision.decision_id, "decision": decision.decision}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/human-decisions/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .governance_decisions import GovernanceDecisionsStore
+            store = GovernanceDecisionsStore(service.store.database)
+            decision = store.latest_human_decision(parts[2])
     if method == "POST" and path == "/v1/route-decisions":
         from .route_evaluation import RouteEvaluationStore
         store = RouteEvaluationStore(service.store.database)
@@ -905,6 +952,36 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 return {"error": "not_found"}, "404 Not Found"
             return {
                 "decision_id": decision.decision_id, "project_id": decision.project_id,
+                "decision": decision.decision, "rationale": decision.rationale,
+                "signed_by": decision.signed_by, "signed_at": decision.signed_at,
+                "created_at": decision.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/replanifications":
+        from .governance_decisions import GovernanceDecisionsStore
+        store = GovernanceDecisionsStore(service.store.database)
+        replan = store.record_replanification(
+            project_id=str(body.get("project_id", "")),
+            previous_decision_id=body.get("previous_decision_id"),
+            reason=str(body.get("reason", "")),
+            new_route=str(body.get("new_route", "")),
+        )
+        return {"replanification_id": replan.replanification_id, "new_route": replan.new_route}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/replanifications/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .governance_decisions import GovernanceDecisionsStore
+            store = GovernanceDecisionsStore(service.store.database)
+            replan = store.latest_replanification(parts[2])
+            if replan is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "replanification_id": replan.replanification_id,
+                "project_id": replan.project_id,
+                "previous_decision_id": replan.previous_decision_id,
+                "reason": replan.reason, "new_route": replan.new_route,
+                "created_at": replan.created_at,
                 "route": decision.route, "justification": decision.justification,
                 "evidence_ref": decision.evidence_ref, "created_at": decision.created_at,
             }, "200 OK"
