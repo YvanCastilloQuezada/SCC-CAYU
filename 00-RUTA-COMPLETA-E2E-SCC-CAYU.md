@@ -1030,3 +1030,15 @@ Se implementó `SQLiteProjectIntakeStore` en `packages/opc_agents/src/opc_agents
 Se añadieron cuatro pruebas en `packages/opc_agents/tests/test_project_intake_store.py`: persistencia/reapertura, idempotencia, conflicto de rebind y append-only. La API pública OPC exporta el store desde `opc_agents`.
 
 Esta entrega cubre solo persistencia del intake y clasificación inicial. **No** conecta todavía el endpoint SCC autenticado, Project Director, fases A1–A12, gates, CAYU task dispatch ni worker lifecycle. El nuevo store tampoco convierte la clasificación en aprobación. La E2E completa continúa **NOT IMPLEMENTED / NOT RUN** hasta integrar esos elementos y obtener evidencia CI del harness multiproceso. No se atribuye PASS a esta implementación hasta que GitHub Actions ejecute las pruebas.
+
+### 24.6. CI focalizada de intake — 2026-12-26
+
+El workflow canónico `.github/workflows/test.yml` incorpora un paso independiente para ejecutar `tests/test_project_intake.py` y `tests/test_project_intake_store.py` bajo Python 3.14, además de la suite completa OPC. Esto hace observable por separado el contrato NEW→A y su persistencia SQLite.
+
+HEAD consultado después del cambio CI: `4ed7b888a42bd7fc08745e8e28c38e64cd81de7f`. La API de Actions no devolvió ejecuciones `push` ni `pull_request` asociadas a ese SHA. El commit documental posterior `a52e1867efdff98ee85b46c503eb9cf8000741f9` tampoco se ha acreditado con una ejecución CI. Estado de validación: **NOT OBSERVED / NOT VERIFIED**. No se afirma que pytest haya corrido ni se infiere un resultado.
+
+Comandos que el job debe ejecutar:
+- Focalizado: `PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_project_intake.py tests/test_project_intake_store.py`
+- Suite completa: `PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q`
+
+La ausencia de un run no es evidencia de fallo de tests. Es una brecha de observabilidad/ejecución CI pendiente de resolver; no se debe cerrar como PASS.
