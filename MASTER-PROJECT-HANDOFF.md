@@ -832,3 +832,12 @@ El runtime nativo ya tiene builder `build_native_cayu_scc_integration()`, con `C
 Se confirmó que el dispatch preautorizado verifica authorization_id, principal, scope, digest de solicitud, Snapshot, workstreams, acción y motor; el camino genérico sin authorization_id crea una autorización a partir de la policy y no debe usarse como sustituto de la autorización C11. El handler genérico de operaciones no pasa el authorization_id C11 y no es el endpoint de despacho Route C.
 
 **Siguiente seam:** composition root SCC separado de CAYU, conectado únicamente a proveedores reales de identidad humana/workload, credenciales del ledger, policy contextual versionada y secretos. No se inventaron proveedores ni se activó ejecución. No se ejecutaron pruebas, compilación, health check ni E2E. PR #52 sigue Draft, abierto y sin merge. Detalle canónico: sección 24.29 de `00-SCC-CAYU-REFINAL.md`.
+
+
+## 34. Auditoría de deployment SCC, gateway IPC y API Route C — 2026-12-26
+
+Se verificó el árbol completo de la rama y los artefactos de deployment. Dockerfile, compose.yaml y deploy/entrypoint.sh arrancan exclusivamente CAYU 0.28.0. No hay servicio WSGI SCC, composition root SCC ni supervisor para la API. El worker run_scc_reconciliation.py es solo reconciliador y requiere una base SCC existente. `.env.example` configura operador CAYU, no identidad/policy/secretos SCC.
+
+El builder IPC y las pruebas de contrato existen, pero las pruebas usan socket simulado y no hay gateway IPC productivo dentro del árbol. El bootstrap HTTP también se prueba con ejecución deshabilitada y deny-by-default; no demuestra conectividad real. Se actualizó `docs/governance/SCC_HTTP_API.md` para reflejar el endpoint autenticado C11 y sus límites: requiere facade inyectada, principal confiable, permiso específico, credencial de ledger resuelta en servidor y registros C6/C10 persistidos; no es dispatch ni ejecución.
+
+**Decisión:** SCC debe desplegarse como servicio separado, sin introducir su autoridad en `cayu-app`. No se añadió gateway IPC ficticio ni se crearon proveedores de identidad o secretos de ejemplo. No se ejecutaron pruebas, compilación ni E2E. Siguiente paso: cerrar el contrato de configuración y descubrir los proveedores reales disponibles en el entorno de deployment antes de construir el servidor SCC. PR #52 permanece Draft, abierto y sin merge. Detalle canónico: sección 24.30.
