@@ -545,6 +545,31 @@ class DesignStandardStore:
                                   conn.execute("SELECT created_at FROM design_snapshots WHERE snapshot_id=?",
                                                (snapshot_id,)).fetchone()["created_at"])
 
+    def get_snapshot(self, *, snapshot_id: str, project_id: str) -> DesignSnapshot:
+        """Read back a frozen design Snapshot and verify its canonical manifest digest."""
+        snapshot_id = _required(snapshot_id, "snapshot_id")
+        project_id = _required(project_id, "project_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT snapshot_id,project_id,route,revision,digest,manifest_json,status,created_at
+                   FROM design_snapshots WHERE snapshot_id=? AND project_id=?""",
+                (snapshot_id, project_id),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design snapshot not found for project")
+        try:
+            manifest = json.loads(row["manifest_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise ValidationError("persisted design Snapshot manifest is malformed") from None
+        if not isinstance(manifest, dict) or _digest(manifest) != row["digest"]:
+            raise ConflictError("persisted design Snapshot manifest digest verification failed")
+        if row["status"] not in {"FROZEN", "AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
+            raise ValidationError("persisted design Snapshot status is invalid")
+        return DesignSnapshot(
+            row["snapshot_id"], row["project_id"], row["route"], row["revision"],
+            row["digest"], row["status"], row["created_at"],
+        )
+
     def authorize_execution(self, *, snapshot_id: str, snapshot_digest: str,
                             authorization_id: str) -> str:
         """Validate and bind the existing SCC execution authorization; never mint one."""
