@@ -377,7 +377,7 @@ class DesignStandardStore:
                 raise ConflictError("baseline requires all nine critical controls")
             if any(c["status"] == "FAIL" for c in latest_controls.values()):
                 raise ConflictError("failed critical control blocks baseline")
-            review = conn.execute("SELECT * FROM design_reviews WHERE project_id=? ORDER BY created_at DESC LIMIT 1",
+            review = conn.execute("SELECT * FROM design_reviews WHERE project_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
                                   (project_id,)).fetchone()
             if review is None or review["decision"] != "APPROVED":
                 raise ConflictError("formal design review APPROVED is required")
@@ -486,6 +486,14 @@ class DesignStandardStore:
             if snapshot["digest"] != snapshot_digest: raise ConflictError("acceptance snapshot digest mismatch")
             if snapshot["status"] != "VERIFIED":
                 raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
+            prior_acceptance = conn.execute(
+                "SELECT acceptance_id,result FROM design_acceptance WHERE snapshot_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                (snapshot_id,),
+            ).fetchone()
+            if prior_acceptance is not None:
+                raise ConflictError(
+                    f"Snapshot already has a terminal acceptance decision: {prior_acceptance['result']}"
+                )
             if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
             acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
