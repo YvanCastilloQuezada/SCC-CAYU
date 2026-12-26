@@ -70,7 +70,7 @@ PHASE_LIST_FIELDS = {
     "baseline_acceptance_criteria",
 }
 PHASE_TEXT_FIELDS = {
-    "mandate", "sponsor", "problem_statement", "research_findings", "limitations",
+    "mandate", "sponsor", "problem_statement", "research_findings", "limitations", "review_id",
     "preliminary_risk", "benefit_hypothesis", "technical_assessment",
     "economic_assessment", "schedule", "risk_assessment", "decision_ref",
     "rationale", "decision_owner", "scope", "ux", "ui", "architecture",
@@ -271,13 +271,22 @@ class DesignStandardStore:
                 value = evidence[field]
                 if not isinstance(value, list) or not value:
                     raise ValidationError(f"{field} must be a non-empty array")
-                if not all(isinstance(item, (str, dict)) and (not isinstance(item, str) or item.strip()) for item in value):
+                if field == "evidence_refs":
+                    if not all(isinstance(item, str) and item.strip() for item in value):
+                        raise ValidationError("evidence_refs must contain non-empty string references")
+                elif not all(isinstance(item, (str, dict)) and (not isinstance(item, str) or item.strip()) for item in value):
                     raise ValidationError(f"{field} contains an invalid item")
         for field in PHASE_NUMERIC_FIELDS | Q_NUMERIC_FIELDS:
             if field in evidence:
                 value = evidence[field]
                 if isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0:
                     raise ValidationError(f"{field} must be a non-negative number")
+        if "sample_size" in evidence and (
+            isinstance(evidence["sample_size"], bool)
+            or not isinstance(evidence["sample_size"], int)
+            or evidence["sample_size"] < 1
+        ):
+            raise ValidationError("sample_size must be a positive integer")
         if "confidence" in evidence and evidence["confidence"] > 1:
             raise ValidationError("confidence must be between 0 and 1")
         if "recurrence_probability" in evidence and evidence["recurrence_probability"] > 1:
