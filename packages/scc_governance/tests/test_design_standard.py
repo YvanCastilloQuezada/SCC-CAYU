@@ -5,7 +5,7 @@ import pytest
 from scc_core.design_standard import (
     CRITICAL_CONTROLS, DESIGN_ARTIFACTS, DesignStandardStore,
 )
-from scc_core.errors import ConflictError, ValidationError
+from scc_core.errors import ConflictError, NotFoundError, ValidationError
 from scc_core.store import SQLiteStore
 
 
@@ -121,15 +121,11 @@ def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
     store.record_formal_review(project_id=project.project_id, decision="APPROVED",
                                reviewer_id="independent-reviewer", findings=[], conditions=[])
     snapshot = store.freeze_baseline(project_id=project.project_id, route="A", created_by="owner")
-    with pytest.raises(ConflictError, match="digest mismatch"):
+    with pytest.raises(NotFoundError):
         store.authorize_execution(snapshot_id=snapshot.snapshot_id,
-                                  snapshot_digest="0" * 64, decision_ref="decision:1",
-                                  authorized_scope={"tasks": ["t1"]}, authorized_by="owner")
-    authorization = store.authorize_execution(
-        snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
-        decision_ref="decision:1", authorized_scope={"tasks": ["t1"]}, authorized_by="owner")
-    assert authorization
-    acceptance = store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
-                              result="ACCEPTED", evidence={"tests": "pass", "qcid": "pass"},
-                              accepted_by="scc-reviewer")
-    assert acceptance
+                                  snapshot_digest=snapshot.digest,
+                                  authorization_id="missing-existing-scc-authorization")
+    with pytest.raises(ConflictError, match="not passed governed execution"):
+        store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+                     result="ACCEPTED", evidence={"tests": "pass", "qcid": "pass"},
+                     accepted_by="scc-reviewer")
