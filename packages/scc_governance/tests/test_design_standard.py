@@ -196,9 +196,14 @@ def test_route_q_has_dedicated_quality_gates_and_thresholds(tmp_path):
     with pytest.raises(ValidationError, match="must exceed"):
         store.record_phase(project_id=project.project_id, route="Q", phase=1,
                            status="READY", evidence=weak, recorded_by="qcid")
+    add_complete_package(store, project.project_id)
+    review_id = store.record_formal_review(
+        project_id=project.project_id, decision="APPROVED",
+        reviewer_id="formal-independent-reviewer", findings=[], conditions=[],
+    )
     for phase in range(1, 10):
         store.record_phase(project_id=project.project_id, route="Q", phase=phase,
-                           status="READY", evidence=phase_evidence("Q", phase),
+                           status="READY", evidence=phase_evidence("Q", phase, review_id),
                            recorded_by="qcid")
 
 
