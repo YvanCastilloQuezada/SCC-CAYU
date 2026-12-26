@@ -269,6 +269,8 @@ class DesignStandardStore:
             raise ValidationError(f"phase {phase} evidence contains unsupported fields: {unsupported_fields}")
         if phase == 4 and evidence.get("decision") == "CONDITIONAL_GO" and not evidence.get("conditions"):
             raise ValidationError("CONDITIONAL_GO requires explicit decision conditions")
+        if phase == 4 and evidence.get("decision") == "NO_GO" and not evidence.get("rejected_options"):
+            raise ValidationError("NO_GO requires documented rejected options")
         for field in PHASE_TEXT_FIELDS | Q_TEXT_FIELDS:
             if field in evidence:
                 _required(evidence[field], field)
@@ -333,7 +335,7 @@ class DesignStandardStore:
                     raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
             if phase == 8:
                 review = conn.execute(
-                    "SELECT decision FROM design_reviews WHERE review_id=? AND project_id=? AND route=?",
+                    "SELECT decision,reviewer_id FROM design_reviews WHERE review_id=? AND project_id=? AND route=?",
                     (evidence["review_id"], project_id, route),
                 ).fetchone()
                 if review is None or review["decision"] != "APPROVED":
