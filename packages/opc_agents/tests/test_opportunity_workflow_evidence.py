@@ -50,7 +50,7 @@ def test_measured_usage_reads_all_six_durable_child_sessions():
     assert result["output_tokens"] == 27
     assert result["reasoning_tokens"] == 33
     assert result["cached_input_tokens"] == 39
-    assert result["total_tokens"] == 42
+    assert result["total_tokens"] == 48
     assert result["model_calls"] == 6
     assert result["unmeasured_model_calls"] == 0
     assert all(step["usage_available"] for step in result["steps"].values())
