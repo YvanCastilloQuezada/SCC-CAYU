@@ -1620,3 +1620,12 @@ Se extendió scc_core.api.create_app() con inyección opcional route_c_applicati
 Se añadieron pruebas API para servicio ausente, principal ausente, permiso insuficiente, identidad derivada del principal autenticado y rechazo de campos de identidad enviados en el body.
 
 **Límites aún abiertos:** este endpoint solo prepara autorización e intent C11. No existen todavía handlers HTTP para alta/consulta de dossiers y reviews; esos registros deben ser creados por un caller interno de confianza y persistidos en SQLiteRouteCStore. Además, la API no demuestra por sí sola que el caller que persiste una review sea el revisor humano autorizado ni que el review_id esté enlazado al decision_id del ledger; esa correlación debe cerrarse antes de considerar completo el flujo de aprobación. La fachada tampoco queda activa hasta que el composition root inyecte route_c_application y el resolver de credenciales. No se ejecutaron pruebas ni E2E.
+
+
+## 24.26 Correlación inmutable review Route C ↔ decisión humana SCC — 2026-12-26
+
+Se añadió la tabla append-only route_c_review_decision_bindings en el SQLite canónico. Cada vínculo contiene review_id, decision_id, digest del registro de decisión y fecha. Los triggers impiden UPDATE/DELETE; una review o decisión no puede vincularse a otro registro. SQLiteRouteCStore ahora resuelve el dossier exacto desde el review persistido.
+
+LifecycleGovernanceService.bind_route_c_review_to_decision() valida la review contra su dossier exacto, verifica la decisión humana APPROVED mediante el ledger SCC y exige que exista la transición persistida con el mismo proyecto, solicitud, fase, digest y digest de aprobación. Solo entonces añade el vínculo inmutable. authorize_route_c_stage_11_from_store() exige que los decision_id suministrados coincidan con los vínculos persistidos de C6 y C10 antes de llamar al productor C11.
+
+Se añadió una prueba del vínculo inmutable, idempotencia exacta y rechazo de reasignación. No se ejecutaron tests ni E2E. La vinculación requiere invocar explícitamente el método de lifecycle después de persistir review y transición; aún no hay endpoint de registro/revisión ni composición productiva activa.
