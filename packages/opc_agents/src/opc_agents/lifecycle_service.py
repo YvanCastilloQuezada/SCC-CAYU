@@ -82,13 +82,15 @@ class LifecycleGovernanceService:
         governance_store: SQLiteGovernanceStore,
         *,
         route_a_contracts: Mapping[int, LifecycleContract] | None = None,
-        route_b_contracts: Mapping[int, LifecycleContract] | None = None,\n        route_c_contracts: Mapping[int, LifecycleContract] | None = None,
+        route_b_contracts: Mapping[int, LifecycleContract] | None = None,
+        route_c_contracts: Mapping[int, LifecycleContract] | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
         self.governance_store = governance_store
         self.route_a_contracts = dict(route_a_contracts or _route_a_contracts())
-        self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())\n        self.route_c_contracts = dict(route_c_contracts) if route_c_contracts is not None else None
+        self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())
+        self.route_c_contracts = dict(route_c_contracts) if route_c_contracts is not None else None
         if set(self.route_a_contracts) != set(range(1, 11)):
             raise ValueError("Route A must define contracts for stages 1 through 10")
         if set(self.route_b_contracts) != set(range(1, 8)):
