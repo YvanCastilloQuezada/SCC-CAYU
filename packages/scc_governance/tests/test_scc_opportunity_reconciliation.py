@@ -183,6 +183,8 @@ def _fixture():
         "authorization_ref": "auth-1",
         "dispatch_intent_ref": "intent-1",
         "workload_identity_ref": "workload:" + "a" * 64,
+        "executor_identity": "cayu-host-123-scc-opportunity",
+        "claim_generation": 3,
         "snapshot_id": snapshot["snapshot_id"],
         "snapshot_digest_sha256": snapshot["snapshot_digest"],
         "runtime_execution_id": "cayu-task-1",
@@ -205,6 +207,8 @@ def _fixture():
         "status": "READY_FOR_SCC_REVIEW",
         "workflow": "scc-opportunity-evaluation-five-phase",
         "workflow_status": "COMPLETED",
+        "executor_id": "cayu-host-123-scc-opportunity",
+        "claim_generation": 3,
         "authorization_id": "auth-1",
         "dispatch_intent_id": "intent-1",
         "runtime_execution_id": "cayu-task-1",
@@ -228,6 +232,8 @@ def _fixture():
         "id": "cayu-task-1",
         "task_type": "scc.opportunity.evaluate",
         "status": "completed",
+        "worker_id": "cayu-host-123-scc-opportunity",
+        "claim_generation": 3,
         "input": task_input,
         "metadata": task_metadata,
         "result": result,
@@ -792,4 +798,22 @@ def test_reconciliation_rejects_usage_digest_substitution():
         verify_cayu_opportunity_evidence(
             raw, authorization=auth, intent=intent, snapshot=snapshot,
             artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("worker_id", "cayu-host-substituted-scc-opportunity"),
+        ("claim_generation", 4),
+    ],
+)
+def test_reconciliation_rejects_native_executor_claim_substitution(field, value):
+    auth, intent, raw, artifact, snapshot = _fixture()
+    raw[field] = value
+    with pytest.raises(ConflictError, match="native task claim identity"):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _runtime_id, _artifact_id: artifact,
         )
