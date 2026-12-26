@@ -101,6 +101,8 @@ def build_route_c_lifecycle_service(
         raise ValueError("Route C governance composition requires one shared file-backed SCC database")
     if Path(execution_database).expanduser().resolve() != Path(lifecycle_database).expanduser().resolve():
         raise ValueError("Route C lifecycle and execution governance must share one SCC database")
+    from .route_c_store import SQLiteRouteCStore
+    route_c_store = SQLiteRouteCStore(lifecycle_database)
     authorization_service = RouteCExecutionAuthorizationService(
         lifecycle_governance=governance_store,
         execution_governance=execution_governance,
@@ -112,6 +114,7 @@ def build_route_c_lifecycle_service(
         route_b_contracts=route_b_contracts,
         route_c_contracts=route_c_contracts,
         route_c_authorization_service=authorization_service,
+        route_c_store=route_c_store,
     )
 
 
@@ -130,6 +133,7 @@ class LifecycleGovernanceService:
         route_b_contracts: Mapping[int, LifecycleContract] | None = None,
         route_c_contracts: Mapping[int, LifecycleContract] | None = None,
         route_c_authorization_service: RouteCExecutionAuthorizationService | None = None,
+        route_c_store: Any | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -142,6 +146,10 @@ class LifecycleGovernanceService:
         ):
             raise TypeError("route_c_authorization_service must be RouteCExecutionAuthorizationService")
         self.route_c_authorization_service = route_c_authorization_service
+        self.route_c_store = route_c_store
+        if route_c_store is not None:
+            if getattr(route_c_store, "database", None) != getattr(governance_store, "database", None):
+                raise ValueError("Route C registry must use the canonical SCC database")
         if set(self.route_a_contracts) != set(range(1, 11)):
             raise ValueError("Route A must define contracts for stages 1 through 10")
         if set(self.route_b_contracts) != set(range(1, 8)):
@@ -164,6 +172,41 @@ class LifecycleGovernanceService:
             return self.route_c_authorization_service.authorize_c11(**authorization_inputs)
         except (GovernanceError, ValueError, TypeError):
             raise
+
+    def authorize_route_c_stage_11_from_store(
+        self,
+        *,
+        c6_dossier_id: str,
+        c10_dossier_id: str,
+        c6_review_id: str,
+        c10_review_id: str,
+        **authorization_inputs: Any,
+    ) -> RouteCAuthorizationResult:
+        """Resolve C6/C10 from SCC's immutable registry before C11 authorization."""
+        if self.route_c_store is None:
+            raise LifecycleServiceError("Route C durable registry is not configured; fail closed")
+        try:
+            c6_dossier = self.route_c_store.get_dossier(c6_dossier_id)
+            c10_dossier = self.route_c_store.get_dossier(c10_dossier_id)
+            c6_review = self.route_c_store.get_review(c6_review_id)
+            c10_review = self.route_c_store.get_review(c10_review_id)
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Persisted Route C evidence is invalid: {exc}") from exc
+        for stage, dossier, review in (
+            (6, c6_dossier, c6_review),
+            (10, c10_dossier, c10_review),
+        ):
+            if dossier.stage != stage:
+                raise LifecycleServiceError(f"Expected persisted C{stage} dossier")
+            if review.stage != stage or review.dossier_digest_sha256 != dossier.digest_sha256:
+                raise LifecycleServiceError(f"C{stage} review does not bind to its persisted dossier")
+            if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError(f"C{stage} review is not an acceptance decision")
+        return self.authorize_route_c_stage_11(
+            c6_dossier=c6_dossier,
+            c10_dossier=c10_dossier,
+            **authorization_inputs,
+        )
 
     @staticmethod
     def _field(value: Any, name: str) -> Any:
