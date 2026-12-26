@@ -105,8 +105,6 @@ def create_app(
                     )
                 )
             ):
-                if principal_resolver is None:
-                    raise AuthorizationError("trusted principal resolver is required for execution")
                 is_worker_transition = path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
                 resolver = workload_principal_resolver if is_worker_transition else principal_resolver
                 if resolver is None:
