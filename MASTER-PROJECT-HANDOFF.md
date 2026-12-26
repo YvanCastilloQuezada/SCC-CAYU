@@ -1808,3 +1808,10 @@ Se retargeteó el PR #56 para que su base sea `feature/opc-agent-catalog-v1` (he
 El PR #4 se cerró como supersedido: sus 17 rutas están presentes en el árbol actual con versiones posteriores que incorporan task creation operation receipts, recuperación, workload HMAC, identidad/generación del worker y receipt v2. El PR #1 se conserva abierto como base fundacional; no se declara fusionado con `main`. El PR #56 permanece Draft, abierto y sin merge.
 
 **Estado de consolidación:** #56 es la única línea de integración de las fases posteriores; #1 es su base pendiente de integración a main. No se fuerza retarget de #56 a main porque GitHub reportó `mergeable_state=dirty` y 421 archivos en conflicto potencial al intentar esa base. Se prioriza una cadena limpia sobre un único PR artificialmente enorme. La próxima reducción será integrar/fast-forward el head consolidado en la línea fundacional solo después de que la CI del nuevo contrato de seis contribuciones pase.
+
+
+### 51.2 Verificación independiente del reviewer en SCC
+
+Se endureció también el lado SCC, no solo el constructor del dossier. `cayu_evidence_verifier.py` ahora exige `reviewer`, atribución `scc.reviewer`, sesión, `approved=true`, digest propio, estructura de issues/sugerencias y ausencia de findings critical/important. El digest global por sí solo no se considera suficiente para demostrar que el reviewer aprobó.
+
+Se actualizaron fixtures de evidencia SCC a seis sesiones y se añadieron pruebas negativas para reviewer ausente, no aprobado y con issue bloqueante. Commit de verifier: `0a575b400760574808852f069b782cddf45251b2`; commit de pruebas: `0804fef221303c05d5da3c9b9245249f01055ba7`. CI del nuevo HEAD pendiente.
