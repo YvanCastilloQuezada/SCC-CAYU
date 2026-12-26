@@ -21,6 +21,7 @@ class ProjectIntakeError(ValueError):
 class ProjectKind(str, Enum):
     NEW = "NEW"
     EXISTING = "EXISTING"
+    HYBRID = "HYBRID"
 
 
 class IntakeStatus(str, Enum):
@@ -45,6 +46,20 @@ class ProjectIntake:
     missing_information: tuple[str, ...]
     lifecycle_phases: tuple[str, ...]
     execution_preconditions: tuple[str, ...]
+    workstreams: tuple["IntakeWorkstream", ...] = ()
+
+
+@dataclass(frozen=True)
+class IntakeWorkstream:
+    """Validated intake partition; not an execution assignment or approval."""
+
+    workstream_id: str
+    kind: str
+    owner: str
+    scope: str
+    dependencies: tuple[str, ...] = ()
+    provider_owner: str | None = None
+    consumer_owner: str | None = None
 
 
 # These are initial-stage roles, not a permanent fixed team. The Agent
@@ -52,6 +67,10 @@ class ProjectIntake:
 _INITIAL_ASSIGNMENTS = {
     "A": (1, "preliminary_study", ("sdlc.discovery", "sdlc.customer_discovery")),
     "B": (1, "diagnosis_and_discovery", (
+        "sdlc.discovery", "sdlc.solution_architect", "sdlc.security",
+        "sdlc.qa", "sdlc.documentation",
+    )),
+    "C": (1, "hybrid_intake_and_workstream_partition", (
         "sdlc.discovery", "sdlc.solution_architect", "sdlc.security",
         "sdlc.qa", "sdlc.documentation",
     )),
@@ -91,6 +110,29 @@ _ROUTE_A_EXECUTION_PRECONDITIONS = (
     "IMPLEMENTATION_BASELINE_SNAPSHOT_DIGEST_VERIFIED",
     "EXACT_SCC_AUTHORIZATION_ACTIVE",
 )
+_ROUTE_C_PHASES = (
+    "RECEPCION_ENCARGO_HIBRIDO",
+    "CLASIFICACION_PARTICION_WORKSTREAMS",
+    "DISCOVERY_CAPACIDAD_NUEVA",
+    "DIAGNOSTICO_ACTIVOS_EXISTENTES",
+    "FACTIBILIDAD_INTEGRADA",
+    "DECISION_SCC_POR_WORKSTREAM",
+    "REQUISITOS_ARQUITECTURA_INTEGRADA",
+    "SEGURIDAD_MIGRACION_INTEGRACION_PRUEBAS",
+    "REVISION_FORMAL_MULTIDISCIPLINARIA",
+    "DESIGN_PACKAGE_BASELINE_INTEGRADA",
+    "AUTORIZACION_EJECUCION_GOBERNADA",
+    "VERIFICACION_ACEPTACION_OPERACION",
+)
+_ROUTE_C_EXECUTION_PRECONDITIONS = (
+    "NEW_CAPABILITY_DISCOVERY_COMPLETE",
+    "EXISTING_ASSET_READ_ONLY_BASELINE_COMPLETE",
+    "WORKSTREAM_PARTITION_COMPLETE_NO_ORPHANS",
+    "SHARED_INTERFACE_OWNERS_AND_CONTRACTS_DEFINED",
+    "PER_WORKSTREAM_SCC_DECISIONS_RECORDED",
+    "INTEGRATED_DESIGN_PACKAGE_AND_SNAPSHOT_VERIFIED",
+    "EXACT_SCC_AUTHORIZATION_ACTIVE",
+)
 _ROUTE_B_PHASES = (
     "DIAGNOSTICO_DESCUBRIMIENTO",
     "EVALUACION_ESTADO_FACTIBILIDAD",
@@ -100,6 +142,65 @@ _ROUTE_B_PHASES = (
     "VALIDACION_ACEPTACION",
     "OPERACION_EVOLUCION",
 )
+
+
+
+def _validate_hybrid_workstreams(raw: Any) -> tuple[IntakeWorkstream, ...]:
+    """Require a complete NEW/EXISTING partition and owned SHARED interfaces."""
+    if not isinstance(raw, (list, tuple)) or not raw:
+        raise ProjectIntakeError("HYBRID intake requires a non-empty workstreams array")
+    normalized: list[IntakeWorkstream] = []
+    seen: set[str] = set()
+    for index, item in enumerate(raw):
+        if not isinstance(item, Mapping):
+            raise ProjectIntakeError(f"workstreams[{index}] must be an object")
+        workstream_id = item.get("workstream_id")
+        kind = item.get("kind")
+        owner = item.get("owner")
+        scope = item.get("scope")
+        for field, value in (("workstream_id", workstream_id), ("owner", owner), ("scope", scope)):
+            if not isinstance(value, str) or not value.strip():
+                raise ProjectIntakeError(f"workstreams[{index}].{field} is required")
+        if workstream_id in seen:
+            raise ProjectIntakeError("workstream_id values must be unique")
+        if kind not in {"NEW", "EXISTING", "SHARED"}:
+            raise ProjectIntakeError(f"workstreams[{index}].kind must be NEW, EXISTING or SHARED")
+        raw_dependencies = item.get("dependencies", ())
+        if not isinstance(raw_dependencies, (list, tuple)) or any(
+            not isinstance(value, str) or not value.strip() for value in raw_dependencies
+        ):
+            raise ProjectIntakeError(f"workstreams[{index}].dependencies must be a string array")
+        provider_owner = item.get("provider_owner")
+        consumer_owner = item.get("consumer_owner")
+        if kind == "SHARED":
+            if not all(isinstance(value, str) and value.strip() for value in (provider_owner, consumer_owner)):
+                raise ProjectIntakeError(
+                    f"workstreams[{index}] SHARED interface requires provider_owner and consumer_owner"
+                )
+        elif provider_owner is not None or consumer_owner is not None:
+            raise ProjectIntakeError("provider_owner/consumer_owner apply only to SHARED workstreams")
+        normalized.append(IntakeWorkstream(
+            workstream_id=workstream_id.strip(),
+            kind=kind,
+            owner=owner.strip(),
+            scope=scope.strip(),
+            dependencies=tuple(value.strip() for value in raw_dependencies),
+            provider_owner=provider_owner.strip() if isinstance(provider_owner, str) else None,
+            consumer_owner=consumer_owner.strip() if isinstance(consumer_owner, str) else None,
+        ))
+        seen.add(workstream_id.strip())
+    kinds = {item.kind for item in normalized}
+    if not {"NEW", "EXISTING"}.issubset(kinds):
+        raise ProjectIntakeError("HYBRID route requires at least one NEW and one EXISTING workstream")
+    for item in normalized:
+        if item.workstream_id in item.dependencies:
+            raise ProjectIntakeError("a workstream cannot depend on itself")
+        missing = set(item.dependencies) - seen
+        if missing:
+            raise ProjectIntakeError(
+                "workstream dependencies reference unknown IDs: " + ", ".join(sorted(missing))
+            )
+    return tuple(normalized)
 
 
 def build_project_intake(
@@ -146,7 +247,12 @@ def build_project_intake(
             execution_preconditions=(),
         )
 
-    route = "A" if kind is ProjectKind.NEW else "B"
+    if kind is ProjectKind.HYBRID:
+        workstreams = _validate_hybrid_workstreams(event.get("workstreams"))
+        route = "C"
+    else:
+        workstreams = ()
+        route = "A" if kind is ProjectKind.NEW else "B"
     stage, stage_name, agents = _INITIAL_ASSIGNMENTS[route]
     catalog = registry or AgentRegistry()
     unknown = tuple(agent_id for agent_id in agents if agent_id not in catalog.ids())
@@ -180,16 +286,21 @@ def build_project_intake(
         committee_reason=trigger.reason,
         status=IntakeStatus.ROUTE_SELECTED,
         missing_information=(),
-        lifecycle_phases=_ROUTE_A_PHASES if route == "A" else _ROUTE_B_PHASES,
+        lifecycle_phases=(
+            _ROUTE_A_PHASES if route == "A" else
+            _ROUTE_B_PHASES if route == "B" else _ROUTE_C_PHASES
+        ),
         execution_preconditions=(
             _ROUTE_A_EXECUTION_PRECONDITIONS if route == "A" else
             ("READ_ONLY_DIAGNOSIS_COMPLETE", "INTERVENTION_BASELINE_APPROVED",
-             "EXACT_SCC_AUTHORIZATION_ACTIVE")
+             "EXACT_SCC_AUTHORIZATION_ACTIVE") if route == "B" else
+            _ROUTE_C_EXECUTION_PRECONDITIONS
         ),
+        workstreams=workstreams,
     )
 
 
 __all__ = [
-    "IntakeStatus", "ProjectIntake", "ProjectIntakeError", "ProjectKind",
+    "IntakeStatus", "IntakeWorkstream", "ProjectIntake", "ProjectIntakeError", "ProjectKind",
     "build_project_intake",
 ]
