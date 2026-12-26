@@ -99,8 +99,24 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
                     "total_tokens": 11,
                 },
             }
-            encoded = json.dumps(body).encode("utf-8")
             self.send_response(200)
+            if payload.get("stream"):
+                self.send_header("Content-Type", "text/event-stream")
+                self.send_header("Cache-Control", "no-cache")
+                self.end_headers()
+                chunks = [
+                    {"id": body["id"], "object": "chat.completion.chunk", "created": body["created"], "model": body["model"], "choices": [{"index": 0, "delta": {"role": "assistant"}, "finish_reason": None}]},
+                    {"id": body["id"], "object": "chat.completion.chunk", "created": body["created"], "model": body["model"], "choices": [{"index": 0, "delta": {"content": "IK_LLAMA_CI_INFERENCE_OK"}, "finish_reason": None}]},
+                    {"id": body["id"], "object": "chat.completion.chunk", "created": body["created"], "model": body["model"], "choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]},
+                    {"id": body["id"], "object": "chat.completion.chunk", "created": body["created"], "model": body["model"], "choices": [], "usage": body["usage"]},
+                ]
+                for chunk in chunks:
+                    self.wfile.write(("data: " + json.dumps(chunk) + "\\n\\n").encode("utf-8"))
+                    self.wfile.flush()
+                self.wfile.write(b"data: [DONE]\\n\\n")
+                self.wfile.flush()
+                return
+            encoded = json.dumps(body).encode("utf-8")
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(encoded)))
             self.end_headers()
