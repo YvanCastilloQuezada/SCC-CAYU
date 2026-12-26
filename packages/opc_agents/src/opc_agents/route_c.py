@@ -351,8 +351,9 @@ def verify_route_c_dossier(dossier: RouteCStageDossier) -> bool:
         ])
         if normalized != dossier.workstreams:
             return False
-        if dossier.stage == 6:
-            if set(dossier.workstream_decisions) != {item["workstream_id"] for item in normalized}:
+        known_workstream_ids = {item["workstream_id"] for item in normalized}
+        if dossier.stage >= 6:
+            if set(dossier.workstream_decisions) != known_workstream_ids:
                 return False
             if set(dossier.workstream_decisions.values()) - {item.value for item in WorkstreamDecision}:
                 return False
