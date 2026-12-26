@@ -191,6 +191,13 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "status": task.status.value,
             "input": dict(task.input),
             "metadata": dict(task.metadata),
+            # These values are projected from CAYU's native task record, never
+            # reconstructed from the workflow payload or result.
+            "worker_id": getattr(task, "worker_id", None),
+            "claim_generation": getattr(task, "claim_generation", None),
+            "lease_expires_at": (
+                task.lease_expires_at.isoformat() if task.lease_expires_at else None
+            ),
             "result": result,
             "created_at": task.created_at.isoformat(),
             "started_at": task.started_at.isoformat() if task.started_at else None,
