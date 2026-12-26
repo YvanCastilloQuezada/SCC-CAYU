@@ -2106,3 +2106,10 @@ La eliminación de ramas remotas no se ha ejecutado: cierre de PR y borrado de r
 Los 45 archivos del PR #19 se incorporaron a la rama canónica del PR #56 mediante un único commit `1224a4e1b79db5925b092ae445ce277d9854040c`. Se reutilizaron blobs exactos del commit de origen; no hubo colisiones con archivos de la rama canónica.
 
 El paquete contiene perfiles Prompt Engineering, Component Evaluation y Evaluation Evidence Reviewer; inventario inicial de 23 componentes y un slot sin identificar; prompts DRAFT; metodología, manifiestos, cola, preflight CAYU 0.28.0 y validadores. La incorporación no equivale a agentes operativos ni a componentes instalados/evaluados. La CI del nuevo HEAD debe validar la absorción.
+
+
+## 24.43 Absorción de ECC para OpenCode — 2026-12-26
+
+Se incorporaron 27 archivos del PR #8 y se amplió el test de digest ya existente. El submódulo `vendor/ECC` queda fijado al commit `794513ac4b188d2bca645a9e44e258c89c8ba92e` (v2.2.3). ECC queda como biblioteca de capacidades para OpenCode; SCC mantiene gobierno y CAYU 0.28.0 el único motor operativo.
+
+La incorporación no ejecuta ni activa ECC: no se inicializó el submódulo, no se ejecutó el instalador, no se instalaron paquetes npm ni se habilitaron hooks/permisos. Commit: `6c9c7066223f35ed9fa686060103c5314ea8eec4`.
