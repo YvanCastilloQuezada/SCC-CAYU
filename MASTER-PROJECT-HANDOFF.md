@@ -796,3 +796,12 @@ Se implementó RouteCLifecycleApplication como fachada de servidor para C11 y se
 Pruebas añadidas en packages/scc_governance/tests/test_scc_api.py: servicio no configurado (fail-closed), principal/permiso insuficiente y rechazo de campos de identidad no admitidos. No se ejecutaron.
 
 **Pendiente de cierre real:** composition root todavía debe inyectar la fachada y el resolver de credenciales; el API no ofrece aún endpoints de alta/consulta de dossiers/reviews. Tampoco se ha demostrado correlación criptográfica/ledger entre cada review_id y su decision_id, ni se ha ejecutado pytest o E2E. El endpoint implementa la frontera autenticada para preparar C11, no el ciclo Route C completo.
+
+
+## 30. Correlación de reviews Route C con decisiones humanas
+
+Se añadió almacenamiento append-only de vínculos review_id → decision_id en SQLiteRouteCStore, incluyendo el digest del registro de decisión. LifecycleGovernanceService.bind_route_c_review_to_decision() recupera el dossier exacto de la review, verifica la decisión humana aprobada en el ledger SCC y exige la transición persistida con scope y digest idénticos antes de crear el vínculo. El productor C11 ahora exige que los IDs C6/C10 suministrados coincidan con los vínculos durables recuperados.
+
+Se añadió prueba de persistencia, idempotencia exacta y rechazo de reasignación del vínculo. No se ejecutó pytest ni E2E.
+
+**Límite:** falta integrar este método en el flujo autenticado de registro/revisión y completar la composición root de la aplicación. No declarar el flujo Route C completo ni activo en runtime.
