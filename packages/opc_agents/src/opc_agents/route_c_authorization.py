@@ -60,6 +60,7 @@ class RouteCExecutionAuthorizationService:
         c10_decision_id: str,
         plan_id: str,
         task_id: str,
+        execution_principal_id: str,
         action: str,
         motor_id: str,
         idea: str,
@@ -144,6 +145,8 @@ class RouteCExecutionAuthorizationService:
             raise ValidationError("plan_id is required")
         if not isinstance(task_id, str) or not task_id.strip():
             raise ValidationError("task_id is required")
+        if not isinstance(execution_principal_id, str) or not execution_principal_id.strip():
+            raise ValidationError("trusted execution_principal_id is required")
         if not isinstance(action, str) or not action.strip():
             raise ValidationError("action is required")
         if not isinstance(motor_id, str) or not motor_id.strip():
@@ -169,7 +172,7 @@ class RouteCExecutionAuthorizationService:
                 existing_authorization.project_id != c10_dossier.project_id
                 or existing_authorization.plan_id != plan_id
                 or existing_authorization.task_id != task_id
-                or existing_authorization.principal_id != c6_approval.actor_id
+                or existing_authorization.principal_id != execution_principal_id
                 or existing_authorization.request_digest != request_digest
                 or existing_authorization.snapshot_id != c10_dossier.snapshot_id
                 or existing_authorization.snapshot_digest_sha256 != c10_dossier.snapshot_digest_sha256
@@ -216,7 +219,7 @@ class RouteCExecutionAuthorizationService:
             "context": normalized_context,
         }
         policy_decision = self.policy.evaluate(
-            principal_id=c6_approval.actor_id,
+            principal_id=execution_principal_id,
             project_id=c10_dossier.project_id,
             plan_id=plan_id,
             task_id=task_id,
@@ -249,7 +252,7 @@ class RouteCExecutionAuthorizationService:
             project_id=c10_dossier.project_id,
             plan_id=plan_id,
             task_id=task_id,
-            principal_id=c6_approval.actor_id,
+            principal_id=execution_principal_id,
             decision=decision,
             policy_version=policy_version,
             limits=limits,
