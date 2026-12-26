@@ -224,7 +224,7 @@ if __name__ == "__main__":
     @patch("opc_agents.scc_authorization.urlopen")
     def test_dispatch_intent_without_authenticated_workload_owner_is_rejected(self, urlopen):
         intent = dict(self.intent)
-        intent.pop("claim_owner")
+        intent.pop("submission_worker_id")
         urlopen.side_effect = [self._response(), self._response(intent)]
         with self.assertRaisesRegex(SCCAuthorizationError, "authenticated workload claim owner"):
             self.adapter.verify(self.request)
