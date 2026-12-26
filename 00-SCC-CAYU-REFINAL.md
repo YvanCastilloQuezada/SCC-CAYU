@@ -1678,3 +1678,21 @@ Se inspeccionaron los contratos reales de `identity.py`, `execution_policy.py`, 
 **Decisión de integración:** no crear un segundo runtime ni fusionar el gateway CAYU dentro de SCC. El próximo seam debe ser el composition root propio de SCC, pero solo después de disponer de proveedores concretos de identidad humana/workload, credenciales del ledger, política contextual versionada y secretos. El root debe seleccionar explícitamente un único transporte CAYU (IPC nativo preferido para despliegue local; HTTP solo si el despliegue lo requiere), compartir el SQLite canónico, construir la fachada Route C y exponer readiness separado de liveness. La ejecución seguirá deshabilitada por defecto.
 
 **No se modificó código de seguridad ni se habilitó ejecución:** no hay proveedor confiable real que permita completar esos enlaces sin inventar identidad, secretos o permisos. No se ejecutaron tests, compile, health check ni E2E. El código existente fue inspeccionado y sus SHA quedaron identificados durante la auditoría; PR #52 continúa Draft, abierto y sin merge.
+
+
+## 24.30 Auditoría de despliegue SCC, gateway IPC y contrato HTTP Route C — 2026-12-26
+
+Se inspeccionaron el árbol completo de la rama, `.env.example`, `Dockerfile`, `compose.yaml`, `deploy/entrypoint.sh`, `deploy/README.md`, `docs/governance/SCC_HTTP_API.md`, el script de reconciliación y los tests del bootstrap HTTP/IPC.
+
+**Hallazgos:**
+
+- Los artefactos Docker/Compose/entrypoint despliegan únicamente CAYU 0.28.0. No existe servicio SCC en Compose, servidor WSGI SCC, supervisor ni composition root productivo SCC.
+- `run_scc_reconciliation.py` es un worker de reconciliación que requiere una base SCC ya existente y credencial de readback CAYU. No inicia la API SCC y no resuelve identidad humana/workload.
+- `.env.example` documenta solo credenciales de operador CAYU; no define secretos SCC, principal resolver, workload resolver, credenciales del ledger humano ni política contextual.
+- El builder nativo IPC y sus pruebas existen. Las pruebas usan un socket simulado; el árbol no contiene un gateway IPC productivo del lado CAYU. Por tanto, el protocolo cliente tiene cobertura de contrato, pero no hay evidencia de gateway desplegable.
+- El test de bootstrap HTTP construye el adaptador con ejecución deshabilitada y una policy deny-by-default; no acredita conectividad ni ejecución real.
+- La documentación HTTP no reflejaba todavía el endpoint C11 añadido a la API. Se actualizó `docs/governance/SCC_HTTP_API.md` con su permiso, body permitido, validaciones, dependencia de fachada y límites. También se documentó que CAYU deployment y SCC deployment son fronteras separadas.
+
+**Decisión:** no agregar SCC al contenedor CAYU ni inventar un gateway IPC. El despliegue SCC debe ser un servicio separado, con un punto de entrada propio y proveedores reales. Antes de implementar ese punto de entrada, deben identificarse los mecanismos de identidad y credenciales que ya operan en el entorno de despliegue; los tests actuales solo proporcionan dobles de prueba y no son proveedores de producción.
+
+**Estado:** documentación de API actualizada y releída pendiente de verificación final; no se modificó código de runtime, no se añadieron credenciales, no se habilitó ejecución y no se ejecutaron tests/health/E2E. El siguiente paso es completar la matriz de contratos de configuración y localizar el mecanismo de autenticación existente en el entorno real antes de construir el servicio SCC. PR #52 permanece Draft, abierto y sin merge.
