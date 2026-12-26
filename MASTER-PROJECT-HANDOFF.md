@@ -960,3 +960,42 @@ La revisión del código identificó dos trabajos de implementación obligatorio
 2. Añadir al almacén SCC enforcement transaccional de predecesor aceptado. `commit_transition()` valida actualmente la decisión exacta y la idempotencia, pero el código inspeccionado no exige la transición anterior. La secuencia no debe depender únicamente del llamador.
 
 Pruebas requeridas: saltos de etapa, ruta alterada, decisión rechazada/devuelta, dos transiciones concurrentes, replay idéntico, clave reutilizada con contenido distinto y recuperación SQLite. Estado: identificado por inspección estática; aún no implementado ni probado en esta rama.
+
+## 2026-12-26 — Invariante de operación nativa CAYU 0.28.0
+
+### Decisión arquitectónica obligatoria
+
+Toda capacidad operativa pertenece nativamente a CAYU 0.28.0. SCC conserva exclusivamente autoridad de gobierno: identidad y autorización, decisiones, políticas, límites, supervisión, verificación y auditoría. SCC no implementará un motor alternativo de tareas, workers, almacenamiento operativo, receipts, replay ni recuperación.
+
+### Evidencia inspeccionada en HEAD c44a1ebff35965182ddd86a595d78636448ea159
+
+- `cayu-app/app.py` construye el `CayuApp`, registra providers, agents y task types. No monta en ese composition root una frontera SCC autenticada de admisión.
+- `cayu-app/pyproject.toml` registra `integrations.http:build_router` como router de servicio CAYU. No se encontró en los archivos inspeccionados evidencia de un gateway IPC SCC que consuma operaciones de creación exacta.
+- `packages/scc_governance/src/scc_core/cayu_ipc.py` limita el protocolo a `health`, `submit_task`, `inspect_task` y `read_artifact`. El contrato de `submit_task` valida `operation_id` y la identidad de respuesta, pero el transporte SCC no demuestra por sí mismo que el lado CAYU llame a `CayuApp.create_task_operation()`.
+- `packages/scc_governance/src/scc_core/cayu_native_integration.py` crea el transporte y el coordinador SCC. Su docstring declara que no inicia CAYU y que el socket debe ser creado por un gateway nativo administrado separadamente.
+- El archivo `cayu-app/app.py` inspeccionado registra el task type de evaluación; no contiene el gateway nativo ni la conexión de admisión exacta.
+
+### Conclusión
+
+La existencia en CAYU 0.28.0 de `CayuApp.create_task_operation()`, `TaskCreationOperation` y receipts durables está confirmada por el mapeo upstream, pero la ruta de admisión de esta aplicación todavía no está probada como consumidora de ese contrato. El protocolo IPC actual tampoco prueba esa conexión. Por tanto, no se declara replay durable end-to-end.
+
+### Implementación requerida en CAYU
+
+1. Implementar en el lado CAYU el gateway autenticado y administrado por CAYU; no crear un dispatcher o task store paralelo en SCC.
+2. Validar en esa frontera la decisión SCC, la identidad autenticada, el Snapshot aprobado y su digest. No aceptar proyecciones de autorización suministradas libremente por el caller.
+3. Derivar determinísticamente `task_id` y `operation_id` desde la identidad estable de la operación autorizada y llamar a la API pública nativa `CayuApp.create_task_operation(request, operation)`.
+4. Devolver y conservar el receipt nativo de CAYU. Replay exacto debe devolver el mismo resultado; reutilización del identificador con contenido distinto debe producir conflicto.
+5. Resolver pérdida de confirmación y consumo de autorización de un solo uso sin doble ejecución. Si no se puede demostrar atomicidad/replay seguro entre la autorización SCC y la creación nativa CAYU, la admisión debe fallar cerrada; no se debe inventar un segundo ledger de tareas.
+6. Ejecutar pruebas del gateway CAYU: creación inicial, replay idéntico, conflicto por payload distinto, timeout después del commit, reinicio entre commit y respuesta, receipt readback, autorización inválida/revocada y correlación con Snapshot/digest/identidad.
+7. Mantener ejecución deshabilitada y PR Draft hasta que la evidencia automatizada y E2E confirme el contrato.
+
+### Estado al corte
+
+- Inspección estática de los archivos citados: completada.
+- API nativa de creación exacta CAYU 0.28.0: confirmada en el mapeo de upstream.
+- Gateway SCC autenticado integrado en composition root CAYU: no demostrado.
+- Llamada real a `create_task_operation()` desde la admisión SCC: no demostrada.
+- Replay/receipt end-to-end: no demostrado.
+- Pruebas nuevas o CI para este hallazgo: no ejecutadas en esta intervención.
+- Producción: bloqueada; no habilitar.
+
