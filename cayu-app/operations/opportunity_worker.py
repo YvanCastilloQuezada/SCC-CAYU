@@ -36,6 +36,7 @@ _REQUIRED_AGENTS = frozenset({
     "sdlc.financial_feasibility",
     "sdlc.red_team",
     "sdlc.committee_moderator",
+    "scc.reviewer",
 })
 
 
