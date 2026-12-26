@@ -244,3 +244,36 @@ def test_authorization_denial_prevents_workflow_and_task_completion():
             complete.assert_not_awaited()
 
     asyncio.run(exercise())
+
+
+
+def test_worker_accepts_explicit_test_preflight_without_changing_production_default():
+    from operations.opportunity_worker import run_opportunity_worker
+
+    app = SimpleNamespace(task_store=object())
+    stop = object()
+    preflight_calls = []
+
+    def isolated_preflight(current_app):
+        preflight_calls.append(current_app)
+
+    async def exercise():
+        with patch(
+            "operations.opportunity_worker.build_opportunity_authorization_adapter",
+            return_value=FakeAuthorizationAdapter(),
+        ), patch(
+            "operations.opportunity_worker.opportunity_task_handler",
+            return_value=object(),
+        ), patch(
+            "operations.opportunity_worker.run_task_worker",
+            new_callable=AsyncMock,
+            return_value=1,
+        ) as run:
+            result = await run_opportunity_worker(
+                app, stop, runtime_preflight=isolated_preflight
+            )
+            assert result == 1
+            assert preflight_calls == [app]
+            run.assert_awaited_once()
+
+    asyncio.run(exercise())
