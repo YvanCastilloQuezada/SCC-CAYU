@@ -883,3 +883,10 @@ Se inspeccionaron los logs del workflow de `d032bfed`, no solo el resumen de est
 Se corrigió el booleano a `True`, se añadió `../scc_governance/src` al `PYTHONPATH` de OPC, se dejó que fencing token cero se valide contra el claim persistido y se actualizó la prueba de migración a schema v5. Los cambios están publicados en PR #52.
 
 No se ha obtenido aún una nueva ejecución de workflow asociada al HEAD posterior a estas correcciones. Por tanto, las correcciones están escritas, pero no verificadas por CI. No declarar PASS. Próximo paso: ejecutar la suite completa sobre el HEAD actual, inspeccionar logs y corregir fallos reales. Mantener PR Draft, sin merge ni activación productiva.
+
+
+## 39. Separación de secretos y doble frontera HTTP SCC/CAYU — 2026-12-26
+
+Se identificaron tres credenciales distintas: (1) `SCC_API_BEARER_TOKEN` para la frontera de servicio CAYU→SCC; (2) HMAC workload de un solo uso, configurado por key id en SCC y emitido por el worker para mutaciones autenticadas; (3) `CAYU_SCC_DISPATCH_TOKEN` para el endpoint interno SCC→CAYU. Se añadió la tercera variable a `.env.example` y se documentó que no debe reutilizarse como bearer SCC ni como clave HMAC. La clave HMAC configurada en CAYU debe coincidir con el key id correspondiente en SCC.
+
+No se configuraron secretos reales ni se ejecutó E2E entre servicios. Próximo paso: verificar las dos direcciones de comunicación, expiración/replay y rechazo de credenciales inválidas en entorno aislado. No declarar conectividad productiva.
