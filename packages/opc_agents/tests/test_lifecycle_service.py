@@ -149,9 +149,10 @@ def test_unknown_route_or_stage_fails_closed(service):
             idempotency_key="transition-idem-007",
         )
 
-def test_route_c_requires_explicit_twelve_stage_contracts(service):
+def test_route_c_uses_twelve_integrated_domain_contracts_by_default(service):
     lifecycle, _ = service
-    with pytest.raises(LifecycleServiceError, match="twelve explicit"):
+    assert set(lifecycle.route_c_contracts) == set(range(1, 13))
+    with pytest.raises(LifecycleServiceError, match="dossier"):
         lifecycle.advance(
             credential="owner", route="C", dossier=Dossier(), review=Review(),
             decision_id="DEC-C", transition_id="TR-C",
