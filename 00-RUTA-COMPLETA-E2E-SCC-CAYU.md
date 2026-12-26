@@ -478,3 +478,142 @@ La inspección estática del código de integración identificó que `LifecycleG
 También hay una discrepancia entre las doce fases A del contrato de intake y los diez contratos A1–A10 del lifecycle, cuya asignación actual coloca product blueprint antes de feasibility. Debe definirse un mapeo de compatibilidad antes de modificar IDs o contratos.
 
 Estos hallazgos no se corrigen con esta nota documental. Son bloqueantes para la aceptación runtime. La solución debe ser transaccional en el almacén SCC y probar rechazo, replay, concurrencia y recuperación. No declarar E2E completo.
+
+## 15. CI de continuidad SQLite y estado de la siguiente E2E — 2026-12-26
+
+### 15.1 Resultado CI del endurecimiento de backups
+
+Commit de prueba: `63161fdc8e4dccbcda73979a0ad18ce3239ecf8f`.  
+Commit documental asociado: `095843b22454910db4914f21372d20195ccc7ca7`.  
+Workflow: `51927441516` (run #2252), sobre el merge ref
+`6209c60c5a5dc54fb3a1e186766005030a861b5e`.
+
+**Resultado: 4/4 jobs success.**
+
+| Job | Evidencia |
+|---|---|
+| `cayu-app` | 71 passed, 1 warning Starlette/httpx; `cayu check` diagnostics vacía; OPC ArtifactStore 4 passed |
+| `scc_governance` | 715 passed, 34 subtests passed |
+| `opc_agents` | 302 passed, 1 skipped |
+| `scc-container` | build, start, liveness y stop success |
+
+La prueba `test_sqlite_rejects_truncated_backup_before_restore` quedó incluida en
+los 71 tests CAYU. Simula un artefacto truncado y exige que SQLite lo rechace
+en validación de solo lectura. La prueba no implementa por sí sola un
+procedimiento operacional de backup ni valida retención, cifrado, procedencia
+criptográfica o recuperación ante fallo físico.
+
+La advertencia Starlette/httpx continúa visible; no causó fallo. El resultado
+de CI no es certificación de seguridad ni habilitación productiva.
+
+### 15.2 Cambio de foco: de pruebas aisladas a E2E integral
+
+Las pruebas unitarias, HTTP, SQLite, concurrencia, crash recovery y backup
+son controles de componentes. No constituyen la aceptación final del sistema.
+El objetivo de esta ruta es una prueba E2E reproducible que atraviese el
+proceso gobernado de principio a fin, con SCC y CAYU reales, procesos
+independientes y almacenamiento temporal aislado.
+
+El recorrido funcional que debe representar la E2E integral es:
+
+1. **Recepción y continuidad:** registrar la solicitud por el canal operativo
+   canónico y asociarla a un proyecto sin convertir el registro en aprobación.
+2. **Memoria y clasificación:** recuperar contexto con procedencia y clasificar
+   la solicitud; conservar evidencia y decisiones de clasificación.
+3. **Discovery:** formular y verificar problema, usuarios, contexto, evidencia,
+   alternativas y restricciones.
+4. **Prefactibilidad:** aplicar criterios de descarte/continuidad y registrar
+   supuestos, riesgos y decisión de gate.
+5. **Factibilidad:** contrastar viabilidad técnica, operativa, económica,
+   temporal y de riesgos con evidencia; no permitir que una evaluación
+   incompleta avance como aprobada.
+6. **Decisión SCC:** registrar la decisión humana/gobernada correspondiente.
+   La decisión de continuar no equivale automáticamente a autorización de
+   ejecución.
+7. **Definición y planificación:** fijar objetivo, alcance, entregables,
+   responsables, plan y tarea autorizable.
+8. **Snapshot y autorización:** construir/recuperar el Snapshot canónico,
+   fijar su digest y consumir una sola autorización SCC existente. La ruta de
+   dispatch no debe crear una autorización adicional.
+9. **Dispatch y ejecución:** claim autenticado, lease/fencing, registro
+   SUBMITTED con identidad determinista, tarea nativa CAYU, worker nativo y
+   workflow real.
+10. **Artefactos y recibo:** producir dossier/artefacto, persistir recibo y
+    correlacionar autorización, intent, Snapshot/digest, tarea, ejecución,
+    ejecutor y digest del resultado.
+11. **Supervisión, QCID y aceptación:** verificar evidencias y criterios de
+    calidad; la finalización del worker no se considera aceptación humana
+    automática.
+12. **Replanificación y continuidad:** probar una nueva iteración vinculada al
+    historial, sin sobrescribir evidencia ni reautorizar la ejecución anterior.
+
+Las dos rutas de ciclo de vida (software nuevo y software existente) deben
+compartir los controles transversales de Copilot y QCID, pero no deben
+forzarse a usar los mismos gates técnicos cuando sus criterios difieran.
+La primera E2E de ejecución debe fijar un caso controlado y reproducible; la
+cobertura de ambas rutas se obtiene con escenarios explícitos adicionales,
+no fingiendo que una sola corrida prueba todas las variantes.
+
+### 15.3 Topología técnica mínima de la primera E2E de ejecución
+
+- Proceso SCC independiente, con API/deployment real y SQLite temporal.
+- Proceso CAYU HTTP independiente, con CAYU 0.28.0, task store SQLite real y
+  ArtifactStore temporal real.
+- Proceso worker CAYU independiente, consumiendo la tarea persistida desde
+  el mismo almacén temporal compartido.
+- Cliente HTTP real entre el harness, SCC y CAYU; no invocar funciones internas
+  para sustituir las fronteras de servicio.
+- Workload identity efímera, con audiencia, issuer, subject, motor, permiso,
+  expiración y JTI de un solo uso.
+- Workflow/proveedor de inferencia determinista de prueba permitido solo en
+  la frontera externa de inferencia; no sustituir SCC, dispatcher, task store,
+  worker, authorization adapter, ArtifactStore ni recibo por mocks.
+- Aislamiento completo: directorio temporal, puertos loopback, claves efímeras,
+  sin credenciales ni recursos productivos.
+
+### 15.4 Gates de aceptación de la corrida
+
+La corrida solo pasa si se verifican conjuntamente:
+
+- una sola autorización SCC para la operación y un intent ligado a ella;
+- identidad workload validada por SCC y no tomada del body;
+- request digest y Snapshot ID/digest iguales en autorización, intent, payload,
+  tarea, resultado y recibo;
+- claim, lease y fencing válidos; fencing obsoleto rechazado;
+- task ID nativo determinista y una sola tarea persistida;
+- worker CAYU nativo ejecutado en proceso independiente;
+- SCCAuthorizationAdapter real verifica autorización e intent SUBMITTED;
+- workflow termina y el task store persiste estado terminal y resultado;
+- ArtifactStore devuelve el artefacto esperado y readback valida tamaño y
+  SHA-256;
+- recibo durable identifica autorización, intent, Snapshot, request digest,
+  task ID, runtime execution ID y ejecutor;
+- recuperación/replay no crea segunda autorización, tarea ni recibo lógico;
+- fallo de autorización, scope, digest, JTI, lease o fencing bloquea ejecución;
+- QCID/aceptación se registra como decisión separada de la finalización CAYU.
+
+No se acepta como E2E integral una prueba que sustituya el servidor SCC, la
+API CAYU, el task store, el worker o el ArtifactStore por fakes. Una llamada
+HTTP aislada o el smoke de contenedor tampoco satisfacen estos gates.
+
+### 15.5 Estado y siguiente implementación
+
+Estado global: **E2E INTEGRAL NO EJECUTADA / NO APROBADA**.
+
+El workflow #2252 valida la suite existente y el nuevo rechazo de backup
+truncado. No ejecuta el recorrido completo descrito en 15.2–15.4.
+
+Siguiente trabajo técnico: construir el harness cross-process en el paquete
+de pruebas de integración CAYU, reutilizando las rutas activas
+`/app/internal/scc/opportunity-evaluations`, SCC workload API,
+`submit_opportunity_evaluation`, `run_opportunity_worker`,
+`SCCAuthorizationAdapter` y ArtifactStore existentes. Antes de codificar,
+verificar el contrato real de arranque de `CayuApp`, registro de agentes,
+entorno local y workflow; no inventar CLI ni dependencias de test. La primera
+prueba debe ejecutar el tramo SCC authorization/intent → CAYU HTTP dispatch →
+CAYU worker → receipt/artifact/readback. Después se incorporan los gates
+anteriores del ciclo completo y escenarios de fallo/recovery.
+
+PR #56 permanece Draft, abierta y sin fusionar. No se habilita ejecución
+productiva ni se declara aceptada ninguna fase de la E2E integral por el
+resultado de este workflow.
