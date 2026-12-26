@@ -79,7 +79,7 @@ def test_phase_specific_evidence_and_route_q_intake_are_enforced(tmp_path):
     assert "quality_signal" in evidence
     store.record_phase(project_id=project.project_id, route="Q", phase=0,
                        status="READY", evidence=evidence, recorded_by="owner")
-    with pytest.raises(ConflictError):
+    with pytest.raises(ValidationError, match="missing required fields"):
         store.record_phase(project_id=project.project_id, route="Q", phase=1,
                            status="READY", evidence={"research_findings": "x"}, recorded_by="owner")
 
