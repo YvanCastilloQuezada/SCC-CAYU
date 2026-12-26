@@ -832,3 +832,8 @@ El workflow de oportunidad utiliza un único agregador de uso durable, `opportun
 ### 20.6 Aserción de tokens corregida
 
 La suma correcta de los seis fixtures de uso durable es 48 tokens; se corrigió la expectativa del test (commit `b2269b486eb3948e2826887a8f6c02d51f08be73`). CI pendiente.
+
+
+### 20.7 CI de los contratos consolidados
+
+Run #2374 (`51980855684`) terminó 4/4 SUCCESS: 309 OPC Agents passed/1 skipped; 72 CAYU passed + 4 ArtifactStore; 724 SCC Governance passed/34 subtests; contenedor SCC build/liveness/stop SUCCESS. SQLite-only y seis contribuciones validados por CI. La E2E cross-process integral sigue pendiente.
