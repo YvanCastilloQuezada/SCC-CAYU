@@ -97,28 +97,6 @@ def create_app(
                     "Lifecycle Copilot memory must use the canonical SCC SQLite database"
                 )
             lifecycle_copilot_memory = configured_copilot_memory
-    lifecycle_project_memory = None
-    lifecycle_copilot_memory = None
-    if lifecycle_preparation_adapter is not None:
-        database = getattr(service.store, "database", None)
-        if not isinstance(database, (str, Path)) or str(database) == ":memory:":
-            raise ValidationError(
-                "Lifecycle preparation requires a file-backed canonical SCC SQLite database"
-            )
-        canonical_database = Path(database).expanduser().resolve()
-        from .copilot_memory import CopilotMemoryStore
-        from .project_memory import ProjectMemoryStore
-        lifecycle_project_memory = ProjectMemoryStore(canonical_database)
-        configured_copilot_memory = getattr(copilot_sessions, "memory", None)
-        if configured_copilot_memory is None:
-            lifecycle_copilot_memory = CopilotMemoryStore(canonical_database)
-        else:
-            configured_database = Path(configured_copilot_memory.database).expanduser().resolve()
-            if configured_database != canonical_database:
-                raise ValidationError(
-                    "Lifecycle Copilot memory must use the canonical SCC SQLite database"
-                )
-            lifecycle_copilot_memory = configured_copilot_memory
     if principal_resolver is not None and not callable(principal_resolver):
         raise ValidationError("principal_resolver must be callable")
     if workload_principal_resolver is not None and not callable(workload_principal_resolver):
