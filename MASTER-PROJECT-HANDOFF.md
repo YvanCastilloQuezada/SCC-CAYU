@@ -679,3 +679,12 @@ Se extendió `packages/opc_agents/src/opc_agents/project_intake.py` para selecci
 La inspección de `execution_governance.py`, `governed_dispatch.py` y `api.py` confirma autorización persistente, digest exacto, idempotencia, permisos y fencing. No demuestra todavía un registro persistente de decisiones G0–G11 vinculado a cada fase de Ruta A/B/C ni enforcement de todos esos gates en cada transición. El intake no debe confundirse con ese enforcement.
 
 **Validación:** archivos releídos desde GitHub; pruebas añadidas, no ejecutadas. No se crea un segundo motor de gates ni otro almacén de gobierno. El siguiente trabajo debe localizar el `LifecycleGovernanceService` existente citado por la documentación y reutilizarlo; no se inferirá una ruta de archivo ni se creará un sustituto. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 19. Auditoría del LifecycleGovernanceService y corrección de intake — 2026-12-26
+
+Se localizó `packages/opc_agents/src/opc_agents/lifecycle_service.py`. El servicio existente valida dossier/review y persiste transiciones a través de `SQLiteGovernanceStore`, pero su contrato actual cubre A1–A10 y B1–B7, no A/B/C de doce fases. El store restringe las rutas a A/B. La Ruta C seleccionada por intake no puede avanzar por este seam todavía.
+
+No se forzó C a través de verificadores A/B ni se creó un servicio paralelo. Para completar la integración se requiere definir/identificar verificadores de dossier y review de C y extender el store existente con migración compatible, manteniendo identidad humana SCC, scope, digest, idempotencia y ledger append-only.
+
+Se corrigió la aclaración de intake para incluir NEW, EXISTING e HYBRID y se añadió prueba para tipo inválido. Se actualizó la documentación de intake. Cambios escritos directamente en la rama del PR #52. Pruebas añadidas pero no ejecutadas; no se declara PASS ni E2E.
