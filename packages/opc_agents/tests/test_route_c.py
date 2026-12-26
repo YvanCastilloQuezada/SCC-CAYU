@@ -70,6 +70,11 @@ def test_route_c_twelve_phases_are_sequential_and_digest_bound():
         assert dossier.stage == stage
         review = approve(dossier)
         assert verify_route_c_review(review, dossier)
+        if stage == 11:
+            assert dossier.authorized_workstream_ids == ["new-api", "shared-auth"]
+        if stage == 12:
+            assert dossier.authorization_ref == previous.authorization_ref
+            assert dossier.dispatch_intent_ref == previous.dispatch_intent_ref
         previous = dossier
 
 
