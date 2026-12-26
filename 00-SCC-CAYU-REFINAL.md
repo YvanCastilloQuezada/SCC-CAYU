@@ -1451,3 +1451,13 @@ No se amplían las etapas C reutilizando de forma ficticia verificadores de A/B:
 Corrección menor implementada en intake: la aclaración para tipo ausente/inválido ahora enumera NEW, EXISTING e HYBRID; docstring y documentación también reconocen A/B/C. Se añadió prueba para tipo inválido. Los cambios de código y prueba están en esta rama; no se han ejecutado.
 
 **Estado de validación:** inspección estática de archivos y contratos; pytest no ejecutado. No se declara enforcement de Ruta C, gates G0–G11 ni E2E.
+
+## 24.15 Extensión del ledger de gobierno y seam de contratos Ruta C — 2026-12-26
+
+Se amplió `packages/opc_agents/src/opc_agents/governance_gate.py` para admitir decisiones y transiciones C1–C12. Para bases SQLite A/B existentes, la inicialización ejecuta una migración transaccional que reconstruye ambos ledgers, copia las filas, restablece índices y triggers append-only y valida claves foráneas antes del commit. Se conservan los límites de validación históricos del servicio para A1–A10 y B1–B7; C admite 1–12.
+
+`packages/opc_agents/src/opc_agents/lifecycle_service.py` admite `route_c_contracts` solo cuando se inyecta un conjunto exacto de doce contratos `LifecycleContract`. Si no se proporcionan, C falla cerrada. No se declaran verificadores C de dominio implementados: los contratos concretos de expediente/revisión por fase deben conectarse desde implementaciones verificadoras reales. El test con lambdas valida el seam de inyección y el flujo del servicio, no la suficiencia de los contratos de dominio.
+
+Se añadieron pruebas para persistencia C1–C12 (incluido C12), rechazo de rutas/fases inválidas, rechazo sin contratos C y migración de un ledger A/B con decisión y transición preexistentes. La prueba de migración comprueba conservación de registros, integridad referencial y trigger append-only.
+
+**Estado:** cambios y pruebas escritos en la rama de integración. No se ejecutó pytest ni se ejecutó la migración en un entorno local durante esta intervención. Hasta ejecutar las pruebas sobre el HEAD exacto y validar una copia de base real, la migración queda pendiente de verificación. No declarar Ruta C completa, gates G0–G11 aplicados ni E2E.
