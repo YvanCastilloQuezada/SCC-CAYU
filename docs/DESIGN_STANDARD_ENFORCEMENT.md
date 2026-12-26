@@ -107,3 +107,12 @@ Route Q has additional quality-specific gates at phases 0–9: a structured qual
 This is an executable contract for the evidence submitted to SCC, not an automated proof that research, estimates, security analysis or test results are true. Evidence authenticity, source retrieval, independent assessor credentials and operational E2E remain separate verification responsibilities.
 
 - Formal design reviews are now route-bound in persistence and API requests. A formal review cannot be recorded until phases 0–7 for that exact route are READY; phase 8 accepts only the approved review for the same project and route. Existing databases receive a backward-compatible route column migration (legacy review rows default to route A and must be re-reviewed for another route).
+
+
+## Transactional persistence correction — 2026-12-26
+
+The first CI run exposed a persistence defect: the store opens explicit SQLite transactions with `BEGIN IMMEDIATE` while using `isolation_level=None`, but the phase-evidence, formal-review, baseline and acceptance write paths did not commit before closing the connection. The writes were therefore rolled back on connection close. Explicit commits have now been added to those write paths. This is a correctness fix, not a relaxation of the gates.
+
+The isolated IK-LLAMA HTTP integration test also now serves the model-discovery endpoint (`GET /v1/models`) as well as chat completions. The provider preflight must discover the configured model before inference; the prior test server only implemented POST and did not satisfy that provider contract.
+
+The initial CI run on the preceding revision reported 689 passed, 8 failed in SCC Governance; and 62 passed, 1 failed in CAYU App. OPC Agents and the SCC container build/liveness smoke passed. Those results are retained as the defect baseline. The fixes above require a fresh full CI run; no green result is claimed until it completes.
