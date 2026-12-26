@@ -194,7 +194,10 @@ class DesignStandardStore:
         project_id = _required(project_id, "project_id")
         evidence_json = _json(evidence)
         with closing(self._connect()) as conn:
-            conn.execute("BEGIN IMMEDIATE")
+            # Phase 10 delegates to the existing authorization store on another
+            # connection; do not hold a SQLite write lock across that call.
+            if phase < 10:
+                conn.execute("BEGIN IMMEDIATE")
             prior = conn.execute("SELECT * FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                  (project_id, route, phase)).fetchone()
             if prior:
