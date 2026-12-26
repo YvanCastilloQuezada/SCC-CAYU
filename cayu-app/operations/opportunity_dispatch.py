@@ -22,7 +22,7 @@ def _task_id(intent_id: str) -> str:
 
 
 def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
-    return {
+    result = {
         "project_id": request["project_id"],
         "plan_id": request["plan_id"],
         "scc_task_id": request["scc_task_id"],
@@ -33,6 +33,34 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
         "idea": request["idea"],
         "context": dict(request.get("context") or {}),
     }
+    route_c_fields = (
+        "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids"
+    )
+    supplied = [field for field in route_c_fields if field in request]
+    if supplied and len(supplied) != len(route_c_fields):
+        raise SCCDispatchSubmissionError(
+            "Route C dispatch requires Snapshot ID, digest and workstream scope together"
+        )
+    if supplied:
+        snapshot_id = request["snapshot_id"]
+        snapshot_digest = request["snapshot_digest_sha256"]
+        workstreams = request["authorized_workstream_ids"]
+        if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+            raise SCCDispatchSubmissionError("Route C Snapshot ID is invalid")
+        if not isinstance(snapshot_digest, str) or len(snapshot_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in snapshot_digest
+        ):
+            raise SCCDispatchSubmissionError("Route C Snapshot digest must be lowercase SHA-256")
+        if not isinstance(workstreams, (list, tuple)) or not workstreams or any(
+            not isinstance(item, str) or not item.strip() for item in workstreams
+        ) or len(workstreams) != len(set(workstreams)):
+            raise SCCDispatchSubmissionError("Route C workstream scope is invalid")
+        result.update({
+            "snapshot_id": snapshot_id,
+            "snapshot_digest_sha256": snapshot_digest,
+            "authorized_workstream_ids": list(workstreams),
+        })
+    return result
 
 
 def _assert_same_task(task: Task, *, expected_input: dict[str, Any]) -> None:
@@ -130,6 +158,24 @@ async def submit_opportunity_evaluation(
     for field, expected in expected_scope.items():
         if intent.get(field) != expected:
             raise SCCDispatchSubmissionError(f"SCC dispatch intent scope mismatch: {field}")
+
+    route_c_fields = ("snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids")
+    if any(field in request for field in route_c_fields):
+        if any(field not in request for field in route_c_fields):
+            raise SCCDispatchSubmissionError("Route C dispatch scope is incomplete")
+        expected_route_c = {
+            "snapshot_id": request["snapshot_id"],
+            "snapshot_digest_sha256": request["snapshot_digest_sha256"],
+            "authorized_workstream_ids": list(request["authorized_workstream_ids"]),
+        }
+        for field, expected in expected_route_c.items():
+            actual = intent.get(field)
+            if field == "authorized_workstream_ids" and isinstance(actual, (list, tuple)):
+                actual = list(actual)
+            if actual != expected:
+                raise SCCDispatchSubmissionError(
+                    f"SCC Route C dispatch intent scope mismatch: {field}"
+                )
 
     if intent.get("state") in {"SUBMITTED", "SUCCEEDED"}:
         if intent.get("runtime_name") != "cayu" or intent.get("runtime_execution_id") != deterministic_task_id:
