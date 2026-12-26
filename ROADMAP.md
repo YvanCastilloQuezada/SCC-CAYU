@@ -48,3 +48,11 @@
 ## Regla de avance
 
 Un elemento se marca completo cuando existe evidencia apropiada. No se marca como pendiente una capacidad que el propietario ya declaró desarrollada e integrada; se verifica solo la conexión o comportamiento específico que corresponda. No fusionar PRs ni activar producción sin autorización explícita.
+
+
+## Bloqueos técnicos identificados en revisión de lifecycle — 2026-12-26
+
+- [ ] Reconciliar Ruta A: doce fases canónicas de intake frente a diez contratos históricos A1–A10; definir equivalencias sin alterar silenciosamente IDs ni artefactos existentes.
+- [ ] Implementar enforcement transaccional de etapa predecesora aceptada en el almacén SCC para A/B/C.
+- [ ] Añadir pruebas de rechazo de saltos, cambios de ruta, etapa rechazada, carreras concurrentes, replay exacto y recuperación tras reabrir SQLite.
+- [ ] Ejecutar suites afectadas y documentar SHA, entorno y resultados. No declarar cierre por inspección estática.
