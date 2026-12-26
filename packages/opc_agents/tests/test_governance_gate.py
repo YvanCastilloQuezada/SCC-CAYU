@@ -480,3 +480,38 @@ def test_concurrent_first_transition_allows_only_one_commit(tmp_path, principals
     assert len(store.list_transitions(
         credential="human-approve", project_id="PRJ-001"
     )) == 1
+
+def test_route_a_governance_ledger_accepts_canonical_stages_11_and_12(store):
+    # The governance ledger supports all twelve canonical Route A phase IDs.
+    # Dossier/review validation remains the responsibility of the lifecycle layer.
+    for stage in range(1, 13):
+        digest = f"{stage:064x}"
+        decision = record(
+            store,
+            decision_id=f"DEC-A-{stage}",
+            idempotency_key=f"decision-a-{stage}",
+            route="A",
+            stage=stage,
+            dossier_digest_sha256=digest,
+        )
+        transition = store.commit_transition(
+            credential="human-approve",
+            transition_id=f"TR-A-{stage}",
+            idempotency_key=f"transition-a-{stage}",
+            decision_id=decision.decision_id,
+            project_id="PRJ-001",
+            request_id="REQ-001",
+            route="A",
+            stage=stage,
+            dossier_digest_sha256=digest,
+        )
+        assert transition["stage"] == stage
+
+    assert [item["stage"] for item in store.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    )] == list(range(1, 13))
+
+
+def test_route_a_governance_rejects_stage_thirteen(store):
+    with pytest.raises(GovernanceError, match="outside the selected lifecycle route"):
+        record(store, route="A", stage=13)
