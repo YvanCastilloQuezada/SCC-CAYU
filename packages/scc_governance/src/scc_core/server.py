@@ -35,7 +35,12 @@ def _required_secret(name: str, minimum_bytes: int = 32) -> str:
     return value
 
 
-def create_deployment_app() -> Callable:
+def create_deployment_app(
+    *,
+    principal_resolver: Callable[[dict[str, Any]], Any] | None = None,
+    route_c_application: Any | None = None,
+    lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
+) -> Callable:
     """Build the SCC API using explicit, fail-closed deployment configuration."""
     database = os.environ.get("SCC_DATABASE_PATH", "").strip()
     if not database or database == ":memory:":
@@ -56,7 +61,16 @@ def create_deployment_app() -> Callable:
         raise ValidationError("SCC_WORKLOAD_TOKEN_KEYS must be a non-empty JSON object")
 
     service = SCCService(SQLiteStore(database_path), _UnavailableRuntime())
-    api = create_app(service, bearer_token)
+    if principal_resolver is None and os.environ.get("SCC_DEV_IDP_ENABLED", "").strip().lower() == "true":
+        from .dev_identity import build_development_principal_resolver_from_env
+        principal_resolver = build_development_principal_resolver_from_env()
+    api = create_app(
+        service,
+        bearer_token,
+        principal_resolver=principal_resolver,
+        route_c_application=route_c_application,
+        lifecycle_preparation_adapter=lifecycle_preparation_adapter,
+    )
 
     def app(environ: dict[str, Any], start_response: Callable):
         # Liveness only: no database details, credentials or readiness claims.
