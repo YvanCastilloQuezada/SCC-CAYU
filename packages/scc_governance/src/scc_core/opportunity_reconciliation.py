@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import sqlite3
 from contextlib import closing
 from datetime import datetime, timezone
@@ -264,7 +265,6 @@ def verify_cayu_opportunity_evidence(
     if not isinstance(receipt, dict):
         raise ValidationError("CAYU task result omitted its publication receipt")
     workload_identity_ref = getattr(intent, "submission_worker_id", None)
-    import re
     if (
         not isinstance(workload_identity_ref, str)
         or not re.fullmatch(r"workload:[0-9a-f]{64}", workload_identity_ref)
