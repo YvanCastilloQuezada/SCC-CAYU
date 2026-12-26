@@ -1368,3 +1368,54 @@ C12 aplica tres niveles de decisión sin duplicar la autoridad: (1) resultado de
 Todo cambio en componente, contrato, dato, dependencia, alcance o criterio que pueda alterar compatibilidad, seguridad, costo, secuencia o aceptación dispara análisis de impacto sobre workstreams consumidores y productores. Si cambia el alcance o contenido autorizado, se crea una nueva revisión y Snapshot/digest, y SCC decide la autorización correspondiente. No se parchea el Snapshot congelado ni se recicla una autorización de una versión distinta.
 
 **Estado:** criterios normativos de salida e interfaces añadidos al documento rector. No se afirma que se haya creado una nueva automatización de gates ni que se hayan ejecutado pruebas E2E adicionales.
+
+## 24.12 Matriz única de trazabilidad: rutas A/B/C × 14 etapas × gates G0–G11
+
+Esta matriz conecta las 36 fases canónicas A1–A12, B1–B12 y C1–C12 con las catorce etapas de AI Software Factory y los doce gates G0–G11. No crea fases, gates, registros ni motores. Las etapas son trabajo; los gates son controles de transición. Una etapa puede alimentar varios gates y una fase puede aportar evidencia a más de uno. SCC es el único decisor; especialistas y QCID producen/revisan evidencia y recomiendan. CAYU ejecuta solo después de G9.
+
+| Gate / transición | Ruta A | Ruta B | Ruta C | Etapas de fábrica | Evidencia mínima | Decisor / bloqueo |
+|---|---|---|---|---|---|---|
+| **G0 Intake aceptado** | A1 | B1 | C1 | 1 Intake | Encargo, sponsor/propietario, objetivo, límites, criticidad y owner | SCC. Bloquea sin autoridad, owner u objetivo identificable |
+| **G1 Discovery validado** | A2 | B2–B3 | C2–C4 | 2 Discovery; 10 Verification | Evidencia de problema/usuarios/alternativas; inventario y baseline as-is; workstreams NEW/EXISTING/SHARED y dependencias en C | SCC. Bloquea con evidencia insuficiente, activos críticos sin tratar o clasificación híbrida incompleta |
+| **G2 Prefactibilidad aprobada** | A3 | B4–B5 | C5 (prefactibilidad) | 2 Discovery; 3 Requirements preliminar; 4 Planning preliminar | Filtros comercial, técnico, legal, financiero y operativo; diagnóstico/deuda; opciones y restricciones | SCC. Bloquea sin viabilidad preliminar o disposición de riesgos críticos |
+| **G3 Factibilidad concluida** | A4 | B6 | C5 (individual e integrada) | 4 Planning; 5 Architecture & Design; 10 Verification | Costos/beneficios, recursos, calendario, arquitectura viable, riesgos, migración/reversibilidad y operación; integración evaluada en C | SCC. Bloquea sin escenarios, recursos, costos/riesgos materiales o viabilidad conjunta |
+| **G4 Decisión de inversión/intervención** | A5 | B7 | C6 | 7 Governance & Authorization; 4 Planning | Decisión explícita aprobar/rechazar/aplazar/piloto o estrategia de intervención; presupuesto, alcance, condiciones y workstreams | SCC exclusivamente. Sin decisión durable no comienza desarrollo/intervención completa |
+| **G5 Requisitos aprobados** | A6 | B8 | C7 | 3 Requirements; 2 Discovery; 4 Planning | Requisitos/NFR, reglas, prioridades, exclusiones, trazabilidad y aceptación medible; contratos/requisitos por workstream en C | SCC con revisión técnica. Bloquea requisitos críticos ambiguos o no verificables |
+| **G6 Diseño completo** | A7–A8 | B8–B9 | C7–C8 | 5 Architecture & Design; 6 Team & Prompt Design; 9 Integration; 10 Verification | UX/UI, arquitectura/ADR, threat model, contratos, NFR, estrategia de pruebas y diseño operativo | SCC tras revisión especializada/QCID. Bloquea artefactos críticos ausentes, interfaces sin contrato o amenazas sin tratamiento |
+| **G7 Revisión formal aprobada** | A9 | B9–B10 | C9 | 5 Architecture & Design; 9 Integration; 10 Verification; 11 Release Readiness como revisión de preparación | Design Review Record, revisores independientes, hallazgos/disposiciones y cierre de bloqueantes | SCC. Bloquea hallazgos críticos abiertos, conflicto no compensado o versión revisada no identificada |
+| **G8 Implementation Baseline congelada** | A10 | B10 | C10 | 4 Planning; 5 Architecture & Design; 6 Team & Prompt Design; 7 Governance & Authorization | Design Package de 11 artefactos, paquetes/WBS, dependencias, DoD, aceptación, presupuesto, Snapshot inmutable y digest | SCC. Bloquea artefactos/controles aplicables ausentes, digest discordante o cambios no reconciliados |
+| **G9 Ejecución autorizada** | A11 | B11 | C11 | 7 Governance & Authorization; 6 Team & Prompt Design; 8 Development; 9 Integration | Autorización SCC del Snapshot/digest exacto, Dispatch Intent idempotente, alcance/condiciones, workload autenticado y claim/fencing válido | SCC autoriza; CAYU ejecuta. Bloquea autorización ausente/no coincidente, intent duplicado, identidad no autenticada, fencing inválido o alcance excedido |
+| **G10 Verificación y aceptación** | A12 | B12 | C12 | 10 Verification; 9 Integration; 12 Deployment & Operations cuando aplique | Pruebas ejecutadas, requisitos/cambios reconciliados, artefactos/digests, recibos correlacionados, QCID independiente y riesgos residuales | SCC acepta/rechaza con evidencia QCID. Bloquea fallos críticos, evidencia no atribuible o criterios incumplidos |
+| **G11 Release/operación** | A12 | B12 | C12 | 11 Release Readiness; 12 Deployment & Operations | Readiness, autorización explícita de lanzamiento, rollback/recuperación, SLO, monitoreo, ownership y soporte | SCC autoriza release. Bloquea sin autorización, rollback no aceptable u observabilidad/ownership insuficientes |
+
+### Cobertura explícita de las catorce etapas
+
+| Etapa | Ruta A | Ruta B | Ruta C | Gates alimentados |
+|---|---|---|---|---|
+| 1 Intake | A1 | B1 | C1 | G0 |
+| 2 Discovery | A2–A3 | B2–B5 | C2–C5 | G1–G3 |
+| 3 Requirements | A6 | B8 | C7 | G5 |
+| 4 Planning | A4, A10–A11 | B6, B10–B11 | C5, C10–C11 | G3, G8–G9 |
+| 5 Architecture & Design | A7–A9 | B8–B10 | C7–C10 | G3, G6–G8 |
+| 6 Team & Prompt Design | A10–A11 | B10–B11 | C10–C11 | G8–G9 |
+| 7 Governance & Authorization | A5, A9–A11 | B7, B10–B11 | C6, C9–C11 | G4, G7–G9 |
+| 8 Development | A11 | B11 | C11 | G9; evidencia para G10 |
+| 9 Integration | A8–A12 | B9–B12 | C8–C12 | G6–G10 |
+| 10 Verification | A8–A12 | B3, B9–B12 | C4, C8–C12 | G1, G3, G6–G7, G10 |
+| 11 Release Readiness | A12 | B12 | C12 | Insumo de G7; readiness de G11 |
+| 12 Deployment & Operations | A12 | B12 | C12 | G11 |
+| 13 Maintenance & Evolution | A12 y ciclo siguiente | B12 y ciclo siguiente | C12 y ciclo siguiente | Alimenta nueva iteración; no crea G12 |
+| 14 Learning & Optimization | A12 y ciclo siguiente | B12 y ciclo siguiente | C12 y ciclo siguiente | Alimenta QCID/nueva iteración; no crea G12 |
+
+### Reglas de transición y cierre
+
+1. Cada decisión SCC identifica proyecto, ruta, fase, gate, versión/digest de evidencia, decisor, timestamp con zona horaria, resultado y condiciones. La recomendación de un agente/QCID no sustituye la decisión.
+2. No se supera un gate por coincidencia nominal con una fase o etapa: se exige evidencia verificable y decisión SCC.
+3. Las etapas 5, 9 y 10 pueden iterar y trabajar por workstream, pero G7/G8 exigen revisión integrada y baseline coherente. En C, cada interfaz SHARED requiere contrato, compatibilidad y prueba.
+4. G4, G7, G8, G9 y G11 son decisiones distintas: inversión/intervención, revisión formal, baseline, autorización de ejecución y release. No se fusionan ni se infieren unas de otras.
+5. **Hard stop:** no dispatch de implementación completa antes de G4 cuando aplique, G7, G8 y G9. Un piloto requiere expediente/autorización separados. G10 no equivale a tarea CAYU completada; G11 no se deriva automáticamente de G10.
+6. Las etapas 13–14 alimentan mantenimiento, aprendizaje y nueva iteración gobernada; no agregan gates ni una fase 13 a A/B/C.
+7. En Ruta C, G4/G9 declaran workstreams autorizados; G8 congela interfaces/dependencias; G10 requiere aceptación de cada workstream y del sistema. La aceptación parcial no libera el conjunto si queda bloqueada una dependencia crítica.
+8. Esta matriz es normativa. No afirma que los gates estén automatizados en runtime. Enforcement requiere evidencia de persistencia de decisiones, bloqueos reales y E2E por ruta.
+
+**Criterio de cierre documental:** cada fase A/B/C queda trazada a etapas de fábrica, gate(s), evidencia, productor, revisor, decisor SCC y condición de bloqueo. La cobertura operativa solo se declara cuando esos controles se demuestran en el flujo real.
