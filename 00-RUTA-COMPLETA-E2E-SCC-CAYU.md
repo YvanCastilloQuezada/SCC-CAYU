@@ -860,3 +860,40 @@ Se actualizó este expediente contra el árbol de código de la rama `feature/op
 - Se añadió como escenario obligatorio la interrupción entre reserva SCC y creación CAYU, y la pérdida del ACK después del commit SQLite.
 
 **No se declara E2E completa.** El siguiente gate es implementar y ejecutar un harness que arranque los procesos reales de forma aislada, use SQLite temporal persistente y verifique el mismo intent/authorization/digest/task/receipt/artifact de extremo a extremo. No activar inferencia ni efectos productivos durante la primera prueba de contrato; etiquetar explícitamente cualquier provider determinista de test.
+
+
+## 13. Estado de validación integral — actualización 2026-12-26
+
+### CI del HEAD `28de8a98f0d50f57d1089955c282aeb9940dce9e`
+
+Se completaron los dos workflows asociados al HEAD:
+
+- Push: [run 52007686886](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52007686886) — SUCCESS.
+- Pull request: [run 52007691594](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52007691594) — SUCCESS.
+
+Ambos ejecutaron y finalizaron correctamente los cuatro jobs:
+
+- `opc_agents`.
+- `cayu-app` (incluye `cayu check`, suite CAYU y adaptadores ArtifactStore).
+- `scc_governance`.
+- `scc-container` (build y liveness aislado de SCC).
+
+Estos resultados no demuestran por sí solos el recorrido E2E completo. En particular, el job de contenedor inicia SCC aislado, no arranca simultáneamente SCC HTTP, CAYU HTTP y el worker nativo CAYU.
+
+### Evidencia funcional existente, sin sobreextender su alcance
+
+- `test_scc_cross_process_workload_e2e.py` inicia un proceso SCC HTTP independiente, crea autorización/intent con SQLite y comprueba autenticación de workload, claim, fencing, runtime submission y readback desde otra conexión SQLite.
+- `test_cayu_opportunity_http_transport.py` y sus pruebas de seguridad verifican el transporte hacia CAYU y la lectura/hash de artefactos mediante pruebas de transporte controladas.
+- `test_opportunity_dispatch.py` verifica dispatch, digest, identidad determinista y replay con dobles de prueba.
+- `test_opportunity_worker.py` verifica el handler, autorización, recibo correlacionado y política de recuperación mediante colaboradores simulados.
+- `opportunity_worker.py` contiene el worker nativo real, con lease, claim generation, verificación SCC, ArtifactStore y finalización durable. Su ejecución real junto con los dos servicios HTTP no queda demostrada por los tests anteriores.
+
+### Gate abierto
+
+La E2E completa sigue ABIERTA. Para cerrarla se requiere un harness integrado que arranque procesos independientes SCC HTTP, CAYU HTTP y worker CAYU real, comparta únicamente los almacenes SQLite configurados, ejecute una tarea de prueba determinista sin depender de GPU externas, y pruebe ArtifactStore/receipt/readback/reconciliation y recuperación tras interrupciones.
+
+La ruta de prueba determinista debe conservar el worker nativo y el mecanismo real de task store/lease/complete. No puede sustituir el worker por una función que marque la tarea como completada, ni saltarse la verificación SCC. La inferencia GPU real constituye una validación separada y no se puede declarar probada por el harness determinista.
+
+### Registro de decisión
+
+No se habilita producción ni se fusiona PR #1 a `main` por el hecho de que CI esté verde. El gate E2E permanece bloqueante. Próximo trabajo: implementar el harness multiproceso, añadirlo a CI como job separado y registrar los fallos/reinicios observados con evidencia.
