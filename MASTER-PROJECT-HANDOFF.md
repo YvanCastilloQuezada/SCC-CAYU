@@ -708,3 +708,11 @@ Estado de verificación: cambios escritos en la rama de integración. No se ejec
 La inspección de la implementación del ledger reveló que el esquema SQLite de bases nuevas mantenía lifecycle_transitions limitado a A/B y que authorize_transition también rechazaba C. Se corrigió el esquema para admitir A/B/C y la autorización para aplicar límites A1–A10, B1–B7 y C1–C12. Se añadió test_fresh_ledger_persists_route_c_stage_12 para cubrir una base nueva, decisión C12, transición C12 y lectura del ledger.
 
 Se documentó la corrección en 00-SCC-CAYU-REFINAL.md, sección 24.16. Los cambios están escritos en la rama de PR #52. No se ejecutó pytest ni se probó la migración en una base real; no se declara validación PASS. La Ruta C sigue condicionada a contratos reales de expediente/revisión por fase; no hay afirmación de gates G0–G11 automatizados ni E2E.
+
+## 21. Implementación del contrato integrador de Ruta C — 2026-12-26
+
+Se creó `packages/opc_agents/src/opc_agents/route_c.py` y se conectó al servicio de ciclo de vida existente. El contrato valida C1–C12 con entregables exactos por fase, evidencia referenciada, cadena secuencial de dossier/review y digest, partición NEW/EXISTING/SHARED, dependencias, ownership compartido, decisiones SCC por workstream en C6 y alcance autorizado exacto en C11. C10–C12 preservan la identidad y digest del Snapshot.
+
+`LifecycleGovernanceService` usa ahora los verificadores integrados de C1–C12 por defecto. La decisión y transición siguen persistiendo en el ledger SCC existente; no se creó un segundo almacén ni una autorización paralela. Se añadieron pruebas en `tests/test_route_c.py` y se adaptó `tests/test_lifecycle_service.py`.
+
+**Límite:** el contrato valida referencias estructurales, no existencia/autenticidad del artefacto, Snapshot, autorización o intent en sus sistemas propietarios. Tampoco demuestra ejecución real de pruebas ni sustituye los contratos A/B de dominio. No se ejecutó pytest; no declarar PASS ni E2E.
