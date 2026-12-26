@@ -55,6 +55,18 @@ class SQLiteRouteCStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_route_c_review_dossier
                     ON route_c_reviews(dossier_id, created_at);
+                CREATE TABLE IF NOT EXISTS route_c_review_decision_bindings (
+                    review_id TEXT PRIMARY KEY REFERENCES route_c_reviews(review_id),
+                    decision_id TEXT NOT NULL UNIQUE,
+                    decision_record_digest_sha256 TEXT NOT NULL CHECK(length(decision_record_digest_sha256)=64),
+                    created_at TEXT NOT NULL
+                );
+                CREATE TRIGGER IF NOT EXISTS route_c_review_bindings_no_update
+                    BEFORE UPDATE ON route_c_review_decision_bindings
+                    BEGIN SELECT RAISE(ABORT, 'Route C review decision bindings are append-only'); END;
+                CREATE TRIGGER IF NOT EXISTS route_c_review_bindings_no_delete
+                    BEFORE DELETE ON route_c_review_decision_bindings
+                    BEGIN SELECT RAISE(ABORT, 'Route C review decision bindings are append-only'); END;
                 CREATE TRIGGER IF NOT EXISTS route_c_dossiers_no_update
                     BEFORE UPDATE ON route_c_dossiers
                     BEGIN SELECT RAISE(ABORT, 'Route C dossier registry is append-only'); END;
@@ -177,3 +189,30 @@ class SQLiteRouteCStore:
         if len(rows) > 1:
             raise RouteCStoreError("Route C dossier scope is ambiguous; exact dossier_id is required")
         return self.get_dossier(rows[0]["dossier_id"])
+    def bind_review_decision(self, *, review_id: str, decision_id: str, decision_record_digest_sha256: str, created_at: str) -> None:
+        """Append an immutable binding after the caller verifies the SCC decision."""
+        for value, field in ((review_id, "review_id"), (decision_id, "decision_id"), (created_at, "created_at")):
+            if not isinstance(value, str) or not value.strip():
+                raise RouteCStoreError(f"{field} is required")
+        if not isinstance(decision_record_digest_sha256, str) or len(decision_record_digest_sha256) != 64 or any(char not in "0123456789abcdef" for char in decision_record_digest_sha256):
+            raise RouteCStoreError("decision record digest must be lowercase SHA-256")
+        with closing(self._connect()) as db:
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT 1 FROM route_c_reviews WHERE review_id=?", (review_id,)).fetchone() is None:
+                raise RouteCStoreError("review must be persisted before decision binding")
+            existing = db.execute("SELECT * FROM route_c_review_decision_bindings WHERE review_id=? OR decision_id=?", (review_id, decision_id)).fetchone()
+            if existing is not None:
+                same = existing["review_id"] == review_id and existing["decision_id"] == decision_id and existing["decision_record_digest_sha256"] == decision_record_digest_sha256
+                if not same:
+                    raise RouteCStoreError("review or decision is already bound to different evidence")
+                db.execute("COMMIT")
+                return
+            db.execute("INSERT INTO route_c_review_decision_bindings (review_id,decision_id,decision_record_digest_sha256,created_at) VALUES(?,?,?,?)", (review_id, decision_id, decision_record_digest_sha256, created_at))
+            db.execute("COMMIT")
+
+    def get_review_decision_binding(self, review_id: str) -> dict[str, str]:
+        with closing(self._connect()) as db:
+            row = db.execute("SELECT review_id,decision_id,decision_record_digest_sha256,created_at FROM route_c_review_decision_bindings WHERE review_id=?", (review_id,)).fetchone()
+        if row is None:
+            raise RouteCStoreError("Route C review has no persisted governance decision binding")
+        return dict(row)
