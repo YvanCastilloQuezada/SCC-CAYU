@@ -33,6 +33,7 @@ _MAX_BODY_BYTES = 1_048_576
 _COPILOT_USE_PERMISSION = "copilot:use"
 _EXECUTION_DISPATCH_PERMISSION = "execution:dispatch"
 _EXECUTION_RECONCILE_PERMISSION = "execution:reconcile"
+_EXECUTION_WORKER_PERMISSION = "execution:worker"
 
 
 def _json_default(value: Any) -> Any:
@@ -49,6 +50,7 @@ def create_app(
     *,
     copilot_sessions=None,
     principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
+    workload_principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
 ) -> Callable:
     """Create a WSGI app protected by one constant-time checked bearer token.
 
@@ -62,6 +64,8 @@ def create_app(
     director = ProjectDirectorStore(service.store.database)
     if principal_resolver is not None and not callable(principal_resolver):
         raise ValidationError("principal_resolver must be callable")
+    if workload_principal_resolver is not None and not callable(workload_principal_resolver):
+        raise ValidationError("workload_principal_resolver must be callable")
 
     def app(environ: dict[str, Any], start_response: Callable):
         method = environ.get("REQUEST_METHOD", "GET").upper()
@@ -95,15 +99,24 @@ def create_app(
                         path.startswith("/v1/execution-dispatch-intents/")
                         and path.endswith(("/dispatch", "/reconcile"))
                     )
+                    or (
+                        path.startswith("/v1/execution-dispatch-intents/")
+                        and path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
+                    )
                 )
             ):
                 if principal_resolver is None:
                     raise AuthorizationError("trusted principal resolver is required for execution")
-                principal = principal_resolver(environ)
+                is_worker_transition = path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
+                resolver = workload_principal_resolver if is_worker_transition else principal_resolver
+                if resolver is None:
+                    raise AuthorizationError("trusted workload identity resolver is required" if is_worker_transition else "trusted principal resolver is required for execution")
+                principal = resolver(environ)
                 if not isinstance(principal, AuthenticatedPrincipal):
                     raise AuthorizationError("verified execution principal is missing")
                 required_permission = (
-                    _EXECUTION_RECONCILE_PERMISSION if path.endswith("/reconcile")
+                    _EXECUTION_WORKER_PERMISSION if is_worker_transition
+                    else _EXECUTION_RECONCILE_PERMISSION if path.endswith("/reconcile")
                     else _EXECUTION_DISPATCH_PERMISSION
                 )
                 if required_permission not in principal.permissions:
@@ -456,6 +469,13 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                     worker_id=f"scc-reconciler:{principal.principal_id}",
                 )
                 return adapter.reconcile(intent_id), "200 OK"
+            if method == "POST" and action in {"claim", "claim-submission-recovery", "submission-started", "runtime-submission"}:
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("trusted workload principal is required")
+                if _EXECUTION_WORKER_PERMISSION not in principal.permissions:
+                    raise AuthorizationError("principal lacks execution worker permission")
+                if body.get("worker_id") != principal.principal_id:
+                    raise AuthorizationError("worker_id does not match authenticated workload subject")
             if method == "POST" and action in {"claim", "claim-submission-recovery"}:
                 if set(body) != {"worker_id", "lease_seconds"}:
                     raise ValidationError(
