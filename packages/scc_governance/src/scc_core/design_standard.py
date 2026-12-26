@@ -130,11 +130,6 @@ class DesignStandardStore:
                 created_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 UNIQUE(project_id, revision)
             );
-            CREATE TABLE IF NOT EXISTS design_execution_authorizations(
-                authorization_id TEXT PRIMARY KEY, snapshot_id TEXT NOT NULL REFERENCES design_snapshots(snapshot_id),
-                snapshot_digest TEXT NOT NULL, decision_ref TEXT NOT NULL UNIQUE,
-                authorized_scope_json TEXT NOT NULL, authorized_by TEXT NOT NULL, created_at TEXT NOT NULL
-            );
             CREATE TABLE IF NOT EXISTS design_acceptance(
                 acceptance_id TEXT PRIMARY KEY, snapshot_id TEXT NOT NULL REFERENCES design_snapshots(snapshot_id),
                 snapshot_digest TEXT NOT NULL, result TEXT NOT NULL CHECK(result IN ('ACCEPTED','REJECTED')),
@@ -318,21 +313,31 @@ class DesignStandardStore:
                                                (snapshot_id,)).fetchone()["created_at"])
 
     def authorize_execution(self, *, snapshot_id: str, snapshot_digest: str,
-                            decision_ref: str, authorized_scope: dict, authorized_by: str) -> str:
+                            authorization_id: str) -> str:
+        """Validate and bind the existing SCC execution authorization; never mint one."""
+        from datetime import datetime, timezone
+        from .execution_governance import ExecutionGovernanceStore
+
+        governance = ExecutionGovernanceStore(self.database)
+        authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
+        if authorization.decision != "ALLOW":
+            raise ConflictError("existing SCC execution authorization is not ALLOW")
+        if authorization.revoked_at is not None:
+            raise ConflictError("existing SCC execution authorization has been revoked")
+        expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
+        if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            raise ConflictError("existing SCC execution authorization is expired or invalid")
+        if authorization.snapshot_id != snapshot_id:
+            raise ConflictError("existing SCC authorization references a different Snapshot ID")
+        if authorization.snapshot_digest_sha256 != snapshot_digest:
+            raise ConflictError("existing SCC authorization references a different Snapshot digest")
         with closing(self._connect()) as conn:
             snapshot = conn.execute("SELECT * FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("snapshot digest mismatch")
             if snapshot["status"] != "FROZEN": raise ConflictError("snapshot is not available for authorization")
-            if not isinstance(authorized_scope, dict) or not authorized_scope:
-                raise ValidationError("authorized scope is required")
-            authorization_id = new_id("design_authorization")
-            conn.execute("INSERT INTO design_execution_authorizations VALUES(?,?,?,?,?,?,?)",
-                         (authorization_id, snapshot_id, snapshot_digest, _required(decision_ref, "decision_ref"),
-                          _json(authorized_scope), _required(authorized_by, "authorized_by"), utc_now()))
             conn.execute("UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=?", (snapshot_id,))
-            return authorization_id
-
+        return authorization.authorization_id
     def accept(self, *, snapshot_id: str, snapshot_digest: str, result: str,
                evidence: dict, accepted_by: str) -> str:
         if result not in {"ACCEPTED", "REJECTED"}: raise ValidationError("invalid acceptance result")
