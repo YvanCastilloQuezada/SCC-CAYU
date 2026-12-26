@@ -44,7 +44,7 @@ class FakeWorkflow:
             payload={
                 "status": "READY_FOR_SCC_REVIEW",
                 "dossier_digest": "d" * 64,
-                "receipt": {"receipt_contract": "scc.opportunity.dossier.receipt.v1"},
+                "receipt": {"receipt_contract": "scc.opportunity.dossier.receipt.v2", "executor_identity": "worker-1", "claim_generation": 1},
                 "usage": {"contract": "cayu.model-usage.v1", "measurement_status": "MEASURED"},
             },
         )
@@ -101,7 +101,7 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
             assert result["workflow_status"] == "COMPLETED"
             assert result["executor_id"] == "worker-1"
             assert result["status"] == "READY_FOR_SCC_REVIEW"
-            assert result["receipt"]["receipt_contract"] == "scc.opportunity.dossier.receipt.v1"
+            assert result["receipt"]["receipt_contract"] == "scc.opportunity.dossier.receipt.v2"
             assert result["usage"]["measurement_status"] == "MEASURED"
             assert "result" not in result
             assert result["authorization_id"] == "auth-1"
@@ -134,15 +134,21 @@ def test_handler_refuses_missing_task_lease_before_authorization():
     asyncio.run(exercise())
 
 
-def test_runtime_preflight_rejects_missing_agents():
-    app = SimpleNamespace(list_agents=lambda: [])
+def test_runtime_preflight_rejects_missing_independent_reviewer():
+    app = SimpleNamespace(list_agents=lambda: [
+        "opc.strategy",
+        "sdlc.technical_feasibility",
+        "sdlc.financial_feasibility",
+        "sdlc.red_team",
+        "sdlc.committee_moderator",
+    ])
     with patch(
         "operations.opportunity_worker.preflight_opportunity_gpu_targets"
     ) as preflight:
         try:
             require_opportunity_runtime(app)
         except RuntimeError as exc:
-            assert "missing registered agents" in str(exc)
+            assert "scc.reviewer" in str(exc)
         else:
             raise AssertionError("Missing agents must block worker startup")
         preflight.assert_not_called()
@@ -159,6 +165,7 @@ def test_worker_preserves_single_concurrency_and_abandoned_task_recovery():
             "sdlc.financial_feasibility",
             "sdlc.red_team",
             "sdlc.committee_moderator",
+            "scc.reviewer",
         ],
     )
     stop = object()
