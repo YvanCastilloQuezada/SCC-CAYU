@@ -2090,3 +2090,13 @@ La absorción cubre D3, identidad de desarrollo, decisiones y revisiones de recu
 **Límites:** el IdP de desarrollo no es productivo; el IdP humano y la política contextual dependen del host; SCC permanece fail-closed por defecto; D3 requiere adapter inyectado; GovernanceDecisionService exige un `authorization_resolver` confiable y no concede aprobación automáticamente.
 
 **Validación vigente:** la suite completa posterior está acreditada por el workflow 51974702884 (run #2262) del HEAD documental del PR #56: 4/4 jobs SUCCESS. Esto sustituye la nota histórica de que la absorción esperaba revalidación. El resultado valida suites de componentes, no la E2E integral SCC→CAYU con worker separado.
+
+## 24.42 Estado ejecutado de consolidación PR — 2026-12-26
+
+PR #56 se retargeteó a la base original de PR #22 (`architecture/scc-governance-consolidation-20261219`). El nuevo diff contiene 175 archivos (32,232 adiciones, 410 eliminaciones) y GitHub informa `mergeable=true`.
+
+Se cerraron PR #20–#38, #51, #52 y #54. El PR #56 queda como único PR abierto en ese bloque; sigue Draft y sin merge a `main`. #57 permanece cerrado sin merge, con sus cambios integrados en #56.
+
+**CI:** workflow `51975364114` (run #2265), HEAD `bd30710381c51e0dfe0c6894ca1a417a9817ed6a`: 4/4 jobs SUCCESS.
+
+La eliminación de ramas remotas no se ha ejecutado: cierre de PR y borrado de ref son operaciones distintas, y las ramas de PR #1–#19 pueden depender de algunas de esas referencias. No borrar ramas de dependencia sin auditoría. La E2E cross-process completa sigue siendo gate abierto.
