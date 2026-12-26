@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
+from dataclasses import replace
 
 import pytest
 
@@ -77,3 +78,21 @@ def test_route_a_intake_records_are_append_only(tmp_path):
             db.execute(
                 "UPDATE scc_project_intakes SET lifecycle_route='B' WHERE intake_id='intake-1'"
             )
+
+
+@pytest.mark.parametrize(
+    "changes, message",
+    [
+        ({"project_id": None}, "project_id is required"),
+        ({"status": "ROUTE_SELECTED"}, "status must be an IntakeStatus"),
+        ({"lifecycle_route": "A", "status": IntakeStatus.CLARIFICATION_REQUIRED},
+         "intake requiring clarification must remain UNDECIDED"),
+        ({"initial_stage": True}, "initial_stage must be a positive integer"),
+    ],
+)
+def test_route_a_intake_store_rejects_malformed_domain_objects(tmp_path, changes, message):
+    store = SQLiteProjectIntakeStore(tmp_path / "scc.sqlite3")
+    malformed = replace(_new_intake(), **changes)
+
+    with pytest.raises(ProjectIntakeStoreError, match=message):
+        store.put("intake-malformed", malformed)
