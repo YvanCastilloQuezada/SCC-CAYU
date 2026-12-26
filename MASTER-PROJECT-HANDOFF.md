@@ -812,3 +812,12 @@ Se añadió prueba de persistencia, idempotencia exacta y rechazo de reasignaci�
 Se corrigió `packages/scc_governance/src/scc_core/api.py`: el handler C11 contenía secuencias de escape literales que rompían la sintaxis y `create_app()` no declaraba el argumento `route_c_application` usado por el handler y por sus pruebas. Se restauraron los saltos de línea, se añadió la inyección opcional de la fachada y se mapeó `PermissionError` a 403. El archivo fue releído desde la rama y se comprobó que la firma y el bloque del handler están conectados estructuralmente.
 
 No se ejecutó Python compile, pytest ni una prueba HTTP. No declarar PASS. Próximo seam: localizar el composition root real y conectar allí la factory Route C, el resolver de credenciales y el principal confiable; no inventar un punto de entrada alternativo. La creación/consulta autenticada de dossiers y reviews sigue sin estar expuesta por HTTP. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 32. Auditoría del ensamblaje de SCC y frontera de despliegue — 2026-12-26
+
+Se inspeccionaron el árbol del repositorio, `cayu-app/app.py`, `cayu-app/run.py`, `deploy/entrypoint.sh`, `Dockerfile`, `compose.yaml`, `scc_core/api.py` y los servicios de SCC/Route C. El composition root encontrado (`cayu-app/app.py`) pertenece exclusivamente a CAYU 0.28.0 y construye el motor operativo. Los archivos de despliegue actuales arrancan CAYU, no SCC. No se localizó un composition root SCC ni un servidor WSGI de SCC; los usos visibles de `create_app()` son de pruebas.
+
+No se debe insertar SCC dentro de `cayu-app/app.py`. SCC necesita su propio ensamblaje de autoridad con SQLite canónico, ledger humano, ExecutionGovernanceStore, Route C lifecycle/store, política versionada, resolvers confiables y adaptador CAYU autenticado. `SCCService` usa deny-by-default y no puede sustituirse por una política permisiva de conveniencia. La ausencia de proveedores reales de identidad/credenciales/política impide una activación segura.
+
+Se documentó el resultado y el contrato mínimo en `00-SCC-CAYU-REFINAL.md`, sección 24.28. No se creó un composition root ficticio ni se habilitó ejecución. No se ejecutaron pruebas. Siguiente implementación: identificar/configurar proveedores confiables y crear el ensamblaje SCC en la frontera de despliegue propia, con fail-closed, lifecycle de recursos y pruebas de arranque/HTTP. PR #52 sigue abierto, Draft y sin merge.
