@@ -18,6 +18,11 @@ from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizati
 
 from agents.opportunity_gpu_registration import preflight_opportunity_gpu_targets
 from operations.opportunity_tasks import (
+
+# --- Phase 0-5 hardening imports ---
+from scc_core.security_gate import scan_request, SecurityGateError
+from scc_core.observation_store import ObservationStore
+import sys as _sys
     OPPORTUNITY_EVALUATION_TASK,
     OPPORTUNITY_TASK_MAX_RESTARTS,
 )
@@ -70,7 +75,43 @@ def opportunity_task_handler(
 ) -> Callable[[CayuApp, Task, str], Awaitable[None]]:
     """Create a handler bound to a trusted SCC client, never task-supplied URLs."""
 
-    async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+    
+
+def _security_gate_scan(request: dict) -> None:
+    """Scan request before LLM. Fail closed on HIGH risk."""
+    verdict = scan_request(request)
+    if not verdict.safe:
+        raise SecurityGateError(
+            f"Security Gate rejected request: score={verdict.risk_score} "
+            f"severity={verdict.severity} scanner={verdict.scanner} "
+            f"findings={verdict.findings[:3]}"
+        )
+
+
+def _record_observation(*, project_id: str, agent_name: str, step_id: str,
+                        kind: str, summary: str, detail: str = "") -> None:
+    """Record an observation in SCC's ObservationStore."""
+    import os
+    try:
+        db = os.environ.get("SCC_DB_PATH", "/tmp/scc-phase-d/scc.sqlite3")
+        store = ObservationStore(db)
+        store.record(
+            project_id=project_id, agent_name=agent_name, step_id=step_id,
+            kind=kind, summary=summary[:500], detail=detail[:4000],
+        )
+    except Exception as exc:
+        print(f"[WORKER] observation store failed: {type(exc).__name__}: {exc}",
+              file=_sys.stderr, flush=True)
+
+
+TDD_STRICT_MODE = True
+
+TDD_INSTRUCTION = """
+Para cada archivo de codigo que generes, PRIMERO escribe el test, LUEGO el codigo.
+"""
+
+async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+        _security_gate_scan(task.input)
         if task.type != OPPORTUNITY_EVALUATION_TASK:
             raise ValueError(f"unsupported opportunity task type: {task.type}")
         if task.lease_expires_at is None:
