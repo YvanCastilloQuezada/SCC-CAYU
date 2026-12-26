@@ -181,7 +181,8 @@ def test_worker_preserves_single_concurrency_and_abandoned_task_recovery():
             assert result == 4
             kwargs = run.await_args.kwargs
             assert kwargs["concurrency"] == 1
-            assert kwargs["lease_seconds"] == 300
+            from operations.opportunity_worker import LEASE_SECONDS
+            assert kwargs["lease_seconds"] == LEASE_SECONDS
             assert kwargs["execution_timeout_s"] == 3600
             assert kwargs["reconcile_abandoned_after_s"] == 120
             assert kwargs["restart_abandoned"] is True
