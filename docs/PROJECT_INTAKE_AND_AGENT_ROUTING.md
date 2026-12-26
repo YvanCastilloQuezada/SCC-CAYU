@@ -26,10 +26,10 @@ La clasificación exige un dato explícito `project_kind`. No se infiere por len
 | Entrada | Ruta | Primera etapa | Objetivo |
 |---|---|---|---|
 | `NEW` | A | A1 — Estudio preliminar | Formular problema, usuarios, oportunidad, alternativas y evidencia inicial para un producto nuevo. |
-| `EXISTING` | B | B1 — Diagnóstico y descubrimiento | Levantar línea base del activo existente sin modificar código, datos ni infraestructura. |
+| `EXISTING` | B | B1 — Diagnóstico y descubrimiento | Levantar línea base del activo existente sin modificar código, datos ni infraestructura. |\n| `HYBRID` | C | C1 — Recepción híbrida | Crear una capacidad nueva que depende de modificar, integrar o preservar activos existentes. |
 | Ausente / inválido | Sin ruta | Aclaración | No asignar ni ejecutar agentes hasta resolver si el activo es nuevo o existente. |
 
-Ruta A tiene diez etapas. Ruta B tiene siete. Son expedientes, decisiones y criterios distintos; no se mezclan ni se renumeran entre sí.
+Las tres rutas exponen doce fases canónicas. Los desgloses especializados de Ruta A y B permanecen subordinados; no son ciclos alternativos.
 
 ## Secuencia obligatoria de Ruta A — producto nuevo
 
