@@ -339,3 +339,10 @@ Use the following classifications consistently:
 The integration branch absorbs the D3 preparation stack, development-only identity provider, resource-scoped decisions and revisions, HMAC workload identity, Motor Registry, SCC service deployment, CAYU gateway tests and E2E documentation from PR #23–#42 where applicable. The complete branch passed all four CI jobs in workflow 51894564707 before the latest documentation and native-task-boundary reconciliation. Current PR #52 remains Draft and unmerged.
 
 The remaining critical execution gap is explicit: `cayu-app/operations/opportunity_dispatch.py` still calls the public `CayuApp.create_task` path, which does not expose CAYU's native `TaskCreationOperation` durable replay receipt. A deterministic task ID and existing-task lookup do not prove atomic create/replay after an ambiguous timeout. The next integration must use a supported public CAYU host API, not private task-store access.
+
+
+## 7.12 Provider and capability boundary — 2026-12-26
+
+IK_llama.cpp is an explicitly selected model provider using CAYU's generic OpenAI-compatible adapter. The repository's 23-capability OpenCode matrix is a planning/connection inventory, not proof that every capability is implemented or dynamically routable. No second inference gateway or task engine is introduced.
+
+The pinned CAYU native `TaskCreationOperation` exists, but the current SCC adapter still uses `CayuApp.create_task` through the public scoped HTTP route. A durable native operation receipt is not yet exposed at that boundary. Safe replay after an ambiguous timeout remains a production gate.
