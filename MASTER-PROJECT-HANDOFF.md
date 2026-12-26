@@ -1827,3 +1827,8 @@ Corrección: `expected_steps` en el verifier SCC ahora incluye `reviewer`. Commi
 ### 51.4 Tercera CI: ajuste de aserción de tokens
 
 Workflow `51977974291`: OPC Agents SUCCESS; SCC container SUCCESS; SCC Governance 723 passed/34 subtests con un único fallo en `test_builder_loads_operation_from_scc_store`, que todavía esperaba 75 tokens tras ampliar el fixture a seis sesiones (90 tokens). Se corrigió esa aserción a 90 en commit `ce3d0e8df9de83a0e89d62b38a9d5a67b604e895`. No hubo fallos de lógica de reviewer en esta ejecución. CI pendiente de repetición.
+
+
+### 51.5 Cuarta CI: fixture de ArtifactStore alineado al reviewer
+
+Workflow `51978095121`: OPC Agents y SCC Governance SUCCESS; SCC container SUCCESS; CAYU app 71 passed pero el subtest ArtifactStore reportó cuatro fallos porque `test_opportunity_artifacts.py` seguía llamando al builder sin `reviewer_raw`. Se añadió el reviewer aprobado y su sexta referencia de sesión al fixture existente. Commit `703371f139665f010cd54d3e9a927664efc4002e`. La siguiente CI debe confirmar los cuatro casos de ArtifactStore.
