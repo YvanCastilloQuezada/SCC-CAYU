@@ -9,7 +9,7 @@ from configuration.settings import (
 def test_ik_llama_is_an_explicit_provider_choice(monkeypatch):
     monkeypatch.setenv("CAYU_PROVIDER", "ik-llama")
     monkeypatch.setenv("CAYU_MODEL", "gemma-4-12B-it-Q4_K_M")
-    monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11810/v1")
+    monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11800/v1")
     monkeypatch.setenv("IK_LLAMA_API_KEY", "ci-test-key")
 
     assert configured_provider_choice() == "ik-llama"
@@ -36,7 +36,7 @@ def test_ik_llama_requires_explicit_base_url(monkeypatch):
 
 def test_ik_llama_requires_explicit_model_id(monkeypatch):
     monkeypatch.setenv("CAYU_PROVIDER", "ik-llama")
-    monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11810/v1")
+    monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11800/v1")
     monkeypatch.delenv("CAYU_MODEL", raising=False)
 
     provider = configured_provider()
