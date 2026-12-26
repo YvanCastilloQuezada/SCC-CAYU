@@ -119,13 +119,12 @@ def test_route_c_c6_requires_decision_for_every_workstream():
 
 def test_route_c_c11_scope_must_match_approved_workstreams():
     previous = review = None
-    for stage in range(1, 10):
+    for stage in range(1, 11):
         previous = build_route_c_dossier(phase_input(stage, previous, review))
         review = approve(previous)
     with pytest.raises(RouteCValidationError, match="exactly match"):
         build_route_c_dossier(phase_input(
-            10, previous, review, snapshot_id="SNAP-C-001",
-            snapshot_digest_sha256="c" * 64,
+            11, previous, review, authorized_workstream_ids=("legacy-core",),
         ))
 
 
