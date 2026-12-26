@@ -278,3 +278,18 @@ Implications for the CAYU 0.28.0 host boundary:
 - No shared SQLite access, private CAYU store access, or second admission ledger is permitted.
 
 This SCC change is CI-validated, but the corresponding CAYU host policy and native task-creation boundary remain unimplemented and require an E2E conformance test.
+
+## 13. Integration audit on the current SCC-CAYU branch — 2026-12-26
+
+The current adapter in `cayu-app/operations/opportunity_dispatch.py` still uses the public `CayuApp.create_task` path. The current HTTP integration and cross-process tests prove that one native CAYU task can be created and that SCC workload transitions can be authenticated; they do **not** prove atomic replay of `TaskCreationOperation` after an ambiguous timeout.
+
+The deterministic task ID and pre-existing-task lookup are useful duplicate guards, but they are not equivalent to the native operation receipt committed atomically with task creation. Therefore:
+
+1. Do not claim exactly-once or safe ambiguous-timeout replay for the SCC→CAYU task submission path.
+2. Do not access CAYU private task stores from the SCC adapter.
+3. Do not create a second task engine, queue or dispatch ledger.
+4. Add or consume a supported public CAYU host boundary that accepts a stable operation ID, invokes `TaskCreationOperation`, and returns its durable creation receipt.
+5. Test replay, conflicting content under the same operation ID, process restart, cancellation after commit and receipt-write rollback against the pinned SQLite backend.
+6. Keep productive dispatch disabled until the host boundary and the complete SCC authorization/receipt correlation E2E are proven.
+
+This finding supersedes any broad interpretation of the successful one-task HTTP E2E test. That test proves one successful task submission, not durable operation replay.
