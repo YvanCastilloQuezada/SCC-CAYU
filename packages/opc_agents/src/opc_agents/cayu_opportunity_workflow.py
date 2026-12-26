@@ -162,6 +162,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         environment_name: str = "local", spec=None, journal_factory=None,
         task_worker_id: str | None = None,
         task_lease_expires_at: datetime | None = None,
+        task_claim_generation: int | None = None,
         authorization_adapter: Any | None = None,
     ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
@@ -177,14 +178,19 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             not isinstance(self.task_id, str) or not self.task_id.strip()
         ):
             raise ValueError("task_id must be a nonblank string when supplied")
-        if (task_worker_id is None) != (task_lease_expires_at is None):
-            raise ValueError("task_worker_id and task_lease_expires_at must be supplied together")
+        if len({task_worker_id is None, task_lease_expires_at is None, task_claim_generation is None}) != 1:
+            raise ValueError("worker identity, lease expiry and claim generation must be supplied together")
+        if task_claim_generation is not None and (
+            type(task_claim_generation) is not int or task_claim_generation < 1
+        ):
+            raise ValueError("task_claim_generation must be a positive integer")
         if task_worker_id is not None and (
             not isinstance(self.task_id, str) or not self.task_id.strip()
         ):
             raise ValueError("task-bound workflow requires task_id")
         self.task_worker_id = task_worker_id
         self.task_lease_expires_at = task_lease_expires_at
+        self.task_claim_generation = task_claim_generation
         self.authorization_adapter = authorization_adapter
 
     def _verify_scc_authorization(self, request: Mapping[str, Any]):
@@ -375,6 +381,8 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             ),
             "runtime_execution_id": verified_authorization.runtime_execution_id,
             "workflow_session_id": session_id,
+            "executor_identity": self.task_worker_id,
+            "claim_generation": self.task_claim_generation,
             "artifact_store_id": artifact_ref["store_id"],
             "artifact_id": artifact_ref["artifact_id"],
             "dossier_digest_sha256": artifact_ref["dossier_digest_sha256"],
