@@ -31,7 +31,8 @@ All routes require the SCC API bearer boundary plus an injected trusted principa
 | `POST /v1/design/reviews` | `design:review` | Record formal design review |
 | `POST /v1/design/baselines` | `design:manage` | Freeze the design baseline |
 | `POST /v1/design/authorizations` | `design:authorize-execution` | Consume the existing SCC execution authorization for the exact Snapshot/digest |
-| `POST /v1/design/acceptance` | `design:accept` | Record acceptance/rejection against the exact Snapshot/digest |
+| `POST /v1/design/verifications` | `design:verify` | Verify successful CAYU dispatch against the exact Snapshot, authorization and intent |
+| `POST /v1/design/acceptance` | `design:accept` | Accept/reject only after successful execution verification |
 
 The principal ID is taken from the trusted resolver, not from the request body.
 
@@ -50,8 +51,8 @@ The implementation persists and validates the route identifier and applies the c
 2. Evidence references are stored and digest-bound, but this module does not independently fetch or validate every referenced external artifact.
 3. The API relies on the host-injected trusted principal resolver and permissions. It does not itself provide a production human IdP.
 4. The authorization endpoint looks up the existing ExecutionGovernanceStore authorization and requires ALLOW, unrevoked, unexpired, and exact Snapshot ID/digest. It does not mint a second authorization. It still relies on the existing SCC authorization creation path to have checked its own decision inputs.
-5. The design authorization binding is not yet consumed by the existing governed dispatch path. This must be completed before claiming the design baseline is a real dispatch precondition or that end-to-end execution is enforced.
-6. No live CAYU execution, product release or E2E Route A/B/C/Q run is claimed by these unit contracts.
+5. The design authorization binding consumes the existing SCC execution authorization. The verification operation additionally requires the CAYU dispatch intent to be SUCCEEDED and to carry the same authorization ID, Snapshot ID and digest. This is a code-level binding; a live E2E run through all four routes is still required.
+6. Acceptance is blocked until a successful dispatch has been independently recorded as verified. No live CAYU execution, product release or E2E Route A/B/C/Q run is claimed by these unit contracts.
 
 ## Validation
 
