@@ -1762,3 +1762,12 @@ Se incorporaron configuración y contratos de evaluación, esquemas, herramienta
 El contenido útil del PR #14 se integró en el runbook ya existente `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md`; no se añadió otro runbook. Se ampliaron los controles de identidad workload HMAC, separación entre workload principal y CAYU worker_id, correlación por claim_generation y criterios de cancelación/revocación. Se mantuvo la topología/entrypoint vigente del documento canónico y no se copiaron instrucciones antiguas que pudieran contradecir el runtime actual.
 
 Commit: `367ef9e916fb1cec34e12b6b688f1dd95e0cfad9`. La guía no afirma que la inferencia GPU en vivo ni la cancelación remota hayan sido ejecutadas; son procedimientos de aceptación pendientes de evidencia en el host.
+
+
+## 49. Integración del modelo empresarial SCC — 2026-12-26
+
+Se absorbió el contenido útil del PR #9 directamente en la sección 4 del documento rector `00-SCC-CAYU-REFINAL.md`. Se consolidaron áreas empresariales permanentes (Dirección, Administración, Finanzas, Contabilidad, Compras/Logística, Talento, Legal/Cumplimiento, Tecnología, Operaciones/Proyectos, divisiones técnicas y Calidad/Riesgo/Auditoría), especialidades de fábrica y la separación entre departamentos permanentes y equipos temporales de proyecto.
+
+La actualización distingue autoridad humana/profesional de perfiles de IA, separa presupuesto empresarial de límites de cómputo y mantiene SCC como autoridad, CAYU como motor operativo y OpenCode/ECC como capacidades especializadas. No afirma que todas las áreas o flujos estén implementados como procesos ejecutables.
+
+Commit del documento rector: `05c3802af84d9222c8619fac047b94f9706b62b0`.
