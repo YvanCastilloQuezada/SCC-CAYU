@@ -925,3 +925,10 @@ Se amplió el inventario a PR #23–#28 y se portaron sus capacidades exclusivas
 - Se portaron pruebas de D3, decisiones, recursos, identidad y Copilot; se incorporaron documentos especializados D3, gobernanza y E2E.
 
 No se creó otro ledger ni un segundo store. El servicio de decisiones no expone un endpoint público ni concede permisos por defecto; D3 solo prepara evidencia pendiente de aprobación; el IdP de desarrollo no es productivo. La absorción se hizo después del workflow verde 51893386256 y aún requiere revalidación integral en el nuevo HEAD. Mantener PR #52 Draft y sin merge a main.
+
+
+## 45. Reconciliación de la cadena PR #23–#32
+
+Comparación recursiva del árbol de integración con los archivos modificados de PR #23–#32: cero rutas ausentes. Se integraron las modificaciones compartidas en las versiones más avanzadas, no mediante reemplazo indiscriminado: SQLiteStore mantiene un único ledger y combina lifecycle preparation, governance decisions y proyección CAYU; SCC API combina Route C, HMAC y D3; Copilot HTTP acepta el adaptador D3; Agent Director conserva los campos actuales y añade el digest de contexto; CAYU mantiene sus endpoints actuales y suma pruebas de dispatch.
+
+La integración completa incluye D3, dev identity (solo desarrollo), decisiones y revisiones de recursos, workload HMAC, Motor Registry, servicio SCC, bootstrap y E2E multiproceso. La ejecución 51893386256 solo valida el estado anterior a PR #23–#28. La rama de revalidación debe demostrar la suite completa sobre esta absorción; mantener sin merge a main y sin activación productiva.
