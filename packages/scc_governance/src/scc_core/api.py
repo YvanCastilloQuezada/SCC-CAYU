@@ -7,6 +7,7 @@ management, network restrictions, and a real identity/authorization provider.
 
 from __future__ import annotations
 
+import hashlib
 import hmac
 import json
 import os
@@ -528,7 +529,9 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                     raise AuthorizationError("principal lacks execution worker permission")
                 # Worker identity is derived only from the verified workload token.
                 # It is never accepted from request JSON.
-                worker_id = principal.principal_id
+                worker_id = "workload:" + hashlib.sha256(
+                    (principal.issuer + chr(0) + principal.principal_id).encode("utf-8")
+                ).hexdigest()
             if method == "POST" and action in {"claim", "claim-submission-recovery"}:
                 if set(body) != {"lease_seconds"}:
                     raise ValidationError(f"{action} requires lease_seconds only")
