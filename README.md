@@ -1,6 +1,6 @@
 # SCC-CAYU
 
-**Documento rector canónico:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md). Define arquitectura, ciclo general, rutas A/B/C, Design Package y programa de ocho líneas E2E. Esta rama de integración incorpora la revisión 1.5.0.
+**Documento rector canónico:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md). Define arquitectura, ciclo general, rutas A/B/C, Design Package y programa de ocho líneas E2E. Esta rama de integración incorpora la revisión 1.6.0.
 
 **CAYU 0.28.0 is the operational engine. SCC is the governance layer.**
 
@@ -45,6 +45,12 @@ uv run cayu serve --dev
 ```
 
 The development server is for trusted local use only. Do not expose it to a network. For an authenticated deployment, configure the operator credentials and run `cayu serve` without `--dev`.
+
+## Flujo de ingreso y evaluación de encargos
+
+El usuario presenta el pedido al Copiloto. SCC lo registra administrativamente sin aprobarlo. Memory Manager recupera contexto; Project Director dirige la clasificación y los estudios de Discovery, prefactibilidad y factibilidad. SCC toma la decisión de inversión/intervención antes de formalizar objetivos y alcance. Después siguen definición, diseño, revisión, Snapshot, autorización exacta, ejecución CAYU y aceptación SCC/QCID. Registro, decisión de inversión y autorización de ejecución son actos distintos.
+
+La secuencia normativa y los criterios de transición están en [00-SCC-CAYU-REFINAL.md, sección 7](00-SCC-CAYU-REFINAL.md#7-flujo-operativo-integrado--secuencia-de-ingreso-evaluación-y-ejecución).
 
 ## SCC native opportunity execution
 
