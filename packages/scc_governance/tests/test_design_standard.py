@@ -1,0 +1,134 @@
+from __future__ import annotations
+
+import pytest
+
+from scc_core.design_standard import (
+    CRITICAL_CONTROLS, DESIGN_ARTIFACTS, DesignStandardStore,
+)
+from scc_core.errors import ConflictError, ValidationError
+from scc_core.store import SQLiteStore
+
+
+def setup(tmp_path):
+    db = tmp_path / "scc.sqlite3"
+    core = SQLiteStore(db)
+    project = core.create_project("Design standard test")
+    return db, project, DesignStandardStore(db)
+
+
+def add_complete_package(store, project_id):
+    for kind in DESIGN_ARTIFACTS:
+        store.record_artifact(
+            project_id=project_id, artifact_type=kind,
+            content={"purpose": f"Validated {kind}", "version": 1},
+            owner_id="designer", evidence_refs=[f"evidence:{kind.lower()}"],
+            review_status="REVIEWED",
+        )
+    for key in CRITICAL_CONTROLS:
+        store.record_control(
+            project_id=project_id, control_key=key, status="PASS",
+            rationale=f"Control {key} independently checked against the evidence.",
+            evidence_refs=[f"evidence:control:{key.lower()}"], reviewer_id="reviewer",
+        )
+
+
+def test_phase_sequence_blocks_skips_and_is_idempotent(tmp_path):
+    _, project, store = setup(tmp_path)
+    with pytest.raises(ConflictError):
+        store.record_phase(project_id=project.project_id, route="A", phase=1,
+                           status="READY", evidence={"report": "x"}, recorded_by="owner")
+    first = store.record_phase(project_id=project.project_id, route="A", phase=0,
+                               status="READY", evidence={"mandate": "approved intake"},
+                               recorded_by="owner")
+    replay = store.record_phase(project_id=project.project_id, route="A", phase=0,
+                                status="READY", evidence={"mandate": "approved intake"},
+                                recorded_by="owner")
+    assert first == replay
+    with pytest.raises(ConflictError):
+        store.record_phase(project_id=project.project_id, route="A", phase=0,
+                           status="READY", evidence={"mandate": "changed"}, recorded_by="owner")
+
+
+def test_unknown_route_and_phase_rejected(tmp_path):
+    _, project, store = setup(tmp_path)
+    with pytest.raises(ValidationError):
+        store.record_phase(project_id=project.project_id, route="Z", phase=0,
+                           status="READY", evidence={"x": 1}, recorded_by="owner")
+    with pytest.raises(ValidationError):
+        store.record_phase(project_id=project.project_id, route="A", phase=12,
+                           status="READY", evidence={"x": 1}, recorded_by="owner")
+
+
+def test_artifact_requires_evidence_and_versions_are_append_only(tmp_path):
+    _, project, store = setup(tmp_path)
+    with pytest.raises(ValidationError):
+        store.record_artifact(project_id=project.project_id, artifact_type="PRODUCT_BRIEF",
+                              content={"problem": "x"}, owner_id="owner", evidence_refs=[])
+    one = store.record_artifact(project_id=project.project_id, artifact_type="PRODUCT_BRIEF",
+                                content={"problem": "x"}, owner_id="owner",
+                                evidence_refs=["interview:1"])
+    two = store.record_artifact(project_id=project.project_id, artifact_type="PRODUCT_BRIEF",
+                                content={"problem": "updated"}, owner_id="owner",
+                                evidence_refs=["interview:2"])
+    assert one != two
+
+
+def test_na_control_requires_substantive_justification(tmp_path):
+    _, project, store = setup(tmp_path)
+    with pytest.raises(ValidationError):
+        store.record_control(project_id=project.project_id, control_key="ADR", status="NA",
+                             rationale="not needed", evidence_refs=[], reviewer_id="reviewer")
+
+
+def test_baseline_requires_all_artifacts_controls_and_formal_review(tmp_path):
+    _, project, store = setup(tmp_path)
+    for phase in range(10):
+        store.record_phase(project_id=project.project_id, route="B", phase=phase,
+                           status="READY", evidence={"phase": phase, "evidence": f"ref:{phase}"},
+                           recorded_by="owner")
+    add_complete_package(store, project.project_id)
+    with pytest.raises(ConflictError, match="formal design review"):
+        store.freeze_baseline(project_id=project.project_id, route="B", created_by="owner")
+    store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+                               reviewer_id="independent-reviewer", findings=[], conditions=[])
+    snapshot = store.freeze_baseline(project_id=project.project_id, route="B", created_by="owner")
+    assert snapshot.status == "FROZEN"
+    assert len(snapshot.digest) == 64
+
+
+def test_failed_control_blocks_baseline(tmp_path):
+    _, project, store = setup(tmp_path)
+    for phase in range(10):
+        store.record_phase(project_id=project.project_id, route="C", phase=phase,
+                           status="READY", evidence={"phase": phase}, recorded_by="owner")
+    add_complete_package(store, project.project_id)
+    store.record_control(project_id=project.project_id, control_key="THREAT_MODEL",
+                         status="FAIL", rationale="Threats remain unmitigated.",
+                         evidence_refs=["security:review"], reviewer_id="reviewer")
+    store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+                               reviewer_id="reviewer", findings=[], conditions=[])
+    with pytest.raises(ConflictError, match="failed critical control"):
+        store.freeze_baseline(project_id=project.project_id, route="C", created_by="owner")
+
+
+def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
+    _, project, store = setup(tmp_path)
+    for phase in range(10):
+        store.record_phase(project_id=project.project_id, route="A", phase=phase,
+                           status="READY", evidence={"phase": phase}, recorded_by="owner")
+    add_complete_package(store, project.project_id)
+    store.record_formal_review(project_id=project.project_id, decision="APPROVED",
+                               reviewer_id="independent-reviewer", findings=[], conditions=[])
+    snapshot = store.freeze_baseline(project_id=project.project_id, route="A", created_by="owner")
+    with pytest.raises(ConflictError, match="digest mismatch"):
+        store.authorize_execution(snapshot_id=snapshot.snapshot_id,
+                                  snapshot_digest="0" * 64, decision_ref="decision:1",
+                                  authorized_scope={"tasks": ["t1"]}, authorized_by="owner")
+    authorization = store.authorize_execution(
+        snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+        decision_ref="decision:1", authorized_scope={"tasks": ["t1"]}, authorized_by="owner")
+    assert authorization
+    acceptance = store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+                              result="ACCEPTED", evidence={"tests": "pass", "qcid": "pass"},
+                              accepted_by="scc-reviewer")
+    assert acceptance
