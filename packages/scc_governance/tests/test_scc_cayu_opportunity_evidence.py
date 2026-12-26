@@ -382,7 +382,7 @@ def test_rejects_receipt_with_different_authenticated_workload_identity():
 def test_rejects_canonical_intent_without_authenticated_workload_owner():
     raw, context, request, artifact = _fixture()
     intent = _intent()
-    intent.claim_owner = None
+    intent.submission_worker_id = None
 
     with pytest.raises(CayuEvidenceError, match="authenticated workload claim owner"):
         verify_cayu_opportunity_evidence(
