@@ -1211,3 +1211,43 @@ Por tanto, hoy no está probado que el receipt recibido por SCC sea auténtico, 
 
 **Estado:** dossier durable con readback verificado: implementado en el workflow OPC. Receipt v2 correlacionado y recuperable desde SCC: no demostrado. `verify_execution()`: validación de autorización/intent/Snapshot implementada, pero todavía no constituye verificación A12 basada en receipt durable. No se modifica producción para aceptar evidencia caller-supplied como sustituto de esa prueba. No se declara CI PASS para el HEAD actual mientras no exista ejecución CI observada.
 
+## 24.16 Reconciliación del commit CAYU worker 077d187 — 2026-12-26
+
+Se recibió evidencia de ejecución local en la rama `integration/e2e-hardening-20261226`:
+
+- Comando: `pytest tests/test_opportunity_worker.py -q`.
+- Resultado mostrado en terminal: **5 passed in 6.29s**.
+- Commit creado y publicado: `077d187` (`fix(cayu): pass all run_task_worker params expected by tests`).
+- Push reportado: `a16d217..077d187`.
+- Estado local reportado: rama sincronizada con origin; archivo `uv.lock` sin seguimiento.
+
+### Reconciliación contra la rama canónica
+
+La inspección de `cayu-app/operations/opportunity_worker.py` en `feature/opc-agent-catalog-v1` confirma que el worker canónico ya pasa a `run_task_worker()` los parámetros:
+- `execution_timeout_s=3600`;
+- `reconcile_abandoned_after_s=120`;
+- `restart_abandoned=True`;
+- `max_abandoned_restarts=OPPORTUNITY_TASK_MAX_RESTARTS` (2).
+
+En la rama canónica se pasan mediante un diccionario `options`, y se condicionan a `recover_abandoned`; no es necesario copiar el cambio literal de 077d187 para obtener ese comportamiento. La prueba canónica `cayu-app/tests/test_opportunity_worker.py` comprueba esos cuatro parámetros y además conserva una prueba separada para inyectar un preflight aislado sin debilitar el preflight productivo.
+
+### Diferencias que impiden copiar el archivo completo
+
+El `opportunity_worker.py` de `integration/e2e-hardening-20261226` no es un cambio aislado de firma. Su versión:
+- añade un escaneo de seguridad antes de inferencia y registro de observaciones;
+- cambia la política de agentes requeridos y no exige `scc.reviewer`;
+- elimina el parámetro `runtime_preflight` inyectable que sí conserva la rama canónica;
+- sustituye el identificador de worker basado en hostname por uno basado en PID.
+
+El commit también cambia sustancialmente el archivo (123 inserciones y 129 eliminaciones, según la salida compartida). No se debe trasplantar el archivo entero ni reemplazar el worker canónico, porque eso podría eliminar controles de arranque y alterar identidad/operación. Los módulos de escaneo y observación referenciados por esa variante no están presentes en las rutas equivalentes inspeccionadas de la rama canónica; su dependencia y ubicación deben resolverse antes de integrar esas funciones.
+
+### Decisión
+
+1. Se reconoce como evidencia aportada por el usuario que los cinco tests de esa rama pasaron localmente. No se presenta como CI ni como ejecución reproducida por esta revisión.
+2. El comportamiento de timeout y recuperación ya está presente y probado en la rama canónica; no se duplica.
+3. No se cherry-pickea ni copia el archivo completo de 077d187 a la rama canónica.
+4. Se conserva el commit publicado en su rama de origen hasta reconciliar de manera selectiva las nuevas funciones de seguridad/observación, sus dependencias y pruebas.
+5. `uv.lock` no se incorpora: el estado compartido solo informa que está sin seguimiento y no acredita que deba formar parte del cambio.
+
+**Estado:** timeout y recuperación del worker en rama canónica: implementados y cubiertos por prueba existente. Prueba local de la rama paralela: 5/5 según salida compartida. Integración de las funciones adicionales del worker paralelo: pendiente de inspección y reconciliación selectiva. No se afirma CI PASS para 077d187; la consulta de workflows por ese SHA corto no devolvió ejecuciones.
+
