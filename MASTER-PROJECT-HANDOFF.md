@@ -1794,3 +1794,8 @@ Se integró el aporte funcional del PR #16 directamente en el workflow existente
 Archivos existentes actualizados: `cayu-app/agents/opportunity_gpu_registration.py`, `cayu-app/tests/test_opportunity_gpu_registration.py`, `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`, `packages/opc_agents/src/opc_agents/opportunity_contract.py`, `packages/opc_agents/tests/test_opportunity_contract.py`, `cayu-app/operations/opportunity_tasks.py`, `docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md` y `README.md`.
 
 **Estado:** código y documentación integrados; CI del nuevo HEAD pendiente. No se declara ejecución de inferencia GPU ni E2E live. El revisor no aprueba financiación, gasto ni efectos externos; SCC conserva esas decisiones.
+
+
+### 51.1 Primera CI del revisor independiente y corrección del test de cardinalidad
+
+Workflow `51977288124` (run #2288), HEAD `3c9874c1a9659346b6289a8423b4af94b52ce54c`: la suite OPC Agents terminó con 305 passed, 1 skipped y un fallo en `test_cayu_workflow_task_lease_boundary.py`; el test todavía esperaba cinco llamadas `step()`. El workflow actualizado añade seis contribuciones model-backed. Se corrigió la expectativa y el nombre del test en `packages/opc_agents/tests/test_cayu_workflow_task_lease_boundary.py`, commit `f2b834d4b02b96d4b433f97e708f30e80cb3b373`. No se cambió lógica de producción por ese fallo. CI pendiente de repetición.
