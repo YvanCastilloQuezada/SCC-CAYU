@@ -74,7 +74,7 @@ def test_opportunity_gpu_registration_restricts_plain_http_to_loopback(monkeypat
         register_opportunity_gpu_agents(app)
 
 
-def test_opportunity_gpu_registration_registers_all_five_agents_across_two_providers(monkeypatch) -> None:
+def test_opportunity_gpu_registration_registers_all_six_agents_across_two_providers(monkeypatch) -> None:
     _clear_targets(monkeypatch)
     _configure_targets(monkeypatch)
 
@@ -89,6 +89,7 @@ def test_opportunity_gpu_registration_registers_all_five_agents_across_two_provi
         "sdlc.technical_feasibility": GPU_A400_PROVIDER,
         "sdlc.red_team": GPU_A400_PROVIDER,
         "sdlc.committee_moderator": GPU3060_PROVIDER,
+        "scc.reviewer": GPU_A400_PROVIDER,
     }
     assert result["gpu3060"] == GPU3060_BASE_URL
     assert result["gpu_a400"] == GPU_A400_BASE_URL
