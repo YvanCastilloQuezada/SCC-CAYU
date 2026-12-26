@@ -368,6 +368,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "request_id": request_id,
             "authorization_ref": verified_authorization.authorization_id,
             "dispatch_intent_ref": verified_authorization.dispatch_intent_id,
+            "workload_identity_ref": verified_authorization.workload_identity_ref,
             "snapshot_id": verified_authorization.snapshot_id or snapshot_id,
             "snapshot_digest_sha256": (
                 verified_authorization.snapshot_digest_sha256 or snapshot_digest
