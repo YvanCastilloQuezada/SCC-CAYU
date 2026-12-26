@@ -1810,3 +1810,10 @@ Se eliminó el agregador duplicado de `cayu_opportunity_workflow.py` y se mantuv
 ### 13.18 Ajuste de aserción aritmética de uso
 
 La primera CI del agregador único reportó 308 passed, 1 skipped y una sola aserción que esperaba 42 tokens; la suma de los seis fixtures es 48. Se corrigió en `b2269b486eb3948e2826887a8f6c02d51f08be73`. CI pendiente.
+
+
+### 13.19 CI final de SQLite-only y uso durable — run #2374
+
+Workflow `51980855684`, HEAD `27b1072caa769f7f661826b8cbdff454cf8cae52`: **4/4 SUCCESS**. OPC Agents 309 passed/1 skipped; CAYU 72 passed + ArtifactStore adapter 4 passed y `cayu check` sin diagnostics; SCC Governance 724 passed/34 subtests; SCC container build/liveness/stop SUCCESS. Una advertencia Starlette/httpx no bloqueante.
+
+Validado: uso durable consolidado en un solo módulo y seis sesiones; runtime CAYU SQLite-only con rechazo de PostgreSQL; worker preflight exige reviewer; pruebas de protección y presets GPU. No equivale a E2E live completa.
