@@ -78,10 +78,21 @@ def test_c11_authorization_reuses_exact_auth_and_intent_after_retry(monkeypatch)
             snapshot_id="snapshot-c10-1",
             snapshot_digest_sha256="b" * 64,
         )
-        for stage, dossier, decision_id, transition_id in (
-            (6, c6, "decision-c6", "transition-c6"),
-            (10, c10, "decision-c10", "transition-c10"),
-        ):
+        # The lifecycle ledger is sequential: seed every accepted predecessor
+        # before exercising the C6/C10 authorization path.
+        dossiers = {
+            6: c6,
+            10: c10,
+        }
+        for stage in range(1, 11):
+            dossier = dossiers.get(stage) or SimpleNamespace(
+                project_id=project.project_id,
+                request_id="request-route-c-1",
+                stage=stage,
+                digest_sha256=f"{stage:x}" * 64,
+            )
+            decision_id = f"decision-c{stage}"
+            transition_id = f"transition-c{stage}"
             lifecycle.record_decision(
                 credential="valid",
                 decision_id=decision_id,
