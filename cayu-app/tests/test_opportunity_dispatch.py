@@ -301,3 +301,72 @@ def test_dispatch_bridge_fails_closed_when_native_exact_creation_is_unsupported(
         assert app.created == []
 
     asyncio.run(exercise())
+
+
+def test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_process_restart(tmp_path):
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from cayu.tasks import TaskQuery
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    class LoseFirstAcknowledgementStore(SQLiteTaskStore):
+        lose_acknowledgement = True
+
+        async def create_task_operation(self, request, operation):
+            task = await super().create_task_operation(request, operation)
+            if self.lose_acknowledgement:
+                self.lose_acknowledgement = False
+                raise RuntimeError("simulated lost acknowledgement after SQLite commit")
+            return task
+
+    async def exercise():
+        database = tmp_path / "cayu-native-task-store.sqlite"
+        client = FakeDispatchClient(state="SUBMITTED")
+        request = valid_request()
+        task_id = "scc-opportunity-intent-1"
+        client.intent.update(
+            request_digest=request["request_digest"],
+            runtime_name="cayu",
+            runtime_execution_id=task_id,
+        )
+
+        first_app = CayuApp(
+            task_store=LoseFirstAcknowledgementStore(database),
+            enable_logging=False,
+        )
+        register_opportunity_evaluation_task_type(first_app)
+        try:
+            await submit_opportunity_evaluation(
+                first_app,
+                request=request,
+                scc_dispatch_client=client,
+                worker_id="bridge-before-restart",
+            )
+        except RuntimeError as exc:
+            assert "lost acknowledgement" in str(exc)
+        else:
+            raise AssertionError("Expected acknowledgement loss after native SQLite commit")
+        assert len(await first_app.task_store.list_tasks(TaskQuery())) == 1
+        await first_app.aclose()
+
+        # A new app and a newly opened SQLite store model a process restart.
+        second_app = CayuApp(
+            task_store=SQLiteTaskStore(database),
+            enable_logging=False,
+        )
+        register_opportunity_evaluation_task_type(second_app)
+        try:
+            recovered = await submit_opportunity_evaluation(
+                second_app,
+                request=request,
+                scc_dispatch_client=client,
+                worker_id="bridge-after-restart",
+            )
+            tasks = await second_app.task_store.list_tasks(TaskQuery())
+            assert recovered.id == task_id
+            assert recovered.input["dispatch_intent_ref"] == "intent-1"
+            assert len(tasks) == 1
+        finally:
+            await second_app.aclose()
+
+    asyncio.run(exercise())
