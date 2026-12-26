@@ -176,6 +176,9 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         id="scc-opportunity-intent-1",
         type="scc.opportunity.evaluate",
         status=SimpleNamespace(value="completed"),
+        worker_id="cayu-worker-e2e",
+        claim_generation=2,
+        lease_expires_at=None,
         input={
             "dispatch_intent_ref": "intent-1",
             "authorization_ref": "auth-1",
