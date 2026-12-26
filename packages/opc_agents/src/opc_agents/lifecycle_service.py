@@ -179,9 +179,7 @@ class LifecycleGovernanceService:
             raise LifecycleServiceError("Route C durable registry is not configured; fail closed")
         try:
             review = self.route_c_store.get_review(review_id)
-            dossier = self.route_c_store.get_dossier_by_scope(
-                project_id=review.project_id, request_id=review.request_id, stage=review.stage
-            )
+            dossier = self.route_c_store.get_dossier_for_review(review.review_id)
             if dossier.digest_sha256 != review.dossier_digest_sha256:
                 raise LifecycleServiceError("review does not match the resolved dossier")
             approval = self.governance_store.authorize_transition(
