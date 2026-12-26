@@ -124,3 +124,13 @@ La igualdad numérica de B y C no elimina la distinción semántica entre fase, 
 ## Estado de implementación tras la inspección
 
 La correspondencia de Route B y Route C está documentada como análisis de contratos existentes. No se ha añadido todavía un registro de RoutePhaseId ni se afirma enforcement runtime de las fases canónicas A/B/C. La siguiente modificación de código debe comenzar por una especificación de estados/transiciones y pruebas sobre el esquema SCC existente, incluyendo compatibilidad de datos históricos y transacciones atómicas.
+
+## Corrección de cardinalidad del ledger SCC — 2026-12-26
+
+La inspección del código detectó una inconsistencia adicional: las tablas SQLite `governance_decisions` y `lifecycle_transitions` ya admitían stages 1–12 para A/B/C, pero `record_decision()` y `authorize_transition()` limitaban Route A a 10. Esto impedía registrar las decisiones/transition IDs A11 y A12 de la ruta canónica, aun cuando el esquema ya admitía esos valores.
+
+Se corrigió el límite de Route A a 12 en ambos puntos de validación del Governance Gate. Se añadieron pruebas que recorren y persisten en orden los doce stages A1–A12, verifican la lectura posterior del ledger y rechazan A13.
+
+**Límite de esta corrección:** amplía la cardinalidad del ledger de decisiones/transiciones; no crea por sí sola los dossier/review verifiers específicos de las fases canónicas A11/A12. El método `LifecycleGovernanceService.advance()` sigue exigiendo contratos A1–A10. Para A11/A12 se necesita completar el contrato de fase y su evidencia Snapshot/autorización/receipt antes de exponer una operación de transición de aplicación. No se debe invocar directamente `commit_transition()` como sustituto de esa validación de dominio.
+
+Los nuevos tests requieren CI del HEAD actualizado; no se declaran aprobados hasta observar esos jobs.
