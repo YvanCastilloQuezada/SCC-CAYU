@@ -2156,3 +2156,8 @@ El workflow `51977288124` detectó una expectativa antigua de cinco llamadas `st
 ## 24.45 Consolidación de PRs principales — 2026-12-26
 
 PR #56 ahora se basa en la rama fundacional del PR #1. Su historial contiene la cadena #1→#5→#6 y las integraciones posteriores; #5 y #6 se cerraron como absorbidos. PR #4 se cerró como supersedido por las versiones más recientes de sus 17 rutas. PR #1 queda abierto como base; PR #56 permanece Draft y sin merge. Se evitó basar #56 directamente en main porque GitHub informó estado dirty con 421 archivos en el diff. No se declara E2E global ni producción.
+
+
+### 24.44.2 SCC verifica el reviewer independientemente
+
+SCC ahora exige que el dossier contenga el reviewer `scc.reviewer` aprobado, con sesión y digest propios; valida estructura de issues y rechaza findings critical/important. Se añadieron pruebas negativas para reviewer ausente, no aprobado y con issue bloqueante. Se actualizó el fixture de uso durable de cinco a seis sesiones. CI pendiente.
