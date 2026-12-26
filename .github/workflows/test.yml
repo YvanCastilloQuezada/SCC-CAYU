@@ -38,7 +38,7 @@ jobs:
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
         run: |
-          PYTHONPATH=src uv run --python 3.14 --no-sync python -m pytest -q
+          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q
 
   cayu-app:
     name: cayu-app (tests + check + OPC ArtifactStore)
