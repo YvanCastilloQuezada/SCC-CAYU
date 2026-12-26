@@ -767,3 +767,12 @@ Se añadió `packages/opc_agents/tests/test_route_c_authorization.py` y se ampli
 La secuencia C11 ahora es: aprobaciones humanas C6/C10 verificadas → policy SCC → autorización → Dispatch Intent → dossier final C11 con referencias → review/transition C11. El productor no ejecuta CAYU ni sustituye el gate de aceptación C11.
 
 **Estado de verificación:** archivos escritos en la rama. No se ejecutó pytest, migración SQLite ni E2E; no declarar PASS. El principal de ejecución debe provenir de identidad confiable SCC y la policy debe incluir acción y motor autorizados. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 27. Composición del productor C11 en el servicio de ciclo de vida
+
+Se integró el productor de autorización C11 en `LifecycleGovernanceService` mediante `authorize_route_c_stage_11()`, con fallo cerrado cuando no se configura. Se añadió `build_route_c_lifecycle_service()` como factory canónica que compone ledger humano, almacén de autorización/intent y política SCC. La factory verifica que los dos almacenes compartan el mismo archivo SQLite y rechaza bases separadas o `:memory:`.
+
+El flujo resultante prepara autorización e intent antes de construir el dossier C11; después el dossier final sigue sujeto a review humano y transición persistida mediante `advance()`. Se añadieron pruebas para el seam fail-closed y para la invariancia de base SQLite única.
+
+**Límite de integración:** todavía no se ha identificado un endpoint/API o caller productivo que instancie la factory y ejecute esta secuencia en runtime. No declarar integración productiva ni E2E. No se ejecutaron pytest ni migración SQLite. PR #52 permanece Draft, abierto y sin merge.
