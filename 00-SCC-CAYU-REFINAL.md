@@ -2183,3 +2183,8 @@ Se añadió `packages/opc_agents/tests/test_protection_and_inference_presets.py`
 - validar sintaxis Bash de `install.sh` y `verify.sh` y hacer cumplir la preferencia de no usar comandos `set` ni `exit`.
 
 La prueba no instala servicios ni ejecuta los instaladores. CI pendiente para el nuevo test.
+
+
+### 24.41.11 Corrección de prueba de preset GPU
+
+La prueba inicial asumió que el device estaba literal en `ExecStart`; el unit file usa variables de entorno (`SCC_LLAMA_3060_DEVICE`/`SCC_LLAMA_A400_DEVICE`) y el env example define CUDA0/CUDA1. Se ajustó el test para verificar el contrato real sin endurecer una forma de configuración distinta. Commit: `d63f8cfc14a77a40407b80031b7349f866a526cf`. CI pendiente.
