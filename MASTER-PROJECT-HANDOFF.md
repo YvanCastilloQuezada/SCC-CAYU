@@ -1822,3 +1822,8 @@ Se actualizaron fixtures de evidencia SCC a seis sesiones y se añadieron prueba
 Workflow `51977828108` (run #2295): OPC Agents SUCCESS; contenedor SCC SUCCESS; CAYU app seguía ejecutándose; SCC Governance reportó 6 fallos en `test_scc_cayu_opportunity_evidence.py`. El log identificó la causa común: `cayu_evidence_verifier.py` todavía exigía el conjunto de cinco sesiones, aunque el fixture y el workflow ya contienen seis. Esto adelantaba el fallo antes de las comprobaciones de reviewer y de digest de bytes.
 
 Corrección: `expected_steps` en el verifier SCC ahora incluye `reviewer`. Commit `dedd44cd6862fbeae68d624e49d13aca2d164f5f`. CI pendiente de repetición; no se atribuyen los seis fallos a la lógica del reviewer.
+
+
+### 51.4 Tercera CI: ajuste de aserción de tokens
+
+Workflow `51977974291`: OPC Agents SUCCESS; SCC container SUCCESS; SCC Governance 723 passed/34 subtests con un único fallo en `test_builder_loads_operation_from_scc_store`, que todavía esperaba 75 tokens tras ampliar el fixture a seis sesiones (90 tokens). Se corrigió esa aserción a 90 en commit `ce3d0e8df9de83a0e89d62b38a9d5a67b604e895`. No hubo fallos de lógica de reviewer en esta ejecución. CI pendiente de repetición.
