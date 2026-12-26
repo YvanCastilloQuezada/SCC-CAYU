@@ -18,12 +18,13 @@ def setup(tmp_path):
 
 def add_complete_package(store, project_id):
     for kind in DESIGN_ARTIFACTS:
-        store.record_artifact(
+        artifact_id = store.record_artifact(
             project_id=project_id, artifact_type=kind,
             content={"purpose": f"Validated {kind}", "version": 1},
             owner_id="designer", evidence_refs=[f"evidence:{kind.lower()}"],
-            review_status="REVIEWED",
         )
+        store.review_artifact(artifact_id=artifact_id, reviewer_id="independent-reviewer",
+                              decision="REVIEWED", rationale="Artifact reviewed against its evidence.")
     for key in CRITICAL_CONTROLS:
         store.record_control(
             project_id=project_id, control_key=key, status="PASS",
