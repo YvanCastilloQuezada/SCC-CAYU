@@ -58,15 +58,15 @@ class _ScaffoldPlaceholderProvider(ScriptedModelProvider):
 
 
 def configured_provider() -> ModelProvider:
-    """Construct only the explicitly selected provider without dispatching it."""
+    """Construct the explicitly selected provider without dispatching it."""
 
     choice = configured_provider_choice()
     if choice is None:
         return _ScaffoldPlaceholderProvider(
             name="unconfigured",
             setup_error=(
-                "no provider is selected; set CAYU_PROVIDER to openai, anthropic, "
-                "openrouter, cayu-gateway, openai-subscription, or ik-llama (credentials do not select a provider)"
+                "no provider is selected; set CAYU_PROVIDER explicitly "
+                "(credentials do not select a provider)"
             ),
         )
     if choice == "ik-llama":
@@ -159,23 +159,17 @@ def configured_provider() -> ModelProvider:
             if api_key
             else _ScaffoldPlaceholderProvider(
                 name="openrouter",
-                setup_error=(
-                    "provider 'openrouter' is selected but OPENROUTER_API_KEY is not set"
-                ),
+                setup_error="provider 'openrouter' is selected but OPENROUTER_API_KEY is not set",
             )
         )
     if choice == "openai_chat":
         api_key = configured_chat_api_key()
         base_url = configured_chat_base_url()
-
         if not base_url:
             return _ScaffoldPlaceholderProvider(
                 name="openai_chat",
-                setup_error=(
-                    "provider 'openai_chat' requires CAYU_BASE_URL"
-                ),
+                setup_error="provider 'openai_chat' requires CAYU_BASE_URL",
             )
-
         return ChatCompletionsProvider(
             api_key=api_key,
             name="openai_chat",

@@ -1,9 +1,4 @@
-"""THE AGENT'S OWN. The settings this Agent reads from its environment when a process starts.
-
-The web app's Settings page lists them under "Need a redeploy", next to the managed
-settings Cayu Cloud changes while the Agent runs. Secrets (API keys, the database URL) are
-left out: the page would show their values.
-"""
+"""THE AGENT'S OWN. Startup settings displayed by the Developer dashboard."""
 
 from __future__ import annotations
 
@@ -21,7 +16,7 @@ def fixed_settings() -> tuple[FixedSetting, ...]:
             name="provider",
             env_var="CAYU_PROVIDER",
             label="Model provider",
-            help="The provider the Agent's model calls go to. Unset, the Agent has none.",
+            help="Explicit provider selection, including ik-llama.",
             why="Chosen when each process builds the app; a change needs a redeploy.",
             current=configured_provider_choice,
         ),
@@ -29,7 +24,7 @@ def fixed_settings() -> tuple[FixedSetting, ...]:
             name="model",
             env_var="CAYU_MODEL",
             label="Model",
-            help="The default model, until Cayu Cloud binds the primary model slot.",
+            help="Explicit model id; for ik-llama use an id returned by /v1/models.",
             why="The agent is built with its model when each process starts; a change needs a redeploy.",
             current=configured_model,
         ),
