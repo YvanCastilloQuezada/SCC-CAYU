@@ -71,3 +71,56 @@ Antes de añadir un nuevo ledger o migración:
 - CI de PR #56 en HEAD `f0c3e28f5c0f80230290ef06891ed3762fbb23b7`: workflow completo en `success`; los cuatro jobs (opc_agents, cayu-app, scc_governance y scc-container) terminaron en `success`.
 - El CI valida los contratos existentes y la nueva secuencialidad del ledger histórico; no demuestra que las doce RoutePhaseId estén persistidas individualmente.
 - No se declara E2E integral, ejecución productiva ni cierre de la brecha de identidad criptográfica del worker.
+
+## Extensión de correspondencia: rutas B y C
+
+La inspección de `project_intake.py`, `route_b.py` y `route_c.py` confirma que las rutas no tienen la misma cardinalidad:
+
+- Route A: 12 fases canónicas de producto frente a 10 contratos históricos de lifecycle.
+- Route B: 7 fases canónicas frente a 7 contratos de intervención.
+- Route C: 12 fases canónicas integradas frente a 12 contratos integrados.
+
+La igualdad numérica de B y C no elimina la distinción semántica entre fase, contrato y decisión SCC.
+
+### Route B
+
+| Fase canónica | Contrato histórico | Cobertura principal |
+|---|---|---|
+| B1 DIAGNOSTICO_DESCUBRIMIENTO | B1 `diagnosis` | Inventario del producto, repositorio, arquitectura, datos, usuarios, infraestructura y evidencia. |
+| B2 EVALUACION_ESTADO_FACTIBILIDAD | B2 `assessment` | Salud técnica, deuda, seguridad, datos, pruebas, operación, coste y viabilidad. |
+| B3 ESTRATEGIA_INTERVENCION | B3 `intervention_strategy` | Alternativas, estrategia, alcance, reversibilidad, coste-beneficio y decisiones humanas. |
+| B4 ARQUITECTURA_PLAN_OBJETIVO | B4 `target_architecture_plan` | Arquitectura objetivo, brechas, requisitos, migración, interfaces, plan y aceptación. |
+| B5 EJECUCION_CONTROLADA | B5 `controlled_execution` | Cambios, migraciones, integración, pruebas, seguridad, rollback y trazabilidad. |
+| B6 VALIDACION_ACEPTACION | B6 `validation_acceptance` | Pruebas, reconciliación, rendimiento, recuperación, UAT y recomendación de aceptación. |
+| B7 OPERACION_EVOLUCION | B7 `operations_evolution` | Baseline aceptada, runbooks, SLO/SLA, soporte, continuidad y evolución. |
+
+### Route C
+
+| Fase canónica | Contrato integrado | Cobertura principal |
+|---|---|---|
+| C1 RECEPCION_ENCARGO_HIBRIDO | C1 `hybrid_intake` | Mandato, sponsor, resultado, activos existentes y capacidad nueva. |
+| C2 CLASIFICACION_PARTICION_WORKSTREAMS | C2 `workstream_partition` | Partición NEW/EXISTING/SHARED, responsables y dependencias. |
+| C3 DISCOVERY_CAPACIDAD_NUEVA | C3 `new_capacity_discovery` | Problema, usuarios, alternativas, hipótesis y evidencia. |
+| C4 DIAGNOSTICO_ACTIVOS_EXISTENTES | C4 `existing_asset_diagnosis` | Baseline AS-IS, componentes, datos, interfaces, pruebas y operación. |
+| C5 FACTIBILIDAD_INTEGRADA | C5 `integrated_feasibility` | Escenarios, TCO, recursos, calendario, riesgos e integración. |
+| C6 DECISION_SCC_POR_WORKSTREAM | C6 `scc_workstream_decisions` | Decisiones SCC por workstream, integración, presupuesto y límites. |
+| C7 REQUISITOS_ARQUITECTURA_INTEGRADA | C7 `integrated_requirements_architecture` | Trazabilidad, arquitectura AS-IS/TO-BE, límites de confianza y propiedad de datos. |
+| C8 SEGURIDAD_MIGRACION_INTEGRACION_PRUEBAS | C8 `security_migration_integration_tests` | Threat model, contratos, compatibilidad, migración, rollback y pruebas. |
+| C9 REVISION_FORMAL_MULTIDISCIPLINARIA | C9 `multidisciplinary_review` | Revisión, hallazgos, excepciones, revisores y conflictos. |
+| C10 DESIGN_PACKAGE_BASELINE_INTEGRADA | C10 `integrated_design_baseline` | Design Package, interfaces, baselines, orden de ejecución y Snapshot/digest. |
+| C11 AUTORIZACION_EJECUCION_GOBERNADA | C11 `governed_execution_authorization` | Referencias de autorización e intención de despacho, workstreams y plan de receipts. |
+| C12 VERIFICACION_ACEPTACION_OPERACION | C12 `integrated_verification_acceptance` | Verificación integrada, reconciliación, QCID, aceptación SCC y traspaso operativo. |
+
+### Consecuencias para el modelo persistente
+
+1. La clave de fase debe incluir al menos `project_id`, `request_id`, `route` y `phase_id`; no se debe identificar una fase únicamente con un entero.
+2. Las fases B y C tienen contratos homónimos por ordinal, pero su aprobación debe seguir vinculada al digest exacto del dossier/review y a la decisión SCC correspondiente.
+3. Route C ya cuenta con un registro durable de dossiers, reviews y bindings de decisión en `SQLiteRouteCStore`, dentro del archivo SQLite canónico. La futura persistencia de fase debe referenciar esos registros; no duplicar su contenido.
+4. Route A necesita especial cuidado: sus contratos históricos no cubren de manera individual las doce fases canónicas. La cobertura deberá aceptar referencias múltiples y explícitas, sin fabricar equivalencias.
+5. C6 (decisiones de workstream) no equivale a C11 (autorización de ejecución). C10 congela el Snapshot; C11 autoriza su scope exacto. C12 exige verificación, receipts y aceptación.
+6. En Route A, la decisión de inversión A5 no equivale a la autorización de ejecución A11. Ninguna transición de fase debe inferir una de la otra.
+7. El orden secuencial del ledger histórico no sustituye el control de fases canónicas. Los dos registros deben compartir autoridad, digest y transacción cuando una operación deba actualizar ambos.
+
+## Estado de implementación tras la inspección
+
+La correspondencia de Route B y Route C está documentada como análisis de contratos existentes. No se ha añadido todavía un registro de RoutePhaseId ni se afirma enforcement runtime de las fases canónicas A/B/C. La siguiente modificación de código debe comenzar por una especificación de estados/transiciones y pruebas sobre el esquema SCC existente, incluyendo compatibilidad de datos históricos y transacciones atómicas.
