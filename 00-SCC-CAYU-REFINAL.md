@@ -1830,3 +1830,8 @@ Workflow GitHub Actions `51893144272`, sobre HEAD `ee9e09f16c8082607e3450a1d91a6
 El único fallo SCC fue `test_workload_token_is_single_use_and_tamper_evident`. La prueba alteraba el último carácter Base64URL de la firma. Ese carácter contiene bits de padding no significativos y la mutación podía decodificar al mismo byte; el test no garantizaba alterar la firma criptográfica. Se corrigió para alterar un carácter inicial de la firma, que sí cambia el material firmado y debe producir rechazo HMAC.
 
 La corrección está publicada en el HEAD posterior `1ba81627395593b4806eec4125818887e72124ae`. Todavía no hay una nueva ejecución CI asociada a ese HEAD. Por tanto, la suite SCC queda pendiente de reejecución; no declarar PASS. Los otros tres jobs sí pasaron en la ejecución anterior.
+
+
+## 24.38 Precisión de la prueba de integridad HMAC — 2026-12-26
+
+La prueba de tampering se modificó para alterar un carácter significativo del segmento de firma, no el último carácter Base64URL cuyos bits de padding pueden no cambiar el byte decodificado. La verificación criptográfica de producción no se debilitó ni se modificó: el cambio es exclusivamente en la construcción del caso adversarial. El nuevo test está escrito en `packages/scc_governance/tests/test_scc_workload_identity.py`; falta su reejecución en CI sobre el HEAD que lo contiene.
