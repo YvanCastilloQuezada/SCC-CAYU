@@ -688,3 +688,17 @@ Se localizó `packages/opc_agents/src/opc_agents/lifecycle_service.py`. El servi
 No se forzó C a través de verificadores A/B ni se creó un servicio paralelo. Para completar la integración se requiere definir/identificar verificadores de dossier y review de C y extender el store existente con migración compatible, manteniendo identidad humana SCC, scope, digest, idempotencia y ledger append-only.
 
 Se corrigió la aclaración de intake para incluir NEW, EXISTING e HYBRID y se añadió prueba para tipo inválido. Se actualizó la documentación de intake. Cambios escritos directamente en la rama del PR #52. Pruebas añadidas pero no ejecutadas; no se declara PASS ni E2E.
+
+## 19. Route C — gobierno persistente y límite de verificación (2026-12-25)
+
+Se amplió `packages/opc_agents/src/opc_agents/governance_gate.py` para admitir decisiones y transiciones de la Ruta C (fases 1–12). La inicialización incorpora una migración SQLite transaccional para los ledgers A/B existentes: reconstruye las dos tablas con las restricciones A/B/C, copia las filas, restaura índices y triggers append-only y ejecuta `foreign_key_check` antes de confirmar la transacción. Los límites funcionales históricos de A (1–10) y B (1–7) se conservan en validación; C admite 1–12.
+
+`packages/opc_agents/src/opc_agents/lifecycle_service.py` admite ahora un mapa explícito de doce contratos C. No se inventaron verificadores de dossier/revisión para C: si no se inyectan los doce contratos, la ruta falla cerrada. Esto habilita la extensión del seam de gobierno, pero **no equivale a disponer de los doce verificadores de dominio C ni a demostrar la Ruta C E2E**.
+
+Pruebas añadidas/ajustadas:
+- Persistencia de decisión y transición C en fase 12.
+- Rechazo de rutas y fases fuera de límites.
+- Rechazo de avance C sin doce contratos explícitos.
+- Avance C con contratos inyectados y aprobación humana exacta.
+
+Estado de verificación: cambios escritos en la rama de integración. No se ejecutó pytest ni una migración contra una base SQLite real durante esta intervención; por tanto, la migración y las pruebas permanecen **pendientes de ejecución local**. Antes de usar una base existente, realizar copia de seguridad y ejecutar primero la batería de pruebas de migración/persistencia en una copia. No habilitar ejecución productiva ni declarar C completa.
