@@ -1109,3 +1109,11 @@ El workflow `51920196260`, disparado para el commit de prueba `e5945e866d8a6ee72
 Además, el commit documental HEAD `7aedf19507ee436ccb56fe8f495c7cabf307214e` tiene workflow asociado `51920209546`, completed/success. La evidencia confirma que el test SQLite de recuperación y la documentación que lo registra pasaron por la matriz CI configurada.
 
 **Límite de alcance:** esta validación no sustituye pruebas de conflicto por reutilización del mismo `operation_id` con payload distinto en el bridge, PostgreSQL, concurrencia multiproceso ni E2E HTTP SCC→CAYU. Esas fronteras deben verificarse por separado antes de habilitar ejecución productiva. PR #56 continúa Draft, abierta y sin fusionar.
+
+## 2026-12-26 — Endurecimiento de conflicto de replay SQLite tras reinicio
+
+Se amplió `test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_process_restart` en `cayu-app/tests/test_opportunity_dispatch.py`. Después de cerrar la primera aplicación y recuperar el mismo task desde una segunda instancia CAYU conectada al mismo SQLite, la prueba vuelve a invocar `CayuApp.create_task_operation()` con el mismo `operation_id` (`intent-1`) pero con el campo inmutable `idea` alterado.
+
+El resultado exigido es `TaskCreationConflict` y el almacén debe continuar conteniendo exactamente una tarea. Esto comprueba en el mismo escenario de reinicio tanto el replay exacto como el rechazo del reuso de la clave de operación con contenido diferente. La prueba usa `TaskCreate`, `TaskCreationOperation` y `TaskCreationConflict` de la API pública CAYU 0.28.0; no inspecciona tablas privadas ni introduce un ledger SCC.
+
+Commit de prueba: `bcb1aa13e5f55d37c0aa2d73e00a413a9f5be85b`. Estado: cambio enviado a la rama; **pendiente de CI**. No declarar PASS hasta que el workflow asociado termine. El alcance sigue siendo integración bridge + SQLite CAYU; no equivale a PostgreSQL ni E2E HTTP SCC→CAYU. PR #56 permanece Draft y sin fusionar.
