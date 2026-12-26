@@ -822,3 +822,8 @@ La dependencia de CAYU 0.28.0 ya no solicita el extra PostgreSQL; el runtime per
 ### 20.4 Prueba de persistencia SQLite exclusiva
 
 El app factory rechaza `CAYU_DATABASE_URL` PostgreSQL y construye stores de tareas exclusivamente con SQLite. Se añadió test de rechazo de PostgreSQL. CI pendiente.
+
+
+### 20.5 Uso durable centralizado
+
+El workflow de oportunidad utiliza un único agregador de uso durable, `opportunity_usage.py`, con seis sesiones obligatorias. Se eliminaron duplicados y se actualizaron las pruebas. CI pendiente.
