@@ -1717,3 +1717,28 @@ Se inspeccionaron en la rama activa `scc_core/identity.py`, `scc_core/api.py`, `
 **Límites y decisión:** no implementar autenticación por headers arbitrarios, no elevar el bearer token compartido a identidad de usuario y no añadir un proveedor criptográfico sin issuer, audience, claves, política de rotación y fuente de configuración verificables. El siguiente seam de seguridad es una integración explícita con el proveedor real del entorno y un resolver de credenciales del ledger; ambos deben tener tests de firma/claims, expiración, audiencia, revocación, separación humano/workload y denegación por defecto.
 
 **Verificación:** los cambios se escribieron en la rama PR #52. No se ejecutaron pytest, lint, compile, tests de integración ni pruebas contra un proveedor real; por tanto, el nuevo caso está añadido pero no se declara PASS. No se modificó deployment, no se añadieron secretos y no se habilitó ejecución productiva.
+
+
+## 24.32 Diferenciación de autenticación CAYU operador y workload SCC — 2026-12-26
+
+Se inspeccionaron de nuevo los archivos activos de la rama: `cayu-app/README.md`, `cayu-app/pyproject.toml`, `packages/scc_governance/src/scc_core/api.py` y `packages/scc_governance/tests/test_scc_api.py`.
+
+**Evidencia de CAYU 0.28.0:**
+
+- `[tool.cayu.serve].auth` apunta a `cayu.server.environment_auth:OPERATOR_BASIC_AUTH`.
+- El servidor de deployment requiere `CAYU_OPERATOR_USERNAME` y `CAYU_OPERATOR_PASSWORD` y utiliza HTTP Basic para el Developer Dashboard.
+- El README exige exponer el listener HTTP únicamente detrás de un proxy TLS confiable.
+- Esta credencial autentica al operador del dashboard CAYU. No acredita identidad de worker CAYU ante SCC, no establece issuer/subject/motor para workload y no reemplaza el resolver de identidad humana SCC.
+
+**Evidencia de SCC:**
+
+- `create_app()` exige un bearer token compartido no vacío como frontera inicial de servicio y compara el header Authorization mediante `hmac.compare_digest`. El docstring declara expresamente que ese token no es un sistema de identidad multiusuario.
+- `principal_resolver` y `workload_principal_resolver` son dependencias inyectadas. La API valida que devuelvan `AuthenticatedPrincipal` y comprueba permisos, pero no implementa por sí misma verificación criptográfica de identidad.
+- El resolver usado por `test_scc_api.py` es `trusted_workload_test_resolver`, un doble de test que lee `scc.authenticated_principal` del entorno WSGI y construye una identidad con issuer `test-workload-issuer`. El propio docstring lo califica como test double; no debe reutilizarse en deployment.
+- No se encontró en esta rama un módulo activo `workload_auth.py`, `server.py` o `motor_registry.py` que implemente el proveedor HMAC/workload descrito en documentación histórica o resultados de búsqueda indexados. Los paths históricos no existen en el HEAD auditado y no se consideran evidencia de código activo.
+
+**Consecuencia:** no conectar la autenticación Basic de CAYU al resolver humano ni al resolver de workload SCC. Tampoco presentar el bearer compartido como identidad de usuario. El deployment SCC sigue sin composition root ni proveedores de identidad productivos acreditados.
+
+**Siguiente implementación autorizable técnicamente:** seleccionar primero el mecanismo de identidad humana real disponible en el entorno y definir el contrato de claims confiables. Para workload, implementar/verificar un verificador de credenciales machine-to-machine con issuer, audience, motor, subject, expiración, key id, rotación y protección anti-replay persistente; integrar su resultado con `workload_principal_resolver`. No aceptar identidad desde JSON ni desde headers arbitrarios. Añadir pruebas negativas de firma inválida, audiencia/issuer incorrectos, expiración, replay, motor no autorizado y separación entre identidad humana y workload.
+
+**Estado:** auditoría de código/documentación completada. No se cambió el contrato de autenticación ni se habilitó deployment. No se ejecutaron tests, lint, compile ni E2E. La rama no dispone de proveedor humano real; no se inventa uno para cerrar artificialmente esta brecha.
