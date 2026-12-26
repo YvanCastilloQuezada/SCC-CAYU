@@ -29,7 +29,7 @@ from scc_core.observation_store import ObservationStore
 
 WORKFLOW_SESSION_PREFIX = "scc-opportunity-workflow-"
 WORKER_ID_SUFFIX = "scc-opportunity"
-LEASE_SECONDS = 300
+LEASE_SECONDS = 1800
 POLL_INTERVAL_SECONDS = 1.0
 EXECUTION_TIMEOUT_SECONDS = 3600
 ABANDONED_RECOVERY_SECONDS = 120
