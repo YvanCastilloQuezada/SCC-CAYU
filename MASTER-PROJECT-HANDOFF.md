@@ -725,3 +725,12 @@ Se extendió el almacén `ExecutionGovernanceStore` a schema v5 para persistir S
 El adaptador `SCCAuthorizationAdapter` verifica esos mismos campos en autorización e intent. Las autorizaciones antiguas quedan como legacy sin Snapshot ID y no se elevan implícitamente a Route C.
 
 **Pendiente de verificación real:** conectar el productor de autorización C11 con los nuevos argumentos de `ExecutionGovernanceStore.authorize`; verificar la migración v4→v5 sobre copia de base; completar pruebas de almacén/API/adaptador; confirmar que el payload llega al worker CAYU y que los recibos correlacionan Snapshot, autorización, intent, identidad y fencing. No se ejecutó pytest ni E2E en esta intervención. PR #52 permanece abierto/Draft y sin merge.
+
+
+## 23. Endurecimiento del scope Route C en autorización y adaptador — 2026-12-25
+
+Se endurecieron las validaciones de `ExecutionGovernanceStore.authorize()` y `create_intent()` para evitar tipos incorrectos, digest Snapshot implícito y workstream IDs malformados. Se conserva compatibilidad: autorizaciones legacy sin Snapshot no reciben digest Snapshot ni se reinterpretan como Route C; una autorización Route C requiere Snapshot ID y digest SHA-256 explícitos, junto con workstreams aprobados.
+
+`SCCAuthorizationAdapter` ahora rechaza scopes malformados tanto en la autorización SCC como en el Dispatch Intent, incluyendo IDs no-string, vacíos o duplicados.
+
+**Límite:** esto endurece el contrato de persistencia y lectura, pero no conecta por sí mismo el productor C11 con `authorize()`. La inspección del endpoint de dispatch confirma que el body Route C se compara con el intent y la autorización antes de enviar a CAYU; no se ha demostrado aún que el productor construya ese body con el Snapshot y workstreams autorizados ni que el worker los haga cumplir en su frontera. No se ejecutó pytest, migración SQLite ni E2E. PR #52 sigue abierto/Draft y sin merge.
