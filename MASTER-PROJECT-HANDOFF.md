@@ -1254,3 +1254,26 @@ de CI debe confirmar o refutar este contrato. Si falla por bloqueo/contención,
 se inspeccionará el comportamiento real de CAYU 0.28.0 antes de ajustar timeout,
 transacciones o estrategia de serialización; no se añadirá un retry genérico
 que pueda ocultar conflictos.
+
+
+### Resultado de CI — concurrencia SQLite — 2026-12-26
+
+La ejecución `51921617574` terminó con los cuatro jobs en `success`.
+En el job `cayu-app`:
+- `cayu check --fail-on warning --json`: completó sin diagnostics.
+- Suite `cayu-app`: **67 passed**, 1 warning deprecación Starlette/httpx.
+- OPC ArtifactStore adapter: **4 passed**.
+
+La prueba nueva de concurrencia quedó incluida en la suite y pasó. Evidencia:
+dos instancias `CayuApp`, dos `SQLiteTaskStore` independientes sobre el mismo
+archivo SQLite, dos dispatches concurrentes para la misma intención y
+verificación de una única tarea persistida con identidad y payload iguales.
+
+Este resultado demuestra el contrato de concurrencia probado en el escenario
+de dos instancias dentro de un mismo proceso de test. No debe extrapolarse a
+una prueba de estrés multi-proceso/multi-host ni a cualquier patrón de carga.
+Tampoco sustituye pruebas de backup/restauración o de integridad tras corte
+forzado del proceso.
+
+Run: `51921617574`; job CAYU: `160529935231`.
+Commit de prueba: `7c11a6624855c643e1e55fdccd9c761187ee3adc`.
