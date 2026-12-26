@@ -5,7 +5,13 @@ from collections.abc import Mapping
 from typing import Any
 
 from cayu import CayuApp
-from cayu.tasks import Task, TaskCreate, TaskCreationOperation, TaskCreationConflict, TaskCreationResultDeleted
+from cayu.tasks import (
+    Task,
+    TaskCreate,
+    TaskCreationConflict,
+    TaskCreationOperation,
+    TaskCreationResultDeleted,
+)
 
 from opc_agents.opportunity_digest import opportunity_request_digest
 
