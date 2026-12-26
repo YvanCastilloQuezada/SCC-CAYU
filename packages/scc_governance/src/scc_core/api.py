@@ -302,11 +302,18 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
         if len(parts) != 4 or parts[0:2] != ["v1", "execution-dispatch-intents"]:
             raise NotFoundError("Dispatch intent not found")
         intent_id = parts[2]
-        allowed = {
+        required_fields = {
             "project_id", "plan_id", "scc_task_id", "request_id",
             "authorization_ref", "request_digest", "idea", "context",
         }
-        if not intent_id or set(body) != allowed:
+        optional_fields = {
+            "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
+        }
+        if (
+            not intent_id
+            or not required_fields.issubset(body)
+            or set(body) - required_fields - optional_fields
+        ):
             raise ValidationError("dispatch payload has missing or unsupported fields")
 
         from .execution_governance import ExecutionGovernanceStore, opportunity_request_digest
@@ -322,6 +329,19 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             or body.get("request_digest") != intent.request_digest
         ):
             raise AuthorizationError("Dispatch payload does not match the authorized intent")
+        if intent.snapshot_id:
+            expected_workstreams = list(intent.authorized_workstream_ids)
+            if (
+                body.get("snapshot_id") != intent.snapshot_id
+                or body.get("snapshot_digest_sha256") != intent.approved_snapshot_digest
+                or body.get("authorized_workstream_ids") != expected_workstreams
+                or authorization.snapshot_id != intent.snapshot_id
+                or authorization.snapshot_digest_sha256 != intent.approved_snapshot_digest
+                or authorization.authorized_workstream_ids != intent.authorized_workstream_ids
+            ):
+                raise AuthorizationError("Dispatch Snapshot or workstream scope does not match SCC authorization")
+        elif set(body) & optional_fields:
+            raise AuthorizationError("Dispatch supplied a Snapshot scope absent from its SCC authorization")
 
         if authorization.decision != "ALLOW" or authorization.revoked_at is not None:
             raise AuthorizationError("Execution authorization is not active")
