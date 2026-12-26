@@ -1063,3 +1063,11 @@ La consulta actual del PR #1 devuelve `open`, `draft=true` y `mergeable=true`. S
 Después de la validación SUCCESS documentada en §24.7, se endureció `SQLiteProjectIntakeStore._encode()` para validar el objeto de dominio antes de persistirlo. Se añadieron cuatro casos negativos parametrizados para tipos inválidos, contradicción de estado/ruta y booleano usado como número de etapa. La documentación específica está en `docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md`.
 
 Los runs 52013247544 y 52013251679 corresponden al HEAD anterior y **no** incluyen este último cambio. La siguiente ejecución CI debe validar el nuevo HEAD antes de atribuir PASS a estos casos. La E2E multiproceso Route A permanece NOT IMPLEMENTED / NOT RUN; este endurecimiento solo cubre la frontera de persistencia del intake.
+
+### 24.9. Alineación de cardinalidad del Governance Gate Route A — 2026-12-26
+
+Se corrigieron los límites de validación de `SQLiteGovernanceStore.record_decision()` y `authorize_transition()`: Route A ahora admite stages 1–12, alineados con las doce fases canónicas y con las restricciones de las tablas SQLite ya existentes. Route B conserva 1–7 y Route C 1–12.
+
+Se incorporaron pruebas para registrar, aprobar y persistir secuencialmente A1–A12, verificar el readback ordenado y rechazar A13. Esto corrige una brecha real del ledger de gobernanza que impedía registrar A11/A12.
+
+**No confundir alcance:** el cambio no amplía `LifecycleGovernanceService` ni añade dossier/review verifiers de dominio para A11/A12. Los contratos históricos A1–A10 permanecen intactos. La ejecución de A11 sigue requiriendo Snapshot/digest y autorización exacta; A12 requiere receipts, reconciliación, QCID y aceptación humana. No se considera completa la E2E.
