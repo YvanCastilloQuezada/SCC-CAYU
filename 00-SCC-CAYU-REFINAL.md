@@ -1188,3 +1188,18 @@ Por tanto, no se debe convertir `task_worker_id`, metadata, payload o un evento 
 **Siguiente cambio técnico acotado:** extender el contrato existente de recibo y su verificador, no crear otro registro ni servicio. Añadir correlación explícita con Dispatch Intent y una referencia de atestación verificable emitida por la frontera confiable; propagarla desde el worker nativo CAYU y probar rechazo ante sustitución, ausencia, replay y lease/fencing obsoleto. No inferir ni fabricar el campo de identidad dentro del workflow.
 
 **Estado de validación:** auditoría estática de archivos y pruebas existentes en GitHub. No se ejecutaron pruebas en este paso. No se afirma E2E, identidad autenticada operativa ni aceptación productiva.
+
+## 23.4 Endurecimiento de la frontera HTTP de worker — 2026-12-25
+
+Se modificó `packages/scc_governance/src/scc_core/api.py` para separar la identidad humana/operativa de la identidad de workload en las transiciones del Dispatch Intent:
+
+- Se añadió `workload_principal_resolver`, independiente de `principal_resolver`.
+- `claim`, `claim-submission-recovery`, `submission-started` y `runtime-submission` ahora requieren un principal resuelto por la frontera de workload y el permiso `execution:worker`.
+- El `worker_id` del body debe coincidir exactamente con `principal.principal_id`; el body ya no puede elegir la identidad que se registra en el claim.
+- Si no existe workload resolver o no se verifica el principal, la API rechaza la transición (fail-closed).
+- `dispatch` y `reconcile` conservan sus resolvers y permisos separados.
+- Se ampliaron `packages/scc_governance/tests/test_scc_api.py` con casos de suplantación del `worker_id` y ausencia del resolver; el test de ciclo fenced usa un principal de workload de prueba.
+
+**Límite deliberado:** el resolver inyectado es una frontera de confianza; esta modificación no implementa por sí misma HMAC, validación de issuer/audience/JTI, rotación de claves ni bootstrap de credenciales. La inspección de esta rama no encontró `scc_core/workload_auth.py` ni un `server.py` que conecte un verificador real. El entorno de despliegue debe inyectar un resolver respaldado por verificación criptográfica antes de habilitar workers. Sin esa conexión, la API queda cerrada y el worker no podrá reclamar tareas.
+
+**Validación:** los archivos modificados se releen desde GitHub y se comprobaron los nuevos contratos y tests presentes. No se ejecutó pytest ni se afirma PASS. No se ha demostrado todavía autenticación HMAC operativa ni E2E.
