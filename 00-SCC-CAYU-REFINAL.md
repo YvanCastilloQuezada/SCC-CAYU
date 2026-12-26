@@ -1171,3 +1171,20 @@ Un E2E solo se considera aprobado si la cadena completa es verificable y los cri
 
 Las capacidades existentes se reutilizan. El PR #51 y sus pruebas constituyen trabajo en integración, no una corrida E2E aprobada. Los resultados de pruebas históricos pertenecen a sus respectivos HEAD y no se agregan como si fueran una única ejecución. Las limitaciones de identidad autenticada del ejecutor CAYU deben permanecer explícitas hasta que exista un contrato verificable.
 
+
+
+## 23.3 Auditoría del seam de identidad y recibo — 2026-12-25
+
+La inspección estática del código de la línea de integración confirma que existen controles sólidos de correlación, pero no demuestra todavía la atribución criptográfica del worker CAYU:
+
+- `packages/scc_governance/src/scc_core/governed_dispatch.py` y `execution_governance.py` persisten autorización e intent; la prueba `test_dispatch_consumes_exact_preapproved_authorization_without_policy_or_second_auth` verifica que el despacho consume la autorización existente para el digest aprobado.
+- `opportunity_reconciliation.py` verifica Snapshot persistido, digest, autorización, intent, identidad de la tarea CAYU, recibo, bytes del artefacto y uso medido antes de reconciliar.
+- `runtime.py:CayuEventReconciler` proyecta eventos de forma idempotente con checkpoints por sesión. Su invocación es explícita; no constituye por sí sola un reconciliador continuo ni una fuente de identidad autenticada del worker.
+- `cayu_opportunity_workflow.py` recibe `task_worker_id` y lease como argumentos del host, pero no obtiene ni verifica una identidad autenticada del proceso worker. El recibo publicado correlaciona proyecto, plan, tarea SCC, solicitud, autorización, Snapshot, sesión y artefacto; **no incorpora `dispatch_intent_id` ni una atestación de identidad autenticada del worker**.
+- El verificador SCC compara esos campos del recibo y verifica el contenido del artefacto, pero no puede demostrar una identidad que el productor no entrega mediante una fuente confiable.
+
+Por tanto, no se debe convertir `task_worker_id`, metadata, payload o un evento declarado por el propio workflow en prueba de identidad. La identidad del worker debe derivarse en la frontera confiable de ejecución CAYU/host, separada de la identidad del caller HTTP y del actor que emite eventos. La atestación debe vincularse al task/runtime ID, sesión, Dispatch Intent, Snapshot digest y generación de claim/fencing; SCC debe verificarla antes de aceptar la evidencia atribuible.
+
+**Siguiente cambio técnico acotado:** extender el contrato existente de recibo y su verificador, no crear otro registro ni servicio. Añadir correlación explícita con Dispatch Intent y una referencia de atestación verificable emitida por la frontera confiable; propagarla desde el worker nativo CAYU y probar rechazo ante sustitución, ausencia, replay y lease/fencing obsoleto. No inferir ni fabricar el campo de identidad dentro del workflow.
+
+**Estado de validación:** auditoría estática de archivos y pruebas existentes en GitHub. No se ejecutaron pruebas en este paso. No se afirma E2E, identidad autenticada operativa ni aceptación productiva.
