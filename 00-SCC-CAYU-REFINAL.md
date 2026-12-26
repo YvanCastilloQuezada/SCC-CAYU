@@ -2055,3 +2055,14 @@ Estas pruebas comprueban el comportamiento fail-closed de la lectura canónica; 
 
 **Commit de pruebas:** `a79db9129b8e47cc40b9fcaab67514c3d91f91c0`.  
 **CI:** aún no se ha localizado un workflow asociado a este commit mediante la consulta de ejecuciones por SHA. Por tanto, las pruebas están añadidas, pero su ejecución en CI queda pendiente de confirmación. No se declara PASS para este commit.
+
+
+## 8.7 Correlación de workload identity con el recibo — 2026-12-26
+
+Se conectó la identidad de workload ya autenticada por SCC con la evidencia final de oportunidad. `SCCAuthorizationAdapter` recupera `claim_owner` del intent canónico y exige el formato derivado por SCC `workload:` + SHA-256 de `issuer + NUL + principal_id`. El valor se transporta en `VerifiedSCCAuthorization` y el productor lo incluye como `workload_identity_ref` en el recibo v2. El verificador final recupera el intent desde SQLite, deriva el valor esperado de `claim_owner`, exige igualdad con el recibo y añade la referencia al digest de evidencia.
+
+Se añadieron pruebas para intent sin claim owner autenticado, claim owner malformado, sustitución de identidad en el recibo y lectura de identidad en el adaptador. Esto vincula el recibo con el workload que SCC autenticó y que reclamó el intent. No prueba por sí solo que la clave HMAC esté aislada correctamente en el host, que el servicio SCC esté desplegado con secretos reales, ni la E2E cross-process completa.
+
+**Commits de implementación y pruebas:** `d0d85eab`, `c4ed7236`, `8b786567`, `f386ec97`, `2362a1a0`, `af2c723e`, `55db0a86`.
+
+**CI:** pendiente de confirmación sobre el HEAD final de esta secuencia. La ejecución CI 4/4 anterior no se atribuye a estos commits. Producción permanece deshabilitada.
