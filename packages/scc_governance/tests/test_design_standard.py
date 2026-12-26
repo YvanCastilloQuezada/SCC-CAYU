@@ -125,7 +125,13 @@ def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
         store.authorize_execution(snapshot_id=snapshot.snapshot_id,
                                   snapshot_digest=snapshot.digest,
                                   authorization_id="missing-existing-scc-authorization")
-    with pytest.raises(ConflictError, match="not passed governed execution"):
+    with pytest.raises(ConflictError, match="verified successful CAYU execution"):
         store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
                      result="ACCEPTED", evidence={"tests": "pass", "qcid": "pass"},
                      accepted_by="scc-reviewer")
+    with pytest.raises(NotFoundError):
+        store.verify_execution(
+            snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+            authorization_id="missing-authorization", intent_id="missing-intent",
+            evidence={"tests": "pass"}, verified_by="independent-verifier",
+        )
