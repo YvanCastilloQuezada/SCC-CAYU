@@ -154,7 +154,8 @@ async def submit_opportunity_evaluation(
     The SCC client must implement get_intent, claim_intent,
     claim_submission_recovery, mark_submission_started, and
     record_runtime_submission. A submission that may have succeeded is recovered
-    by looking up the same deterministic task ID; it is never replaced.
+    by replaying the same native CAYU creation operation; task presence alone
+    is not accepted as proof of an exact replay.
     """
     if not isinstance(request, Mapping):
         raise TypeError("request must be a mapping")
@@ -212,16 +213,16 @@ async def submit_opportunity_evaluation(
     if intent.get("state") in {"SUBMITTED", "SUCCEEDED"}:
         if intent.get("runtime_name") != "cayu" or intent.get("runtime_execution_id") != deterministic_task_id:
             raise SCCDispatchSubmissionError("SCC intent has a different recorded runtime identity")
-        existing = await app.task_store.load_task(deterministic_task_id)
-        if existing is not None:
-            _assert_same_task(existing, expected_input=expected_input)
-            return existing
         if intent.get("state") == "SUCCEEDED":
-            raise SCCDispatchSubmissionError(
-                "SCC marks the execution succeeded but its CAYU task is missing"
+            # A terminal SCC success must still be backed by CAYU's native
+            # creation receipt. Do not infer exact replay from task presence.
+            return await _create_or_recover_task(
+                app, task_id=deterministic_task_id, request_input=expected_input,
+                intent_id=intent_id, authorization_id=authorization_id, digest=digest,
             )
-        # SUBMITTED reserves the exact runtime identity before the task becomes
-        # visible to workers. A crash here is recovered by creating this same ID.
+        # SUBMITTED reserves the exact runtime identity before task visibility.
+        # Always replay the native operation: task lookup alone cannot prove
+        # that this operation_id created this exact immutable task payload.
         return await _create_or_recover_task(
             app, task_id=deterministic_task_id, request_input=expected_input,
             intent_id=intent_id, authorization_id=authorization_id, digest=digest,
