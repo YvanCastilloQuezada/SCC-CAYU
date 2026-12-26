@@ -160,6 +160,16 @@ def test_route_c_uses_twelve_integrated_domain_contracts_by_default(service):
         )
 
 
+def test_c11_authorization_preparation_fails_closed_without_injected_scc_service(service):
+    lifecycle, _ = service
+    with pytest.raises(LifecycleServiceError, match="not configured"):
+        lifecycle.authorize_route_c_stage_11(
+            credential="owner",
+            c6_dossier=object(),
+            c10_dossier=object(),
+        )
+
+
 def test_route_c_advances_only_with_explicit_contracts(tmp_path, principals):
     store = SQLiteGovernanceStore(
         tmp_path / "route-c.sqlite3",
