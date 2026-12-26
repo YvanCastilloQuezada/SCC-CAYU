@@ -1568,3 +1568,18 @@ Se añadió `packages/opc_agents/tests/test_route_c_authorization.py` para cubri
 **Secuencia correcta de C11:** verificar C6/C10 → obtener decisión de política SCC → persistir/reutilizar autorización → persistir/reutilizar intent → construir el dossier final C11 con las referencias devueltas → revisión/aceptación C11 → transición de ciclo de vida. Esto elimina la circularidad anterior de exigir que el dossier C11 contenga una autorización antes de que SCC la produzca.
 
 **Límites:** el caller debe proporcionar un principal de ejecución obtenido de la frontera confiable SCC, y una política real que autorice explícitamente acción/motor; la política deny-by-default no autoriza. El productor no activa ejecución por sí mismo. No se ejecutó pytest ni E2E en esta intervención; no declarar PASS ni Ruta C completa.
+
+
+## 24.23 Composición del productor C11 dentro del servicio de ciclo de vida — 2026-12-26
+
+Se conectó el productor C11 al servicio de aplicación de ciclo de vida mediante inyección explícita:
+- `LifecycleGovernanceService.authorize_route_c_stage_11()` delega al productor SCC y falla cerrado si no está configurado.
+- `build_route_c_lifecycle_service()` compone el servicio de ciclo de vida con `RouteCExecutionAuthorizationService`, el ledger humano y el almacén de ejecución existentes.
+- La factory exige que ambos almacenes apunten al mismo archivo SQLite SCC. Rechaza bases separadas y `:memory:`, porque las conexiones SQLite independientes no comparten el mismo estado en memoria.
+- Después de preparar la autorización e intent, el llamador construye el dossier C11 con las referencias devueltas; C11 sigue pasando por `LifecycleGovernanceService.advance()` para verificación de dossier, review y transición humana exacta.
+
+Pruebas añadidas:
+- `test_lifecycle_service.py`: el seam de preparación C11 falla cerrado cuando no se inyecta productor.
+- `test_route_c_authorization.py`: factory conecta los dos almacenes a un único archivo y rechaza bases divididas.
+
+**Estado:** composición implementada en el servicio de ciclo de vida; no se ha identificado aún un endpoint/API o caller productivo que instancie esta factory y ejecute el flujo C6/C10→C11. La factory es el seam canónico disponible, no evidencia de activación en runtime. No se ejecutaron pruebas ni E2E. PR #52 continúa Draft y sin merge.
