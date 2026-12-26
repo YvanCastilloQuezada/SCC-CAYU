@@ -229,3 +229,26 @@ Configuration:
 - `CAYU_SCC_DISPATCH_TOKEN`: shared machine credential accepted by CAYU dispatch and readback endpoints.
 
 The reconciliation endpoint is an authenticated on-demand operation. It is not a background poller and does not prove a live production execution. Failed/cancelled executions or incomplete evidence remain UNKNOWN for governed exception handling; SCC must not interpret missing usage as zero.
+
+
+## Route C — preparación autenticada de autorización C11
+
+La rama de integración incorpora además:
+
+- `POST /v1/route-c/c11/authorize`
+- Requiere el bearer token del servicio SCC y un `AuthenticatedPrincipal` emitido por el `principal_resolver` confiable.
+- Requiere el permiso `route-c:authorize-execution`.
+- El body contiene identificadores de dossiers/reviews C6 y C10, referencias de decisiones e inputs de autorización; no admite `execution_principal_id`, credenciales ni objetos dossier/review arbitrarios.
+- La fachada `RouteCLifecycleApplication` resuelve la credencial del ledger mediante un resolver de servidor y deriva la identidad de ejecución del principal autenticado.
+- Recupera dossiers/reviews persistidos desde `SQLiteRouteCStore`, valida digest y vínculos review→decisión humana y delega a la autorización C11 idempotente.
+- Devuelve las referencias de autorización e intent y el Snapshot/scope autorizado. No ejecuta CAYU ni reemplaza el review/aceptación C11.
+
+**Límite operativo:** el handler falla cerrado si la fachada no se inyecta. No existen en esta rama endpoints HTTP para crear/consultar dossiers y reviews Route C ni un composition root SCC productivo que conecte la fachada, el resolver de credenciales y el resolver de principal. Por ello, este endpoint no demuestra por sí solo un flujo Route C desplegado.
+
+## Deployment status — SCC versus CAYU
+
+Los artefactos actuales `Dockerfile`, `compose.yaml` y `deploy/entrypoint.sh` despliegan CAYU 0.28.0 exclusivamente. No despliegan `scc_core.api.create_app()`, no proporcionan servidor WSGI SCC ni configuran proveedores de identidad/política SCC. El script `run_scc_reconciliation.py` es un worker de reconciliación, no el servidor SCC.
+
+La rama contiene un builder de integración nativa IPC y tests de contrato con un socket simulado, pero no contiene el gateway Unix socket productivo del lado CAYU. No se debe declarar el transporte IPC como operativo hasta que el gateway real exista y pase pruebas de contrato/seguridad. La integración HTTP existente tampoco constituye un deployment SCC.
+
+La configuración `.env.example` solo documenta credenciales del operador CAYU; no define credenciales SCC, identidad humana/workload ni policy contextual. No añadir secretos de ejemplo reutilizables ni inventar resolvers en el composition root.
