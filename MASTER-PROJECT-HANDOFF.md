@@ -3,7 +3,7 @@
 Fecha de actualización: 2026-12-26  
 Línea de trabajo: `docs/intake-evaluation-sequence-20261226`  
 PR de integración: [#56](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/56)  
-Estado: rama de integración existente del PR #56; Draft, abierta y sin fusionar. HEAD vigente: `0e5448734bff24a94a926c3702b0300ac61e7c9f`.
+Estado: rama de integración existente del PR #56; Draft, abierta y sin fusionar. HEAD de código integrado: `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`; HEAD documental validado: `572c8ab08eb652f1e45fdd55335a6c230f17e658`.
 
 ## 1. Decisión arquitectónica vigente
 
@@ -1635,3 +1635,15 @@ Workflow `51974476877` (run #2260), HEAD `9436f0519de89c45e59ff81f8beab9c1605611
 Se inspeccionó además el código upstream exacto CAYU `v0.28.0`, `src/cayu/tasks/records.py`, clase `Task`: declara `worker_id`, `lease_expires_at` y `claim_generation`. La integración de claim utiliza campos reales del modelo fijado, no atributos inferidos.
 
 **Límite:** las suites de componentes están verdes; la E2E integral SCC HTTP→CAYU HTTP→worker independiente→ArtifactStore/readback→reconciliación sigue sin ejecutarse.
+
+
+### 12.4 Revalidación del HEAD de integración — run #2262
+
+HEAD validado `572c8ab08eb652f1e45fdd55335a6c230f17e658`; workflow `51974702884`: **4/4 SUCCESS**.
+- CAYU: 71 passed; check sin diagnostics; ArtifactStore adapter 4 passed.
+- SCC Governance: 721 passed, 34 subtests.
+- OPC Agents: 302 passed, 1 skipped.
+- SCC container: build/liveness/stop SUCCESS.
+- Warning Starlette/httpx no bloqueante.
+
+El HEAD documental actualiza este estado; la lógica de producción permanece igual. La E2E cross-process integral sigue pendiente.
