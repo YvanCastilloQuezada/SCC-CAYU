@@ -2,7 +2,7 @@
 
 Fecha de actualización: 2026-12-26  
 Línea de trabajo: `docs/intake-evaluation-sequence-20261226`  
-PR de integración: [#52](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/52)  
+PR de integración: [#56](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/56)  
 Estado: rama documental derivada de HEAD `fc60a4ce6a81bbfda3d0bf8170505e806724229a`; no fusionada.
 
 ## 1. Decisión arquitectónica vigente
@@ -1143,3 +1143,41 @@ No se añadió una prueba etiquetada como PostgreSQL ni se declaró compatibilid
 ### Estado de validación
 
 Los commits de código y prueba anteriores se han enviado a la rama. **CI de estos dos commits y de esta documentación queda pendiente de consulta**. No declarar PASS antes de comprobar los workflows asociados. PR #56 permanece Draft, abierta y sin fusionar; ejecución productiva bloqueada.
+
+
+## Corrección de contrato de prueba HTTP Route C — 2026-12-26
+
+La ejecución de CI `51920647694` encontró un fallo exclusivamente en
+`cayu-app/tests/test_web_app.py::test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge`.
+El endpoint había aceptado el payload base y el payload Route C completo, y
+rechazado el payload Route C parcial; sin embargo, la prueba mantenía una
+aserción heredada (`submit.assert_awaited_once()`) incompatible con las dos
+solicitudes válidas efectuadas en el mismo caso.
+
+Corrección aplicada en `cayu-app/tests/test_web_app.py`:
+- Verificar exactamente dos invocaciones del bridge.
+- Comprobar por separado el payload base y el payload Route C.
+- Comprobar para ambas invocaciones la aplicación, el cliente de dispatch y
+  el prefijo de identidad del worker.
+- Mantener la comprobación de que el payload Route C parcial devuelve HTTP 422
+  y el completo HTTP 200.
+
+Evidencia de CI previa a la corrección:
+- Run: `51920647694`.
+- `scc_governance`: success.
+- `opc_agents`: success.
+- `scc-container`: success.
+- `cayu-app`: failure; 65 passed, 1 failed. El fallo fue la aserción de
+  cardinalidad descrita arriba; `cayu check` terminó correctamente sin
+  diagnósticos.
+- El run evaluó el merge ref `ced63e001d622b0845b8df41d2aad78b7364461c`.
+
+Commit de corrección de prueba: `54f7b9161a783fa9c8692da39d90b57b0bd13dfe`.
+Estado posterior: corrección publicada en la rama del PR #56; pendiente de
+una nueva ejecución CI para confirmar el resultado. No declarar el conjunto
+de pruebas como PASS hasta que el nuevo run termine con todos los jobs en
+success.
+
+La prueba sigue siendo una prueba de frontera HTTP con bridge simulado; por sí
+sola no demuestra persistencia PostgreSQL ni E2E real SCC-CAYU. La brecha de
+PostgreSQL en CI permanece abierta y no se disfraza con pruebas SQLite.
