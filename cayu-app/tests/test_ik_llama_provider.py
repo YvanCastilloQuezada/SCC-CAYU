@@ -121,7 +121,7 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
             "IK_LLAMA_API_KEY": "ci-test-key",
         })
         completed = subprocess.run(
-            [sys.executable, "run.py", "--agent", "cayu-app", "--message", "Return the CI inference marker."],
+            [sys.executable, "run.py", "--show-provider-errors", "--agent", "cayu-app", "--message", "Return the CI inference marker."],
             cwd=project,
             env=environment,
             capture_output=True,
