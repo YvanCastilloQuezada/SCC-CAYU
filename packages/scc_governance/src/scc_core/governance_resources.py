@@ -30,6 +30,10 @@ class GovernanceResourceStore:
         database = getattr(store, "database", None)
         if not isinstance(database, str) or not database:
             raise TypeError("store must expose the canonical SQLite database path")
+        if database == ":memory:":
+            raise ValueError(
+                "GovernanceResourceStore requires a file-backed canonical SQLite database"
+            )
         self.database = database
         self._initialize()
 
@@ -138,8 +142,12 @@ class GovernanceResourceStore:
                     event_id, aggregate_type, aggregate_id, event_type,
                     occurred_at, payload_json
                 ) VALUES(?,?,?,?,?,?)""",
-                (event_id, "governance_resource", resource_id,
-                 "governance.resource_revision.created", created_at,
+                (
+                    event_id,
+                    "governance_resource",
+                    json.dumps([project_id, resource_type, resource_id], ensure_ascii=False, separators=(",", ":")),
+                    "governance.resource_revision.created",
+                    created_at,
                  json.dumps(event_payload, sort_keys=True, separators=(",", ":"))),
             )
             conn.commit()
