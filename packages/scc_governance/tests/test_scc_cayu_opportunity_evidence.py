@@ -133,6 +133,8 @@ def _fixture():
         "snapshot_digest_sha256": REQUEST_PAYLOAD["context"]["snapshot_digest"],
         "runtime_execution_id": RUNTIME_ID,
         "workload_identity_ref": "workload:" + "a" * 64,
+        "executor_identity": "cayu-host-123-scc-opportunity",
+        "claim_generation": 3,
         "task_id": RUNTIME_ID,
         "artifact_store_id": "local-test-store",
         "artifact_id": "art_" + "1" * 32,
@@ -155,6 +157,8 @@ def _fixture():
         "task_id": IDENTITY["task_id"],
         "actor_id": IDENTITY["actor_id"],
         "payload_digest": IDENTITY["payload_digest"],
+        "executor_id": "cayu-host-123-scc-opportunity",
+        "claim_generation": 3,
         "receipt": receipt,
         "usage": usage,
         "usage_digest_sha256": usage_digest,
@@ -165,6 +169,8 @@ def _fixture():
         "task_type": "scc.opportunity.evaluate",
         "status": "completed",
         "scc_status": "SUCCEEDED",
+        "worker_id": "cayu-host-123-scc-opportunity",
+        "claim_generation": 3,
         "scc": scc,
         "result": result,
     }
@@ -389,4 +395,42 @@ def test_rejects_canonical_intent_without_authenticated_workload_owner():
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
             intent_reader=lambda intent_id: intent,
+        )
+
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("worker_id", "cayu-host-substituted-scc-opportunity"),
+        ("claim_generation", 4),
+    ],
+)
+def test_rejects_native_executor_claim_substitution(field, value):
+    raw, context, request, artifact = _fixture()
+    raw[field] = value
+    with pytest.raises(CayuEvidenceError, match="native task claim identity|receipt identity mismatch"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
+        )
+
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("executor_identity", "cayu-host-substituted-scc-opportunity"),
+        ("claim_generation", 4),
+    ],
+)
+def test_rejects_receipt_executor_claim_substitution(field, value):
+    raw, context, request, artifact = _fixture()
+    raw["result"]["receipt"][field] = value
+    artifact["receipt"] = raw["result"]["receipt"]
+    with pytest.raises(CayuEvidenceError, match=f"receipt identity mismatch: {field}"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: _intent(),
         )
