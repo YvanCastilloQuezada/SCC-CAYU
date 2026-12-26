@@ -75,6 +75,47 @@ def _route_b_contracts() -> dict[int, LifecycleContract]:
     }
 
 
+def build_route_c_lifecycle_service(
+    *,
+    governance_store: SQLiteGovernanceStore,
+    execution_governance: Any,
+    policy: Any,
+    route_a_contracts: Mapping[int, LifecycleContract] | None = None,
+    route_b_contracts: Mapping[int, LifecycleContract] | None = None,
+    route_c_contracts: Mapping[int, LifecycleContract] | None = None,
+) -> "LifecycleGovernanceService":
+    """Compose the canonical Route C lifecycle and SCC authorization services.
+
+    This is the supported application composition seam. Both governance
+    stores must point at the same SCC-owned database; the factory rejects
+    mismatched database locations rather than silently splitting the ledgers.
+    """
+    from .route_c_authorization import RouteCExecutionAuthorizationService
+
+    execution_database = getattr(execution_governance, "database", None)
+    lifecycle_database = getattr(governance_store, "database", None)
+    if not isinstance(execution_database, str) or not isinstance(lifecycle_database, str):
+        raise TypeError("both SCC governance stores must expose their database identity")
+    from pathlib import Path
+    if execution_database != ":memory:" and lifecycle_database != ":memory:":
+        if Path(execution_database).expanduser().resolve() != Path(lifecycle_database).expanduser().resolve():
+            raise ValueError("Route C lifecycle and execution governance must share one SCC database")
+    elif execution_database != lifecycle_database:
+        raise ValueError("in-memory Route C governance stores must share the same database handle")
+    authorization_service = RouteCExecutionAuthorizationService(
+        lifecycle_governance=governance_store,
+        execution_governance=execution_governance,
+        policy=policy,
+    )
+    return LifecycleGovernanceService(
+        governance_store,
+        route_a_contracts=route_a_contracts,
+        route_b_contracts=route_b_contracts,
+        route_c_contracts=route_c_contracts,
+        route_c_authorization_service=authorization_service,
+    )
+
+
 class LifecycleGovernanceService:
     """Validate a stage dossier and review, then persist SCC-authorized transition.
 
