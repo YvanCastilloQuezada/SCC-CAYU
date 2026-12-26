@@ -154,7 +154,8 @@ def _validate_hybrid_workstreams(raw: Any) -> tuple[IntakeWorkstream, ...]:
     for index, item in enumerate(raw):
         if not isinstance(item, Mapping):
             raise ProjectIntakeError(f"workstreams[{index}] must be an object")
-        workstream_id = item.get("workstream_id")
+        raw_workstream_id = item.get("workstream_id")
+        workstream_id = raw_workstream_id.strip() if isinstance(raw_workstream_id, str) else raw_workstream_id
         kind = item.get("kind")
         owner = item.get("owner")
         scope = item.get("scope")
