@@ -928,3 +928,40 @@ No se debe añadir un flag de bypass de preflight ni reemplazar el workflow por 
 10. Ejecutar variantes negativas: bearer inválido, workload token inválido/replay, autorización revocada/expirada, digest o Snapshot alterado, identidad/generación alteradas y conflicto de replay.
 
 **Estado:** diseño e inspección estática completados. El harness y sus resultados aún no están implementados ni ejecutados. CI de componentes verde no cierra este gate.
+
+## 23. Evidencia CI y contratos confirmados para el harness — 2026-12-26
+
+### 23.1. CI anterior
+
+Las ejecuciones del commit `1f9d5ed06fb4f808123adfce2e8de8f8e8784fb2` finalizaron con éxito:
+
+| Ejecución | Evento | Resultado |
+|---|---|---|
+| `52009898715` | push | success, 4/4 jobs |
+| `52009903279` | pull_request | success, 4/4 jobs |
+
+Estos resultados cubren las suites y el smoke de SCC ya configurados; no equivalen al E2E multiproceso integral.
+
+### 23.2. Contratos de ejecución verificados
+
+- CAYU expone el despacho interno en `POST /app/internal/scc/opportunity-evaluations`, protegido por `CAYU_SCC_DISPATCH_TOKEN`.
+- El registro OPC requiere `SCC_OPC_GPU3060_BASE_URL`, `SCC_OPC_GPU3060_MODEL`, `SCC_OPC_GPU_A400_BASE_URL` y `SCC_OPC_GPU_A400_MODEL`. El preflight consulta `/models` y exige coincidencia exacta del model ID.
+- Los seis roles se asignan explícitamente entre los dos proveedores: estrategia, factibilidad financiera, factibilidad técnica, Red Team, integrador y reviewer.
+- El worker productivo ejecuta `require_opportunity_runtime` antes de iniciar el consumo. La prueba debe satisfacer el preflight mediante endpoints HTTP deterministas reales, no mediante un bypass.
+- La secuencia del workflow consume tres esquemas de opinión independientes, un esquema Red Team, uno de integrador y uno de reviewer. Las respuestas de prueba deben satisfacer las estructuras y reglas de `opportunity_contract.py`; respuestas JSON genéricas o vacías no son suficientes.
+- La persistencia CAYU se configura mediante el backend SQLite de la aplicación. SCC usa su propia base SQLite y sus APIs de gobierno.
+- El test `test_scc_cross_process_workload_e2e.py` ya demuestra preparación del dominio y ciclo HTTP SCC independiente con claim, fencing token, submission y lectura posterior desde la conexión SQLite del proceso padre.
+
+### 23.3. Criterio de implementación
+
+El harness debe ejecutar SCC HTTP, CAYU HTTP y el worker nativo como procesos separados; los dos endpoints de modelos deben ser servidores HTTP independientes. La prueba debe construir el proyecto/plan/autorización/intent/reserva a través de los servicios SCC existentes, despachar por el endpoint HTTP real, esperar la tarea nativa CAYU, recuperar receipt y artefacto mediante readback, reconciliar el intent y repetir el mismo intent para probar idempotencia.
+
+No se acepta como E2E completo:
+- TestClient in-process para CAYU en lugar del proceso HTTP real.
+- Invocar directamente el handler del worker con fakes.
+- Simular la respuesta final del workflow o fabricar receipts/artefactos.
+- Desactivar el preflight, workload identity, autorización, fencing o verificación de digest.
+- Afirmar validación GPU real a partir de proveedores mock de CI.
+
+**Estado de esta sección:** contratos y punto de partida inspeccionados; harness completo todavía no implementado ni ejecutado. La siguiente entrega debe aportar código y resultados de Actions, no repetir el diseño.
+
