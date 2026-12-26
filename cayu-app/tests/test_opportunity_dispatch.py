@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from opc_agents.opportunity_digest import opportunity_request_digest
 from operations.opportunity_dispatch import submit_opportunity_evaluation
 from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
+from cayu.tasks import TaskTypeSpec
 
 
 class FakeDispatchClient:
@@ -55,8 +56,11 @@ class FakeDispatchClient:
 
 
 class FakeTaskStore:
+    supports_task_creation_operations = True
+
     def __init__(self):
         self.tasks = {}
+        self.receipts = {}
 
     async def load_task(self, task_id):
         return self.tasks.get(task_id)
@@ -67,14 +71,32 @@ class FakeApp:
         self.task_store = FakeTaskStore()
         self.created = []
 
-    async def create_task(self, request):
-        self.created.append(request)
+    def get_task_type(self, name):
+        assert name == OPPORTUNITY_EVALUATION_TASK
+        return TaskTypeSpec(
+            name=name,
+            description="SCC-governed opportunity evaluation",
+            input_schema={"type": "object"},
+        )
+
+    async def create_task_operation(self, request, operation):
+        self.created.append((request, operation))
+        existing = self.task_store.receipts.get(operation.operation_id)
+        current = request.model_dump(mode="json", exclude_none=True)
+        if existing is not None:
+            prior_digest, prior_task = existing
+            if prior_digest != current:
+                from cayu.tasks import TaskCreationConflict
+                raise TaskCreationConflict("operation content conflict")
+            return prior_task
         task = SimpleNamespace(
             id=request.task_id,
             type=request.type,
             input=dict(request.input),
+            metadata=dict(request.metadata),
         )
         self.task_store.tasks[task.id] = task
+        self.task_store.receipts[operation.operation_id] = (current, task)
         return task
 
 
@@ -142,15 +164,21 @@ def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
             "snapshot_digest_sha256": request["snapshot_digest_sha256"],
             "authorized_workstream_ids": request["authorized_workstream_ids"],
         }
+        # A legacy task without CAYU's retained native operation receipt
+        # must not be adopted as an exact replay.
         existing = SimpleNamespace(
             id=task_id, type=OPPORTUNITY_EVALUATION_TASK, input=expected_input
         )
         app.task_store.tasks[task_id] = existing
-        task = await submit_opportunity_evaluation(
-            app, request=request, scc_dispatch_client=client, worker_id="recovery-1"
-        )
-        assert task is existing
-        assert app.created == []
+        try:
+            await submit_opportunity_evaluation(
+                app, request=request, scc_dispatch_client=client, worker_id="recovery-1"
+            )
+        except RuntimeError as exc:
+            assert "exact task replay" in str(exc)
+        else:
+            raise AssertionError("A task without native creation receipt must not be adopted")
+        assert len(app.created) == 1
         assert ("recover", "intent-1", "recovery-1", 90) in client.calls
     asyncio.run(exercise())
 
@@ -209,5 +237,54 @@ def test_dispatch_bridge_reclaims_expired_claimed_intent_without_changing_task_i
         assert ("claim", "intent-1", "recovery-claimed", 90) in client.calls
         assert ("recover", "intent-1", "recovery-claimed", 90) not in client.calls
         assert len(app.created) == 1
+
+    asyncio.run(exercise())
+
+
+def test_dispatch_bridge_replays_native_creation_after_lost_acknowledgement():
+    async def exercise():
+        app = FakeApp()
+        client = FakeDispatchClient(state="SUBMITTED")
+        request = valid_request()
+        task_id = "scc-opportunity-intent-1"
+        client.intent.update(
+            request_digest=request["request_digest"],
+            runtime_name="cayu",
+            runtime_execution_id=task_id,
+        )
+        first = await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="bridge-1"
+        )
+        second = await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="bridge-retry"
+        )
+        assert second is first
+        assert len(app.created) == 2
+        assert app.created[0][1].operation_id == app.created[1][1].operation_id
+        assert app.created[0][0].task_id == app.created[1][0].task_id
+
+    asyncio.run(exercise())
+
+
+def test_dispatch_bridge_fails_closed_when_native_exact_creation_is_unsupported():
+    async def exercise():
+        app = FakeApp()
+        app.task_store.supports_task_creation_operations = False
+        client = FakeDispatchClient(state="SUBMITTED")
+        request = valid_request()
+        client.intent.update(
+            request_digest=request["request_digest"],
+            runtime_name="cayu",
+            runtime_execution_id="scc-opportunity-intent-1",
+        )
+        try:
+            await submit_opportunity_evaluation(
+                app, request=request, scc_dispatch_client=client, worker_id="bridge-1"
+            )
+        except RuntimeError as exc:
+            assert "does not support native exact" in str(exc)
+        else:
+            raise AssertionError("Unsupported native exact creation must fail closed")
+        assert app.created == []
 
     asyncio.run(exercise())
