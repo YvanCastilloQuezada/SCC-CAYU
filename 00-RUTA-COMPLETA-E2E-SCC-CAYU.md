@@ -469,3 +469,12 @@ Cada corrida E2E debe demostrar que la creación de la tarea CAYU consume el Dis
 La secuencia general se ha corregido en el documento rector (edición 1.6.0). El usuario ingresa por Copilot; SCC registra administrativamente sin aprobar; Memory Manager recupera contexto; Project Director dirige clasificación preliminar; Discovery, prefactibilidad y factibilidad preceden a la decisión SCC; solo después se formalizan objetivos y alcance, se diseña, se fija Snapshot/digest y se solicita autorización de ejecución. La ejecución CAYU y la aceptación SCC/QCID son etapas posteriores y distintas.
 
 Esta reconciliación es documental. No acredita que todas las transiciones estén aplicadas como enforcement runtime. Las pruebas deben demostrar estado, autoridad, evidencia, rechazo de transiciones prematuras y recuperación. Se mantiene el gate nativo de `TaskCreationOperation`: el adaptador actual que utiliza `CayuApp.create_task` no acredita recibo/replay atómico ante timeout ambiguo. No habilitar despacho productivo hasta cerrar ese contrato y la E2E completa.
+
+
+## Hallazgos de enforcement de lifecycle — 2026-12-26
+
+La inspección estática del código de integración identificó que `LifecycleGovernanceService.advance()` valida el contrato de dossier/review y llama a `SQLiteGovernanceStore.commit_transition()`. Este último comprueba identidad humana, rol, decisión SCC exacta, scope, digest e idempotencia. Sin embargo, el método inspeccionado no comprueba la aceptación de la etapa inmediatamente anterior antes de insertar una nueva transición. La cadena de etapas, por tanto, no está demostrada como secuencial en la persistencia.
+
+También hay una discrepancia entre las doce fases A del contrato de intake y los diez contratos A1–A10 del lifecycle, cuya asignación actual coloca product blueprint antes de feasibility. Debe definirse un mapeo de compatibilidad antes de modificar IDs o contratos.
+
+Estos hallazgos no se corrigen con esta nota documental. Son bloqueantes para la aceptación runtime. La solución debe ser transaccional en el almacén SCC y probar rechazo, replay, concurrencia y recuperación. No declarar E2E completo.
