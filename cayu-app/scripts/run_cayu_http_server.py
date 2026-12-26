@@ -2,6 +2,7 @@
 """Minimal HTTP server for CAYU in Phase D."""
 from __future__ import annotations
 import hmac
+import sys
 import os
 from typing import Any
 from uuid import uuid4
