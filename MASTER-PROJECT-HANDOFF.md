@@ -1817,3 +1817,16 @@ La primera CI del agregador único reportó 308 passed, 1 skipped y una sola ase
 Workflow `51980855684`, HEAD `27b1072caa769f7f661826b8cbdff454cf8cae52`: **4/4 SUCCESS**. OPC Agents 309 passed/1 skipped; CAYU 72 passed + ArtifactStore adapter 4 passed y `cayu check` sin diagnostics; SCC Governance 724 passed/34 subtests; SCC container build/liveness/stop SUCCESS. Una advertencia Starlette/httpx no bloqueante.
 
 Validado: uso durable consolidado en un solo módulo y seis sesiones; runtime CAYU SQLite-only con rechazo de PostgreSQL; worker preflight exige reviewer; pruebas de protección y presets GPU. No equivale a E2E live completa.
+
+
+## 13.20 Proceso nativo CAYU worker en Compose — 2026-12-26
+
+Se cerró una brecha de composición de despliegue: Compose levantaba SCC y CAYU HTTP, pero no declaraba el proceso nativo `cayu worker opportunity`. Se reutilizó el entrypoint de contenedor existente y se añadió el servicio `cayu-worker` bajo el perfil opt-in `worker`; no se creó otro worker ni otra ruta de código.
+
+- `deploy/entrypoint.sh` admite el subcomando `worker` y delega al CLI oficial CAYU 0.28.0.
+- `compose.yaml` declara el worker con el mismo volumen `cayu_data:/opt/cayu/data` que el servidor CAYU, para compartir SQLite y ArtifactStore.
+- Los endpoints GPU dentro del contenedor apuntan a `host.docker.internal:11800/11801`, con `host-gateway` en Linux. Los servidores del host deben escuchar en una interfaz accesible desde el bridge; el firewall debe restringir el acceso.
+- El perfil es opt-in: no arranca hasta que el operador verifique los dos modelos, credenciales SCC y configuración. Esto evita que un worker no preparado reclame tareas.
+- `OPERATIONS.md` contiene el procedimiento de arranque y parada. No se cambia SCC ni se introduce PostgreSQL.
+
+**Validación pendiente para este cambio:** CI de la nueva cabeza y `docker compose config` en un host Docker. No se declara que el worker esté arrancado ni que la inferencia GPU esté disponible.
