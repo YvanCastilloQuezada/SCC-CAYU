@@ -316,3 +316,49 @@ def test_rejects_receipt_with_different_runtime_execution_id():
             artifact_reader=lambda runtime_id, artifact_id: artifact,
             intent_reader=lambda intent_id: _intent(),
         )
+
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("authorization_id", "authorization-other"),
+        ("snapshot_id", "snapshot-other"),
+        ("approved_snapshot_digest", "f" * 64),
+        ("runtime_execution_id", "cayu-runtime-other"),
+        ("state", "REVOKED"),
+    ],
+)
+def test_rejects_canonical_dispatch_intent_mismatch(field, value):
+    from types import SimpleNamespace
+
+    raw, context, request, artifact = _fixture()
+    intent_data = vars(_intent())
+    intent_data[field] = value
+    mismatched_intent = SimpleNamespace(**intent_data)
+
+    with pytest.raises(CayuEvidenceError, match=f"canonical SCC dispatch intent mismatch: {field}"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: mismatched_intent,
+        )
+
+
+def test_rejects_missing_canonical_dispatch_intent():
+    raw, context, request, artifact = _fixture()
+
+    with pytest.raises(CayuEvidenceError, match="canonical SCC dispatch intent was not found"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+            intent_reader=lambda intent_id: None,
+        )
+
+
+def test_rejects_verification_without_canonical_dispatch_intent_reader():
+    raw, context, request, artifact = _fixture()
+
+    with pytest.raises(CayuEvidenceError, match="canonical SCC dispatch-intent reader is required"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+        )
