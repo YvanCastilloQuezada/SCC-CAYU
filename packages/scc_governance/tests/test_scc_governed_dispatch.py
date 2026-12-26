@@ -376,6 +376,118 @@ class GovernedDispatchSafetyTests(unittest.TestCase):
             )
         self.assertEqual(self.runtime.submit_calls, 0)
 
+
+    def test_route_c_dispatch_consumes_exact_snapshot_authorization_and_propagates_scope(self):
+        from scc_core.execution_governance import ExecutionGovernanceStore
+
+        project, task, plan = self._ready_project_plan()
+        governance = ExecutionGovernanceStore(self.database)
+        snapshot_digest = "a" * 64
+        request_digest = "route-c-request-digest"
+        workstreams = ["new-api", "shared-auth"]
+        authorization = governance.authorize(
+            project_id=project.project_id,
+            plan_id=plan.plan_id,
+            task_id=task.task_id,
+            principal_id="test-principal",
+            decision="ALLOW",
+            policy_version="route-c-policy-v1",
+            limits={
+                "allowed_actions": ["code.change"],
+                "allowed_motor_ids": ["cayu"],
+                "max_tokens": 500,
+            },
+            expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+            request_digest=request_digest,
+            snapshot_id="snapshot-route-c-001",
+            snapshot_digest_sha256=snapshot_digest,
+            authorized_workstream_ids=workstreams,
+        )
+        policy = DenyPolicy()
+        coordinator = GovernedDispatchCoordinator(
+            store=self.store,
+            runtime=self.runtime,
+            governance=governance,
+            policy=policy,
+            execution_enabled=True,
+        )
+        operation = coordinator.dispatch(
+            principal_id="test-principal",
+            project_id=project.project_id,
+            plan_id=plan.plan_id,
+            task_id=task.task_id,
+            action="code.change",
+            payload={
+                "value": "approved Route C payload",
+                "authorization_ref": authorization.authorization_id,
+                "snapshot_id": "snapshot-route-c-001",
+                "snapshot_digest_sha256": snapshot_digest,
+                "authorized_workstream_ids": workstreams,
+            },
+            idempotency_key="route-c-preapproved-001",
+            authorization_id=authorization.authorization_id,
+            authorization_request_digest=request_digest,
+            motor_id="cayu",
+        )
+
+        intent = coordinator.get_intent_for_operation(operation.operation_id)
+        self.assertEqual(intent.authorization_id, authorization.authorization_id)
+        self.assertEqual(intent.snapshot_id, "snapshot-route-c-001")
+        self.assertEqual(intent.approved_snapshot_digest, snapshot_digest)
+        self.assertEqual(intent.authorized_workstream_ids, tuple(workstreams))
+        self.assertEqual(policy.calls, 0)
+        self.assertEqual(self.runtime.submit_calls, 1)
+        submitted_payload = self.runtime.last_request.payload
+        self.assertEqual(submitted_payload["snapshot_id"], "snapshot-route-c-001")
+        self.assertEqual(submitted_payload["snapshot_digest_sha256"], snapshot_digest)
+        self.assertEqual(submitted_payload["authorized_workstream_ids"], workstreams)
+        with sqlite3.connect(self.database) as connection:
+            authorization_count = connection.execute(
+                "SELECT COUNT(*) FROM execution_authorizations"
+            ).fetchone()[0]
+        self.assertEqual(authorization_count, 1)
+
+    def test_route_c_dispatch_rejects_changed_snapshot_or_workstream_scope(self):
+        from scc_core.execution_governance import ExecutionGovernanceStore
+
+        project, task, plan = self._ready_project_plan()
+        governance = ExecutionGovernanceStore(self.database)
+        snapshot_digest = "b" * 64
+        authorization = governance.authorize(
+            project_id=project.project_id,
+            plan_id=plan.plan_id,
+            task_id=task.task_id,
+            principal_id="test-principal",
+            decision="ALLOW",
+            policy_version="route-c-policy-v1",
+            limits={"allowed_actions": ["code.change"], "allowed_motor_ids": ["cayu"]},
+            expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+            request_digest="route-c-request-digest",
+            snapshot_id="snapshot-route-c-002",
+            snapshot_digest_sha256=snapshot_digest,
+            authorized_workstream_ids=["new-api", "shared-auth"],
+        )
+        coordinator = GovernedDispatchCoordinator(
+            store=self.store, runtime=self.runtime, governance=governance,
+            policy=DenyPolicy(), execution_enabled=True,
+        )
+        with self.assertRaisesRegex(AuthorizationError, "Snapshot and workstream scope"):
+            coordinator.dispatch(
+                principal_id="test-principal", project_id=project.project_id,
+                plan_id=plan.plan_id, task_id=task.task_id, action="code.change",
+                payload={
+                    "value": "altered scope",
+                    "snapshot_id": "snapshot-route-c-002",
+                    "snapshot_digest_sha256": snapshot_digest,
+                    "authorized_workstream_ids": ["new-api"],
+                },
+                idempotency_key="route-c-scope-mismatch",
+                authorization_id=authorization.authorization_id,
+                authorization_request_digest="route-c-request-digest",
+                motor_id="cayu",
+            )
+        self.assertEqual(self.runtime.submit_calls, 0)
+
 if __name__ == "__main__":
     unittest.main()
 
