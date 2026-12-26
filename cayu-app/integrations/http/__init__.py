@@ -107,12 +107,17 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
         if not hmac.compare_digest(supplied, f"Bearer {expected_token}"):
             raise HTTPException(status_code=401, detail="unauthorized")
 
-        allowed = {
+        required = {
             "project_id", "plan_id", "scc_task_id", "request_id",
             "authorization_ref", "dispatch_intent_ref", "request_digest",
             "idea", "context",
         }
-        if set(payload) != allowed:
+        route_c = {"snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids"}
+        supplied = set(payload)
+        if (
+            not required.issubset(supplied)
+            or supplied - required not in (set(), route_c)
+        ):
             raise HTTPException(status_code=422, detail="invalid opportunity dispatch payload")
         try:
             client = SCCDispatchClient.from_environment()
