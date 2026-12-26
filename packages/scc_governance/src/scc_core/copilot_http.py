@@ -66,7 +66,6 @@ def create_copilot_http_app(
         model=model,
         director_store=director_store,
         project_memory_store=project_memory_store,
-        lifecycle_preparation_adapter=lifecycle_preparation_adapter,
     )
     sessions = SCCCopilotSessionService(copilot=copilot, memory=memory)
     return create_app(
@@ -107,4 +106,5 @@ def create_copilot_http_app_from_env(
         memory=memory,
         director_store=director_store,
         project_memory_store=project_memory_store,
+        lifecycle_preparation_adapter=lifecycle_preparation_adapter,
     )
