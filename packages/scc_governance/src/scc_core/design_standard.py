@@ -473,6 +473,7 @@ class DesignStandardStore:
             conn.execute("INSERT INTO design_reviews(review_id,project_id,route,decision,reviewer_id,artifact_manifest_digest,findings_json,conditions_json,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
                          (review_id, project_id, route, decision, reviewer,
                           _digest(manifest), _json(findings), _json(conditions), utc_now()))
+            conn.commit()
             return review_id
 
     def freeze_baseline(self, *, project_id: str, route: str, created_by: str) -> DesignSnapshot:
@@ -533,6 +534,7 @@ class DesignStandardStore:
             conn.execute("INSERT INTO design_snapshots VALUES(?,?,?,?,?,?,?,?,?)",
                          (snapshot_id, project_id, route, revision, digest, _json(manifest),
                           "FROZEN", _required(created_by, "created_by"), utc_now()))
+            conn.commit()
             return DesignSnapshot(snapshot_id, project_id, route, revision, digest, "FROZEN",
                                   conn.execute("SELECT created_at FROM design_snapshots WHERE snapshot_id=?",
                                                (snapshot_id,)).fetchone()["created_at"])
@@ -636,4 +638,5 @@ class DesignStandardStore:
                           accepted_by, utc_now()))
             conn.execute("UPDATE design_snapshots SET status=? WHERE snapshot_id=?",
                          ("ACCEPTED" if result == "ACCEPTED" else "VERIFIED", snapshot_id))
+            conn.commit()
             return acceptance_id
