@@ -6,8 +6,8 @@ Two independent `ik_llama.cpp` OpenAI-compatible servers:
 
 | GPU | Endpoint | Model family | Assigned agents |
 |---|---|---|---|
-| RTX 3060 12 GB | `http://127.0.0.1:11810/v1` | Gemma 4 12B | Strategy, Financial, Integrator |
-| RTX A400 4 GB | `http://127.0.0.1:11811/v1` | Gemma 4 E2B | Technical, Red Team, independent SCC reviewer |
+| RTX 3060 12 GB | `http://127.0.0.1:11800/v1` | Gemma 4 12B | Strategy, Financial, Integrator |
+| RTX A400 4 GB | `http://127.0.0.1:11801/v1` | Gemma 4 E2B | Technical, Red Team, independent SCC reviewer |
 
 Each endpoint has its own provider, model identifier, process, context and VRAM. No multi-GPU model loading or VRAM aggregation is configured.
 
@@ -16,10 +16,10 @@ Phase 1 launches Strategy, Technical and Financial as independent workflow steps
 ## 1. Verify both model servers
 
 ~~~bash
-curl --fail --silent --show-error http://127.0.0.1:11810/health
-curl --fail --silent --show-error http://127.0.0.1:11811/health
-curl --fail --silent --show-error http://127.0.0.1:11810/v1/models
-curl --fail --silent --show-error http://127.0.0.1:11811/v1/models
+curl --fail --silent --show-error http://127.0.0.1:11800/health
+curl --fail --silent --show-error http://127.0.0.1:11801/health
+curl --fail --silent --show-error http://127.0.0.1:11800/v1/models
+curl --fail --silent --show-error http://127.0.0.1:11801/v1/models
 ~~~
 
 Copy the exact `data[].id` from each `/v1/models` response. Do not assume the GGUF filename or filesystem path is the API model ID.
@@ -29,10 +29,10 @@ Copy the exact `data[].id` from each `/v1/models` response. Do not assume the GG
 From `SCC-CAYU/cayu-app`, configure the GPU endpoints and the SCC credentials:
 
 ~~~bash
-export SCC_OPC_GPU3060_BASE_URL="http://127.0.0.1:11810/v1"
-export SCC_OPC_GPU3060_MODEL="<exact data[].id from 11810/v1/models>"
-export SCC_OPC_GPU_A400_BASE_URL="http://127.0.0.1:11811/v1"
-export SCC_OPC_GPU_A400_MODEL="<exact data[].id from 11811/v1/models>"
+export SCC_OPC_GPU3060_BASE_URL="http://127.0.0.1:11800/v1"
+export SCC_OPC_GPU3060_MODEL="<exact data[].id from 11800/v1/models>"
+export SCC_OPC_GPU_A400_BASE_URL="http://127.0.0.1:11801/v1"
+export SCC_OPC_GPU_A400_MODEL="<exact data[].id from 11801/v1/models>"
 
 export CAYU_SCC_DISPATCH_TOKEN="<shared machine-to-machine secret>"
 export SCC_API_BASE_URL="http://127.0.0.1:<SCC_API_PORT>"
