@@ -141,10 +141,6 @@ class CopilotHTTPCompositionTests(unittest.TestCase):
         self.assertTrue(callable(app))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
     SECRET = 'development-only-secret-with-at-least-32-bytes'
     PASSWORD = 'local-development-password'
@@ -271,3 +267,6 @@ class DevelopmentIdentityHTTPIntegrationTests(CopilotHTTPCompositionTests):
 
         self.assertEqual(status, '403 Forbidden')
         self.assertEqual(payload.get('error'), 'forbidden')
+
+if __name__ == "__main__":
+    unittest.main()
