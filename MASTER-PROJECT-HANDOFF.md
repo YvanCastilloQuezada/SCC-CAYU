@@ -874,3 +874,12 @@ Se detectó que los PR #29–#32 contenían identidad HMAC, Motor Registry, boot
 **Validación:** el CI de los HEAD originales de PR #29 y #32 pasó; esos resultados no certifican esta absorción. El HEAD anterior de PR #52 `d032bfed` falló en los tres jobs. Se restauró el job de build/liveness SCC y se espera la ejecución sobre el nuevo HEAD. No declarar PASS hasta leer el nuevo resultado.
 
 PR #52 permanece Draft, abierto y sin merge. No se configuraron secretos reales, no se ejecutó bootstrap real, no se reinició ningún servicio local y no se habilitó producción.
+
+
+## 38. Corrección de tres fallos CI observados — 2026-12-26
+
+Se inspeccionaron los logs del workflow de `d032bfed`, no solo el resumen de estado. Se identificaron: (1) booleano JSON `true` usado como nombre Python en el schema de tarea CAYU, que causó `NameError` en `cayu check`; (2) `scc_core` ausente del `PYTHONPATH` del job aislado OPC, causando 23 errores de colección; (3) dos fallos SCC: fencing token cero clasificado como ValidationError/400 en lugar de conflicto de claim obsoleto/409 y prueba de migración que esperaba schema v4 cuando el código declara v5.
+
+Se corrigió el booleano a `True`, se añadió `../scc_governance/src` al `PYTHONPATH` de OPC, se dejó que fencing token cero se valide contra el claim persistido y se actualizó la prueba de migración a schema v5. Los cambios están publicados en PR #52.
+
+No se ha obtenido aún una nueva ejecución de workflow asociada al HEAD posterior a estas correcciones. Por tanto, las correcciones están escritas, pero no verificadas por CI. No declarar PASS. Próximo paso: ejecutar la suite completa sobre el HEAD actual, inspeccionar logs y corregir fallos reales. Mantener PR Draft, sin merge ni activación productiva.
