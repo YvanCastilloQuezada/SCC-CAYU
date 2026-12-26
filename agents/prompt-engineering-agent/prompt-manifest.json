@@ -1,0 +1,206 @@
+{
+  "schema_version": "1.0.0",
+  "agent_id": "prompt-engineering-agent",
+  "agent_version": "1.0.0",
+  "role": "prompt_authoring_only",
+  "inventory_source": "docs/agent-components-lab/inventory.json",
+  "methodology_source": "docs/agent-components-lab/METHODOLOGY.md",
+  "prompt_quality_gate": {
+    "max_score": 16,
+    "pass_score": 14,
+    "dimensions": 8,
+    "critical_dimensions": [
+      1,
+      2,
+      4,
+      6,
+      7
+    ]
+  },
+  "prompts": [
+    {
+      "component_id": "AC-001",
+      "path": "generated/AC-001-kallam-agentruntime.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "agent runtime, lifecycle, tool execution and orchestration boundaries",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-002",
+      "path": "generated/AC-002-forge-orchestrator.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "orchestration, workflow graph, delegation, retries and state persistence; first resolve Forge/Forge Orchestrator identity",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-003",
+      "path": "generated/AC-003-ruflo.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "agent orchestration framework, tool interfaces, memory integrations and CLI behavior",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-004",
+      "path": "generated/AC-004-animus-forge.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "agent construction, planning/execution loop, tools and state handling",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-005",
+      "path": "generated/AC-005-agentmesh-ai.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "multi-agent coordination, communication topology, task routing and failure handling",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-006",
+      "path": "generated/AC-006-agentbench-core.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "benchmark core, task definitions, scoring methodology and reproducibility",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-007",
+      "path": "generated/AC-007-agentbench.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "benchmark suite, datasets, harness execution, metrics and contamination controls",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-008",
+      "path": "generated/AC-008-coder-eval.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "coding-agent evaluation tasks, test harness, scoring, sandboxing and known CLI issue",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-009",
+      "path": "generated/AC-009-toolbrain.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "tool discovery, selection, invocation contracts and permission boundaries",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-010",
+      "path": "generated/AC-010-tigerless-agent-memory.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "memory storage/retrieval model, lifecycle, persistence and retrieval quality",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-011",
+      "path": "generated/AC-011-claude-mem.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "coding-session memory capture, indexing, retrieval, privacy and host integration",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-012",
+      "path": "generated/AC-012-tencentdb-agent-memory.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "agent memory architecture, database integration, persistence, retrieval and deployment dependencies",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-013",
+      "path": "generated/AC-013-hindsight.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "memory formation, retrieval, reflection, temporal knowledge and API contracts",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-014",
+      "path": "generated/AC-014-memanto.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "memory abstractions, storage backends, retrieval and interoperability",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-015",
+      "path": "generated/AC-015-mem0.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "memory extraction, update, retrieval, vector/database dependencies and data governance",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-016",
+      "path": "generated/AC-016-openviking.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "context/memory filesystem, indexing, retrieval, storage and runtime integration",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-017",
+      "path": "generated/AC-017-superpowers.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "agent skills, workflow instructions, trigger conditions and compatibility with OpenCode",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-018",
+      "path": "generated/AC-018-skillspector.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "skill discovery, inspection, validation, policy checks and false-positive behavior",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-019",
+      "path": "generated/AC-019-beads.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "task/issue graph, dependency tracking, persistence, CLI and collaboration workflows",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-020",
+      "path": "generated/AC-020-agent-browser.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "browser automation, session isolation, selectors, navigation, screenshots and security",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-021",
+      "path": "generated/AC-021-agentshield.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "agent security controls, threat coverage, policy enforcement and bypass resistance",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-022",
+      "path": "generated/AC-022-langfuse.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "tracing, observability, evaluation, prompt/version management, data retention and deployment",
+      "prompt_version": "1.0.0"
+    },
+    {
+      "component_id": "AC-023",
+      "path": "generated/AC-023-tracebrain.md",
+      "status": "DRAFT",
+      "source_identity": "PENDING_VERIFICATION",
+      "focus_hypothesis": "tracing/observability, event model, causal links, storage and integration",
+      "prompt_version": "1.0.0"
+    }
+  ]
+}
