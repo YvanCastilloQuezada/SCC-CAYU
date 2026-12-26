@@ -897,3 +897,34 @@ La ruta de prueba determinista debe conservar el worker nativo y el mecanismo re
 ### Registro de decisión
 
 No se habilita producción ni se fusiona PR #1 a `main` por el hecho de que CI esté verde. El gate E2E permanece bloqueante. Próximo trabajo: implementar el harness multiproceso, añadirlo a CI como job separado y registrar los fallos/reinicios observados con evidencia.
+
+## 22. E2E multiproceso: composición verificada y harness determinista — 2026-12-26
+
+Se inspeccionó el HEAD consolidado y se confirmó la composición existente, sin proponer otro gateway:
+- SCC expone API HTTP de gobierno y workload identity sobre su SQLite.
+- CAYU HTTP expone el dispatch interno autenticado y llama al bridge nativo.
+- El bridge reserva el runtime execution ID determinista en SCC y crea/reproduce mediante `CayuApp.create_task_operation()`.
+- El worker nativo consulta SCC, valida el claim CAYU, ejecuta el workflow y completa la tarea nativa.
+- El endpoint CAYU de inspección permite recuperar identidad del task, worker y generación; el endpoint de artefacto exige el receipt v2 y valida el readback/digest.
+- Los dos endpoints de inferencia deben ser independientes y responder con IDs exactos en `GET /v1/models`; el preflight de producción sigue siendo obligatorio.
+
+### Proveedor de prueba
+
+La E2E CI podrá utilizar dos servidores HTTP locales deterministas compatibles con OpenAI, uno por endpoint GPU lógico. Deben implementar descubrimiento de modelo y chat completions estructurados, con respuestas distintas por rol y usage counters explícitos. Esta sustitución solo evita dependencia de GPU y claves comerciales: el proceso worker, preflight, autorización SCC, workflow real de seis agentes, TaskStore SQLite, ArtifactStore, receipt y reconciliación siguen siendo reales.
+
+No se debe añadir un flag de bypass de preflight ni reemplazar el workflow por un fake. La E2E de inferencia real RTX 3060/A400 queda como validación de hardware separada; no se confunde con la prueba determinista de contratos y procesos.
+
+### Secuencia de aceptación
+
+1. Crear SQLite SCC y bootstrap del motor/workload con credenciales CI efímeras.
+2. Crear proyecto, plan publicado, Snapshot, autorización ALLOW, dispatch intent y reserva de presupuesto.
+3. Iniciar SCC HTTP, CAYU HTTP, worker nativo y los dos proveedores deterministas como procesos independientes.
+4. Enviar por HTTP el payload completo, incluido el alcance Snapshot, con bearer distinto de HMAC workload.
+5. Confirmar en SQLite SCC el estado SUBMITTED y en SQLite CAYU el único task ID determinista y receipt nativo.
+6. Esperar estado terminal de la tarea; inspeccionar worker ID y claim generation desde el TaskStore.
+7. Verificar receipt v2, seis sesiones con usage medido, ArtifactStore readback y digest.
+8. Ejecutar la reconciliación SCC sobre la inspección nativa y evidencia del artefacto.
+9. Reiniciar el worker y repetir lectura/reconciliación; no debe aparecer una segunda tarea ni un segundo artefacto distinto.
+10. Ejecutar variantes negativas: bearer inválido, workload token inválido/replay, autorización revocada/expirada, digest o Snapshot alterado, identidad/generación alteradas y conflicto de replay.
+
+**Estado:** diseño e inspección estática completados. El harness y sus resultados aún no están implementados ni ejecutados. CI de componentes verde no cierra este gate.
