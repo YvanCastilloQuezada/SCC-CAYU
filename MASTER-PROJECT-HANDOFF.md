@@ -776,3 +776,14 @@ Se integró el productor de autorización C11 en `LifecycleGovernanceService` me
 El flujo resultante prepara autorización e intent antes de construir el dossier C11; después el dossier final sigue sujeto a review humano y transición persistida mediante `advance()`. Se añadieron pruebas para el seam fail-closed y para la invariancia de base SQLite única.
 
 **Límite de integración:** todavía no se ha identificado un endpoint/API o caller productivo que instancie la factory y ejecute esta secuencia en runtime. No declarar integración productiva ni E2E. No se ejecutaron pytest ni migración SQLite. PR #52 permanece Draft, abierto y sin merge.
+
+
+## 28. Registro persistente Route C y recuperación de C6/C10 por identificador
+
+Se añadió `SQLiteRouteCStore` en `packages/opc_agents/src/opc_agents/route_c_store.py`, usando el mismo archivo SQLite canónico de SCC. Persiste dossiers y reviews Route C con digest, proyecto, solicitud y fase; las tablas son append-only mediante triggers, y las lecturas vuelven a verificar integridad y vínculo review→dossier. La reutilización de IDs solo se admite para contenido idéntico.
+
+`LifecycleGovernanceService` ahora puede recuperar C6/C10 y sus reviews por IDs persistidos mediante `authorize_route_c_stage_11_from_store()`. Verifica fase, decisión de aceptación y digest exacto antes de delegar a la autorización C11. La factory canónica crea este registro junto con el productor y exige la base SQLite SCC compartida.
+
+Se añadieron pruebas de persistencia/reapertura, integridad, inmutabilidad y asociación de review. No se ejecutaron.
+
+**Límite:** todavía no hay endpoints WSGI para registrar expedientes, registrar/revisar approvals o invocar C11 con identidad autenticada. El servicio durable existe, pero la capa HTTP y su autorización deben implementarse antes de declarar el flujo accesible en runtime. PR #52 sigue Draft y sin merge.
