@@ -52,7 +52,7 @@ class SCCAuthorizationAdapterTests(unittest.TestCase):
             "attempt_number": 1,
             "runtime_name": "cayu",
             "runtime_execution_id": "cayu-task-1",
-            "claim_owner": "workload:" + "a" * 64,
+            "submission_worker_id": "workload:" + "a" * 64,
             "updated_at": "2026-12-19T10:00:00+00:00",
         }
         self.adapter = SCCAuthorizationAdapter(
