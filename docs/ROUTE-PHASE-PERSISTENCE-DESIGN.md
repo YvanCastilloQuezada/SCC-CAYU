@@ -152,3 +152,21 @@ El contrato actual del recibo `scc.opportunity.dossier.receipt.v1` incluye `auth
 - Este CI valida el estado actual del repositorio; no demuestra la correlación completa receipt→intent descrita arriba.
 - La persistencia de `RoutePhaseId` sigue siendo diseño, no runtime.
 - La correlación completa del recibo de ejecución sigue siendo una brecha de contrato/enforcement identificada; no se declara cerrada.
+
+
+## 10. Implementación inicial del recibo v2 y límites restantes (2026-12-26)
+
+Se implementó una primera corrección del contrato de evidencia de oportunidad CAYU:
+
+- El productor emite `scc.opportunity.dossier.receipt.v2`.
+- El recibo incluye `dispatch_intent_ref` obtenido del objeto `VerifiedSCCAuthorization`, no de un valor libre producido por el agente.
+- El recibo incluye `snapshot_id`, `snapshot_digest_sha256` y `runtime_execution_id` tomados de la autorización verificada, con fallback al contexto de Snapshot que el flujo ya exige.
+- El verificador SCC exige que el recibo v2 coincida con `dispatch_intent_ref`, Snapshot ID/digest y runtime ID del OperationRequest persistido y contexto confiable.
+- El digest de evidencia SCC ahora incorpora autorización, intent, Snapshot/digest y runtime, además de los digests del artefacto y del uso.
+- Se añadieron pruebas negativas para intent ausente/alterado, Snapshot digest alterado y runtime_execution_id alterado.
+
+**Límite explícito:** esta implementación no demuestra todavía una identidad de workload/ejecutor separada del actor SCC ni recupera de nuevo el intent desde ExecutionGovernanceStore durante la verificación final del receipt. El intent se valida antes de ejecutar mediante `SCCAuthorizationAdapter`; la verificación final coteja su referencia con el OperationRequest persistido y el recibo. Para cerrar la cadena end-to-end falta que el verificador SCC consulte la fuente canónica del intent y valide su estado/runtime/scope al reconciliar la evidencia, además de incorporar una identidad autenticada de workload si el runtime la expone mediante contrato confiable.
+
+Los recibos v1 históricos no se reinterpretan como v2 ni se migran retroactivamente. La aceptación A12/C12 permanece condicionada a la correlación completa y a la identidad de ejecutor. No se declara cerrado el gate de aceptación ni habilitada producción.
+
+**Estado de pruebas:** se añadieron pruebas de contrato, pero el CI del nuevo HEAD debe finalizar antes de afirmar PASS. La implementación de RoutePhaseId continúa siendo una especificación, no enforcement runtime.
