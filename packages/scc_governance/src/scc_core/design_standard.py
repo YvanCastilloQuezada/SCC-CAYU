@@ -37,32 +37,32 @@ CRITICAL_CONTROLS = (
 ROUTES = {"A", "B", "C", "Q"}
 ROUTE_PHASES = {route: DESIGN_PHASES for route in ROUTES}
 PHASE_REQUIRED_FIELDS = {
-    0: {"mandate", "sponsor", "problem_statement"},
+    0: {"mandate", "sponsor", "problem_statement", "evidence_refs"},
     1: {"research_findings", "user_segments", "alternatives", "research_sources",
-        "sample_size", "confidence", "limitations"},
+        "sample_size", "confidence", "limitations", "evidence_refs"},
     2: {"options", "constraints", "preliminary_cost", "preliminary_risk",
-        "cost_range", "benefit_hypothesis", "option_comparison"},
+        "cost_range", "benefit_hypothesis", "option_comparison", "evidence_refs"},
     3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment",
-        "total_cost_of_ownership", "dependencies", "sensitivity_analysis", "delivery_capacity"},
+        "total_cost_of_ownership", "dependencies", "sensitivity_analysis", "delivery_capacity", "evidence_refs"},
     4: {"decision_ref", "decision", "rationale", "decision_criteria",
-        "rejected_options", "conditions", "decision_owner"},
+        "rejected_options", "conditions", "decision_owner", "evidence_refs"},
     5: {"requirements", "scope", "success_metrics", "out_of_scope",
-        "acceptance_criteria", "prioritization", "traceability"},
+        "acceptance_criteria", "prioritization", "traceability", "evidence_refs"},
     6: {"ux", "ui", "architecture", "adr_refs", "accessibility",
-        "usability_validation", "architecture_quality_attributes", "design_system_refs"},
+        "usability_validation", "architecture_quality_attributes", "design_system_refs", "evidence_refs"},
     7: {"threat_model", "integration_contracts", "test_strategy",
         "data_classification", "security_controls", "privacy_assessment",
-        "failure_modes", "observability"},
-    8: {"review_id"},
+        "failure_modes", "observability", "evidence_refs"},
+    8: {"review_id", "evidence_refs"},
     9: {"technical_specification", "implementation_plan", "baseline_acceptance_criteria",
-        "release_strategy", "rollback_strategy", "resource_baseline", "change_control"},
+        "release_strategy", "rollback_strategy", "resource_baseline", "change_control", "evidence_refs"},
 }
 ROUTE_INTAKE_FIELDS = {"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams", "Q": "quality_signal"}
 PHASE_ENUMS = {
     (4, "decision"): {"GO", "NO_GO", "CONDITIONAL_GO", "DEFER"},
 }
 PHASE_LIST_FIELDS = {
-    "user_segments", "alternatives", "research_sources", "options", "constraints",
+    "user_segments", "alternatives", "research_sources", "options", "constraints", "evidence_refs",
     "dependencies", "decision_criteria", "rejected_options", "conditions",
     "requirements", "success_metrics", "out_of_scope", "acceptance_criteria",
     "prioritization", "traceability", "adr_refs", "design_system_refs",
@@ -271,6 +271,15 @@ class DesignStandardStore:
             raise ValidationError("confidence must be between 0 and 1")
         if "recurrence_probability" in evidence and evidence["recurrence_probability"] > 1:
             raise ValidationError("recurrence_probability must be between 0 and 1")
+        for field in ("quality_baseline", "target_quality"):
+            if field in evidence and evidence[field] > 1:
+                raise ValidationError(f"{field} must be between 0 and 1")
+        if route == "Q" and phase == 1 and evidence["target_quality"] <= evidence["quality_baseline"]:
+            raise ValidationError("Route Q target_quality must exceed the measured quality_baseline")
+        if phase == 4 and evidence["decision"] == "CONDITIONAL_GO" and not evidence["conditions"]:
+            raise ValidationError("CONDITIONAL_GO requires explicit decision conditions")
+        if phase == 4 and evidence["decision"] == "NO_GO" and not evidence["rejected_options"]:
+            raise ValidationError("NO_GO requires documented rejected options")
         for field in PHASE_OBJECT_FIELDS:
             if field in evidence and (not isinstance(evidence[field], dict) or not evidence[field]):
                 raise ValidationError(f"{field} must be a non-empty object")
