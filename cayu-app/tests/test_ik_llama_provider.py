@@ -157,10 +157,8 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
         f"\\nHTTP requests observed by test server: {requests!r}"
     )
     assert "IK_LLAMA_CI_INFERENCE_OK" in completed.stdout
-    assert [path for path, _ in requests] == ["GET /v1/models", "POST /v1/chat/completions"]
-    _, models_payload = requests[0]
-    assert models_payload == {}
-    path, payload = requests[1]
+    assert len(requests) == 1
+    path, payload = requests[0]
     assert path == "POST /v1/chat/completions"
     assert payload["model"] == "ci-model"
     assert payload["stream"] is True
