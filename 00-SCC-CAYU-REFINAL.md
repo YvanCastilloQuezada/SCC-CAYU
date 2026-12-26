@@ -1461,3 +1461,17 @@ Se amplió `packages/opc_agents/src/opc_agents/governance_gate.py` para admitir 
 Se añadieron pruebas para persistencia C1–C12 (incluido C12), rechazo de rutas/fases inválidas, rechazo sin contratos C y migración de un ledger A/B con decisión y transición preexistentes. La prueba de migración comprueba conservación de registros, integridad referencial y trigger append-only.
 
 **Estado:** cambios y pruebas escritos en la rama de integración. No se ejecutó pytest ni se ejecutó la migración en un entorno local durante esta intervención. Hasta ejecutar las pruebas sobre el HEAD exacto y validar una copia de base real, la migración queda pendiente de verificación. No declarar Ruta C completa, gates G0–G11 aplicados ni E2E.
+
+## 24.16 Corrección del esquema SQLite para transiciones C en bases nuevas — 2026-12-26
+
+La revisión posterior de governance_gate.py detectó una divergencia en el esquema de inicialización: la tabla governance_decisions admitía A/B/C, pero lifecycle_transitions de una base nueva seguía restringida a A/B. Además, authorize_transition rechazaba C aunque record_decision y commit_transition ya contemplaban el flujo de transición.
+
+Corrección implementada en el mismo store:
+- El esquema de lifecycle_transitions para bases nuevas admite A/B/C.
+- authorize_transition admite C y aplica límites de aplicación A1–A10, B1–B7 y C1–C12.
+- La migración de bases A/B existentes mantiene su reconstrucción transaccional y los registros históricos.
+- Se añadió una prueba que construye el store desde una base nueva y persiste/recupera una transición C12 completa.
+
+La restricción SQL de etapa continúa siendo el rango estructural 1–12; los límites diferenciados A/B/C se validan en la capa de aplicación. La migración y la nueva prueba siguen sin ejecución local: el cambio corrige la inconsistencia por inspección del código y añade cobertura, pero no se declara PASS.
+
+**Límite vigente:** el servicio de ciclo de vida aún requiere doce contratos C explícitos y no existen en este cambio verificadores de dominio C por fase. Tampoco se demuestra enforcement G0–G11 ni E2E. No se habilita producción.
