@@ -356,49 +356,104 @@ Ya no se debe trabajar en diseñar ni conectar el dispatcher. La siguiente prueb
 
 ---
 
-## 14. Cobertura añadida — endpoint HTTP de despacho CAYU
+## 14. Reconciliación de la línea workload identity sobre el stack canónico
 
-Se añadió en `cayu-app/tests/test_web_app.py` la prueba:
+**Corte:** 2026-12-23.
 
-`test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge`
+### 14.1 Rama de integración vigente
 
-Comprueba contra el router FastAPI real:
-- rechazo del Bearer incorrecto (401);
-- rechazo del payload con campos adicionales (422);
-- aceptación del payload con el conjunto exacto de campos;
-- invocación de `submit_opportunity_evaluation` con la instancia CAYU, el payload, el cliente SCC configurado y una identidad de worker generada por el servidor;
-- respuesta con el task ID, task type, intent y estado SUBMITTED devueltos por el puente.
+Los PR #29–#32 estaban basados en la rama antigua de PR #27 y contenían divergencia de ancestros. Se creó una sucesora que parte del PR #34 sincronizado:
 
-**Alcance:** prueba de contrato HTTP in-process. El cliente SCC y el puente de despacho se sustituyen por dobles en esta prueba; no demuestra interacción HTTP real SCC↔CAYU, persistencia del task store ni ejecución del worker. No se debe contabilizar como E2E completa.
+- PR #34: feat/scc-governance-resource-revisions-sync-20261223
+- PR #36: feat/scc-workload-identity-stack-sync-20261223
+- Runtime code commit PR #36: bb0601d116f6ac862697e7616e80dd2eff58cbdc
+- Latest PR #36 head: accc31eaf09fe49acd5407a1960e2adf389ec388 (documentation-only)
+- Compare PR #34 → PR #36: fast-forward only, zero commits behind.
+- Cambios trasladados: 23 archivos de la línea PR #29–#32.
+- Se excluyeron los tres archivos del registro de revisiones de recursos; PR #34 conserva sus versiones endurecidas.
+- El árbol final incluye la implementación de bootstrap de motor/principal, el servicio SCC aislado, la identidad HMAC y la prueba HTTP cross-process.
+- Los PR originales #29–#32 permanecen abiertos/draft y sin modificar. No fusionar sus ramas antiguas sobre el stack sincronizado.
 
-**Estado de ejecución:** commit creado en GitHub; la prueba no se ha ejecutado en este entorno y no se ha lanzado GitHub Actions. El siguiente criterio sigue siendo la E2E multiproceso con SCC HTTP, cliente/dispatch reales, task store CAYU nativo, worker separado y recibo verificable.
+### 14.2 CI de la sucesora
 
-## 15. Prueba adicional: ciclo de despacho SCC en proceso HTTP independiente
+Workflow Tests #766, commit bb0601d116f6ac862697e7616e80dd2eff58cbdc: **SUCCESS**.
 
-Se añadió `test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle` en `packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py`.
+Trabajos completados:
+- cayu-app: SUCCESS; cayu check, pytest y OPC ArtifactStore adapter tests.
+- scc_governance: SUCCESS; suite completa.
+- scc-container: SUCCESS; build y smoke de liveness aislado del servicio SCC.
+- opc_agents: SUCCESS; pruebas unitarias y adaptadores.
 
-La prueba prepara un proyecto, tarea y plan publicado; crea una autorización ALLOW y un único intent con digest de la solicitud. Después inicia un proceso SCC WSGI independiente y usa el `SCCDispatchClient` real para ejecutar por HTTP:
+El smoke de contenedor valida el arranque/liveness aislado. No acredita bootstrap productivo, provisión de secretos, claim real de un worker CAYU ni ejecución E2E completa.
 
-1. lectura del intent PREPARED;
-2. claim autenticado con token HMAC de workload;
-3. transición SUBMISSION_STARTED con fencing token;
-4. registro del runtime CAYU y su ID determinista;
-5. lectura posterior desde la conexión SQLite del proceso de prueba para verificar estado, fencing token e identidad persistida.
+### 14.3 Alcance real de la prueba cross-process incluida
 
-**Alcance preciso:** cubre el ciclo de gobierno y despacho SCC real entre procesos, incluido HMAC/JTI, lease/fencing y persistencia. No crea aún una tarea en el TaskStore real de CAYU ni arranca el worker real; por tanto no se declara E2E SCC→CAYU completa. No ejecutada localmente al registrar el commit; no se ha solicitado un workflow nuevo.
+La prueba test_scc_cross_process_workload_e2e.py inicia un proceso SCC independiente y prueba la frontera HTTP/HMAC, el rechazo de credenciales inválidas y replay de JTI. No invoca el POST CAYU de oportunidad, no ejecuta el worker nativo CAYU y no demuestra el recibo durable de extremo a extremo.
 
-## 16. Prueba de integración SCC HTTP → endpoint CAYU → TaskStore nativo
+Por tanto, mantener el estado global **E2E COMPLETA NO APROBADA**. La implementación de workload identity y el servicio SCC están sincronizados y pasan CI; falta la prueba real de ejecución entre SCC y CAYU.
 
-Se añadió `test_real_scc_process_dispatches_one_native_cayu_task_over_http` en `cayu-app/tests/test_web_app.py`.
+### 14.4 Snapshot v1 existente en el repositorio SCC — no recrear
 
-Esta prueba sube el nivel de integración anterior:
-- prepara en SQLite una tarea SCC, un plan publicado, una autorización ALLOW y un único intent;
-- inicia SCC como proceso WSGI independiente;
-- configura el endpoint CAYU y su `SCCDispatchClient` real contra ese proceso;
-- invoca el endpoint HTTP de máquina a máquina de CAYU;
-- permite que el puente real consulte, reclame y registre el intent mediante HMAC/JTI y fencing;
-- crea la tarea mediante `CayuApp.create_task` y el TaskStore nativo;
-- verifica por la API pública del TaskStore que la tarea conserva el ID determinista, autorización, intent y digest exactos;
-- verifica en SQLite que SCC persiste `SUBMITTED`, `runtime_name=cayu` y el mismo ID de tarea.
+La búsqueda inter-repositorios corrigió la conclusión anterior. El Snapshot ya está implementado en el repositorio separado `YvanCastilloQuezada/SCC`, PR #7, rama `feat/copilot-http-integration-hardening`, head `fa8e5dca240242692f5bc536084cea3c1dff00d7`:
 
-**Límite:** la prueba cubre SCC real en proceso separado y despacho HTTP hacia el TaskStore CAYU real (en esta prueba, store en memoria). No arranca el worker nativo ni prueba todavía la ejecución del workflow, la publicación del artefacto o la reconciliación final. No se contabiliza como E2E completa. No se ha ejecutado localmente ni se ha iniciado un workflow adicional.
+- `src/scc_core/project_context_snapshot.py`: `ProjectContextSnapshotBuilder`, contrato `scc.project_context_snapshot` v1.0, canonical JSON y SHA-256 `snapshot_digest`.
+- `src/scc_core/project_context_snapshot_store.py`: persistencia inmutable, idempotencia por proyecto/clave, aislamiento de lectura y triggers SQLite contra UPDATE/DELETE.
+- `src/scc_core/api.py`: rutas POST/GET de Snapshots y autorización explícita del Snapshot.
+- `tests/test_project_context_snapshot.py` y `tests/test_project_context_snapshot_store.py`: pruebas del builder y store.
+
+El Snapshot v1 incluye proyecto, baseline aprobado y su aprobación, objetivo, plan publicado, tarea, identidad principal, acción, clave idempotente, solicitud, alcance, presupuesto, prompt work package y contexto/memorias aceptadas con procedencia. No sustituirlo por un digest improvisado del plan.
+
+**Límite de integración confirmado:** el paquete `packages/scc_governance` de la rama SCC-CAYU inspeccionada no contiene esos dos módulos ni las rutas Snapshot. El cliente/worker CAYU actual tampoco conserva ni verifica `snapshot_id` y `snapshot_digest` en la tarea y el recibo. Por tanto, el Snapshot existe en SCC, pero no está integrado de extremo a extremo en el stack SCC-CAYU.
+
+### 14.5 Divergencia entre los PR de los dos repositorios
+
+En `YvanCastilloQuezada/SCC`:
+- PR #7 sigue abierto y contiene Snapshot v1 y su ruta de autorización.
+- PR #13 sigue abierto sobre una base anterior; su head `e44e704366135b443ca6e7c1d0601d596a113eaa` no contiene las rutas Snapshot ni importa el builder/store.
+- Compare PR #7 head → PR #13 head: **diverged**, 403 commits ahead y 29 behind. No fusionar directamente esas ramas.
+- La implementación de PR #7 es la fuente existente que debe preservarse; PR #13 aporta trabajo de autorización/dispatch y reconciliación que requiere reconciliación selectiva.
+
+En `YvanCastilloQuezada/SCC-CAYU`, PR #36 sincroniza identidad, servicio y worker, pero su copia SCC actual no incorpora el Snapshot v1 del otro repositorio.
+
+No duplicar el Snapshot Store ni construir un segundo Snapshot en CAYU. El siguiente cambio debe consumir el Snapshot persistido y autorizado por SCC, propagando el mismo ID/digest a la tarea y recibo CAYU.
+
+### 14.6 Contrato que debe cerrar la integración
+
+1. SCC construye y persiste una sola vez el Snapshot v1.
+2. SCC autoriza el digest exacto del Snapshot. La autorización previa se recupera por su referencia; dispatch no crea otra autorización.
+3. El intent conserva la correlación con `snapshot_id`, `snapshot_digest`, `authorization_id`, `request_digest` y clave idempotente.
+4. El payload de CAYU transporta los campos exactos del Snapshot y la autorización existente; CAYU rechaza cualquier discordancia.
+5. La tarea nativa CAYU persiste ambos campos; el worker los verifica mediante el adaptador SCC.
+6. El recibo durable incluye Snapshot ID/digest, autorización, intent, request digest, tarea, runtime execution ID, identidad autenticada del ejecutor y fencing token.
+7. Readback y reconciliación verifican el mismo conjunto de identidades y digests; fallos/reintentos reutilizan la autorización, intent y tarea existentes.
+
+La integración debe reutilizar `ProjectContextSnapshotBuilder` y `ProjectContextSnapshotStore` existentes en SCC. Portar o sincronizar módulos solo después de reconciliar sus dependencias ACL/baseline y la divergencia PR #7/#13; no sobrescribir las revisiones de recursos ni el gobierno actual de PR #34/#36.
+
+### 14.7 Próximo trabajo único
+
+La siguiente implementación debe cerrar dos integraciones relacionadas, en este orden:
+
+**A. Reconciliar la autoridad SCC existente**
+1. Crear una sucesora de integración en el repositorio SCC que combine selectivamente Snapshot v1 de PR #7 con las APIs de autorización/dispatch y el trabajo único de PR #13. No hacer merge directo de sus ramas divergentes.
+2. Preservar ACL, baseline approval, preauthorization resolver y la regla de que dispatch solo consume autorización previa.
+3. Confirmar el contrato HTTP final para crear/leer Snapshot, autorizarlo una vez y despachar por referencia exacta.
+
+**B. Consumir Snapshot desde CAYU 0.28.0**
+1. Ampliar el contrato del cliente/dispatcher CAYU para recibir `snapshot_id` y `snapshot_digest` desde SCC.
+2. Persistir ambos en la tarea determinista, sin alterar el ID ni generar una autorización nueva.
+3. Hacer que `SCCAuthorizationAdapter` verifique la autorización/intent existentes y el vínculo Snapshot/digest.
+4. Incluir Snapshot ID/digest, autorización, intent, request digest y ejecutor en el resultado/recibo.
+5. Verificar readback y recuperación con procesos y stores temporales independientes.
+
+El harness debe usar las rutas activas, el worker nativo CAYU y ArtifactStore real. Solo la inferencia externa puede ser determinista/stub. No usar credenciales productivas, no habilitar side effects ni fusionar PRs automáticamente.
+
+### 14.8 CI inter-repositorios verificado
+
+Repositorio `YvanCastilloQuezada/SCC`:
+- PR #7 Snapshot source, head `fa8e5dca240242692f5bc536084cea3c1dff00d7`: workflow Tests run `50995886529` **SUCCESS**.
+- PR #13 dispatch/API line, observed run `51253965616`: **FAILURE**, 133 passed / 2 failed.
+  - `test_dispatch_intent_lifecycle_requires_authenticated_worker_identity`: intenta registrar un motor que ya existe y recibe `ConflictError: motor_id is already registered`.
+  - `test_opportunity_intent_dispatch_calls_cayu_only_after_scope_and_digest_checks`: esperaba `202 Accepted`, obtuvo `403 Forbidden`.
+- No se debe usar el CI verde de PR #7 para declarar verde el head de PR #13 ni asumir que ambas ramas están reconciliadas.
+
+Los fallos de PR #13 deben corregirse en la sucesora reconciliada, no mediante cambios oportunistas en la rama divergente. Mantener las pruebas de Snapshot v1 y añadir regresiones para autorización única, principal con ACL correcta, motor preexistente/idempotente y despacho del Snapshot persistido.
