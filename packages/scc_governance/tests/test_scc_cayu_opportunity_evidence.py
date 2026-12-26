@@ -276,3 +276,15 @@ def test_rejects_receipt_without_dispatch_intent_reference():
             raw, context, request=request,
             artifact_reader=lambda runtime_id, artifact_id: artifact,
         )
+
+
+def test_rejects_receipt_with_different_runtime_execution_id():
+    raw, context, request, artifact = _fixture()
+    raw["result"]["receipt"]["runtime_execution_id"] = "cayu-runtime-other"
+    artifact["receipt"] = raw["result"]["receipt"]
+
+    with pytest.raises(CayuEvidenceError, match="runtime_execution_id"):
+        verify_cayu_opportunity_evidence(
+            raw, context, request=request,
+            artifact_reader=lambda runtime_id, artifact_id: artifact,
+        )
