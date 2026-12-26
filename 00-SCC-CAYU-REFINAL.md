@@ -2000,3 +2000,12 @@ La revisión de código de la rama documental identificó dos brechas que impide
 **Bloqueo de aceptación:** no declarar el lifecycle A/B/C endurecido en runtime hasta resolver ambos puntos con migración compatible, pruebas de secuencia/rechazo, replay, concurrencia y recuperación. No basta con añadir una validación solo en memoria o en el servicio HTTP; el control de orden debe ser transaccional en el almacén canónico SCC.
 
 La verificación anterior es una inspección estática del código en `docs/intake-evaluation-sequence-20261226`; no es resultado de pruebas ejecutadas.
+
+
+## 8.2 Separación de fases canónicas y contratos históricos de Ruta A — 2026-12-26
+
+Se establece que las doce fases canónicas A1–A12 de `project_intake.py` representan el proceso de producto y gobernanza del encargo. Los diez contratos A1–A10 de `LifecycleGovernanceService` representan contratos históricos de dossier/revisión y entrega. No son dos numeraciones equivalentes. El ledger de transiciones ahora exige el prefijo completo de contratos históricos y congela la ruta A/B/C por proyecto/solicitud, pero esto no acredita por sí solo el cumplimiento persistente de las doce fases canónicas.
+
+La correspondencia de cobertura, los contratos existentes y las brechas se registran en [docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md](docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md). La arquitectura objetivo mantiene identidades separadas `RoutePhaseId` y `LifecycleContractId`, y requiere un registro persistente de fases canónicas en el almacén SCC existente, con evidencia, autoridad, digest, replay, concurrencia y recuperación. No se renumeran ni migran automáticamente expedientes históricos.
+
+**Evidencia CI:** el workflow completo del PR #56 sobre HEAD `f0c3e28f5c0f80230290ef06891ed3762fbb23b7` finalizó en `success` en los cuatro jobs: `opc_agents`, `cayu-app`, `scc_governance` y `scc-container`. Este resultado no constituye E2E integral ni demuestra enforcement individual de las doce fases Route A.
