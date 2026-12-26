@@ -49,7 +49,7 @@ def register_opportunity_evaluation_task_type(app: CayuApp) -> None:
         TaskTypeSpec(
             name=OPPORTUNITY_EVALUATION_TASK,
             description=(
-                "Five-phase OPC opportunity evaluation. SCC authorization is "
+                "Five-phase OPC opportunity evaluation with six model contributions, including independent SCC review. SCC authorization is "
                 "verified before model inference and revalidated at phase boundaries."
             ),
             input_schema=OPPORTUNITY_EVALUATION_INPUT_SCHEMA,
