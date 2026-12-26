@@ -395,3 +395,61 @@ def test_dispatch_bridge_replays_real_sqlite_creation_receipt_after_process_rest
             await second_app.aclose()
 
     asyncio.run(exercise())
+
+
+def test_dispatch_bridge_concurrent_sqlite_connections_replay_one_native_operation(tmp_path):
+    """Two independent CAYU stores race on one SCC intent without duplicating it."""
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from cayu.tasks import TaskQuery
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    async def exercise():
+        database = tmp_path / "cayu-concurrent-native-task-store.sqlite"
+        request = valid_request()
+        task_id = "scc-opportunity-intent-1"
+
+        def submitted_client():
+            client = FakeDispatchClient(state="SUBMITTED")
+            client.intent.update(
+                request_digest=request["request_digest"],
+                runtime_name="cayu",
+                runtime_execution_id=task_id,
+            )
+            return client
+
+        first_app = CayuApp(
+            task_store=SQLiteTaskStore(database),
+            enable_logging=False,
+        )
+        second_app = CayuApp(
+            task_store=SQLiteTaskStore(database),
+            enable_logging=False,
+        )
+        register_opportunity_evaluation_task_type(first_app)
+        register_opportunity_evaluation_task_type(second_app)
+        try:
+            results = await asyncio.gather(
+                submit_opportunity_evaluation(
+                    first_app,
+                    request=request,
+                    scc_dispatch_client=submitted_client(),
+                    worker_id="concurrent-worker-1",
+                ),
+                submit_opportunity_evaluation(
+                    second_app,
+                    request=request,
+                    scc_dispatch_client=submitted_client(),
+                    worker_id="concurrent-worker-2",
+                ),
+            )
+            assert [task.id for task in results] == [task_id, task_id]
+            assert results[0].input == results[1].input
+            tasks = await first_app.task_store.list_tasks(TaskQuery())
+            assert len(tasks) == 1
+            assert tasks[0].id == task_id
+        finally:
+            await first_app.aclose()
+            await second_app.aclose()
+
+    asyncio.run(exercise())
