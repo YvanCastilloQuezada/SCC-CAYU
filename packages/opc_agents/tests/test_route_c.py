@@ -42,6 +42,7 @@ def phase_input(stage, previous=None, previous_review=None, **overrides):
         values["snapshot_id"] = "SNAP-C-001"
         values["snapshot_digest_sha256"] = "c" * 64
     if stage == 11:
+        values["authorized_workstream_ids"] = ("new-api", "shared-auth")
         values["snapshot_id"] = "SNAP-C-001"
         values["snapshot_digest_sha256"] = "c" * 64
         values["authorization_ref"] = "scc-auth://AUTH-C-001"
