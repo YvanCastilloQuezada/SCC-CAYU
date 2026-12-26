@@ -1,7 +1,7 @@
-"""Central SCC lifecycle orchestration across Route A and Route B.
+"""Central SCC lifecycle orchestration across Route A, Route B and explicitly supplied Route C contracts.
 
 This service composes the existing dossier/review verifiers with the persistent
-Governance Gate. It does not execute CAYU tasks or authorize external side effects.
+Governance Gate. Route C has no implicit verifier: callers must inject its twelve verified contracts. It does not execute CAYU tasks or authorize external side effects.
 """
 from __future__ import annotations
 
@@ -82,17 +82,19 @@ class LifecycleGovernanceService:
         governance_store: SQLiteGovernanceStore,
         *,
         route_a_contracts: Mapping[int, LifecycleContract] | None = None,
-        route_b_contracts: Mapping[int, LifecycleContract] | None = None,
+        route_b_contracts: Mapping[int, LifecycleContract] | None = None,\n        route_c_contracts: Mapping[int, LifecycleContract] | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
         self.governance_store = governance_store
         self.route_a_contracts = dict(route_a_contracts or _route_a_contracts())
-        self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())
+        self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())\n        self.route_c_contracts = dict(route_c_contracts) if route_c_contracts is not None else None
         if set(self.route_a_contracts) != set(range(1, 11)):
             raise ValueError("Route A must define contracts for stages 1 through 10")
         if set(self.route_b_contracts) != set(range(1, 8)):
             raise ValueError("Route B must define contracts for stages 1 through 7")
+        if self.route_c_contracts is not None and set(self.route_c_contracts) != set(range(1, 13)):
+            raise ValueError("Route C must define explicit contracts for stages 1 through 12")
 
     @staticmethod
     def _field(value: Any, name: str) -> Any:
@@ -115,8 +117,12 @@ class LifecycleGovernanceService:
         """Persist a transition only after both contract and governance checks."""
         normalized_route = route.strip().upper() if isinstance(route, str) else ""
         contracts = {"A": self.route_a_contracts, "B": self.route_b_contracts}
+        if normalized_route == "C":
+            if self.route_c_contracts is None:
+                raise LifecycleServiceError("Route C requires twelve explicit dossier/review contracts")
+            contracts["C"] = self.route_c_contracts
         if normalized_route not in contracts:
-            raise LifecycleServiceError("route must be A or B")
+            raise LifecycleServiceError("route must be A, B or C")
 
         stage = self._field(dossier, "stage")
         if isinstance(stage, bool) or not isinstance(stage, int):
