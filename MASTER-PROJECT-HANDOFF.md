@@ -1785,3 +1785,8 @@ Se añadió `packages/opc_agents/tests/test_protection_and_inference_presets.py`
 ### 13.13 Ajuste de prueba de mapeo GPU
 
 El unit file usa `SCC_LLAMA_3060_DEVICE`/`SCC_LLAMA_A400_DEVICE` desde EnvironmentFile, no literales CUDA0/CUDA1 en ExecStart. Se ajustó la prueba para verificar variables y valores efectivos del env example, conservando endpoints independientes. Commit `d63f8cfc14a77a40407b80031b7349f866a526cf`. CI pendiente.
+
+
+### 13.14 Preflight del worker y recibo v2
+
+Se endureció el preflight del worker CAYU para exigir los seis agentes, incluido `scc.reviewer`. Las pruebas comprueban que la ausencia del reviewer bloquea el arranque antes del preflight GPU y que el handler reporta receipt v2 con executor identity y claim generation. Commits `95c10c8390d6272b8c8a3211bf7c955ac6c07d6a`, `3d34a4b0af235b984c8620660cbae05572aafbca`. CI pendiente.
