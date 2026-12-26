@@ -1642,3 +1642,21 @@ Corrección aplicada:
 - Se releyó el archivo desde la rama y se verificó que no quedan secuencias literales `\\n`, que la firma contiene el parámetro y que el handler conserva la resolución de principal y comprobación de permiso antes de delegar.
 
 **Estado de verificación:** corrección escrita y releída en GitHub. No se ejecutó compilación Python, pytest ni prueba HTTP en runtime; no se declara PASS. El composition root sigue sin estar identificado/conectado: la fachada solo queda operativa cuando el ensamblador real de la aplicación inyecta `route_c_application`, el resolver de principal y el resolver confiable de credenciales. Tampoco existen aún endpoints de alta/consulta de dossiers y reviews. PR #52 continúa Draft, abierto y sin merge.
+
+
+## 24.28 Auditoría del composition root SCC y frontera de despliegue — 2026-12-26
+
+Se inspeccionó el árbol real de la rama, no solo búsquedas de símbolos. Resultado:
+
+- `cayu-app/app.py` declara explícitamente ser el composition root de CAYU 0.28.0. Construye `CayuApp`, stores operativos, provider, environment, agentes y task types. Es el ensamblador del motor operativo y no debe recibir la autoridad ni el ledger de SCC.
+- `cayu-app/run.py` invoca `run_project_entrypoint(build_app, ...)`; `deploy/entrypoint.sh`, `Dockerfile` y `compose.yaml` despliegan únicamente el servidor generado CAYU. No son un servidor SCC ni un composition root SCC.
+- `packages/scc_governance/src/scc_core/api.py` expone `create_app(service, bearer_token, ...)`, pero no existe en el árbol inspeccionado un módulo de producción que construya `SCCService`, `SQLiteStore`, `SQLiteGovernanceStore`, `ExecutionGovernanceStore`, `RouteCLifecycleApplication` y sus resolvers y luego entregue la app a un servidor WSGI.
+- Los usos localizados de `create_app()` pertenecen a pruebas. No se debe confundir la construcción de la app de pruebas con un servidor desplegable.
+- `SCCService` usa `DenyByDefaultAuthorizer` cuando no recibe política; su dispatch exige un `GovernedDispatchCoordinator`. No es seguro construir un composition root que sustituya estos componentes por credenciales, identidades o políticas ficticias.
+- `RouteCExecutionAuthorizationService` requiere un `ExecutionPolicy` real, un ledger humano, un almacén de ejecución y credenciales/resolvers confiables. La API C11 requiere además un `principal_resolver` autenticado y el permiso `route-c:authorize-execution`. Ninguno debe derivarse de valores del body HTTP ni de valores hardcodeados.
+
+**Conclusión arquitectónica:** el composition root que falta es el de SCC, no el de CAYU. Debe residir en la frontera de despliegue/gobierno SCC y ensamblar las dependencias propietarias de SCC. No se añadió un factory improvisado ni se modificó `cayu-app/app.py`: hacerlo acoplaría el control plane a la aplicación operativa y ocultaría la ausencia de identidad/política/secret management de producción.
+
+**Contrato mínimo para implementarlo:** (1) ruta y permisos del archivo SQLite SCC canónico; (2) fuente de credenciales del ledger humano y resolver de principal autenticado; (3) proveedor de política SCC versionada y deny-by-default; (4) adaptador de runtime CAYU autenticado; (5) configuración de bearer/service secret desde entorno o secret manager, nunca desde código; (6) lifecycle, execution governance y Route C store apuntando al mismo archivo SQLite; (7) health/readiness y cierre ordenado de recursos. La factory debe fallar al arrancar si falta cualquier dependencia obligatoria y no debe habilitar dispatch por defecto.
+
+**Estado:** auditoría estructural completada con archivos y responsabilidades identificados. No existe evidencia de un servidor SCC productivo en esta rama. No se creó ni activó uno porque los proveedores confiables de identidad, credenciales y política no están configurados/identificados. No se ejecutaron pruebas. PR #52 continúa sin merge y sin activación productiva.
