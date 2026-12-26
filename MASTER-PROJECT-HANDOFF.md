@@ -897,3 +897,8 @@ No se configuraron secretos reales ni se ejecutó E2E entre servicios. Próximo 
 Tras la primera ejecución de CI de la absorción se detectaron fallos adicionales. Se portó el cliente SCCDispatchClient con emisión HMAC por operación y JTI único; se cambió SCC API para derivar el worker ID de issuer+subject autenticados (SHA-256 namespaced), y se rechazó worker_id en el body. Se añadió el contrato de doce fases Route C, se corrigió la conservación/verificación de decisiones C6 en fases 7–12, se corrigió el test de SQLite relativo/absoluto, se alineó la lectura del digest de Snapshot con `approved_snapshot_digest` del Dispatch Intent y se corrigió la referencia a HTTPError en E2E multiproceso.
 
 El workflow anterior a estas correcciones falló en esos puntos. No declarar PASS por el hecho de haber escrito las correcciones. El nuevo CI sobre el HEAD actualizado debe confirmar los cuatro jobs y los logs. PR #52 sigue Draft, abierto y sin merge.
+
+
+## 41. Segunda corrida CI: 3 jobs PASS y un test de firma corregido — 2026-12-26
+
+Workflow `51893144272`, HEAD `ee9e09f16c8082607e3450a1d91a641cd8b54e76`: CAYU `cayu check` + pytest + ArtifactStore PASS; contenedor SCC build/liveness PASS; OPC Agents PASS; SCC Governance 601 passed, 1 failed, 34 subtests passed. El único fallo era un test que modificaba el último carácter Base64URL de la firma HMAC, sin garantizar un cambio en los bytes decodificados por los bits de padding. Se corrigió el test para modificar un carácter significativo de la firma. Corrección publicada en HEAD `1ba81627395593b4806eec4125818887e72124ae`; aún sin workflow nuevo asociado. Reejecutar SCC Governance antes de declarar suite verde.
