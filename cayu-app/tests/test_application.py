@@ -4,6 +4,7 @@ from cayu.storage import InMemoryKnowledgeStore
 from cayu.evals import ScriptedModelProvider
 from cayu.sessions import InMemorySessionStore
 from cayu.tasks import InMemoryTaskStore
+import pytest
 
 from app import build_app
 
@@ -45,3 +46,14 @@ def test_large_tool_results_become_artifacts() -> None:
     projection = manifest.runtime.tool_result_projection_policy
     assert (projection is not None) is True
     assert ("read_file" in tools) is True
+
+
+def test_application_rejects_postgresql_database_url(monkeypatch) -> None:
+    from configuration.storage import build_stores
+
+    monkeypatch.setenv(
+        "CAYU_DATABASE_URL",
+        "postgresql://not-used:secret@127.0.0.1:5432/not-used",
+    )
+    with pytest.raises(RuntimeError, match="SQLite-only"):
+        build_stores()
