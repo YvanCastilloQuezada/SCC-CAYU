@@ -536,6 +536,21 @@ class ExecutionGovernanceStore:
             conn.commit()
         return self._authorization(row)
 
+    def get_authorization_by_idempotency_key(
+        self, idempotency_key: str
+    ) -> ExecutionAuthorization | None:
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip():
+            raise ValidationError("idempotency_key is required")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT auth.* FROM execution_authorizations AS auth
+                   JOIN authorization_idempotency AS idem
+                     ON idem.authorization_id=auth.authorization_id
+                   WHERE idem.idempotency_key=?""",
+                (idempotency_key.strip(),),
+            ).fetchone()
+        return None if row is None else self._authorization(row)
+
     def get_authorization(self, authorization_id: str) -> ExecutionAuthorization:
         with closing(self._connect()) as conn:
             row = conn.execute(
