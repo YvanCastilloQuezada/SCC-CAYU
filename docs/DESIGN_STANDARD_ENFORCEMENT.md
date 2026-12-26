@@ -18,6 +18,10 @@ This implementation makes part of section 22 of `00-SCC-CAYU-REFINAL.md` executa
 - Baseline freeze: requires phases 0–9 READY, all eleven artifact types present and independently reviewed, all nine controls recorded with no latest FAIL, and a formal APPROVED design review. The frozen manifest is digest-bound.
 - Execution authorization binding and acceptance records are bound to the exact Snapshot ID and digest.
 
+## Phase evidence contracts
+
+Each phase now validates a typed set of required evidence keys rather than accepting any non-empty JSON object. Discovery requires research findings, user segments and alternatives; prefeasibility requires options, constraints, preliminary cost and risk; feasibility requires technical/economic assessment, schedule and risk; investment decision requires an SCC decision reference, decision and rationale; product definition requires requirements, scope and success metrics; UX/UI/architecture requires UX, UI, architecture and ADR references; security/integration/tests requires threat model, integration contracts and test strategy; formal review requires a review reference; baseline preparation requires technical specification, implementation plan and acceptance criteria. Intake also requires a route-specific case key for A, B, C or Q.
+
 ## API
 
 All routes require the SCC API bearer boundary plus an injected trusted principal resolver. The permission requirements are:
