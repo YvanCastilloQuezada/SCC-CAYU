@@ -151,3 +151,37 @@ Se añadieron pruebas para A/B y para C (partición NEW/EXISTING/SHARED, owners 
 6. Recibir resultados/artefactos; Project Director actualiza observaciones, QCID evalúa evidencia y Copilot comunica bloqueos/decisiones.
 7. Avanzar solo mediante el gate SCC existente y aceptación del expediente exacto. Nunca por la mera finalización de una tarea CAYU.
 8. Probar Ruta A, B y C en escenarios independientes, incluyendo rechazo, workstreams huérfanos, interfaces SHARED incompletas, reintento, recuperación y aislamiento entre proyectos.
+
+
+## Reconciliación normativa del ingreso — 2026-12-26
+
+La recepción del usuario ocurre por Copilot. El contrato `build_project_intake(event)` es un selector determinista de ruta y propuesta inicial de asignación; **no es por sí solo el registro administrativo SCC**, no valida la necesidad, no decide inversión y no autoriza ejecución. La integración debe preservar la solicitud original y su expediente en SCC.
+
+La secuencia de decisión queda endurecida de la siguiente manera:
+
+1. Copilot recibe la necesidad y distingue solicitud original, hechos, hipótesis y vacíos.
+2. SCC registra el encargo en estado recibido/pendiente de evaluación. Registrar no equivale a aprobar.
+3. Memory Manager recupera contexto y procedencia.
+4. Project Director organiza el expediente y propone la clasificación preliminar A/B/C. La ruta puede revisarse con nueva evidencia.
+5. Discovery investiga la necesidad real, problema, usuarios, contexto, causas y alternativas.
+6. Prefactibilidad filtra opciones y riesgos.
+7. Factibilidad desarrolla escenarios, costos, recursos, arquitectura viable, dependencias y riesgos.
+8. SCC decide explícitamente si se avanza a definición, se autoriza un piloto limitado, se devuelve, se aplaza o se rechaza.
+9. Solo después de decisión favorable se formalizan objetivos, alcance, requisitos, indicadores y criterios de aceptación.
+10. Diseño, revisión formal, Design Package y Snapshot preceden a la autorización exacta de ejecución.
+11. CAYU ejecuta únicamente el trabajo autorizado; QCID/SCC verifican y aceptan de forma independiente.
+
+La salida `lifecycle_phases` de intake representa la secuencia de ruta, pero no demuestra que el runtime ejecute automáticamente cada fase ni que sus gates estén aplicados. `execution_preconditions` expresa precondiciones del contrato; se debe verificar que los entrypoints de lifecycle/dispatch las comprueben antes de permitir efectos. El estado `PREPARED_PENDING_SCC_APPROVAL` sigue siendo preparación, nunca aprobación.
+
+### Pruebas de transición requeridas
+
+- Registro inicial no crea una decisión APPROVE ni autorización de ejecución.
+- Clasificación ausente/inválida no asigna ni despacha especialistas.
+- Prefactibilidad/factibilidad incompletas bloquean decisión favorable según política.
+- Decisión SCC REJECT/DEFER/RETURN bloquea definición/dispatch en el alcance correspondiente.
+- Decisión favorable no habilita por sí sola CAYU; exige diseño revisado, Snapshot/digest y autorización exacta.
+- Snapshot cambiado, digest discrepante o autorización revocada bloquean dispatch.
+- Reintentos/recovery conservan la misma identidad de operación y no duplican autorización ni tarea.
+- QCID/SCC no aceptan por mera finalización de workflow.
+
+Estas pruebas son requisitos de aceptación, no resultados ejecutados. No se declara enforcement completo hasta comprobarlo contra el servicio SCC y CAYU reales.
