@@ -787,3 +787,13 @@ Estas ramas corresponden a PR cerrados y su contenido se ha absorbido, sustituid
 | 57 | `hardening/executor-attestation-e2e-20261226` |
 
 Antes de borrar, verificar que el remoto sigue apuntando a esos nombres y que no son base de ningún PR abierto distinto de #56. La rama #56 fue retargeteada a la base original de #22 y conserva el contenido consolidado.
+
+## 19. Consolidación final de PR y verificación de reviewer — 2026-12-26
+
+La consolidación de ramas quedó concentrada en el PR #1. El PR #56 se integró en la rama de #1 mediante merge commit `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`; luego main se integró como segundo padre mediante `721d6327b1aa36830318fd46ad7d15d2afd1defb`. El PR #1 es el único PR abierto y GitHub lo reporta clean/mergeable; sigue Draft y no se ha fusionado a main.
+
+El workflow de evaluación tiene seis contribuciones model-backed en cinco fases. El reviewer SCC se ejecuta antes de la verificación determinista, queda incluido en el dossier con digest propio y SCC rechaza evidencia ausente, no aprobada o con findings critical/important. El uso durable exige seis sesiones. La identidad nativa del worker y claim_generation siguen correlacionadas en receipt v2.
+
+El run #2316 (`51979532270`) validó la integración de main, protección de repositorio, presets de inferencia y reviewer: 4/4 jobs SUCCESS; CAYU 71 + ArtifactStore 4; OPC Agents 306/1 skipped; SCC Governance 724/34 subtests; SCC container build/liveness/stop. Esto sigue siendo CI de componentes, no la E2E integral cross-process.
+
+Se preservó la arquitectura de SQLite exclusivo, SCC gobierno y CAYU 0.28.0 único motor operativo. Los servicios GPU permanecen separados y usan puertos locales 11800/11801. Los instaladores no se ejecutaron. La E2E real con procesos SCC/CAYU/worker independientes, ArtifactStore, receipt/readback/reconciliación y recuperación/replay sigue siendo el gate pendiente.
