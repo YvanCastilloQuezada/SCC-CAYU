@@ -1097,3 +1097,15 @@ Referencias técnicas fijadas:
 - Contrato público `CayuApp.create_task_operation(TaskCreate, TaskCreationOperation)`; el almacén SQLite conserva la autoridad de recibo. No se añade ledger en SCC.
 
 Estado: test agregado a la rama `docs/intake-evaluation-sequence-20261226`; pendiente CI para el commit de prueba. No declarar PASS antes del resultado. PR #56 permanece Draft, abierta y sin fusionar.
+
+## 2026-12-26 — Verificación CI de recuperación SQLite tras reinicio
+
+El workflow `51920196260`, disparado para el commit de prueba `e5945e866d8a6ee72650a93f21635691f51cc7d3`, terminó con **4/4 jobs completed/success**:
+- `cayu-app (tests + check + OPC ArtifactStore)`: success; pasos `cayu check`, `pytest` y pruebas del adaptador completados.
+- `scc-container (build + isolated liveness smoke)`: success.
+- `scc_governance (imported SCC core tests)`: success.
+- `opc_agents (unit tests; adapter tests in cayu-app)`: success.
+
+Además, el commit documental HEAD `7aedf19507ee436ccb56fe8f495c7cabf307214e` tiene workflow asociado `51920209546`, completed/success. La evidencia confirma que el test SQLite de recuperación y la documentación que lo registra pasaron por la matriz CI configurada.
+
+**Límite de alcance:** esta validación no sustituye pruebas de conflicto por reutilización del mismo `operation_id` con payload distinto en el bridge, PostgreSQL, concurrencia multiproceso ni E2E HTTP SCC→CAYU. Esas fronteras deben verificarse por separado antes de habilitar ejecución productiva. PR #56 continúa Draft, abierta y sin fusionar.
