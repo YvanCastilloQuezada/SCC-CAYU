@@ -170,6 +170,23 @@ def test_phase_semantics_reject_weak_or_malformed_evidence(tmp_path):
                            status="READY", evidence=bad, recorded_by="owner")
 
 
+def test_discovery_rejects_invalid_research_confidence_and_sample_size(tmp_path):
+    _, project, store = setup(tmp_path)
+    bad = phase_evidence("A", 0)
+    store.record_phase(project_id=project.project_id, route="A", phase=0,
+                       status="READY", evidence=bad, recorded_by="owner")
+    bad = phase_evidence("A", 1)
+    bad["sample_size"] = 0
+    with pytest.raises(ValidationError, match="positive integer"):
+        store.record_phase(project_id=project.project_id, route="A", phase=1,
+                           status="READY", evidence=bad, recorded_by="owner")
+    bad["sample_size"] = 10
+    bad["confidence"] = 1.2
+    with pytest.raises(ValidationError, match="confidence"):
+        store.record_phase(project_id=project.project_id, route="A", phase=1,
+                           status="READY", evidence=bad, recorded_by="owner")
+
+
 def test_investment_decision_requires_conditional_and_no_go_rationale(tmp_path):
     _, project, store = setup(tmp_path)
     bad = phase_evidence("A", 4)
