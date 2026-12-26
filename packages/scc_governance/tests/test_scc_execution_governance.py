@@ -714,3 +714,31 @@ class MarkSubmittedSucceededTests(unittest.TestCase):
         self.assertEqual(payload["terminal_status"], "SUCCEEDED")
         self.assertEqual(payload["worker_id"], "dispatcher")
 
+
+    def test_submission_workload_identity_survives_reconciliation_claim_overwrite(self):
+        auth = self._authorize(limits={})
+        intent, _ = self.governance.create_intent(
+            auth.authorization_id, idempotency_key="workload-owner-immutable",
+            request_digest="auth-request-digest",
+        )
+        workload_owner = "workload:" + "a" * 64
+        claim = self.governance.claim_intent(intent.intent_id, worker_id=workload_owner)
+        self.governance.mark_submission_started(
+            intent.intent_id, worker_id=workload_owner,
+            fencing_token=claim.fencing_token,
+        )
+        self.governance.record_runtime_submission(
+            intent.intent_id, worker_id=workload_owner,
+            fencing_token=claim.fencing_token, runtime_name="cayu",
+            runtime_execution_id="cayu-workload-identity-001", status="QUEUED",
+        )
+        self.assertEqual(
+            self.governance.get_intent(intent.intent_id).submission_worker_id,
+            workload_owner,
+        )
+        self.governance.claim_reconciliation(
+            intent.intent_id, worker_id="scc-reconciler:test", lease_seconds=60,
+        )
+        recovered = self.governance.get_intent(intent.intent_id)
+        self.assertEqual(recovered.claim_owner, "scc-reconciler:test")
+        self.assertEqual(recovered.submission_worker_id, workload_owner)
