@@ -57,6 +57,7 @@ def create_app(
     workload_principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
+    design_standard_store: Any | None = None,
 ) -> Callable:
     """Create a WSGI app protected by one constant-time checked bearer token.
 
@@ -64,6 +65,12 @@ def create_app(
     Actor IDs in request bodies are correlation labels and MUST NOT be trusted
     as authenticated identity in a public deployment.
     """
+    if design_standard_store is None:
+        database = getattr(service.store, "database", None)
+        if isinstance(database, (str, Path)) and str(database) != ":memory:":
+            from .design_standard import DesignStandardStore
+            design_standard_store = DesignStandardStore(database)
+
     if not bearer_token or not bearer_token.strip():
         raise ValidationError("SCC API bearer token cannot be empty")
 
@@ -138,6 +145,38 @@ def create_app(
         try:
             body = _read_json_body(environ) if method in {"POST", "PUT", "PATCH"} else {}
             query = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=False)
+            if path.startswith("/v1/design/"):
+                if method != "POST" or design_standard_store is None:
+                    raise RuntimeUnavailableError("Design standard service is not configured for POST")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required for design governance")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified design governance principal is missing")
+                if path == "/v1/design/phases":
+                    if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
+                    result = {"evidence_id": design_standard_store.record_phase(project_id=body["project_id"], route=body["route"], phase=body["phase"], status=body["status"], evidence=body["evidence"], recorded_by=principal.principal_id)}
+                elif path == "/v1/design/artifacts":
+                    if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
+                    result = {"artifact_id": design_standard_store.record_artifact(project_id=body["project_id"], artifact_type=body["artifact_type"], content=body["content"], owner_id=principal.principal_id, evidence_refs=body["evidence_refs"], review_status=body.get("review_status", "DRAFT"))}
+                elif path == "/v1/design/controls":
+                    if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
+                    result = {"control_id": design_standard_store.record_control(project_id=body["project_id"], control_key=body["control_key"], status=body["status"], rationale=body["rationale"], evidence_refs=body["evidence_refs"], reviewer_id=principal.principal_id)}
+                elif path == "/v1/design/reviews":
+                    if "design:review" not in principal.permissions: raise AuthorizationError("principal lacks design:review permission")
+                    result = {"review_id": design_standard_store.record_formal_review(project_id=body["project_id"], decision=body["decision"], reviewer_id=principal.principal_id, findings=body.get("findings", []), conditions=body.get("conditions", []))}
+                elif path == "/v1/design/baselines":
+                    if "design:manage" not in principal.permissions: raise AuthorizationError("principal lacks design:manage permission")
+                    result = asdict(design_standard_store.freeze_baseline(project_id=body["project_id"], route=body["route"], created_by=principal.principal_id))
+                elif path == "/v1/design/authorizations":
+                    if "design:authorize-execution" not in principal.permissions: raise AuthorizationError("principal lacks design:authorize-execution permission")
+                    result = {"authorization_id": design_standard_store.authorize_execution(snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"], decision_ref=body["decision_ref"], authorized_scope=body["authorized_scope"], authorized_by=principal.principal_id)}
+                elif path == "/v1/design/acceptance":
+                    if "design:accept" not in principal.permissions: raise AuthorizationError("principal lacks design:accept permission")
+                    result = {"acceptance_id": design_standard_store.accept(snapshot_id=body["snapshot_id"], snapshot_digest=body["snapshot_digest"], result=body["result"], evidence=body["evidence"], accepted_by=principal.principal_id)}
+                else:
+                    raise NotFoundError("Design standard route not found")
+                status = "201 Created"
             if method == "POST" and path == "/v1/route-c/c11/authorize":
                 if route_c_application is None:
                     raise RuntimeUnavailableError("Route C application service is not configured")
