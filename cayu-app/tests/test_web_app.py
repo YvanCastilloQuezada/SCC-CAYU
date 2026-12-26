@@ -421,6 +421,13 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
         "context": {"source": "test"},
     }
 
+    route_c_payload = {
+        **payload,
+        "snapshot_id": "snapshot-route-c-1",
+        "snapshot_digest_sha256": "b" * 64,
+        "authorized_workstream_ids": ["workstream-a", "workstream-b"],
+    }
+
     with _client(app, auth=_signed_in("admin")) as client:
         denied = client.post(
             "/app/internal/scc/opportunity-evaluations",
@@ -442,6 +449,19 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
             headers={"Authorization": "Bearer machine-secret"},
         )
 
+        partial_route_c = client.post(
+            "/app/internal/scc/opportunity-evaluations",
+            json={**payload, "snapshot_id": "snapshot-route-c-1"},
+            headers={"Authorization": "Bearer machine-secret"},
+        )
+        assert partial_route_c.status_code == 422
+
+        accepted_route_c = client.post(
+            "/app/internal/scc/opportunity-evaluations",
+            json=route_c_payload,
+            headers={"Authorization": "Bearer machine-secret"},
+        )
+
     assert accepted.status_code == 200, accepted.text
     assert accepted.json() == {
         "task_id": task.id,
@@ -455,6 +475,10 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
     assert args.kwargs["request"] == payload
     assert args.kwargs["scc_dispatch_client"] is dispatch_client
     assert args.kwargs["worker_id"].startswith("cayu-scc-dispatch:")
+    assert accepted_route_c.status_code == 200, accepted_route_c.text
+    assert accepted_route_c.json()["dispatch_intent_ref"] == "intent-1"
+    assert submit.await_count == 2
+    assert submit.await_args.kwargs["request"] == route_c_payload
 
 def test_real_scc_process_dispatches_one_native_cayu_task_over_http(tmp_path, monkeypatch):
     """Exercise SCC HTTP governance and the real CAYU route/task store together."""
