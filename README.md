@@ -135,6 +135,12 @@ The optional `POST /v1/lifecycle/preparations` route is available when the host 
 
 The local `scc-dev-idp` CLI and resolver are disabled by default. They require `SCC_ENVIRONMENT=development` and `SCC_DEV_IDP_ENABLED=true`. They are for local tests only, not production identity. CAYU BasicAuth, service bearer tokens and workload HMAC remain separate identities.
 
+## Model provider and capability integration
+
+IK_llama.cpp is available as an **optional, explicitly selected CAYU 0.28.0 model provider** through its OpenAI-compatible `/v1` API. Configure `CAYU_PROVIDER=ik-llama`, `IK_LLAMA_BASE_URL`, and an exact `CAYU_MODEL` identifier exposed by the selected server. This is a provider capability, not a second runtime or a dynamic multi-capability router.
+
+The repository also contains a 23-capability connection matrix and an integration plan for OpenCode phases 1–5. Those documents are a planned integration map, not evidence that all 23 capabilities are already implemented or operational. Capability selection must continue to use CAYU's public interfaces and SCC's authorization boundary.
+
 ## Scope exclusions
 
 The repository does not add a second agent framework, custom task engine, second dispatch ledger, custom memory store, or privileged host executor. SCC is the governance API and CAYU 0.28.0 remains the only operational engine. No production human IdP, secrets, productive runtime adapter or automatic lifecycle advancement is claimed.
