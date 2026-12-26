@@ -662,3 +662,27 @@ No declarar CI completa hasta consultar el resultado terminal de los cuatro jobs
 No crear otro harness ni duplicar el test HTTP existente. Inspeccionar y ampliar el paquete de pruebas E2E existente para que, además del proceso SCC independiente ya cubierto, arranque CAYU HTTP y el worker nativo como procesos separados, reutilice `submit_opportunity_evaluation`, SQLite temporal, `SCCAuthorizationAdapter` y ArtifactStore real. Antes de cambiar código, comprobar el entrypoint real de arranque, configuración, registro de agentes y dependencias existentes. La inferencia puede usar proveedor determinista de test; no se sustituyen por mocks SCC, dispatcher, task store, worker, adapter ni ArtifactStore.
 
 La primera prueba debe cubrir el tramo ya implementado autorización/intent → dispatch HTTP → tarea nativa → worker → recibo → artifact readback → reconciliación. Después se añaden escenarios de recuperación y fallos al mismo harness. No se considera terminada la E2E global por pasar las suites de componentes.
+
+
+### 16.5 Primera CI: fallos de fixtures y corrección integrada — 2026-12-26
+
+El workflow `51974254804` terminó con 3 jobs SUCCESS y el job `cayu-app` FAILURE:
+- `opc_agents`: SUCCESS.
+- `scc-container`: SUCCESS.
+- `scc_governance`: SUCCESS.
+- `cayu-app`: 68 passed, 3 failed; el paso de ArtifactStore fue omitido por fallo previo.
+
+Fallos observados en logs:
+1. `tests/test_opportunity_worker.py::test_handler_verifies_scc_and_completes_with_correlated_receipt`: fixture no proporcionaba `task.worker_id` igual al worker invocado.
+2. `tests/test_opportunity_worker.py::test_authorization_denial_prevents_workflow_and_task_completion`: mismo defecto del fixture.
+3. `tests/test_web_app.py::test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact`: fixture carecía del atributo `lease_expires_at` usado por la proyección HTTP.
+
+Correcciones aplicadas en los tests existentes:
+- `cayu-app/tests/test_opportunity_worker.py`: los dos fixtures task-bound incluyen `worker_id="worker-1"` y `claim_generation=1`.
+- `cayu-app/tests/test_web_app.py`: el fixture de inspección incluye `worker_id`, `claim_generation` y `lease_expires_at=None`.
+
+Commits de corrección:
+- Worker fixtures: `832430dcd92ac5f8401636fabbfc05184fac91a1`.
+- HTTP inspection fixture: `c9a0c8d98e23a88c1d5e6623aec82b70db191cc9`.
+
+Estado: correcciones de fixtures integradas en esta misma rama. **Pendiente repetir CI** y verificar si los fallos restantes desaparecen. No se ha modificado la lógica de producción como reacción a estos fallos; el log demuestra incompatibilidad de fixtures con el nuevo contrato.
