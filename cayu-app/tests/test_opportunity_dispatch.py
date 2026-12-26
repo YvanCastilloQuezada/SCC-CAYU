@@ -89,6 +89,9 @@ class FakeApp:
                 from cayu.tasks import TaskCreationConflict
                 raise TaskCreationConflict("operation content conflict")
             return prior_task
+        if request.task_id in self.task_store.tasks:
+            from cayu.tasks import TaskCreationConflict
+            raise TaskCreationConflict("task exists without native operation receipt")
         task = SimpleNamespace(
             id=request.task_id,
             type=request.type,
