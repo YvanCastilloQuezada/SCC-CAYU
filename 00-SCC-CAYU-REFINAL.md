@@ -89,26 +89,52 @@ IA-LAB se mantiene como software independiente. Cualquier conexión con SCC-CAYU
 
 La prioridad comercial de los productos verticales no se considera validada por el mero hecho de estar documentada.
 
-# 4. Organización de la fábrica de software
+# 4. Organización empresarial y fábrica de software
 
-El estándar operativo define áreas funcionales permanentes. No significa crear un microservicio o agente permanente por cada cargo. Los equipos de proyecto son temporales y se conforman según el trabajo real.
+SCC representa una organización empresarial permanente y, dentro de ella, las capacidades de producción de software. No es solo un servicio técnico de autorizaciones. Las áreas se modelan como mandatos, responsabilidades, autoridad, procesos, indicadores, recursos y rutas de escalamiento; no se crea un microservicio ni un agente permanente por cada cargo.
 
-Áreas funcionales:
-1. Dirección General y Dirección de Producto.
-2. Gestión de Producto y Análisis de Negocio.
-3. Dirección y Gestión de Proyectos/Programas.
-4. Ingeniería de Requisitos.
-5. Arquitectura y Diseño de Software.
-6. Ingeniería y Desarrollo.
-7. Ingeniería de Integración.
-8. Ingeniería de Calidad y Pruebas.
-9. Seguridad, Privacidad y Cumplimiento.
-10. DevOps, Plataforma y SRE.
-11. Documentación y Experiencia de Desarrollo.
-12. Operaciones y Soporte.
-13. Calidad y Mejora Continua.
+## 4.1 Áreas empresariales permanentes
 
-Cada paquete de trabajo debe tener responsable accountable, colaboradores, revisor independiente cuando corresponda, dependencias, alcance, evidencia y criterio de aceptación. Los roles se asignan por competencia demostrada; no se sobredimensiona el equipo ni se convoca un roster fijo para todas las tareas.
+1. **Dirección General:** estrategia, objetivos, portafolio, prioridades, decisiones ejecutivas y rendición de cuentas.
+2. **Chief of Staff / Coordinación Ejecutiva:** seguimiento de prioridades y acciones inter-área; no sustituye al Project Director.
+3. **Operaciones / COO:** procesos administrativos y operativos, capacidad, productividad, niveles de servicio y coordinación de recursos.
+4. **Finanzas / CFO:** presupuestos de negocio y proyecto, flujo de caja, previsiones, rentabilidad, riesgo financiero y reportes.
+5. **Contabilidad / Controller:** registros, conciliaciones, cuentas por pagar/cobrar, controles y evidencia tributaria/financiera, conforme a requisitos profesionales y legales locales.
+6. **Administración:** gestión documental, contratos, registros de proveedores y soporte organizacional.
+7. **Logística y Compras:** requerimientos, cotizaciones, proveedores, solicitudes y autorizaciones de compra, activos e inventario.
+8. **Recursos Humanos y Talento:** perfiles de competencia, capacidad, asignación, incorporación y desempeño de recursos humanos y de IA.
+9. **Legal y Cumplimiento:** obligaciones, revisión contractual/regulatoria y escalamiento a asesoría humana calificada.
+10. **Tecnología y Sistemas de Información:** infraestructura, ciberseguridad, catálogo de modelos/runtime, administración de accesos y operaciones técnicas.
+11. **Gestión de Proyectos y Operaciones de Entrega:** cartera, planificación, dependencias, calendario, costes, entregables, riesgos y aceptación.
+12. **Divisiones técnicas:** arquitectura, ingeniería, software, urbanismo, paisajismo, investigación, diseño, construcción u otras especialidades requeridas por el portafolio.
+13. **Calidad, Riesgo y Auditoría:** verificación independiente, evidencia, cumplimiento, incidentes y trazabilidad.
+
+Los cargos de Finanzas, Contabilidad, Compras, Legal y otros roles no otorgan autoridad legal ni profesional por existir como perfiles de IA. Las decisiones reservadas a personas o profesionales habilitados siguen requiriendo la autoridad correspondiente.
+
+## 4.2 Especialidades de la fábrica de software
+
+Dentro de las áreas anteriores, la fábrica de software organiza responsabilidades especializadas:
+- Gestión de Producto y Análisis de Negocio.
+- Ingeniería de Requisitos.
+- Arquitectura y Diseño de Software.
+- Ingeniería y Desarrollo.
+- Ingeniería de Integración.
+- Ingeniería de Calidad y Pruebas.
+- Seguridad, Privacidad y Cumplimiento.
+- DevOps, Plataforma y SRE.
+- Documentación y Experiencia de Desarrollo.
+- Operaciones y Soporte.
+- Calidad y Mejora Continua.
+
+Las áreas permanentes no se confunden con los equipos de proyecto. Cada encargo forma un equipo multidisciplinario temporal según sus competencias, riesgo y alcance. Cada paquete de trabajo tiene un único responsable accountable, colaboradores, revisor independiente cuando corresponda, dependencias, alcance, evidencia y criterio de aceptación. No se convoca un roster fijo para todas las tareas.
+
+## 4.3 Separación de autoridad y ejecución
+
+- SCC mantiene estructura, políticas, delegaciones, autoridad empresarial, presupuesto, decisiones, memoria institucional, auditoría y aceptación.
+- CAYU 0.28.0 coordina la ejecución operativa y administra tareas, workers, leases, workflows, recuperación y evidencia.
+- OpenCode + ECC proveen capacidades especializadas de ingeniería dentro de permisos acotados.
+- Finanzas de negocio/proyecto y límites de cómputo/runtime son dominios distintos; se relacionan para reportes, pero no se confunden.
+- Ningún resultado exitoso de un agente constituye por sí solo aprobación financiera, contractual, legal o aceptación del proyecto.
 
 # 5. Seis capacidades transversales
 
