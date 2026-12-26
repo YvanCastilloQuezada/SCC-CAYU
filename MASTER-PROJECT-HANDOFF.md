@@ -702,3 +702,9 @@ Pruebas añadidas/ajustadas:
 - Avance C con contratos inyectados y aprobación humana exacta.
 
 Estado de verificación: cambios escritos en la rama de integración. No se ejecutó pytest ni una migración contra una base SQLite real durante esta intervención; por tanto, la migración y las pruebas permanecen **pendientes de ejecución local**. Antes de usar una base existente, realizar copia de seguridad y ejecutar primero la batería de pruebas de migración/persistencia en una copia. No habilitar ejecución productiva ni declarar C completa.
+
+## 20. Corrección de persistencia de transiciones Ruta C — 2026-12-26
+
+La inspección de la implementación del ledger reveló que el esquema SQLite de bases nuevas mantenía lifecycle_transitions limitado a A/B y que authorize_transition también rechazaba C. Se corrigió el esquema para admitir A/B/C y la autorización para aplicar límites A1–A10, B1–B7 y C1–C12. Se añadió test_fresh_ledger_persists_route_c_stage_12 para cubrir una base nueva, decisión C12, transición C12 y lectura del ledger.
+
+Se documentó la corrección en 00-SCC-CAYU-REFINAL.md, sección 24.16. Los cambios están escritos en la rama de PR #52. No se ejecutó pytest ni se probó la migración en una base real; no se declara validación PASS. La Ruta C sigue condicionada a contratos reales de expediente/revisión por fase; no hay afirmación de gates G0–G11 automatizados ni E2E.
