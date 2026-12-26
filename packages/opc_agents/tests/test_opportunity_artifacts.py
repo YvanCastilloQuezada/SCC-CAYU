@@ -48,8 +48,14 @@ def _dossier(*, idea="Plataforma de gestión"):
             "risks": [],
             "unresolved_questions": [],
         },
+        reviewer_raw={
+            "agent_id": "scc.reviewer",
+            "approved": True,
+            "issues": [],
+            "suggestions": [],
+        },
         session_refs={key: f"session-{key}" for key in
-                      ("strategic", "technical", "financial", "red_team", "integrator")},
+                      ("strategic", "technical", "financial", "red_team", "integrator", "reviewer")},
     )
 
 
