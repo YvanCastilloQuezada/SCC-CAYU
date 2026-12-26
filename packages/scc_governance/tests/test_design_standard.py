@@ -61,7 +61,7 @@ def test_phase_sequence_blocks_skips_and_is_idempotent(tmp_path):
                                status="READY", evidence=phase_evidence("A", 0),
                                recorded_by="owner")
     replay = store.record_phase(project_id=project.project_id, route="A", phase=0,
-                                status="READY", evidence={"mandate": "approved intake"},
+                                status="READY", evidence=phase_evidence("A", 0),
                                 recorded_by="owner")
     assert first == replay
     with pytest.raises(ConflictError):
