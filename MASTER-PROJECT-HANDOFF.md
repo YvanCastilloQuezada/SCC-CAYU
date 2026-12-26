@@ -606,3 +606,13 @@ La cadena de gobierno y verificación de artefactos está parcialmente implement
 5. Ejecutar pruebas por HEAD exacto; no afirmar E2E hasta demostrar la cadena completa.
 
 **Validación de este avance:** inspección estática en GitHub; no se ejecutaron pruebas ni se modificó runtime. No hay evidencia de identidad autenticada operativa ni E2E aprobado.
+
+## 14. Endurecimiento de identidad en la API de Dispatch Intent — 2026-12-25
+
+Se actualizó `packages/scc_governance/src/scc_core/api.py`: las cuatro mutaciones de worker (`claim`, `claim-submission-recovery`, `submission-started`, `runtime-submission`) requieren ahora `workload_principal_resolver`, permiso `execution:worker` y coincidencia exacta entre `worker_id` y el subject autenticado. La ausencia del resolver falla cerrada. Dispatch y reconciliación mantienen sus resolvers/permisos separados.
+
+Se actualizaron `packages/scc_governance/tests/test_scc_api.py` para probar identidad de workload en el ciclo de claim y rechazo de spoofing/ausencia de resolver.
+
+**Brecha restante:** el resolver todavía debe conectarse a un verificador criptográfico real. En la rama inspeccionada no se encontró `scc_core/workload_auth.py` ni bootstrap de servidor que implemente HMAC, issuer/audience, expiración y JTI de un solo uso. El resolver de prueba no es evidencia de seguridad productiva. Hasta integrar esa frontera real, las mutaciones de worker permanecen bloqueadas por diseño si no se inyecta un resolver confiable.
+
+**Validación:** código y pruebas releídos desde GitHub; pytest no ejecutado. No se declara E2E ni autenticación productiva.
