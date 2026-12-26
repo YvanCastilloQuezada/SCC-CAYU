@@ -1647,3 +1647,38 @@ HEAD validado `572c8ab08eb652f1e45fdd55335a6c230f17e658`; workflow `51974702884`
 - Warning Starlette/httpx no bloqueante.
 
 El HEAD documental actualiza este estado; la lógica de producción permanece igual. La E2E cross-process integral sigue pendiente.
+
+
+## 13. Consolidación de PR y absorción de trabajo existente — 2026-12-26
+
+### Decisión
+
+La integración se concentra en la rama existente `docs/intake-evaluation-sequence-20261226` y en este PR de consolidación (#56). No se abrirán ramas o PR adicionales para capacidades ya presentes. La raíz del repositorio conserva los documentos rectores; los documentos especializados previos se consideran evidencia histórica, no nuevas fuentes de verdad.
+
+### Auditoría de dependencias y absorción
+
+| PR | Estado comprobado | Disposición de consolidación |
+|---|---|---|
+| #20 | Su `agent_preparation.py` es idéntico byte a byte al archivo actual; `lifecycle_preparation.py` ya lo consume. | Preparación absorbida. Se descarta el adaptador antiguo `governed_admission.py`: dependía de un enqueuer inyectado no conectado y duplicaría el camino nativo actual `opportunity_dispatch.py` + `TaskCreationOperation`. |
+| #21 | Mapa de brechas de 2026-12-22; su diagnóstico histórico ya fue incorporado y superado por el programa E2E y los contratos de raíz. | Cerrar como documento histórico supersedido; no convertirlo en segunda fuente normativa. |
+| #22 | El HEAD de #22 es ancestro de la rama actual de #56 (compare: ahead 835, behind 0). | Context assembler y sus pruebas ya forman parte de la cadena integrada. |
+| #23–#32 | PR #54 documenta una comparación recursiva del árbol de integración con los inventarios de archivos: cero rutas ausentes; los archivos compartidos fueron conciliados en sus versiones más avanzadas. | Absorbidos en la línea de #52 y por descendencia en #56. Cerrar PR individuales como supersedidos, conservando sus cambios en el historial de integración. |
+| #33–#38 | El inventario de archivos de #52 incluye los documentos de raíz/ADR, decisiones y recursos, evidencia E2E, stack de workload identity, mapping CAYU 0.28.0 y matrices OpenCode. | Absorbidos en #52/#56. Cerrar PR individuales como supersedidos. |
+| #39–#42 | Cerrados sin merge; sus temas fueron reemplazados por consolidaciones #43–#45 y la línea posterior de integración. | No reabrir; conservar como historial. |
+| #43–#49 | Cerrados con merge. | Ya consolidados; no repetir su trabajo. |
+| #50 | Cerrado sin merge; exclusión legacy reaparece en documentos rectores actuales. | No reabrir; conservar como historial. |
+| #51 → #52 → #56 | Cadena comprobada por SHA: #51 head `edb078ec...` es ancestro de #56; #52 head `fc60a4ce...` es ancestro de #56; #22 head también es ancestro. | #56 pasa a ser el único PR integrador visible, retargeteado a la base de #22. Cerrar #22/#51/#52 tras verificar el nuevo diff y CI. |
+| #54 | Solo modifica `00-SCC-CAYU-REFINAL.md` y `MASTER-PROJECT-HANDOFF.md`; añade el acta de absorción #23–#32. | Su acta se incorpora aquí y al documento rector; cerrar #54 como absorbido. |
+| #56 | Rama actual contiene los HEAD de #22/#51/#52 y el endurecimiento de worker/receipt. | PR integrador único; Draft hasta completar E2E real. |
+| #57 | Cerrado sin merge; los ocho archivos fueron integrados directamente en #56. | No reabrir ni duplicar. |
+
+### CI de la línea integrada
+
+Último run observado antes de esta consolidación: workflow `51974702884` (run #2262), HEAD validado `572c8ab08eb652f1e45fdd55335a6c230f17e658`, 4/4 jobs SUCCESS: CAYU 71 + ArtifactStore 4, SCC Governance 721 + 34 subtests, OPC Agents 302 + 1 skipped, SCC container build/liveness/stop. La rama avanzó después; el HEAD exacto actual debe tener su propio CI verde antes de considerar cerrada la consolidación.
+
+### Límites y política de eliminación
+
+- Cerrar PR no equivale a borrar una rama Git. No se afirma que las referencias de rama hayan sido eliminadas.
+- El conector GitHub disponible permite cerrar PR y retargetear base, pero no ofrece una operación de borrado de branch. Las ramas obsoletas se eliminan después desde GitHub o con `git push origin --delete <branch>`, una vez verificada su absorción.
+- No se eliminan archivos únicos ni se borra evidencia de auditoría. Los documentos redundantes solo se retiran cuando su contenido está representado en la raíz y no hay enlaces o dependencias vigentes.
+- No se fusiona `main` ni se habilita ejecución productiva como efecto de esta limpieza.
