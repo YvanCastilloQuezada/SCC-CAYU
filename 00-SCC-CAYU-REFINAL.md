@@ -1507,3 +1507,12 @@ Se extendió `SCCAuthorizationAdapter` para verificar el Snapshot y workstreams 
 **Compatibilidad y límites:** las autorizaciones históricas sin `snapshot_id` permanecen identificadas como legacy y no se convierten automáticamente en autorizaciones Route C. Para una autorización híbrida nueva, el productor de autorización debe proporcionar explícitamente Snapshot ID, digest SHA-256 y workstreams aprobados. Este cambio no crea una autorización adicional ni un ledger paralelo. Tampoco demuestra todavía que el productor de autorización C11 esté conectado a este nuevo contrato, ni que los campos lleguen al worker CAYU en una E2E completa.
 
 **Validación:** cambios escritos en la rama; archivos actualizados mediante commits de GitHub. No se ejecutó pytest, migración SQLite real ni E2E. No declarar PASS, dispatch operativo completo ni producción.
+
+
+## 24.19 Endurecimiento de tipos y compatibilidad de autorizaciones — 2026-12-25
+
+Se endureció `ExecutionGovernanceStore` en dos puntos: `authorize()` ahora exige tipos explícitos para Snapshot ID y digest, y solo acepta un digest SHA-256 explícito cuando existe Snapshot ID; las autorizaciones legacy mantienen `snapshot_digest_sha256` vacío y siguen usando `request_digest` en el contrato anterior. Esto evita convertir accidentalmente una autorización legacy en Route C o romper compatibilidad por asumir que todo `request_digest` histórico es SHA-256.
+
+`create_intent()` valida que los workstream IDs suministrados sean una lista/tupla de strings no vacíos y sin duplicados antes de normalizarlos. `SCCAuthorizationAdapter` rechaza scopes malformados en las respuestas de autorización e intent, en lugar de ordenarlos o filtrarlos silenciosamente.
+
+**Estado:** cambios escritos en la rama de PR #52. No se ejecutaron pruebas ni migración. El productor C11 sigue sin estar conectado de forma demostrada al contrato extendido; tampoco se ha demostrado todavía el transporte y enforcement de estos campos en el worker CAYU. No declarar C11 cerrado ni E2E.
