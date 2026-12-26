@@ -1064,3 +1064,14 @@ Commits:
 - `d3a3f08be5fbc5bc3cffdafbdacf41b8cd9e042f` — prueba de pérdida de acknowledgement después del commit nativo.
 
 Estado de verificación: cambios enviados a la rama `docs/intake-evaluation-sequence-20261226`. No se declara PASS hasta que un nuevo CI confirme el resultado. La integración real contra el almacén nativo y la E2E cross-process siguen sin demostrarse. PR #56 permanece Draft, abierta y sin fusionar; no habilitar producción.
+
+
+## 2026-12-26 — CI verde tras corregir replay nativo CAYU
+
+Se verificaron los workflows posteriores a la corrección de replay:
+- Run `51919949004`, commit `d3a3f08be5fbc5bc3cffdafbdacf41b8cd9e042f`: completed/success; 4/4 jobs correctos. Incluye `scc_governance`, `opc_agents`, `cayu-app` y build/liveness aislado de SCC.
+- Run `51919973574`, commit `32ebe4b347a1926742b0d995cc11e4ce179cd9d9`: completed/success; 4/4 jobs correctos. En `cayu-app` pasaron `cayu check`, `pytest` y las pruebas del adaptador OPC ArtifactStore.
+
+La primera ejecución valida el cambio de código y la prueba de pérdida de acknowledgement; la segunda valida el HEAD que además incorpora esta documentación. Esto resuelve el fallo del run `51919700679` (64 passed, 1 failed) en la prueba de replay.
+
+Alcance de la evidencia: CI verde de las suites configuradas. La prueba de replay de `opportunity_dispatch` continúa usando un FakeApp/FakeTaskStore. Las pruebas del adaptador OPC ArtifactStore no equivalen a una prueba del contrato `TaskCreationOperation` sobre el TaskStore real. No se declara validación nativa durable ni E2E cross-process.
