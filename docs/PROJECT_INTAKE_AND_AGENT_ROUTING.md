@@ -52,6 +52,12 @@ Antes del despacho de implementación, el contrato de intake declara estas preco
 
 Ruta B expone sus fases canónicas B1–B12; sus siete agrupaciones especializadas se conservan como desglose subordinado. Ruta C expone C1–C12. Si la clasificación no está definida, la salida sigue siendo aclaración requerida y no incluye fases ni asignaciones.
 
+### Ruta C — Iniciativa híbrida
+
+La entrada `project_kind=HYBRID` exige un array `workstreams` no vacío. Cada workstream debe incluir `workstream_id`, tipo `NEW`, `EXISTING` o `SHARED`, owner y scope. Los IDs deben ser únicos; las dependencias deben apuntar a workstreams existentes y no pueden ser autorreferentes. El conjunto debe incluir al menos un workstream NEW y uno EXISTING. Cada workstream SHARED exige `provider_owner` y `consumer_owner`.
+
+El contrato devuelve las doce fases C, las precondiciones de ejecución y los workstreams normalizados. No aprueba decisiones SCC, no valida contratos técnicos de interfaz ni ejecuta tareas. La revisión de compatibilidad, contratos, riesgos, grafo de dependencias, Snapshot integrado y autorización por workstream siguen bajo los controles de diseño/gobierno existentes.
+
 ## Asignación inicial
 
 ### Ruta A — Producto nuevo
