@@ -176,6 +176,14 @@ class DesignStandardStore:
                 if prior["evidence_digest"] == _digest(evidence) and prior["status"] == status:
                     return prior["evidence_id"]
                 raise ConflictError("phase evidence is immutable; create a governed new project revision")
+
+            if phase > 0:
+                predecessor = conn.execute("SELECT status FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
+                                           (project_id, route, phase-1)).fetchone()
+                if predecessor is None or predecessor["status"] != "READY":
+                    raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
+            if phase in {10, 11} and status != "READY":
+                raise ConflictError("authorization and acceptance phases must be READY to advance")
             if phase == 10:
                 required = {"snapshot_id", "snapshot_digest", "authorization_id"}
                 if not required.issubset(evidence):
@@ -193,11 +201,6 @@ class DesignStandardStore:
                 ).fetchone()
                 if accepted is None:
                     raise ConflictError("phase 11 requires accepted evidence for the exact Snapshot")
-            if phase > 0:
-                predecessor = conn.execute("SELECT status FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
-                                           (project_id, route, phase-1)).fetchone()
-                if predecessor is None or predecessor["status"] != "READY":
-                    raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
             evidence_id = new_id("phase_evidence")
             conn.execute("INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
                          (evidence_id, project_id, route, phase, status, evidence_json,
