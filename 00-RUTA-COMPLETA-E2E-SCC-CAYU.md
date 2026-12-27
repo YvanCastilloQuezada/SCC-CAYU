@@ -2271,3 +2271,28 @@ Commit de implementación: 34706d863c379f11ad665e73c67d67bce910032a.
 Commit de pruebas: f3107c50540c7dabb264e052fbb9820cc63a088a.
 
 Estado de validación: cambios registrados en la rama pilot/route-a-aec-calculator; no se informa PASS de pytest ni CI hasta obtener el resultado del workflow. Este cambio cierra la propagación del alcance Snapshot en el coordinador; no demuestra todavía que el Snapshot del Design Standard esté validado por el productor de autorización ni que la E2E multiproceso se haya completado.
+
+
+## 49. Validación del Snapshot persistido antes de emitir autorización — 2026-12-27
+
+Se cerró una segunda brecha en el despacho gobernado. La propagación de snapshot_id y digest no era suficiente: el coordinador podía recibir un identificador y un digest arbitrarios desde el payload y pedir a ExecutionGovernanceStore que los persistiera como alcance autorizado, sin comprobar primero que el Snapshot existiera en el Design Standard de ese proyecto.
+
+Cambio en packages/scc_governance/src/scc_core/governed_dispatch.py:
+- Antes de evaluar la política de una nueva autorización, si el payload contiene alcance Snapshot, el coordinador consulta DesignStandardStore sobre la misma base SQLite canónica.
+- Exige que el Snapshot exista para el project_id de la operación.
+- Verifica el digest SHA-256 contra el manifest persistido y su digest recalculado por get_snapshot().
+- Exige estado FROZEN para emitir una nueva autorización. Un Snapshot ya autorizado no puede usarse para crear otra autorización nueva.
+- Si la validación falla, no se llama a ExecutionPolicy, no se crea autorización ni intent y no se invoca CAYU.
+- Se mantiene la ruta de autorización preexistente: consume la autorización exacta y no crea otra.
+
+Pruebas añadidas/ajustadas en packages/scc_governance/tests/test_scc_governed_dispatch.py:
+- El caso positivo crea un Snapshot FROZEN persistido y verifica que autorización e intent heredan su ID y digest exactos.
+- Un Snapshot inexistente se rechaza antes de evaluar la política o llamar al runtime.
+- Se conserva el rechazo de alcance Snapshot parcial.
+
+Commits de esta continuación:
+- e92d1b288f9996e2af422705db4476f54ec13b2d — validar Snapshot persistido antes de autorización.
+- b16683eaf09ace703da5045bdd0b34e20e069cfa — prueba de Snapshot inexistente.
+- a0c447d32a0b8490740e235d8d5497c10472e73d — fixture de Snapshot FROZEN real para el caso positivo.
+
+Validación: no se declara PASS de pytest hasta obtener CI. Esta comprobación autentica la existencia, propiedad de proyecto y digest del Snapshot; no reemplaza los controles de política de ejecución ni constituye por sí sola aprobación de negocio.
