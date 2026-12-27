@@ -123,10 +123,13 @@ def specification_task_handler(app: CayuApp):
 async def _run_specification_worker(
     app: CayuApp, stop, *, max_tasks: int | None = None,
     recover_abandoned: bool = True,
+    runtime_preflight=None,
 ) -> int:
     """Internal bounded runner used by tests; production entrypoint stays CLI-compatible."""
     if app.task_store is None:
         raise RuntimeError("CAYU task store is not configured")
+    if runtime_preflight is not None:
+        runtime_preflight(app)
     worker_id = f"scc-specification-{os.getpid()}"
     return await run_task_worker(
         app, app.task_store, specification_task_handler(app),
@@ -140,6 +143,6 @@ async def _run_specification_worker(
     )
 
 
-async def run_specification_worker(app: CayuApp, stop) -> None:
-    """CAYU CLI entrypoint with the exact native (app, stop) signature."""
-    await _run_specification_worker(app, stop)
+async def run_specification_worker(app: CayuApp, stop, *, runtime_preflight=None) -> None:
+    """CAYU CLI entrypoint; optional preflight is used only by the E2E harness."""
+    await _run_specification_worker(app, stop, runtime_preflight=runtime_preflight)
