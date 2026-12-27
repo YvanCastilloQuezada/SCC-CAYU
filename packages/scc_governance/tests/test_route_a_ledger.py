@@ -151,7 +151,7 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
 
     ledger = SQLiteRouteALedger(str(REAL_DB))
     for phase_index in range(7):
-        _seed_design_phase(phase_index, digest=_digest())
+        _seed_design_phase(phase_index, project_id="p-concurrent", digest=_digest())
         ledger.accept_design_phase(
             project_id="p-concurrent", request_id="r-concurrent",
             phase_id=f"A{phase_index + 1}", digest_sha256=_digest(), decided_by="scc",
@@ -173,8 +173,8 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
     )) == 8
 
 
-def _seed_design_phase(phase: int, *, status: str = "READY", digest: str | None = None,
-                      recorded_by: str = "scc") -> str:
+def _seed_design_phase(phase: int, *, project_id: str = "p1", status: str = "READY",
+                      digest: str | None = None, recorded_by: str = "scc") -> str:
     import sqlite3
     value = digest or _digest()
     with sqlite3.connect(REAL_DB) as conn:
@@ -188,7 +188,7 @@ def _seed_design_phase(phase: int, *, status: str = "READY", digest: str | None 
         )
         conn.execute(
             "INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
-            (f"ev-{phase}", "p1", "A", phase, status, "{}", value, recorded_by,
+            (f"ev-{project_id}-{phase}", project_id, "A", phase, status, "{}", value, recorded_by,
              "2026-12-27T00:00:00+00:00"),
         )
     return value
