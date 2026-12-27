@@ -183,6 +183,7 @@ def test_publication_identity_is_stable_for_exact_plan_replay():
         first = await execute_specification_plan(app, plan, timeout_seconds=1)
         second = await execute_specification_plan(app, plan, timeout_seconds=1)
         assert first["artifact_id"] == second["artifact_id"]
+        assert first["artifact_id"].startswith("art_")
         assert first["bundle_digest_sha256"] == second["bundle_digest_sha256"]
         assert len(app.artifacts.records) == 1
     asyncio.run(exercise())
