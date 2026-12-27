@@ -468,6 +468,10 @@ def test_verify_execution_persists_and_replays_exact_verification(tmp_path, monk
 
     class Authorization:
         authorization_id = "authorization-a12"
+        project_id = project.project_id
+        plan_id = "plan-a12"
+        task_id = "task-a12"
+        request_digest = "e" * 64
         decision = "ALLOW"
         revoked_at = None
         expires_at = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
@@ -479,6 +483,9 @@ def test_verify_execution_persists_and_replays_exact_verification(tmp_path, monk
         project_id = project.project_id
         state = "SUCCEEDED"
         authorization_id = "authorization-a12"
+        plan_id = "plan-a12"
+        task_id = "task-a12"
+        request_digest = "e" * 64
         snapshot_id = snapshot.snapshot_id
         approved_snapshot_digest = snapshot.digest
         runtime_execution_id = "runtime-a12"
