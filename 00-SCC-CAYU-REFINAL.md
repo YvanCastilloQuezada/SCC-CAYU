@@ -2309,3 +2309,8 @@ Se rechaza el mapeo automático propuesto entre RNF y límites de autorización:
 - SRS: contrato documental añadido; implementación SRS específica no declarada.
 - SQLite-only: se mantiene; no introducir PostgreSQL.
 - E2E integral multiproceso SCC→CAYU con worker nativo, ArtifactStore, receipt y reconciliación: no acreditada por este run.
+
+
+## Contratos de interoperabilidad — 2026-12-27
+
+La matriz de 15 capacidades dispone ahora del registro canónico `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`. Los estados de implementación se mantienen separados de la existencia contractual y de la aceptación E2E. Las brechas deben cerrarse con pruebas de conformidad y runtime, no solo con documentación.
