@@ -2569,3 +2569,12 @@ Pruebas añadidas en `packages/opc_agents/tests/test_specification_prompt_plan.p
 **Qué no demuestra:** los agentes todavía no son invocados; no hay enqueue de tareas de especificación desde CAYU, no se han reunido contribuciones reales, no hay adaptadores hacia `ProductBlueprint`, `RouteBDossier` o `RouteCStageDossier`, ni persistencia/aceptación en Design Standard. El planificador no constituye generación automática.
 
 **CI:** el HEAD de rama después de estos cambios debe validarse por completo. Las ejecuciones anteriores que validan solo commits intermedios no sustituyen CI verde del HEAD actual.
+
+
+## 24.49 Matriz de capacidades y brechas de Specification Engineering — 2026-12-27
+
+Se incorporó `docs/specification-engineering/SPECIFICATION-CAPABILITY-MATRIX.md` para relacionar las capacidades metodológicas con los contratos A/B/C y los especialistas OPC ya existentes. La matriz distingue cobertura contractual de ejecución runtime y documenta los límites de adaptación de cada ruta. No propone nuevos agentes ni otro motor.
+
+La matriz confirma como brechas: invocación real de especialistas desde tareas nativas CAYU; adaptación validada a los constructores A/B/C sin saltar precondiciones; revisión técnica coordinada; persistencia gobernada en Design Standard/SQLite; correlación requisito→tarea→prueba→evidencia; y E2E. También fija criterios de cierre y evita atribuir a los agentes autoridad SCC.
+
+Commit de la matriz: `61b38905a0680792584f830177d427923fc89149`.
