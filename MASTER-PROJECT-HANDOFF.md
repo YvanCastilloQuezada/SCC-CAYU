@@ -2547,3 +2547,12 @@ La rama `feature/opc-agent-catalog-v1` fue reconciliada con `main` mediante el m
 El harness multiproceso canónico ya resuelve el deadlock de SCC: `cayu-app/e2e_support/process.py::serve_scc` utiliza un servidor WSGI con `ThreadingMixIn`, mientras CAYU HTTP y el worker nativo se ejecutan en procesos separados. No se incorpora otro servidor SCC ni un runtime paralelo.
 
 Estado: PR #1 abierta y Draft; no fusionada. El commit de merge y esta actualización documental requieren sus propios checks CI. No declarar E2E integral aprobada. Siguiente secuencia: (1) confirmar mergeability de PR #1, (2) CI verde en el HEAD documental más reciente, (3) completar ejecución supervisada de especialistas, recuperación/idempotencia, ensamblaje multiagente y readback del bundle, (4) adaptar contratos A/B/C y ejecutar E2E real.
+
+
+## 2026-12-27 — CI reconciliado y siguiente incremento de especificación multiagente
+
+El HEAD `1617e9ccd745b0432b7f8a9be9e06e3ba1e2a54e` completó el workflow `52183461841`: 4/4 jobs SUCCESS (CAYU app + ArtifactStore, SCC Governance, SCC container y OPC Agents). El resultado corresponde exactamente a ese SHA. La PR #1 permanece abierta, Draft, mergeable y no fusionada.
+
+La inspección del circuito de especificación confirma que ya existen el plan multi-entrada del Agent Director, la tarea CAYU nativa por especialista, el worker y el ensamblador determinista. El hueco no es otro ensamblador: falta el coordinador que recupere todos los resultados del TaskStore, verifique que el conjunto esperado está completo y que cada resultado coincide con su asignación y manifest digest, ensamble el bundle y lo publique con el ArtifactStore existente, incluyendo readback e idempotencia.
+
+Siguiente trabajo: implementar esa coordinación reutilizando las piezas actuales. Debe fallar cerrado ante resultados faltantes, tareas fallidas, identidad discordante, digest incorrecto o contenido de replay diferente; tener timeout acotado; y probar múltiples especialistas, recuperación/replay y readback durable. No crear stores ni runtimes paralelos. No conceder aprobación SCC, Snapshot ni autorización desde esta capa. La auditoría y el alcance quedan detallados en `00-SCC-CAYU-REFINAL.md`, sección 24.56. El coordinador todavía no se considera implementado ni validado.
