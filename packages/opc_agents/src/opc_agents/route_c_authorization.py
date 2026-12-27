@@ -122,11 +122,11 @@ class RouteCExecutionAuthorizationService:
                 credential=credential, project_id=c10_dossier.project_id
             )
         except GovernanceError as exc:
-            raise AuthorizationError(f"Route C human governance verification failed: {exc}") from exc
+            raise AuthorizationError(f"Route C governance verification failed: {exc}") from exc
 
         for stage, approval in ((6, c6_approval), (10, c10_approval)):
-            if approval.actor_type != "HUMAN" or approval.decision != "APPROVED":
-                raise AuthorizationError(f"C{stage} lacks an approved human decision")
+            if approval.actor_type not in {"HUMAN", "POLICY"} or approval.decision != "APPROVED":
+                raise AuthorizationError(f"C{stage} lacks an approved governance decision")
             if not any(
                 item.get("decision_id") == approval.decision_id
                 and item.get("route") == "C"
