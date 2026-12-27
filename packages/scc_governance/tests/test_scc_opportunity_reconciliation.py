@@ -784,7 +784,7 @@ def test_persisted_snapshot_resolver_rejects_rehashed_operation_payload_substitu
             ("op-resolver-1",),
         ).fetchone()
         payload = json.loads(row[0])
-        payload["unapproved_substitution"] = {"changed": True}
+        payload["idea"] = "Unapproved substituted opportunity"
         payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         payload_digest = store.digest_payload({
             "project_id": row[1],
@@ -798,7 +798,7 @@ def test_persisted_snapshot_resolver_rejects_rehashed_operation_payload_substitu
             (payload_json, payload_digest, "op-resolver-1"),
         )
 
-    with pytest.raises(ConflictError, match="durable dispatch request digest"):
+    with pytest.raises(ConflictError, match="durable opportunity request digest"):
         resolver(intent)
 
 
