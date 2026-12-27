@@ -13,6 +13,8 @@ from typing import Any, Callable
 from .errors import RuntimeUnavailableError, ValidationError
 from .service import SCCService
 from .store import SQLiteStore
+from .cayu_integration import build_cayu_scc_integration
+from .governed_dispatch import ExecutionPolicy
 from .api import create_app
 
 
@@ -40,6 +42,8 @@ def create_deployment_app(
     principal_resolver: Callable[[dict[str, Any]], Any] | None = None,
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
+    cayu_execution_policy: ExecutionPolicy | None = None,
+    cayu_execution_enabled: bool = False,
 ) -> Callable:
     """Build the SCC API using explicit, fail-closed deployment configuration."""
     database = os.environ.get("SCC_DATABASE_PATH", "").strip()
@@ -60,7 +64,26 @@ def create_deployment_app(
     if not isinstance(key_config, dict) or not key_config:
         raise ValidationError("SCC_WORKLOAD_TOKEN_KEYS must be a non-empty JSON object")
 
-    service = SCCService(SQLiteStore(database_path), _UnavailableRuntime())
+    store = SQLiteStore(database_path)
+    runtime: Any = _UnavailableRuntime()
+    governed_dispatch = None
+    if os.environ.get("CAYU_BASE_URL", "").strip():
+        integration = build_cayu_scc_integration(
+            store,
+            policy=cayu_execution_policy,
+            execution_enabled=cayu_execution_enabled,
+        )
+        runtime = integration.runtime
+        governed_dispatch = integration.dispatch
+    elif cayu_execution_enabled:
+        raise ValidationError(
+            "CAYU_BASE_URL is required when CAYU execution is explicitly enabled"
+        )
+    service = SCCService(
+        store,
+        runtime,
+        governed_dispatch=governed_dispatch,
+    )
     if principal_resolver is None and os.environ.get("SCC_DEV_IDP_ENABLED", "").strip().lower() == "true":
         from .dev_identity import build_development_principal_resolver_from_env
         principal_resolver = build_development_principal_resolver_from_env()
