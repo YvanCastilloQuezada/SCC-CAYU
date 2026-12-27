@@ -112,9 +112,9 @@ class SQLiteRouteALedger:
         digest_sha256: str, decided_by: str,
     ) -> RouteAPhaseRecord:
         phase_index = self._phase_index(phase_id)
-        if phase_index <= 6:
+        if phase_index <= 10:
             raise RouteALedgerError(
-                f"{phase_id} must be accepted through accept_design_phase with persisted evidence"
+                f"{phase_id} must be accepted through its evidence-bound governance gate"
             )
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
@@ -207,12 +207,19 @@ class SQLiteRouteALedger:
                     or evidence.get("authorization_id") != authorization_id):
                 raise RouteALedgerError("A11 evidence does not bind the exact Snapshot and authorization")
             auth = conn.execute(
-                "SELECT project_id,decision,revoked_at,snapshot_id,snapshot_digest_sha256 "
+                "SELECT project_id,decision,revoked_at,expires_at,snapshot_id,snapshot_digest_sha256 "
                 "FROM execution_authorizations WHERE authorization_id=?",
                 (authorization_id,),
             ).fetchone()
             if auth is None or auth["project_id"] != project_id or auth["decision"] != "ALLOW" or auth["revoked_at"] is not None:
                 raise RouteALedgerError("A11 requires an active ALLOW authorization for this project")
+            from datetime import datetime, timezone
+            try:
+                expiry = datetime.fromisoformat(auth["expires_at"].replace("Z", "+00:00"))
+            except (TypeError, ValueError):
+                raise RouteALedgerError("A11 authorization expiry is invalid") from None
+            if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+                raise RouteALedgerError("A11 authorization is expired or has no timezone")
             if auth["snapshot_id"] != snapshot_id or auth["snapshot_digest_sha256"] != snapshot_digest:
                 raise RouteALedgerError("A11 authorization does not match the exact Snapshot")
         return self._accept_verified(
