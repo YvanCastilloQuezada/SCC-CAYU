@@ -662,7 +662,7 @@ class DesignStandardStore:
         if qcid_verifier == verifier:
             raise ConflictError("Design verifier must differ from the independent QCID verifier")
         with closing(self._connect()) as conn:
-            snapshot = conn.execute("SELECT status,digest FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
+            snapshot = conn.execute("SELECT status,digest,project_id FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
             if snapshot["project_id"] != intent.project_id:
