@@ -115,7 +115,14 @@ class SQLiteRouteALedger:
         phase_id: str,
         digest_sha256: str,
         decided_by: str,
+        *,
+        _design_evidence_verified: bool = False,
     ) -> RouteAPhaseRecord:
+        phase_index = self._phase_index(phase_id)
+        if phase_index <= 6 and not _design_evidence_verified:
+            raise RouteALedgerError(
+                f"{phase_id} must be accepted through accept_design_phase with persisted evidence"
+            )
         for name, value in (
             ("project_id", project_id), ("request_id", request_id),
             ("decided_by", decided_by),
@@ -124,7 +131,6 @@ class SQLiteRouteALedger:
                 raise RouteALedgerError(f"{name} must be a non-empty string")
         if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
             raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
-        phase_index = self._phase_index(phase_id)
         previous = ROUTE_A_PHASE_IDS[phase_index - 1] if phase_index else None
         with self._connect() as conn:
             # Serialize predecessor validation and immutable insertion.
@@ -199,6 +205,7 @@ class SQLiteRouteALedger:
         return self.accept(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
             digest_sha256=digest_sha256, decided_by=decided_by,
+            _design_evidence_verified=True,
         )
 
     def list_for_request(self, *, project_id: str, request_id: str) -> list[RouteAPhaseRecord]:
