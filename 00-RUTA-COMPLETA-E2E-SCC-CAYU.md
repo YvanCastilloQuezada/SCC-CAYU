@@ -2229,3 +2229,12 @@ Se amplió `test_route_c_composition_factory_wires_both_scc_ledgers_to_same_data
 **Límite de integración:** esto corrige la composición del paquete OPC; no conecta por sí solo la factory con `create_deployment_app()`. El servidor SCC actual recibe `route_c_application` por inyección y su Dockerfile instala únicamente `scc-governance`, no `scc-opc-agents`. No se ha añadido una dependencia cruzada ni una política automática de aprobación al proceso SCC porque eso requeriría definir el propietario del runtime OPC y su ciclo de vida dentro del deployment. La política y su credencial deben seguir siendo componentes de servidor, no entradas HTTP.
 
 **Validación:** cambio y test registrados en Git; no hay evidencia de pytest ni CI para este HEAD. No se declara ejecución automática de etapas ni E2E completa.
+
+
+## Manejo de fallos en adaptadores de política de lifecycle — 2026-12-27
+
+Se reforzó `advance_by_policy()`: las excepciones del evaluador y del resolvedor de credenciales internas se convierten en `LifecycleServiceError` sin propagar detalles internos del backend. La credencial se sigue resolviendo después de validar dossier, review y resultado de política, y no se acepta desde el payload HTTP.
+
+Se añadieron dos pruebas para fallo del evaluador y fallo del resolvedor. Ambas comprueban que no se crea una transición. Las pruebas están registradas, pero no ejecutadas; no se afirma PASS.
+
+El deployment SCC continúa sin componer este servicio automáticamente. La frontera real sigue siendo una dependencia OPC instalable y un proveedor de identidad/política interno explícito. No se añadió una política de aprobación automática ni se modificó el comando de arranque de producción.
