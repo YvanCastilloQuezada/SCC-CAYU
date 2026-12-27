@@ -2,37 +2,38 @@
 
 ## Fixed routing
 
-Two independent `ik_llama.cpp` OpenAI-compatible servers:
+Two independent `ik_llama.cpp` v5413 OpenAI-compatible `llama-server` processes. The established device assignment is:
 
-| GPU | Endpoint | Model family | Assigned agents |
-|---|---|---|---|
-| RTX 3060 12 GB | `http://127.0.0.1:11800/v1` | Gemma 4 12B | Strategy, Financial, Integrator |
-| RTX A400 4 GB | `http://127.0.0.1:11801/v1` | Gemma 4 E2B | Technical, Red Team, independent SCC reviewer |
+| GPU | CUDA device | Endpoint | Assigned model | Assigned agents |
+|---|---:|---|---|---|
+| RTX 3060 12 GB | CUDA0 | `http://127.0.0.1:11810/v1` | Gemma 4 12B Q4_K_M | Strategy, Financial, Integrator |
+| RTX A400 4 GB | CUDA1 | `http://127.0.0.1:11811/v1` | Gemma E2B Q6_K | Technical, Red Team, independent SCC reviewer |
 
-Each endpoint has its own provider, model identifier, process, context and VRAM. No multi-GPU model loading or VRAM aggregation is configured.
+Each endpoint has its own provider, exact API model identifier, process, context and VRAM. No multi-GPU model loading or VRAM aggregation is configured. The model-family labels above identify the intended assignment; at startup, CAYU must compare the configured model ID with the exact `data[].id` returned by each server. Do not infer the API model ID from the GGUF filename.
 
 Phase 1 launches Strategy, Technical and Financial as independent workflow steps. Strategy and Financial use the RTX 3060 endpoint; Technical uses the RTX A400 endpoint. The 3060 server controls its own request parallelism. Phase 2 runs Red Team on the A400. Phase 3 runs Integrator on the 3060, followed by the independent SCC reviewer on the A400 before deterministic contract verification.
 
 ## 1. Verify both model servers
 
 ~~~bash
-curl --fail --silent --show-error http://127.0.0.1:11800/health
-curl --fail --silent --show-error http://127.0.0.1:11801/health
-curl --fail --silent --show-error http://127.0.0.1:11800/v1/models
-curl --fail --silent --show-error http://127.0.0.1:11801/v1/models
+curl --fail --silent --show-error http://127.0.0.1:11810/health
+curl --fail --silent --show-error http://127.0.0.1:11811/health
+curl --fail --silent --show-error http://127.0.0.1:11810/v1/models
+curl --fail --silent --show-error http://127.0.0.1:11811/v1/models
+nvidia-smi
 ~~~
 
-Copy the exact `data[].id` from each `/v1/models` response. Do not assume the GGUF filename or filesystem path is the API model ID.
+Copy the exact `data[].id` from each `/v1/models` response. Confirm from `nvidia-smi` that the server process mapped to port 11810 is using the RTX 3060 and the process mapped to port 11811 is using the RTX A400. A healthy HTTP endpoint alone does not prove GPU affinity or successful inference.
 
 ## 2. Configure CAYU
 
-From `SCC-CAYU/cayu-app`, configure the GPU endpoints and the SCC credentials:
+From `SCC-CAYU/cayu-app`, configure the two GPU endpoints and the SCC credentials:
 
 ~~~bash
-export SCC_OPC_GPU3060_BASE_URL="http://127.0.0.1:11800/v1"
-export SCC_OPC_GPU3060_MODEL="<exact data[].id from 11800/v1/models>"
-export SCC_OPC_GPU_A400_BASE_URL="http://127.0.0.1:11801/v1"
-export SCC_OPC_GPU_A400_MODEL="<exact data[].id from 11801/v1/models>"
+export SCC_OPC_GPU3060_BASE_URL="http://127.0.0.1:11810/v1"
+export SCC_OPC_GPU3060_MODEL="<exact data[].id from 11810/v1/models>"
+export SCC_OPC_GPU_A400_BASE_URL="http://127.0.0.1:11811/v1"
+export SCC_OPC_GPU_A400_MODEL="<exact data[].id from 11811/v1/models>"
 
 export CAYU_SCC_DISPATCH_TOKEN="<shared machine-to-machine secret>"
 export SCC_API_BASE_URL="http://127.0.0.1:<SCC_API_PORT>"
@@ -91,14 +92,13 @@ SCC creates and authorizes the operation, reserves the deterministic CAYU runtim
 
 ## 7. Failure handling
 
-- GPU preflight failure: do not submit work. Check each model server, port, `/health`, `/v1/models` and exact model ID.
+- GPU preflight failure: do not submit work. Check each model server, port, `/health`, `/v1/models`, exact model ID and `nvidia-smi` device mapping.
 - SCC API unavailable or authorization mismatch: the CAYU worker must fail closed; do not bypass the adapter.
 - CAYU task failure: inspect the durable task and workflow session. Retry only through the same SCC dispatch intent and deterministic task ID.
 - Artifact readback or digest mismatch: SCC must reject the dossier and must not settle the token reservation.
 - Timeout: preserve the SCC operation, dispatch intent and CAYU task for reconciliation. Do not delete or reset either database.
 
 A passing GitHub Actions suite validates code contracts only. It does not prove live GPU inference, concurrent throughput, driver stability, structured-output quality or production service isolation. The first live run must be followed by review of worker logs, both model-server logs and `nvidia-smi` telemetry.
-
 
 ## 8. Identidad de workload, claim y ejecutor
 
