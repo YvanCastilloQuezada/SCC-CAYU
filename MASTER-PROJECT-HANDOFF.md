@@ -2573,3 +2573,11 @@ Se corrigió la semántica de readiness del worker de especificación en el harn
 Commits: `303f8957d30a55b57125352c8897bc68a3ffc73e`, `ccc596474c4532404b477533241f774d81512d78`, `f4c7f3156db01365258a8df820638591f15bd208`.
 
 Pendiente: proveedor determinista compatible con `scc.specification.contribution.v1`, ejecución real de tarea entre procesos y readback durable tras reapertura. Esta corrección no equivale a E2E integral ni habilita ejecución productiva. CI pendiente sobre el HEAD actualizado.
+
+## 2026-12-27 — Prueba multiproceso de especificación con TaskStore SQLite
+
+Se amplió el proveedor scripted del harness para generar una salida válida de scc.specification.contribution.v1 y se registró el especialista sdlc.business_analyst en el runtime E2E. Se añadió una prueba que levanta el worker nativo en un proceso independiente, comparte SQLite con el coordinador, ejecuta una asignación, verifica la publicación/readback del bundle y vuelve a abrir la aplicación para comprobar persistencia del resultado.
+
+La prueba exige explícitamente que la publicación permanezca pendiente de revisión SCC, sin aprobación, Snapshot ni autorización. Esto mantiene separados el trabajo técnico del especialista y las decisiones de gobierno.
+
+Pendiente de evidencia: CI debe ejecutar la prueba sobre el HEAD actualizado. Esta prueba cubre una asignación, no la concurrencia de múltiples especialistas ni el E2E integral de las rutas A/B/C. No se declara aceptación integral ni se habilita producción.
