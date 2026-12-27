@@ -9,7 +9,7 @@ Las quince capacidades transversales y de plataforma están declaradas **impleme
 Fecha de actualización: 2026-12-27  
 Línea canónica de integración: `feature/opc-agent-catalog-v1`  
 PR de integración: [#1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1)  
-Estado: PR #1 abierto, Draft y sin fusionar a `main`. HEAD de referencia al actualizar esta cabecera: `f3583ac5234835fb098fff61dfd3a23ccc3af1e1`. Los avances y runs posteriores se registran en §13.28.
+Estado: PR #1 abierto, Draft y sin fusionar a `main`. Consultar el HEAD vigente directamente en [PR #1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1); los SHA históricos se conservan junto a su evidencia y no deben tratarse como HEAD actual.
 
 ## 1. Decisión arquitectónica vigente
 
