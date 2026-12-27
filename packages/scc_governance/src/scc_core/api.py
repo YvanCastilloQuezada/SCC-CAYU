@@ -423,9 +423,13 @@ def create_app(
             return _respond(start_response, "403 Forbidden", {"error": "forbidden"})
         except InvalidTransitionError as exc:
             return _respond(start_response, "409 Conflict", {"error": str(exc)})
-        except RuntimeUnavailableError:
-            return _respond(start_response, "503 Service Unavailable",
-                            {"error": "runtime_unavailable"})
+        except RuntimeUnavailableError as exc:
+            payload = {"error": "runtime_unavailable"}
+            # Isolated E2E diagnostics may reveal the upstream failure category.
+            # Production responses remain deliberately non-disclosing.
+            if os.environ.get("SCC_CAYU_DEBUG_DISPATCH_ERRORS", "").strip().lower() == "true":
+                payload["detail"] = str(exc)[:512]
+            return _respond(start_response, "503 Service Unavailable", payload)
         except Exception:
             # Do not leak stack traces, request payloads, tokens, or provider data.
             return _respond(start_response, "500 Internal Server Error",
