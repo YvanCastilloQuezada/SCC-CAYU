@@ -13,6 +13,7 @@ from scc_core.identity import AuthenticatedPrincipal
 from scc_core.errors import AuthorizationError, ValidationError
 from scc_core.motor_registry import MotorRegistry
 from scc_core.service import SCCService
+from scc_core.models import OperationStatus
 from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
 from scc_core.budget_ledger import BudgetLedger
 from scc_core.store import SQLiteStore
