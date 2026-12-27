@@ -593,3 +593,188 @@ def test_http_cycle_rejects_terminal_task_bound_to_another_dispatch_intent(monke
         assert "not bound to the submitted dispatch intent" in str(exc)
     else:
         raise AssertionError("cycle must reject a task bound to another dispatch intent")
+
+
+def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    intent_id = "intent-governed-e2e-001"
+    authorization_id = "authorization-governed-e2e-001"
+    snapshot_id = "snapshot-governed-e2e-001"
+    snapshot_digest = "c" * 64
+    task_id = "cayu-task-governed-e2e-001"
+    dispatch_payload = {
+        "project_id": "project-e2e-001",
+        "plan_id": "plan-e2e-001",
+        "scc_task_id": "scc-task-e2e-001",
+        "request_id": "request-e2e-001",
+        "authorization_ref": authorization_id,
+        "request_digest": "d" * 64,
+        "idea": "Verify governed opportunity execution.",
+        "context": {"fixture": "deterministic-e2e"},
+        "snapshot_id": snapshot_id,
+        "snapshot_digest_sha256": snapshot_digest,
+        "authorized_workstream_ids": ["workstream-e2e-001"],
+    }
+    intent_projection = {
+        "intent_id": intent_id,
+        "authorization_id": authorization_id,
+        "snapshot_id": snapshot_id,
+        "approved_snapshot_digest": snapshot_digest,
+        "state": "PREPARED",
+    }
+    authorization_projection = {
+        "authorization_id": authorization_id,
+        "decision": "ALLOW",
+        "revoked_at": None,
+        "snapshot_id": snapshot_id,
+        "snapshot_digest_sha256": snapshot_digest,
+    }
+    final_intent = {
+        **intent_projection,
+        "state": "SUCCEEDED",
+        "runtime_execution_id": task_id,
+    }
+    calls = []
+    responses = iter([
+        (202, {
+            "task_id": task_id,
+            "dispatch_intent_ref": intent_id,
+            "status": "SUBMITTED",
+        }),
+        (202, {
+            "task_id": task_id,
+            "dispatch_intent_ref": intent_id,
+            "status": "SUBMITTED",
+            "recovered": True,
+        }),
+        (200, intent_projection),
+        (200, authorization_projection),
+        (200, {"intent_id": intent_id, "state": "SUCCEEDED"}),
+        (200, final_intent),
+    ])
+
+    def fake_http_json(method, url, *, body=None, bearer_token=None, timeout=10.0):
+        calls.append((method, url, body, bearer_token))
+        return next(responses)
+
+    monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
+    monkeypatch.setattr(
+        orchestrator, "wait_for_cayu_terminal_task",
+        lambda *args, **kwargs: {
+            "id": task_id,
+            "status": "completed",
+            "input": {"dispatch_intent_ref": intent_id},
+            "result": {"receipt": {"artifact_id": "artifact-e2e-001"}},
+        },
+    )
+    monkeypatch.setattr(
+        orchestrator, "read_verified_cayu_artifact",
+        lambda *args, **kwargs: (
+            {"artifact_id": "artifact-e2e-001"}, b'{"fixture":true}'
+        ),
+    )
+
+    result = orchestrator.run_scc_governed_opportunity_http_cycle(
+        "http://127.0.0.1:8700",
+        "http://127.0.0.1:8701",
+        intent_id,
+        dispatch_payload,
+        scc_token="scc-api-token",
+        cayu_readback_token="cayu-readback-token",
+        expected_snapshot_id=snapshot_id,
+        expected_snapshot_digest=snapshot_digest,
+        timeout=5,
+    )
+
+    assert result["dispatch"]["task_id"] == task_id
+    assert result["replay"]["task_id"] == task_id
+    assert result["intent_after_reconciliation"]["state"] == "SUCCEEDED"
+    assert result["artifact_bytes"] == b'{"fixture":true}'
+    assert [call[0] for call in calls] == ["POST", "POST", "GET", "GET", "POST", "GET"]
+    assert calls[0][1] == calls[1][1]
+    assert calls[0][2] == calls[1][2] == dispatch_payload
+    assert calls[0][3] == calls[1][3] == "scc-api-token"
+    assert calls[4][1].endswith(f"/{intent_id}/reconcile")
+
+
+def test_scc_governed_http_cycle_rejects_changed_task_on_replay(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    dispatch_payload = {
+        "project_id": "project-e2e-002",
+        "plan_id": "plan-e2e-002",
+        "scc_task_id": "scc-task-e2e-002",
+        "request_id": "request-e2e-002",
+        "authorization_ref": "authorization-e2e-002",
+        "request_digest": "e" * 64,
+        "idea": "Verify exact replay.",
+        "context": {"fixture": "deterministic-e2e"},
+        "snapshot_id": "snapshot-e2e-002",
+        "snapshot_digest_sha256": "f" * 64,
+        "authorized_workstream_ids": ["workstream-e2e-002"],
+    }
+    responses = iter([
+        (202, {
+            "task_id": "cayu-task-original",
+            "dispatch_intent_ref": "intent-e2e-002",
+            "status": "SUBMITTED",
+        }),
+        (202, {
+            "task_id": "cayu-task-duplicate",
+            "dispatch_intent_ref": "intent-e2e-002",
+            "status": "SUBMITTED",
+        }),
+    ])
+    monkeypatch.setattr(
+        orchestrator, "http_json",
+        lambda *_args, **_kwargs: next(responses),
+    )
+    try:
+        orchestrator.run_scc_governed_opportunity_http_cycle(
+            "http://127.0.0.1:8700",
+            "http://127.0.0.1:8701",
+            "intent-e2e-002",
+            dispatch_payload,
+            scc_token="scc-api-token",
+            cayu_readback_token="cayu-readback-token",
+            expected_snapshot_id="snapshot-e2e-002",
+            expected_snapshot_digest="f" * 64,
+        )
+    except orchestrator.E2EProcessError as exc:
+        assert "SCC exact replay changed task or intent identity" in str(exc)
+    else:
+        raise AssertionError("SCC exact replay must reject a changed runtime task identity")
+
+
+def test_scc_governed_http_cycle_rejects_payload_snapshot_mismatch():
+    import e2e_support.orchestrator as orchestrator
+
+    payload = {
+        "project_id": "project-e2e-003",
+        "plan_id": "plan-e2e-003",
+        "scc_task_id": "scc-task-e2e-003",
+        "request_id": "request-e2e-003",
+        "authorization_ref": "authorization-e2e-003",
+        "request_digest": "a" * 64,
+        "idea": "Verify Snapshot binding.",
+        "context": {"fixture": "deterministic-e2e"},
+        "snapshot_id": "snapshot-original",
+        "snapshot_digest_sha256": "b" * 64,
+        "authorized_workstream_ids": ["workstream-e2e-003"],
+    }
+    try:
+        orchestrator.run_scc_governed_opportunity_http_cycle(
+            "http://127.0.0.1:8700",
+            "http://127.0.0.1:8701",
+            "intent-e2e-003",
+            payload,
+            scc_token="scc-api-token",
+            cayu_readback_token="cayu-readback-token",
+            expected_snapshot_id="snapshot-substituted",
+            expected_snapshot_digest="b" * 64,
+        )
+    except orchestrator.E2EProcessError as exc:
+        assert "does not match the expected Snapshot" in str(exc)
+    else:
+        raise AssertionError("governed dispatch must reject a substituted Snapshot")
