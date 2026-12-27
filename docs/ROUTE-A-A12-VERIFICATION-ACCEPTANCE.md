@@ -32,7 +32,7 @@
 
 - CI de la rama con pruebas de unidad y gobernanza (último commit aún en ejecución al momento de esta actualización).
 - Prueba de integración contra registros reales de autorización, intent CAYU, reconciliación durable y QCID.
-- Pruebas de reinicio en cada frontera durable de A12. La prueba unitaria de `verify_execution()` reabre SQLite y comprueba que una verificación exacta queda persistida y se reutiliza sin duplicarse.
+- Pruebas de reinicio en cada frontera durable de A12. Se añadieron pruebas de recuperación del coordinador después de los pasos de verificación, aceptación y registro de fase; además, `verify_execution()` se prueba reabriendo SQLite y comprobando que la verificación queda persistida y se reutiliza sin duplicarse.
 - E2E completa de Ruta A y posterior validación de rutas B y C, conforme a la secuencia de trabajo vigente.
 
 Una prueba con `FakeDesignStandardStore` cubre la coordinación y replay del ledger; no sustituye la prueba de integración con la evidencia real de ejecución.
