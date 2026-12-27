@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,7 +14,7 @@ from scc_core.identity import AuthenticatedPrincipal
 from scc_core.errors import AuthorizationError, ValidationError
 from scc_core.motor_registry import MotorRegistry
 from scc_core.service import SCCService
-from scc_core.models import OperationStatus
+from scc_core.models import OperationRequest, OperationStatus
 from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
 from scc_core.budget_ledger import BudgetLedger
 from scc_core.store import SQLiteStore
@@ -791,6 +792,63 @@ class SCCAPITests(unittest.TestCase):
             self.assertEqual(response["error"], "forbidden")
         finally:
             self.app = previous
+
+    def test_atomic_governed_operation_rolls_back_operation_when_link_conflicts(self):
+        store = self.service.store
+        project = store.create_project("Atomic governed operation rollback")
+        task = store.create_task(project.project_id, "Atomicity test task")
+        payload = {"request_id": "atomic-rollback-1", "idea": "atomicity"}
+        request = OperationRequest(
+            operation_id="op-atomic-rollback-1",
+            idempotency_key="atomic-rollback-key",
+            project_id=project.project_id,
+            task_id=task.task_id,
+            actor_id="trusted-owner-1",
+            action="opportunity.evaluate",
+            payload=payload,
+            payload_digest=store.digest_payload({
+                "project_id": project.project_id,
+                "task_id": task.task_id,
+                "actor_id": "trusted-owner-1",
+                "action": "opportunity.evaluate",
+                "payload": payload,
+            }),
+            created_at="",
+        )
+        with sqlite3.connect(store.database) as connection:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS dispatch_operation_links (
+                    operation_id TEXT PRIMARY KEY,
+                    intent_id TEXT NOT NULL UNIQUE,
+                    project_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(project_id, idempotency_key)
+                )
+            """)
+            connection.execute(
+                """INSERT INTO dispatch_operation_links(
+                    operation_id,intent_id,project_id,idempotency_key,request_digest,created_at
+                ) VALUES(?,?,?,?,?,?)""",
+                ("op-preexisting-other", "intent-preexisting-other",
+                 project.project_id, request.idempotency_key, "other-digest", "2026-12-27T00:00:00Z"),
+            )
+        with self.assertRaisesRegex(Exception, "already linked to another intent"):
+            store.create_governed_operation(
+                request, intent_id="intent-atomic-rollback", request_digest="atomic-digest"
+            )
+        with sqlite3.connect(store.database) as connection:
+            operation_count = connection.execute(
+                "SELECT COUNT(*) FROM operations WHERE project_id=? AND idempotency_key=?",
+                (project.project_id, request.idempotency_key),
+            ).fetchone()[0]
+            event_count = connection.execute(
+                "SELECT COUNT(*) FROM audit_events WHERE aggregate_id=?",
+                (request.operation_id,),
+            ).fetchone()[0]
+        self.assertEqual(operation_count, 0)
+        self.assertEqual(event_count, 0)
 
     def test_opportunity_intent_dispatch_calls_cayu_only_after_scope_and_digest_checks(self):
         from unittest.mock import patch
