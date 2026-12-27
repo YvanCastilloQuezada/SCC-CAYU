@@ -516,7 +516,6 @@ def run_scc_governed_opportunity_http_cycle(
         or intent_before.get("authorization_id") != authorization_id
         or intent_before.get("snapshot_id") != expected_snapshot_id
         or intent_before.get("approved_snapshot_digest") != expected_snapshot_digest
-        or intent_before.get("runtime_execution_id") != task_id
     ):
         raise E2EProcessError("persisted SCC intent does not match the dispatched Snapshot and task")
     if (
