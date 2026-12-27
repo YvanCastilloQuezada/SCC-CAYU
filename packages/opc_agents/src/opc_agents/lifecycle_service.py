@@ -82,7 +82,7 @@ def _route_c_contracts() -> dict[int, LifecycleContract]:
         stage: LifecycleContract(
             verify_route_c_dossier,
             verify_route_c_review,
-            frozenset({"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}),
+            frozenset({"ACCEPTED"}),
         )
         for stage in range(1, 13)
     }
