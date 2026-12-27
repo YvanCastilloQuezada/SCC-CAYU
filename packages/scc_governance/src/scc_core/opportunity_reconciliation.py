@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from .errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
-from .execution_governance import DispatchIntent, ExecutionAuthorization, ExecutionGovernanceStore
+from .execution_governance import DispatchIntent, ExecutionAuthorization, ExecutionGovernanceStore, opportunity_request_digest
 from .budget_ledger import BudgetLedger
 from .reconciliation import ReconciliationResult, VerifiedExecutionEvidence
 from .project_context_snapshot import canonical_json, verify_snapshot_digest
@@ -473,21 +473,19 @@ class PersistedSnapshotResolver:
             or authorization.authorized_workstream_ids != intent.authorized_workstream_ids
         ):
             raise ConflictError("Persisted OperationRequest identity does not match dispatch intent and authorization")
-        # dispatch_intent_ref is a post-allocation correlation field. It is
-        # intentionally excluded from the dispatch digest to avoid a circular
-        # dependency between intent identity and the digest stored on that intent.
-        digest_payload = dict(request.payload)
-        digest_payload.pop("dispatch_intent_ref", None)
-        recomputed_request_digest = self.operation_store.digest_payload({
-            "principal_id": request.actor_id,
-            "project_id": request.project_id,
-            "plan_id": request.payload.get("plan_id"),
-            "task_id": request.task_id,
-            "action": request.action,
-            "payload": digest_payload,
-        })
+        # The intent digest is the opportunity contract, not the independent
+        # OperationRequest storage-integrity digest. get_operation_request()
+        # has already verified the latter before this semantic correlation.
+        recomputed_request_digest = opportunity_request_digest(
+            project_id=request.project_id,
+            plan_id=request.payload.get("plan_id"),
+            scc_task_id=request.task_id,
+            request_id=request.payload.get("request_id"),
+            idea=request.payload.get("idea"),
+            context=request.payload.get("context"),
+        )
         if recomputed_request_digest != row["request_digest"]:
-            raise ConflictError("Persisted OperationRequest does not match durable dispatch request digest")
+            raise ConflictError("Persisted OperationRequest does not match durable opportunity request digest")
         embedded = request.payload.get("project_context_snapshot")
         if not isinstance(embedded, dict) or not verify_snapshot_digest(embedded):
             raise ValidationError("Persisted OperationRequest omitted a valid Project Context Snapshot")
