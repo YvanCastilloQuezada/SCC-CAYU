@@ -995,10 +995,6 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(rejected["status"], "400 Bad Request")
         self.assertIn("unsupported Route C fields", body["error"])
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_opportunity_reconciliation_endpoint_wires_persisted_snapshot_resolver(self):
         import os
         from unittest.mock import Mock, patch
@@ -1029,3 +1025,7 @@ if __name__ == "__main__":
         kwargs = adapter_factory.call_args.kwargs
         self.assertIsInstance(kwargs["snapshot_resolver"], PersistedSnapshotResolver)
         self.assertEqual(kwargs["snapshot_resolver"].database, self.service.store.database)
+
+
+if __name__ == "__main__":
+    unittest.main()
