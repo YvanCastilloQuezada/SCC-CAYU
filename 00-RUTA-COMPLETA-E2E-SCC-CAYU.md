@@ -2623,3 +2623,22 @@ Commits:
 ### Validación pendiente
 
 Workflow #2881 / run ID `52087503855` está en ejecución sobre el HEAD `d03cf801148160cabf3ab9af1ad04abb826e4eed`. Al registrar esta sección, los cuatro jobs están en progreso. No se afirma que la E2E haya pasado. La aceptación exige que CAYU App complete la prueba de tres procesos y que la prueba verifique ejecución worker, recibo durable, artefacto, readback, replay exacto y reconciliación SCC con la misma autorización y Snapshot.
+
+
+## 62. Diagnóstico de validación del payload CAYU — 2026-12-27
+
+El workflow #2881 / run ID `52087503855` ejecutó el fixture con la vinculación workload añadida. SCC Governance, OPC Agents y SCC Container finalizaron SUCCESS; CAYU App falló con 98 passed y 1 failed. El error cambió de la denegación 403 a:
+
+`CAYU dispatch adapter returned HTTP 422: invalid opportunity dispatch request`.
+
+Esto confirma que el registro de identidad permitió superar la etapa anterior, pero no demuestra que el payload de despacho sea aceptado ni que el worker haya ejecutado la tarea. La respuesta 422 se produce en el handler CAYU al capturar TypeError/ValueError de `submit_opportunity_evaluation()`; el mensaje genérico ocultaba cuál validación falló.
+
+### Instrumentación aplicada
+
+En `cayu-app/integrations/http/__init__.py`, el handler conserva el mensaje genérico en ejecución normal. Sólo cuando `SCC_DISPATCH_DEBUG_ERRORS=true` (habilitado en el harness E2E aislado) añade al detalle un fragmento acotado de la excepción de validación. No se exponen credenciales ni se modifica el contrato productivo.
+
+Commit: `80374e259e1ca84e197391ce99113c3678da199b`.
+
+### Estado
+
+La causa concreta del 422 aún no está determinada. El siguiente workflow debe aportar el campo/validación que falla. No se debe cambiar el digest, relajar el esquema ni omitir validaciones hasta identificar el dato exacto que llega desde SCC y compararlo con el contrato de CAYU.
