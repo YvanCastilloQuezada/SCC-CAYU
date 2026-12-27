@@ -7,6 +7,7 @@ from pathlib import Path
 from scc_core.planning import PlannedTask
 from scc_core.project_director import ProjectDirectorStore
 from scc_core.project_recommendations import ProjectRecommendationEngine
+from scc_core.project_optimization_contract import ProjectOptimizationContract
 from scc_core.project_schedule import ProjectScheduleStore
 from scc_core.store import SQLiteStore
 
@@ -137,6 +138,9 @@ class ProjectRecommendationTests(unittest.TestCase):
         self.assertEqual(
             recommendation["post_decision_result"]["status"], "AWAITING_SCC_DECISION"
         )
+        optimization_contract = ProjectOptimizationContract.from_recommendation(recommendation)
+        optimization_contract.validate()
+        self.assertEqual(optimization_contract.recommendation_id, recommendation["recommendation_id"])
 
     def test_token_telemetry_is_processed_and_event_cursor_terminates(self):
         task = self.store.create_task(self.project.project_id, "Run model evaluation")
