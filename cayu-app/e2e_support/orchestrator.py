@@ -238,6 +238,55 @@ def wait_for_json_condition(
     )
 
 
+def submit_and_replay_cayu_opportunity(
+    base_url: str,
+    payload: dict[str, Any],
+    *,
+    bearer_token: str,
+) -> dict[str, Any]:
+    """Submit one SCC-authorized operation and prove exact HTTP replay identity.
+
+    The caller must supply the already persisted SCC dispatch intent and its
+    original authorization. This helper never creates or renews authorization.
+    """
+    intent_id = payload.get("dispatch_intent_ref")
+    if not isinstance(intent_id, str) or not intent_id.strip():
+        raise E2EProcessError("E2E dispatch payload has no dispatch_intent_ref")
+    url = f"{base_url.rstrip('/')}/app/internal/scc/opportunity-evaluations"
+    status, first = http_json(
+        "POST", url, body=payload, bearer_token=bearer_token, timeout=15.0
+    )
+    if status != 200:
+        raise E2EProcessError(
+            f"CAYU dispatch returned HTTP {status}: {first}"
+        )
+    task_id = first.get("task_id")
+    if (
+        first.get("status") != "SUBMITTED"
+        or first.get("dispatch_intent_ref") != intent_id
+        or not isinstance(task_id, str)
+        or not task_id.strip()
+    ):
+        raise E2EProcessError("CAYU dispatch response does not bind the submitted intent")
+
+    replay_status, replay = http_json(
+        "POST", url, body=payload, bearer_token=bearer_token, timeout=15.0
+    )
+    if replay_status != 200:
+        raise E2EProcessError(
+            f"CAYU exact dispatch replay returned HTTP {replay_status}: {replay}"
+        )
+    if (
+        replay.get("status") != "SUBMITTED"
+        or replay.get("dispatch_intent_ref") != intent_id
+        or replay.get("task_id") != task_id
+    ):
+        raise E2EProcessError(
+            "CAYU exact dispatch replay changed the task or intent identity"
+        )
+    return first
+
+
 def wait_for_cayu_terminal_task(
     base_url: str,
     task_id: str,
