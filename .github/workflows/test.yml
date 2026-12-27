@@ -138,6 +138,10 @@ jobs:
       - name: Build SCC governance image
         run: docker build --file Dockerfile.scc --tag scc-governance:ci .
 
+      - name: Verify OPC lifecycle package is installed in SCC image
+        run: |
+          docker run --rm --entrypoint python scc-governance:ci -c "from opc_agents.lifecycle_service import LifecycleGovernanceService, build_route_c_lifecycle_service; from opc_agents.route_c_application import RouteCLifecycleApplication; print('opc_agents deployment imports: ok')"
+
       - name: Start isolated SCC container
         run: |
           docker run --detach \
