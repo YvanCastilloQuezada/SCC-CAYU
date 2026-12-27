@@ -2382,3 +2382,25 @@ enablement or PR merge occurred.
 - Obtener resultado final de CI #2700 y revisar logs si hay fallos.
 - Ejecutar y demostrar la ruta E2E SCC → CAYU 0.28.0 → SCC, incluyendo receipt/artifact readback, reconciliación, QCID y aceptación independiente.
 - C15 sigue abierto. PR #1 permanece Draft y no se fusiona ni se habilita producción.
+
+## Incremento de evidencia durable para QCID — 2026-12-27
+
+Se cerró una primera discontinuidad entre reconciliación y evaluación QCID, reutilizando los registros canónicos existentes:
+
+- `BudgetLedger.get_verified_execution_proof(intent_id)` proyecta en modo lectura el intent terminal y su reserva SETTLED, con proyecto/plan/tarea, autorización, Snapshot y digest, runtime/task ID, tokens/costo, usage digest y reconciliation evidence digest. Rechaza estados no SUCCEEDED/SETTLED, identidad runtime ausente y digests inválidos.
+- `QualityDirectorStore.record_reconciled_execution_assessment(...)` crea una evaluación QCID únicamente desde esa prueba durable. El caller no puede aportar proyecto, artifact_ref ni digest; el método deriva el proyecto desde el intent, fija `cayu-evidence:<intent_id>` y conserva el SHA-256 de evidencia reconciliada como digest evaluado.
+- No se creó una segunda tabla de reconciliación ni un nuevo motor de ejecución. La fuente de verdad sigue siendo dispatch_intents + budget_reservations y su reconciliación atómica SQLite.
+
+Commits de este incremento:
+- `a2f8db80c930e3787547bf85a6f0a9ba9f798fe3`: proyección durable del comprobante de ejecución.
+- `e499866e6fb4fba01f87dc6c281d1058f2a7316f`: prueba de la proyección durable.
+- `4a66d08a426326557b2f955c6d005e2c4dcbf791`: creación de evaluación QCID desde prueba reconciliada.
+- `8aacf7a4e1dcd5c3e231a55c218a1fc48fadf652`: preservación del digest autoritativo sin volver a hashearlo.
+
+CI observado al momento de esta actualización:
+- Run `52065402180`: OPC Agents y SCC Governance SUCCESS; SCC Container SUCCESS; CAYU App seguía IN_PROGRESS.
+- Run `52065424390`: OPC Agents SUCCESS; SCC Governance, SCC Container y CAYU App seguían IN_PROGRESS.
+- Run `52065445105`: ejecución posterior en curso, con trabajos queued/in_progress.
+- No se declara todavía CI verde para el HEAD final de este incremento.
+
+Límite pendiente: `DesignStandardStore.verify_execution()` aún debe exigir que el QCID recibido corresponda al comprobante durable exacto (intent, Snapshot, runtime execution ID y evidence digest), y el endpoint HTTP debe exponer la creación de assessment sin aceptar esos valores del cliente. Añadir pruebas negativas e idempotencia antes de declarar cerrada la cadena. La E2E real entre procesos SCC→CAYU→SCC sigue sin aceptación.
