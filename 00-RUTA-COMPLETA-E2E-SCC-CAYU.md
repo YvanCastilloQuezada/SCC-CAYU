@@ -2238,3 +2238,14 @@ Se reforzó `advance_by_policy()`: las excepciones del evaluador y del resolvedo
 Se añadieron dos pruebas para fallo del evaluador y fallo del resolvedor. Ambas comprueban que no se crea una transición. Las pruebas están registradas, pero no ejecutadas; no se afirma PASS.
 
 El deployment SCC continúa sin componer este servicio automáticamente. La frontera real sigue siendo una dependencia OPC instalable y un proveedor de identidad/política interno explícito. No se añadió una política de aprobación automática ni se modificó el comando de arranque de producción.
+
+
+## Empaquetado de OPC en la imagen SCC — 2026-12-27
+
+Se modificó `Dockerfile.scc` para instalar `packages/opc_agents` después de `packages/scc_governance`. El orden importa: OPC importa tipos y servicios de `scc_core`, por lo que el paquete de gobernanza debe estar instalado primero. No se añadió una base de datos ni un servicio adicional.
+
+Se añadió al job `scc-container` de `.github/workflows/test.yml` un smoke test de imports dentro de la imagen construida: comprueba que el contenedor puede importar `LifecycleGovernanceService`, `build_route_c_lifecycle_service` y `RouteCLifecycleApplication`. Esto verifica el empaquetado y la compatibilidad de importación, no la composición de runtime ni la ejecución de políticas.
+
+**Frontera que permanece:** `create_deployment_app()` todavía no construye automáticamente los stores OPC, el evaluador de ciclo de vida, la identidad POLICY ni `RouteCLifecycleApplication`. No se ha conectado porque el repositorio no define todavía un proveedor de política de lifecycle desplegable y un resolver de credenciales POLICY de servidor. El smoke test no debe interpretarse como E2E.
+
+**Validación:** cambios de Dockerfile y workflow registrados. No se ha ejecutado Docker build local ni hay resultado CI para este HEAD al momento de documentar.
