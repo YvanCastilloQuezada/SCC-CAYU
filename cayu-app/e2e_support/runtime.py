@@ -40,23 +40,48 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
     ).lower()
 
     if "scc.specification.contribution.v1" in rendered or "structured specialist contribution" in rendered:
+        # The requested specialist identity is embedded in the immutable Director
+        # prompt. Return distinct, deterministic contributions for each role.
+        agent_id = (
+            "sdlc.solution_architect"
+            if "sdlc.solution_architect" in rendered
+            else "sdlc.business_analyst"
+        )
+        is_architecture = agent_id == "sdlc.solution_architect"
+        requirement_id = "E2E-SA-001" if is_architecture else "E2E-BA-001"
+        contribution_id = (
+            "contribution:e2e-solution-architecture"
+            if is_architecture else "contribution:e2e-business-analysis"
+        )
         return {
             "contract": "scc.specification.contribution.v1",
             "project_id": "PROJECT-SPEC-E2E",
             "request_id": "REQUEST-SPEC-E2E",
             "route": "A",
-            "contributor_agent_id": "sdlc.business_analyst",
-            "contribution_id": "contribution:e2e-business-analysis",
-            "scope": "Functional requirements for the governed service request flow.",
+            "contributor_agent_id": agent_id,
+            "contribution_id": contribution_id,
+            "scope": (
+                "Technical architecture boundaries and component interfaces."
+                if is_architecture
+                else "Functional requirements for the governed service request flow."
+            ),
             "requirements": [{
-                "requirement_id": "E2E-001",
-                "statement": "The system shall persist each accepted request with a stable unique identifier.",
-                "requirement_type": "FUNCTIONAL",
+                "requirement_id": requirement_id,
+                "statement": (
+                    "The service shall expose a versioned interface between the request API and durable storage."
+                    if is_architecture
+                    else "The system shall persist each accepted request with a stable unique identifier."
+                ),
+                "requirement_type": "TECHNICAL" if is_architecture else "FUNCTIONAL",
                 "priority": "MUST",
                 "source_refs": ["evidence:intake-001"],
-                "acceptance_criteria": ["An integration test creates a request and reads the same stable identifier."],
-                "verification_method": "Automated integration test against the durable TaskStore.",
-                "component_refs": ["component:request-api"],
+                "acceptance_criteria": [
+                    "An integration test verifies the interface contract and durable request identity."
+                    if is_architecture
+                    else "An integration test creates a request and reads the same stable identifier."
+                ],
+                "verification_method": "Automated integration test against the durable CAYU TaskStore.",
+                "component_refs": ["component:request-api", "component:task-store"],
                 "depends_on": [],
             }],
             "evidence_refs": ["evidence:intake-001"],
@@ -163,6 +188,7 @@ def build_app():
         "sdlc.committee_moderator",
         "scc.reviewer",
         "sdlc.business_analyst",
+        "sdlc.solution_architect",
     ):
         app.register_agent(
             AgentSpec(name=name, model="scc-e2e-deterministic", provider_name=provider.name)
@@ -198,6 +224,8 @@ def _require_test_agents(app) -> None:
         "sdlc.red_team",
         "sdlc.committee_moderator",
         "scc.reviewer",
+        "sdlc.business_analyst",
+        "sdlc.solution_architect",
     }
     missing = required - set(app.list_agents())
     if missing:
