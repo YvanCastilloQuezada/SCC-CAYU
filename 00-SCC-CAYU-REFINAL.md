@@ -2532,3 +2532,25 @@ No se declara CI verde para los nuevos cambios hasta que los jobs terminen SUCCE
 El test `packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py` iniciaba el servidor SCC con WSGI single-threaded. Se cambió a `ThreadingWSGIServer` en sus dos escenarios para permitir callbacks HTTP concurrentes durante el dispatch. Esto corrige una limitación del entorno de prueba identificada en el deadlock SCC↔CAYU; no se debe interpretar como prueba de que el worker nativo CAYU ya ejecuta E2E ni como solución de producción. La E2E integral permanece pendiente.
 
 Commit de código: `8ff9b47`. Registro E2E: `f297cd8`. El CI del HEAD posterior debe validar esta modificación.
+
+## 24.47 Contrato común de contribución Specification Engineering — 2026-12-27
+
+**HEAD de código consultado:** `caedcbc7f0316632c86d14d949cb613b914b80f0`.
+
+Se añadió `packages/opc_agents/src/opc_agents/specification_contribution.py` con el contrato versionado `scc.specification.contribution.v1`. El artefacto representa una contribución de un especialista a una especificación de producto, no la especificación técnica del agente.
+
+El contrato común:
+- fija project_id, request_id y route en cada contribución;
+- exige requisitos tipados con ID estable, enunciado, prioridad, origen/evidencia, criterio de aceptación y método de verificación;
+- comprueba que los source_refs de cada requisito existan en el registro de evidencia de la contribución;
+- valida dependencias entre requisitos al ensamblar contribuciones de varios agentes;
+- rechaza IDs de requisito duplicados;
+- exige identidad de activo en Ruta B;
+- conserva workstream_id/kind y asset identity en Ruta C, y requiere workstreams NEW y EXISTING;
+- calcula un digest SHA-256 determinista del bundle.
+
+Se añadieron pruebas en `packages/opc_agents/tests/test_specification_contribution.py`. La primera ejecución del job OPC Agents en run `52176494201`, SHA `eadc7391`, detectó dos fallos en los fixtures de Ruta C porque reutilizaban el mismo ID FR-001 en contribuciones separadas. La implementación mantuvo la regla correcta de IDs globalmente únicos; se corrigieron los fixtures para usar IDs distintos en commit `caedcbc7`. El CI del HEAD `caedcbc7` debe confirmar la corrección antes de marcar el contrato como validado.
+
+**Límite funcional:** el contrato es una interfaz de validación y ensamblado; no invoca modelos ni agentes, no es consumido todavía por el Agent Director/CAYU, no adapta automáticamente el bundle a los dossiers nativos A/B/C, no persiste la especificación en Design Standard, y no crea Snapshot, autorización ni dispatch. No se declara generación automática ni trazabilidad E2E.
+
+No se añade otro store ni registry. El siguiente paso es conectar este contrato con las asignaciones del Agent Director existente y con la invocación de agentes mediante CAYU 0.28.0, respetando los validadores y contratos nativos de cada ruta.
