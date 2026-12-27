@@ -2578,3 +2578,44 @@ Se incorporó `docs/specification-engineering/SPECIFICATION-CAPABILITY-MATRIX.md
 La matriz confirma como brechas: invocación real de especialistas desde tareas nativas CAYU; adaptación validada a los constructores A/B/C sin saltar precondiciones; revisión técnica coordinada; persistencia gobernada en Design Standard/SQLite; correlación requisito→tarea→prueba→evidencia; y E2E. También fija criterios de cierre y evita atribuir a los agentes autoridad SCC.
 
 Commit de la matriz: `61b38905a0680792584f830177d427923fc89149`.
+
+
+## 24.50 Ejecución de contribuciones especialistas en CAYU — 2026-12-27
+
+### Objetivo
+
+Cerrar la brecha entre la planificación de prompts por Agent Director y la ejecución efectiva de una asignación especializada en CAYU 0.28.0. Cada tarea debe conservar identidad, alcance y digest, y producir una contribución verificable sin otorgar autoridad de aprobación al agente.
+
+### Implementación
+
+1. `cayu-app/operations/specification_tasks.py`: contrato JSON Schema y registro nativo de `scc.specification.contribute`. El input transporta project/request/route/section/agent, PromptManifest y AgentAssignment.
+2. `cayu-app/app.py`: registra el nuevo tipo de tarea en el composition root de CAYU, junto al registro existente.
+3. `packages/opc_agents/src/opc_agents/cayu_specification_workflow.py`: workflow individual basado en `WorkflowBase` y `step()`. Verifica el digest del PromptManifest y la correspondencia de identidad de la asignación antes de invocar al especialista. Solicita salida estructurada según el contrato de contribución.
+4. `cayu-app/operations/specification_worker.py`: ejecuta el tipo de tarea mediante `run_task_worker`, verifica lease/worker/claim generation, reconstruye los dataclasses del contrato común y solo entonces completa la tarea.
+5. `create_specification_contribution_task`: usa el task_id determinista del Agent Director. Un enqueue repetido con input idéntico devuelve la tarea existente; una colisión del mismo ID con contenido diferente se rechaza.
+6. `cayu-app/tests/test_specification_contribution_worker.py`: cubre registro del task type, enqueue idempotente y ejecución individual con proveedor scripted.
+
+### Para qué sirve
+
+Permite que cada sección planificada se convierta en una tarea CAYU nativa asignada a un especialista OPC, que el agente sea invocado mediante el workflow API existente y que el resultado se almacene en el TaskStore como una contribución validada. La identidad de proyecto, solicitud, ruta, sección, agente y manifest digest acompaña el resultado.
+
+### Límites y estado
+
+- La implementación cubre una asignación individual; todavía no coordina el lote completo de especialistas de un plan.
+- El resultado durable en TaskStore no es todavía un expediente gobernado persistido en Design Standard.
+- No hay adaptadores completos a ProductBlueprint, RouteBDossier ni RouteCStageDossier.
+- No se crea Snapshot, autorización, dispatch ni decisión SCC.
+- No se añade otro runtime, scheduler, registry, worker pool o base de datos.
+- La prueba scripted debe ejecutarse en CI antes de declarar el circuito validado.
+
+### Commits de implementación y documentación
+
+- `0a0c6633` — contrato y registro de tarea nativa.
+- `423d2b64` — workflow de contribución mediante CAYU.
+- `6b03a815` — worker nativo y validación tipada.
+- `395134cb` — registro desde app composition root.
+- `d40edad4` / `98c3a7b2` — prueba de ejecución y ajuste del stop event.
+- `b05f04fb` — documentación del circuito.
+- `b7710d96` — matriz de capacidades actualizada.
+
+**No declarar generación multiagente, ensamblaje completo ni E2E de Specification Engineering hasta que estén implementados y probados los siguientes incrementos.**
