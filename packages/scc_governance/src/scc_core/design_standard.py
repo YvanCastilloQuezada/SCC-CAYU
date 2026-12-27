@@ -662,18 +662,29 @@ class DesignStandardStore:
             if snapshot["digest"] != snapshot_digest: raise ConflictError("acceptance snapshot digest mismatch")
             if snapshot["status"] != "VERIFIED":
                 raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
+            evidence_json = _json(evidence)
             prior_acceptance = conn.execute(
-                "SELECT acceptance_id,result FROM design_acceptance WHERE snapshot_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                """SELECT acceptance_id,snapshot_digest,result,evidence_json,accepted_by
+                   FROM design_acceptance
+                   WHERE snapshot_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1""",
                 (snapshot_id,),
             ).fetchone()
             if prior_acceptance is not None:
+                same_decision = (
+                    prior_acceptance["snapshot_digest"] == snapshot_digest
+                    and prior_acceptance["result"] == result
+                    and prior_acceptance["evidence_json"] == evidence_json
+                    and prior_acceptance["accepted_by"] == accepted_by
+                )
+                if same_decision:
+                    conn.commit()
+                    return prior_acceptance["acceptance_id"]
                 raise ConflictError(
                     f"Snapshot already has a terminal acceptance decision: {prior_acceptance['result']}"
                 )
-            if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
             acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
-                         (acceptance_id, snapshot_id, snapshot_digest, result, _json(evidence),
+                         (acceptance_id, snapshot_id, snapshot_digest, result, evidence_json,
                           accepted_by, utc_now()))
             conn.execute("UPDATE design_snapshots SET status=? WHERE snapshot_id=?",
                          ("ACCEPTED" if result == "ACCEPTED" else "VERIFIED", snapshot_id))
