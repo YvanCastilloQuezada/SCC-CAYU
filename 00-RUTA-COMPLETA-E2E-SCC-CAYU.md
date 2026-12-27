@@ -6,11 +6,11 @@ Las quince capacidades transversales y de plataforma están declaradas **impleme
 
 # 00 — RUTA COMPLETA E2E SCC-CAYU
 
-**Estado:** capacidades de plataforma implementadas e integradas; E2E integral NO aprobada hasta completar la corrida multiproceso y conservar evidencia.
+**Estado:** capacidades de plataforma implementadas e integradas; CI del HEAD de PR #63 aprobado (workflow #2845, 4/4); E2E integral multiproceso todavía NO aprobada.
 **Fecha de corte:** 2026-12-27.
 **Rama de integración vigente:** `feature/opc-agent-catalog-v1`.
 **PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1 (abierto, Draft; no fusionado a `main`).
-**Regla de continuidad:** el PR #56 fue absorbido en la consolidación del PR #1; no reabrir PRs pequeños ni crear una rama paralela para esta E2E.
+**Regla de continuidad:** el PR #56 fue absorbido en la consolidación del PR #1; no reabrir PRs pequeños. PR #63 es una rama de validación E2E basada en `feature/opc-agent-catalog-v1`; permanece abierta y no fusionada. No sustituye la línea canónica PR #1.
 
 Las referencias a PR #32 y ramas anteriores en el historial de este documento son evidencia histórica, no instrucciones para abrir otra ruta.
 **Arquitectura:** SCC gobierna y autoriza; CAYU 0.28.0 ejecuta. No crear otro motor, autorización, task store ni ciclo de vida.
@@ -2274,4 +2274,82 @@ La prueba verifica la persistencia y la correlación de Snapshot → autorizaci�
 
 **Límite:** este test valida la preparación canónica del expediente en SCC; no ejecuta todavía los tres procesos, no crea por HTTP el expediente y no demuestra recuperación tras reinicio ni recibo/artefacto CAYU. Es una pieza preparatoria, no aceptación E2E.
 
-El commit `ed3d3f4d64a8db3d270237a4e2a05188816cc1c8` activó el workflow #2838 sobre el HEAD nuevo. Su resultado debe revisarse antes de aceptar este fixture.
+El commit `ed3d3f4d64a8db3d270237a4e2a05188816cc1c8` activó el workflow #2838 sobre el HEAD nuevo. Ese resultado fue histórico; la validación vigente del HEAD se registra en la sección 51.
+
+
+## 51. Estado CI de PR #63 y preparación del E2E multiproceso — 2026-12-27
+
+### Identidad de la revisión
+
+- Repositorio: `YvanCastilloQuezada/SCC-CAYU`.
+- PR: [#63 — E2E: route opportunity dispatch through SCC governance](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/63).
+- Estado: abierta, no fusionada.
+- Rama: `e2e/scc-governed-dispatch-reconciliation`.
+- Base: `feature/opc-agent-catalog-v1`.
+- HEAD comprobado: `4414d7f3b442f4cb1b4bf7e710e9c2bfbb55e6de`.
+- Inventario PR: 58 commits y 13 archivos modificados en la consulta de 2026-12-27.
+
+### CI verificado
+
+El workflow #2845, run ID `52083137298`, terminó `success` sobre el HEAD exacto `4414d7f3b442f4cb1b4bf7e710e9c2bfbb55e6de`.
+
+| Job | Resultado |
+|---|---|
+| CAYU App (tests + check + OPC ArtifactStore) | SUCCESS |
+| SCC Governance | SUCCESS |
+| OPC Agents | SUCCESS |
+| SCC Container | SUCCESS |
+
+El workflow #2844, run ID `52083115445`, también terminó con sus cuatro jobs en SUCCESS sobre el commit anterior `811c1b3382d80b32b98794a84f39e608ab55abd2`.
+
+Los workflows anteriores #2841–#2843 que terminaron en FAILURE pertenecen a commits intermedios con regresiones de dobles HTTP/propagación del token humano; no describen el estado CI del HEAD actual. El workflow #2845 es la evidencia vigente para ese HEAD.
+
+### Corrección de trazabilidad documental
+
+La descripción de PR #63 se actualizó para reemplazar el estado de CI obsoleto por el resultado real de #2845 y conservar explícitamente el límite de aceptación: CI verde no acredita por sí solo el ciclo E2E real.
+
+### Estado técnico del E2E
+
+El fixture `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py` actualmente prepara y verifica el expediente SCC en SQLite mediante APIs de dominio:
+- proyecto, tarea, acceso OWNER, objetivo y plan publicado;
+- fuentes registradas y candidatos de memoria aceptados;
+- baseline aprobado con paquete de prompt, alcance, criterios, evidencias y presupuesto;
+- Snapshot persistido y verificado;
+- autorización ALLOW vinculada a Snapshot/digest;
+- DispatchIntent asociado a esa única autorización y al digest semántico de oportunidad.
+
+Sin embargo, la prueba actual es una función de test autocontenida. No expone todavía un preparador reutilizable ni devuelve los identificadores y payload necesarios para que `cayu-app` consuma el expediente desde procesos independientes. Tampoco arranca ni ejecuta el ciclo E2E.
+
+El harness `cayu-app/e2e_support/orchestrator.py` ya contiene:
+- `ThreeProcessHarness` para arrancar SCC HTTP, CAYU HTTP y worker en procesos de sistema separados;
+- ciclo de despacho gobernado por SCC con replay exacto;
+- propagación separada del token de servicio y del token humano SCC;
+- verificación de readback de intent/autorización;
+- espera de tarea terminal y lectura verificada de artefacto;
+- reconciliación SCC.
+
+La prueba `test_three_independent_processes_start_against_isolated_sqlite_stores` únicamente verifica arranque, readiness y creación de archivos SQLite/directorio de artefactos. No llama a `run_scc_governed_opportunity_http_cycle()`; por tanto, no es prueba de ejecución E2E.
+
+### Siguiente implementación obligatoria
+
+1. Extraer la preparación de expediente de `test_scc_governed_e2e_fixture.py` a un helper reutilizable de soporte de pruebas, conservando las primitivas SCC de dominio y evitando SQL directo para registros de negocio.
+2. Hacer que el helper retorne un contrato de fixture explícito con ruta SQLite, project_id, plan_id, task_id, request_id, idea, Snapshot, authorization, intent y dispatch_payload.
+3. Consumir ese fixture desde `cayu-app/tests/test_opportunity_e2e_support.py` sin crear rutas HTTP públicas de preparación ni duplicar la lógica de gobierno.
+4. Configurar DevelopmentIdentityProvider de test con hash PBKDF2, issuer/audience/TTL válidos y principal `e2e-owner`; enviar token humano por `X-SCC-User-Authorization` y token de servicio por `Authorization`. No introducir endpoint de login.
+5. Configurar workload identity HMAC de worker por separado y stores SQLite SCC/CAYU aislados, persistentes y ubicados en el directorio temporal de la prueba.
+6. Ejecutar el flujo real SCC HTTP → CAYU HTTP → worker nativo; comprobar replay exacto, task ID único, terminalización, recibo durable, artifact readback y reconciliación del intent original.
+7. Añadir recuperación tras reinicio del proceso SCC conservando la SQLite y repetir el mismo despacho autorizado; demostrar que no se crea segunda autorización ni segunda tarea.
+8. Añadir una inyección de pérdida de respuesta después de que SCC haya confirmado la persistencia, no solamente una excepción simulada antes de obtener respuesta en el cliente.
+9. Registrar la sección de resultados de ejecución solamente después de tener salida CI y evidencia de la corrida real; distinguir tests de integración, E2E multiproceso y aceptación.
+
+### Restricciones de implementación
+
+- No añadir endpoint de producción para sembrar proyectos, Snapshots, autorizaciones o intents.
+- No generar una segunda autorización durante replay/recovery.
+- No mezclar identidad humana, token de servicio y workload identity del worker.
+- No añadir PostgreSQL ni un segundo sistema de persistencia; usar SQLite.
+- No crear tablas, motores ni coordinadores paralelos.
+- No afirmar que el runtime determinista de pruebas demuestra inferencia productiva; declarar exactamente qué parte ejecuta el worker nativo y qué provider se sustituye en test.
+- No habilitar ejecución productiva ni fusionar PR #63 como sustituto de aceptación E2E.
+
+**Conclusión al corte:** CI del HEAD de PR #63 está aprobado (4/4). La preparación SCC y el harness multiproceso existen, pero no están conectados aún en una prueba positiva de extremo a extremo. La E2E integral continúa **NO APROBADA** hasta demostrar ejecución, recibo durable, artefacto, reconciliación y recovery tras reinicio en procesos independientes.
