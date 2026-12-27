@@ -215,8 +215,6 @@ class SQLiteGovernanceStore:
         )
         if required_role not in principal.roles:
             raise GovernanceError("principal lacks " + required_role)
-        if principal.principal_type == "POLICY" and not rationale.startswith("SCC_POLICY_VERSION:"):
-            raise GovernanceError("policy decisions must identify their policy version in the rationale")
         project_id = _required(project_id, "project_id")
         if project_id not in principal.project_ids:
             raise GovernanceError("principal has no grant for this project")
@@ -236,6 +234,8 @@ class SQLiteGovernanceStore:
         if decision not in {"APPROVED", "REJECTED", "RETURNED"}:
             raise GovernanceError("unsupported governance decision")
         rationale = _required(rationale, "rationale")
+        if principal.principal_type == "POLICY" and not rationale.startswith("SCC_POLICY_VERSION:"):
+            raise GovernanceError("policy decisions must identify their policy version in the rationale")
         created_at = datetime.now(timezone.utc).isoformat()
         body = {
             "decision_id": decision_id, "idempotency_key": idempotency_key,
