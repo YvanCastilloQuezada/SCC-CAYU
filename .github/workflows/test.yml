@@ -164,3 +164,22 @@ jobs:
       - name: Stop isolated SCC container
         if: always()
         run: docker stop scc-governance-ci || true
+
+
+  cayu-web:
+    name: cayu-web (typecheck + production build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: cayu-app/web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: cayu-app/web/package-lock.json
+      - name: Install locked web dependencies
+        run: npm ci
+      - name: Typecheck and build CAYU web app
+        run: npm run build
