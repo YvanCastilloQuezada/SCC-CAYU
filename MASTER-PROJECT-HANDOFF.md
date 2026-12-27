@@ -2581,3 +2581,9 @@ Se amplió el proveedor scripted del harness para generar una salida válida de 
 La prueba exige explícitamente que la publicación permanezca pendiente de revisión SCC, sin aprobación, Snapshot ni autorización. Esto mantiene separados el trabajo técnico del especialista y las decisiones de gobierno.
 
 Pendiente de evidencia: CI debe ejecutar la prueba sobre el HEAD actualizado. Esta prueba cubre una asignación, no la concurrencia de múltiples especialistas ni el E2E integral de las rutas A/B/C. No se declara aceptación integral ni se habilita producción.
+
+## 2026-12-27 — E2E de especificación ampliado a dos especialistas
+
+Se amplió la prueba de proceso independiente para ejecutar dos asignaciones del Agent Director con roles distintos: `sdlc.business_analyst` y `sdlc.solution_architect`. El proveedor scripted de test selecciona el agente desde el prompt y devuelve identidades y requisitos diferenciados; el worker valida que la contribución pertenezca al agente asignado. La prueba verifica ambas tareas en SQLite, bundle con dos contribuciones, readback del ArtifactStore y persistencia después de reabrir la aplicación.
+
+La prueba no demuestra paralelismo: el worker mantiene concurrencia 1. Tampoco demuestra inferencia GPU real, revisión/decisión SCC, Snapshot, autorización, dispatch ni recibo integral. No se habilita ejecución productiva. Commits: `5529e089`, `cbf8b6dc`. CI de este nuevo HEAD pendiente.
