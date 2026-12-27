@@ -75,7 +75,7 @@ async def run_native_specification_worker() -> None:
             raise RuntimeError("specification worker task store is unavailable")
         if "sdlc.business_analyst" not in set(current_app.list_agents()):
             raise RuntimeError("specification worker E2E agent is not registered")
-        marker.write_text("ready\\n", encoding="utf-8")
+        marker.write_text("ready\n", encoding="utf-8")
 
     try:
         await run_specification_worker(app, stop, runtime_preflight=preflight)
