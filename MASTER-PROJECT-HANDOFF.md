@@ -2171,3 +2171,8 @@ Se añadió al harness `cayu-app/e2e_support/orchestrator.py` la operación `sub
 ## Segundo incremento E2E — composición del ciclo CAYU HTTP — 2026-12-27
 
 Se añadió `run_cayu_opportunity_http_cycle()` en `cayu-app/e2e_support/orchestrator.py`. Compone despacho + replay exacto, espera de tarea terminal y readback verificado del artefacto, usando token de despacho y token de lectura separados. Verifica que la tarea terminal conserve el mismo `dispatch_intent_ref` enviado por SCC. Se añadieron dos pruebas de composición y rechazo de sustitución de intent. Las pruebas de este incremento aún deben confirmarse en CI. No constituye todavía una corrida real SCC→CAYU→SCC: la preparación de registros SCC y la llamada al reconciliador siguen siendo el siguiente enlace.
+
+
+## Registro contractual de las 15 capacidades — 2026-12-27
+
+Se creó `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md` (v1.0.0). El registro distingue contratos de dominio existentes, contratos transversales formalizados y brechas de integración. No declara las 15 capacidades E2E aceptadas. El siguiente trabajo técnico es añadir conformidad ejecutable a los contratos transversales y cerrar workload identity → dispatch → receipt → reconciliación SCC.
