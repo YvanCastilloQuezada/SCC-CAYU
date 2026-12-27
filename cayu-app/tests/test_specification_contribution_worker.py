@@ -132,7 +132,7 @@ def test_specification_contribution_executes_through_cayu_worker_and_validates()
             completed = await run_specification_worker(app, stop=asyncio.Event(), max_tasks=1)
             stored = await app.task_store.load_task(task.id)
             assert completed == 1
-            assert stored.status is TaskStatus.COMPLETED
+            assert stored.status is TaskStatus.COMPLETED, f"task failed: {stored!r}"
             assert stored.result["contribution"]["contract"] == "scc.specification.contribution.v1"
             assert stored.result["contribution"]["requirements"][0]["requirement_id"] == "FR-001"
             assert stored.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
