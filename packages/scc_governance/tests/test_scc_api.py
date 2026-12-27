@@ -910,3 +910,35 @@ class SCCAPITests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_opportunity_reconciliation_endpoint_wires_persisted_snapshot_resolver(self):
+        import os
+        from unittest.mock import Mock, patch
+        from scc_core.opportunity_reconciliation import PersistedSnapshotResolver
+
+        intent, _body = self._create_opportunity_dispatch_intent()
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/reconcile"
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "reconciler-e2e", frozenset({"execution:reconcile"}), "test-issuer"
+            ),
+        )
+        adapter = Mock()
+        adapter.reconcile.return_value = {"status": "DEFERRED"}
+        with patch.dict(os.environ, {
+            "CAYU_SCC_READBACK_BASE_URL": "http://127.0.0.1:8766",
+            "CAYU_SCC_DISPATCH_TOKEN": "unit-test-cayu-token",
+            "CAYU_SCC_READBACK_ALLOW_HTTP_INTERNAL": "true",
+        }), patch(
+            "scc_core.opportunity_reconciliation.SCCOpportunityReconciliationAdapter",
+            return_value=adapter,
+        ) as adapter_factory:
+            result, response = self.request("POST", path, {})
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(response, {"status": "DEFERRED"})
+        kwargs = adapter_factory.call_args.kwargs
+        self.assertIsInstance(kwargs["snapshot_resolver"], PersistedSnapshotResolver)
+        self.assertEqual(kwargs["snapshot_resolver"].database, self.service.store.database)
