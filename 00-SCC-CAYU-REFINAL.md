@@ -2554,3 +2554,18 @@ Se añadieron pruebas en `packages/opc_agents/tests/test_specification_contribut
 **Límite funcional:** el contrato es una interfaz de validación y ensamblado; no invoca modelos ni agentes, no es consumido todavía por el Agent Director/CAYU, no adapta automáticamente el bundle a los dossiers nativos A/B/C, no persiste la especificación en Design Standard, y no crea Snapshot, autorización ni dispatch. No se declara generación automática ni trazabilidad E2E.
 
 No se añade otro store ni registry. El siguiente paso es conectar este contrato con las asignaciones del Agent Director existente y con la invocación de agentes mediante CAYU 0.28.0, respetando los validadores y contratos nativos de cada ruta.
+
+
+## 24.48 Planificación de prompts de especificación mediante Agent Director — 2026-12-27
+
+Se añadió `packages/opc_agents/src/opc_agents/specification_prompt_plan.py`. El módulo reutiliza `AgentDirector`, `AgentRegistry`, `ContextOverlay` y `compile_prompt()` para producir un prompt manifest y una asignación por sección solicitada. Cada asignación conserva proyecto, request, agente, manifest digest, catálogo, referencias de policy/tools y task ID determinista.
+
+La capa valida ruta A/B/C, secciones no vacías y sin IDs duplicados, pertenencia de cada especialista al catálogo OPC y resultado íntegro de la validación de prompt. Los prompts instruyen al especialista a devolver una contribución `scc.specification.contribution.v1` y delimitan expresamente que no puede aprobar SCC ni crear Snapshot, autorización o dispatch.
+
+Pruebas añadidas en `packages/opc_agents/tests/test_specification_prompt_plan.py`: las tres rutas, agentes desconocidos, IDs de sección duplicados, ruta inválida y límites de autoridad/contexto del prompt.
+
+**Qué sí demuestra:** existe ahora una interfaz de planificación que conecta secciones de especificación con los prompts y assignments del Agent Director existente. No se ha creado otro catálogo ni otro director.
+
+**Qué no demuestra:** los agentes todavía no son invocados; no hay enqueue de tareas de especificación desde CAYU, no se han reunido contribuciones reales, no hay adaptadores hacia `ProductBlueprint`, `RouteBDossier` o `RouteCStageDossier`, ni persistencia/aceptación en Design Standard. El planificador no constituye generación automática.
+
+**CI:** el HEAD de rama después de estos cambios debe validarse por completo. Las ejecuciones anteriores que validan solo commits intermedios no sustituyen CI verde del HEAD actual.
