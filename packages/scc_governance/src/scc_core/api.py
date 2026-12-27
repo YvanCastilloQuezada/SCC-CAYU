@@ -559,7 +559,21 @@ def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
             raw = response.read()
     except HTTPError as exc:
         if exc.code == 409:
-            raise ConflictError("CAYU rejected dispatch due to an intent conflict") from None
+            # Detailed upstream validation is opt-in for isolated development
+            # E2E diagnostics; production keeps the non-disclosing conflict.
+            detail = ""
+            if os.environ.get("SCC_CAYU_DEBUG_DISPATCH_ERRORS", "").strip().lower() == "true":
+                try:
+                    upstream = json.loads(exc.read().decode("utf-8"))
+                    if isinstance(upstream, dict):
+                        value = upstream.get("detail")
+                        if isinstance(value, str):
+                            detail = f": {value[:512]}"
+                except (UnicodeDecodeError, json.JSONDecodeError, OSError):
+                    pass
+            raise ConflictError(
+                "CAYU rejected dispatch due to an intent conflict" + detail
+            ) from None
         raise RuntimeUnavailableError(
             f"CAYU dispatch adapter returned HTTP {exc.code}"
         ) from None
