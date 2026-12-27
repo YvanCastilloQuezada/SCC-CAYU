@@ -148,6 +148,10 @@ class DesignStandardStore:
         if self.database != ":memory:":
             Path(self.database).expanduser().parent.mkdir(parents=True, exist_ok=True)
         self._initialize()
+        # A11 validates the authorization row inside its own SQLite transaction;
+        # initialize the canonical execution-governance schema before that path.
+        from .execution_governance import ExecutionGovernanceStore
+        ExecutionGovernanceStore(self.database)
 
     def _connect(self):
         conn = sqlite3.connect(self.database, timeout=10.0, isolation_level=None)
