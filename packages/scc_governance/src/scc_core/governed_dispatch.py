@@ -542,6 +542,27 @@ class GovernedDispatchCoordinator:
                 payload=payload,
                 digest=digest,
             )
+            snapshot_fields = {
+                "snapshot_id", "snapshot_digest_sha256",
+                "authorized_workstream_ids",
+            }
+            supplied_snapshot_fields = snapshot_fields.intersection(payload)
+            if supplied_snapshot_fields and supplied_snapshot_fields != snapshot_fields:
+                raise ValidationError(
+                    "Snapshot-scoped dispatch requires snapshot_id, "
+                    "snapshot_digest_sha256 and authorized_workstream_ids together"
+                )
+            snapshot_id = payload.get("snapshot_id", "")
+            snapshot_digest = payload.get("snapshot_digest_sha256")
+            workstreams = payload.get("authorized_workstream_ids", ())
+            if not isinstance(workstreams, (list, tuple)) or any(
+                not isinstance(item, str) or not item.strip() for item in workstreams
+            ):
+                raise ValidationError(
+                    "authorized_workstream_ids must be an array of non-empty strings"
+                )
+            if len(set(workstreams)) != len(workstreams):
+                raise ValidationError("authorized_workstream_ids cannot contain duplicates")
             authorization = self.governance.authorize(
                 project_id=project_id,
                 plan_id=plan_id,
@@ -552,6 +573,9 @@ class GovernedDispatchCoordinator:
                 limits=policy_decision.limits,
                 expires_at=policy_decision.expires_at,
                 request_digest=digest,
+                snapshot_id=snapshot_id,
+                snapshot_digest_sha256=snapshot_digest,
+                authorized_workstream_ids=workstreams,
             )
 
         intent, created = self.governance.create_intent(
