@@ -134,6 +134,8 @@ def test_specification_contribution_executes_through_cayu_worker_and_validates()
             assert completed == 1
             assert stored.status is TaskStatus.COMPLETED, f"task failed: {stored!r}"
             assert stored.result["contribution"]["contract"] == "scc.specification.contribution.v1"
+            assert isinstance(stored.result["contribution"]["requirements"], list)
+            assert isinstance(stored.result["contribution"]["requirements"][0]["source_refs"], list)
             assert stored.result["contribution"]["requirements"][0]["requirement_id"] == "FR-001"
             assert stored.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
             assert len(provider.requests) == 1
