@@ -145,6 +145,23 @@ def test_route_c_c11_requires_exact_snapshot_authorization_and_intent():
         ))
 
 
+def test_route_c_conditional_acceptance_requires_conditions_and_does_not_unlock_next_stage():
+    first = build_route_c_dossier(phase_input(1))
+    conditional = record_route_c_review(
+        first, review_id="REV-C1-COND", decision="ACCEPTED_WITH_CONDITIONS",
+        reviewer_ref="scc:reviewer:c1", reviewed_digest_sha256=first.digest_sha256,
+        conditions=("Resolve the data ownership exception",),
+    )
+    assert verify_route_c_review(conditional, first)
+    with pytest.raises(RouteCValidationError, match="requires explicit conditions"):
+        record_route_c_review(
+            first, review_id="REV-C1-EMPTY", decision="ACCEPTED_WITH_CONDITIONS",
+            reviewer_ref="scc:reviewer:c1", reviewed_digest_sha256=first.digest_sha256,
+        )
+    with pytest.raises(RouteCValidationError, match="exact SCC ACCEPTED"):
+        build_route_c_dossier(phase_input(2, first, conditional))
+
+
 def test_route_c_review_cannot_be_replayed_for_another_dossier():
     first = build_route_c_dossier(phase_input(1))
     review = approve(first)
