@@ -670,7 +670,6 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             reserved_cost_microunits=reserved_cost,
         )
 
-        from .models import OperationRequest, new_id
         from .governed_dispatch import GovernedDispatchCoordinator
 
         if intent.state == "SUBMITTED" and intent.runtime_execution_id:
