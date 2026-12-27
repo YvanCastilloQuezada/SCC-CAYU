@@ -9,9 +9,9 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
+from typing import Any
 
 from jsonschema import Draft202012Validator
-from typing import Any
 
 from cayu import AgentSpec
 from cayu.artifacts import LocalArtifactStore
@@ -224,7 +224,12 @@ def build_app():
         "sdlc.solution_architect",
     ):
         app.register_agent(
-            AgentSpec(\n                name=name,\n                model="scc-e2e-deterministic",\n                provider_name=provider.name,\n                metadata={"scc_agent_id": name},\n            )
+            AgentSpec(
+                name=name,
+                model="scc-e2e-deterministic",
+                provider_name=provider.name,
+                metadata={"scc_agent_id": name},
+            )
         )
     return app
 
