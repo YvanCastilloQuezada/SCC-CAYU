@@ -2538,3 +2538,12 @@ Cierre adicional: la API pública del ledger rechaza aceptar directamente A1–A
 ## 2026-12-27 — Endurecimiento A8–A11
 
 A8 exige evidencia READY completa de seguridad/integración y digest persistido exacto. A9 exige revisión formal APPROVED persistida del mismo proyecto/ruta. A10 exige Snapshot técnico persistido y digest de manifiesto íntegro. A11 corrige el orden de gobierno: primero A1–A10, luego autorización SCC real, después persistencia/aceptación A11 ligada al Snapshot/digest/autorización/solicitud. La autorización se comprueba activa, no revocada y no expirada. La API pública no acepta directamente A8–A11. CI final pendiente de verificar.
+
+
+## 2026-12-27 — Continuidad tras reconciliación con main
+
+La rama `feature/opc-agent-catalog-v1` fue reconciliada con `main` mediante el merge commit `97f0402e23a52183b222dc8b2a2d2ca926e786a2` (padres: `aee68c54eb29ca0ff4e70b26cb8f9a3411ea7068` y `2a639b298db1f7b8d8ae02a7cd0dc91b24894941`). Se preservó el árbol canónico más reciente después de auditar los siete conflictos y los tres archivos que solo existían en main. La decisión y el razonamiento por archivo están registrados en `00-SCC-CAYU-REFINAL.md`, sección 24.54.
+
+El harness multiproceso canónico ya resuelve el deadlock de SCC: `cayu-app/e2e_support/process.py::serve_scc` utiliza un servidor WSGI con `ThreadingMixIn`, mientras CAYU HTTP y el worker nativo se ejecutan en procesos separados. No se incorpora otro servidor SCC ni un runtime paralelo.
+
+Estado: PR #1 abierta y Draft; no fusionada. El commit de merge y esta actualización documental requieren sus propios checks CI. No declarar E2E integral aprobada. Siguiente secuencia: (1) confirmar mergeability de PR #1, (2) CI verde en el HEAD documental más reciente, (3) completar ejecución supervisada de especialistas, recuperación/idempotencia, ensamblaje multiagente y readback del bundle, (4) adaptar contratos A/B/C y ejecutar E2E real.
