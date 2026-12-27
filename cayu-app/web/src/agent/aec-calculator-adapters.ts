@@ -1,4 +1,4 @@
-import { evaluateExpression, formatDimension, type Quantity } from "./aec-calculator-engine";
+import { evaluateExpression, formatDimension, type Quantity } from "./aec-calculator-engine.ts";
 import {
   calculationResultV1Schema,
   plotSeriesV1Schema,
@@ -6,7 +6,7 @@ import {
   type CalculationResultV1,
   type PlotSeriesV1,
   type SceneModelV1,
-} from "./aec-calculator-contracts";
+} from "./aec-calculator-contracts.ts";
 
 export function createCalculationResult(expression: string, quantity: Quantity): CalculationResultV1 {
   return calculationResultV1Schema.parse({
