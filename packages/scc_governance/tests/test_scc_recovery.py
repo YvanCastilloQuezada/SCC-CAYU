@@ -166,5 +166,77 @@ class RecoveryManagerTests(unittest.TestCase):
         self.assertEqual(before, (intents["i1"].state, reservations["i1"].state))
 
 
+    def test_real_sqlite_submission_boundary_survives_process_restart_without_resubmit(self):
+        import tempfile
+        from pathlib import Path
+
+        from scc_core.budget_ledger import BudgetLedger
+        from scc_core.execution_governance import ExecutionGovernanceStore
+        from scc_core.planning import PlannedTask
+        from scc_core.project_director import ProjectDirectorStore
+        from scc_core.store import SQLiteStore
+
+        with tempfile.TemporaryDirectory() as directory:
+            database = Path(directory) / "recovery-restart.sqlite3"
+            core = SQLiteStore(database)
+            project = core.create_project("Recovery after process restart")
+            task = core.create_task(project.project_id, "Recover uncertain submission")
+            director = ProjectDirectorStore(database)
+            objective = director.create_objective(project.project_id, "Prove safe recovery")
+            plan = director.create_plan_revision(
+                objective.objective_id, [PlannedTask(task.task_id)]
+            )
+            published = director.publish_plan_revision(plan.plan_id)
+            governance = ExecutionGovernanceStore(database)
+            authorization = governance.authorize(
+                project_id=project.project_id,
+                plan_id=published.plan_id,
+                task_id=task.task_id,
+                principal_id="operator:recovery-test",
+                decision="ALLOW",
+                policy_version="recovery-restart-v1",
+                limits={"max_tokens": 500},
+                expires_at=(datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+                request_digest="recovery-restart-digest",
+            )
+            intent, created = governance.create_intent(
+                authorization.authorization_id,
+                idempotency_key="recovery-restart-request",
+                request_digest="recovery-restart-digest",
+            )
+            self.assertTrue(created)
+            budget = BudgetLedger(database)
+            budget.reserve(intent.intent_id, reserved_tokens=400)
+            claim = governance.claim_intent(
+                intent.intent_id, worker_id="cayu-worker-restart-test"
+            )
+            started = governance.mark_submission_started(
+                intent.intent_id,
+                worker_id="cayu-worker-restart-test",
+                fencing_token=claim.fencing_token,
+            )
+            self.assertEqual(started.state, "SUBMISSION_STARTED")
+
+            # Reopen both stores as a fresh SCC process would after a crash.
+            recovered_governance = ExecutionGovernanceStore(database)
+            recovered_budget = BudgetLedger(database)
+            assessment = RecoveryManager(
+                recovered_governance, recovered_budget
+            ).assess([intent.intent_id]).assessments[0]
+
+            self.assertEqual(assessment.intent_state, "SUBMISSION_STARTED")
+            self.assertEqual(assessment.budget_state, "RESERVED")
+            self.assertEqual(assessment.classification, "SUBMISSION_OUTCOME_UNCERTAIN")
+            self.assertEqual(
+                assessment.recommended_action,
+                "OPERATOR_REVIEW_NO_AUTOMATIC_RESUBMISSION",
+            )
+            self.assertEqual(
+                recovered_governance.get_intent(intent.intent_id).state,
+                "SUBMISSION_STARTED",
+            )
+            self.assertEqual(recovered_budget.get(intent.intent_id).state, "RESERVED")
+
+
 if __name__ == "__main__":
     unittest.main()
