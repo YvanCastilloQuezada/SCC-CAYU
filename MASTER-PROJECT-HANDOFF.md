@@ -2587,3 +2587,9 @@ Pendiente de evidencia: CI debe ejecutar la prueba sobre el HEAD actualizado. Es
 Se amplió la prueba de proceso independiente para ejecutar dos asignaciones del Agent Director con roles distintos: `sdlc.business_analyst` y `sdlc.solution_architect`. El proveedor scripted de test selecciona el agente desde el prompt y devuelve identidades y requisitos diferenciados; el worker valida que la contribución pertenezca al agente asignado. La prueba verifica ambas tareas en SQLite, bundle con dos contribuciones, readback del ArtifactStore y persistencia después de reabrir la aplicación.
 
 La prueba no demuestra paralelismo: el worker mantiene concurrencia 1. Tampoco demuestra inferencia GPU real, revisión/decisión SCC, Snapshot, autorización, dispatch ni recibo integral. No se habilita ejecución productiva. Commits: `5529e089`, `cbf8b6dc`. CI de este nuevo HEAD pendiente.
+
+## 2026-12-27 — Diagnóstico del primer CI multi-especialista
+
+El CI del HEAD `135af96f` pasó OPC Agents, SCC Governance y SCC container, pero falló CAYU App: 109 pruebas pasaron y falló la prueba multiproceso de dos especialistas. El worker marcó FAILED la tarea de Business Analyst antes de publicar el bundle. Se detectó que el proveedor scripted decidía el rol de arquitectura buscando el ID del agente dentro del texto de prompt; esa premisa no está garantizada por el workflow, que ya invoca al agente mediante el campo `agent_id`. La corrección hace que el fixture use el alcance textual de la sección de arquitectura y añade una prueba unitaria específica de ambas salidas. El preflight verifica el registro de los dos agentes. El coordinador expone, si existe, el motivo de fallo durable sin revelar prompts.
+
+Commits: `8b398a3f`, `e07d5093`, `ec641116`, `fae742d8`. CI del nuevo HEAD pendiente. No declarar multi-especialista aprobado hasta que CAYU App y los otros tres jobs pasen.
