@@ -1,6 +1,12 @@
+## Estado de integración vigente — 2026-12-27
+
+Las quince capacidades transversales y de plataforma están declaradas **implementadas e integradas** en la línea canónica. La matriz y los límites de aceptación están centralizados en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección “Estado consolidado de capacidades”. No se deben reabrir como diseños pendientes ni duplicar sus motores.
+
+**Distinción obligatoria:** integración de código no equivale a E2E aceptada. La ejecución integral SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore/recibo v2 → readback/reconciliación y recovery continúa como gate de aceptación. No declarar E2E PASS ni producción habilitada hasta ejecutar esa corrida en el mismo SHA y conservar evidencia.
+
 # 00 — RUTA COMPLETA E2E SCC-CAYU
 
-**Estado:** investigación/documentación en curso; E2E completa NO aprobada.
+**Estado:** capacidades de plataforma implementadas e integradas; E2E integral NO aprobada hasta completar la corrida multiproceso y conservar evidencia.
 **Fecha de corte:** 2026-12-26.
 **Rama de integración vigente:** `feature/opc-agent-catalog-v1`.
 **PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1 (abierto, Draft; no fusionado a `main`).
@@ -93,7 +99,7 @@ Aprobador/identidad confiable
 → complete_managed_task con recibo durable
 → SCC readback/reconciliation: correlación y estado final.
 
-El puente HTTP→despacho y el worker nativo están implementados en la rama de integración. Lo que todavía no está demostrado es el recorrido integral en procesos independientes que incluya SCC HTTP real, CAYU HTTP real, worker nativo real, ArtifactStore, recibo v2, readback y reconciliación del mismo intent.
+El puente HTTP→despacho, la creación mediante TaskCreationOperation y el worker nativo están implementados e integrados en la rama de integración. Lo que todavía no está demostrado es el recorrido integral en procesos independientes que incluya SCC HTTP real, CAYU HTTP real, worker nativo real, ArtifactStore, recibo v2, readback y reconciliación del mismo intent.
 
 ## 5. Orden transaccional y riesgos
 
