@@ -2650,3 +2650,21 @@ Se incorporó una prueba de integración de configuración que invoca `resolve_w
 ## 24.55 — Firma del worker incompatible con CAYU CLI y corrección
 
 El nuevo test de descubrimiento falló porque `run_specification_worker` exponía parámetros keyword-only para pruebas (`max_tasks`, `recover_abandoned`), mientras CAYU 0.28.0 exige que el target declarado en `[tool.cayu.workers]` sea async y acepte exactamente `(app, stop)`. Se corrigió separando el runner interno acotable `_run_specification_worker` del entry point público `run_specification_worker(app, stop)`. El test de ejecución individual usa el helper interno; el test CLI resuelve el entry point público. La corrección conserva el worker y TaskStore existentes. Pendiente CI del nuevo HEAD.
+
+## 24.54 — Reconciliación de historial con main (2026-12-27)
+
+Se reconcilió la rama `feature/opc-agent-catalog-v1` con el HEAD de `main` mediante un commit de merge explícito: `97f0402e23a52183b222dc8b2a2d2ca926e786a2`. Padres: HEAD previo de la rama `aee68c54eb29ca0ff4e70b26cb8f9a3411ea7068` y `main` `2a639b298db1f7b8d8ae02a7cd0dc91b24894941`. El árbol del merge conserva íntegramente el árbol de la rama canónica, que contiene las versiones más recientes de los siete archivos conflictivos y las capacidades posteriores ya integradas.
+
+Criterios de resolución verificados:
+
+- `00-SCC-CAYU-REFINAL.md`, `ARCHITECTURE.md`, `MASTER-PROJECT-HANDOFF.md`, `README.md` y `ROADMAP.md`: se conserva la versión de la rama canónica, actualizada al 2026-12-27 y con el estado y contratos posteriores. Las versiones de `main` eran anteriores y no aportaban contenido técnico que justificara sustituirlas.
+- `cayu-app/operations/opportunity_worker.py`: se conserva la versión canónica con diagnóstico estructurado, instrumentación de ciclo de vida y preflight inyectable. Se verificó que el preflight predeterminado conserva `require_opportunity_runtime`, por lo que no se elimina el control de runtime presente en `main`.
+- `cayu-app/tests/test_ik_llama_provider.py`: se conserva la prueba canónica ampliada, que cubre descubrimiento del proveedor, endpoint local y flujo de inferencia scripted. No se revierte al test reducido de `main`.
+
+Auditoría de archivos presentes solo en `main`:
+
+- `cayu-app/scripts/run_cayu_http_server.py`: no se incorpora; el harness canónico `cayu-app/e2e_support/process.py` ya levanta CAYU 0.28.0 mediante su servidor nativo y el router SCC, con proceso de worker separado.
+- `scripts/run_scc_server.py`: no se incorpora como segundo servidor. Su solución de concurrencia está absorbida en `serve_scc()` de `cayu-app/e2e_support/process.py`, que usa `ThreadingMixIn` para evitar el deadlock del callback SCC durante el dispatch.
+- `scripts/audit_worker.py`: no se incorpora; es un auditor genérico adicional con ruta SQLite predeterminada fija y no forma parte del circuito canónico de reconciliación/ArtifactStore. No se añade un verificador paralelo sin demostrar una necesidad distinta.
+
+La reconciliación incorpora la historia de `main` como segundo padre sin sobrescribir la línea canónica ni fusionar la PR. La PR #1 permanece abierta y en Draft. El merge commit aún requiere CI propio; los resultados verdes de commits anteriores no se atribuyen a este SHA. Próximo gate: confirmar que GitHub marca la PR como integrable y ejecutar los cuatro jobs sobre el HEAD reconciliado antes de continuar con el ensamblaje multiagente.
