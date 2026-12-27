@@ -2533,3 +2533,8 @@ Se añadió `SQLiteRouteALedger.accept_design_phase()` y su fachada `RouteAGover
 
 
 Cierre adicional: la API pública del ledger rechaza aceptar directamente A1–A7; la única vía es la aceptación vinculada a evidencia persistida. Se conserva separación entre autor/registrador de evidencia y decisor SCC. Test explícito del bypass. CI de los commits de esta serie sigue pendiente de cierre en HEAD final.
+
+
+## 2026-12-27 — Endurecimiento A8–A11
+
+A8 exige evidencia READY completa de seguridad/integración y digest persistido exacto. A9 exige revisión formal APPROVED persistida del mismo proyecto/ruta. A10 exige Snapshot técnico persistido y digest de manifiesto íntegro. A11 corrige el orden de gobierno: primero A1–A10, luego autorización SCC real, después persistencia/aceptación A11 ligada al Snapshot/digest/autorización/solicitud. La autorización se comprueba activa, no revocada y no expirada. La API pública no acepta directamente A8–A11. CI final pendiente de verificar.
