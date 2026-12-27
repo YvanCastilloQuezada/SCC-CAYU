@@ -108,21 +108,23 @@ class SQLiteRouteALedger:
         return RouteAPhaseRecord(**dict(row))
 
     def accept(
-        self,
-        *,
-        project_id: str,
-        request_id: str,
-        phase_id: str,
-        digest_sha256: str,
-        decided_by: str,
-        *,
-        _design_evidence_verified: bool = False,
+        self, *, project_id: str, request_id: str, phase_id: str,
+        digest_sha256: str, decided_by: str,
     ) -> RouteAPhaseRecord:
         phase_index = self._phase_index(phase_id)
-        if phase_index <= 6 and not _design_evidence_verified:
+        if phase_index <= 6:
             raise RouteALedgerError(
                 f"{phase_id} must be accepted through accept_design_phase with persisted evidence"
             )
+        return self._accept_verified(
+            project_id=project_id, request_id=request_id, phase_id=phase_id,
+            digest_sha256=digest_sha256, decided_by=decided_by,
+        )
+
+    def _accept_verified(
+        self, *, project_id: str, request_id: str, phase_id: str,
+        digest_sha256: str, decided_by: str,
+    ) -> RouteAPhaseRecord:
         for name, value in (
             ("project_id", project_id), ("request_id", request_id),
             ("decided_by", decided_by),
@@ -202,10 +204,9 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(f"{phase_id} DesignStandard evidence must be READY")
         if row["evidence_digest"] != digest_sha256:
             raise RouteALedgerError(f"{phase_id} digest does not match persisted DesignStandard evidence")
-        return self.accept(
+        return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
             digest_sha256=digest_sha256, decided_by=decided_by,
-            _design_evidence_verified=True,
         )
 
     def list_for_request(self, *, project_id: str, request_id: str) -> list[RouteAPhaseRecord]:
