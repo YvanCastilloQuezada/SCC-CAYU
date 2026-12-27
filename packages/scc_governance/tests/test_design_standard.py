@@ -355,11 +355,11 @@ def test_snapshot_cannot_receive_contradictory_acceptance_decisions(tmp_path):
     # Seed the durable prerequisite while isolating terminal-decision behavior.
     persist_test_execution_verification(db, snapshot)
     store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
-                 result="REJECTED", evidence={"reason": "acceptance criteria not met"},
+                 result="REJECTED", evidence={"reason": "acceptance criteria not met", "verification_id": "verification-test", "snapshot_id": snapshot.snapshot_id, "snapshot_digest": snapshot.digest, "authorization_id": "authorization-test", "intent_id": "intent-test"},
                  accepted_by="scc-reviewer")
     with pytest.raises(ConflictError, match="terminal acceptance decision"):
         store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
-                     result="ACCEPTED", evidence={"reason": "changed mind"},
+                     result="ACCEPTED", evidence={"reason": "changed mind", "verification_id": "verification-test", "snapshot_id": snapshot.snapshot_id, "snapshot_digest": snapshot.digest, "authorization_id": "authorization-test", "intent_id": "intent-test"},
                      accepted_by="another-reviewer")
 
 
@@ -371,7 +371,7 @@ def test_snapshot_acceptance_exact_replay_returns_original_record(tmp_path):
     )
     persist_test_execution_verification(db, snapshot)
 
-    evidence = {"qcid_result": "PASS", "review_reference": "qcid-review-001"}
+    evidence = {"qcid_result": "PASS", "review_reference": "qcid-review-001", "verification_id": "verification-test", "snapshot_id": snapshot.snapshot_id, "snapshot_digest": snapshot.digest, "authorization_id": "authorization-test", "intent_id": "intent-test"}
     first = store.accept(
         snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
         result="ACCEPTED", evidence=evidence, accepted_by="scc-acceptance-authority",
@@ -394,7 +394,7 @@ def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
                                   authorization_id="missing-existing-scc-authorization")
     with pytest.raises(ConflictError, match="verified successful CAYU execution"):
         store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
-                     result="ACCEPTED", evidence={"tests": "pass", "qcid": "pass"},
+                     result="ACCEPTED", evidence={"tests": "pass", "qcid": "pass", "verification_id": "missing", "snapshot_id": snapshot.snapshot_id, "snapshot_digest": snapshot.digest, "authorization_id": "authorization-test", "intent_id": "intent-test"},
                      accepted_by="scc-reviewer")
     with pytest.raises(NotFoundError):
         store.verify_execution(
