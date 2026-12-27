@@ -733,7 +733,7 @@ def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapsho
             expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
             request_digest=authorization_request_digest,
             snapshot_id=snapshot["snapshot_id"],
-            snapshot_digest_sha256=snapshot["snapshot_digest"],
+            snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
             authorized_workstream_ids=["opportunity-assessment"],
         )
         runtime = CountingRuntime()
@@ -750,7 +750,7 @@ def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapsho
                 "snapshot_digest": snapshot["snapshot_digest"],
             },
             "snapshot_id": snapshot["snapshot_id"],
-            "snapshot_digest_sha256": snapshot["snapshot_digest"],
+            "snapshot_digest_sha256": snapshot["snapshot_digest"].removeprefix("sha256:"),
             "authorized_workstream_ids": ["opportunity-assessment"],
         }
         operation = coordinator.dispatch(
