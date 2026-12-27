@@ -1,10 +1,16 @@
+## Estado de integración vigente — 2026-12-27
+
+Las quince capacidades transversales y de plataforma están declaradas **implementadas e integradas** en la línea canónica. La matriz y los límites de aceptación están centralizados en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección “Estado consolidado de capacidades”. No se deben reabrir como diseños pendientes ni duplicar sus motores.
+
+**Distinción obligatoria:** integración de código no equivale a E2E aceptada. La ejecución integral SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore/recibo v2 → readback/reconciliación y recovery continúa como gate de aceptación. No declarar E2E PASS ni producción habilitada hasta ejecutar esa corrida en el mismo SHA y conservar evidencia.
+
 # SCC-CAYU
 
 **Documento rector canónico:** [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md). Define arquitectura, ciclo general, rutas A/B/C, Design Package y programa de ocho líneas E2E. Esta rama de integración incorpora la revisión 1.6.0.
 
 **CAYU 0.28.0 is the operational engine. SCC is the governance layer.**
 
-This repository starts a clean implementation. It does not copy the former SCC execution engine. It uses the upstream Cayu scaffold and runtime, and adds only deployment, configuration, acceptance, and future governance integration around documented Cayu interfaces.
+This repository integrates SCC Governance with the upstream CAYU 0.28.0 runtime. SCC is the governance authority; CAYU is the sole operational engine. The transversal capabilities and their integration status are summarized above and specified in the canonical root documents.
 
 ## Architectural boundary
 
@@ -172,4 +178,4 @@ La Ruta C combina una capacidad nueva con intervención o dependencia de activos
 
 ## Programa E2E y estado de evidencia
 
-El documento rector establece ocho líneas de trabajo: consolidación, continuidad Project Director–CAYU–QCID, conexiones empresariales, pruebas, reconciliación documental y corridas E2E de Ruta A, B y C. Las pruebas escritas no se consideran ejecutadas. Los resultados históricos de distintos commits no se agregan. Cada corrida requiere Snapshot/digest, autorización SCC, Dispatch Intent, identidad de ejecutor verificable, recibos, artefactos, pruebas, QCID y aceptación SCC. El adaptador HTTP actual aún utiliza `CayuApp.create_task`, no el recibo/replay nativo `TaskCreationOperation`; la E2E de una tarea no demuestra reintentos seguros ante timeout ambiguo. Es un gate de producción.
+El documento rector establece ocho líneas de trabajo: consolidación, continuidad Project Director–CAYU–QCID, conexiones empresariales, pruebas, reconciliación documental y corridas E2E de Ruta A, B y C. Las pruebas escritas no se consideran ejecutadas. Los resultados históricos de distintos commits no se agregan. Cada corrida requiere Snapshot/digest, autorización SCC, Dispatch Intent, identidad de ejecutor verificable, recibos, artefactos, pruebas, QCID y aceptación SCC. El puente de despacho de oportunidad utiliza `CayuApp.create_task_operation()` y `TaskCreationOperation` para crear/recuperar la tarea mediante la operación nativa. La integración de ese mecanismo no sustituye la aceptación E2E: siguen pendientes la corrida multiproceso completa, readback autenticado, reconciliación y recuperación ante interrupciones.
