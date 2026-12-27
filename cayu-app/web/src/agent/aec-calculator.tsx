@@ -40,13 +40,17 @@ function CalculatorPage() {
       const series = createPlotSeries(plotExpression, w + 1, -w / 70, w / 70);
       ctx.strokeStyle = "#0d9488"; ctx.lineWidth = 2;
       let segmentOpen = false;
+      ctx.beginPath();
       series.points.forEach(({ x, y }) => {
         const px = (x * 35) + w / 2, py = mid - y * 30;
-        if (!Number.isFinite(py) || Math.abs(py) > h * 4) { segmentOpen = false; return; }
-        if (!segmentOpen) { ctx.beginPath(); ctx.moveTo(px, py); segmentOpen = true; }
+        if (!Number.isFinite(py) || Math.abs(py) > h * 4) {
+          if (segmentOpen) ctx.stroke();
+          ctx.beginPath(); segmentOpen = false; return;
+        }
+        if (!segmentOpen) { ctx.moveTo(px, py); segmentOpen = true; }
         else ctx.lineTo(px, py);
-        ctx.stroke();
       });
+      if (segmentOpen) ctx.stroke();
       setError("");
     } catch { setError("La función del gráfico no produce una serie válida."); }
   }
