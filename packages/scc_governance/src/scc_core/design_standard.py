@@ -660,8 +660,6 @@ class DesignStandardStore:
             snapshot = conn.execute("SELECT * FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("acceptance snapshot digest mismatch")
-            if snapshot["status"] != "VERIFIED":
-                raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
             evidence_json = _json(evidence)
             prior_acceptance = conn.execute(
                 """SELECT acceptance_id,snapshot_digest,result,evidence_json,accepted_by
@@ -682,6 +680,8 @@ class DesignStandardStore:
                 raise ConflictError(
                     f"Snapshot already has a terminal acceptance decision: {prior_acceptance['result']}"
                 )
+            if snapshot["status"] != "VERIFIED":
+                raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
             acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
                          (acceptance_id, snapshot_id, snapshot_digest, result, evidence_json,
