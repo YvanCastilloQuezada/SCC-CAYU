@@ -2094,3 +2094,8 @@ Se corrigió la fixture y se extendió la prueba para mantener distintos el dige
 ## Incremento implementado — replay de despacho HTTP (2026-12-27)
 
 El harness de `cayu-app/e2e_support/orchestrator.py` ahora incluye `submit_and_replay_cayu_opportunity()`, que invoca dos veces el endpoint real de despacho de CAYU con el mismo payload previamente autorizado por SCC y rechaza cualquier cambio de `task_id` o `dispatch_intent_ref`. Las pruebas asociadas cubren replay idempotente y sustitución de identidad en la respuesta. Este incremento conecta el harness con el contrato HTTP de despacho; no debe interpretarse como E2E integral aceptada. La ejecución de pruebas/CI del nuevo HEAD queda pendiente de confirmación.
+
+
+## Incremento 2: ciclo HTTP de CAYU compuesto — 2026-12-27
+
+El harness ya compone el envío idempotente de un encargo previamente autorizado, espera la finalización del worker mediante el endpoint nativo y recupera el artefacto verificando su recibo y digest. Se comprueba la continuidad del `dispatch_intent_ref` entre el payload SCC y la tarea terminal CAYU. Pruebas de composición y de sustitución de intent añadidas; pendientes de resultado CI. La reconciliación SCC y la preparación real de la autorización no se consideran cubiertas por este incremento.
