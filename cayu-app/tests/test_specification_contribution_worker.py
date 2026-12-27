@@ -221,17 +221,28 @@ def test_specification_worker_executes_task_in_independent_process_and_reopens_s
     monkeypatch.setenv("SCC_CAYU_E2E_DATA_DIR", str(data_root))
     monkeypatch.setenv("SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE", str(ready_file))
 
-    section = SpecificationSectionRequest(
-        section_id="requirements",
-        title="Functional requirements",
-        description="Define functional requirements with traceable evidence.",
-        agent_id="sdlc.business_analyst",
-        deliverables=("typed functional requirements", "evidence register"),
-        acceptance_criteria=("each requirement has evidence and a testable criterion",),
-        source_refs=("evidence:intake-001",),
+    sections = (
+        SpecificationSectionRequest(
+            section_id="requirements",
+            title="Functional requirements",
+            description="Define functional requirements with traceable evidence.",
+            agent_id="sdlc.business_analyst",
+            deliverables=("typed functional requirements", "evidence register"),
+            acceptance_criteria=("each requirement has evidence and a testable criterion",),
+            source_refs=("evidence:intake-001",),
+        ),
+        SpecificationSectionRequest(
+            section_id="solution-architecture",
+            title="Solution architecture",
+            description="Define component boundaries and verifiable technical interfaces.",
+            agent_id="sdlc.solution_architect",
+            deliverables=("component architecture", "interface requirements"),
+            acceptance_criteria=("each interface has a verifiable contract",),
+            source_refs=("evidence:intake-001",),
+        ),
     )
     plan = compile_specification_prompt_plan(
-        _context(), "A", (section,),
+        _context(), "A", sections,
         model_profile_ref="model-profile:e2e",
         policy_ref="scc-policy:specification",
         tools_ref="cayu-tools:specification",
@@ -246,16 +257,18 @@ def test_specification_worker_executes_task_in_independent_process_and_reopens_s
                 app, plan, timeout_seconds=30, poll_interval_seconds=0.05,
             ))
             assert receipt["readback_verified"] is True
-            assert receipt["contribution_count"] == 1
-            assert receipt["requirement_count"] == 1
+            assert receipt["contribution_count"] == 2
+            assert receipt["requirement_count"] == 2
             assert receipt["governance_status"] == "PENDING_SCC_REVIEW"
             assert receipt["approval_granted"] is False
             assert receipt["snapshot_created"] is False
             assert receipt["execution_authorized"] is False
-            task_id = plan.entries[0].assignment.task_id
-            stored = asyncio.run(app.task_store.load_task(task_id))
-            assert stored.status is TaskStatus.COMPLETED
-            assert stored.result["executor_id"].startswith("scc-specification-")
+            for entry in plan.entries:
+                stored = asyncio.run(app.task_store.load_task(entry.assignment.task_id))
+                assert stored.status is TaskStatus.COMPLETED
+                assert stored.result["executor_id"].startswith("scc-specification-")
+                assert stored.result["agent_id"] == entry.agent_id
+                assert stored.result["contribution"]["contributor_agent_id"] == entry.agent_id
         finally:
             asyncio.run(app.aclose())
         assert worker.poll() is None
@@ -267,5 +280,12 @@ def test_specification_worker_executes_task_in_independent_process_and_reopens_s
             )
             assert stored_after_reopen.status is TaskStatus.COMPLETED
             assert stored_after_reopen.result["manifest_digest_sha256"] == plan.entries[0].manifest.digest_sha256
+            assert stored_after_reopen.result["agent_id"] == "sdlc.business_analyst"
+            architect_after_reopen = asyncio.run(
+                reopened.task_store.load_task(plan.entries[1].assignment.task_id)
+            )
+            assert architect_after_reopen.status is TaskStatus.COMPLETED
+            assert architect_after_reopen.result["manifest_digest_sha256"] == plan.entries[1].manifest.digest_sha256
+            assert architect_after_reopen.result["agent_id"] == "sdlc.solution_architect"
         finally:
             asyncio.run(reopened.aclose())
