@@ -161,7 +161,7 @@ def build_app():
         "sdlc.financial_feasibility",
         "sdlc.red_team",
         "sdlc.committee_moderator",
-"scc.reviewer",
+        "scc.reviewer",
         "sdlc.business_analyst",
     ):
         app.register_agent(
