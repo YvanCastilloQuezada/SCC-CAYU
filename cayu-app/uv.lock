@@ -92,7 +92,7 @@ name = "cayu-app"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
-    { name = "cayu", extra = ["otel", "postgres", "server"] },
+    { name = "cayu", extra = ["otel", "server"] },
     { name = "scc-governance" },
     { name = "scc-opc-agents" },
 ]
@@ -104,7 +104,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cayu", extras = ["otel", "postgres", "server"], specifier = "==0.28.0" },
+    { name = "cayu", extras = ["otel", "server"], specifier = "==0.28.0" },
     { name = "scc-governance", editable = "../packages/scc_governance" },
     { name = "scc-opc-agents", editable = "../packages/opc_agents" },
 ]
