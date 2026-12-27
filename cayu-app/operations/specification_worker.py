@@ -120,11 +120,11 @@ def specification_task_handler(app: CayuApp):
     return handle
 
 
-async def run_specification_worker(
+async def _run_specification_worker(
     app: CayuApp, stop, *, max_tasks: int | None = None,
     recover_abandoned: bool = True,
 ) -> int:
-    """Use CAYU's existing durable task worker and recovery semantics."""
+    """Internal bounded runner used by tests; production entrypoint stays CLI-compatible."""
     if app.task_store is None:
         raise RuntimeError("CAYU task store is not configured")
     worker_id = f"scc-specification-{os.getpid()}"
@@ -138,3 +138,8 @@ async def run_specification_worker(
         restart_abandoned=True if recover_abandoned else None,
         max_abandoned_restarts=SPECIFICATION_TASK_MAX_RESTARTS if recover_abandoned else None,
     )
+
+
+async def run_specification_worker(app: CayuApp, stop) -> None:
+    """CAYU CLI entrypoint with the exact native (app, stop) signature."""
+    await _run_specification_worker(app, stop)
