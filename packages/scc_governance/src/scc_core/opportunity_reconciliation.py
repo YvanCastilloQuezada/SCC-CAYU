@@ -497,8 +497,9 @@ class PersistedSnapshotResolver:
         context = request.payload.get("context")
         if not isinstance(context, dict):
             raise ConflictError("Persisted OperationRequest context does not bind the exact Snapshot")
+        snapshot_digest_hex = snapshot["snapshot_digest"].removeprefix("sha256:")
         if (
-            snapshot.get("snapshot_digest") != intent.approved_snapshot_digest
+            snapshot_digest_hex != intent.approved_snapshot_digest
             or snapshot.get("snapshot_digest") != context.get("snapshot_digest")
             or context.get("snapshot_id") != snapshot_id
             or snapshot["request"].get("principal_id") != request.actor_id
