@@ -2487,3 +2487,14 @@ Ahora se permite consultar y devolver la verificación exacta ya persistida cuan
 - `6adc3a3a261753fe27cb47f6d4f2e2a55c8d30e2`: corrección de replay post-aceptación.
 - `0893a29025314a36dc54b0d90862ca9f9f57f446`: prueba de reinicio entre aceptación y registro A12.
 - CI de estos commits y del HEAD documental posterior queda pendiente de confirmación.
+
+
+### Corrección CI: lectura explícita del proyecto del Snapshot
+
+CI sobre `a7a6ce6...` detectó un fallo en la prueba de verificación: la consulta SQL de `verify_execution()` seleccionaba `status,digest`, pero el nuevo control de alcance consultaba también `project_id`. La regla estaba implementada, pero la proyección SQL no incluía la columna; el resultado era `IndexError`, no una aceptación incorrecta.
+
+Corregido:
+- `038a9389c87fa3dca0089bb3dc081a7259aada41`: la consulta carga `project_id` junto con estado y digest.
+- `e906bd5ec392e4d60406438f8c91261469c07e6c`: pruebas negativas de aceptación con Snapshot, digest, autorización, intent y verification_id no coincidentes.
+
+La ejecución CI de estos dos commits aún debe confirmar la corrección. El último fallo medido fue 1 test fallido y 776 aprobados, 48 subtests aprobados; causa exacta: `IndexError: No item with that key` en el control de proyecto del Snapshot.
