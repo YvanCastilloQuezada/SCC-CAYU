@@ -621,7 +621,13 @@ def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(m
         "authorization_id": authorization_id,
         "snapshot_id": snapshot_id,
         "approved_snapshot_digest": snapshot_digest,
-        "state": "PREPARED",
+        "project_id": dispatch_payload["project_id"],
+        "plan_id": dispatch_payload["plan_id"],
+        "task_id": dispatch_payload["scc_task_id"],
+        "request_digest": dispatch_payload["request_digest"],
+        "authorized_workstream_ids": dispatch_payload["authorized_workstream_ids"],
+        "runtime_execution_id": task_id,
+        "state": "SUBMITTED",
     }
     authorization_projection = {
         "authorization_id": authorization_id,
@@ -629,6 +635,11 @@ def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(m
         "revoked_at": None,
         "snapshot_id": snapshot_id,
         "snapshot_digest_sha256": snapshot_digest,
+        "project_id": dispatch_payload["project_id"],
+        "plan_id": dispatch_payload["plan_id"],
+        "task_id": dispatch_payload["scc_task_id"],
+        "request_digest": dispatch_payload["request_digest"],
+        "authorized_workstream_ids": dispatch_payload["authorized_workstream_ids"],
     }
     final_intent = {
         **intent_projection,
