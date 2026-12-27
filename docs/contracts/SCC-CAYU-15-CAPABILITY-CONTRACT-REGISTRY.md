@@ -223,6 +223,8 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 
 ### C13 — Snapshot, autorización e identidad HMAC/workload
 
+**Contrato normativo complementario:** `SCC-WORKLOAD-IDENTITY-CONTRACT.md` (v1.0.0). Define token HMAC, claims, variables de entorno, JTI anti-replay, rutas worker, permisos, Motor Registry y conformance tests. No crea un sistema de identidad adicional.
+
 **Propietario:** SCC.  
 **Implementación de referencia:** project_context_snapshot, snapshot store, execution_governance, motor_registry, workload_auth, dev_identity.
 
@@ -237,6 +239,8 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 
 ### C14 — Native dispatch, receipt v2 and SCC reconciliation
 
+**Contrato normativo complementario:** `SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md` (v1.0.0). Define ciclo de vida, correlación, replay, worker, receipt, readback, reconciliación y recuperación.
+
 **Propietario:** CAYU for task/receipt; SCC for authorization, verification and reconciliation.  
 **Implementación de referencia:** `opportunity_dispatch.py`, `opportunity_worker.py`, `opportunity_reconciliation.py`, `runtime.py`, ArtifactStore.
 
@@ -250,6 +254,8 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 **Brecha:** helper de dispatch/replay/readback no invoca todavía reconciliación SCC en la misma corrida; por tanto C14 no está aceptado E2E.
 
 ### C15 — E2E empresarial SCC → CAYU → SCC
+
+**Contrato normativo complementario:** `SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md`, secciones 8–10. El arranque de tres procesos y los helpers mock no satisfacen aceptación C15.
 
 **Propietario:** transversal; SCC acceptance authority.  
 **Implementación de referencia:** `cayu-app/e2e_support/ThreeProcessHarness`, process/runtime/orchestrator, SCC API and reconciliation adapter.
@@ -300,3 +306,25 @@ Orden:
 6. Cerrar C14/C15 con reconciliación SCC real, crash/restart y replay.
 
 **No fusionar ni habilitar producción por el hecho de añadir este registro.** La aceptación se basa en pruebas y evidencia de runtime, no en documentación.
+
+
+## 7. Contratos normativos complementarios — 2026-12-27
+
+Se añadieron dos contratos específicos para resolver la granularidad que C13 y
+C14 no expresaban con suficiente precisión:
+
+- `docs/contracts/SCC-WORKLOAD-IDENTITY-CONTRACT.md`: wire format HMAC,
+  configuración cliente/servidor, binding motor/principal, permisos, rutas
+  mutantes, rechazo/replay y pruebas de conformidad.
+- `docs/contracts/SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md`: secuencia
+  autorizada SCC→CAYU→SCC, correlation envelope, idempotencia, receipt v2,
+  readback, reconciliación, persistencia SQLite y matriz de recuperación.
+
+Son contratos complementarios de C13/C14/C15, no nuevas capacidades, servicios,
+bases de datos ni motores. No se incorpora C16: el registro C01–C15 sigue
+siendo la matriz maestra.
+
+La formalización contractual no convierte la integración E2E en aceptada. C15
+permanece abierta hasta que una prueba real use SCC HTTP, CAYU HTTP y worker
+independientes, ejecute reconciliación SCC y demuestre recuperación/replay
+sobre los mismos almacenes SQLite.
