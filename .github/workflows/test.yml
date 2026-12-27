@@ -181,5 +181,7 @@ jobs:
           cache-dependency-path: cayu-app/web/package-lock.json
       - name: Install locked web dependencies
         run: npm ci
+      - name: AEC calculator engine unit tests
+        run: npm run test:engine
       - name: Typecheck and build CAYU web app
         run: npm run build
