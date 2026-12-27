@@ -2099,3 +2099,8 @@ El harness de `cayu-app/e2e_support/orchestrator.py` ahora incluye `submit_and_r
 ## Incremento 2: ciclo HTTP de CAYU compuesto — 2026-12-27
 
 El harness ya compone el envío idempotente de un encargo previamente autorizado, espera la finalización del worker mediante el endpoint nativo y recupera el artefacto verificando su recibo y digest. Se comprueba la continuidad del `dispatch_intent_ref` entre el payload SCC y la tarea terminal CAYU. Pruebas de composición y de sustitución de intent añadidas; pendientes de resultado CI. La reconciliación SCC y la preparación real de la autorización no se consideran cubiertas por este incremento.
+
+
+## Contratos de las 15 capacidades — 2026-12-27
+
+Referencia canónica: `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`. Contiene contratos C01–C15, owners, operaciones, entradas/salidas, invariantes, eventos, rechazos, evidencia y brechas. El registro consolida; no reemplaza contratos de dominio ni prueba ejecución E2E.
