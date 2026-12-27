@@ -1528,3 +1528,22 @@ La composición del proceso HTTP de prueba debe seguir el mismo contrato del CLI
 - Fuente upstream inspeccionada: tag `v0.28.0`, `src/cayu/server/__init__.py` (blob `fc71a3005e01976cefcdc76aff14cdbcff512412`) y `src/cayu/cli/serve.py` (blob `555baa89df7bb6a3cab4e6eba7ac3762add546d2`).
 - Fuente del proyecto inspeccionada en la rama de integración: `cayu-app/integrations/http/__init__.py`, blob `f7c7577dcff8efd7c9b280a5425f7983f8b8236f`; `cayu-app/app.py`, blob `bb77ee8bfb36549ca28428ecf5ac7b3e78ec03f5`.
 - Esta verificación cierra el contrato de montaje del servidor, pero no implementa ni ejecuta el harness. La E2E multiproceso continúa NO EJECUTADA y no se modifica el estado de aceptación.
+
+
+## 23. Protocolo de proveedor determinista para E2E — 2026-12-26
+
+Se inspeccionó el código upstream de CAYU 0.28.0 en `src/cayu/evals/testing.py` (tag `v0.28.0`). El harness no necesita inventar el protocolo de structured output:
+
+- `ScriptedModelProvider` acepta un `response_factory(ModelRequest)` síncrono para seleccionar respuestas según la solicitud real.
+- `scripted_structured_output(output)` genera el tool call reservado de structured output y el evento de finalización. Debe usarse en lugar de fabricar manualmente el nombre y envelope del tool.
+- Las respuestas de finalización deben incluir `usage.input_tokens` y `usage.output_tokens`; el workflow exige medición durable de las seis sesiones antes de publicar el dossier.
+- Una implementación de fábrica de respuesta debe discriminar estratégicamente, técnicamente, financieramente, Red Team, integrador y reviewer a partir del contenido/metadata de cada `ModelRequest`; no debe depender del orden de concurrencia de las tres opiniones paralelas.
+- El proveedor de prueba debe fijar `execution_profile_identity` estable si el mismo perfil se construye en procesos distintos y CAYU exige compatibilidad de identidad de perfil.
+
+### Contrato de la prueba
+
+La respuesta estructurada determinista debe satisfacer los schemas del workflow, con evidencias trazables y decisión reviewer aprobada sin issues bloqueantes. Debe además permitir escenarios negativos (reviewer rechaza, respuesta mal formada, usage ausente) para comprobar que no se publica un recibo durable ante una ejecución inválida.
+
+### Límites
+
+La inspección confirma una API upstream para el proveedor de prueba; no se ha incorporado aún una implementación de respuestas ni un runner de procesos. No se considera prueba E2E ni cambia el gate de aceptación.
