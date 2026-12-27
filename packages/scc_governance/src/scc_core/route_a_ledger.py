@@ -154,7 +154,11 @@ class SQLiteRouteALedger:
     def list_for_request(self, *, project_id: str, request_id: str) -> list[RouteAPhaseRecord]:
         with self._connect() as conn:
             rows = conn.execute(
-                "SELECT * FROM route_a_phase_records WHERE project_id=? AND request_id=? ORDER BY phase_id",
+                """
+                SELECT * FROM route_a_phase_records
+                WHERE project_id=? AND request_id=?
+                ORDER BY CAST(SUBSTR(phase_id, 2) AS INTEGER)
+                """,
                 (project_id, request_id),
             ).fetchall()
         return [RouteAPhaseRecord(**dict(row)) for row in rows]
