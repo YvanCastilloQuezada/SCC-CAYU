@@ -180,8 +180,7 @@ async def run_worker(app, stop):
         marker_path = Path(marker).expanduser().resolve()
         marker_path.parent.mkdir(parents=True, exist_ok=True)
         temporary = marker_path.with_name(marker_path.name + f".{os.getpid()}.tmp")
-        temporary.write_text("ready\
-", encoding="utf-8")
+        temporary.write_text("ready\n", encoding="utf-8")
         os.replace(temporary, marker_path)
 
     return await run_opportunity_worker(
