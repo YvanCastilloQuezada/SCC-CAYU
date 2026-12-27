@@ -2012,3 +2012,32 @@ El runner de tres procesos debe reutilizar el camino SCC existente de operación
 - Reconciliación HTTP integral y replay/restart: no demostrados.
 
 **E2E integral: NO APROBADA.** Este hallazgo evita una fixture artificial que pasaría el despacho pero fallaría legítimamente al reconciliar.
+
+
+---
+
+## 41. Prueba de persistencia del despacho Route C — 2026-12-27
+
+### Implementación
+
+Se añadió en `packages/scc_governance/tests/test_scc_governed_dispatch.py` la prueba:
+
+`test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapshot`
+
+La prueba construye un proyecto, tarea y plan publicado reales sobre SQLite temporal; guarda un Snapshot con `ProjectContextSnapshotStore`; crea una única autorización ALLOW vinculada al digest del Snapshot; y ejecuta `GovernedDispatchCoordinator.dispatch()` con el motor CAYU y acción `opportunity.evaluate`.
+
+Después obtiene el intent desde la operación creada y pasa ese intent al `PersistedSnapshotResolver` real. La prueba exige que el resolver recupere la misma Snapshot desde SQLite y que exista exactamente una autorización y un link durable para el intent. El runtime de esta prueba unitaria es CountingRuntime: no representa un proceso CAYU ni una ejecución E2E.
+
+### Commit
+
+- `136f30b1bc576338b1db3e2b4f61ee574591ab31`: prueba de cadena persistida de autorización, Snapshot, OperationRequest, link e intent.
+
+### Estado verificable
+
+- Prueba añadida al branch canónico: sí.
+- CI del commit: en cola al registrar esta sección; resultado todavía no confirmado.
+- E2E con SCC HTTP + CAYU HTTP + worker nativo: no demostrada por esta prueba.
+- Readback del ArtifactStore, receipt autenticado y reconciliación HTTP: no demostrados por esta prueba.
+- Replay/restart/crash sin duplicados: no demostrados.
+
+**E2E integral: NO APROBADA.** La prueba cubre la cadena de persistencia SCC que necesita el reconciliador; no sustituye la ejecución multiproceso.
