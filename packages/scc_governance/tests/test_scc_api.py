@@ -1032,18 +1032,20 @@ class SCCAPITests(unittest.TestCase):
         path = f"/v1/execution-dispatch-intents/{intent.intent_id}/dispatch"
 
         def submit(payload):
-            claim = governance.claim_intent(
-                intent.intent_id, worker_id="cayu-snapshot-test", lease_seconds=60
-            )
-            governance.mark_submission_started(
-                intent.intent_id, worker_id="cayu-snapshot-test",
-                fencing_token=claim.fencing_token,
-            )
-            governance.record_runtime_submission(
-                intent.intent_id, worker_id="cayu-snapshot-test",
-                fencing_token=claim.fencing_token, runtime_name="cayu",
-                runtime_execution_id="cayu-snapshot-task-001", status="QUEUED",
-            )
+            current = governance.get_intent(intent.intent_id)
+            if current.state != "SUBMITTED":
+                claim = governance.claim_intent(
+                    intent.intent_id, worker_id="cayu-snapshot-test", lease_seconds=60
+                )
+                governance.mark_submission_started(
+                    intent.intent_id, worker_id="cayu-snapshot-test",
+                    fencing_token=claim.fencing_token,
+                )
+                governance.record_runtime_submission(
+                    intent.intent_id, worker_id="cayu-snapshot-test",
+                    fencing_token=claim.fencing_token, runtime_name="cayu",
+                    runtime_execution_id="cayu-snapshot-task-001", status="QUEUED",
+                )
             return {
                 "task_id": "cayu-snapshot-task-001",
                 "dispatch_intent_ref": payload["dispatch_intent_ref"],
@@ -1054,6 +1056,11 @@ class SCCAPITests(unittest.TestCase):
             result, response = self.request("POST", path, body)
         self.assertEqual(result["status"], "202 Accepted")
         self.assertEqual(response["task_id"], "cayu-snapshot-task-001")
+        with patch("scc_core.api._submit_to_cayu", side_effect=submit) as replay_mock:
+            replay_result, replay_response = self.request("POST", path, body)
+        self.assertEqual(replay_result["status"], "202 Accepted")
+        self.assertEqual(replay_response["task_id"], "cayu-snapshot-task-001")
+        replay_mock.assert_called_once()
         operation = self.service.store.get_operation_by_idempotency_key(
             project["project_id"], idempotency_key
         )
