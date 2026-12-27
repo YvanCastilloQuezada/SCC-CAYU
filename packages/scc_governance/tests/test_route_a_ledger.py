@@ -104,8 +104,8 @@ def test_route_a_phase_replay_is_idempotent_but_changed_decision_is_rejected():
         digest_sha256=_digest(), decided_by="scc",
     )
     assert replay == first
-    with pytest.raises(RouteALedgerError, match="immutable decision"):
-        ledger.accept(
+    with pytest.raises(RouteALedgerError, match="does not match persisted"):
+        ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id="A1",
             digest_sha256="b" * 64, decided_by="scc",
         )
@@ -130,7 +130,7 @@ def test_route_a_rejects_noncanonical_phase_digest(bad_digest):
 def test_route_a_rejects_missing_phase_identity(field, value):
     ledger = SQLiteRouteALedger(str(REAL_DB))
     args = {
-        "project_id": "p1", "request_id": "r1", "phase_id": "A8",
+        "project_id": "p1", "request_id": "r1", "phase_id": "A12",
         "digest_sha256": _digest(), "decided_by": "scc",
     }
     args[field] = value
@@ -143,27 +143,29 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
     from concurrent.futures import ThreadPoolExecutor
 
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    for phase_index in range(10):
+    for phase_index in range(9):
         _seed_design_phase(phase_index, project_id="p-concurrent", digest=_digest())
         ledger.accept_design_phase(
             project_id="p-concurrent", request_id="r-concurrent",
             phase_id=f"A{phase_index + 1}", digest_sha256=_digest(), decided_by="scc",
         )
 
-    def accept_a2():
-        return ledger.accept(
-            project_id="p-concurrent", request_id="r-concurrent", phase_id="A8",
+    _seed_design_phase(9, project_id="p-concurrent", digest="b" * 64)
+
+    def accept_a10():
+        return ledger.accept_design_phase(
+            project_id="p-concurrent", request_id="r-concurrent", phase_id="A10",
             digest_sha256="b" * 64, decided_by="scc",
         )
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda _: accept_a2(), range(16)))
+        results = list(pool.map(lambda _: accept_a10(), range(16)))
 
     assert len({record.decided_at for record in results}) == 1
-    assert all(record.phase_id == "A8" for record in results)
+    assert all(record.phase_id == "A10" for record in results)
     assert len(ledger.list_for_request(
         project_id="p-concurrent", request_id="r-concurrent"
-    )) == 11
+    )) == 10
 
 
 def _seed_design_phase(phase: int, *, project_id: str = "p1", status: str = "READY",
@@ -239,7 +241,7 @@ def test_route_a_a1_to_a7_rejects_blocked_design_phase():
 
 def test_route_a_direct_ledger_accept_cannot_bypass_a1_to_a7_evidence_gate():
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    with pytest.raises(RouteALedgerError, match="must be accepted through accept_design_phase"):
+    with pytest.raises(RouteALedgerError, match="must be accepted through its evidence-bound governance gate"):
         ledger.accept(
             project_id="p1", request_id="r1", phase_id="A1",
             digest_sha256=_digest(), decided_by="scc",
