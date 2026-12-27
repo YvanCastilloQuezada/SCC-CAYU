@@ -187,7 +187,8 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
             "plan_id": "plan-1",
             "scc_task_id": "scc-task-1",
             "request_id": "request-1",
-            "context": {"snapshot_id": "pcs-1", "snapshot_digest": "sha256:" + "b" * 64},
+            "snapshot_id": "pcs-1",
+            "snapshot_digest": "sha256:" + "b" * 64,
         },
         metadata={
             "scc_dispatch_intent_id": "intent-1",
