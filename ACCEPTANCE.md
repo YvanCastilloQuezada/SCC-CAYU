@@ -1,3 +1,9 @@
+## Estado de integración vigente — 2026-12-27
+
+Las quince capacidades transversales y de plataforma están declaradas **implementadas e integradas** en la línea canónica. La matriz y los límites de aceptación están centralizados en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección “Estado consolidado de capacidades”. No se deben reabrir como diseños pendientes ni duplicar sus motores.
+
+**Distinción obligatoria:** integración de código no equivale a E2E aceptada. La ejecución integral SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore/recibo v2 → readback/reconciliación y recovery continúa como gate de aceptación. No declarar E2E PASS ni producción habilitada hasta ejecutar esa corrida en el mismo SHA y conservar evidencia.
+
 # Acceptance matrix
 
 **Alcance:** esta matriz conserva los checks del scaffold CAYU 0.28.0. No es la matriz de aceptación integral de SCC–CAYU. La E2E gobernada entre procesos, worker nativo, recibo, readback y recuperación se rige por [00-RUTA-COMPLETA-E2E-SCC-CAYU.md](00-RUTA-COMPLETA-E2E-SCC-CAYU.md) y por el documento rector [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md).
