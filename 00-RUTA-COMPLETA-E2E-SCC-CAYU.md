@@ -2685,3 +2685,11 @@ SCC autoriza → despacha → CAYU crea Task nativa → worker ejecuta el workfl
 - Recibo durable, artefacto persistido y readback verificado.
 - Reconciliación del presupuesto con usage medido y digest verificado.
 
+
+## 13. Concurrencia del servidor SCC en pruebas cross-process — 2026-12-27
+
+La inspección del test `test_scc_cross_process_workload_e2e.py` encontró que sus dos procesos SCC se iniciaban con `wsgiref.simple_server.make_server()` sin una clase de servidor concurrente. Ese servidor atiende una solicitud a la vez y no es válido para probar el ciclo de callback SCC ↔ CAYU: el dispatch puede esperar la respuesta CAYU mientras CAYU necesita llamar de vuelta a SCC para claim/submission, bloqueando ambos lados.
+
+Se sustituyó en ambos escenarios el servidor WSGI de prueba por `ThreadingWSGIServer(ThreadingMixIn, WSGIServer)` con `daemon_threads=True`. El cambio elimina el cuello de botella artificial del harness; no corrige por sí solo ningún deadlock de producción ni acredita la E2E completa. La prueba actual sigue cubriendo transporte y lifecycle HTTP de intent, no ejecución completa del worker nativo CAYU.
+
+El siguiente criterio de salida sigue siendo un test que levante SCC y CAYU como procesos independientes, invoque el dispatcher real, permita callbacks concurrentes y compruebe task ID, worker autenticado, receipt durable, readback, reconciliación y recovery sin duplicados.
