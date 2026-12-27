@@ -215,9 +215,14 @@ src/opc_agents/specification_contribution.py. It validates structured specialist
 contributions and assembles a deterministic bundle for one project, request and
 route. It enforces requirement/evidence references, cross-contribution dependency
 resolution, globally unique requirement IDs and Route C workstream identity.
-It is a validation/assembly seam only: it does not invoke models, persist product
-specifications, create a Snapshot, approve a dossier or dispatch tasks. Tests are
-in tests/test_specification_contribution.py.
 
-Runtime generation, CAYU orchestration, route-native dossier adaptation and
-end-to-end requirement-to-test evidence traceability remain pending.
+Route-aware prompt planning is implemented in
+src/opc_agents/specification_prompt_plan.py. It uses the existing Agent Director,
+catalog and compile_prompt() to compile a project-scoped prompt manifest and
+assignment per requested section. It validates catalog membership, route, unique
+section IDs and prompt manifests. It does not invoke a model or enqueue a CAYU task.
+
+Both are seams, not a complete runtime workflow. Product-specification persistence,
+CAYU task orchestration, route-native dossier adaptation and end-to-end
+requirement-to-test evidence traceability remain pending. Tests are in
+tests/test_specification_contribution.py and tests/test_specification_prompt_plan.py.
