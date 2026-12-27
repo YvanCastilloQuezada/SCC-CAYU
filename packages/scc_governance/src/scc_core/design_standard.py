@@ -659,7 +659,7 @@ class DesignStandardStore:
             snapshot = conn.execute("SELECT status,digest FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
-            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING"}:
+            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED"}:
                 raise ConflictError("Snapshot is not in an executable state")
             project_row = conn.execute(
                 "SELECT project_id FROM design_snapshots WHERE snapshot_id=?",
@@ -681,6 +681,20 @@ class DesignStandardStore:
                 artifact_digest=qcid["artifact_digest"],
                 verifier_id=qcid_verifier,
             )
+            # Reuse an exact prior verification after restart; reject changed evidence.
+            evidence_json = _json(evidence)
+            prior = conn.execute(
+                "SELECT verification_id,snapshot_digest,authorization_id,intent_id,evidence_json,verified_by "
+                "FROM design_verifications WHERE snapshot_id=? AND intent_id=?",
+                (snapshot_id, intent_id),
+            ).fetchone()
+            if prior is not None:
+                if (prior["snapshot_digest"] != snapshot_digest
+                        or prior["authorization_id"] != authorization_id
+                        or prior["evidence_json"] != evidence_json
+                        or prior["verified_by"] != verifier):
+                    raise ConflictError("existing execution verification conflicts with the A12 replay")
+                return prior["verification_id"]
             verification_id = new_id("design_verification")
             conn.execute("INSERT INTO design_verifications VALUES(?,?,?,?,?,?,?,?)",
                          (verification_id, snapshot_id, snapshot_digest, authorization_id, intent_id,
