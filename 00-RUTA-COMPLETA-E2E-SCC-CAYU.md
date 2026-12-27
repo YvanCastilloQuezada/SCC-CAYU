@@ -2385,3 +2385,26 @@ La prueba `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py` se re
 Esta extracción habilita la reutilización desde la suite de CAYU, pero todavía no conecta el helper con una prueba E2E de tres procesos. Antes de afirmar integración, la suite de CAYU debe importar y consumir el helper desde su entorno CI, arrancar los procesos con credenciales separadas, y ejecutar despacho, worker, recibo, artefacto y reconciliación.
 
 **Estado:** helper reusable implementado en la rama; CI de estos dos commits pendiente de resultado. E2E multiproceso integral NO APROBADA.
+
+
+## 53. Conexión del fixture con el harness de tres procesos — 2026-12-27
+
+Se reemplazó la prueba de arranque aislado por una prueba de integración que intenta recorrer el despacho gobernado completo con procesos SCC HTTP, CAYU HTTP y worker nativo separados.
+
+La nueva prueba `test_three_process_governed_dispatch_executes_worker_and_reconciles`:
+1. Prepara el expediente SCC mediante `prepare_governed_e2e_fixture()` antes de arrancar el servidor SCC.
+2. Configura un usuario humano de desarrollo con hash PBKDF2 y permisos de despacho/reconciliación.
+3. Genera el token humano mediante `DevelopmentIdentityProvider.authenticate()`; no se añadió endpoint de login.
+4. Separa token de servicio SCC, credencial humana y workload HMAC del worker.
+5. Configura SQLite SCC y CAYU independientes y ArtifactStore temporal.
+6. Conecta el endpoint de despacho SCC con el endpoint HTTP interno de CAYU y configura el readback SCC hacia CAYU.
+7. Invoca `run_scc_governed_opportunity_http_cycle()`, que exige replay exacto, lectura de autorización/intent, tarea terminal, recibo, artefacto verificado y reconciliación final SUCCEEDED.
+
+### Commits
+
+- `accb945036dd9847fb4bde9c9eb6720e0a905267`: conecta el fixture con la prueba multiproceso y genera identidad humana de desarrollo.
+- `0bf6998be94cd6b54a728d1409c456b55060f4ed`: configura URL de despacho y readback SCC → CAYU HTTP.
+
+### Alcance y estado
+
+El código de prueba está escrito; todavía no existe resultado CI para estos commits ni ejecución local observada. La prueba debe considerarse **pendiente de validación**, no E2E aceptada. En particular, CI debe confirmar compatibilidad del fixture, configuración de identidad, permisos, contrato de payload, ruta HTTP CAYU y recibo ArtifactStore. Si falla, corregir la causa observada antes de ampliar el escenario a reinicio SCC y pérdida real de respuesta.
