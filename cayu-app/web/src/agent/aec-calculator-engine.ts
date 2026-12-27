@@ -68,11 +68,11 @@ export function evaluateExpression(source: string, variables: Record<string, Qua
       if (t.value === "e") return { value: Math.E, dimension: ZERO };
       if (peek()?.value === "(") {
         take("("); const arg = expression(); take(")");
-        if (arg.dimension.some(Boolean)) throw new Error("Las funciones trigonométricas y logarítmicas requieren argumentos adimensionales.");
+        if (t.value !== "sqrt" && t.value !== "abs" && arg.dimension.some(Boolean)) throw new Error("Las funciones trigonométricas y logarítmicas requieren argumentos adimensionales.");
         const f: Record<string, (x: number) => number> = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan, sqrt: Math.sqrt, abs: Math.abs, ln: Math.log, log: Math.log10, exp: Math.exp };
         const fn = f[t.value]; if (!fn) throw new Error(`Función no admitida: ${t.value}`);
         if (t.value === "sqrt" && arg.dimension.some(v => v % 2 !== 0)) throw new Error("sqrt requiere exponentes dimensionales pares.");
-        return { value: fn(arg.value), dimension: t.value === "sqrt" ? arg.dimension.map(v => v / 2) as unknown as Dimension : ZERO };
+        return { value: fn(arg.value), dimension: t.value === "sqrt" ? arg.dimension.map(v => v / 2) as unknown as Dimension : t.value === "abs" ? arg.dimension : ZERO };
       }
       if (variables[t.value]) return variables[t.value];
       throw new Error(`Variable o unidad desconocida: ${t.value}`);
