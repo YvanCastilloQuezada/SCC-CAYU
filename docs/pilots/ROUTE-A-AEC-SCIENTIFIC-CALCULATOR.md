@@ -100,3 +100,15 @@ El test automatizado de piloto ejercita el intake Ruta A y los contratos SCC de 
 ## 10. Estado honesto
 
 Este artefacto y su test no afirman que la calculadora ya esté construida. Tampoco convierten el piloto de diseño en una ejecución CAYU. El siguiente incremento debe completar discovery con evidencia real, formalizar el caso de inversión y después implementar el MVP bajo autorización SCC.
+
+## Prueba automatizada
+
+Archivo: `packages/opc_agents/tests/test_route_a_calculator_pilot.py`.
+
+Ejecución desde `packages/opc_agents`:
+
+```bash
+PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_route_a_calculator_pilot.py
+```
+
+El test usa el intake real de OPC Agents y `SQLiteStore`/`DesignStandardStore` SCC sobre una base temporal compartida. Comprueba la selección de Ruta A, secuencia de fases de diseño 0–9, once artefactos revisados, controles críticos, revisión formal, congelación y readback del Snapshot. No simula un worker CAYU ni autoriza ejecución.
