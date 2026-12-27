@@ -451,7 +451,12 @@ class PersistedSnapshotResolver:
             raise ConflictError(
                 "Durable dispatch link does not resolve to a valid persisted OperationRequest"
             ) from exc
-        authorization = self.governance.get_authorization(intent.authorization_id)
+        try:
+            authorization = self.governance.get_authorization(intent.authorization_id)
+        except NotFoundError as exc:
+            raise ConflictError(
+                "Dispatch intent references an authorization that is not persisted"
+            ) from exc
         if (
             request.project_id != intent.project_id
             or request.task_id != intent.task_id
