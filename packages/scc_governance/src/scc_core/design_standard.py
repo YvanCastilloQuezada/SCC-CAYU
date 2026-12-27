@@ -348,6 +348,15 @@ class DesignStandardStore:
                 required = {"snapshot_id", "snapshot_digest", "authorization_id"}
                 if not required.issubset(evidence):
                     raise ValidationError("phase 10 requires exact Snapshot ID, digest and existing SCC authorization ID")
+                snapshot = conn.execute(
+                    "SELECT project_id,route,digest,status FROM design_snapshots WHERE snapshot_id=?",
+                    (evidence["snapshot_id"],),
+                ).fetchone()
+                if snapshot is None:
+                    raise NotFoundError("A11 Snapshot not found")
+                if (snapshot["project_id"] != project_id or snapshot["route"] != route
+                        or snapshot["digest"] != evidence["snapshot_digest"]):
+                    raise ConflictError("A11 authorization must bind the exact Snapshot for this project and route")
                 self.authorize_execution(snapshot_id=evidence["snapshot_id"],
                                          snapshot_digest=evidence["snapshot_digest"],
                                          authorization_id=evidence["authorization_id"])
@@ -356,11 +365,20 @@ class DesignStandardStore:
                 if not required.issubset(evidence):
                     raise ValidationError("phase 11 requires Snapshot ID, digest and SCC acceptance reference")
                 accepted = conn.execute(
-                    "SELECT 1 FROM design_acceptance WHERE acceptance_id=? AND snapshot_id=? AND snapshot_digest=? AND result='ACCEPTED'",
-                    (evidence["acceptance_id"], evidence["snapshot_id"], evidence["snapshot_digest"]),
+                    """SELECT 1
+                       FROM design_acceptance a
+                       JOIN design_snapshots s ON s.snapshot_id=a.snapshot_id
+                       WHERE a.acceptance_id=? AND a.snapshot_id=? AND a.snapshot_digest=?
+                         AND a.result='ACCEPTED' AND s.project_id=? AND s.route=?
+                         AND s.digest=? AND s.status='ACCEPTED'""",
+                    (evidence["acceptance_id"], evidence["snapshot_id"],
+                     evidence["snapshot_digest"], project_id, route,
+                     evidence["snapshot_digest"]),
                 ).fetchone()
                 if accepted is None:
-                    raise ConflictError("phase 11 requires accepted evidence for the exact Snapshot")
+                    raise ConflictError(
+                        "phase 11 requires accepted evidence for the exact Snapshot, project and route"
+                    )
             evidence_id = new_id("phase_evidence")
             conn.execute("INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
                          (evidence_id, project_id, route, phase, status, evidence_json,
