@@ -2591,7 +2591,7 @@ Cerrar la brecha entre la planificación de prompts por Agent Director y la ejec
 1. `cayu-app/operations/specification_tasks.py`: contrato JSON Schema y registro nativo de `scc.specification.contribute`. El input transporta project/request/route/section/agent, PromptManifest y AgentAssignment.
 2. `cayu-app/app.py`: registra el nuevo tipo de tarea en el composition root de CAYU, junto al registro existente.
 3. `packages/opc_agents/src/opc_agents/cayu_specification_workflow.py`: workflow individual basado en `WorkflowBase` y `step()`. Verifica el digest del PromptManifest y la correspondencia de identidad de la asignación antes de invocar al especialista. Solicita salida estructurada según el contrato de contribución.
-4. `cayu-app/operations/specification_worker.py`: ejecuta el tipo de tarea mediante `run_task_worker`, verifica lease/worker/claim generation, reconstruye los dataclasses del contrato común y solo entonces completa la tarea.
+4. `cayu-app/operations/specification_worker.py`: ejecuta el tipo de tarea mediante `run_task_worker`, verifica lease/worker/claim generation, reconstruye los dataclasses del contrato común y solo entonces completa la tarea. `cayu-app/operations/workers.py` expone ambos entry points de tareas, oportunidades y especificaciones, sobre el mismo runtime CAYU.
 5. `create_specification_contribution_task`: usa el task_id determinista del Agent Director. Un enqueue repetido con input idéntico devuelve la tarea existente; una colisión del mismo ID con contenido diferente se rechaza.
 6. `cayu-app/tests/test_specification_contribution_worker.py`: cubre registro del task type, enqueue idempotente y ejecución individual con proveedor scripted.
 
