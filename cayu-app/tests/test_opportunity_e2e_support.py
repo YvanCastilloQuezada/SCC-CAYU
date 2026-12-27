@@ -455,6 +455,12 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
 
     with ThreeProcessHarness(environment=environment) as harness:
         environment["SCC_API_BASE_URL"] = f"http://127.0.0.1:{harness.ports['scc']}"
+        environment["CAYU_SCC_DISPATCH_URL"] = (
+            f"http://127.0.0.1:{harness.ports['cayu']}/app/internal/scc/opportunity-evaluations"
+        )
+        environment["CAYU_SCC_DISPATCH_ALLOW_HTTP_INTERNAL"] = "true"
+        environment["CAYU_SCC_READBACK_BASE_URL"] = f"http://127.0.0.1:{harness.ports['cayu']}"
+        environment["CAYU_SCC_READBACK_ALLOW_HTTP_INTERNAL"] = "true"
         harness.environment.update(environment)
         scc_url = harness.start_scc()
         cayu_url = harness.start_cayu()
