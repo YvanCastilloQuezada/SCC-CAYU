@@ -76,7 +76,7 @@ def _fixture():
         "scc_request_digest": "a" * 64,
     }
     steps = {}
-    for role in ("strategic", "technical", "financial", "red_team", "integrator"):
+    for role in ("strategic", "technical", "financial", "red_team", "integrator", "reviewer"):
         steps[role] = {
             "input_tokens": 1,
             "output_tokens": 2,
@@ -91,12 +91,12 @@ def _fixture():
         "contract": "cayu.model-usage.v1",
         "measurement_status": "MEASURED",
         "steps": steps,
-        "input_tokens": 5,
-        "output_tokens": 10,
+        "input_tokens": 6,
+        "output_tokens": 12,
         "reasoning_tokens": 0,
         "cached_input_tokens": 0,
-        "total_tokens": 15,
-        "model_calls": 5,
+        "total_tokens": 18,
+        "model_calls": 6,
         "unmeasured_model_calls": 0,
     }
     agents = {
@@ -170,6 +170,14 @@ def _fixture():
         "human_decision_required": True,
         "created_at": "2026-12-19T12:00:00+00:00",
     }
+    dossier["reviewer"] = {
+        "agent_id": "scc.reviewer",
+        "session_ref": "session-reviewer",
+        "approved": True,
+        "issues": [],
+        "suggestions": [],
+    }
+    dossier["reviewer"]["digest_sha256"] = _sha(_canonical(dossier["reviewer"]))
     dossier["digest_sha256"] = _sha(_canonical(dossier))
     content = _canonical(dossier)
     content_digest = _sha(content)
@@ -261,7 +269,7 @@ def test_verifier_binds_task_receipt_artifact_and_measured_usage():
         raw, authorization=auth, intent=intent, snapshot=snapshot,
         artifact_reader=lambda task_id, artifact_id: artifact,
     )
-    assert verified.actual_tokens == 15
+    assert verified.actual_tokens == 18
     assert verified.actual_cost_microunits is None
     assert verified.usage_digest.startswith("sha256:")
     assert verified.evidence_digest.startswith("sha256:")
