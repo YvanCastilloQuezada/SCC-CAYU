@@ -23,9 +23,11 @@ eval_target = "evals.agent:build_eval"
 
 [tool.cayu.workers]
 opportunity = "operations.opportunity_worker:run_opportunity_worker"
+specification = "operations.specification_worker:run_specification_worker"
 
 [tool.cayu.worker_processes]
 opportunity = 1
+specification = 1
 
 [tool.cayu.improvement]
 objectives = "cayu-objectives.toml"
