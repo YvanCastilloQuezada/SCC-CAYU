@@ -187,7 +187,7 @@ The legacy `POST /v1/operations/dispatch` endpoint remains a separate general-pu
 
 - `POST /v1/execution-dispatch-intents/{intent_id}/dispatch`
   - Requires the SCC API bearer token and a trusted `AuthenticatedPrincipal` with `execution:dispatch`.
-  - The request body is limited to `project_id`, `plan_id`, `scc_task_id`, `request_id`, `authorization_ref`, `request_digest`, `idea` and `context`.
+  - The request body requires `project_id`, `plan_id`, `scc_task_id`, `request_id`, `authorization_ref`, `request_digest`, `idea` and `context`. For Snapshot-bound intents, it must additionally include the exact `snapshot_id`, `snapshot_digest_sha256` and `authorized_workstream_ids` persisted in the intent and authorization. These three fields are rejected for legacy intents without a Snapshot; partial or mismatched Snapshot scope is rejected.
   - SCC checks the durable intent and authorization scope, ALLOW decision, expiry, revocation state and canonical request digest before making the CAYU call.
   - SCC adds the path-bound `dispatch_intent_ref` and sends the request to the configured CAYU machine route using `CAYU_SCC_DISPATCH_URL` and `CAYU_SCC_DISPATCH_TOKEN`.
   - A previously submitted intent with a persisted runtime ID returns that same identity; it does not create a replacement task.
