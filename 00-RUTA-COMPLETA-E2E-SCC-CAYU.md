@@ -1416,3 +1416,26 @@ Decisión de alcance:
 4. Las dos superficies no se deben presentar como un único circuito integrado. La E2E de oportunidad HTTP no certifica el protocolo IPC.
 
 Estado: IPC genérico SOURCE_REVIEWED / NOT_LIVE_PROVEN; oportunidad HTTP SOURCE_REVIEWED / CI_COMPONENTS_GREEN; E2E multiproceso completa NOT_RUN.
+
+
+---
+
+## 16. Lockfile SQLite-only — corrección y gate de consistencia
+
+La inspección del `cayu-app/uv.lock` tracked detectó que la entrada raíz de `cayu-app` todavía solicitaba `cayu[otel,postgres,server]`, mientras `cayu-app/pyproject.toml` declara `cayu[otel,server]`. Eso arrastraba la selección de `psycopg` y `psycopg-pool`, contraria a la decisión SQLite-only.
+
+Corrección aplicada:
+- Commit: `7ad8221c6b1bb4da1691b9af6796d1b7a5f3d12b`.
+- Archivo: `cayu-app/uv.lock`.
+- Se alinearon las dos referencias de dependencias raíz (dependency y requires-dist) para quitar el extra `postgres`.
+- Se conservaron las definiciones de extras opcionales que pertenecen al paquete upstream CAYU 0.28.0; no se alteró el código upstream ni se editaron a mano hashes de artefactos.
+
+Gate CI añadido:
+- Commit: `857c193475f44ef6f0f70e21df37173484c126e5`.
+- Archivo: `.github/workflows/test.yml`.
+- Antes de refrescar el lock por los paquetes locales editables, CI ejecuta `uv lock --check` contra el lockfile committed. Así, un lock obsoleto no puede quedar oculto por el paso posterior `uv lock`.
+
+Estado de validación:
+- El cambio de lockfile y el nuevo gate necesitan su propio resultado CI.
+- No afirmar todavía que `uv lock --check` pasa.
+- Mantener SQLite como único backend configurado; no instalar ni habilitar PostgreSQL.
