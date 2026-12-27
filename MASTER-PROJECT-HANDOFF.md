@@ -2525,3 +2525,8 @@ La prueba de persistencia/replay de A12 ahora ejecuta 16 verificaciones concurre
 - `dfe6b60259db702dd2d0f116c6b0021e8c816ab8`: transacción de serialización en verify_execution.
 - `603769a99d8d8a5871acd9fc933f199e713bed3b`: prueba de replay concurrente A12.
 - CI pendiente para ambos commits.
+
+
+## 2026-12-27 — A1–A7 evidence-bound gate
+
+Se añadió `SQLiteRouteALedger.accept_design_phase()` y su fachada `RouteAGovernanceService.accept_design_phase()`. Para A1–A7, la aceptación ahora requiere evidencia READY ya persistida en `design_phase_evidence` (ruta A, proyecto exacto, ordinal 0–6), digest idéntico y actor decisor idéntico al registrador de evidencia. La aceptación secuencial e inmutable del ledger sigue aplicándose después de esa comprobación. Tests añadidos para las siete fases y para rechazos por evidencia ausente, bloqueada, digest discordante y actor discordante. CI pendiente en HEAD actualizado; no declarar validación hasta que todos los jobs terminen.
