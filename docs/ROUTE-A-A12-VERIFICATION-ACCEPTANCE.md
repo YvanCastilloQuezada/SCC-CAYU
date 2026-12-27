@@ -30,9 +30,9 @@
 
 ## Validación pendiente
 
-- CI de la rama con pruebas de unidad y gobernanza.
+- CI de la rama con pruebas de unidad y gobernanza (último commit aún en ejecución al momento de esta actualización).
 - Prueba de integración contra registros reales de autorización, intent CAYU, reconciliación durable y QCID.
-- Pruebas de reinicio en cada frontera durable de A12.
+- Pruebas de reinicio en cada frontera durable de A12. La prueba unitaria de `verify_execution()` reabre SQLite y comprueba que una verificación exacta queda persistida y se reutiliza sin duplicarse.
 - E2E completa de Ruta A y posterior validación de rutas B y C, conforme a la secuencia de trabajo vigente.
 
 Una prueba con `FakeDesignStandardStore` cubre la coordinación y replay del ledger; no sustituye la prueba de integración con la evidencia real de ejecución.
