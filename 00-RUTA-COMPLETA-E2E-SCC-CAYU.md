@@ -1570,3 +1570,28 @@ No se modificó `pyproject.toml`, no se agregaron URLs/modelos GPU ficticios y n
 - Proyecto SCC-CAYU: `cayu-app/app.py`, `build_app(provider=...)`.
 
 Estado: contrato inspeccionado; runner multiproceso aún no implementado ni ejecutado.
+
+
+## 25. Factory determinista aislado y primer contrato automatizado — 2026-12-26
+
+Se incorporó código de soporte exclusivo para pruebas, sin modificar el factory ni el preflight de producción:
+
+- `cayu-app/e2e_support/runtime.py`: construye el composition root real mediante `app.build_app(provider=..., artifact_store=...)`, registra los seis agentes del workflow sobre un proveedor determinista, asigna identidad de ejecución estable entre procesos y usa un ArtifactStore local bajo `SCC_CAYU_E2E_DATA_DIR`.
+- El entrypoint `run_worker(app, stop)` delega en el worker real `run_opportunity_worker`; sustituye únicamente el preflight de GPU por una comprobación de los seis agentes. La autorización SCC, la tarea nativa, el lease, el workflow, la persistencia y la publicación de artefactos no se simulan.
+- El proveedor devuelve tool calls de structured output con el nombre reservado de CAYU y contabilización explícita de tokens.
+- `cayu-app/tests/test_opportunity_e2e_support.py`: añade pruebas del contrato de respuestas de opinión, Red Team, integrador, reviewer, medición de uso e identidad estable.
+
+### Alcance y limitación actual
+
+Este commit aporta el factory y sus pruebas de contrato; todavía no crea el proyecto temporal que hace que el CLI construya la aplicación desde este factory, no inicia los tres procesos SCC/CAYU/worker y no recorre dispatch HTTP, recibo, readback ni reconciliación. Por tanto, no se etiqueta como E2E multiproceso.
+
+La ruta de base SQLite debe configurarse mediante el mecanismo existente `CAYU_DATABASE_URL` en el runner; el directorio `SCC_CAYU_E2E_DATA_DIR` controla los artefactos de prueba. El harness debe usar un directorio temporal compartido por los procesos y aislarlo por ejecución.
+
+### Commits
+
+- `1be2f6cc32156cd3086faa7a3ab41ba20adf5185`: paquete de soporte E2E.
+- `c23ddfee2f43e5604c98b2c359d4e4e27e18003d`: factory y entrypoint de worker.
+- `5f8561541951296901bb591e86972f11c62f396c`: pruebas de contrato.
+- `97495b4f4b62c441dfee210a1fe114380b401c73`: corrección de lectura del payload del tool call.
+
+CI no reporta ejecuciones asociadas a estos commits en la consulta realizada. Las pruebas no se declaran ejecutadas.
