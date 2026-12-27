@@ -1,0 +1,68 @@
+"""Independent-process entrypoints for the SCC-CAYU E2E harness.
+
+These entrypoints deliberately build the same CAYU application in each process.
+The HTTP server and native worker therefore open the same file-backed SQLite
+stores and ArtifactStore directory, while never sharing Python objects.
+"""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import signal
+from typing import Any
+
+
+def _build_app():
+    from e2e_support.runtime import build_app
+    return build_app()
+
+
+def serve_cayu(*, host: str, port: int) -> None:
+    """Run the real CAYU ASGI server and mount the SCC machine router."""
+    import uvicorn
+    from cayu.server import ServerConfig, create_server
+    from integrations.http import build_router
+
+    app = _build_app()
+    server = create_server(app, config=ServerConfig.local_development())
+    router = build_router(app, development=True, auth=None)
+    server.include_router(router)
+    uvicorn.run(server, host=host, port=port, lifespan="on", log_level="warning")
+
+
+async def run_native_worker() -> None:
+    """Run the native opportunity worker in its own OS process."""
+    from e2e_support.runtime import run_worker
+
+    app = _build_app()
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(signum, stop.set)
+        except NotImplementedError:
+            pass
+    try:
+        await run_worker(app, stop)
+    finally:
+        close = getattr(app, "close", None)
+        if callable(close):
+            result: Any = close()
+            if asyncio.iscoroutine(result):
+                await result
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="SCC-CAYU E2E process entrypoint")
+    parser.add_argument("role", choices=("cayu-http", "cayu-worker"))
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8765)
+    args = parser.parse_args()
+    if args.role == "cayu-http":
+        serve_cayu(host=args.host, port=args.port)
+    else:
+        asyncio.run(run_native_worker())
+
+
+if __name__ == "__main__":
+    main()
