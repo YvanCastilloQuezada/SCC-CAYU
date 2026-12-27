@@ -1839,3 +1839,51 @@ La suite SCC incluye ahora las pruebas HTTP de la sección 34 y los escenarios m
 ### Interpretación correcta
 
 Este CI valida el estado de los cuatro paquetes y los endpoints HTTP añadidos. No constituye todavía la E2E integral SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore real/readback → recibo durable → reconciliación SCC. Esa aceptación continúa pendiente de una ejecución única multiproceso con los tres roles reales.
+
+
+## 36. Segunda inspección del harness multiproceso y alcance de la E2E — 2026-12-27
+
+### CI del commit documental anterior
+
+El workflow `52049055326`, asociado al commit `8896ba1e2ff42899fb1263d86c27b6bfde2fbfd5`, terminó con los cuatro trabajos SUCCESS:
+
+- SCC Governance: 739 passed, 48 subtests passed.
+- OPC Agents: 324 passed, 1 skipped; Route A: 18 passed.
+- CAYU: `cayu check` con `diagnostics: []`; 84 passed, 1 warning; ArtifactStore: 4 passed.
+- SCC Container: build y smoke de liveness aprobados.
+
+### Hallazgo de alcance
+
+Se inspeccionaron directamente `cayu-app/e2e_support/process.py`, `orchestrator.py`, `runtime.py`, `operations/opportunity_worker.py`, `operations/opportunity_dispatch.py`, `packages/scc_governance/src/scc_core/cayu_native_integration.py` y sus pruebas relacionadas.
+
+La infraestructura de tres procesos existe y los entrypoints invocan componentes reales:
+- `serve_scc` construye `create_deployment_app()`.
+- `serve_cayu` construye la aplicación CAYU, crea el servidor ASGI e incorpora el router de integración.
+- `run_native_worker` construye otra instancia de la aplicación y ejecuta `run_opportunity_worker`.
+- El factory E2E usa SQLite configurado y `LocalArtifactStore` basado en directorio, con proveedor determinista de pruebas.
+
+Pero la prueba `test_three_process_harness_launches_distinct_roles_and_stops_processes` sustituye `subprocess.Popen` por `FakeProcess`. Las pruebas multiproceso de SCC ejecutan el servidor SCC independiente y verifican autenticación/fencing del intent, pero no lanzan en ese mismo escenario el servidor CAYU y el worker nativo. Por tanto, la existencia de los entrypoints no demuestra que el flujo integral se haya ejecutado.
+
+### Contratos que debe cubrir el siguiente test de aceptación
+
+1. Preparar el proyecto, tarea, plan publicado, Snapshot y autorización en la SQLite persistente de SCC, usando el flujo canónico existente; no sembrar una segunda autorización.
+2. Arrancar SCC HTTP, CAYU HTTP y worker CAYU en tres procesos OS distintos, cada uno abriendo sus propios stores sobre los mismos archivos SQLite configurados.
+3. Enviar la solicitud por el endpoint HTTP real de CAYU con el contrato de dispatch SCC, conservando authorization_ref, dispatch_intent_ref, request_digest y, cuando aplique, Snapshot ID/digest/workstream scope.
+4. Verificar que el intent SCC queda SUBMITTED antes de que el worker pueda reclamar la tarea, y que CAYU crea una sola tarea con identidad determinista derivada del intent.
+5. Verificar en el worker la lectura HTTP de la autorización SCC exacta y la comparación de ámbito/digest antes de ejecutar el workflow.
+6. Esperar la terminación nativa, inspeccionar el resultado desde CAYU HTTP, recuperar el recibo y leer los bytes del ArtifactStore real; recalcular SHA-256 y comprobar todos los vínculos de proyecto, plan, tarea, autorización, intent, Snapshot, digest y executor/claim generation.
+7. Reiniciar los procesos y repetir/reconciliar el mismo intent. Demostrar que no se crea una segunda tarea ni un segundo artefacto lógico, y que un replay con payload distinto se rechaza.
+
+### Dependencias de ejecución identificadas
+
+El worker de producción ejecuta `require_opportunity_runtime`, que exige los seis agentes y ejecuta `preflight_opportunity_gpu_targets()`. El factory E2E ya define un proveedor determinista y pasa un preflight de prueba que verifica los agentes, pero todavía no hay una prueba que lance el worker OS real con ese factory y complete una operación.
+
+El harness reserva puertos y arranca roles, pero no ofrece todavía un método de ejecución de negocio que prepare el caso, invoque el POST de CAYU, espere la tarea, verifique el recibo/artefacto y haga replay/restart. No se debe confundir el test de ciclo de vida del harness con la aceptación funcional.
+
+### Estado
+
+- CI de paquetes: aprobado en el workflow indicado.
+- Entry points independientes: implementados.
+- Factory determinista con SQLite y ArtifactStore local: implementado.
+- Test funcional SCC HTTP + CAYU HTTP + worker nativo + readback + replay/restart en una sola ejecución: no demostrado; sigue siendo el siguiente bloque de implementación.
+- E2E integral: NO APROBADA.
