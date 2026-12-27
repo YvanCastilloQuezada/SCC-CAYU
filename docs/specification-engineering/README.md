@@ -1,0 +1,112 @@
+# Specification Engineering — SCC-CAYU
+
+**Estado:** integración básica inicial; metodología y plantillas, no motor ni autoridad nueva.  
+**Fecha:** 2026-12-27  
+**Ámbito:** especificaciones técnicas para las rutas A, B y C.
+
+## 1. Propósito
+
+Convertir necesidades y expedientes de proyecto en especificaciones funcionales y técnicas completas, trazables y verificables. La especificación es un artefacto propuesto por agentes especialistas; no es una decisión SCC, un Snapshot, una autorización ni una orden de ejecución.
+
+## 2. Arquitectura y autoridad
+
+- **SCC** conserva las decisiones de ruta, alcance, aprobación, baseline, autorización y aceptación.
+- **CAYU 0.28.0** orquesta agentes especialistas, revisión, descomposición del trabajo y ejecución posterior.
+- **OPC Agents** aporta especialistas y contratos de dominio. No adquiere autoridad de aprobación.
+- **Design Standard / Snapshot** sigue siendo el mecanismo canónico para baseline aprobada y digest.
+- **SQLite** permanece como persistencia de gobierno. Estos documentos no crean otro almacén.
+- La especificación aprobada debe vincularse al proyecto, request, ruta, fase, evidencias y versión/digest que correspondan.
+
+## 3. Selección por ruta
+
+| Ruta | Caso de uso | Método de especificación | Artefacto principal |
+|---|---|---|---|
+| A | Producto nuevo | Intento → requisitos → arquitectura → criterios medibles | Especificación de producto y técnica |
+| B | Intervención de producto/activo existente | Baseline AS-IS → impacto → estado objetivo → migración/regresión | Especificación de intervención |
+| C | Encargo híbrido NEW + EXISTING | Baseline de activos + capacidad nueva + contratos entre workstreams | Especificación integrada por workstream |
+
+No se intercambian los contratos de ruta ni se deduce equivalencia por el número de fases. La definición exacta de cada ruta prevalece desde sus documentos canónicos: `ROUTE-A-PHASE-CONTRACT-MAPPING.md`, `ROUTE_B_EXISTING_PRODUCT.md`, y el contrato/código de Ruta C.
+
+### Ruta A
+
+Usar `ROUTE-A-TEMPLATE.md`. Describir problema, usuarios, objetivos, límites, requisitos funcionales/no funcionales, datos, arquitectura, seguridad, interfaces, operación, pruebas, métricas, supuestos y riesgos. No sustituir Discovery, prefactibilidad, factibilidad ni decisión SCC por una especificación redactada.
+
+### Ruta B
+
+Usar `ROUTE-B-TEMPLATE.md`. Comenzar con baseline de solo lectura y evidencia del activo existente. Separar comportamiento AS-IS observado de TO-BE propuesto. Incluir mapa de dependencias, impacto, compatibilidad, migración, reversión y pruebas de regresión. Mantener las siete agrupaciones especializadas y su correspondencia con las fases canónicas descritas en `ROUTE_B_EXISTING_PRODUCT.md`; no reinterpretarlas como una Ruta A abreviada.
+
+### Ruta C
+
+Usar `ROUTE-C-TEMPLATE.md`. Definir y conservar la partición NEW/EXISTING/SHARED; asignar dueño, alcance, dependencias, interfaces, criterios y evidencia por workstream. La especificación integrada debe demostrar coherencia entre workstreams sin colapsar sus identidades ni decisiones SCC.
+
+## 4. Flujo mínimo de Specification Engineering
+
+1. **Intake validado:** recuperar proyecto, request, ruta y alcance; no inferirlos.
+2. **Evidence intake:** registrar fuentes, versión/fecha, procedencia, alcance y estado de verificación.
+3. **Baseline:** obligatorio para activos existentes; distinguir observación, inferencia y desconocido.
+4. **Draft:** agentes especialistas proponen requisitos y diseño dentro del template de la ruta.
+5. **Clarification:** marcar incertidumbres como `[NEEDS CLARIFICATION]`; no inventar respuestas ni convertir supuestos en hechos.
+6. **Consistency review:** revisar trazabilidad, contradicciones, duplicados, dependencias, omisiones y criterios no medibles.
+7. **Independent technical review:** revisar contra evidencia y criterios; el autor no se autoaprueba.
+8. **SCC decision:** SCC decide aceptación, devolución o rechazo. La revisión técnica no es aprobación SCC.
+9. **Design Standard / Snapshot:** solo el proceso gobernado existente puede congelar baseline y emitir digest.
+10. **Execution handoff:** CAYU solo recibe trabajo con los gates, Snapshot y autorización que exige la ruta.
+
+## 5. Estructura mínima de requisitos
+
+Cada requisito debe incluir:
+- ID estable y único (por ejemplo `FR-001`, `NFR-001`, `INT-001`, `DATA-001`, `SEC-001`).
+- Enunciado verificable y sin ambigüedad.
+- Tipo, prioridad y estado (propuesto/aceptado/rechazado/supersedido).
+- Justificación y origen (stakeholder, evidencia, decisión o restricción).
+- Ruta, fase y workstream aplicables.
+- Criterio de aceptación y método de verificación.
+- Dependencias y requisitos relacionados.
+- Responsable de revisión y referencias de evidencia.
+
+No se acepta “rápido”, “seguro”, “intuitivo”, “escalable” o “robusto” como criterio final sin umbral, contexto y método de medición.
+
+## 6. Calidad y trazabilidad
+
+La revisión mínima comprueba:
+- Cobertura de objetivos, alcance y exclusiones.
+- Cada requisito tiene origen y criterio verificable.
+- No hay contradicciones entre requisitos, arquitectura, datos, interfaces y pruebas.
+- Restricciones técnicas, regulatorias, operativas y presupuestarias están identificadas.
+- Supuestos, desconocidos, estimaciones y evidencia verificada están diferenciados.
+- Cada interfaz tiene productor, consumidor, contrato, versión, errores y comportamiento de fallo.
+- Datos tienen propietario, clasificación, retención, integridad y migración cuando aplique.
+- Seguridad y privacidad incluyen amenazas, controles y verificación proporcional al riesgo.
+- Se definen observabilidad, operación, respaldo y recuperación.
+- Cada requisito aceptado se vincula a tarea, prueba y evidencia de resultado durante la ejecución.
+
+El checklist no convierte un documento incompleto en aceptable: cualquier brecha material se devuelve para aclaración.
+
+## 7. Inspiraciones externas y límites de adopción
+
+Se aprovechan patrones, no plataformas paralelas:
+
+| Fuente | Patrón reutilizado | Límite |
+|---|---|---|
+| GitHub Spec Kit | SDD, specify/clarify/plan/tasks/analyze/checklist, extensiones y presets | No instalar su CLI como segundo lifecycle |
+| Spec Kitty | Work packages, estados de revisión, trazabilidad y aislamiento de trabajo | No adoptar su orquestador, tablero o gestor de worktrees |
+| Docker Sandbox Kit Spec | Contratos de capacidades y pruebas de conformidad para sandbox | No convertirlo en generador general de requisitos |
+| dceoy/speckit-agent-skills | Baseline, clarify, analyze, checklist y converge como habilidades | No duplicar skills por runtime ni copiar layouts generados innecesarios |
+| MartyBonacci/spec-kit-extensions | Impact analysis, bugfix, modify, refactor, hotfix y deprecate | Referencia metodológica; no dependencia runtime |
+
+Antes de copiar código se revisan licencia, procedencia, versión, dependencias, seguridad y compatibilidad. La integración inicial usa plantillas propias y patrones documentados, no código de terceros copiado.
+
+## 8. Estado de implementación
+
+**Implementado en esta fase básica:** guía canónica y tres plantillas de ruta; separación de autoridad; matriz de fuentes; checklist de calidad; reglas de evidencia y trazabilidad.
+
+**No implementado todavía:** generación automática desde agentes, parser/validador runtime de estos documentos, persistencia de especificaciones de producto en SQLite, integración automática con Design Standard/Snapshot y pruebas automatizadas de conformidad. No declarar esas capacidades como disponibles hasta implementarlas y probarlas.
+
+## 9. Siguiente endurecimiento
+
+1. Definir esquema de datos versionado para requisitos y relaciones.
+2. Integrar el contrato con el expediente y la ruta existentes sin crear otro store.
+3. Validar requisitos y workstreams mediante código y pruebas.
+4. Añadir trazabilidad automatizada requisito → diseño → tarea → prueba → evidencia.
+5. Conectar la revisión técnica con SCC sin permitir autoaprobación.
+6. Verificar el ciclo completo en E2E antes de declarar cierre.
