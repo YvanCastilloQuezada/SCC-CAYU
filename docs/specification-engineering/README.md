@@ -163,3 +163,8 @@ Motivo: hacer compatible el contrato de entrada con la validación estricta de C
 ### Diagnóstico de fallo del worker — 2026-12-27
 
 El siguiente CI confirmó que la serialización JSON ya permitía crear y encolar la tarea, pero la ejecución terminaba en TaskStatus.FAILED. El test anterior solo comprobaba el estado final y no exponía la causa persistida. Se añadió logging JSONL, con datos de identidad de tarea y tipo/mensaje de excepción, al límite de ejecución del worker; no registra prompts ni payloads del modelo. El test ahora incluye la representación del Task recuperado en el mensaje de fallo. Esto permite localizar la excepción real en CI antes de cambiar el workflow o sus contratos. La corrección de serialización no se considera suficiente hasta que el test pase.
+
+
+### Registro del worker en la configuración de CAYU — 2026-12-27
+
+La inspección de pyproject.toml mostró que el worker de oportunidades estaba declarado en tool.cayu.workers y tool.cayu.worker_processes, pero el worker de especificaciones solo estaba exportado desde operations/workers.py. Exportar una función no la incorpora al supervisor. Se añadió la entrada specification = operations.specification_worker:run_specification_worker y un proceso en tool.cayu.worker_processes. Esto registra la familia de tareas en el mecanismo de workers configurado por CAYU 0.28.0, sin crear un supervisor ni runtime alternativo. La prueba de integración de configuración y el CI deben confirmar la compatibilidad efectiva.
