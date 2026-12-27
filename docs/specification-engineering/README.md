@@ -117,3 +117,35 @@ No declarar generación automática ni integración runtime completa hasta que l
 ## 10. Matriz de capacidades y brechas
 
 La matriz de incorporación por ruta, agentes existentes, patrones externos, límites de adaptación y criterios de cierre está en `SPECIFICATION-CAPABILITY-MATRIX.md`. Es la referencia para continuar la integración sin duplicar roles ni declarar capacidades runtime que aún no están demostradas.
+
+## 11. Ejecución de contribuciones mediante CAYU — 2026-12-27
+
+### Qué se incorporó
+
+Se añadió el tipo de tarea nativa `scc.specification.contribute` en `cayu-app/operations/specification_tasks.py`, registrado desde el composition root `cayu-app/app.py`. La tarea representa una asignación acotada: un proyecto, una solicitud, una ruta, una sección y un especialista OPC. Su entrada transporta el PromptManifest y AgentAssignment compilados por el Agent Director.
+
+Se añadió `packages/opc_agents/src/opc_agents/cayu_specification_workflow.py`. El workflow reconstruye y verifica el PromptManifest mediante `AgentDirector.verify_manifest()`, comprueba la correspondencia de identidad entre manifest, assignment y tarea, invoca al agente asignado mediante la API pública de workflow CAYU (`WorkflowBase` y `step()`) y exige una salida estructurada con el schema de `scc.specification.contribution.v1`.
+
+Se añadió `cayu-app/operations/specification_worker.py`, que utiliza el worker nativo de CAYU (`run_task_worker`), la gestión nativa de leases y recuperación de tareas abandonadas. Antes de completar la tarea reconstruye los tipos `SpecificationRequirement` y `SpecificationContribution`, por lo que la validación de Python complementa el JSON Schema y evita tratar la forma JSON como prueba suficiente de validez.
+
+### Para qué se hizo
+
+El objetivo es cerrar la brecha entre planificar un prompt y obtener una contribución real de un especialista. Ahora existe una ruta de ejecución por asignación que conserva el identificador de tarea, proyecto, request, ruta, sección, agente y digest del manifest hasta el resultado durable de CAYU.
+
+### Idempotencia y recuperación
+
+El identificador de tarea es el `task_id` determinista generado por el Agent Director. La función de enqueue consulta primero el TaskStore: si existe la misma tarea con el mismo tipo e input, devuelve el registro existente; si el mismo ID aparece con contenido distinto, rechaza la operación y no sobrescribe el trabajo. La ejecución y recuperación utilizan los leases y la política de tareas abandonadas de CAYU.
+
+### Límites que se conservan
+
+- El workflow produce una contribución, no un expediente A/B/C.
+- El agente no aprueba requisitos, no acepta fases y no toma decisiones SCC.
+- No se crea Snapshot, autorización ni dispatch.
+- No se añade otro scheduler, cola, worker pool, registry ni base de datos.
+- La contribución solo queda validada como contrato común; todavía debe ensamblarse con otras contribuciones y adaptarse al constructor nativo de su ruta.
+
+### Prueba incorporada
+
+`cayu-app/tests/test_specification_contribution_worker.py` comprueba el registro del tipo de tarea, el enqueue repetido con identidad determinista y una ejecución con proveedor scripted a través del worker CAYU. El test verifica que el resultado durable contiene una contribución estructurada y el digest exacto del manifest.
+
+**Estado:** implementación inicial del circuito de contribución individual. No declarar E2E integral de Specification Engineering hasta integrar ensamblaje multiagente, adaptadores A/B/C, persistencia gobernada y trazabilidad de requisito a pruebas/evidencia.
