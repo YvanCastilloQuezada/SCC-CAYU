@@ -32,6 +32,10 @@ def _fixture():
         revoked_at="2026-12-19T12:20:00+00:00",
         policy_version="opc-v1",
         limits={"max_tokens": 1000},
+        snapshot_id="pcs-1",
+        snapshot_digest_sha256="",
+        authorized_workstream_ids=(),
+        request_digest="authorization-request-digest",
     )
     intent = SimpleNamespace(
         intent_id="intent-1",
@@ -40,6 +44,8 @@ def _fixture():
         plan_id="plan-1",
         task_id="scc-task-1",
         request_digest="a" * 64,
+        snapshot_id="pcs-1",
+        authorized_workstream_ids=(),
         runtime_name="cayu",
         runtime_execution_id="cayu-task-1",
         state="RECONCILING",
@@ -57,7 +63,7 @@ def _fixture():
     auth.plan_id = "plan-1"
     auth.task_id = "scc-task-1"
     auth.principal_id = "principal-1"
-    auth.request_digest = snapshot["snapshot_digest"]
+    auth.snapshot_digest_sha256 = snapshot["snapshot_digest"]
     intent.approved_snapshot_digest = snapshot["snapshot_digest"]
     task_input = {
         "project_id": "project-1",
@@ -507,7 +513,7 @@ def test_reconciliation_renews_live_fenced_claim_before_artifact_read():
         ("plan_id", "plan-substituted"),
         ("task_id", "task-substituted"),
         ("principal_id", "principal-substituted"),
-        ("request_digest", "sha256:" + "0" * 64),
+        ("snapshot_digest_sha256", "sha256:" + "0" * 64),
     ],
 )
 def test_reconciliation_rejects_authorization_scope_substitution_before_settlement(
