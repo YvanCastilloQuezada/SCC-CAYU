@@ -328,3 +328,18 @@ La formalización contractual no convierte la integración E2E en aceptada. C15
 permanece abierta hasta que una prueba real use SCC HTTP, CAYU HTTP y worker
 independientes, ejecute reconciliación SCC y demuestre recuperación/replay
 sobre los mismos almacenes SQLite.
+
+
+## 8. Correspondencia con el ciclo empresarial de 12 etapas — 2026-12-27
+
+La secuencia empresarial de 12 etapas se formaliza en
+`docs/contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md`. Este documento define
+la correspondencia entre las 12 etapas, los nueve identificadores generales
+de `lifecycle_stages.py` y las fases específicas A/B/C de
+`project_intake.py`.
+
+No se añade C16 ni un segundo motor de ciclo de vida. El mapeo preserva los
+IDs existentes de QCID y separa las etapas empresariales de las fases de ruta.
+La existencia de esta correspondencia no demuestra que un ledger de fases
+esté implementado ni que las transiciones estén enforced en runtime. C15
+continúa abierta hasta la corrida E2E real definida en su contrato.
