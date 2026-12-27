@@ -7,6 +7,10 @@ from scc_core.design_standard import (
 )
 from scc_core.errors import ConflictError, NotFoundError, ValidationError
 from scc_core.store import SQLiteStore
+from scc_core.execution_governance import ExecutionGovernanceStore
+from scc_core.project_director import ProjectDirectorStore
+from scc_core.planning import PlannedTask
+from datetime import datetime, timedelta, timezone
 
 
 def setup(tmp_path):
@@ -445,3 +449,129 @@ def test_snapshot_readback_rejects_manifest_tampering_and_wrong_project(tmp_path
         DesignStandardStore(db).get_snapshot(
             snapshot_id=snapshot.snapshot_id, project_id=project.project_id
         )
+
+
+
+def _authorize_snapshot(db, project, snapshot):
+    core = SQLiteStore(db)
+    task = core.create_task(project.project_id, "Route A governed execution")
+    director = ProjectDirectorStore(db)
+    objective = director.create_objective(project.project_id, "Execute approved design")
+    plan = director.create_plan_revision(objective.objective_id, [PlannedTask(task.task_id)])
+    plan = director.publish_plan_revision(plan.plan_id)
+    expires = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
+    return ExecutionGovernanceStore(db).authorize(
+        project_id=project.project_id,
+        plan_id=plan.plan_id,
+        task_id=task.task_id,
+        principal_id="scc-approval-authority",
+        decision="ALLOW",
+        policy_version="route-a-test-v1",
+        limits={"max_concurrency": 1, "allowed_actions": ["code.change"]},
+        expires_at=expires,
+        request_digest="route-a-request-digest",
+        snapshot_id=snapshot.snapshot_id,
+        snapshot_digest_sha256=snapshot.digest,
+    )
+
+
+def test_phase_10_authorization_binding_and_phase_record_are_atomic(tmp_path):
+    import sqlite3
+
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(project_id=project.project_id, route="A", created_by="owner")
+    authorization = _authorize_snapshot(db, project, snapshot)
+
+    # Force the phase evidence insert to fail after the binding helper has run.
+    # The enclosing transaction must roll back both the binding and Snapshot state.
+    with sqlite3.connect(db) as conn:
+        conn.execute("""
+            CREATE TRIGGER reject_route_a_phase_10
+            BEFORE INSERT ON design_phase_evidence
+            WHEN NEW.phase = 10
+            BEGIN SELECT RAISE(ABORT, 'injected A11 persistence failure'); END
+        """)
+
+    evidence = {
+        "snapshot_id": snapshot.snapshot_id,
+        "snapshot_digest": snapshot.digest,
+        "authorization_id": authorization.authorization_id,
+        "evidence_refs": ["scc-authorization:test"],
+    }
+    with pytest.raises(sqlite3.IntegrityError, match="injected A11 persistence failure"):
+        store.record_phase(
+            project_id=project.project_id, route="A", phase=10, status="READY",
+            evidence=evidence, recorded_by="scc-approval-authority",
+        )
+
+    with sqlite3.connect(db) as conn:
+        status = conn.execute(
+            "SELECT status FROM design_snapshots WHERE snapshot_id=?", (snapshot.snapshot_id,)
+        ).fetchone()[0]
+        binding_count = conn.execute(
+            "SELECT COUNT(*) FROM design_execution_bindings WHERE snapshot_id=?",
+            (snapshot.snapshot_id,),
+        ).fetchone()[0]
+        phase_count = conn.execute(
+            "SELECT COUNT(*) FROM design_phase_evidence WHERE project_id=? AND route='A' AND phase=10",
+            (project.project_id,),
+        ).fetchone()[0]
+        conn.execute("DROP TRIGGER reject_route_a_phase_10")
+
+    assert status == "FROZEN"
+    assert binding_count == 0
+    assert phase_count == 0
+
+    first = store.record_phase(
+        project_id=project.project_id, route="A", phase=10, status="READY",
+        evidence=evidence, recorded_by="scc-approval-authority",
+    )
+    replay = DesignStandardStore(db).record_phase(
+        project_id=project.project_id, route="A", phase=10, status="READY",
+        evidence=evidence, recorded_by="scc-approval-authority",
+    )
+    assert replay == first
+
+    with sqlite3.connect(db) as conn:
+        status = conn.execute(
+            "SELECT status FROM design_snapshots WHERE snapshot_id=?", (snapshot.snapshot_id,)
+        ).fetchone()[0]
+        binding = conn.execute(
+            "SELECT snapshot_digest,authorization_id FROM design_execution_bindings WHERE snapshot_id=?",
+            (snapshot.snapshot_id,),
+        ).fetchone()
+    assert status == "AUTHORIZED"
+    assert tuple(binding) == (snapshot.digest, authorization.authorization_id)
+
+
+def test_phase_10_rejects_changed_authorization_without_mutating_binding(tmp_path):
+    import sqlite3
+
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(project_id=project.project_id, route="A", created_by="owner")
+    authorization = _authorize_snapshot(db, project, snapshot)
+    evidence = {
+        "snapshot_id": snapshot.snapshot_id,
+        "snapshot_digest": snapshot.digest,
+        "authorization_id": authorization.authorization_id,
+        "evidence_refs": ["scc-authorization:test"],
+    }
+    store.record_phase(
+        project_id=project.project_id, route="A", phase=10, status="READY",
+        evidence=evidence, recorded_by="scc-approval-authority",
+    )
+    changed = {**evidence, "authorization_id": "different-authorization"}
+    with pytest.raises(NotFoundError):
+        DesignStandardStore(db).authorize_execution(
+            snapshot_id=snapshot.snapshot_id,
+            snapshot_digest=snapshot.digest,
+            authorization_id=changed["authorization_id"],
+        )
+    with sqlite3.connect(db) as conn:
+        binding = conn.execute(
+            "SELECT authorization_id FROM design_execution_bindings WHERE snapshot_id=?",
+            (snapshot.snapshot_id,),
+        ).fetchone()[0]
+    assert binding == authorization.authorization_id
