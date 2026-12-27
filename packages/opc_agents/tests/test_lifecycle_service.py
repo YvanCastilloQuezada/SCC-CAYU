@@ -7,6 +7,7 @@ from opc_agents.governance_gate import (
 )
 from opc_agents.lifecycle_service import (
     LifecycleContract, LifecycleGovernanceService, LifecycleServiceError,
+    LifecyclePolicyDecision,
 )
 
 
@@ -23,6 +24,7 @@ class Dossier:
 class Review:
     decision: str = "APPROVED"
     valid: bool = True
+    digest_sha256: str = "b" * 64
 
 
 @pytest.fixture
@@ -31,6 +33,11 @@ def principals():
         "owner": Principal(
             "human:owner", "HUMAN",
             frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            frozenset({"PRJ-001"}),
+        ),
+        "policy": Principal(
+            "scc:policy:route-lifecycle", "POLICY",
+            frozenset({"scc.governance.policy.evaluate", "scc.governance.policy.transition"}),
             frozenset({"PRJ-001"}),
         ),
         "agent": Principal(
@@ -199,3 +206,82 @@ def test_route_c_advances_only_with_explicit_contracts(tmp_path, principals):
     assert result["route"] == "C"
     assert result["stage"] == 1
 
+
+
+
+class StaticLifecyclePolicy:
+    def __init__(self, decision="APPROVED"):
+        self.decision = decision
+        self.calls = []
+
+    def evaluate(self, **scope):
+        self.calls.append(scope)
+        return LifecyclePolicyDecision(
+            decision=self.decision,
+            policy_version="lifecycle-policy-test-v1",
+            rationale="Validated dossier and review satisfy the configured stage policy.",
+        )
+
+
+def policy_lifecycle(store, policy):
+    contract = LifecycleContract(
+        lambda dossier: dossier.valid,
+        lambda review, dossier: review.valid,
+        frozenset({"APPROVED", "ACCEPTED"}),
+    )
+    return LifecycleGovernanceService(
+        store,
+        route_a_contracts={stage: contract for stage in range(1, 11)},
+        route_b_contracts={stage: contract for stage in range(1, 8)},
+        lifecycle_policy=policy,
+        policy_credential_resolver=lambda project_id: "policy",
+    )
+
+
+def test_internal_policy_records_and_commits_exact_lifecycle_transition(tmp_path, principals):
+    store = SQLiteGovernanceStore(
+        tmp_path / "policy-lifecycle.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+    policy = StaticLifecyclePolicy()
+    lifecycle = policy_lifecycle(store, policy)
+
+    result = lifecycle.advance_by_policy(
+        route="A", dossier=Dossier(), review=Review()
+    )
+
+    assert result["decision"].actor_type == "POLICY"
+    assert result["decision"].decision == "APPROVED"
+    assert result["transition"]["decision_id"] == result["decision"].decision_id
+    assert result["transition"]["dossier_digest_sha256"] == "a" * 64
+    assert policy.calls[0]["review_digest_sha256"] == "b" * 64
+
+
+def test_internal_policy_rejection_is_durable_but_does_not_advance(tmp_path, principals):
+    store = SQLiteGovernanceStore(
+        tmp_path / "policy-reject.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+    lifecycle = policy_lifecycle(store, StaticLifecyclePolicy("RETURNED"))
+
+    result = lifecycle.advance_by_policy(
+        route="A", dossier=Dossier(), review=Review()
+    )
+
+    assert result["decision"].decision == "RETURNED"
+    assert result["decision"].actor_type == "POLICY"
+    assert result["transition"] is None
+    assert store.list_transitions(credential="owner", project_id="PRJ-001") == ()
+
+
+def test_internal_policy_cannot_approve_rejected_review(tmp_path, principals):
+    store = SQLiteGovernanceStore(
+        tmp_path / "policy-review-reject.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+    lifecycle = policy_lifecycle(store, StaticLifecyclePolicy("APPROVED"))
+
+    with pytest.raises(LifecycleServiceError, match="non-acceptance"):
+        lifecycle.advance_by_policy(
+            route="A", dossier=Dossier(), review=Review(decision="REJECTED")
+        )
