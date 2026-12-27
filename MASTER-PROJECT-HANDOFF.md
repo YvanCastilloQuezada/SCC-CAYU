@@ -1,9 +1,9 @@
 # MASTER PROJECT HANDOFF — SCC-CAYU
 
-Fecha de actualización: 2026-12-26  
+Fecha de actualización: 2026-12-27  
 Línea canónica de integración: `feature/opc-agent-catalog-v1`  
 PR de integración: [#1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1)  
-Estado: PR #1 abierto, Draft y sin fusionar a `main`. HEAD de referencia al actualizar esta cabecera: `28de8a98f0d50f57d1089955c282aeb9940dce9e`. El estado de CI y los avances posteriores se registran en §13.26 y se actualizan por SHA.
+Estado: PR #1 abierto, Draft y sin fusionar a `main`. HEAD de referencia al actualizar esta cabecera: `f3583ac5234835fb098fff61dfd3a23ccc3af1e1`. Los avances y runs posteriores se registran en §13.28.
 
 ## 1. Decisión arquitectónica vigente
 
@@ -2079,4 +2079,56 @@ La línea canónica de PR #1 recibió la reconciliación selectiva del worker:
 
 Commits de código: `007ba0d3f477d7edcdf8ba09e766961d24a1be65`, `1f9d0942e56ab81d8bef9377a8bd3b45b607f466`.
 
-No hay todavía CI observado para el HEAD resultante; no declarar PASS. La E2E multiproceso permanece pendiente. El `uv.lock` requiere regeneración con uv porque aún conserva el extra PostgreSQL pese a que `pyproject.toml` ya es SQLite-only.
+En ese corte la CI todavía no estaba observada. La E2E multiproceso permanece pendiente. El desalineamiento de `uv.lock` con PostgreSQL se corrigió después y quedó validado por `uv lock --check` en el run 52041269578; el detalle y el SHA se registran en §13.28.
+
+
+## 13.28 Consolidación E2E, CI y lockfile SQLite-only — 2026-12-27
+
+### Estado remoto de referencia
+
+- Repositorio: `YvanCastilloQuezada/SCC-CAYU`.
+- Rama: `feature/opc-agent-catalog-v1`.
+- PR #1: abierto, Draft, sin merge a `main`.
+- HEAD al corte documental: `f3583ac5234835fb098fff61dfd3a23ccc3af1e1`.
+- No se modificó `main`, no se habilitó ejecución productiva.
+
+### Corrección del worker y CI
+
+La corrección de tests del worker quedó publicada en `6acaf23daf21c5a996251b47453e0901985ea0e3`:
+- expectativa de lease alineada a 1800 s;
+- fixture de preflight con `list_agents()`;
+- entrada adversarial de Security Gate ajustada para alcanzar el umbral real de rechazo.
+
+Run `52040899422`: los cuatro jobs finalizaron SUCCESS. Run `52040956405`: los cuatro jobs finalizaron SUCCESS.
+
+### Auditoría de las fronteras de identidad
+
+Se revisaron `api.py`, `workload_auth.py` y `scc_dispatch.py`. Las mutaciones lifecycle del worker seleccionan el resolver de identidad workload. SCC deriva el propietario de claim desde el issuer y subject verificados del token; no confía en el `worker_id` del JSON. El token workload y el token machine-to-machine CAYU protegen fronteras distintas.
+
+Esto es revisión de fuente; la correlación en runtime debe quedar demostrada por la E2E completa.
+
+### Dos superficies que no deben fusionarse artificialmente
+
+El flujo prioritario de oportunidades es el HTTP nativo CAYU:
+`SCCDispatchClient → POST /app/internal/scc/opportunity-evaluations → submit_opportunity_evaluation → CayuApp.create_task_operation → worker nativo → ArtifactStore/readback → SCC reconciliation`.
+
+La integración genérica `cayu_native_integration.py`/`CayuIPCTransport` es una superficie distinta: requiere un gateway Unix-socket del lado CAYU que no se encontró implementado en los archivos de PR #1 inspeccionados; el coordinador permanece deny-by-default y no inicia procesos. No activar esta superficie como segundo dispatcher ni usarla para la E2E de oportunidades. Tampoco borrarla sin inventario de consumidores y compatibilidad.
+
+### Lockfile y SQLite-only
+
+- Commit lockfile: `7ad8221c6b1bb4da1691b9af6796d1b7a5f3d12b`.
+- Commit gate CI: `857c193475f44ef6f0f70e21df37173484c126e5`.
+- Se retiró el extra `postgres` de las dependencias raíz de `cayu-app/uv.lock`, alineándolo con `cayu-app/pyproject.toml`.
+- Se añadió `uv lock --check` antes del paso de refresh para que CI valide el lockfile committed.
+- Run `52041269578` (commit documental `06535a873a93178d04e95378f7e2e6bd41ef0097`): los cuatro jobs finalizaron SUCCESS y el paso `Validate committed lockfile` terminó SUCCESS.
+- Run `52041225404`: cuatro jobs SUCCESS.
+
+SQLite continúa como único backend de la aplicación. No se incorpora PostgreSQL.
+
+### Estado E2E
+
+Los runs anteriores validan las suites de componentes, `cayu check`, ArtifactStore tests y liveness del contenedor SCC. No ejecutan conjuntamente SCC HTTP + CAYU HTTP + worker nativo + reconciliador en un mismo escenario.
+
+La E2E completa sigue NOT_RUN. Su implementación debe reutilizar el workflow real de seis contribuciones con dos proveedores deterministas OpenAI-compatible en CI, usage medido, ArtifactStore persistente real, workload identity, receipt v2, readback HTTP y reconciliación real. El preflight productivo no debe desactivarse mediante variable de entorno; el seam de inyección existente solo puede usarse desde harness de prueba explícito. No sustituir worker, stores, autorización ni reconciliador por fakes.
+
+El run `52041370034` correspondiente al HEAD documental `f3583ac5234835fb098fff61dfd3a23ccc3af1e1` estaba en ejecución al registrar esta sección. Su estado debe refrescarse antes de declarar CI del HEAD actual aprobado.
