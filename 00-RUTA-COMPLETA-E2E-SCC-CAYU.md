@@ -1251,3 +1251,30 @@ El commit también cambia sustancialmente el archivo (123 inserciones y 129 elim
 
 **Estado:** timeout y recuperación del worker en rama canónica: implementados y cubiertos por prueba existente. Prueba local de la rama paralela: 5/5 según salida compartida. Integración de las funciones adicionales del worker paralelo: pendiente de inspección y reconciliación selectiva. No se afirma CI PASS para 077d187; la consulta de workflows por ese SHA corto no devolvió ejecuciones.
 
+
+
+## 24.17 Reconciliación posterior al merge PR #58 — 2026-12-26
+
+PR #58 se fusionó en `main` con merge commit `73bc2c0bcddd4e991f7ae9e1e212bbf9efafcd90`. El run #2495 (`52024186832`) asociado terminó FAILURE:
+- CAYU: 69 passed, 2 failed.
+- OPC Agents: 303 passed, 1 skipped, 3 failed.
+- SCC Governance: SUCCESS.
+- SCC Container: SUCCESS.
+
+Fallos CAYU:
+1. `test_ik_llama_is_an_explicit_provider_choice`: `ChatCompletionsProvider` informa que no recibe API key.
+2. `test_cayu_run_performs_live_ik_llama_chat_completion_over_http`: el entrypoint `run.py` termina con código 2 porque hay varios agentes registrados y no se especifica `--agent`.
+
+Fallos OPC:
+1. `test_all_six_model_contributions_use_the_same_workflow_options`: el AST observado cuenta cinco llamadas `step`, no seis.
+2. `test_non_json_context_is_rejected`: `json.dumps` eleva TypeError sin normalizar a la excepción del contrato.
+3. `test_measured_model_usage_fails_closed_when_one_child_session_has_no_usage`: referencia `_measured_model_usage`, nombre que no existe en el módulo actual; el agregador canónico es `measured_model_usage`.
+
+Comparación con `feature/opc-agent-catalog-v1`:
+- El workflow de esa rama conserva seis contribuciones, incluida la revisión independiente.
+- `opportunity_usage.py` exige las seis sesiones, mientras que el archivo observado en `main` exige cinco.
+- Por tanto, no se debe aceptar el estado de `main` como absorción funcional completa del workflow de seis contribuciones. Reconciliar selectivamente el contrato y las pruebas de PR #1 con los cambios de PR #58.
+
+**Orden de corrección:** (1) restaurar el contrato de seis contribuciones desde la línea canónica PR #1 sin perder Security Gate, worker preflight, receipt v2 ni controles incorporados por PR #58; (2) normalizar el rechazo de contextos no JSON; (3) corregir el test para invocar `measured_model_usage`; (4) corregir configuración de API key y selección explícita de agente en tests CLI; (5) ejecutar workflow completo y revisar cada job.
+
+No se declara CI PASS ni E2E completa. No crear un PR separado para cada fallo; consolidar la reconciliación en la línea canónica PR #1.
