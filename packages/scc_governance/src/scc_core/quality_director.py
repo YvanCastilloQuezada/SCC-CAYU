@@ -290,6 +290,49 @@ class QualityDirectorStore:
                           item.assessor_id, item.created_at))
         return item
 
+    def record_reconciled_execution_assessment(
+        self, *, intent_id: str, lifecycle_stage: str,
+        assessor_id: str, lifecycle_stage_id: str | None = None,
+    ) -> QualityAssessment:
+        """Create QCID assessment only from SCC's durable reconciled proof.
+
+        The caller supplies an intent reference and assessor identity, never an
+        artifact digest or evidence payload. Project scope, artifact reference
+        and digest are derived from the canonical settled execution records.
+        """
+        from .budget_ledger import BudgetLedger
+
+        intent = _text(intent_id, "intent_id")
+        stage = _text(lifecycle_stage, "lifecycle_stage")
+        assessor = _text(assessor_id, "assessor_id")
+        canonical_stage_id = (
+            require_lifecycle_stage_id(lifecycle_stage_id)
+            if lifecycle_stage_id is not None else None
+        )
+        proof = BudgetLedger(self.database).get_verified_execution_proof(intent)
+        project = _text(proof["project_id"], "project_id")
+        artifact_ref = f"cayu-evidence:{intent}"
+        digest = _digest(proof["evidence_digest"])
+        item = QualityAssessment(
+            new_id("qca"), project, stage, artifact_ref, digest,
+            assessor, utc_now(), canonical_stage_id,
+        )
+        with closing(self._connect()) as conn:
+            if not conn.execute(
+                "SELECT 1 FROM projects WHERE project_id=?", (project,)
+            ).fetchone():
+                raise NotFoundError("Project not found")
+            conn.execute(
+                """INSERT INTO qcid_assessments
+                   (assessment_id,project_id,lifecycle_stage,lifecycle_stage_id,
+                    artifact_ref,artifact_digest,assessor_id,created_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (item.assessment_id, item.project_id, item.lifecycle_stage,
+                 item.lifecycle_stage_id, item.artifact_ref, item.artifact_digest,
+                 item.assessor_id, item.created_at),
+            )
+        return item
+
     def add_finding(self, *, assessment_id: str, severity: str, category: str,
                     description: str, evidence_ref: str) -> QualityFinding:
         severity = _text(severity, "severity").upper()
