@@ -179,8 +179,9 @@ def test_failed_specialist_task_blocks_bundle_publication():
 def test_publication_identity_is_stable_for_exact_plan_replay():
     async def exercise():
         app = _App()
-        first = await execute_specification_plan(app, _plan(), timeout_seconds=1)
-        second = await execute_specification_plan(app, _plan(), timeout_seconds=1)
+        plan = _plan()
+        first = await execute_specification_plan(app, plan, timeout_seconds=1)
+        second = await execute_specification_plan(app, plan, timeout_seconds=1)
         assert first["artifact_id"] == second["artifact_id"]
         assert first["bundle_digest_sha256"] == second["bundle_digest_sha256"]
         assert len(app.artifacts.records) == 1
