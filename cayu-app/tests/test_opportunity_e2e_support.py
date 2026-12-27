@@ -377,3 +377,63 @@ def test_worker_readiness_wait_accepts_marker_after_preflight(tmp_path):
             return None
 
     wait_for_file(marker, RunningProcess(), timeout=0.1)
+
+def test_three_independent_processes_start_against_isolated_sqlite_stores(tmp_path):
+    """Exercise the real SCC HTTP, CAYU HTTP and native worker process entrypoints."""
+    import json
+    import os
+
+    from e2e_support.orchestrator import ThreeProcessHarness
+
+    scc_database = tmp_path / "scc.sqlite3"
+    cayu_database = tmp_path / "cayu.sqlite3"
+    data_root = tmp_path / "cayu-data"
+    ready_file = tmp_path / "worker.ready"
+    bearer = "three-process-e2e-api-bearer-token-32-bytes"
+    workload_secret = "three-process-e2e-workload-secret-32-bytes"
+    dispatch_token = "three-process-e2e-cayu-dispatch-token"
+
+    environment = os.environ.copy()
+    environment.update({
+        "SCC_DATABASE_PATH": str(scc_database),
+        "SCC_API_BEARER_TOKEN": bearer,
+        "SCC_WORKLOAD_TOKEN_KEYS": json.dumps({
+            "e2e-key": {
+                "secret": workload_secret,
+                "issuer": "scc-workloads",
+                "principal_id": "cayu-worker",
+                "motor_id": "cayu-028",
+                "permissions": ["execution:worker"],
+            }
+        }),
+        "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
+        "SCC_CAYU_E2E_DATA_DIR": str(data_root),
+        "SCC_CAYU_E2E_WORKER_READY_FILE": str(ready_file),
+        "CAYU_DATABASE_URL": f"sqlite:///{cayu_database}",
+        "CAYU_SCC_DISPATCH_TOKEN": dispatch_token,
+        "SCC_API_BEARER_TOKEN": bearer,
+        "SCC_API_TIMEOUT_SECONDS": "3",
+        "SCC_WORKLOAD_KEY_ID": "e2e-key",
+        "SCC_WORKLOAD_HMAC_SECRET": workload_secret,
+        "SCC_WORKLOAD_ISSUER": "scc-workloads",
+        "SCC_WORKLOAD_PRINCIPAL_ID": "cayu-worker",
+        "SCC_WORKLOAD_MOTOR_ID": "cayu-028",
+        "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
+    })
+
+    with ThreeProcessHarness(environment=environment) as harness:
+        environment["SCC_API_BASE_URL"] = f"http://127.0.0.1:{harness.ports['scc']}"
+        # The harness snapshots its environment at construction; update the child
+        # environment before starting any process.
+        harness.environment.update(environment)
+        scc_url = harness.start_scc()
+        cayu_url = harness.start_cayu()
+        worker = harness.start_worker()
+
+        assert scc_url.endswith(f":{harness.ports['scc']}")
+        assert cayu_url.endswith(f":{harness.ports['cayu']}")
+        assert worker.poll() is None
+        assert ready_file.is_file()
+        assert scc_database.is_file()
+        assert cayu_database.is_file()
+        assert (data_root / "artifacts").is_dir()
