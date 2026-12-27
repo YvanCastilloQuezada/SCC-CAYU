@@ -53,7 +53,6 @@ export function evaluateExpression(source: string, variables: Record<string, Qua
   function primary(): Quantity {
     const t = peek();
     if (!t) throw new Error("Expresión incompleta.");
-    if (t.value === "+" || t.value === "-") { take(); const q = primary(); return { ...q, value: t.value === "-" ? -q.value : q.value }; }
     if (t.value === "(") { take("("); const q = expression(); take(")"); return q; }
     if (t.kind === "number") {
       take(); const q = { value: Number(t.value), dimension: ZERO };
@@ -79,16 +78,25 @@ export function evaluateExpression(source: string, variables: Record<string, Qua
     }
     throw new Error("Se esperaba un número, variable o paréntesis.");
   }
+  function unary(): Quantity {
+    if (peek()?.value === "+" || peek()?.value === "-") {
+      const op = take().value;
+      const q = unary();
+      return { ...q, value: op === "-" ? -q.value : q.value };
+    }
+    return power();
+  }
   function power(): Quantity {
     const a = primary();
     if (peek()?.value !== "^") return a;
-    take("^"); const b = primary();
+    take("^");
+    const b = unary(); // right-associative: 2^3^2 = 2^(3^2)
     if (b.dimension.some(Boolean) || !Number.isInteger(b.value)) throw new Error("El exponente debe ser un entero adimensional.");
     return { value: a.value ** b.value, dimension: a.dimension.map(v => v * b.value) as unknown as Dimension };
   }
   function term(): Quantity {
-    let q = power();
-    while (peek()?.value === "*" || peek()?.value === "/") { const op = take().value; q = multiply(q, power(), op === "*" ? 1 : -1); }
+    let q = unary();
+    while (peek()?.value === "*" || peek()?.value === "/") { const op = take().value; q = multiply(q, unary(), op === "*" ? 1 : -1); }
     return q;
   }
   function expression(): Quantity {
