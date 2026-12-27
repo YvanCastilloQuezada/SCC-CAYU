@@ -79,31 +79,57 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length))
             requests.append((self.path, payload))
-            body = {
-                "id": "chatcmpl-ik-llama-ci",
-                "object": "chat.completion",
-                "created": 1,
-                "model": payload.get("model", "ci-model"),
-                "choices": [{
-                    "index": 0,
-                    "message": {
-                        "role": "assistant",
-                        "content": "IK_LLAMA_CI_INFERENCE_OK",
-                    },
-                    "finish_reason": "stop",
-                }],
-                "usage": {
-                    "prompt_tokens": 8,
-                    "completion_tokens": 3,
-                    "total_tokens": 11,
+            model = payload.get("model", "ci-model")
+            chunks = [
+                {
+                    "id": "chatcmpl-ik-llama-ci",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": model,
+                    "choices": [{
+                        "index": 0,
+                        "delta": {
+                            "role": "assistant",
+                            "content": "IK_LLAMA_CI_INFERENCE_OK",
+                        },
+                        "finish_reason": None,
+                    }],
                 },
-            }
-            encoded = json.dumps(body).encode("utf-8")
+                {
+                    "id": "chatcmpl-ik-llama-ci",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": model,
+                    "choices": [{
+                        "index": 0,
+                        "delta": {},
+                        "finish_reason": "stop",
+                    }],
+                },
+                {
+                    "id": "chatcmpl-ik-llama-ci",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": model,
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": 8,
+                        "completion_tokens": 3,
+                        "total_tokens": 11,
+                    },
+                },
+            ]
+            encoded = "".join(
+                f"data: {json.dumps(chunk)}\\n\\n" for chunk in chunks
+            ) + "data: [DONE]\\n\\n"
+            response = encoded.encode("utf-8")
             self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(response)))
             self.end_headers()
-            self.wfile.write(encoded)
+            self.wfile.write(response)
+            self.wfile.flush()
 
         def log_message(self, format, *args):
             return
