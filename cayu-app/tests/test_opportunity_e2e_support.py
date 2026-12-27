@@ -165,3 +165,40 @@ def test_independent_scc_process_uses_deployment_factory(monkeypatch):
 
     assert calls["server"] == ("127.0.0.1", 8766, application)
     assert calls["entered"] and calls["served"] and calls["closed"]
+
+
+def test_three_process_harness_launches_distinct_roles_and_stops_processes(monkeypatch):
+    from types import SimpleNamespace
+    import e2e_support.orchestrator as orchestrator
+
+    launched = []
+    class FakeProcess:
+        def __init__(self, command, **kwargs):
+            self.command = command
+            self.kwargs = kwargs
+            self.returncode = None
+            self.terminated = False
+        def poll(self):
+            return self.returncode
+        def terminate(self):
+            self.terminated = True
+            self.returncode = 0
+        def wait(self, timeout=None):
+            return self.returncode
+        def kill(self):
+            self.returncode = -9
+
+    monkeypatch.setattr(orchestrator.subprocess, "Popen", FakeProcess)
+    harness = orchestrator.ThreeProcessHarness(environment={"E2E": "1"})
+    scc = harness._start("scc-http", port=harness.ports["scc"])
+    cayu = harness._start("cayu-http", port=harness.ports["cayu"])
+    worker = harness.start_worker()
+
+    assert [item.command[3] for item in harness.processes] == [
+        "scc-http", "cayu-http", "cayu-worker"
+    ]
+    assert scc.command[-1] == str(harness.ports["scc"])
+    assert cayu.command[-1] == str(harness.ports["cayu"])
+    harness.close()
+    assert all(item.terminated for item in (scc, cayu, worker))
+    assert harness.processes == []
