@@ -333,6 +333,47 @@ class QualityDirectorStoreTests(unittest.TestCase):
         self.assertEqual(version, "99")
 
 
+    def test_reconciled_execution_assessment_is_idempotent_and_rejects_conflicting_replay(self):
+        from unittest.mock import patch
+
+        proof = {
+            "project_id": self.project.project_id,
+            "evidence_digest": "a" * 64,
+        }
+        with patch(
+            "scc_core.budget_ledger.BudgetLedger.get_verified_execution_proof",
+            return_value=proof,
+        ):
+            first = self.qcid.record_reconciled_execution_assessment(
+                intent_id="intent-e2e-001",
+                lifecycle_stage="EXECUTION_RESULT",
+                lifecycle_stage_id="EJECUCION",
+                assessor_id="quality-assessor",
+            )
+            replay = self.qcid.record_reconciled_execution_assessment(
+                intent_id="intent-e2e-001",
+                lifecycle_stage="EXECUTION_RESULT",
+                lifecycle_stage_id="EJECUCION",
+                assessor_id="quality-assessor",
+            )
+            self.assertEqual(replay, first)
+            with self.assertRaisesRegex(ConflictError, "assessor"):
+                self.qcid.record_reconciled_execution_assessment(
+                    intent_id="intent-e2e-001",
+                    lifecycle_stage="EXECUTION_RESULT",
+                    lifecycle_stage_id="EJECUCION",
+                    assessor_id="different-assessor",
+                )
+
+        with sqlite3.connect(self.database) as conn:
+            count = conn.execute(
+                """SELECT COUNT(*) FROM qcid_assessments
+                   WHERE project_id=? AND artifact_ref=?""",
+                (self.project.project_id, "cayu-evidence:intent-e2e-001"),
+            ).fetchone()[0]
+        self.assertEqual(count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
 
