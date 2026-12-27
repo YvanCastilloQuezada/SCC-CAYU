@@ -26,7 +26,9 @@ El almacén SQLite canónico de SCC sigue siendo la única base de datos de gobe
 
 El registro de fases no copia cuerpos de decisión, dossiers, reviews ni autorizaciones. Debe conservar referencias, digests y alcance para verificar esos objetos desde su fuente canónica.
 
-## 3. Modelo de persistencia propuesto
+## 3. Modelo de persistencia propuesto — histórico, no aprobado para implementación
+
+La propuesta de `route_phase_events` de esta sección queda supersedida por la decisión anterior. No implementar esta tabla sin una nueva justificación técnica que demuestre que el ledger existente no puede ampliarse de forma compatible.
 
 No implementar como una fila mutable `current_status` que pueda reescribirse. Se propone un ledger append-only `route_phase_events`, con un evento por fase y decisión de cierre, y campos mínimos:
 
@@ -109,7 +111,7 @@ La emisión de autorización en el servicio de execution governance puede tener 
 
 La especificación no se considera implementada hasta que existan migración y código, pruebas unitarias y de integración ejecutadas, CI verde sobre el commit exacto y documentación de compatibilidad histórica. La aprobación de CI de otros cambios no acredita este diseño como enforcement.
 
-**Estado actual:** diseño documentado; no existe todavía tabla `route_phase_events`, servicio runtime ni enforcement de RoutePhaseId.
+**Estado al 2026-12-27:** existe el ledger SQLite append-only `lifecycle_transitions` y el servicio `LifecycleGovernanceService`, con enforcement secuencial de contratos históricos A1–A10, B1–B7 y C1–C12. No existe equivalencia automática con las RoutePhaseId canónicas. En particular, Ruta A tiene 12 fases canónicas y solo 10 contratos históricos. La correspondencia y sus límites están documentados en `docs/contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md`. La aceptación integral de las 12 etapas empresariales requiere evidencia cross-domain; no se declara completa.
 
 
 ## 9. Auditoría de correlación de autorización, despacho y recibo (2026-12-26)
