@@ -161,3 +161,74 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
     assert len(ledger.list_for_request(
         project_id="p-concurrent", request_id="r-concurrent"
     )) == 2
+
+
+def _seed_design_phase(phase: int, *, status: str = "READY", digest: str | None = None,
+                      recorded_by: str = "scc") -> str:
+    import sqlite3
+    value = digest or _digest()
+    with sqlite3.connect(REAL_DB) as conn:
+        conn.execute(
+            """CREATE TABLE IF NOT EXISTS design_phase_evidence (
+                evidence_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, route TEXT NOT NULL,
+                phase INTEGER NOT NULL, status TEXT NOT NULL, evidence_json TEXT NOT NULL,
+                evidence_digest TEXT NOT NULL, recorded_by TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE(project_id, route, phase)
+            )"""
+        )
+        conn.execute(
+            "INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
+            (f"ev-{phase}", "p1", "A", phase, status, "{}", value, recorded_by,
+             "2026-12-27T00:00:00+00:00"),
+        )
+    return value
+
+
+@pytest.mark.parametrize("phase_id,index", [("A1", 0), ("A2", 1), ("A3", 2),
+                                            ("A4", 3), ("A5", 4), ("A6", 5), ("A7", 6)])
+def test_route_a_a1_to_a7_acceptance_requires_exact_persisted_design_evidence(phase_id, index):
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    for prior_index in range(index):
+        prior_id = f"A{prior_index + 1}"
+        prior_digest = _seed_design_phase(prior_index)
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id=prior_id,
+            digest_sha256=prior_digest, decided_by="scc",
+        )
+    digest = _seed_design_phase(index)
+    accepted = ledger.accept_design_phase(
+        project_id="p1", request_id="r1", phase_id=phase_id,
+        digest_sha256=digest, decided_by="scc",
+    )
+    assert accepted.phase_id == phase_id
+    assert accepted.digest_sha256 == digest
+
+
+def test_route_a_a1_to_a7_rejects_orphan_or_mismatched_evidence():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    with pytest.raises(RouteALedgerError, match="persisted DesignStandard phase evidence"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256=_digest(), decided_by="scc",
+        )
+    actual = _seed_design_phase(0)
+    with pytest.raises(RouteALedgerError, match="does not match persisted"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256="b" * 64, decided_by="scc",
+        )
+    with pytest.raises(RouteALedgerError, match="actor does not match"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256=actual, decided_by="different-scc-actor",
+        )
+
+
+def test_route_a_a1_to_a7_rejects_blocked_design_phase():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    digest = _seed_design_phase(0, status="BLOCKED")
+    with pytest.raises(RouteALedgerError, match="must be READY"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256=digest, decided_by="scc",
+        )
