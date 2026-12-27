@@ -31,9 +31,11 @@ Esto es una base de ingeniería, no un catálogo completo de unidades AEC. Falta
 
 **Límite importante:** la vista 3D actual es una proyección dibujada en Canvas 2D. No es WebGL, no permite órbita de cámara ni representa un motor geométrico 3D real. Se incorporó como visualización preliminar para validar el flujo de interfaz; la etapa siguiente debe reemplazarla por un renderer 3D real y añadir geometría paramétrica, cámara, escala y picking.
 
-## Estado de calidad
+## Pruebas y estado de calidad
 
-La interfaz está conectada a la navegación del frontend de CAYU. Los cambios deben pasar el build y typecheck del paquete web. No se declara aquí una ejecución local del build ni una validación de navegador: el resultado de CI posterior a estos commits debe revisarse antes de aceptar el incremento.
+Se añadió `aec-calculator-engine.test.ts` con pruebas del parser y las magnitudes: precedencia aritmética, asociatividad derecha de potencias, precedencia unaria, trigonometría, logaritmos, conversión SI, unidades compuestas, conservación dimensional de `sqrt`/`abs`, rechazo de dimensiones incompatibles, símbolos desconocidos, división por cero y límites de complejidad. Se ejecuta con `npm run test:engine` usando el test runner nativo de Node 24 y el borrado de tipos de TypeScript.
+
+La interfaz está conectada a la navegación del frontend de CAYU. El render inicial y los cambios de expresión/figura disparan ahora el dibujo de gráfico y escena. El primer CI de frontend encontró dos errores TypeScript (`useEffect` no usado y `drawScene` no usado); ambos se corrigieron en commits posteriores y se añadió la suite unitaria al workflow. **La validación de esos commits nuevos aún está pendiente de un CI que los incluya.** No se declara una ejecución local ni una validación visual en navegador.
 
 ## Riesgos y exclusiones
 
