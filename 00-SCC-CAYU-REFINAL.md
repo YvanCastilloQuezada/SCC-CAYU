@@ -2714,3 +2714,17 @@ Commits de código y pruebas:
 - `431414de5f05fd727b43338d63d2ba87696e7a85`: pruebas del coordinador.
 
 **Estado:** implementación incorporada a la rama, pendiente de CI. Antes de integrarla en los contratos A/B/C se debe validar el nuevo HEAD con CI y luego añadir una prueba de proceso que ejecute varios especialistas con el worker CAYU real, lea el bundle tras reinicio/reapertura del ArtifactStore y verifique recuperación/idempotencia.
+
+### 24.58 — Preflight y señal de disponibilidad del worker de especificación
+
+Se detectó que el proceso independiente de especificación escribía su marcador de disponibilidad antes de ejecutar cualquier comprobación del runtime. Además, el contenido del marcador estaba escapado como texto literal `\\n`. Esa señal no demostraba que el TaskStore estuviera disponible ni que el especialista requerido estuviera registrado; por tanto, `wait_for_file()` podía declarar listo un proceso que aún no podía consumir tareas.
+
+Corrección incorporada:
+- `run_specification_worker()` acepta un hook opcional `runtime_preflight`, conservando su invocación CLI normal de dos argumentos (`app`, `stop`).
+- El proceso E2E verifica TaskStore y presencia de `sdlc.business_analyst` antes de publicar el marcador, y solo después entra al worker.
+- El marcador se escribe con salto de línea real (`ready\\n`).
+- Se añadió una regresión que verifica que un rechazo del preflight impide iniciar el polling.
+
+Commits: `303f8957d30a55b57125352c8897bc68a3ffc73e`, `ccc596474c4532404b477533241f774d81512d78`, `f4c7f3156db01365258a8df820638591f15bd208`.
+
+Límite: el preflight demuestra disponibilidad mínima del TaskStore y del agente scripted; no demuestra todavía que una tarea de especificación haya sido reclamada, ejecutada y completada entre procesos. El proveedor E2E aún debe producir el contrato de contribución válido para el workflow; no se declara E2E multiagente completado. CI de estos commits pendiente.
