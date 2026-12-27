@@ -2230,8 +2230,7 @@ No se añadió una tabla paralela ni se alteró el contrato público de despacho
 
 ## 48. Refuerzo de unicidad en cadena Snapshot-bound — 2026-12-27
 
-La prueba HTTP Snapshot-bound ahora consulta SQLite después del despacho y
-verifica explícitamente:
+La prueba HTTP Snapshot-bound ejecuta dos veces el mismo despacho aprobado. El replay vuelve a invocar el adaptador CAYU simulado y exige la misma identidad de tarea; después consulta SQLite y verifica explícitamente:
 - exactamente una fila en `operations` para proyecto + idempotency key;
 - exactamente un vínculo en `dispatch_operation_links`;
 - identidad exacta de operation_id e intent_id;
