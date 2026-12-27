@@ -24,7 +24,6 @@ from opc_agents.specification_contribution import (
 from opc_agents.specification_prompt_plan import SpecificationPromptPlan
 
 from operations.specification_tasks import create_specification_contribution_task
-from operations.specification_worker import _normalize_json_value
 
 
 class SpecificationCoordinationError(RuntimeError):
@@ -117,9 +116,7 @@ async def execute_specification_plan(
             raise SpecificationCoordinationError("Director assignment has no task_id")
         if task_id in expected_ids:
             raise SpecificationCoordinationError("Director plan contains duplicate task IDs")
-        if (entry.route, entry.section_id, entry.agent_id) != (
-            plan.route, entry.section_id, entry.agent_id
-        ):
+        if entry.route != plan.route:
             raise SpecificationCoordinationError("Director entry route does not match plan")
         expected_ids.add(task_id)
         entries_by_task[task_id] = entry
