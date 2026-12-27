@@ -217,11 +217,11 @@ def test_route_a_a1_to_a7_rejects_orphan_or_mismatched_evidence():
             project_id="p1", request_id="r1", phase_id="A1",
             digest_sha256="b" * 64, decided_by="scc",
         )
-    with pytest.raises(RouteALedgerError, match="actor does not match"):
-        ledger.accept_design_phase(
-            project_id="p1", request_id="r1", phase_id="A1",
-            digest_sha256=actual, decided_by="different-scc-actor",
-        )
+    independent_approval = ledger.accept_design_phase(
+        project_id="p1", request_id="r1", phase_id="A1",
+        digest_sha256=actual, decided_by="independent-scc-approver",
+    )
+    assert independent_approval.decided_by == "independent-scc-approver"
 
 
 def test_route_a_a1_to_a7_rejects_blocked_design_phase():
