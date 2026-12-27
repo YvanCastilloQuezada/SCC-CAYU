@@ -886,6 +886,131 @@ class SCCAPITests(unittest.TestCase):
             self.app = previous
 
 
+    def test_snapshot_bound_http_dispatch_persists_exact_reconciliation_chain(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        from scc_core.project_context_snapshot import snapshot_digest
+        from scc_core.project_context_snapshot_store import ProjectContextSnapshotStore
+        from scc_core.opportunity_reconciliation import PersistedSnapshotResolver
+
+        _, project = self.request("POST", "/v1/projects", {"name": "Snapshot-bound HTTP dispatch"})
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Evaluate Snapshot-bound opportunity"
+        })
+        _, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": "Snapshot-bound plan"
+        })
+        _, plan = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [{"task_id": task["task_id"]}]},
+        )
+        self.request("POST", f"/v1/plan-revisions/{plan['plan_id']}/publish", {})
+        principal_id = "trusted-owner-1"
+        idempotency_key = "snapshot-bound-http-001"
+        snapshot = {
+            "contract": "scc.project_context_snapshot",
+            "version": "1.0",
+            "snapshot_id": "snapshot-bound-http-001",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+            "project": {"project_id": project["project_id"], "plan_id": plan["plan_id"]},
+            "request": {
+                "principal_id": principal_id,
+                "task_id": task["task_id"],
+                "idempotency_key": idempotency_key,
+            },
+            "context": {"approved": True},
+        }
+        snapshot["snapshot_digest"] = snapshot_digest(snapshot)
+        ProjectContextSnapshotStore(self.service.store.database).save(snapshot)
+
+        request_fields = {
+            "project_id": project["project_id"],
+            "plan_id": plan["plan_id"],
+            "scc_task_id": task["task_id"],
+            "request_id": "snapshot-bound-request-001",
+            "idea": "Evaluate this opportunity using the immutable approved Snapshot",
+            "context": {
+                "snapshot_id": snapshot["snapshot_id"],
+                "snapshot_digest": snapshot["snapshot_digest"],
+            },
+        }
+        digest = opportunity_request_digest(**request_fields)
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        authorization = governance.authorize(
+            project_id=project["project_id"],
+            plan_id=plan["plan_id"],
+            task_id=task["task_id"],
+            principal_id=principal_id,
+            decision="ALLOW",
+            policy_version="snapshot-bound-http-v1",
+            limits={"max_tokens": 10000},
+            expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+            request_digest=digest,
+            snapshot_id=snapshot["snapshot_id"],
+            snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
+            authorized_workstream_ids=["opportunity-assessment"],
+        )
+        intent, _ = governance.create_intent(
+            authorization.authorization_id,
+            idempotency_key=idempotency_key,
+            request_digest=digest,
+        )
+        body = {
+            **request_fields,
+            "authorization_ref": authorization.authorization_id,
+            "request_digest": digest,
+            "snapshot_id": snapshot["snapshot_id"],
+            "snapshot_digest_sha256": snapshot["snapshot_digest"].removeprefix("sha256:"),
+            "authorized_workstream_ids": ["opportunity-assessment"],
+        }
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                principal_id, frozenset({"execution:dispatch"}), "test-issuer"
+            ),
+        )
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/dispatch"
+
+        def submit(payload):
+            claim = governance.claim_intent(
+                intent.intent_id, worker_id="cayu-snapshot-test", lease_seconds=60
+            )
+            governance.mark_submission_started(
+                intent.intent_id, worker_id="cayu-snapshot-test",
+                fencing_token=claim.fencing_token,
+            )
+            governance.record_runtime_submission(
+                intent.intent_id, worker_id="cayu-snapshot-test",
+                fencing_token=claim.fencing_token, runtime_name="cayu",
+                runtime_execution_id="cayu-snapshot-task-001", status="QUEUED",
+            )
+            return {
+                "task_id": "cayu-snapshot-task-001",
+                "dispatch_intent_ref": payload["dispatch_intent_ref"],
+                "status": "SUBMITTED",
+            }
+
+        with patch("scc_core.api._submit_to_cayu", side_effect=submit):
+            result, response = self.request("POST", path, body)
+        self.assertEqual(result["status"], "202 Accepted")
+        self.assertEqual(response["task_id"], "cayu-snapshot-task-001")
+        operation = self.service.store.get_operation_by_idempotency_key(
+            project["project_id"], idempotency_key
+        )
+        persisted = self.service.store.get_operation_request(operation.operation_id)
+        self.assertEqual(persisted.action, "opportunity.evaluate")
+        self.assertEqual(
+            persisted.payload["authorization_request_digest"],
+            authorization.request_digest,
+        )
+        self.assertEqual(persisted.payload["project_context_snapshot"], snapshot)
+        resolved = PersistedSnapshotResolver(self.service.store.database)(
+            governance.get_intent(intent.intent_id)
+        )
+        self.assertEqual(resolved, snapshot)
+
     def test_opportunity_dispatch_uncertain_outcome_replays_exact_cayu_operation(self):
         from unittest.mock import patch
         from scc_core.errors import RuntimeUnavailableError
