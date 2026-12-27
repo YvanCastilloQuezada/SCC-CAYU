@@ -384,6 +384,65 @@ def test_snapshot_acceptance_exact_replay_returns_original_record(tmp_path):
     assert replay == first
 
 
+
+def test_a12_acceptance_survives_independent_process_restart(tmp_path):
+    import json
+    import subprocess
+    import sys
+
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+    persist_test_execution_verification(db, snapshot)
+    acceptance_id = store.accept(
+        snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+        result="ACCEPTED",
+        evidence={
+            "verification_id": "verification-test",
+            "snapshot_id": snapshot.snapshot_id,
+            "snapshot_digest": snapshot.digest,
+            "authorization_id": "authorization-test",
+            "intent_id": "intent-test",
+        },
+        accepted_by="independent-scc-acceptor",
+    )
+
+    script = """
+import json
+import sqlite3
+import sys
+from scc_core.design_standard import DesignStandardStore
+
+database, project_id, snapshot_id, acceptance_id = sys.argv[1:]
+snapshot = DesignStandardStore(database).get_snapshot(
+    snapshot_id=snapshot_id, project_id=project_id
+)
+with sqlite3.connect(database) as conn:
+    row = conn.execute(
+        "SELECT result,snapshot_digest FROM design_acceptance WHERE acceptance_id=?",
+        (acceptance_id,),
+    ).fetchone()
+print(json.dumps({
+    "snapshot_status": snapshot.status,
+    "snapshot_digest": snapshot.digest,
+    "acceptance": row,
+}))
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", script, str(db), project.project_id,
+         snapshot.snapshot_id, acceptance_id],
+        check=True, capture_output=True, text=True,
+    )
+    recovered = json.loads(completed.stdout)
+    assert recovered == {
+        "snapshot_status": "ACCEPTED",
+        "snapshot_digest": snapshot.digest,
+        "acceptance": ["ACCEPTED", snapshot.digest],
+    }
+
+
 def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
     _, project, store = setup(tmp_path)
     complete_design(store, project.project_id, "A")
