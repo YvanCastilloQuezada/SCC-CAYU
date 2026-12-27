@@ -2530,3 +2530,6 @@ La prueba de persistencia/replay de A12 ahora ejecuta 16 verificaciones concurre
 ## 2026-12-27 — A1–A7 evidence-bound gate
 
 Se añadió `SQLiteRouteALedger.accept_design_phase()` y su fachada `RouteAGovernanceService.accept_design_phase()`. Para A1–A7, la aceptación ahora requiere evidencia READY ya persistida en `design_phase_evidence` (ruta A, proyecto exacto, ordinal 0–6), digest idéntico sin exigir que el aprobador SCC sea quien registró la evidencia. La aceptación secuencial e inmutable del ledger sigue aplicándose después de esa comprobación. Tests añadidos para las siete fases y para rechazos por evidencia ausente, bloqueada, digest discordante y actor discordante. CI pendiente en HEAD actualizado; no declarar validación hasta que todos los jobs terminen.
+
+
+Cierre adicional: la API pública del ledger rechaza aceptar directamente A1–A7; la única vía es la aceptación vinculada a evidencia persistida. Se conserva separación entre autor/registrador de evidencia y decisor SCC. Test explícito del bypass. CI de los commits de esta serie sigue pendiente de cierre en HEAD final.
