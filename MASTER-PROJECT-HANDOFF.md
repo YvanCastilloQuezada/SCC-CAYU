@@ -2359,3 +2359,26 @@ receipt. The caller must build the QCID assessment from the already verified
 reconciliation evidence and persist the exact digest/reference. The
 cross-process E2E must prove this chain with real records. No production
 enablement or PR merge occurred.
+
+## 2026-12-27 — consolidación de contratos de ruta y corrección de QCID/Design Standard
+
+### Contratos A/B/C
+- Se inspeccionaron los verificadores y pruebas de `route_b.py`, `route_c.py`, `project_intake.py` y `lifecycle_service.py`.
+- B conserva `scc.route_b.stage.v1` / `scc.route_b.review.v1`, siete fases con verificadores específicos.
+- C conserva `scc.route_c.stage.v1` / `scc.route_c.review.v1`, doce fases con partición de workstreams, decisiones C6, Snapshot C10 y autorización C11.
+- A conserva sus contratos históricos A1–A10 y el ledger de doce fases de `DesignStandardStore`. A11/A12 no se presentan falsamente como contratos de `LifecycleGovernanceService.advance()`: están cubiertas por las operaciones de Snapshot/autorización/verificación/aceptación, pero el avance completo de doce fases en un ledger único aún no está demostrado.
+- Se consolidó esta correspondencia y sus invariantes en `docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md`. No se creó un segundo ledger ni se renumeraron IDs.
+
+### Corrección de validación de ejecución
+- Commit `2953bd20b5be89199ebf28169105f0e789918f70`: `DesignStandardStore.verify_execution()` ahora valida primero la autorización y el dispatch intent existentes, y después exige el registro QCID independiente exacto. Esto conserva los errores de referencia/scope ausentes y no elimina el gate QCID.
+- Commit `aa1f221a9f4f0af64519a035a2027c6643a78666`: las pruebas de aceptación terminal y replay preparan una verificación persistida en SQLite en lugar de forzar únicamente el estado Snapshot a VERIFIED. Las pruebas ya reflejan el invariante de producción.
+
+### CI
+- Run #2699, ID `52064993650`, ejecutado para el cambio de validación: jobs OPC Agents y SCC container completados correctamente; CAYU app y SCC Governance seguían ejecutándose al último sondeo.
+- Run #2700, ID `52065003002`, ejecutado para la corrección de fixtures: OPC Agents y SCC container completados correctamente; CAYU app y SCC Governance seguían ejecutándose al último sondeo.
+- No se declara CI completo hasta que ambos jobs pendientes finalicen. No se ejecutaron pruebas locales en esta sesión.
+
+### Pendiente explícito
+- Obtener resultado final de CI #2700 y revisar logs si hay fallos.
+- Ejecutar y demostrar la ruta E2E SCC → CAYU 0.28.0 → SCC, incluyendo receipt/artifact readback, reconciliación, QCID y aceptación independiente.
+- C15 sigue abierto. PR #1 permanece Draft y no se fusiona ni se habilita producción.
