@@ -10,7 +10,7 @@ def test_ik_llama_is_an_explicit_provider_choice(monkeypatch):
     monkeypatch.setenv("CAYU_PROVIDER", "ik-llama")
     monkeypatch.setenv("CAYU_MODEL", "gemma-4-12B-it-Q4_K_M")
     monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11810/v1")
-    monkeypatch.delenv("IK_LLAMA_API_KEY", raising=False)
+    monkeypatch.setenv("IK_LLAMA_API_KEY", "ci-test-key")
 
     assert configured_provider_choice() == "ik-llama"
     assert configured_provider_name() == "ik_llama"
@@ -107,7 +107,7 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
             "IK_LLAMA_API_KEY": "ci-test-key",
         })
         completed = subprocess.run(
-            [sys.executable, "run.py", "--message", "Return the CI inference marker."],
+            [sys.executable, "run.py", "--agent", "cayu-app", "--message", "Return the CI inference marker."],
             cwd=project,
             env=environment,
             capture_output=True,
