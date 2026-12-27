@@ -1,0 +1,224 @@
+from __future__ import annotations
+
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
+from scc_core.planning import PlannedTask
+from scc_core.project_access import ProjectAccessStore
+from scc_core.project_context_snapshot import ProjectContextSnapshotBuilder, verify_snapshot_digest
+from scc_core.project_context_snapshot_store import ProjectContextSnapshotStore
+from scc_core.project_director import ProjectDirectorStore
+from scc_core.project_memory import ProjectMemoryStore
+from scc_core.project_memory_candidates import ProjectMemoryCandidateStore
+from scc_core.project_memory_sources import ProjectMemorySourceStore
+from scc_core.route_a_a11 import RouteAA11Error, authorize_route_a_execution
+from scc_core.route_a_ledger import ROUTE_A_PHASE_IDS, RouteALedgerError, SQLiteRouteALedger
+from scc_core.store import SQLiteStore
+
+# Ruta real dentro del repo. No usar /tmp ni tmp_path.
+REAL_DB = Path(__file__).resolve().parents[1] / "data" / "route_a_a11_test.sqlite3"
+
+
+def _clean():
+    REAL_DB.parent.mkdir(parents=True, exist_ok=True)
+    if REAL_DB.exists():
+        REAL_DB.unlink()
+
+
+@pytest.fixture(autouse=True)
+def _real_db():
+    _clean()
+    yield
+    _clean()
+
+
+def _build_snapshot(database: str):
+    core = SQLiteStore(database)
+    project = core.create_project("Route A A11 fixture")
+    task = core.create_task(project.project_id, "Evaluate opportunity")
+    access = ProjectAccessStore(database)
+    access.grant_access(
+        project_id=project.project_id, principal_id="scc-owner",
+        role="OWNER", granted_by="scc-owner",
+    )
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "A11 opportunity objective")
+    plan = director.create_plan_revision(objective.objective_id, [PlannedTask(task.task_id)])
+    plan = director.publish_plan_revision(plan.plan_id)
+    # The ProjectContextSnapshotBuilder requires a fully formed baseline:
+    # at least one accepted memory candidate and one prompt work package
+    # candidate with its source. Build them with the real stores.
+    ProjectMemoryStore(database)
+    sources = ProjectMemorySourceStore(database)
+    candidates = ProjectMemoryCandidateStore(database)
+    fact_source = sources.register_source(
+        project_id=project.project_id, source_type="DOCUMENT",
+        source_ref="route-a-a11/approved-brief.md", title="Approved A11 brief",
+        content_digest="a" * 64, media_type="text/markdown",
+    )
+    prompt_source = sources.register_source(
+        project_id=project.project_id, source_type="DOCUMENT",
+        source_ref="route-a-a11/prompt-package.md", title="A11 prompt package",
+        content_digest="b" * 64, media_type="text/markdown",
+    )
+    fact = candidates.propose(
+        project_id=project.project_id, source_id=fact_source.source_id,
+        category="FACT", content="A11 requires an accepted fact candidate.",
+    )
+    candidates.accept(
+        project_id=project.project_id, candidate_id=fact.candidate_id,
+        review_note="Accepted deterministic A11 fact.",
+    )
+    prompt = candidates.propose(
+        project_id=project.project_id, source_id=prompt_source.source_id,
+        category="DECISION", content="Authorize the exact Snapshot for governed execution.",
+    )
+    candidates.accept(
+        project_id=project.project_id, candidate_id=prompt.candidate_id,
+        review_note="Accepted deterministic A11 prompt.",
+    )
+    baseline = director.create_baseline_revision(
+        project_id=project.project_id,
+        content={
+            "route": "A",
+            "stage_id": "a11-execution-authorization",
+            "goal": "Authorize the exact Snapshot for governed execution.",
+            "requirements": ["Exact Snapshot"],
+            "constraints": ["No external side effects"],
+            "assumptions": [],
+            "unknowns": [],
+            "risks": [],
+            "dependencies": ["Approved A11 brief"],
+            "scope": {"included_paths": ["calculator"], "excluded_paths": [], "side_effects": [], "stop_conditions": []},
+            "agent_role_requirements": ["strategic"],
+            "accepted_memory_candidate_ids": [fact.candidate_id],
+            "prompt_work_package_candidate_id": prompt.candidate_id,
+            "prompt_work_package_source_id": prompt_source.source_id,
+            "prompt_work_package_ref": prompt_source.source_ref,
+            "prompt_work_package_digest": prompt_source.content_digest,
+            "acceptance_criteria": ["SCC verifies terminal evidence"],
+            "required_evidence": ["CAYU durable receipt"],
+            "review_roles": ["project-owner"],
+            "budget": {
+                "max_tokens": 100000,
+                "max_cost_microunits": 1000000,
+                "deadline": (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat(),
+            },
+            "policy_version": "scc-route-a-a11-v1",
+        },
+        created_by="scc-owner",
+    )
+    director.approve_baseline_revision(
+        project_id=project.project_id, baseline_id=baseline.baseline_id,
+        approved_by="scc-owner",
+    )
+    snapshot = ProjectContextSnapshotBuilder(database).build(
+        project_id=project.project_id,
+        objective_id=objective.objective_id,
+        plan_id=plan.plan_id,
+        task_id=task.task_id,
+        principal_id="scc-owner",
+        action="opportunity.evaluate",
+        idempotency_key=f"route-a-a11-{project.project_id}",
+        baseline_id=baseline.baseline_id,
+        request_id="route-a-a11-request-001",
+        idea="Authorize the exact Snapshot for Route A execution.",
+    )
+    persisted = ProjectContextSnapshotStore(database).save(snapshot)
+    assert verify_snapshot_digest(persisted)
+    return {
+        "project": project,
+        "task": task,
+        "objective": objective,
+        "plan": plan,
+        "baseline": baseline,
+        "snapshot": persisted,
+    }
+
+
+def _accept_phases(database: str, *, project_id: str, request_id: str, phases: tuple[str, ...]):
+    ledger = SQLiteRouteALedger(database)
+    for phase in phases:
+        ledger.accept(
+            project_id=project_id,
+            request_id=request_id,
+            phase_id=phase,
+            digest_sha256="a" * 64,
+            decided_by="scc",
+        )
+
+
+def test_a11_authorization_requires_a1_to_a11_accepted():
+    database = str(REAL_DB)
+    ctx = _build_snapshot(database)
+    with pytest.raises(RouteALedgerError, match="missing: A1"):
+        authorize_route_a_execution(
+            database=database,
+            project_id=ctx["project"].project_id,
+            request_id="route-a-a11-request-001",
+            snapshot_id=ctx["snapshot"]["snapshot_id"],
+            plan_id=ctx["plan"].plan_id,
+            task_id=ctx["task"].task_id,
+            principal_id="scc-owner",
+            idea="Authorize the exact Snapshot for Route A execution.",
+            policy_version="scc-route-a-a11-v1",
+            max_tokens=100000,
+            max_cost_microunits=1000000,
+            allowed_actions=("opportunity.evaluate",),
+            allowed_motor_ids=("cayu",),
+            authorization_idempotency_key="route-a-a11-auth-001",
+        )
+
+
+def test_a11_authorization_succeeds_with_a1_to_a11_accepted():
+    database = str(REAL_DB)
+    ctx = _build_snapshot(database)
+    _accept_phases(database, project_id=ctx["project"].project_id, request_id="route-a-a11-request-001", phases=ROUTE_A_PHASE_IDS[:11])
+    auth = authorize_route_a_execution(
+        database=database,
+        project_id=ctx["project"].project_id,
+        request_id="route-a-a11-request-001",
+        snapshot_id=ctx["snapshot"]["snapshot_id"],
+        plan_id=ctx["plan"].plan_id,
+        task_id=ctx["task"].task_id,
+        principal_id="scc-owner",
+        idea="Authorize the exact Snapshot for Route A execution.",
+        policy_version="scc-route-a-a11-v1",
+        max_tokens=100000,
+        max_cost_microunits=1000000,
+        allowed_actions=("opportunity.evaluate",),
+        allowed_motor_ids=("cayu",),
+        authorization_idempotency_key="route-a-a11-auth-002",
+    )
+    assert auth.decision == "ALLOW"
+    assert auth.snapshot_id == ctx["snapshot"]["snapshot_id"]
+    assert auth.snapshot_digest_sha256 == ctx["snapshot"]["snapshot_digest"].removeprefix("sha256:")
+    assert auth.project_id == ctx["project"].project_id
+    assert auth.task_id == ctx["task"].task_id
+    assert auth.request_digest
+
+
+def test_a11_authorization_rejects_missing_snapshot():
+    database = str(REAL_DB)
+    ctx = _build_snapshot(database)
+    _accept_phases(database, project_id=ctx["project"].project_id, request_id="nonexistent-request-xyz", phases=ROUTE_A_PHASE_IDS[:11])
+    with pytest.raises(RouteAA11Error, match="No persisted Snapshot"):
+        authorize_route_a_execution(
+            database=database,
+            project_id=ctx["project"].project_id,
+            request_id="nonexistent-request-xyz",
+            snapshot_id="pcs_does_not_exist",
+            plan_id=ctx["plan"].plan_id,
+            task_id=ctx["task"].task_id,
+            principal_id="scc-owner",
+            idea="Authorize the exact Snapshot for Route A execution.",
+            policy_version="scc-route-a-a11-v1",
+            max_tokens=100000,
+            max_cost_microunits=1000000,
+            allowed_actions=("opportunity.evaluate",),
+            allowed_motor_ids=("cayu",),
+            authorization_idempotency_key="route-a-a11-auth-003",
+        )
