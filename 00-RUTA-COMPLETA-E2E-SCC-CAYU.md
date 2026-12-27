@@ -2465,3 +2465,27 @@ Commits:
 ### Estado
 
 El workflow del commit `4acb230` estaba en cola al registrar esta sección. La corrección aún no tiene resultado CI. La prueba multiproceso tampoco está aprobada. El siguiente control debe confirmar que el payload completo de SCC atraviesa el contrato CAYU y que no se ha debilitado la validación de campos inesperados o incompletos.
+
+
+## 56. Separación entre contrato Route C HTTP y compatibilidad de pruebas del bridge — 2026-12-27
+
+### Evidencia CI
+
+Los workflows #2849/#2850 (commits `10863d3` y `cc38c72`) fallaron en CAYU App. La causa observada en los logs fue que `_task_input()` exigía cuatro campos Route C para todos los llamadores internos, incluido el trío de campos de ámbito Snapshot que usan pruebas unitarias del bridge. El requisito adicional `project_context_snapshot` rompió las pruebas de replay, SQLite concurrente, recuperación post-commit y multiproceso. También se observaron fallos de la E2E HTTP y del bridge real por esa incompatibilidad.
+
+### Corrección
+
+Se separó el contrato de ámbito Route C del objeto Snapshot completo:
+
+- Los tres campos de ámbito (`snapshot_id`, `snapshot_digest_sha256`, `authorized_workstream_ids`) continúan siendo un grupo indivisible.
+- Si el objeto `project_context_snapshot` está presente, se valida como objeto y se comprueba que su ID y digest coincidan con el ámbito autorizado.
+- El endpoint HTTP de CAYU conserva la validación estricta del payload completo que SCC envía, incluido el objeto Snapshot persistido.
+- Los llamadores internos de pruebas del bridge que ejercitan solamente el contrato de ámbito no quedan obligados a construir un Snapshot HTTP.
+
+Se actualizaron los fixtures de `test_opportunity_dispatch.py` para representar también metadatos de autorización y Snapshot completo cuando corresponda.
+
+Commit de corrección del bridge: `c743037fb8dd793253855629edaf65c1bc26d2b8`.
+
+### Estado
+
+La corrección todavía no tiene resultado CI al registrar esta sección. No se declara aprobada la E2E. El siguiente control es comprobar que recuperan las pruebas unitarias de creación/replay nativo y SQLite, y que el ciclo HTTP multiproceso supera el despacho.
