@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scc_core.errors import ConflictError, ValidationError
+from scc_core.errors import ConflictError, NotFoundError, ValidationError
 from scc_core.quality_director import QualityDirectorStore
 from scc_core.store import SQLiteStore
 
@@ -432,7 +432,7 @@ if __name__ == "__main__":
         )
         self.assertEqual(verified["verification_id"], verification_id)
         self.assertEqual(verified["result"], "PASS")
-        with self.assertRaisesRegex(Exception, "not found"):
+        with self.assertRaisesRegex(NotFoundError, "not found"):
             self.qcid.require_independent_pass(
                 assessment_id=assessment.assessment_id,
                 project_id="another-project",
