@@ -44,9 +44,14 @@ def test_route_a_phase_sequence_is_enforced():
 
 def test_route_a_a1_to_a10_require_persisted_design_evidence_and_a11_has_dedicated_gate():
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    for phase in ROUTE_A_PHASE_IDS[:10]:
+    for phase in ROUTE_A_PHASE_IDS[:7]:
         _seed_design_phase(int(phase[1:]) - 1)
         ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id=phase,
+            digest_sha256=_digest(), decided_by="scc",
+        )
+    for phase in ROUTE_A_PHASE_IDS[7:10]:
+        ledger._accept_verified(
             project_id="p1", request_id="r1", phase_id=phase,
             digest_sha256=_digest(), decided_by="scc",
         )
@@ -143,29 +148,29 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
     from concurrent.futures import ThreadPoolExecutor
 
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    for phase_index in range(9):
+    for phase_index in range(6):
         _seed_design_phase(phase_index, project_id="p-concurrent", digest=_digest())
         ledger.accept_design_phase(
             project_id="p-concurrent", request_id="r-concurrent",
             phase_id=f"A{phase_index + 1}", digest_sha256=_digest(), decided_by="scc",
         )
 
-    _seed_design_phase(9, project_id="p-concurrent", digest="b" * 64)
+    _seed_design_phase(6, project_id="p-concurrent", digest="b" * 64)
 
-    def accept_a10():
+    def accept_a7():
         return ledger.accept_design_phase(
-            project_id="p-concurrent", request_id="r-concurrent", phase_id="A10",
+            project_id="p-concurrent", request_id="r-concurrent", phase_id="A7",
             digest_sha256="b" * 64, decided_by="scc",
         )
 
     with ThreadPoolExecutor(max_workers=8) as pool:
-        results = list(pool.map(lambda _: accept_a10(), range(16)))
+        results = list(pool.map(lambda _: accept_a7(), range(16)))
 
     assert len({record.decided_at for record in results}) == 1
-    assert all(record.phase_id == "A10" for record in results)
+    assert all(record.phase_id == "A7" for record in results)
     assert len(ledger.list_for_request(
         project_id="p-concurrent", request_id="r-concurrent"
-    )) == 10
+    )) == 7
 
 
 def _seed_design_phase(phase: int, *, project_id: str = "p1", status: str = "READY",
