@@ -681,7 +681,7 @@ def test_real_governed_dispatch_resolves_exact_persisted_snapshot(tmp_path):
     resolved = PersistedSnapshotResolver(str(database))(intent)
 
     assert resolved == snapshot
-    assert intent.approved_snapshot_digest == snapshot["snapshot_digest"]
+    assert intent.approved_snapshot_digest == snapshot["snapshot_digest"].removeprefix("sha256:")
     assert runtime.submit_calls == 1
 
 
