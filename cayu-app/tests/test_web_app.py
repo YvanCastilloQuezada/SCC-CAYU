@@ -165,7 +165,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         "request_id": "request-1",
         "authorization_ref": "auth-1",
         "snapshot_id": "pcs-1",
-        "snapshot_digest": "sha256:" + "b" * 64,
+        "snapshot_digest_sha256": "b" * 64,
         "artifact_id": "art-1",
         "artifact_store_id": "local-artifact-store",
         "content_digest_sha256": content_digest,
@@ -188,7 +188,11 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
             "scc_task_id": "scc-task-1",
             "request_id": "request-1",
             "snapshot_id": "pcs-1",
-            "snapshot_digest": "sha256:" + "b" * 64,
+            "snapshot_digest_sha256": "b" * 64,
+            "context": {
+                "snapshot_id": "pcs-1",
+                "snapshot_digest": "b" * 64,
+            },
         },
         metadata={
             "scc_dispatch_intent_id": "intent-1",
@@ -201,7 +205,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
             "dispatch_intent_id": "intent-1",
             "request_digest": "a" * 64,
             "snapshot_id": "pcs-1",
-            "snapshot_digest": "sha256:" + "b" * 64,
+            "snapshot_digest": "b" * 64,
             "runtime_execution_id": "scc-opportunity-intent-1",
             "receipt": receipt,
         },
@@ -224,7 +228,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
                 metadata={
                     "dossier_digest_sha256": "d" * 64,
                     "snapshot_id": "pcs-1",
-                    "snapshot_digest": "sha256:" + "b" * 64,
+                    "snapshot_digest": "b" * 64,
                 },
             )
             return SimpleNamespace(
@@ -269,7 +273,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         assert body["artifact_id"] == "art-1"
         assert body["content_digest_sha256"] == content_digest
         assert body["snapshot_id"] == "pcs-1"
-        assert body["snapshot_digest"] == "sha256:" + "b" * 64
+        assert body["snapshot_digest"] == "b" * 64
         assert base64.b64decode(body["content_base64"]) == content
 
 
