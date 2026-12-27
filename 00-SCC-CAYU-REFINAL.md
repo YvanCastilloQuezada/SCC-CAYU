@@ -1,3 +1,36 @@
+## Estado consolidado de capacidades — 2026-12-27
+
+> **Declaración vigente de implementación e integración.** Esta sección es la referencia de estado para la raíz del repositorio y prevalece sobre fotografías históricas que sigan describiendo componentes ya integrados como si fueran módulos aislados. “Implementado e integrado” describe la presencia de código y su conexión arquitectónica/funcional; no equivale automáticamente a aceptación E2E ni a habilitación productiva.
+
+| Capacidad | Estado de implementación | Límite de aceptación que se mantiene |
+|---|---|---|
+| Memory Manager y memoria de proyectos | **Implementado e integrado** | Validar recuperación/persistencia en el recorrido E2E y tras reinicio. |
+| Copilot | **Implementado e integrado** | Verificar composición de deployment y sesión conversacional en el despliegue objetivo. |
+| Project Director | **Implementado e integrado** | La dirección no sustituye las decisiones ni autorizaciones SCC. |
+| Agent Selector / Agent Director | **Implementado e integrado** | La selección debe quedar ligada a catálogo, encargo, manifiesto y asignación autorizada. |
+| Prompt Director | **Implementado e integrado** | Verificar digest, versión y consumo del manifiesto en el dispatch real. |
+| QCID | **Implementado e integrado** | La evaluación/aceptación debe consumir evidencia real y mantener revisión independiente. |
+| Project Director — optimización de nueve pasos | **Implementado e integrado** | El expediente debe conservar los nueve pasos, supuestos, autorización requerida y resultado posterior. |
+| Rutas A/B/C | **Implementado e integrado** | Verificar enforcement transaccional de fases/gates y sus pruebas de secuencia/recovery. |
+| Discovery y evaluación de inversión | **Implementado e integrado** | La decisión de inversión sigue siendo distinta de la autorización de ejecución. |
+| SCC Governance | **Implementado e integrado** | Identidad humana productiva y políticas contextuales siguen sujetas a aceptación de deployment. |
+| CAYU 0.28.0 | **Implementado e integrado** | Único motor operativo; verificar runtime y worker en procesos independientes. |
+| Model Registry V3–V6 | **Implementado e integrado** | Verificar selección efectiva y consumo por Agent Selector/Prompt Director/CAYU; no crear otro registry. |
+| Snapshot, autorización e identidad HMAC | **Implementado e integrado** | Una autorización original ligada al Snapshot/digest exactos; identidad verificada por SCC. |
+| Despacho nativo y recibo v2 | **Implementado e integrado** | TaskCreationOperation está conectado al despacho de oportunidad; falta acreditar la cadena completa y su readback E2E. |
+| Ejecución empresarial SCC → CAYU → SCC | **Implementada e integrada como flujo de sistema** | **E2E integral todavía no aceptada:** falta una corrida reproducible con SCC HTTP, CAYU HTTP, worker nativo, ArtifactStore, recibo/readback, reconciliación y recovery sin duplicados. |
+
+### Regla de lectura del estado
+
+- No volver a tratar las quince capacidades como quince diseños pendientes ni crear implementaciones paralelas.
+- El trabajo restante es cerrar wiring específico, pruebas de integración y aceptación E2E; corregir código solo donde una prueba o inspección actual demuestre una brecha.
+- Los tests escritos, CI de otro SHA, mocks y pruebas unitarias no se presentan como E2E real.
+- Producción continúa separada de la aceptación de integración; no habilitarla por cambiar esta documentación.
+- SQLite es la persistencia prevista; no introducir PostgreSQL ni una segunda base de gobierno.
+- SCC conserva autoridad de gobierno y CAYU 0.28.0 es el único motor operativo.
+
+---
+
 # 00 — SCC-CAYU REFINAL
 ## Documento rector vivo: empresa, arquitectura, estado y plan integral de evolución
 
