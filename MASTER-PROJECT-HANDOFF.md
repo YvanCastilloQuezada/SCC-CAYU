@@ -2252,3 +2252,35 @@ Validation: source and test changes were committed through the repository
 connector. No pytest, local runtime, workflow or E2E execution was performed
 for these commits. Test status is NOT_RUN. PR #1 remains open/Draft; no merge
 or production execution was performed.
+
+## 14. Acceptance replay after terminal transition — 2026-12-27
+
+GitHub Actions Tests #2690 (run `52063960556`) exposed a regression in the
+new exact acceptance replay test: the first `ACCEPTED` decision correctly
+moved the Snapshot to terminal status `ACCEPTED`, but a subsequent identical
+replay was rejected by the precondition requiring status `VERIFIED` before
+the existing acceptance row was checked. The governance suite reported
+745 passed, 48 subtests passed and 1 failed.
+
+Correction committed:
+- `73bbd094aecdc442190b36abf3b7dc6c1b47b95d` —
+  `fix(scc): allow exact acceptance replay after terminal state`.
+- `accept()` now checks an existing decision after validating Snapshot ID
+  and digest, before requiring the initial `VERIFIED` state for a new
+  decision. An exact replay (same digest, result, canonical evidence and
+  accepting principal) returns the original acceptance ID; a conflicting
+  replay remains rejected. A new acceptance still requires `VERIFIED`.
+
+CI #2690 results:
+- CAYU app: SUCCESS (`cayu check`, pytest and OPC ArtifactStore adapter tests).
+- SCC container: SUCCESS (build and isolated liveness smoke).
+- OPC Agents: SUCCESS (unit tests and Route A intake persistence regressions).
+- SCC Governance: FAILURE, specifically
+  `test_snapshot_acceptance_exact_replay_returns_original_record`.
+  The failure was due to the ordering described above, not an unrelated test
+  failure. Full suite: 745 passed, 48 subtests passed, 1 failed.
+
+The correction has been pushed to the canonical integration branch. Its
+follow-up CI result is not yet known at the time of this entry. No local
+pytest execution is claimed. PR #1 remains Draft/unmerged; C15 E2E remains
+unaccepted and production remains disabled.
