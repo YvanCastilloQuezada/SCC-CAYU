@@ -905,3 +905,29 @@ def test_scc_governed_http_cycle_rejects_payload_snapshot_mismatch():
         assert "does not match the expected Snapshot" in str(exc)
     else:
         raise AssertionError("governed dispatch must reject a substituted Snapshot")
+
+
+def test_harness_starts_specification_worker_as_independent_process(tmp_path, monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    marker = tmp_path / "specification-worker.ready"
+    harness = orchestrator.ThreeProcessHarness(
+        environment={
+            "SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE": str(marker),
+        }
+    )
+    calls = []
+    process = object()
+
+    def start(role, *, port=None):
+        calls.append((role, port))
+        return process
+
+    monkeypatch.setattr(harness, "_start", start)
+    monkeypatch.setattr(orchestrator, "wait_for_file", lambda path, child: calls.append((str(path), child)))
+
+    assert harness.start_specification_worker() is process
+    assert calls == [
+        ("cayu-specification-worker", None),
+        (str(marker.resolve()), process),
+    ]
