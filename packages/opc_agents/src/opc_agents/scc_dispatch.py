@@ -131,9 +131,17 @@ class SCCDispatchClient:
                 status = getattr(response, "status", 200)
                 raw = response.read()
         except HTTPError as exc:
-            raise SCCDispatchAPIError(
-                f"SCC dispatch API returned HTTP {exc.code}"
-            ) from exc
+            message = f"SCC dispatch API returned HTTP {exc.code}"
+            if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
+                try:
+                    error_body = json.loads(exc.read().decode("utf-8"))
+                except (UnicodeDecodeError, json.JSONDecodeError, OSError):
+                    error_body = None
+                if isinstance(error_body, dict):
+                    detail = error_body.get("detail") or error_body.get("error")
+                    if isinstance(detail, str) and detail.strip():
+                        message = f"{message}: {detail[:512]}"
+            raise SCCDispatchAPIError(message) from exc
         except (URLError, TimeoutError, OSError) as exc:
             raise SCCDispatchAPIError(
                 "SCC dispatch API is unavailable; submission state must be reconciled"
