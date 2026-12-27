@@ -24,6 +24,10 @@ El motor representa magnitudes mediante exponentes de longitud, masa y tiempo, c
 
 Esto es una base de ingeniería, no un catálogo completo de unidades AEC. Faltan, entre otros, temperatura con conversiones afines, ángulos explícitos, corriente eléctrica, energía, potencia, densidad y unidades compuestas de uso regional. Debe revisarse el tratamiento de precisión y tolerancias antes de ampliar el catálogo.
 
+### Contratos de datos versionados
+
+Se añadieron esquemas Zod estrictos en `aec-calculator-contracts.ts` para `quantity.v1`, `calculation-result.v1`, `plot-series.v1` y `scene-model.v1`. Los contratos verifican valores finitos, dimensiones acotadas, tamaños de series y referencias de aristas a vértices existentes. Son contratos de intercambio y validación; no implican que el motor 3D ni la persistencia estén implementados.
+
 ### Visualización incorporada
 
 - Gráfico cartesiano 2D para expresiones `f(x)`.
@@ -33,7 +37,7 @@ Esto es una base de ingeniería, no un catálogo completo de unidades AEC. Falta
 
 ## Pruebas y estado de calidad
 
-Se añadió `aec-calculator-engine.test.ts` con pruebas del parser y las magnitudes: precedencia aritmética, asociatividad derecha de potencias, precedencia unaria, trigonometría, logaritmos, conversión SI, unidades compuestas, conservación dimensional de `sqrt`/`abs`, rechazo de dimensiones incompatibles, símbolos desconocidos, división por cero y límites de complejidad. Se ejecuta con `npm run test:engine` usando el test runner nativo de Node 24 y el borrado de tipos de TypeScript.
+Se añadió `aec-calculator-engine.test.ts` con pruebas del parser, las magnitudes y los contratos versionados: precedencia aritmética, asociatividad derecha de potencias, precedencia unaria, trigonometría, logaritmos, conversión SI, unidades compuestas, conservación dimensional de `sqrt`/`abs`, rechazo de dimensiones incompatibles, símbolos desconocidos, división por cero y límites de complejidad, y validación de cantidades, resultados, series y referencias de geometría. Se ejecuta con `npm run test:engine` usando el test runner nativo de Node 24 y el borrado de tipos de TypeScript.
 
 La interfaz está conectada a la navegación del frontend de CAYU. El render inicial y los cambios de expresión/figura disparan ahora el dibujo de gráfico y escena. El primer CI de frontend encontró dos errores TypeScript (`useEffect` no usado y `drawScene` no usado); ambos se corrigieron en commits posteriores y se añadió la suite unitaria al workflow. **La validación de esos commits nuevos aún está pendiente de un CI que los incluya.** No se declara una ejecución local ni una validación visual en navegador.
 
