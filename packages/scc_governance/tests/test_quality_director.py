@@ -352,7 +352,7 @@ class QualityDirectorStoreTests(unittest.TestCase):
             )
             replay = self.qcid.record_reconciled_execution_assessment(
                 intent_id="intent-e2e-001",
-                lifecycle_stage="EXECUTION_RESULT",
+                lifecycle_stage="different-display-label",
                 lifecycle_stage_id="EJECUCION",
                 assessor_id="quality-assessor",
             )
