@@ -307,13 +307,13 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             or receipt.get("scc_task_id") != task.input.get("scc_task_id")
             or receipt.get("request_id") != task.input.get("request_id")
             or receipt.get("authorization_ref") != task.input.get("authorization_ref")
-            or receipt.get("snapshot_id") != (task.input.get("context") or {}).get("snapshot_id")
-            or receipt.get("snapshot_digest") != (task.input.get("context") or {}).get("snapshot_digest")
+            or receipt.get("snapshot_id") != task.input.get("snapshot_id")
+            or receipt.get("snapshot_digest") != task.input.get("snapshot_digest")
             or result.get("authorization_id") != task.input.get("authorization_ref")
             or result.get("dispatch_intent_id") != task.input.get("dispatch_intent_ref")
             or result.get("request_digest") != task.input.get("request_digest")
-            or result.get("snapshot_id") != (task.input.get("context") or {}).get("snapshot_id")
-            or result.get("snapshot_digest") != (task.input.get("context") or {}).get("snapshot_digest")
+            or result.get("snapshot_id") != task.input.get("snapshot_id")
+            or result.get("snapshot_digest") != task.input.get("snapshot_digest")
             or result.get("runtime_execution_id") != task.id
         ):
             raise HTTPException(status_code=409, detail="receipt-bound artifact identity mismatch")
