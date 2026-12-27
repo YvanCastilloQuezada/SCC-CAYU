@@ -161,7 +161,8 @@ def build_app():
         "sdlc.financial_feasibility",
         "sdlc.red_team",
         "sdlc.committee_moderator",
-        "scc.reviewer",\n        "sdlc.business_analyst",
+"scc.reviewer",
+        "sdlc.business_analyst",
     ):
         app.register_agent(
             AgentSpec(name=name, model="scc-e2e-deterministic", provider_name=provider.name)
