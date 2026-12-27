@@ -1278,3 +1278,31 @@ Comparación con `feature/opc-agent-catalog-v1`:
 **Orden de corrección:** (1) restaurar el contrato de seis contribuciones desde la línea canónica PR #1 sin perder Security Gate, worker preflight, receipt v2 ni controles incorporados por PR #58; (2) normalizar el rechazo de contextos no JSON; (3) corregir el test para invocar `measured_model_usage`; (4) corregir configuración de API key y selección explícita de agente en tests CLI; (5) ejecutar workflow completo y revisar cada job.
 
 No se declara CI PASS ni E2E completa. No crear un PR separado para cada fallo; consolidar la reconciliación en la línea canónica PR #1.
+
+
+## Reconciliación selectiva del worker — 2026-12-26
+
+Se integraron en la línea canónica de PR #1 los cambios de observabilidad del worker procedentes de PR #62, sin reemplazar indiscriminadamente el contrato de seis contribuciones.
+
+Cambios:
+- Logging JSONL con flush explícito a stderr para inicio, preflight, claim, autorización, completion y fallos.
+- Security Gate SCC antes de invocar el workflow/modelos.
+- Observaciones SCC mediante el ObservationStore existente; no se crea una base temporal en /tmp.
+- Lease nativo del worker alineado a 1800 segundos.
+- Se conserva `scc.reviewer` como sexto agente obligatorio.
+- Se conserva el punto de inyección de preflight para harnesses herméticos; el default productivo sigue siendo fail-closed.
+- Se añade prueba de rechazo de prompt injection antes de ejecutar el workflow y se corrige el fixture de preflight para incluir al revisor SCC.
+
+Archivos:
+- `cayu-app/operations/opportunity_worker.py`
+- `cayu-app/tests/test_opportunity_worker.py`
+- `packages/scc_governance/src/scc_core/security_gate.py`
+- `packages/scc_governance/src/scc_core/observation_store.py`
+
+Commits:
+- Worker: `007ba0d3f477d7edcdf8ba09e766961d24a1be65`
+- Tests: `1f9d0942e56ab81d8bef9377a8bd3b45b607f466`
+
+**Validación pendiente:** estos commits están en el HEAD actualizado de PR #1, pero todavía no hay un workflow CI asociado visible. No se declara suite aprobada ni E2E. La integración de PR #62 continúa siendo selectiva; no se fusiona su worker de cinco agentes porque eliminaba el requisito `scc.reviewer`.
+
+**Dependencias:** `cayu-app/pyproject.toml` ya declara `cayu[otel,server]==0.28.0`, sin extra PostgreSQL. El `uv.lock` de esta rama todavía incluye `postgres`, `psycopg` y `psycopg-pool`; regenerar con `uv lock` y validar `uv lock --check` en el checkout correcto. Prohibida la edición manual del lock.
