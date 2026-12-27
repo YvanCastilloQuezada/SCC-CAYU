@@ -2609,3 +2609,10 @@ Commits: `92aadb8b`, `dc194c8a`, `2d1de725`, `849c35a7`, `0c20432e`, `6dd2f612`.
 El CI del commit `002f5cf5` falló durante la colección de pruebas, antes de ejecutar los tests CAYU: `e2e_support/runtime.py` tenía un bloque `AgentSpec` con secuencias literales `\\n`, causando `SyntaxError`. SCC Governance, OPC Agents y SCC container finalizaron correctamente; el job CAYU App falló en la etapa pytest.
 
 Se corrigió el bloque de registro de agentes y se ordenaron los imports. Commit: `bde04a92a8647ab5523bf78864a2065003bb3246`. El nuevo workflow `52190861773` está queued; no existe todavía resultado de pruebas para este commit. El trabajo permanece en PR Draft y no habilita ejecución productiva ni aceptación E2E integral.
+
+
+## 2026-12-27 — Fallo CI y corrección de compatibilidad del proveedor E2E
+
+El workflow `52190892587` terminó con CAYU App fallido (104 passed, 6 failed), mientras OPC Agents, SCC Governance y SCC container pasaron. El log mostró cuatro regresiones del fixture anterior por acceso directo a `request.options` cuando los requests sintéticos legacy no exponen ese atributo. También mostró dos fallos de schema porque los IDs `E2E-BA-001` y `E2E-SA-001` no cumplen el patrón contractual de identificador.
+
+Se cambió el acceso a metadata a `getattr(request, "options", {})` y se corrigieron los IDs a `E2EBA-001` y `E2ESA-001`. Commits: `2e34ec60`, `5b5b6886`. El siguiente CI todavía debe validar estos cambios. La generación multi-especialista y la validación estructural permanecen parciales hasta que pasen las pruebas; la trazabilidad automática requisito → prueba → evidencia y el E2E integral siguen pendientes.
