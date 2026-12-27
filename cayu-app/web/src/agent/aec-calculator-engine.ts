@@ -18,7 +18,7 @@ type Token = { kind: "number" | "name" | "op"; value: string };
 function tokenize(source: string): Token[] {
   if (source.length > 512) throw new Error("Expresión demasiado larga (máximo 512 caracteres).");
   const tokens: Token[] = [];
-  const re = /\\s*(?:(\\d+(?:\\.\\d*)?|\\.\\d+)(?:([eE][+-]?\\d+))?|([A-Za-z][A-Za-z0-9]*)|(.))/gy;
+  const re = /\s*(?:(\d+(?:\.\d*)?|\.\d+)(?:([eE][+-]?\d+))?|([A-Za-z][A-Za-z0-9]*)|(.))/gy;
   let pos = 0;
   while (pos < source.length) {
     re.lastIndex = pos;
