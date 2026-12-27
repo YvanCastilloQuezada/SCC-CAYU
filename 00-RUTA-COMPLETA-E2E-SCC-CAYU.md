@@ -1471,3 +1471,31 @@ Dos servidores OpenAI-compatible requerían simular adicionalmente protocolo, us
 5. Mantener ArtifactStore SQLite-backed/local real, HTTP CAYU real y reconciliación SCC real.
 
 Estado: diseño refinado por inspección de API pública upstream y código del workflow. Aún no implementado ni ejecutado como E2E.
+
+
+---
+
+## 18. Caracterización del servidor CAYU 0.28.0 para harness multiproceso — 2026-12-26
+
+Se inspeccionó la implementación upstream fijada en CAYU 0.28.0, no una versión flotante:
+
+- src/cayu/cli/serve.py: cayu serve resuelve el proyecto, construye la aplicación con build_project_app(project.factory_target, command="Serve") y arma el servidor desde la configuración del proyecto.
+- src/cayu/server/__init__.py: la API pública create_server(app, config=...) construye el servidor FastAPI del runtime CAYU; mount_cayu(...) es la API pública para montar CAYU en una aplicación FastAPI anfitriona.
+- src/cayu/cli/worker.py: cayu worker <name> carga el target registrado en [tool.cayu.workers], construye la aplicación desde [tool.cayu].factory en el proceso worker y ejecuta el target mediante el loop nativo de workers.
+- El proyecto canónico registra app:build_app, operations.opportunity_worker:run_opportunity_worker e integrations.http:build_router; build_app() expone inyección de provider, stores y ArtifactStore como seams explícitos de composición.
+
+### Consecuencia para el harness
+
+La prueba no debe volver a implementar el servidor ni el loop de worker. El worker debe iniciarse mediante el comando CAYU nativo, o invocar su entrypoint registrado con la misma semántica de proceso y cierre del CLI. El proceso HTTP debe usar el servidor público CAYU 0.28.0 y montar el router real integrations.http:build_router; no se debe reintroducir el wrapper histórico scripts/run_cayu_http_server.py.
+
+Existe una limitación concreta: el factory de proyecto estándar no acepta argumentos de provider desde el CLI. El harness scripted necesita una composición de prueba aislada que construya build_app(provider=ScriptedModelProvider(...)) en el proceso worker y comparta la misma SQLite y ArtifactStore durables con el proceso HTTP. Esta composición debe usar las APIs públicas de servidor CAYU, no alterar el factory productivo ni introducir un bypass por variable de entorno.
+
+### Trabajo todavía requerido
+
+1. Confirmar en código y prueba el modo correcto de montar el router de proyecto en el servidor CAYU 0.28.0 creado desde una app inyectada; comprobar lifecycle y cierre.
+2. Implementar un runner de test por proceso que use el provider scripted con seis salidas estructuradas, preservando el worker nativo, el task store y el ArtifactStore reales.
+3. Añadir la E2E multiproceso SCC + CAYU HTTP + CAYU worker y probar la lectura autenticada del recibo/artefacto y reconciliación.
+4. Añadir reinicio/replay y comprobar que el mismo intent conserva una autorización y una única tarea nativa.
+5. Ejecutar CI y registrar logs/resultados. No marcar la E2E como PASS hasta completar todos los puntos.
+
+**Estado:** API pública de servidor y entrypoint nativo del worker identificados en fuente upstream CAYU 0.28.0. Esto es caracterización de API, no prueba ejecutada. E2E completa: NOT RUN. Producción: no habilitada.
