@@ -335,10 +335,12 @@ class QualityDirectorStore:
                               lifecycle_stage_id,artifact_ref,artifact_digest,
                               assessor_id,created_at
                        FROM qcid_assessments
-                       WHERE project_id=? AND artifact_ref=? AND lifecycle_stage=?
+                       WHERE project_id=? AND artifact_ref=?
                          AND COALESCE(lifecycle_stage_id,'')=COALESCE(?,'')
+                         AND (? IS NOT NULL OR lifecycle_stage=?)
                        ORDER BY created_at,assessment_id""",
-                    (project, artifact_ref, stage, canonical_stage_id),
+                    (project, artifact_ref, canonical_stage_id,
+                     canonical_stage_id, stage),
                 ).fetchall()
                 if len(existing_rows) > 1:
                     raise ConflictError(
