@@ -725,7 +725,7 @@ def _persisted_resolver_fixture(tmp_path):
         intent_id="intent-resolver-1",
         authorization_id=authorization.authorization_id,
         project_id=project.project_id,
-        plan_id="plan-resolver-1",
+        plan_id=plan.plan_id,
         task_id=task.task_id,
         request_digest=dispatch_digest,
         approved_snapshot_digest=snapshot["snapshot_digest"].removeprefix("sha256:"),
