@@ -320,24 +320,64 @@ class QualityDirectorStore:
         ):
             raise ConflictError("Reconciled execution proof has an invalid evidence digest")
         digest = proof_digest
-        item = QualityAssessment(
-            new_id("qca"), project, stage, artifact_ref, digest,
-            assessor, utc_now(), canonical_stage_id,
-        )
         with closing(self._connect()) as conn:
-            if not conn.execute(
-                "SELECT 1 FROM projects WHERE project_id=?", (project,)
-            ).fetchone():
-                raise NotFoundError("Project not found")
-            conn.execute(
-                """INSERT INTO qcid_assessments
-                   (assessment_id,project_id,lifecycle_stage,lifecycle_stage_id,
-                    artifact_ref,artifact_digest,assessor_id,created_at)
-                   VALUES(?,?,?,?,?,?,?,?)""",
-                (item.assessment_id, item.project_id, item.lifecycle_stage,
-                 item.lifecycle_stage_id, item.artifact_ref, item.artifact_digest,
-                 item.assessor_id, item.created_at),
-            )
+            # Serialize retries from independent SCC API workers. The identity
+            # of a reconciled assessment is the durable execution evidence plus
+            # its canonical lifecycle stage, not a client-generated request ID.
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if not conn.execute(
+                    "SELECT 1 FROM projects WHERE project_id=?", (project,)
+                ).fetchone():
+                    raise NotFoundError("Project not found")
+                existing_rows = conn.execute(
+                    """SELECT assessment_id,project_id,lifecycle_stage,
+                              lifecycle_stage_id,artifact_ref,artifact_digest,
+                              assessor_id,created_at
+                       FROM qcid_assessments
+                       WHERE project_id=? AND artifact_ref=? AND lifecycle_stage=?
+                         AND COALESCE(lifecycle_stage_id,'')=COALESCE(?,'')
+                       ORDER BY created_at,assessment_id""",
+                    (project, artifact_ref, stage, canonical_stage_id),
+                ).fetchall()
+                if len(existing_rows) > 1:
+                    raise ConflictError(
+                        "Duplicate reconciled QCID assessments already exist for this execution stage"
+                    )
+                if existing_rows:
+                    row = existing_rows[0]
+                    exact_replay = (
+                        row["artifact_digest"] == digest
+                        and row["assessor_id"] == assessor
+                    )
+                    if not exact_replay:
+                        raise ConflictError(
+                            "Reconciled QCID assessment replay conflicts with persisted evidence or assessor"
+                        )
+                    item = QualityAssessment(
+                        row["assessment_id"], row["project_id"],
+                        row["lifecycle_stage"], row["artifact_ref"],
+                        row["artifact_digest"], row["assessor_id"],
+                        row["created_at"], row["lifecycle_stage_id"],
+                    )
+                else:
+                    item = QualityAssessment(
+                        new_id("qca"), project, stage, artifact_ref, digest,
+                        assessor, utc_now(), canonical_stage_id,
+                    )
+                    conn.execute(
+                        """INSERT INTO qcid_assessments
+                           (assessment_id,project_id,lifecycle_stage,lifecycle_stage_id,
+                            artifact_ref,artifact_digest,assessor_id,created_at)
+                           VALUES(?,?,?,?,?,?,?,?)""",
+                        (item.assessment_id, item.project_id, item.lifecycle_stage,
+                         item.lifecycle_stage_id, item.artifact_ref, item.artifact_digest,
+                         item.assessor_id, item.created_at),
+                    )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
         return item
 
     def add_finding(self, *, assessment_id: str, severity: str, category: str,
