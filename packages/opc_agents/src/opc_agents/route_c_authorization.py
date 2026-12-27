@@ -1,6 +1,6 @@
 """SCC-owned C11 authorization producer for an accepted Route C baseline.
 
-This application service bridges the human C6/C10 lifecycle ledger to the
+This application service bridges the governed C6/C10 lifecycle ledger to the
 canonical SCC execution-governance store. It never runs in CAYU and never
 creates a parallel authorization ledger.
 """
@@ -68,7 +68,7 @@ class RouteCExecutionAuthorizationService:
         authorization_idempotency_key: str,
         dispatch_idempotency_key: str,
     ) -> RouteCAuthorizationResult:
-        """Verify human C6/C10 approvals, evaluate policy, then persist SCC auth+intent.
+        """Verify exact C6/C10 governance decisions, evaluate policy, then persist SCC auth+intent.
 
         C11's final dossier is built after this method returns, using the
         returned authorization and intent references. This avoids the previous
