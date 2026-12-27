@@ -2353,3 +2353,35 @@ La prueba `test_three_independent_processes_start_against_isolated_sqlite_stores
 - No habilitar ejecución productiva ni fusionar PR #63 como sustituto de aceptación E2E.
 
 **Conclusión al corte:** CI del HEAD de PR #63 está aprobado (4/4). La preparación SCC y el harness multiproceso existen, pero no están conectados aún en una prueba positiva de extremo a extremo. La E2E integral continúa **NO APROBADA** hasta demostrar ejecución, recibo durable, artefacto, reconciliación y recovery tras reinicio en procesos independientes.
+
+
+## 52. Extracción del preparador SCC reutilizable — 2026-12-27
+
+Se extrajo la preparación del expediente gobernado desde la prueba autocontenida hacia `packages/scc_governance/src/scc_core/e2e_fixture.py`, mediante la función `prepare_governed_e2e_fixture(database_path)`.
+
+El helper reutiliza los stores y constructores de dominio ya existentes. No añade endpoints HTTP ni persiste registros de negocio mediante SQL directo. Construye el mismo expediente de prueba:
+- proyecto, tarea, acceso OWNER, objetivo y plan publicado;
+- fuentes y candidatos de memoria aceptados;
+- baseline aprobado con alcance, prompt package, criterios, evidencias y presupuesto;
+- Snapshot construido y persistido mediante los componentes canónicos;
+- autorización ALLOW única y DispatchIntent asociado.
+
+El helper devuelve un contrato de fixture con:
+- ruta de la SQLite;
+- `project_id`, `plan_id`, `task_id`, `request_id` e `idea`;
+- Snapshot verificado;
+- objeto de autorización e intent;
+- `dispatch_payload` correlacionado con la autorización y el Snapshot.
+
+La prueba `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py` se redujo a consumir el helper y verificar la correlación del resultado, evitando mantener dos implementaciones de la preparación.
+
+### Commits de implementación
+
+- `a3cceb12ae5cda5384138d4b70b8e452845a0212`: añade `scc_core/e2e_fixture.py`.
+- `e09e00ad3a58692d8df32d7f2b63db838b758467`: adapta la prueba de SCC para consumir el helper.
+
+### Límite y siguiente paso
+
+Esta extracción habilita la reutilización desde la suite de CAYU, pero todavía no conecta el helper con una prueba E2E de tres procesos. Antes de afirmar integración, la suite de CAYU debe importar y consumir el helper desde su entorno CI, arrancar los procesos con credenciales separadas, y ejecutar despacho, worker, recibo, artefacto y reconciliación.
+
+**Estado:** helper reusable implementado en la rama; CI de estos dos commits pendiente de resultado. E2E multiproceso integral NO APROBADA.
