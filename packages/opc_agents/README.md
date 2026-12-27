@@ -192,3 +192,11 @@ request, verify its authorization receipt, and only then call the CAYU enqueue
 adapter. The enqueue function is not an authorization mechanism and must not be
 exposed directly to untrusted HTTP callers. See
 docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md and docs/SCC_CAYU_OPPORTUNITY_WORKER.md.
+
+### Internal lifecycle policy integration
+
+`LifecycleGovernanceService.advance_by_policy()` evaluates an already validated dossier/review pair using the separate `LifecycleDecisionPolicy` contract. It writes the policy decision and, only for an accepted `APPROVED` result, the lifecycle transition to the existing `SQLiteGovernanceStore`.
+
+The deployment must inject both a policy evaluator and a trusted `policy_credential_resolver(project_id)` callback. The callback must return a credential resolved from SCC-owned server-side identity; it must never accept credentials, actor IDs, roles or project grants from HTTP request data. The policy principal must carry `scc.governance.policy.evaluate` and `scc.governance.policy.transition` for the target project.
+
+This is a package-level application seam. It does not imply that an HTTP route or production deployment has been wired to invoke it. The C11 execution policy remains separate and continues to authorize execution, not lifecycle acceptance.
