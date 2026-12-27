@@ -25,7 +25,12 @@ def test_deterministic_provider_returns_schema_shaped_opinion():
 def test_deterministic_provider_selects_red_team_integrator_and_reviewer():
     red_team = _structured_result(_request("refuta independientemente los dictámenes"))
     integrator = _structured_result(_request("consolida sin alterar los dictámenes"))
-    reviewer = _structured_result(_request("independent quality review"))
+    reviewer = _structured_result(_request(
+        "Audita de forma independiente la coherencia del expediente, la "
+        "trazabilidad de afirmaciones a evidencias, cobertura de requisitos "
+        "y pruebas, riesgos y contradicciones. Devuelve approved=false "
+        "si existe cualquier issue critical o important."
+    ))
 
     assert set(red_team) == {
         "summary", "objections", "unresolved_questions", "risks", "affected_opinions"
@@ -52,3 +57,14 @@ def test_provider_execution_identity_is_stable_across_instances():
 
     assert first == second
     assert first.name == "scc_cayu.e2e.scripted_provider"
+
+
+def test_provider_recognizes_actual_reviewer_prompt_without_role_label():
+    prompt = (
+        "Audita de forma independiente la coherencia del expediente, la "
+        "trazabilidad de afirmaciones a evidencias, cobertura de requisitos "
+        "y pruebas, riesgos y contradicciones. Devuelve approved=false "
+        "si existe cualquier issue critical o important."
+    )
+    result = _structured_result(_request(prompt))
+    assert result == {"approved": True, "issues": [], "suggestions": []}
