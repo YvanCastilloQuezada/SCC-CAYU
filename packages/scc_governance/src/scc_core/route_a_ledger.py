@@ -125,6 +125,7 @@ class SQLiteRouteALedger:
         self, *, project_id: str, request_id: str, phase_id: str,
         digest_sha256: str, decided_by: str,
     ) -> RouteAPhaseRecord:
+        phase_index = self._phase_index(phase_id)
         for name, value in (
             ("project_id", project_id), ("request_id", request_id),
             ("decided_by", decided_by),
@@ -259,12 +260,17 @@ class SQLiteRouteALedger:
             raise RouteALedgerError("accept_design_phase only supports canonical A1..A10")
         if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
             raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
-        with self._connect() as conn:
-            row = conn.execute(
-                "SELECT status,evidence_digest,recorded_by FROM design_phase_evidence "
+        try:
+            with self._connect() as conn:
+                row = conn.execute(
+                    "SELECT status,evidence_digest,recorded_by,evidence_json FROM design_phase_evidence "
                 "WHERE project_id=? AND route='A' AND phase=?",
-                (project_id, index),
-            ).fetchone()
+                    (project_id, index),
+                ).fetchone()
+        except sqlite3.OperationalError as exc:
+            if "no such table: design_phase_evidence" in str(exc):
+                raise RouteALedgerError(f"{phase_id} requires persisted DesignStandard phase evidence") from None
+            raise
         if row is None:
             raise RouteALedgerError(f"{phase_id} requires persisted DesignStandard phase evidence")
         if row["status"] != "READY":
