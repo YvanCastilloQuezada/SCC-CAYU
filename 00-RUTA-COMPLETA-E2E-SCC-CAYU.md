@@ -2249,3 +2249,25 @@ Se añadió al job `scc-container` de `.github/workflows/test.yml` un smoke test
 **Frontera que permanece:** `create_deployment_app()` todavía no construye automáticamente los stores OPC, el evaluador de ciclo de vida, la identidad POLICY ni `RouteCLifecycleApplication`. No se ha conectado porque el repositorio no define todavía un proveedor de política de lifecycle desplegable y un resolver de credenciales POLICY de servidor. El smoke test no debe interpretarse como E2E.
 
 **Validación:** cambios de Dockerfile y workflow registrados. No se ha ejecutado Docker build local ni hay resultado CI para este HEAD al momento de documentar.
+
+
+## 48. Vinculación del despacho con Snapshot en la autorización creada por política — 2026-12-27
+
+Se corrigió un hueco en GovernedDispatchCoordinator.dispatch(): cuando la autorización se creaba durante el propio despacho mediante ExecutionPolicy, el coordinador persistía la autorización y el intent sin propagar el Snapshot incluido en el payload. La ruta de autorización preexistente ya soportaba Snapshot, pero la ruta de autorización creada por política no.
+
+Cambio aplicado:
+- Si el payload incluye alcance Snapshot, ahora exige conjuntamente snapshot_id, snapshot_digest_sha256 y authorized_workstream_ids.
+- El coordinador transmite esos tres campos a ExecutionGovernanceStore.authorize().
+- create_intent() hereda el Snapshot, digest y workstreams desde la autorización persistida.
+- La autorización continúa siendo única; el intent no crea una segunda autorización.
+- Los payloads sin alcance Snapshot conservan el comportamiento anterior.
+- Un alcance parcial se rechaza antes de llamar al runtime.
+
+Pruebas añadidas en packages/scc_governance/tests/test_scc_governed_dispatch.py:
+- Persistencia y propagación exacta del Snapshot desde autorización por política hasta el intent.
+- Rechazo de un payload con alcance Snapshot incompleto antes del submit.
+
+Commit de implementación: 34706d863c379f11ad665e73c67d67bce910032a.
+Commit de pruebas: f3107c50540c7dabb264e052fbb9820cc63a088a.
+
+Estado de validación: cambios registrados en la rama pilot/route-a-aec-calculator; no se informa PASS de pytest ni CI hasta obtener el resultado del workflow. Este cambio cierra la propagación del alcance Snapshot en el coordinador; no demuestra todavía que el Snapshot del Design Standard esté validado por el productor de autorización ni que la E2E multiproceso se haya completado.
