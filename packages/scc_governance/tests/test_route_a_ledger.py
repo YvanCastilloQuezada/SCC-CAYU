@@ -109,3 +109,29 @@ def test_route_a_phase_replay_is_idempotent_but_changed_decision_is_rejected():
             project_id="p1", request_id="r1", phase_id="A1",
             digest_sha256="b" * 64, decided_by="scc",
         )
+
+
+
+@pytest.mark.parametrize("bad_digest", ["A" * 64, "g" * 64, "a" * 63, "a" * 65, ""])
+def test_route_a_rejects_noncanonical_phase_digest(bad_digest):
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    with pytest.raises(RouteALedgerError, match="lowercase SHA-256"):
+        ledger.accept(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256=bad_digest, decided_by="scc",
+        )
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [("project_id", ""), ("request_id", " "), ("decided_by", "")],
+)
+def test_route_a_rejects_missing_phase_identity(field, value):
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    args = {
+        "project_id": "p1", "request_id": "r1", "phase_id": "A1",
+        "digest_sha256": _digest(), "decided_by": "scc",
+    }
+    args[field] = value
+    with pytest.raises(RouteALedgerError, match=f"{field} must be a non-empty string"):
+        ledger.accept(**args)
