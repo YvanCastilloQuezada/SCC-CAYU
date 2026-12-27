@@ -313,6 +313,17 @@ class SQLiteRouteALedger:
                                    separators=(",", ":"), allow_nan=False)
             if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != snapshots["digest"]:
                 raise RouteALedgerError("A10 technical baseline Snapshot digest is invalid")
+            if manifest.get("route") != "A":
+                raise RouteALedgerError("A10 Snapshot manifest is not bound to Route A")
+            phase_evidence = manifest.get("phase_evidence")
+            snapshot_a10 = phase_evidence.get("9") if isinstance(phase_evidence, dict) else None
+            if (not isinstance(snapshot_a10, dict)
+                    or snapshot_a10.get("status") != "READY"
+                    or snapshot_a10.get("evidence_digest") != digest_sha256
+                    or snapshot_a10.get("evidence") != evidence):
+                raise RouteALedgerError(
+                    "A10 evidence is not bound to the exact frozen Snapshot baseline"
+                )
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
             digest_sha256=digest_sha256, decided_by=decided_by,
