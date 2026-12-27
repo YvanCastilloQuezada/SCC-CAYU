@@ -2668,3 +2668,27 @@ Auditoría de archivos presentes solo en `main`:
 - `scripts/audit_worker.py`: no se incorpora; es un auditor genérico adicional con ruta SQLite predeterminada fija y no forma parte del circuito canónico de reconciliación/ArtifactStore. No se añade un verificador paralelo sin demostrar una necesidad distinta.
 
 La reconciliación incorpora la historia de `main` como segundo padre sin sobrescribir la línea canónica ni fusionar la PR. La PR #1 permanece abierta y en Draft. El merge commit aún requiere CI propio; los resultados verdes de commits anteriores no se atribuyen a este SHA. Próximo gate: confirmar que GitHub marca la PR como integrable y ejecutar los cuatro jobs sobre el HEAD reconciliado antes de continuar con el ensamblaje multiagente.
+
+
+## 24.56 — CI verde del HEAD reconciliado y brecha de coordinación multiagente (2026-12-27)
+
+El HEAD documental `1617e9ccd745b0432b7f8a9be9e06e3ba1e2a54e` completó el workflow `52183461841` con resultado SUCCESS y sus cuatro jobs en verde:
+
+- CAYU app: `cayu check`, suite pytest y pruebas del adaptador OPC ArtifactStore.
+- SCC Governance: suite completa de gobierno.
+- SCC container: validación de Compose, build, arranque, liveness y parada.
+- OPC Agents: suite de agentes y regresiones de persistencia de Route A.
+
+Esto valida el HEAD indicado dentro del alcance del workflow; no demuestra por sí solo el E2E multiproceso integral ni inferencia GPU real. PR #1 sigue abierta, Draft, mergeable y sin fusionar.
+
+### Resultado de la inspección de especificación
+
+Se verificaron los siguientes componentes existentes: `compile_specification_prompt_plan()`, `create_specification_contribution_task()`, `SpecificationContributionWorkflow`, `specification_task_handler()`, `_run_specification_worker()` y `assemble_specification_bundle()`. El worker individual ya persiste un resultado JSON durable en el TaskStore y tiene pruebas de ejecución individual, normalización JSON e idempotencia de enqueue. El ensamblador puro ya valida identidad de proyecto/solicitud/ruta, IDs duplicados, dependencias y reglas de workstreams de Ruta C, y genera digest determinista.
+
+No se encontró todavía una coordinación integrada que, para un plan con múltiples entradas, encole/recupere todas las asignaciones, espere resultados terminales, detecte tareas ausentes o fallidas, valide la correspondencia exacta entre cada resultado y su entrada del plan, ensamble el bundle y lo publique mediante el ArtifactStore existente con readback verificable. No se debe duplicar el ensamblador ni crear otro TaskStore o ArtifactStore.
+
+### Siguiente incremento aprobado técnicamente
+
+Implementar una capa fina de coordinación en `cayu-app/operations` que reutilice el plan del Agent Director, el TaskStore nativo, el worker existente, `assemble_specification_bundle()` y el ArtifactStore del entorno CAYU. El contrato debe incluir: conjunto esperado de task IDs derivado del plan; espera acotada; rechazo explícito de faltantes, estados no completados e identidades/digests discordantes; reconstrucción tipada de contribuciones; publicación idempotente por identidad estable; verificación de bytes y digest mediante readback. Añadir pruebas de múltiples especialistas, incompletitud, fallo, deriva de identidad, replay y lectura durable. La persistencia y el ensamblaje no conceden aprobación SCC ni crean Snapshot/autorización.
+
+No se declara implementado este coordinador en esta sección: aquí queda registrado el resultado de auditoría y el límite preciso del siguiente cambio de código.
