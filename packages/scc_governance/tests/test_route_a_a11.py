@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
+from scc_core.design_standard import DesignStandardStore
 from scc_core.planning import PlannedTask
 from scc_core.project_access import ProjectAccessStore
 from scc_core.project_context_snapshot import ProjectContextSnapshotBuilder, verify_snapshot_digest
@@ -142,16 +143,29 @@ def _build_snapshot(database: str):
 
 
 def _accept_phases(database: str, *, project_id: str, request_id: str, phases: tuple[str, ...]):
+    import hashlib
+    import json
+    import sqlite3
+    DesignStandardStore(database)
     ledger = SQLiteRouteALedger(database)
-    for phase in phases:
-        ledger.accept(
-            project_id=project_id,
-            request_id=request_id,
-            phase_id=phase,
-            digest_sha256="a" * 64,
-            decided_by="scc",
-        )
-
+    with sqlite3.connect(database) as conn:
+        for phase in phases:
+            if phase == "A11":
+                continue
+            index = int(phase[1:]) - 1
+            evidence = {"fixture_phase": phase, "evidence_refs": [f"test:{phase}"]}
+            canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+            digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            conn.execute(
+                "INSERT INTO design_phase_evidence "
+                "(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) "
+                "VALUES(?,?, 'A', ?, 'READY', ?, ?, 'scc-evidence', '2026-12-27T00:00:00+00:00')",
+                (f"fixture-{project_id}-{phase}", project_id, index, canonical, digest),
+            )
+            ledger.accept_design_phase(
+                project_id=project_id, request_id=request_id, phase_id=phase,
+                digest_sha256=digest, decided_by="scc",
+            )
 
 def test_a11_authorization_requires_a1_to_a11_accepted():
     database = str(REAL_DB)
