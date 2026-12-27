@@ -443,6 +443,21 @@ class GovernedDispatchCoordinator:
             "action": action,
             "payload": dispatch_payload,
         }
+        if action == "opportunity.evaluate":
+            # Opportunity intents use the cross-runtime semantic digest contract.
+            # Keep it distinct from the OperationRequest storage-integrity digest.
+            from .execution_governance import opportunity_request_digest
+            digest = opportunity_request_digest(
+                project_id=project_id,
+                plan_id=plan_id,
+                scc_task_id=task_id,
+                request_id=dispatch_payload.get("request_id"),
+                idea=dispatch_payload.get("idea"),
+                context=dispatch_payload.get("context"),
+            )
+        else:
+            digest = self.store.digest_payload(request_data)
+
         if authorization_id is not None:
             if not isinstance(authorization_id, str) or not authorization_id.strip():
                 raise ValidationError("authorization_id is required when supplied")
@@ -489,11 +504,9 @@ class GovernedDispatchCoordinator:
                 raise AuthorizationError("Preapproved authorization does not allow this action")
             if motor_id not in limits.get("allowed_motor_ids", []):
                 raise AuthorizationError("Preapproved authorization does not allow this execution motor")
-            digest = self.store.digest_payload(request_data)
         else:
             if authorization_request_digest is not None or motor_id is not None:
                 raise ValidationError("authorization digest and motor identity require authorization_id")
-            digest = self.store.digest_payload(request_data)
 
         # Resolve an existing logical operation before creating another authorization.
         # Stable retries are read-only; ambiguous submissions may only be repeated
