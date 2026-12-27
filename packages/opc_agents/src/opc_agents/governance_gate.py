@@ -208,7 +208,7 @@ class SQLiteGovernanceStore:
     ) -> DecisionRecord:
         principal = self._resolve(_required(credential, "credential"))
         if principal is None or principal.principal_type not in {"HUMAN", "POLICY"}:
-            raise GovernanceError("an authenticated human or SCC policy principal is required")
+            raise GovernanceError("an authenticated human principal or SCC policy principal is required")
         required_role = (
             "scc.governance.approve" if principal.principal_type == "HUMAN"
             else "scc.governance.policy.evaluate"
