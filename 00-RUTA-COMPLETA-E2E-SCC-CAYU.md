@@ -2134,3 +2134,48 @@ El harness `cayu-app/e2e_support/orchestrator.py` ya contiene arranque de roles 
 No se eliminan ni fusionan verificadores. No se introduce una tercera ruta. La siguiente implementación debe reutilizar el endpoint de despacho CAYU existente, el reconciliador HTTP especializado y el harness de tres procesos. El test de aceptación debe preparar la OperationRequest, el link, Snapshot y autorización mediante el flujo gobernado real y persistente, y luego completar dispatch → worker → receipt/artifact readback → reconcile → QCID → verify/accept, con reinicio/replay. Mantener las limitaciones de proveedor determinista de pruebas explícitas y no llamar a ese escenario producción.
 
 **Estado:** auditoría de wiring y responsabilidades completada; E2E funcional de tres procesos sigue NO APROBADA.
+
+## 44. CI verde y auditoría del test multiproceso existente — 2026-12-27
+
+### CI del HEAD
+
+- HEAD: `6c3a9d004d3785913a6c7365021bd50644531a06`.
+- Workflow: `52073597464`, run 2761.
+- Conclusión final: `SUCCESS`.
+- Trabajos aprobados: `opc_agents`, `cayu-web`, `scc-container`, `scc_governance`, `cayu-app`.
+- En `cayu-app): `cayu check), `pytest) y `OPC ArtifactStore adapter tests (CAYU 0.28.0)` completaron con éxito.
+
+Este CI valida el HEAD indicado. No es una corrida E2E de negocio de tres procesos.
+
+### Auditoría de pruebas del harness
+
+Archivo: `cayu-app/tests/test_opportunity_e2e_support.py`.
+
+La inspección de sus 18 funciones de prueba confirma:
+
+- Entry points SCC, CAYU HTTP y worker se prueban individualmente con sustituciones de dependencias.
+- `test_three_independent_processes_start_against_isolated_sqlite_stores` sí lanza los tres procesos OS reales y comprueba readiness, archivos SQLite y directorio ArtifactStore.
+- Ese test no prepara una operación gobernada, no crea una autorización real, no despacha una tarea, no espera una ejecución de negocio ni llama a la reconciliación SCC.
+- Las pruebas de `submit_and_replay_cayu_opportunity` sustituyen `http_json`; no llaman al CAYU HTTP real.
+- `test_http_cycle_composes_dispatch_replay_worker_completion_and_readback` sustituye submit, wait y readback con funciones simuladas. Demuestra composición de helpers, no ejecución de worker.
+- Las pruebas de readback usan un servidor HTTP local de respuestas controladas; no leen el ArtifactStore del proceso CAYU iniciado por el harness.
+
+### Conclusión
+
+La infraestructura de tres procesos está implementada y su arranque aislado está probado. Sin embargo, **no existe todavía en este archivo una prueba funcional que conecte los tres procesos en una misma operación real**. El gap no es crear otro harness ni otro conjunto de helpers: es completar el escenario de negocio dentro de la infraestructura existente.
+
+### Siguiente implementación
+
+Añadir la prueba funcional al módulo E2E existente o al módulo de integración que ya organiza el harness. Debe:
+
+1. Preparar por las APIs/store canónicos la OperationRequest, link, Snapshot inmutable, autorización única e intent, conservando los digests separados.
+2. Arrancar SCC HTTP, CAYU HTTP y worker nativo como procesos OS distintos con SQLite y ArtifactStore temporales.
+3. Despachar a través del endpoint HTTP real de CAYU con el intent y autorización preexistentes.
+4. Esperar la tarea terminal real del worker y recuperar por HTTP el recibo y los bytes del ArtifactStore.
+5. Reconciliar por la API HTTP SCC especializada y verificar identidad, digest, executor y claim generation.
+6. Completar QCID independiente, verificación y aceptación SCC cuando la evidencia de negocio reúna los requisitos; no sintetizar un PASS artificial para forzar aceptación.
+7. Reiniciar procesos y repetir el mismo intent, comprobando una sola autorización, una sola tarea y replay exacto.
+
+La factory determinista de modelos es admisible para esta prueba de integración técnica, pero el resultado debe etiquetarse como ejecución de prueba, no como validación profesional AEC ni inferencia real.
+
+**Estado:** CI del HEAD aprobado; arranque de tres procesos probado; E2E funcional de negocio no implementada/ejecutada; aceptación integral NO APROBADA.
