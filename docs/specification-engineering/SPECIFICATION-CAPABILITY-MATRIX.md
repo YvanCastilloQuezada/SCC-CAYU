@@ -1,0 +1,92 @@
+# Specification Engineering — matriz de capacidades y brechas
+
+**Estado:** matriz de integración; no declara ejecución runtime no demostrada.  
+**Rama de referencia:** `feature/opc-agent-catalog-v1`  
+**Base:** contrato común `scc.specification.contribution.v1`, planificador `scc.specification.prompt_plan.v1`, contratos nativos de A/B/C y catálogo OPC existente.
+
+## 1. Criterio de lectura
+
+- **Cubierto:** existe un contrato, plantilla, validador o mecanismo implementado y comprobable en código.
+- **Parcial:** existe una parte del mecanismo, pero falta conexión, cobertura o evidencia operacional.
+- **Pendiente:** no existe implementación demostrada en la rama.
+- Una habilidad metodológica documentada no equivale a una habilidad autónoma ejecutada por un agente.
+- Un prompt compilado no equivale a una invocación de modelo ni a una tarea ejecutada por CAYU.
+- Una contribución válida no equivale a un expediente de ruta aceptado por SCC.
+
+## 2. Matriz transversal de capacidades
+
+| Capacidad | Base SCC-CAYU existente | Agentes OPC que pueden cubrirla | Estado comprobable | Brecha |
+|---|---|---|---|---|
+| Specify / estructurar requisitos | Plantillas A/B/C y `SpecificationRequirement` | `sdlc.business_analyst`, `sdlc.solution_architect` | PARCIAL | Ejecutar especialistas desde CAYU y convertir sus salidas en contribuciones validadas. |
+| Baseline / inventario AS-IS | Contrato Route B B1 y plantillas B/C | `sdlc.solution_architect`, especialistas de dominio, `sdlc.documentation` | PARCIAL | Captura verificable de fuentes reales; el contrato por sí solo no inspecciona repositorios ni activos. |
+| Clarify / gestión de incertidumbre | Campos assumptions/unknowns, preguntas abiertas y estados de evidencia | `sdlc.business_analyst`, especialistas de dominio | PARCIAL | Ciclo de aclaración con preguntas al solicitante y revalidación de la versión corregida. |
+| Analyze / consistencia e impacto | Contrato común valida IDs, referencias y dependencias; Route B modela impacto y regresión | `sdlc.solution_architect`, `sdlc.qa`, `sdlc.security` | PARCIAL | Análisis automatizado de contradicciones, cobertura, compatibilidad y dependencias entre requisitos y componentes. |
+| Checklist / calidad | Criterios de aceptación y validadores nativos A/B/C | `sdlc.qa`, `scc.reviewer` | PARCIAL | Orquestar checklist por ruta y producir hallazgos vinculados a campos y evidencias exactas. |
+| Converge / ensamblaje | `assemble_specification_bundle` con digest determinista | `sdlc.solution_architect`, `sdlc.documentation` | PARCIAL | Adaptar el bundle al constructor nativo de cada ruta; no generar valores obligatorios que no estén respaldados. |
+| Revisión independiente | Revisores y gates SCC existentes en contratos de dominio | `sdlc.qa`, `scc.reviewer`, Red Team existente cuando aplique | PARCIAL | Integrar revisión técnica como etapa del workflow; la decisión SCC sigue siendo externa al agente. |
+| Descomposición en encargos | CAYU Task API y worker nativo existentes | Agent Director + especialistas OPC | PARCIAL | Crear tareas por sección desde CAYU con IDs idempotentes, scope y digest de plan/contribución. |
+| Trazabilidad requisito → prueba → evidencia | IDs, source refs, acceptance criteria y verification method | `sdlc.qa`, especialistas técnicos | PARCIAL | Persistir relaciones y enlazar resultados reales de pruebas y evidencias de ejecución. |
+
+## 3. Especialización por ruta
+
+| Ruta | Contrato canónico que debe conservarse | Especialistas existentes candidatos | Qué debe producir el proceso | Gate que no puede saltarse |
+|---|---|---|---|---|
+| A — producto nuevo | Product Blueprint / fases A y sus precondiciones | Business Analyst, UX/UI, Solution Architect, Security, QA, DevOps, Documentation y especialistas de dominio | Requisitos de producto, journeys, arquitectura conceptual, interfaces, NFR, pruebas, riesgos y evidencia | Los gates previos de A, incluido el expediente y revisión de preinversión exigidos por Stage 3; revisión SCC separada. |
+| B — producto existente | `RouteBInput`, B1–B7 y revisión digest-bound | Solution Architect, QA, Security, DevOps, Documentation y especialistas del activo | Baseline AS-IS, hallazgos con evidencia, alternativas, estrategia, TO-BE, impacto, cambios y regresión | B1 read-only; cada etapa posterior requiere dossier y aceptación exacta del predecesor. B5 no se confunde con diseño. |
+| C — encargo híbrido | `RouteCStageInput`, C1–C12 y workstreams persistentes | Business Analyst, Solution Architect, UX/UI, Security, QA, DevOps, Documentation y especialistas por workstream | Especificación integrada, baseline de existentes, capacidades nuevas, contratos entre workstreams y trazabilidad cruzada | Mantener partición NEW/EXISTING/SHARED; decisiones SCC por workstream y Snapshot/autorización exactos en las fases correspondientes. |
+
+Los especialistas listados son roles ya existentes en el catálogo OPC, no una propuesta para crear agentes nuevos. La selección final debe validar el catálogo y el contexto de cada proyecto; no debe asumir que todo rol es necesario en todas las solicitudes.
+
+## 4. Patrones externos y su incorporación
+
+| Referencia | Patrón aprovechado | Ubicación funcional en SCC-CAYU | No incorporar |
+|---|---|---|---|
+| GitHub Spec Kit | SDD, specify, plan, tasks, analyze, checklist, presets | Plantillas, contrato de contribución, plan de prompts y revisión | CLI y lifecycle paralelo |
+| Spec Kitty | Paquetes de trabajo, revisión, trazabilidad y aislamiento | Descomposición en tareas CAYU con scope y evidencia | Coordinador, tablero, worktree manager y runtime paralelo |
+| Docker Sandbox Kit Spec | Contratos de capacidades y conformidad | Contratos de entorno y pruebas de conformidad donde una tarea requiera aislamiento | Sandbox runtime dentro del generador de especificaciones |
+| Spec Kit Agent Skills | baseline, clarify, analyze, checklist, converge | Instrucciones y tareas de especialistas existentes | Copiar integraciones completas por cada agente/runtime |
+| Spec Kit Extensions / MartyBonacci | impact analysis, bugfix, modify, refactor, hotfix, deprecate | Clasificación de intervención y análisis de impacto, principalmente B/C | Comandos/scripts sin adaptación a los contratos y gates SCC |
+
+## 5. Límites de adaptación de los contratos
+
+### Ruta A
+
+El bundle común no contiene por sí solo todos los campos de `BlueprintInput`. No puede inventar usuarios, journeys, arquitectura, viabilidad ni la evidencia/revisión de preinversión requerida. El adaptador A debe exigir esos datos y sus precondiciones; si faltan, debe devolver una brecha estructurada, no fabricar un Blueprint.
+
+### Ruta B
+
+El bundle común no sustituye `RouteBInput`. B exige identidad y versión del producto, deliverables exactos por etapa, registro de evidencia con fecha/método/estado de verificación y cadena de revisiones aceptadas. El adaptador B debe conservar la distinción OBSERVED / INFERRED / ASSUMED / UNKNOWN y nunca declarar VERIFIED una fuente solo porque un agente la cite.
+
+### Ruta C
+
+El bundle común identifica workstreams y requisitos, pero no sustituye `RouteCStageInput`. El adaptador C debe conservar la partición y sus owners, scope, dependencias, deliverables exactos por fase, evidence refs, interfaces, decisiones SCC, Snapshot, autorización e intent según la etapa. No debe convertir la recomendación del agente en una decisión SCC.
+
+## 6. Integración runtime pendiente
+
+La composición actual de `cayu-app/app.py` registra tipos y agentes; `operations/opportunity_worker.py` demuestra el patrón de worker nativo para el tipo de tarea de oportunidades. No se debe reutilizar ese handler especializado para especificaciones ni modificar su semántica.
+
+El siguiente incremento runtime debe:
+
+1. Declarar un tipo de tarea de especificación en el registro nativo de CAYU, con schema estricto y referencias a proyecto, request, ruta, sección, assignment y manifest digest.
+2. Encolar una tarea por sección mediante la API nativa de CAYU, con identidad determinista e idempotencia.
+3. Invocar al agente asignado mediante el workflow/step API público de CAYU; validar la salida como `SpecificationContribution`.
+4. Reunir contribuciones por proyecto/request/ruta y ensamblar el bundle; rechazar IDs, scope, digest o evidencia inconsistentes.
+5. Adaptar el bundle al contrato nativo A/B/C únicamente cuando se disponga de todos los datos y gates de entrada.
+6. Publicar artefactos/evidencias por los mecanismos existentes y someter el resultado a revisión técnica y decisión SCC.
+
+No se añadirá un nuevo scheduler, worker pool, workflow engine, registry, base de datos ni autoridad de aprobación. La persistencia gobernada seguirá en el Design Standard/SQLite existente.
+
+## 7. Criterios de cierre
+
+Specification Engineering solo podrá declararse integrado cuando CI y E2E demuestren, como mínimo:
+
+- Cada tarea conserva project_id, request_id, route, section_id, agent_id, assignment y manifest digest.
+- El agente produce una salida estructurada que valida contra `scc.specification.contribution.v1`.
+- Las contribuciones ensambladas conservan un digest reproducible y rechazan mezcla de proyectos/rutas, IDs duplicados y dependencias irresolubles.
+- El adaptador nativo de A, B o C invoca el constructor real y supera sus validadores sin omitir gates.
+- Cada requisito aprobado queda relacionado con una tarea, una prueba y evidencia verificable.
+- Los retries no duplican tareas ni artefactos; la recuperación conserva la identidad y los digests.
+- La decisión SCC, Snapshot y autorización permanecen fuera de la autoridad de los agentes.
+- La aceptación final está vinculada al digest exacto del resultado y a evidencias de ejecución recuperables.
+
+**Estado final de esta matriz:** describe cobertura existente y brechas. No afirma que invocación automática, persistencia del expediente, trazabilidad completa o E2E estén implementados.
