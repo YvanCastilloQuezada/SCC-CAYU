@@ -2521,3 +2521,22 @@ Commits:
 
 La corrección está comprometida en PR #63. El resultado CI del nuevo HEAD aún debe verificarse. No se declara aprobada la E2E: el siguiente gate es comprobar que el despacho supera este punto y que la tarea nativa, worker, recibo durable, artifact readback y reconciliación final quedan correlacionados con la autorización y Snapshot originales.
 
+## 58. Diagnóstico explícito de conflictos CAYU en E2E aislada — 2026-12-27
+
+### Motivo
+
+Tras permitir el ámbito de workstreams explícitamente vacío, la E2E continuó recibiendo HTTP 409. SCC traducía el HTTP 409 de CAYU a un mensaje genérico y descartaba el cuerpo de respuesta. La evidencia no permitía distinguir entre conflicto de scope del intent, conflicto de identidad nativa o discrepancia del contenido inmutable de la tarea.
+
+### Instrumentación aplicada
+
+- `packages/scc_governance/src/scc_core/api.py`: el adaptador lee y expone el campo `detail` de la respuesta HTTP 409 de CAYU únicamente cuando `SCC_CAYU_DEBUG_DISPATCH_ERRORS=true`. El texto se limita a 512 caracteres. Sin esa variable, el mensaje de conflicto permanece genérico.
+- `cayu-app/tests/test_opportunity_e2e_support.py`: activa esa variable sólo en el entorno aislado de la prueba E2E.
+
+Commits:
+- `b983f89ee7db1e1f8cc2853cd88fa1ee695a5b6d`: diagnóstico opt-in en el adaptador SCC.
+- `91db22ff3f6c195d5fc0c04a50b7dfa350d31276`: activación exclusiva desde el fixture E2E.
+
+### Límite
+
+Esto no cambia la autorización, el scope, el claim, la identidad ni la creación nativa de CAYU. Es instrumentación de diagnóstico, no una corrección funcional. La siguiente corrida debe revelar el detalle exacto del 409; sólo entonces se modificará el contrato responsable. El modo detallado queda desactivado por defecto.
+
