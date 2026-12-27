@@ -61,7 +61,7 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
             char not in "0123456789abcdef" for char in snapshot_digest
         ):
             raise SCCDispatchSubmissionError("Route C Snapshot digest must be lowercase SHA-256")
-        if not isinstance(workstreams, (list, tuple)) or not workstreams or any(
+        if not isinstance(workstreams, (list, tuple)) or any(
             not isinstance(item, str) or not item.strip() for item in workstreams
         ) or len(workstreams) != len(set(workstreams)):
             raise SCCDispatchSubmissionError("Route C workstream scope is invalid")
