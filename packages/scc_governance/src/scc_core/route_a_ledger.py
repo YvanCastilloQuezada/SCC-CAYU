@@ -279,6 +279,8 @@ class SQLiteRouteALedger:
                         "failure_modes", "observability", "evidence_refs"}
             if not required.issubset(evidence):
                 raise RouteALedgerError("A8 security/integration evidence is incomplete")
+            if any(not evidence.get(field) for field in required):
+                raise RouteALedgerError("A8 security/integration evidence contains empty controls")
         elif index == 8:
             review_id = evidence.get("review_id")
             if not isinstance(review_id, str) or not review_id.strip():
