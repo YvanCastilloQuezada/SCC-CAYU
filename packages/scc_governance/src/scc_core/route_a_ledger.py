@@ -1,0 +1,178 @@
+"""Persistent ledger for the twelve canonical Route A phases (A1..A12).
+
+This ledger is deliberately separate from:
+  - the historical lifecycle contracts A1..A10 (LifecycleGovernanceService),
+  - the human decision ledger (SQLiteGovernanceStore.record_decision/authorize_transition).
+
+The canonical phases and the historical contracts are different identities:
+see docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md. A canonical phase may require
+evidence from one or more historical contracts and supporting services; a
+historical contract may contribute evidence to more than one canonical phase.
+"""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any
+
+ROUTE_A = "ROUTE_A"
+ROUTE_A_PHASE_IDS = tuple(f"A{i}" for i in range(1, 13))
+
+# Canonical phase -> historical contracts and supporting evidence that
+# may satisfy it. This is the versioned correspondence matrix. It is NOT an
+# ordinal equivalence. Extend only with explicit evidence requirements.
+ROUTE_A_PHASE_CONTRACTS: dict[str, tuple[str, ...]] = {
+    "A1": (),  # reception: no historical contract; intake record is the evidence
+    "A2": ("A1",),  # discovery: historical A1 preliminary study
+    "A3": ("A2",),  # prefactibility: historical A2 preinvestment
+    "A4": ("A4",),  # feasibility: historical A4 feasibility
+    "A5": (),  # investment decision: SCC decision, not a contract
+    "A6": ("A3",),  # definition: historical A3 product blueprint
+    "A7": ("A3",),  # UX/UI/architecture: historical A3 blueprint
+    "A8": (),  # security/integration/tests: DesignStandard evidence
+    "A9": (),  # formal design review: DesignStandard review
+    "A10": (),  # baseline: DesignStandard freeze_baseline
+    "A11": (),  # execution authorization: ExecutionGovernanceStore
+    "A12": (),  # verification/acceptance/operation: readback + QCID + SCC acceptance
+}
+
+
+@dataclass(frozen=True)
+class RouteAPhaseRecord:
+    project_id: str
+    request_id: str
+    phase_id: str
+    route: str
+    state: str
+    digest_sha256: str
+    decided_by: str
+    decided_at: str
+
+
+class RouteALedgerError(RuntimeError):
+    """Raised when a Route A phase transition violates the canonical sequence."""
+
+
+class SQLiteRouteALedger:
+    """Durable ledger for the twelve canonical Route A phases."""
+
+    def __init__(self, database: str) -> None:
+        self._database = str(database)
+        self._ensure_schema()
+
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self._database, timeout=10.0)
+        conn.row_factory = sqlite3.Row
+        return conn
+
+    def _ensure_schema(self) -> None:
+        with self._connect() as conn:
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS route_a_phase_records (
+                    project_id TEXT NOT NULL,
+                    request_id TEXT NOT NULL,
+                    phase_id TEXT NOT NULL,
+                    route TEXT NOT NULL CHECK(route = 'ROUTE_A'),
+                    state TEXT NOT NULL CHECK(state IN ('PENDING','ACCEPTED','REJECTED')),
+                    digest_sha256 TEXT NOT NULL,
+                    decided_by TEXT NOT NULL,
+                    decided_at TEXT NOT NULL,
+                    PRIMARY KEY (project_id, request_id, phase_id)
+                )
+                """
+            )
+            conn.commit()
+
+    def _phase_index(self, phase_id: str) -> int:
+        if phase_id not in ROUTE_A_PHASE_IDS:
+            raise RouteALedgerError(f"Unknown Route A phase: {phase_id}")
+        return ROUTE_A_PHASE_IDS.index(phase_id)
+
+    def previous_phase(self, phase_id: str) -> str | None:
+        index = self._phase_index(phase_id)
+        if index == 0:
+            return None
+        return ROUTE_A_PHASE_IDS[index - 1]
+
+    def get(self, *, project_id: str, request_id: str, phase_id: str) -> RouteAPhaseRecord | None:
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT * FROM route_a_phase_records WHERE project_id=? AND request_id=? AND phase_id=?",
+                (project_id, request_id, phase_id),
+            ).fetchone()
+        if row is None:
+            return None
+        return RouteAPhaseRecord(**dict(row))
+
+    def accept(
+        self,
+        *,
+        project_id: str,
+        request_id: str,
+        phase_id: str,
+        digest_sha256: str,
+        decided_by: str,
+    ) -> RouteAPhaseRecord:
+        if not digest_sha256 or len(digest_sha256) != 64:
+            raise RouteALedgerError("digest_sha256 must be a 64-character hex string")
+        previous = self.previous_phase(phase_id)
+        if previous is not None:
+            prior = self.get(project_id=project_id, request_id=request_id, phase_id=previous)
+            if prior is None or prior.state != "ACCEPTED":
+                raise RouteALedgerError(
+                    f"Route A phase {phase_id} requires {previous} to be ACCEPTED first"
+                )
+        decided_at = datetime.now(timezone.utc).isoformat()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT INTO route_a_phase_records
+                    (project_id, request_id, phase_id, route, state, digest_sha256, decided_by, decided_at)
+                VALUES (?, ?, ?, 'ROUTE_A', 'ACCEPTED', ?, ?, ?)
+                ON CONFLICT(project_id, request_id, phase_id) DO UPDATE SET
+                    state='ACCEPTED',
+                    digest_sha256=excluded.digest_sha256,
+                    decided_by=excluded.decided_by,
+                    decided_at=excluded.decided_at
+                """,
+                (project_id, request_id, phase_id, digest_sha256, decided_by, decided_at),
+            )
+            conn.commit()
+        return RouteAPhaseRecord(
+            project_id=project_id,
+            request_id=request_id,
+            phase_id=phase_id,
+            route=ROUTE_A,
+            state="ACCEPTED",
+            digest_sha256=digest_sha256,
+            decided_by=decided_by,
+            decided_at=decided_at,
+        )
+
+    def list_for_request(self, *, project_id: str, request_id: str) -> list[RouteAPhaseRecord]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                """
+                SELECT * FROM route_a_phase_records
+                WHERE project_id=? AND request_id=?
+                ORDER BY CAST(SUBSTR(phase_id, 2) AS INTEGER)
+                """,
+                (project_id, request_id),
+            ).fetchall()
+        return [RouteAPhaseRecord(**dict(row)) for row in rows]
+
+    def assert_ready_for_execution(self, *, project_id: str, request_id: str) -> None:
+        """A11 (execution authorization) requires A1..A10 ACCEPTED and A11 ACCEPTED."""
+        accepted = {
+            record.phase_id
+            for record in self.list_for_request(project_id=project_id, request_id=request_id)
+            if record.state == "ACCEPTED"
+        }
+        missing = [phase for phase in ROUTE_A_PHASE_IDS[:11] if phase not in accepted]
+        if missing:
+            raise RouteALedgerError(
+                "Route A execution authorization requires A1..A11 ACCEPTED; missing: "
+                + ", ".join(missing)
+            )
