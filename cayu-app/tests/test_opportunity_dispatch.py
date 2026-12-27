@@ -116,7 +116,7 @@ def valid_request():
         "authorization_ref": "auth-1",
         "dispatch_intent_ref": "intent-1",
         "idea": "Evaluate a new service",
-        "context": {"sector": "software", "snapshot_id": "pcs-1", "snapshot_digest": "sha256:" + "a" * 64},
+        "context": {"sector": "software", "snapshot_id": "snapshot-c10-1", "snapshot_digest": "a" * 64},
         "snapshot_id": "snapshot-c10-1",
         "snapshot_digest_sha256": "a" * 64,
         "authorized_workstream_ids": ["new-api", "shared-auth"],
@@ -139,6 +139,8 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         assert task.input["dispatch_intent_ref"] == "intent-1"
         assert task.input["snapshot_id"] == "snapshot-c10-1"
         assert task.input["snapshot_digest_sha256"] == "a" * 64
+        assert task.input["context"]["snapshot_id"] == "snapshot-c10-1"
+        assert task.input["context"]["snapshot_digest"] == "a" * 64
         assert task.input["authorized_workstream_ids"] == ["new-api", "shared-auth"]
         assert len(app.created) == 1
         assert client.calls == [
