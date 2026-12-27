@@ -1,0 +1,155 @@
+"""Deterministic CAYU process factory used only by cross-process E2E tests.
+
+The production factory and production GPU preflight are untouched. Both the
+HTTP process and the native worker process can import build_app from this module
+when a test project points its CAYU factory at this module.
+"""
+from __future__ import annotations
+
+import json
+import os
+from pathlib import Path
+from typing import Any
+
+from cayu import AgentSpec
+from cayu.artifacts import LocalArtifactStore
+from cayu.context.structured_output import STRUCTURED_OUTPUT_TOOL_NAME
+from cayu.evals import ScriptedModelProvider
+from cayu.providers import ModelRequest, ModelStreamEvent
+from cayu.runtime import ExecutionProfileBehaviorIdentity
+
+from app import build_app as build_production_app
+from operations.opportunity_worker import run_opportunity_worker
+
+
+def _structured_result(request: ModelRequest) -> dict[str, Any]:
+    """Return schema-valid deterministic output selected by request content."""
+    rendered = json.dumps(
+        [
+            {
+                "role": message.role.value,
+                "content": [
+                    getattr(part, "text", "")
+                    for part in message.content
+                    if isinstance(getattr(part, "text", None), str)
+                ],
+            }
+            for message in request.messages
+        ],
+        ensure_ascii=False,
+    ).lower()
+
+    if "reviewer" in rendered or "independent quality review" in rendered:
+        return {"approved": True, "issues": [], "suggestions": []}
+    if "red team" in rendered or "refuta independientemente" in rendered:
+        return {
+            "summary": "Revisión adversarial determinista; requiere validación humana.",
+            "objections": [],
+            "unresolved_questions": [],
+            "risks": ["La evidencia de prueba no sustituye investigación de campo."],
+            "affected_opinions": ["strategic", "technical", "financial"],
+        }
+    if "consolida sin alterar" in rendered or "immutable_opinions" in rendered:
+        return {
+            "recommendation": "PIVOT",
+            "executive_summary": "Resultado sintético de integración; no autoriza inversión.",
+            "evidence": [{"claim": "La solicitud fue procesada en entorno E2E.", "source_ref": "e2e:request"}],
+            "assumptions": ["Proveedor determinista de pruebas."],
+            "risks": ["No se ha ejecutado inferencia de modelos reales."],
+            "unresolved_questions": ["Validar evidencia primaria antes de decisión humana."],
+        }
+    return {
+        "position": "CONDITIONAL",
+        "summary": "Dictamen sintético de prueba, sujeto a evidencia primaria.",
+        "evidence": [{"claim": "Existe una solicitud gobernada.", "source_ref": "e2e:request"}],
+        "assumptions": ["Salida determinista exclusiva para pruebas."],
+        "risks": ["No representa evaluación profesional ni inferencia real."],
+        "questions": ["¿Se verificó la evidencia primaria?"],
+        "confidence": 0.5,
+    }
+
+
+class _CrossProcessScriptedProvider(ScriptedModelProvider):
+    """Stable test provider identity shared by independently built processes."""
+
+    def __init__(self) -> None:
+        super().__init__(response_factory=self._respond, name="scc_e2e_scripted")
+
+    @property
+    def execution_profile_identity(self) -> ExecutionProfileBehaviorIdentity:
+        return ExecutionProfileBehaviorIdentity(
+            name="scc_cayu.e2e.scripted_provider",
+            behavior_version="1",
+            implementation_version="1",
+        )
+
+    @staticmethod
+    def _respond(request: ModelRequest):
+        output = _structured_result(request)
+        return (
+            ModelStreamEvent.tool_call(
+                name=STRUCTURED_OUTPUT_TOOL_NAME,
+                arguments={"output": output},
+            ),
+            ModelStreamEvent.completed(
+                {
+                    "finish_reason": "tool_calls",
+                    "usage": {
+                        "input_tokens": 32,
+                        "output_tokens": 16,
+                        "total_tokens": 48,
+                    },
+                }
+            ),
+        )
+
+
+def build_app():
+    """Build the real CAYU composition root with test-only provider and stores."""
+    data_root = Path(
+        os.environ.get("SCC_CAYU_E2E_DATA_DIR", Path(__file__).resolve().parents[1] / "data" / "e2e")
+    ).expanduser().resolve()
+    data_root.mkdir(parents=True, exist_ok=True)
+    artifact_store = LocalArtifactStore(
+        data_root / "artifacts",
+        store_id="scc-cayu-e2e-artifacts",
+    )
+    provider = _CrossProcessScriptedProvider()
+    app = build_production_app(provider=provider, artifact_store=artifact_store)
+    # The production GPU registration is intentionally left unconfigured. These
+    # six test agents all use the deterministic provider and do not contact GPUs.
+    for name in (
+        "opc.strategy",
+        "sdlc.technical_feasibility",
+        "sdlc.financial_feasibility",
+        "sdlc.red_team",
+        "sdlc.committee_moderator",
+        "scc.reviewer",
+    ):
+        app.register_agent(
+            AgentSpec(name=name, model="scc-e2e-deterministic", provider_name=provider.name)
+        )
+    return app
+
+
+async def run_worker(app, stop):
+    """Native opportunity worker with only its GPU preflight isolated for E2E."""
+    return await run_opportunity_worker(
+        app,
+        stop,
+        runtime_preflight=lambda current_app: _require_test_agents(current_app),
+    )
+
+
+def _require_test_agents(app) -> None:
+    required = {
+        "opc.strategy",
+        "sdlc.technical_feasibility",
+        "sdlc.financial_feasibility",
+        "sdlc.red_team",
+        "sdlc.committee_moderator",
+        "scc.reviewer",
+    }
+    missing = required - set(app.list_agents())
+    if missing:
+        raise RuntimeError("E2E factory missing agents: " + ", ".join(sorted(missing)))
