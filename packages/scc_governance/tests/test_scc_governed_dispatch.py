@@ -786,3 +786,79 @@ def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapsho
             ).fetchone()[0]
         assert authorization_count == 1
         assert link_count == 1
+
+
+def test_policy_authorized_dispatch_persists_exact_snapshot_scope_without_second_authorization(tmp_path):
+    from scc_core.execution_governance import ExecutionGovernanceStore
+
+    database = tmp_path / "route-a-snapshot-dispatch.sqlite3"
+    store = SQLiteStore(database)
+    project = store.create_project("Route A Snapshot dispatch")
+    task = store.create_task(project.project_id, "Execute approved design")
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Deliver approved design")
+    draft = director.create_plan_revision(objective.objective_id, [PlannedTask(task.task_id)])
+    plan = director.publish_plan_revision(draft.plan_id)
+    governance = ExecutionGovernanceStore(database)
+    runtime = CountingRuntime()
+    policy = AllowPolicy()
+    coordinator = GovernedDispatchCoordinator(
+        store=store, runtime=runtime, governance=governance,
+        policy=policy, execution_enabled=True,
+    )
+    snapshot_id = "route-a-frozen-snapshot-001"
+    snapshot_digest = "c" * 64
+    payload = {
+        "value": "AEC calculator implementation",
+        "snapshot_id": snapshot_id,
+        "snapshot_digest_sha256": snapshot_digest,
+        "authorized_workstream_ids": ["calculator-core"],
+    }
+
+    operation = coordinator.dispatch(
+        principal_id="test-principal",
+        project_id=project.project_id,
+        plan_id=plan.plan_id,
+        task_id=task.task_id,
+        action="code.change",
+        payload=payload,
+        idempotency_key="route-a-snapshot-dispatch-001",
+    )
+
+    intent = coordinator.get_intent_for_operation(operation.operation_id)
+    authorization = governance.get_authorization(intent.authorization_id)
+    assert authorization.snapshot_id == snapshot_id
+    assert authorization.snapshot_digest_sha256 == snapshot_digest
+    assert authorization.authorized_workstream_ids == ("calculator-core",)
+    assert intent.snapshot_id == snapshot_id
+    assert intent.approved_snapshot_digest == snapshot_digest
+    assert intent.authorized_workstream_ids == ("calculator-core",)
+    assert policy.calls == 1
+    assert runtime.submit_calls == 1
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM execution_authorizations").fetchone()[0] == 1
+        assert connection.execute("SELECT COUNT(*) FROM dispatch_intents").fetchone()[0] == 1
+
+
+def test_policy_authorized_dispatch_rejects_partial_snapshot_scope_before_runtime(tmp_path):
+    database = tmp_path / "route-a-partial-snapshot.sqlite3"
+    store = SQLiteStore(database)
+    project = store.create_project("Route A partial Snapshot")
+    task = store.create_task(project.project_id, "Execute")
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Deliver")
+    draft = director.create_plan_revision(objective.objective_id, [PlannedTask(task.task_id)])
+    plan = director.publish_plan_revision(draft.plan_id)
+    runtime = CountingRuntime()
+    coordinator = GovernedDispatchCoordinator(
+        store=store, runtime=runtime, policy=AllowPolicy(), execution_enabled=True,
+    )
+
+    with pytest.raises(Exception, match="Snapshot-scoped dispatch requires"):
+        coordinator.dispatch(
+            principal_id="test-principal", project_id=project.project_id,
+            plan_id=plan.plan_id, task_id=task.task_id, action="code.change",
+            payload={"snapshot_id": "route-a-incomplete"},
+            idempotency_key="route-a-partial-snapshot-001",
+        )
+    assert runtime.submit_calls == 0
