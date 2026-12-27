@@ -460,8 +460,11 @@ def test_http_dispatch_helper_requires_same_task_identity_on_exact_replay(monkey
         }),
     ])
     calls = []
-    def fake_http_json(method, url, *, body=None, bearer_token=None, timeout=10.0):
-        calls.append((method, url, body, bearer_token))
+    def fake_http_json(
+        method, url, *, body=None, bearer_token=None,
+        user_authorization_token=None, timeout=10.0,
+    ):
+        calls.append((method, url, body, bearer_token, user_authorization_token))
         return next(responses)
 
     monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
@@ -737,6 +740,7 @@ def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(m
         intent_id,
         dispatch_payload,
         scc_token="scc-api-token",
+        scc_user_token="scc-human-e2e-token",
         cayu_readback_token="cayu-readback-token",
         expected_snapshot_id=snapshot_id,
         expected_snapshot_digest=snapshot_digest,
@@ -751,6 +755,8 @@ def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(m
     assert calls[0][1] == calls[1][1]
     assert calls[0][2] == calls[1][2] == dispatch_payload
     assert calls[0][3] == calls[1][3] == "scc-api-token"
+    assert calls[0][4] == calls[1][4] == "scc-human-e2e-token"
+    assert calls[2][4] == calls[3][4] == calls[4][4] == calls[5][4] == "scc-human-e2e-token"
     assert calls[4][1].endswith(f"/{intent_id}/reconcile")
 
 
