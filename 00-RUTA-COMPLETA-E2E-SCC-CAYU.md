@@ -2433,3 +2433,35 @@ Commit: `39f541c314872ed54ae5d356a8385c073d5ccc88`.
 ### Estado
 
 La corrección está comprometida en PR #63. El CI del commit de corrección está pendiente. No se afirma todavía que el ciclo E2E haya pasado. Si la siguiente corrida falla, el siguiente paso es inspeccionar el error real del proceso CAYU/SCC y corregir el contrato o configuración concreta, sin debilitar las verificaciones de identidad, autorización, Snapshot o recibo.
+
+
+## 55. Segundo hallazgo del contrato CAYU: metadatos de autorización y Snapshot — 2026-12-27
+
+### Evidencia CI
+
+El workflow #2854 / run ID `52083848351` terminó con fallo en CAYU App. La prueba multiproceso continuó devolviendo HTTP 503. También falló una prueba unitaria de contrato porque el cambio anterior modificó el conjunto permitido de campos sin actualizar el fixture Route C.
+
+### Causa raíz adicional
+
+La inspección de `packages/scc_governance/src/scc_core/api.py` mostró que SCC adjunta cuatro campos de gobierno al payload antes de llamar a CAYU:
+
+- `dispatch_intent_ref`
+- `authorization_id`
+- `authorization_request_digest`
+- `project_context_snapshot` (cuando el intent está ligado a Snapshot).
+
+El primer cambio había permitido `project_context_snapshot`, pero seguía rechazando `authorization_id` y `authorization_request_digest`. Por tanto, el contrato continuaba rechazando el payload real de SCC.
+
+### Corrección aplicada
+
+En `cayu-app/integrations/http/__init__.py` se amplió la validación para reconocer los metadatos de autorización como un par indivisible y el conjunto completo de campos Snapshot como otro grupo indivisible. Los campos no reconocidos y los grupos parciales continúan rechazados.
+
+Se actualizó `cayu-app/tests/test_web_app.py` para probar el payload Route C completo, incluidos los metadatos de autorización y el objeto Snapshot.
+
+Commits:
+- `4acb23030029ebae2fc6be094ed2f9f8bde8afbb`: contrato HTTP.
+- `a1400ad2a47ef57f8a46b19bbd2ba1b1075c0ae5`: fixture de prueba Route C.
+
+### Estado
+
+El workflow del commit `4acb230` estaba en cola al registrar esta sección. La corrección aún no tiene resultado CI. La prueba multiproceso tampoco está aprobada. El siguiente control debe confirmar que el payload completo de SCC atraviesa el contrato CAYU y que no se ha debilitado la validación de campos inesperados o incompletos.
