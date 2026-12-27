@@ -55,6 +55,41 @@ CAYU App, OPC Agents, and SCC Container jobs all completed with
 test; it does not establish that the live three-process governed dispatch
 scenario below has executed.
 
+## Newly confirmed integration blocker
+
+A source-level contract mismatch remains between the HTTP dispatch path and
+reconciliation:
+
+- The SCC HTTP dispatch handler in
+  `packages/scc_governance/src/scc_core/api.py` validates the persisted intent
+  and authorization, reserves budget, then calls `_submit_to_cayu(payload)`.
+  It does not persist an `OperationRequest` or create a
+  `dispatch_operation_links` row.
+- `PersistedSnapshotResolver` in
+  `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`
+  requires that exact durable link and resolves the persisted
+  `OperationRequest` from it before it will accept the Snapshot.
+- The link is currently created by
+  `GovernedDispatchCoordinator.dispatch()`, but that coordinator path invokes
+  its configured runtime directly. It is not the same as the SCC HTTP handler
+  that the three-process E2E must exercise.
+
+Therefore, a fixture that creates a link through the coordinator and then
+submits through the HTTP handler would risk creating two execution paths or
+pre-submitting the intent. That is not an acceptable E2E setup.
+
+**Required code correction:** unify the HTTP dispatch operation persistence
+with the existing governed dispatch operation/link contract, or introduce a
+single shared domain operation that both paths call. It must persist exactly
+one OperationRequest and one intent link, preserve the already-approved
+authorization and Snapshot without creating a second authorization, and submit
+to CAYU exactly once under the existing intent identity. Add an HTTP-level
+regression test proving the link exists before reconciliation and that exact
+replay does not create another operation, link, intent, or authorization.
+
+This blocker is established by source inspection; it has not yet been patched
+or validated by CI.
+
 ## Remaining integration gates
 
 1. Provision a clearly marked E2E fixture through existing SCC domain services
