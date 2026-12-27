@@ -1,3 +1,9 @@
+## Estado de integración vigente — 2026-12-27
+
+Las quince capacidades transversales y de plataforma están declaradas **implementadas e integradas** en la línea canónica. La matriz y los límites de aceptación están centralizados en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección “Estado consolidado de capacidades”. No se deben reabrir como diseños pendientes ni duplicar sus motores.
+
+**Distinción obligatoria:** integración de código no equivale a E2E aceptada. La ejecución integral SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore/recibo v2 → readback/reconciliación y recovery continúa como gate de aceptación. No declarar E2E PASS ni producción habilitada hasta ejecutar esa corrida en el mismo SHA y conservar evidencia.
+
 # Architecture Decision Record: SCC-CAYU governance and operational engine
 
 Status: Accepted architecture; integration and production gates remain separately evidenced.
@@ -53,7 +59,7 @@ No SQLite database is shared between SCC and CAYU. A single SCC SQLite database 
 
 ## 5. Version and migration policy
 
-CAYU 0.28.0 is the sole operational engine target. The repository must verify the exact pinned public API before using a capability. CAYU native `TaskCreationOperation` exists in its task-store contract, but the currently inspected public scoped HTTP `POST /tasks` route still invokes `TaskStore.create_task`, not `create_task_operation`. Do not claim safe ambiguous-timeout replay until a supported public host boundary exposes the durable operation receipt.
+CAYU 0.28.0 is the sole operational engine target. The repository must verify the exact pinned public API before using a capability. The opportunity dispatch path in `cayu-app/operations/opportunity_dispatch.py` invokes `CayuApp.create_task_operation()` with native `TaskCreationOperation`. This is the implemented integration path for the governed opportunity workflow. The full independent-process E2E, durable receipt readback and interruption/recovery behavior still require acceptance evidence on one exact HEAD.
 
 SCC schema changes are additive and tested against reopened SQLite stores. Resource-scoped decisions and lifecycle gate decisions are distinct records in the same SCC database; they must not collide or create separate database files.
 
@@ -338,11 +344,11 @@ Use the following classifications consistently:
 
 The integration branch absorbs the D3 preparation stack, development-only identity provider, resource-scoped decisions and revisions, HMAC workload identity, Motor Registry, SCC service deployment, CAYU gateway tests and E2E documentation from PR #23–#42 where applicable. The complete branch passed all four CI jobs in workflow 51894564707 before the latest documentation and native-task-boundary reconciliation. Current PR #52 remains Draft and unmerged.
 
-The remaining critical execution gap is explicit: `cayu-app/operations/opportunity_dispatch.py` still calls the public `CayuApp.create_task` path, which does not expose CAYU's native `TaskCreationOperation` durable replay receipt. A deterministic task ID and existing-task lookup do not prove atomic create/replay after an ambiguous timeout. The next integration must use a supported public CAYU host API, not private task-store access.
+The opportunity dispatch integration now calls `CayuApp.create_task_operation()` and native `TaskCreationOperation`. The remaining critical gap is acceptance of the complete SCC/CAYU/worker process chain, including durable receipt readback, ambiguous-timeout recovery and no-duplicate guarantees. Do not bypass public CAYU boundaries or access private task-store internals.
 
 
 ## 7.12 Provider and capability boundary — 2026-12-26
 
 IK_llama.cpp is an explicitly selected model provider using CAYU's generic OpenAI-compatible adapter. The repository's 23-capability OpenCode matrix is a planning/connection inventory, not proof that every capability is implemented or dynamically routable. No second inference gateway or task engine is introduced.
 
-The pinned CAYU native `TaskCreationOperation` exists, but the current SCC adapter still uses `CayuApp.create_task` through the public scoped HTTP route. A durable native operation receipt is not yet exposed at that boundary. Safe replay after an ambiguous timeout remains a production gate.
+The pinned CAYU native `TaskCreationOperation` is invoked by the governed opportunity dispatch path. Safe replay and receipt correlation remain acceptance gates until proven by the full independent-process E2E, not merely by unit tests.
