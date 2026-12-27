@@ -176,7 +176,7 @@ def test_dispatch_bridge_normalizes_prefixed_snapshot_digest_in_context():
         )
         assert task.input["snapshot_digest_sha256"] == digest
         assert task.input["context"]["snapshot_digest"] == digest
-        assert task.input["project_context_snapshot"]["snapshot_digest"] == f"sha256:{digest}"
+        assert task.input["project_context_snapshot"]["snapshot_digest"] == digest
     asyncio.run(exercise())
 
 def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
