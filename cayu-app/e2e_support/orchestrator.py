@@ -86,6 +86,7 @@ def http_json(
     *,
     body: dict[str, Any] | None = None,
     bearer_token: str | None = None,
+    user_authorization_token: str | None = None,
     timeout: float = 10.0,
 ) -> tuple[int, dict[str, Any]]:
     headers = {"Accept": "application/json"}
@@ -95,6 +96,8 @@ def http_json(
         headers["Content-Type"] = "application/json"
     if bearer_token is not None:
         headers["Authorization"] = f"Bearer {bearer_token}"
+    if user_authorization_token is not None:
+        headers["X-SCC-User-Authorization"] = f"Bearer {user_authorization_token}"
     request = urllib.request.Request(url, data=payload, headers=headers, method=method)
     try:
         response_context = urllib.request.urlopen(request, timeout=timeout)
@@ -446,6 +449,7 @@ def run_scc_governed_opportunity_http_cycle(
     dispatch_payload: dict[str, Any],
     *,
     scc_token: str,
+    scc_user_token: str,
     cayu_readback_token: str,
     expected_snapshot_id: str,
     expected_snapshot_digest: str,
@@ -490,7 +494,7 @@ def run_scc_governed_opportunity_http_cycle(
     scc_root = scc_base_url.rstrip("/")
     dispatch_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/dispatch"
     status, submission = post_exact_request_with_recovery(
-        dispatch_url, dispatch_payload, bearer_token=scc_token, timeout=20.0,
+        dispatch_url, dispatch_payload, bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=20.0,
     )
     if status != 202 or submission.get("status") != "SUBMITTED":
         raise E2EProcessError(
@@ -504,7 +508,7 @@ def run_scc_governed_opportunity_http_cycle(
 
     replay_status, replay = http_json(
         "POST", dispatch_url, body=dispatch_payload,
-        bearer_token=scc_token, timeout=20.0,
+        bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=20.0,
     )
     if replay_status != 202 or replay.get("status") != "SUBMITTED":
         raise E2EProcessError(
@@ -522,7 +526,7 @@ def run_scc_governed_opportunity_http_cycle(
     intent_before, authorization = None, None
     for url, label in ((intent_url, "intent"), (authorization_url, "authorization")):
         read_status, projection = http_json(
-            "GET", url, bearer_token=scc_token, timeout=10.0
+            "GET", url, bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=10.0
         )
         if read_status != 200:
             raise E2EProcessError(f"SCC {label} readback returned HTTP {read_status}")
@@ -582,7 +586,7 @@ def run_scc_governed_opportunity_http_cycle(
     reconcile_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/reconcile"
     reconcile_status, reconciliation = http_json(
         "POST", reconcile_url, body={},
-        bearer_token=scc_token, timeout=30.0,
+        bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=30.0,
     )
     if reconcile_status != 200:
         raise E2EProcessError(
@@ -590,7 +594,7 @@ def run_scc_governed_opportunity_http_cycle(
         )
 
     final_status, final_intent = http_json(
-        "GET", intent_url, bearer_token=scc_token, timeout=10.0
+        "GET", intent_url, bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=10.0
     )
     if final_status != 200:
         raise E2EProcessError(f"SCC final intent readback returned HTTP {final_status}")
