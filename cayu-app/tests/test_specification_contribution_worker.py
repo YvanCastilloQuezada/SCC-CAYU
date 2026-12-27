@@ -203,7 +203,7 @@ def test_e2e_provider_emits_valid_specification_contribution():
     assert result["contract"] == "scc.specification.contribution.v1"
     assert result["project_id"] == "PROJECT-SPEC-E2E"
     assert result["contributor_agent_id"] == "sdlc.business_analyst"
-    assert result["requirements"][0]["requirement_id"] == "E2E-001"
+    assert result["requirements"][0]["requirement_id"] == "E2E-BA-001"
 
 
 def test_specification_worker_executes_task_in_independent_process_and_reopens_sqlite(tmp_path, monkeypatch):
