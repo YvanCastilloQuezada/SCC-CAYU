@@ -148,11 +148,14 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
                 scc_dispatch_client=client,
                 worker_id=f"cayu-scc-dispatch:{uuid4().hex}",
             )
-        except SCCDispatchAPIError:
-            raise HTTPException(
-                status_code=503,
-                detail="SCC dispatch governance is unavailable; reconcile the intent",
-            ) from None
+        except SCCDispatchAPIError as exc:
+            # Keep production responses opaque. The isolated multi-process E2E
+            # opts in to the bounded upstream status/detail so a failed lifecycle
+            # transition can be diagnosed without exposing credentials or payloads.
+            detail = "SCC dispatch governance is unavailable; reconcile the intent"
+            if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
+                detail = f"{detail} ({str(exc)[:512]})"
+            raise HTTPException(status_code=503, detail=detail) from None
         except SCCDispatchSubmissionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
         except (TypeError, ValueError):
