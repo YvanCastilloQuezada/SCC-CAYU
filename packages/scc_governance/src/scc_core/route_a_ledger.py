@@ -124,14 +124,21 @@ class SQLiteRouteALedger:
                 raise RouteALedgerError(f"{name} must be a non-empty string")
         if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
             raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
-        previous = self.previous_phase(phase_id)
-        if previous is not None:
-            prior = self.get(project_id=project_id, request_id=request_id, phase_id=previous)
-            if prior is None or prior.state != "ACCEPTED":
-                raise RouteALedgerError(
-                    f"Route A phase {phase_id} requires {previous} to be ACCEPTED first"
-                )
+        phase_index = self._phase_index(phase_id)
+        previous = ROUTE_A_PHASE_IDS[phase_index - 1] if phase_index else None
         with self._connect() as conn:
+            # Serialize predecessor validation and immutable insertion.
+            conn.execute("BEGIN IMMEDIATE")
+            if previous is not None:
+                prior_phase = conn.execute(
+                    "SELECT state FROM route_a_phase_records "
+                    "WHERE project_id=? AND request_id=? AND phase_id=?",
+                    (project_id, request_id, previous),
+                ).fetchone()
+                if prior_phase is None or prior_phase["state"] != "ACCEPTED":
+                    raise RouteALedgerError(
+                        f"Route A phase {phase_id} requires {previous} to be ACCEPTED first"
+                    )
             prior = conn.execute(
                 "SELECT * FROM route_a_phase_records WHERE project_id=? AND request_id=? AND phase_id=?",
                 (project_id, request_id, phase_id),
@@ -140,6 +147,7 @@ class SQLiteRouteALedger:
                 if (prior["state"] == "ACCEPTED"
                         and prior["digest_sha256"] == digest_sha256
                         and prior["decided_by"] == decided_by):
+                    conn.commit()
                     return RouteAPhaseRecord(**dict(prior))
                 raise RouteALedgerError(f"Route A phase {phase_id} already has an immutable decision")
             decided_at = datetime.now(timezone.utc).isoformat()
