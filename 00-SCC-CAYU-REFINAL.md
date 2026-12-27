@@ -2626,3 +2626,8 @@ Permite que cada sección planificada se convierta en una tarea CAYU nativa asig
 CI confirmó que scc_governance, scc-container y opc_agents pasaban, pero cayu-app fallaba en el nuevo test del worker: TaskCreate rechazó el input por contener un valor no JSON-compatible. El fallo se localizó en el límite de serialización entre los artefactos compilados por Agent Director y el TaskStore nativo de CAYU, no en cayu check ni en la validación del workflow.
 
 Se incorporó _json_value() en cayu-app/operations/specification_tasks.py para normalizar recursivamente mappings, secuencias, enums y fechas a JSON estricto y rechazar cualquier tipo no admitido. La operación se realiza antes de TaskCreate y antes de la comparación de idempotencia. Commit: 6322f1cbf9bcf0aa2b64f1f0a89e7957f06bee65. La corrección está enviada; su validez queda pendiente del CI del nuevo HEAD.
+
+
+## 24.52 — Diagnóstico del fallo durante ejecución de contribución
+
+La normalización JSON resolvió el rechazo de TaskCreate, pero el siguiente CI evidenció un segundo fallo: la tarea fue reclamada y terminó FAILED durante la ejecución del worker. Se instrumentó el handler con eventos JSONL de claim/failure/completion y se amplió el mensaje de aserción del test para mostrar el registro durable fallido. La instrumentación excluye prompts y respuestas del modelo. No se modifica la política de retries, los leases ni el contrato de contribución. Commits: 3101335c804758d36d96674cdee12654407ca8c2 y 3242a977b59a4b84f9896dc6b59cf3408c862910.
