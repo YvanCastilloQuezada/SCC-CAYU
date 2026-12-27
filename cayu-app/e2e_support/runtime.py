@@ -32,7 +32,8 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
     provider aligned with the actual provider boundary and catches regressions
     in that boundary instead of passing only synthetic text fixtures.
     """
-    options = request.options if isinstance(request.options, dict) else {}
+    request_options = getattr(request, "options", {})
+    options = request_options if isinstance(request_options, dict) else {}
     output_spec = options.get("structured_output")
     agent_metadata = options.get("agent_metadata")
     if not isinstance(output_spec, dict):
@@ -105,7 +106,7 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
         }
 
     is_architecture = agent_id == "sdlc.solution_architect"
-    requirement_id = "E2E-SA-001" if is_architecture else "E2E-BA-001"
+    requirement_id = "E2ESA-001" if is_architecture else "E2EBA-001"
     contribution_id = (
         "contribution:e2e-solution-architecture"
         if is_architecture else "contribution:e2e-business-analysis"
