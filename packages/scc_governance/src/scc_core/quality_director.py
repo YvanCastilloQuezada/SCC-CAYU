@@ -338,6 +338,49 @@ class QualityDirectorStore:
                 raise ConflictError("Verifier has already verified this assessment") from exc
         return verification_id
 
+    def require_independent_pass(
+        self, *, assessment_id: str, project_id: str, artifact_ref: str,
+        artifact_digest: str, verifier_id: str,
+    ) -> dict[str, str]:
+        """Return the exact QCID PASS record only when all scope fields match.
+
+        This is a read-only acceptance guard. It does not create or modify
+        assessments, findings, verifications, or gate decisions.
+        """
+        assessment = _text(assessment_id, "assessment_id")
+        project = _text(project_id, "project_id")
+        ref = _text(artifact_ref, "artifact_ref")
+        digest = _text(artifact_digest, "artifact_digest")
+        verifier = _text(verifier_id, "verifier_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT a.assessment_id,a.project_id,a.artifact_ref,
+                          a.artifact_digest,a.assessor_id,v.verifier_id,
+                          v.result,v.verification_id
+                   FROM qcid_assessments a
+                   JOIN qcid_verifications v ON v.assessment_id=a.assessment_id
+                   WHERE a.assessment_id=? AND a.project_id=?
+                     AND a.artifact_ref=? AND a.artifact_digest=?
+                     AND v.verifier_id=? AND v.artifact_digest=?
+                   ORDER BY v.created_at DESC,v.rowid DESC LIMIT 1""",
+                (assessment, project, ref, digest, verifier, digest),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("Exact independent QCID verification was not found")
+        if row["assessor_id"] == row["verifier_id"]:
+            raise ValidationError("QCID verification is not independent")
+        if row["result"] != "PASS":
+            raise ConflictError("Independent QCID verification did not PASS")
+        return {
+            "assessment_id": row["assessment_id"],
+            "project_id": row["project_id"],
+            "artifact_ref": row["artifact_ref"],
+            "artifact_digest": row["artifact_digest"],
+            "verifier_id": row["verifier_id"],
+            "verification_id": row["verification_id"],
+            "result": row["result"],
+        }
+
     def record_mitigation_verification(
         self, *, finding_id: str, verifier_id: str, evidence_ref: str,
         evidence: Any, result: str, rationale: str,
