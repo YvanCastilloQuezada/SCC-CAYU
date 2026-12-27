@@ -271,6 +271,39 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(f"{phase_id} DesignStandard evidence must be READY")
         if row["evidence_digest"] != digest_sha256:
             raise RouteALedgerError(f"{phase_id} digest does not match persisted DesignStandard evidence")
+        import json
+        evidence = json.loads(row["evidence_json"])
+        if index == 7:
+            required = {"threat_model", "integration_contracts", "test_strategy",
+                        "data_classification", "security_controls", "privacy_assessment",
+                        "failure_modes", "observability", "evidence_refs"}
+            if not required.issubset(evidence):
+                raise RouteALedgerError("A8 security/integration evidence is incomplete")
+        elif index == 8:
+            review_id = evidence.get("review_id")
+            if not isinstance(review_id, str) or not review_id.strip():
+                raise RouteALedgerError("A9 requires a formal review reference")
+            with self._connect() as conn:
+                review = conn.execute(
+                    "SELECT decision,project_id,route FROM design_reviews WHERE review_id=?",
+                    (review_id,),
+                ).fetchone()
+            if review is None or review["project_id"] != project_id or review["route"] != "A" or review["decision"] != "APPROVED":
+                raise RouteALedgerError("A9 requires an APPROVED formal review for this project and route")
+        elif index == 9:
+            with self._connect() as conn:
+                snapshots = conn.execute(
+                    "SELECT digest,manifest_json,status FROM design_snapshots "
+                    "WHERE project_id=? AND route='A' ORDER BY revision DESC LIMIT 1",
+                    (project_id,),
+                ).fetchone()
+            if snapshots is None or snapshots["status"] not in {"FROZEN", "AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
+                raise RouteALedgerError("A10 requires a persisted frozen technical baseline Snapshot")
+            manifest = json.loads(snapshots["manifest_json"])
+            canonical = json.dumps(manifest, ensure_ascii=False, sort_keys=True,
+                                   separators=(",", ":"), allow_nan=False)
+            if hashlib.sha256(canonical.encode("utf-8")).hexdigest() != snapshots["digest"]:
+                raise RouteALedgerError("A10 technical baseline Snapshot digest is invalid")
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
             digest_sha256=digest_sha256, decided_by=decided_by,
