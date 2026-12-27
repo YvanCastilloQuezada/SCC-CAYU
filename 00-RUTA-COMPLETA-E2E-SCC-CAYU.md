@@ -2211,3 +2211,20 @@ Después invoca el endpoint HTTP de despacho con principal confiable. El adaptad
 
 **Límite:** esta es una prueba integrada de API y SQLite con transporte CAYU simulado. No demuestra transporte HTTP real entre procesos, recibo nativo CAYU ni ejecución del worker. Debe pasar CI antes de considerarse evidencia aceptada.
 
+## 47. Persistencia atómica OperationRequest + DispatchIntent link — 2026-12-27
+
+Se implementó `SQLiteStore.create_governed_operation()` y el endpoint HTTP de despacho ahora utiliza esa primitiva en lugar de ejecutar `create_operation()` y después instanciar `GovernedDispatchCoordinator(runtime=None)` para llamar a `_link_operation()`.
+
+La primitiva:
+- abre una transacción SQLite `BEGIN IMMEDIATE`;
+- valida la integridad del digest de OperationRequest y la pertenencia de la tarea al proyecto;
+- crea o recupera la operación mediante la idempotency key existente;
+- valida o inserta el vínculo existente `dispatch_operation_links`;
+- confirma operación, evento de auditoría y vínculo con un único `COMMIT`.
+
+Si el vínculo entra en conflicto, la transacción se revierte y no queda una operación nueva ni su evento de auditoría. Se añadió `test_atomic_governed_operation_rolls_back_operation_when_link_conflicts` para demostrar ese rollback. Las pruebas HTTP de despacho existentes cubren el camino de creación y replay mediante la nueva primitiva.
+
+No se añadió una tabla paralela ni se alteró el contrato público de despacho. La inicialización de la tabla existente se conserva compatible con el coordinador anterior.
+
+**Estado de validación:** cambios escritos y revisados en GitHub. No hay todavía resultado CI asociado al HEAD de este incremento. No declarar la atomicidad aceptada hasta que SCC Governance y el workflow completo pasen en el HEAD actual. Tampoco se ha ejecutado la E2E multiproceso real SCC → CAYU → worker → recibo → readback.
+
