@@ -2602,3 +2602,10 @@ El CI confirmó que la corrección previa de selección textual no bastaba: CAYU
 El proveedor E2E se actualizó para usar esos campos explícitos, validar su respuesta con el esquema JSON efectivo y rechazar identidad ausente o desconocida. La prueba ahora utiliza el esquema real de la contribución y un request de forma equivalente a `ModelRequest`, sin depender del prompt textual. Se documentó el detalle técnico en la sección 24.63 de `00-SCC-CAYU-REFINAL.md`.
 
 Commits: `92aadb8b`, `dc194c8a`, `2d1de725`, `849c35a7`, `0c20432e`, `6dd2f612`. CI de este HEAD pendiente. No declarar resuelto ni aceptar E2E hasta que la prueba multiproceso y los cuatro jobs pasen. La PR sigue Draft, sin merge ni ejecución productiva.
+
+
+## 2026-12-27 — Reparación de sintaxis del proveedor E2E y estado de CI
+
+El CI del commit `002f5cf5` falló durante la colección de pruebas, antes de ejecutar los tests CAYU: `e2e_support/runtime.py` tenía un bloque `AgentSpec` con secuencias literales `\\n`, causando `SyntaxError`. SCC Governance, OPC Agents y SCC container finalizaron correctamente; el job CAYU App falló en la etapa pytest.
+
+Se corrigió el bloque de registro de agentes y se ordenaron los imports. Commit: `bde04a92a8647ab5523bf78864a2065003bb3246`. El nuevo workflow `52190861773` está queued; no existe todavía resultado de pruebas para este commit. El trabajo permanece en PR Draft y no habilita ejecución productiva ni aceptación E2E integral.
