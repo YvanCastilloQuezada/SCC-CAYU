@@ -558,24 +558,26 @@ def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
             status = getattr(response, "status", 200)
             raw = response.read()
     except HTTPError as exc:
+        # Detailed upstream responses are exposed only in isolated development
+        # E2E runs. Production retains non-disclosing errors.
+        detail = ""
+        if os.environ.get("SCC_CAYU_DEBUG_DISPATCH_ERRORS", "").strip().lower() == "true":
+            try:
+                upstream = json.loads(exc.read().decode("utf-8"))
+                if isinstance(upstream, dict):
+                    value = upstream.get("detail")
+                    if isinstance(value, str):
+                        detail = f": {value[:512]}"
+                    elif isinstance(upstream.get("error"), str):
+                        detail = f": {upstream['error'][:512]}"
+            except (UnicodeDecodeError, json.JSONDecodeError, OSError):
+                pass
         if exc.code == 409:
-            # Detailed upstream validation is opt-in for isolated development
-            # E2E diagnostics; production keeps the non-disclosing conflict.
-            detail = ""
-            if os.environ.get("SCC_CAYU_DEBUG_DISPATCH_ERRORS", "").strip().lower() == "true":
-                try:
-                    upstream = json.loads(exc.read().decode("utf-8"))
-                    if isinstance(upstream, dict):
-                        value = upstream.get("detail")
-                        if isinstance(value, str):
-                            detail = f": {value[:512]}"
-                except (UnicodeDecodeError, json.JSONDecodeError, OSError):
-                    pass
             raise ConflictError(
                 "CAYU rejected dispatch due to an intent conflict" + detail
             ) from None
         raise RuntimeUnavailableError(
-            f"CAYU dispatch adapter returned HTTP {exc.code}"
+            f"CAYU dispatch adapter returned HTTP {exc.code}" + detail
         ) from None
     except (URLError, TimeoutError, OSError):
         raise RuntimeUnavailableError(
