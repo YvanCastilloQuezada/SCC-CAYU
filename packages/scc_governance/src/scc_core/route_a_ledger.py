@@ -196,8 +196,6 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(f"{phase_id} DesignStandard evidence must be READY")
         if row["evidence_digest"] != digest_sha256:
             raise RouteALedgerError(f"{phase_id} digest does not match persisted DesignStandard evidence")
-        if row["recorded_by"] != decided_by:
-            raise RouteALedgerError(f"{phase_id} decision actor does not match evidence recorder")
         return self.accept(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
             digest_sha256=digest_sha256, decided_by=decided_by,
