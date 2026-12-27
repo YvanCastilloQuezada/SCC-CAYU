@@ -862,3 +862,38 @@ def test_policy_authorized_dispatch_rejects_partial_snapshot_scope_before_runtim
             idempotency_key="route-a-partial-snapshot-001",
         )
     assert runtime.submit_calls == 0
+
+
+
+def test_policy_dispatch_rejects_unpersisted_snapshot_before_policy_or_runtime(tmp_path):
+    database = tmp_path / "route-a-unpersisted-snapshot.sqlite3"
+    store = SQLiteStore(database)
+    project = store.create_project("Route A unpersisted Snapshot")
+    task = store.create_task(project.project_id, "Execute")
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Deliver")
+    draft = director.create_plan_revision(objective.objective_id, [PlannedTask(task.task_id)])
+    plan = director.publish_plan_revision(draft.plan_id)
+    runtime = CountingRuntime()
+    policy = AllowPolicy()
+    coordinator = GovernedDispatchCoordinator(
+        store=store, runtime=runtime, policy=policy, execution_enabled=True,
+    )
+
+    with pytest.raises(Exception, match="design snapshot not found"):
+        coordinator.dispatch(
+            principal_id="test-principal", project_id=project.project_id,
+            plan_id=plan.plan_id, task_id=task.task_id, action="code.change",
+            payload={
+                "snapshot_id": "snapshot-does-not-exist",
+                "snapshot_digest_sha256": "d" * 64,
+                "authorized_workstream_ids": ["calculator-core"],
+            },
+            idempotency_key="route-a-unpersisted-snapshot-001",
+        )
+
+    assert policy.calls == 0
+    assert runtime.submit_calls == 0
+    with sqlite3.connect(database) as connection:
+        assert connection.execute("SELECT COUNT(*) FROM execution_authorizations").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM dispatch_intents").fetchone()[0] == 0
