@@ -445,3 +445,110 @@ def test_snapshot_readback_rejects_manifest_tampering_and_wrong_project(tmp_path
         DesignStandardStore(db).get_snapshot(
             snapshot_id=snapshot.snapshot_id, project_id=project.project_id
         )
+
+
+
+def test_verify_execution_persists_and_replays_exact_verification(tmp_path, monkeypatch):
+    from datetime import datetime, timedelta, timezone
+    import sqlite3
+    import scc_core.execution_governance as execution_governance
+    import scc_core.budget_ledger as budget_ledger
+    import scc_core.quality_director as quality_director
+
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=?",
+            (snapshot.snapshot_id,),
+        )
+
+    class Authorization:
+        authorization_id = "authorization-a12"
+        decision = "ALLOW"
+        revoked_at = None
+        expires_at = (datetime.now(timezone.utc) + timedelta(hours=1)).isoformat()
+        snapshot_id = snapshot.snapshot_id
+        snapshot_digest_sha256 = snapshot.digest
+
+    class Intent:
+        intent_id = "intent-a12"
+        project_id = project.project_id
+        state = "SUCCEEDED"
+        authorization_id = "authorization-a12"
+        snapshot_id = snapshot.snapshot_id
+        approved_snapshot_digest = snapshot.digest
+        runtime_execution_id = "runtime-a12"
+
+    class Governance:
+        def __init__(self, database):
+            pass
+
+        def get_authorization(self, authorization_id):
+            assert authorization_id == "authorization-a12"
+            return Authorization()
+
+        def get_intent(self, intent_id):
+            assert intent_id == "intent-a12"
+            return Intent()
+
+    class Budget:
+        def __init__(self, database):
+            pass
+
+        def get_verified_execution_proof(self, intent_id):
+            assert intent_id == "intent-a12"
+            return {
+                "project_id": project.project_id,
+                "authorization_id": "authorization-a12",
+                "snapshot_id": snapshot.snapshot_id,
+                "snapshot_digest": snapshot.digest,
+                "runtime_execution_id": "runtime-a12",
+                "terminal_status": "SUCCEEDED",
+                "evidence_digest": "d" * 64,
+            }
+
+    class Quality:
+        def __init__(self, database):
+            pass
+
+        def require_independent_pass(self, **kwargs):
+            assert kwargs["assessment_id"] == "qcid-a12"
+            assert kwargs["artifact_ref"] == "cayu-evidence:intent-a12"
+            assert kwargs["artifact_digest"] == "d" * 64
+            assert kwargs["verifier_id"] == "qcid-verifier"
+
+    monkeypatch.setattr(execution_governance, "ExecutionGovernanceStore", Governance)
+    monkeypatch.setattr(budget_ledger, "BudgetLedger", Budget)
+    monkeypatch.setattr(quality_director, "QualityDirectorStore", Quality)
+
+    evidence = {
+        "qcid": {
+            "assessment_id": "qcid-a12",
+            "artifact_ref": "cayu-evidence:intent-a12",
+            "artifact_digest": "d" * 64,
+            "verifier_id": "qcid-verifier",
+        }
+    }
+    args = dict(
+        snapshot_id=snapshot.snapshot_id,
+        snapshot_digest=snapshot.digest,
+        authorization_id="authorization-a12",
+        intent_id="intent-a12",
+        evidence=evidence,
+        verified_by="design-verifier",
+    )
+    first = store.verify_execution(**args)
+    reopened = DesignStandardStore(db)
+    replay = reopened.verify_execution(**args)
+
+    assert replay == first
+    with sqlite3.connect(db) as conn:
+        rows = conn.execute(
+            "SELECT verification_id FROM design_verifications WHERE snapshot_id=? AND intent_id=?",
+            (snapshot.snapshot_id, "intent-a12"),
+        ).fetchall()
+    assert rows == [(first,)]
