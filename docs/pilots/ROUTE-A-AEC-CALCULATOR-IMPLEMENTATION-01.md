@@ -31,15 +31,15 @@ Se añadieron esquemas Zod estrictos en `aec-calculator-contracts.ts` para `quan
 ### Visualización incorporada
 
 - Gráfico cartesiano 2D para expresiones `f(x)`.
-- Proyección isométrica esquemática de un cubo y un plano.
+- Wireframe WebGL de un cubo y un plano, con controles de azimut y elevación.
 
-**Límite importante:** la vista 3D actual es una proyección dibujada en Canvas 2D. No es WebGL, no permite órbita de cámara ni representa un motor geométrico 3D real. Se incorporó como visualización preliminar para validar el flujo de interfaz; la etapa siguiente debe reemplazarla por un renderer 3D real y añadir geometría paramétrica, cámara, escala y picking.
+**Límite importante:** la vista usa WebGL nativo y dibuja wireframes, pero aún no constituye un motor geométrico 3D AEC. Los controles ajustan azimut/elevación de una proyección ortográfica; no hay órbita por arrastre, picking, iluminación, mallas paramétricas ni medición espacial. El catálogo geométrico se limita a cubo/plano.
 
 ## Pruebas y estado de calidad
 
 Se añadió `aec-calculator-engine.test.ts` con pruebas del parser, las magnitudes y los contratos versionados: precedencia aritmética, asociatividad derecha de potencias, precedencia unaria, trigonometría, logaritmos, conversión SI, unidades compuestas, conservación dimensional de `sqrt`/`abs`, rechazo de dimensiones incompatibles, símbolos desconocidos, división por cero y límites de complejidad, y validación de cantidades, resultados, series y referencias de geometría. Se ejecuta con `npm run test:engine` usando el test runner nativo de Node 24 y el borrado de tipos de TypeScript.
 
-La interfaz está conectada a la navegación del frontend de CAYU. El render inicial y los cambios de expresión/figura disparan ahora el dibujo de gráfico y escena. El primer CI de frontend encontró dos errores TypeScript (`useEffect` no usado y `drawScene` no usado); ambos se corrigieron en commits posteriores y se añadió la suite unitaria al workflow. El CI del commit `74adb53fd748b316ac14a69b783a9f89a6ad77fb` confirmó `cayu-web` (pruebas, typecheck y build) como correcto. El workflow global aún tenía `scc_governance` y `cayu-app` en ejecución cuando se documentó esa observación. El workflow `52070244839` terminó con los cinco trabajos en éxito, incluidos `cayu-web`, `cayu-app`, `scc_governance`, `opc_agents` y `scc-container`. Ese run precede al refactor de adaptadores y sus pruebas; el siguiente CI debe validar esos commits posteriores. No se declara una ejecución local ni una validación visual en navegador.
+La interfaz está conectada a la navegación del frontend de CAYU. El render inicial y los cambios de expresión/figura disparan ahora el dibujo de gráfico y escena. El primer CI de frontend encontró dos errores TypeScript (`useEffect` no usado y `drawScene` no usado); ambos se corrigieron en commits posteriores y se añadió la suite unitaria al workflow. El CI del commit `74adb53fd748b316ac14a69b783a9f89a6ad77fb` confirmó `cayu-web` (pruebas, typecheck y build) como correcto. El workflow global aún tenía `scc_governance` y `cayu-app` en ejecución cuando se documentó esa observación. El workflow `52070244839` terminó con los cinco trabajos en éxito, incluidos `cayu-web`, `cayu-app`, `scc_governance`, `opc_agents` y `scc-container`. Ese run precede al refactor de adaptadores y sus pruebas. El workflow `52070563341` confirmó cuatro trabajos en éxito (`opc_agents`, `scc_governance`, `cayu-app`, `scc-container`) y falló `cayu-web` antes de typecheck/build: Node 24 no resolvió imports sin extensión desde `aec-calculator-adapters.ts`. Se corrigió el adaptador para usar extensiones `.ts` explícitas en los imports del motor y contratos, con commit `8fcbe8915e82405c1bc7ac8419296aa145ff4459`. La corrección requiere un nuevo CI; todavía no se declara validada. No se declara una ejecución local ni una validación visual en navegador.
 
 ## Riesgos y exclusiones
 
@@ -60,3 +60,8 @@ La interfaz está conectada a la navegación del frontend de CAYU. El render ini
 6. Validar accesibilidad, rendimiento y casos de uso con profesionales AEC.
 
 Este incremento es un prototipo funcional inicial del núcleo y la interfaz, no una calculadora profesional terminada ni una autorización de ejecución productiva.
+
+
+## Incidencia CI — resolución ESM de imports (2026-12-27)
+
+El run `52070563341` detectó que el test runner nativo de Node 24 no resolvía los imports relativos sin extensión emitidos por `aec-calculator-adapters.ts`, aunque TypeScript usa `moduleResolution: bundler`. Se cambiaron ambos imports a rutas `.ts` explícitas, compatibles con `allowImportingTsExtensions` y el modo `--experimental-strip-types`. El cambio quedó en `8fcbe8915e82405c1bc7ac8419296aa145ff4459`. El siguiente workflow debe confirmar tanto `test:engine` como typecheck y build. No se ha modificado el contrato de datos ni la semántica del motor.
