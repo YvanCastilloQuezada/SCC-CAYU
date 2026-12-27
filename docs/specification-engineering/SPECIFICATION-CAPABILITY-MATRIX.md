@@ -125,3 +125,7 @@ El run posterior a la normalización JSON mostró que la tarea se creaba pero te
 ## 11. Registro del worker en CAYU
 
 La configuración de CAYU ya declaraba el worker de oportunidades, pero no el worker de especificaciones. Se añadió el entry point de run_specification_worker y una instancia en tool.cayu.worker_processes. Esto cubre la integración de configuración que faltaba entre el export Python y el supervisor CAYU. No se afirma despliegue operativo: falta validar en CI y demostrar que el supervisor descubre e inicia ambos workers en el modo de ejecución previsto.
+
+### Durable result serialization correction (2026-12-27)
+
+The first native specialist execution reached result persistence but CAYU rejected the result as non-portable JSON (`invalid_json_type`, path `$ /#11/#7` in the durable diagnostic; the actual payload location is the nested contribution requirements). The cause was `dataclasses.asdict()` preserving tuple-valued contract fields. The worker now recursively normalizes the complete execution result to JSON-native objects before `complete_managed_task`; a regression assertion checks that requirements and their reference arrays are lists after durable readback. This does not alter the contribution contract, task ownership, approval boundary, or persistence backend. CI must still verify the change before this execution path is considered validated.
