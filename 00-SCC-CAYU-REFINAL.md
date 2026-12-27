@@ -2498,3 +2498,32 @@ No declarar todavía un generador automático de especificaciones ni una integra
 ### 24.44.4 Criterio de continuidad
 
 Usar las plantillas existentes y no volver a diseñar el formato desde cero. El siguiente cambio debe identificar la interfaz runtime más pequeña para que CAYU invoque la capacidad y reciba un expediente estructurado, reutilizando los contratos y almacenes existentes. No crear agentes, stores o registries paralelos si las capacidades actuales pueden absorber esta responsabilidad.
+
+## 24.45 Endurecimiento de alcance A11/A12 y aceptación condicional C — 2026-12-27
+
+**Rama:** `feature/opc-agent-catalog-v1`  
+**Estado:** cambios enviados; CI del HEAD actualizado pendiente.
+
+### 24.45.1 Ruta C
+
+- `ACCEPTED_WITH_CONDITIONS` exige condiciones explícitas.
+- La aceptación condicional no desbloquea la siguiente fase C.
+- El avance requiere nueva revisión `ACCEPTED` vinculada al digest exacto del expediente corregido.
+- `LifecycleGovernanceService` exige `ACCEPTED` para las transiciones C1–C12.
+- Las decisiones `CONDITIONAL` por workstream en C6 siguen siendo distintas de la aceptación de fase y no se consideran aprobación para C11.
+
+### 24.45.2 Ruta A
+
+- A11 comprueba que el Snapshot referenciado pertenece al mismo proyecto y ruta de la fase antes de consumir la autorización SCC existente.
+- A12 exige que la aceptación `ACCEPTED` esté ligada al mismo Snapshot, digest, proyecto y ruta, y que el Snapshot tenga estado terminal `ACCEPTED`.
+- Se añadieron pruebas negativas para referencias A11/A12 de otro proyecto.
+- Se añadió una prueba de lectura desde un proceso independiente para confirmar la persistencia SQLite de la aceptación A12 y del Snapshot terminal.
+- Se reutilizan `DesignStandardStore`, `ExecutionGovernanceStore`, `BudgetLedger` y `QualityDirectorStore`; no se añade otro ledger ni se genera una segunda autorización.
+
+### 24.45.3 Evidencia y límites
+
+Los cambios de código están en commits `7e5e8ff`, `a3ea172`, `d838901`, `bfb8079`, `cbd7101` y `b8581b2`; la documentación de ruta está en `e77838f` y `e1d22f1`. El HEAD de esta actualización documental se debe leer de la rama, no inferir de esos commits intermedios.
+
+Las pruebas añadidas no sustituyen la E2E completa: el test de reinicio cubre recuperación de Snapshot/aceptación SQLite en un proceso nuevo, mientras que la verificación integral de autorización, dispatch CAYU, receipt durable, reconciliación, QCID y aceptación independiente sigue pendiente de una corrida cross-process reproducible.
+
+No se declara CI verde para los nuevos cambios hasta que los jobs terminen SUCCESS en el HEAD exacto.
