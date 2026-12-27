@@ -2176,3 +2176,13 @@ Se añadió `run_cayu_opportunity_http_cycle()` en `cayu-app/e2e_support/orchest
 ## Registro contractual de las 15 capacidades — 2026-12-27
 
 Se creó `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md` (v1.0.0). El registro distingue contratos de dominio existentes, contratos transversales formalizados y brechas de integración. No declara las 15 capacidades E2E aceptadas. El siguiente trabajo técnico es añadir conformidad ejecutable a los contratos transversales y cerrar workload identity → dispatch → receipt → reconciliación SCC.
+
+
+## Verificación contractual y CI — 2026-12-27
+
+- La revisión del registro C01–C15 se contrastó con los módulos reales de dominio, lifecycle, governance, dispatch, worker y reconciliation.
+- Se añadió `ProjectOptimizationContract` v1.0.0 y se conectó con la salida real de `ProjectRecommendationEngine`. La validación cubre evidencia, alternativas, cuatro dimensiones de comparación, autorización SCC y estado posterior a la decisión.
+- GitHub Actions **Tests #2674**, run `52060514963`, terminó `success` para el commit `b5926dd5977fd7a5bee615b4b6975f93c828a2de`. Los cuatro jobs finalizaron correctamente: `cayu-app`, `scc-container`, `opc_agents` y `scc_governance`. Esta CI valida el incremento de contrato C07 y las pruebas conectadas; no certifica E2E empresarial.
+- Se detectó una discrepancia de conteos que debe permanecer explícita: `LifecycleGovernanceService` define A1–A10, B1–B7 y C1–C12. El registro contractual fue corregido para reflejar la implementación observada, sin asumir doce fases para A/B.
+- Se verificó que el API SCC de esta rama aplica `workload_principal_resolver`, binding de `MotorRegistry` y permiso `execution:worker` a claim, recovery, submission-started y runtime-submission. Por tanto, el siguiente riesgo no es añadir otra capa de autenticación: es probar esta configuración en procesos independientes y verificar el flujo real con el cliente CAYU.
+- El siguiente cierre sigue siendo la corrida real SCC HTTP → CAYU HTTP → worker → receipt/artifact readback → SCC reconciliation, incluyendo replay/recovery y persistencia SQLite. La CI #2674 no cubre por sí sola ese criterio de aceptación.
