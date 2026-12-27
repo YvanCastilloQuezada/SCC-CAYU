@@ -2206,3 +2206,49 @@ Archivos modificados:
 4. `MASTER-PROJECT-HANDOFF.md`
 
 Estado de validación: inspección estática del código y documentación en GitHub. No se ejecutó pytest ni CI en este entorno para los commits documentales; no declarar PASS. El E2E empresarial SCC→CAYU→SCC permanece abierto.
+
+
+## 13. Design Standard persistence and acceptance replay — 2026-12-27
+
+A targeted code inspection of `packages/scc_governance/src/scc_core/design_standard.py`
+identified the existing SCC SQLite phase-evidence ledger
+(`design_phase_evidence`, project/route/phase) and the connected Snapshot,
+authorization, verification and acceptance methods. This is a design-standard
+phase ledger, not the historical `lifecycle_transitions` ledger and not a
+substitute for the 12 enterprise-stage mapping or route-specific dossier/review
+contracts.
+
+The inspection confirmed:
+- `freeze_baseline()` creates a digest-bound Snapshot manifest from READY
+  phases 0–9, eleven Design Package artifacts, nine critical controls and an
+  APPROVED independent formal review.
+- `authorize_execution()` validates an already-existing SCC authorization
+  against the exact Snapshot ID/digest. It does not create a new authorization.
+- `verify_execution()` checks the existing authorization, dispatch intent,
+  Snapshot and successful intent state.
+- `accept()` records a distinct SCC decision after the Snapshot is VERIFIED.
+
+Code change:
+- `packages/scc_governance/src/scc_core/design_standard.py`: exact acceptance
+  replay now returns the original acceptance ID when Snapshot/digest, result,
+  canonical evidence and accepting principal are identical. Conflicting replay
+  remains rejected.
+- `packages/scc_governance/tests/test_design_standard.py`: added
+  `test_snapshot_acceptance_exact_replay_returns_original_record`.
+
+Commits on `feature/opc-agent-catalog-v1`:
+- `a4085337ccce6c93ff35f5e2688616f4613806c8` — acceptance replay idempotency.
+- `a35029b451a8b43687af35327ce37530fd842157` — regression test.
+- `fc313a87f650bcc6b1a6b25f0c98b51ada2598f9` — lifecycle mapping contract clarification.
+
+Important remaining gap: `verify_execution()` currently checks intent state
+and correlation to authorization/Snapshot, but its generic evidence mapping
+does not itself prove authenticated CAYU receipt and artifact readback, nor
+independent QCID assessment. The trusted API boundary must also establish
+reviewer/acceptor identity separation. These guarantees are not inferred from
+table presence or an arbitrary evidence object.
+
+Validation: source and test changes were committed through the repository
+connector. No pytest, local runtime, workflow or E2E execution was performed
+for these commits. Test status is NOT_RUN. PR #1 remains open/Draft; no merge
+or production execution was performed.
