@@ -65,3 +65,19 @@ Este incremento es un prototipo funcional inicial del núcleo y la interfaz, no 
 ## Incidencia CI — resolución ESM de imports (2026-12-27)
 
 El run `52070563341` detectó que el test runner nativo de Node 24 no resolvía los imports relativos sin extensión emitidos por `aec-calculator-adapters.ts`, aunque TypeScript usa `moduleResolution: bundler`. Se cambiaron ambos imports a rutas `.ts` explícitas, compatibles con `allowImportingTsExtensions` y el modo `--experimental-strip-types`. El cambio quedó en `8fcbe8915e82405c1bc7ac8419296aa145ff4459`. El siguiente workflow debe confirmar tanto `test:engine` como typecheck y build. No se ha modificado el contrato de datos ni la semántica del motor.
+
+## Verificación posterior: atomicidad de la verificación SCC (2026-12-27)
+
+Se corrigió `DesignStandardStore.verify_execution()` para que la inserción del registro en `design_verifications` y la transición del Snapshot a `VERIFIED` se ejecuten dentro de una única transacción SQLite `BEGIN IMMEDIATE`. Si falla la transición del Snapshot, la inserción de la verificación se revierte; no debe quedar una verificación parcial.
+
+Se añadió la regresión `test_verify_execution_record_and_snapshot_transition_are_atomic` en `packages/scc_governance/tests/test_design_standard.py`. La prueba inyecta un fallo mediante un trigger SQLite, comprueba que el Snapshot permanezca `AUTHORIZED` y que no exista una fila parcial en `design_verifications`; después elimina el trigger, reintenta y comprueba el estado `VERIFIED` con un único registro.
+
+**Alcance de esta prueba:** demuestra atomicidad de las escrituras en el almacén de Design Standard bajo el escenario de fallo inyectado. Sus dependencias de ejecución, presupuesto y QCID se sustituyen por dobles; por tanto, no demuestra por sí sola el recorrido real SCC → CAYU → SCC ni la autenticidad de un receipt CAYU.
+
+Commits que contienen la corrección y su regresión:
+- `3cf8400607d6f9071692c1131ae82bd52de93ab2` — `fix(governance): make execution verification atomic`.
+- `59311b0e867ee47663942bc94a8e91606361b90b` — `test(governance): cover atomic execution verification`.
+
+El workflow `52073071760`, ejecutado sobre el segundo commit, terminó con **5/5 trabajos en éxito**: `opc_agents`, `cayu-app`, `scc-container`, `scc_governance` y `cayu-web`. En `cayu-app` finalizaron correctamente `cayu check`, `pytest` y las pruebas del adaptador OPC ArtifactStore para CAYU 0.28.0. En `cayu-web` finalizaron correctamente las pruebas del motor AEC, el typecheck y el build de producción.
+
+Esta validación de CI no sustituye la prueba E2E durable multiproceso. Permanecen sin demostrar con evidencia integrada: dispatch real usando la autorización original exacta, worker CAYU 0.28.0 con identidad de workload, receipt durable y readback autenticado, reconciliación SCC, QCID independiente y aceptación SCC después de cierre y reapertura de procesos/SQLite.
