@@ -11,6 +11,7 @@ historical contract may contribute evidence to more than one canonical phase.
 """
 from __future__ import annotations
 
+import hashlib
 import re
 import sqlite3
 from dataclasses import dataclass
