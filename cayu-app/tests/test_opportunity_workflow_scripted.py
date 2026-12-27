@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import asyncio
 
+from cayu import AgentSpec
 from cayu.evals import ScriptedModelProvider, model_facing_text, scripted_structured_output
 from cayu.providers import ModelStreamEvent
 from cayu.artifacts import LocalArtifactStore
@@ -149,6 +150,22 @@ def test_real_opportunity_workflow_with_scripted_provider_and_artifact_readback(
             provider=provider,
             artifact_store=artifact_store,
         ) as app:
+            # Register the exact six production workflow identities against the
+            # deterministic provider; production GPU registration is intentionally
+            # bypassed only in this isolated inference test.
+            for agent_name in (
+                "opc.strategy",
+                "sdlc.technical_feasibility",
+                "sdlc.financial_feasibility",
+                "sdlc.red_team",
+                "sdlc.committee_moderator",
+                "scc.reviewer",
+            ):
+                app.register_agent(AgentSpec(
+                    name=agent_name,
+                    model="scripted-opportunity-model",
+                    provider_name=provider.name,
+                ))
             workflow = OpportunityEvaluationWorkflow(
                 app,
                 request=request,
