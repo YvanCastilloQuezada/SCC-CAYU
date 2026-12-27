@@ -7,7 +7,7 @@ Las quince capacidades transversales y de plataforma están declaradas **impleme
 # 00 — RUTA COMPLETA E2E SCC-CAYU
 
 **Estado:** capacidades de plataforma implementadas e integradas; E2E integral NO aprobada hasta completar la corrida multiproceso y conservar evidencia.
-**Fecha de corte:** 2026-12-26.
+**Fecha de corte:** 2026-12-27.
 **Rama de integración vigente:** `feature/opc-agent-catalog-v1`.
 **PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1 (abierto, Draft; no fusionado a `main`).
 **Regla de continuidad:** el PR #56 fue absorbido en la consolidación del PR #1; no reabrir PRs pequeños ni crear una rama paralela para esta E2E.
