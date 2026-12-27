@@ -32,11 +32,14 @@ def opportunity_request_digest(request: Mapping[str, Any]) -> str:
         if field == "context" and not isinstance(value, dict):
             raise ValueError("context must be an object")
         canonical[field] = value
-    encoded = json.dumps(
-        canonical,
-        ensure_ascii=False,
-        sort_keys=True,
-        separators=(",", ":"),
-        allow_nan=False,
-    ).encode("utf-8")
+    try:
+        encoded = json.dumps(
+            canonical,
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ).encode("utf-8")
+    except (TypeError, ValueError) as exc:
+        raise ValueError("opportunity context must contain only canonical JSON values") from exc
     return hashlib.sha256(encoded).hexdigest()

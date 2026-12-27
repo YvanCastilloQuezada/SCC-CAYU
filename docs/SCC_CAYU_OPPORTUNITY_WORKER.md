@@ -41,7 +41,7 @@ Operational guarantees retained from the previous worker:
 - Completes the task through `complete_managed_task()` only after `workflow.completed`.
 - Persists authorization, intent, runtime, project, plan, SCC task, digest and policy-version correlation in the CAYU result.
 
-The worker is not started implicitly by `build_app()` or the HTTP server. It is registered as the named native CAYU worker `opportunity` in `[tool.cayu.workers]`, with one process in `[tool.cayu.worker_processes]`. Start it through CAYU's worker CLI so CAYU owns application construction, signal handling and bounded cooperative shutdown:
+The worker is not started implicitly by `build_app()` or the HTTP server. It is registered as the named native CAYU worker `opportunity` in `[tool.cayu.workers]`, with one process in `[tool.cayu.worker_processes]`. Start it through CAYU's worker CLI so CAYU owns application construction, signal handling and bounded cooperative shutdown. The worker now emits flushed JSONL diagnostics to stderr for startup, runtime preflight, task claim, authorization, completion, stop and fatal failure. The diagnostics never print bearer tokens or secret values:
 
 ~~~bash
 cd SCC-CAYU/cayu-app
@@ -173,3 +173,43 @@ Se actualizaron los tres tests en test_cayu_opportunity_http_transport.py para s
 Commit: 3b6de74c63e24b94536b621fac87f53d98df1376.
 
 **Validación pendiente:** repetir el módulo HTTP completo y la suite completa SCC Governance en el HEAD que incluya esta corrección. No declarar suite verde hasta disponer de ese resultado.
+
+
+## Worker diagnostics and SQLite configuration — 2026-12-27
+
+The worker emits structured JSON Lines to stderr:
+- `worker_starting`: PID-derived worker ID, task type, cwd and recovery mode.
+- `runtime_preflight_started` / `runtime_preflight_passed`: registered agents and GPU preflight outcome.
+- `worker_polling_started`: concurrency, native CAYU lease and polling interval.
+- `task_claimed`, `authorization_verified`, `task_completed`.
+- `worker_start_failed` and `worker_failed`: error type and message before re-raising.
+
+The worker does not print credentials, bearer tokens or secret values. Redirect stderr/stdout from the CAYU worker process to the deployment log and preserve the process exit code.
+
+Observation writes no longer create an implicit database at `/tmp/scc-phase-d/scc.sqlite3`. They use `SCC_DATABASE_PATH` (preferred) or the legacy `SCC_DB_PATH`. If neither is configured, the optional observation is explicitly skipped and a diagnostic event is emitted. Configure the path to the same durable SCC SQLite file used by the SCC service; do not point it to a separate ephemeral database.
+
+The worker's native task lease is 1800 seconds in this branch. This is distinct from the SCC dispatch-intent submission claim lease. Tests and runbooks must not silently substitute the old 300-second value.
+
+
+## Corrección de diagnóstico y arranque — 2026-12-27
+
+El entry point configurado en `cayu-app/pyproject.toml` es `operations.opportunity_worker:run_opportunity_worker`; se debe iniciar con `uv run --no-sync cayu worker opportunity` desde `cayu-app`. No basta con ejecutar `build_app()` ni con iniciar el servidor HTTP. El HTTP server crea la app y almacena tareas, pero no arranca el worker.
+
+El worker ahora emite eventos JSONL con flush explícito a stderr. Diagnóstico mínimo:
+1. Confirmar proceso CLI `cayu worker opportunity`.
+2. Confirmar evento `worker_starting`.
+3. Confirmar `runtime_preflight_passed`.
+4. Confirmar `worker_polling_started`.
+5. Después del dispatch, confirmar `task_claimed`, `authorization_verified` y `task_completed` o `worker_failed`.
+
+Si el task queda PENDING y no aparece `task_claimed`, investigar primero que el worker CLI esté realmente activo y que server/worker compartan la misma base SQLite CAYU y cwd/configuración. Un `202` de dispatch acredita aceptación de la solicitud, no claim ni ejecución.
+
+No se debe atribuir el fallo a buffering sin comprobar los eventos. El worker anterior no emitía mensajes de startup, por lo que un log vacío no distinguía entre no-arranque y polling inactivo.
+
+### SQLite y dependencias
+
+La configuración de sesión CAYU es SQLite (`data/cayu.db`). SCC también debe usar un archivo SQLite persistente único, configurado de forma coherente. No crear otra base de observaciones temporal. El worker usa `SCC_DATABASE_PATH` preferentemente y mantiene `SCC_DB_PATH` como compatibilidad. Si ambas faltan, la observación opcional se omite con diagnóstico.
+
+El `pyproject.toml` actual todavía declara `cayu[otel,postgres,server]`. Aunque no implica que el runtime use PostgreSQL, instala el extra de PostgreSQL y contradice la decisión SQLite-only. Debe retirarse junto con regeneración y comprobación de `uv.lock`; no editar el lock a mano ni instalar `psycopg` como requisito operativo.
+
+El worker nativo usa lease de tarea CAYU de 1800 segundos. No confundir con el lease del intent SCC.

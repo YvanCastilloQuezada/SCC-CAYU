@@ -49,3 +49,32 @@ Consultar los scripts y runbooks vigentes del repositorio antes de ejecutar boot
 ## Política de cambios
 
 No crear un segundo motor, task engine, scheduler, worker pool, model router, memory store, registry o dispatcher. Absorber cambios únicos y retirar duplicados solo después de comprobar dependencias y referencias. No fusionar PRs ni activar producción sin los controles de aceptación aplicables.
+
+## Implementation status
+
+The repository contains SCC governance components and a native CAYU 0.28.0 opportunity worker integration. Component presence and unit/contract tests do not establish a complete live E2E execution or production readiness.
+
+Verified repository components include:
+- SCC governance package under `packages/scc_governance/src/scc_core/`.
+- SCC and CAYU HTTP integration entry points.
+- Native CAYU opportunity worker registered in `cayu-app/pyproject.toml`.
+- OPC opportunity workflow with five phases and an independent SCC reviewer contribution.
+- SQLite-backed governance stores, dispatch intents, observations and project records.
+
+### Validation boundary
+
+- Historical package test counts in older commits are not current validation evidence for this branch HEAD.
+- HTTP dispatch returning 202 and a CAYU task being created prove submission only; they do not prove that the worker claimed or completed the task.
+- A complete E2E requires separate SCC and CAYU processes, the configured durable SQLite stores, both live inference endpoints, worker claim and execution, durable receipt readback, correlation checks and SCC reconciliation.
+- No production execution is enabled by this documentation update.
+
+### Operational requirements
+
+- CAYU server and worker must share the same durable CAYU SQLite database and ArtifactStore configuration.
+- SCC must use one durable SQLite database path consistently across API, worker and observation components.
+- GPU preflight requires exact model identity matching the IDs served by `/v1/models`; do not weaken this check to accept an unexpected model or quantization.
+- Worker logs are flushed JSONL diagnostics. Missing worker startup events should be investigated as process-launch/configuration failures, not attributed to output buffering without evidence.
+- The CAYU native task lease is 1800 seconds in the current worker implementation; do not confuse it with SCC dispatch-intent claim leases.
+- SQLite is the selected persistence backend. The current `cayu-app/pyproject.toml` still requests CAYU's `postgres` optional extra; this is a dependency declaration inconsistency, not evidence that the runtime uses PostgreSQL. Remove that extra only together with a regenerated and checked `cayu-app/uv.lock`.
+
+For the current operational contract, see [SCC-CAYU opportunity worker](docs/SCC_CAYU_OPPORTUNITY_WORKER.md) and [canonical E2E route](00-RUTA-COMPLETA-E2E-SCC-CAYU.md).

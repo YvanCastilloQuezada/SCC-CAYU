@@ -10,7 +10,7 @@ def test_ik_llama_is_an_explicit_provider_choice(monkeypatch):
     monkeypatch.setenv("CAYU_PROVIDER", "ik-llama")
     monkeypatch.setenv("CAYU_MODEL", "gemma-4-12B-it-Q4_K_M")
     monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11810/v1")
-    monkeypatch.delenv("IK_LLAMA_API_KEY", raising=False)
+    monkeypatch.setenv("IK_LLAMA_API_KEY", "ci-test-key")
 
     assert configured_provider_choice() == "ik-llama"
     assert configured_provider_name() == "ik_llama"
@@ -18,6 +18,20 @@ def test_ik_llama_is_an_explicit_provider_choice(monkeypatch):
 
     provider = configured_provider()
     assert provider.name == "ik_llama"
+
+
+def test_ik_llama_requires_api_key_before_provider_construction(monkeypatch):
+    monkeypatch.setenv("CAYU_PROVIDER", "ik-llama")
+    monkeypatch.setenv("CAYU_MODEL", "gemma-4-12B-it-Q4_K_M")
+    monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11810/v1")
+    monkeypatch.delenv("IK_LLAMA_API_KEY", raising=False)
+
+    try:
+        configured_provider()
+    except ValueError as error:
+        assert "IK_LLAMA_API_KEY" in str(error)
+    else:
+        raise AssertionError("missing IK_LLAMA_API_KEY must block provider construction")
 
 
 def test_ik_llama_requires_explicit_base_url(monkeypatch):
@@ -65,31 +79,57 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
             length = int(self.headers.get("Content-Length", "0"))
             payload = json.loads(self.rfile.read(length))
             requests.append((self.path, payload))
-            body = {
-                "id": "chatcmpl-ik-llama-ci",
-                "object": "chat.completion",
-                "created": 1,
-                "model": payload.get("model", "ci-model"),
-                "choices": [{
-                    "index": 0,
-                    "message": {
-                        "role": "assistant",
-                        "content": "IK_LLAMA_CI_INFERENCE_OK",
-                    },
-                    "finish_reason": "stop",
-                }],
-                "usage": {
-                    "prompt_tokens": 8,
-                    "completion_tokens": 3,
-                    "total_tokens": 11,
+            model = payload.get("model", "ci-model")
+            chunks = [
+                {
+                    "id": "chatcmpl-ik-llama-ci",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": model,
+                    "choices": [{
+                        "index": 0,
+                        "delta": {
+                            "role": "assistant",
+                            "content": "IK_LLAMA_CI_INFERENCE_OK",
+                        },
+                        "finish_reason": None,
+                    }],
                 },
-            }
-            encoded = json.dumps(body).encode("utf-8")
+                {
+                    "id": "chatcmpl-ik-llama-ci",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": model,
+                    "choices": [{
+                        "index": 0,
+                        "delta": {},
+                        "finish_reason": "stop",
+                    }],
+                },
+                {
+                    "id": "chatcmpl-ik-llama-ci",
+                    "object": "chat.completion.chunk",
+                    "created": 1,
+                    "model": model,
+                    "choices": [],
+                    "usage": {
+                        "prompt_tokens": 8,
+                        "completion_tokens": 3,
+                        "total_tokens": 11,
+                    },
+                },
+            ]
+            encoded = "".join(
+                f"data: {json.dumps(chunk)}\n\n" for chunk in chunks
+            ) + "data: [DONE]\n\n"
+            response = encoded.encode("utf-8")
             self.send_response(200)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(encoded)))
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Content-Length", str(len(response)))
             self.end_headers()
-            self.wfile.write(encoded)
+            self.wfile.write(response)
+            self.wfile.flush()
 
         def log_message(self, format, *args):
             return
@@ -107,7 +147,7 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
             "IK_LLAMA_API_KEY": "ci-test-key",
         })
         completed = subprocess.run(
-            [sys.executable, "run.py", "--message", "Return the CI inference marker."],
+            [sys.executable, "run.py", "--agent", "cayu-app", "--message", "Return the CI inference marker.", "--show-provider-errors"],
             cwd=project,
             env=environment,
             capture_output=True,
@@ -121,8 +161,8 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
         thread.join(timeout=5)
 
     assert completed.returncode == 0, (
-        f"CAYU entry point failed (exit={completed.returncode}).\\n"
-        f"stdout:\\n{completed.stdout}\\nstderr:\\n{completed.stderr}"
+        f"CAYU entry point failed (exit={completed.returncode}).\n"
+        f"stdout:\n{completed.stdout}\nstderr:\n{completed.stderr}"
     )
     assert "IK_LLAMA_CI_INFERENCE_OK" in completed.stdout
     assert len(requests) == 1
