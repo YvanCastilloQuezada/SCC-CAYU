@@ -1945,3 +1945,39 @@ Estas pruebas ejercitan las utilidades HTTP y su validación de integridad; el s
 - Utilidades de polling de tarea y readback HTTP: añadidas al código.
 - Pruebas unitarias de esas utilidades: añadidas; ejecución CI de este HEAD todavía no disponible al registrar esta sección.
 - E2E funcional de tres procesos y ciclo completo: sigue NO APROBADA.
+
+
+---
+
+## 39. Sincronización verificable del worker nativo — 2026-12-27
+
+### Problema corregido
+
+La inspección del harness identificó que ThreeProcessHarness.start_worker() iniciaba el subprocess y devolvía el control inmediatamente. La existencia del proceso no demostraba que CAYU hubiera construido su aplicación, validado los seis agentes de prueba y superado el preflight antes de recibir un despacho. Esto introducía una carrera entre el arranque del worker y el POST de oportunidad.
+
+### Implementación
+
+Se modificaron:
+
+- cayu-app/e2e_support/runtime.py: el preflight del worker E2E valida los seis agentes y, solo después de superar esa comprobación, publica atómicamente el marcador indicado por SCC_CAYU_E2E_WORKER_READY_FILE.
+- cayu-app/e2e_support/orchestrator.py: se añadió wait_for_file(). start_worker() ahora exige una ruta de marcador por ejecución, elimina cualquier marcador obsoleto, inicia el subprocess y espera a que el proceso publique la señal. Si el proceso termina antes o vence el timeout, el harness cierra los procesos iniciados y falla con diagnóstico.
+- cayu-app/tests/test_opportunity_e2e_support.py: se actualizaron las pruebas del harness y se añadieron casos para marcador presente y terminación prematura del proceso.
+
+La señal se publica desde el callback de preflight del worker nativo, no desde el constructor del proceso. Por tanto, el marcador acredita que la factory E2E construyó la aplicación y que el preflight de agentes terminó; no acredita que ya exista una tarea ni que se haya completado una ejecución.
+
+### Commits de implementación
+
+- b5388c32df388b78957d0452d74a60dbb4541f96: publicación del marcador después del preflight.
+- 4871b7a4a990990af9be64f8165a5d3e4a4f8956: espera de readiness desde el harness.
+- 05e1af06cb26f18f9b65e81dc3fce92efec53c80: primera actualización de pruebas del harness.
+- bb23354ad761f94e7675cad33e2351a406615e72: prueba adicional de aceptación del marcador.
+
+### Límites y estado
+
+- Sincronización explícita de arranque del worker: implementada en el código.
+- Pruebas de la señal de readiness: añadidas al repositorio.
+- Ejecución CI del HEAD que contiene estos cambios: todavía no confirmada por GitHub al registrar esta sección.
+- Fixture de autorización/Snapshot, POST de despacho completo, ejecución de tarea real, readback y reconciliación: todavía no integrados en un único test.
+- Replay/restart/crash sin duplicados: no demostrado.
+
+**E2E integral: NO APROBADA.** Esta corrección elimina una carrera de arranque, pero no sustituye la aceptación funcional de los tres procesos.
