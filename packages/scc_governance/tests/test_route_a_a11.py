@@ -24,8 +24,10 @@ REAL_DB = Path(__file__).resolve().parents[1] / "data" / "route_a_a11_test.sqlit
 
 def _clean():
     REAL_DB.parent.mkdir(parents=True, exist_ok=True)
-    if REAL_DB.exists():
-        REAL_DB.unlink()
+    for suffix in ("", "-shm", "-wal"):
+        candidate = Path(str(REAL_DB) + suffix)
+        if candidate.exists():
+            candidate.unlink()
 
 
 @pytest.fixture(autouse=True)
