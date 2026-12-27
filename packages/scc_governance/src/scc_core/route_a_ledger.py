@@ -11,6 +11,7 @@ historical contract may contribute evidence to more than one canonical phase.
 """
 from __future__ import annotations
 
+import re
 import sqlite3
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -115,8 +116,14 @@ class SQLiteRouteALedger:
         digest_sha256: str,
         decided_by: str,
     ) -> RouteAPhaseRecord:
-        if not digest_sha256 or len(digest_sha256) != 64:
-            raise RouteALedgerError("digest_sha256 must be a 64-character hex string")
+        for name, value in (
+            ("project_id", project_id), ("request_id", request_id),
+            ("decided_by", decided_by),
+        ):
+            if not isinstance(value, str) or not value.strip():
+                raise RouteALedgerError(f"{name} must be a non-empty string")
+        if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
+            raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
         previous = self.previous_phase(phase_id)
         if previous is not None:
             prior = self.get(project_id=project_id, request_id=request_id, phase_id=previous)
