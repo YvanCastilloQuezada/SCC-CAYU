@@ -350,6 +350,32 @@ def test_snapshot_cannot_receive_contradictory_acceptance_decisions(tmp_path):
                      accepted_by="another-reviewer")
 
 
+def test_snapshot_acceptance_exact_replay_returns_original_record(tmp_path):
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+    import sqlite3
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?",
+            (snapshot.snapshot_id,),
+        )
+
+    evidence = {"qcid_result": "PASS", "review_reference": "qcid-review-001"}
+    first = store.accept(
+        snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+        result="ACCEPTED", evidence=evidence, accepted_by="scc-acceptance-authority",
+    )
+    replay = DesignStandardStore(db).accept(
+        snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+        result="ACCEPTED", evidence=evidence, accepted_by="scc-acceptance-authority",
+    )
+
+    assert replay == first
+
+
 def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
     _, project, store = setup(tmp_path)
     complete_design(store, project.project_id, "A")
