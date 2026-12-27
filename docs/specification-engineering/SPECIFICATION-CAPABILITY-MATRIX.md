@@ -115,3 +115,8 @@ Esto mueve la capacidad de prompt planning a ejecución de una contribución rea
 ## 9. Hallazgo de CI y corrección de compatibilidad JSON
 
 El primer test de ejecución individual falló en TaskCreate porque CAYU valida que todo el input sea JSON-compatible. La validación cayu check había pasado; el fallo se produjo al crear la tarea desde los artefactos tipados del Agent Director. Se añadió normalización recursiva y explícita en operations/specification_tasks.py antes de TaskCreate. La corrección no relaja el schema ni la validación de CAYU y rechaza tipos no soportados. El test de integración existente es la verificación de regresión; el estado solo se considera corregido cuando el job cayu-app del nuevo commit termina SUCCESS.
+
+
+## 10. Observabilidad del worker de contribución
+
+El run posterior a la normalización JSON mostró que la tarea se creaba pero terminaba FAILED. Se incorporó logging JSONL acotado en el worker para distinguir claim, fallo de ejecución y completion, registrando el tipo y mensaje de excepción sin volcar prompts ni contenido del especialista. El test aporta el estado durable completo cuando falla. El objetivo es diagnosticar la causa real sin debilitar los controles de CAYU.
