@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -55,8 +56,22 @@ def accept_route_a_execution(
     for name, value in required.items():
         if not isinstance(value, str) or not value.strip():
             raise ValidationError(f"{name} is required")
+    if not re.fullmatch(r"[0-9a-f]{64}", snapshot_digest):
+        raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
     if not isinstance(verification_evidence, dict) or not verification_evidence:
         raise ValidationError("verification_evidence is required")
+    qcid = verification_evidence.get("qcid")
+    if not isinstance(qcid, dict):
+        raise ValidationError("A12 requires an independent QCID record")
+    for field in ("assessment_id", "artifact_digest", "verifier_id"):
+        if not isinstance(qcid.get(field), str) or not qcid[field].strip():
+            raise ValidationError(f"A12 QCID {field} is required")
+    if not re.fullmatch(r"[0-9a-f]{64}", qcid["artifact_digest"]):
+        raise ValidationError("A12 QCID artifact_digest must be a lowercase SHA-256 hex digest")
+    if qcid.get("artifact_ref") != f"cayu-evidence:{intent_id}":
+        raise ConflictError("A12 QCID artifact_ref must identify the exact dispatch intent")
+    if qcid["verifier_id"].strip() == verified_by:
+        raise ConflictError("A12 design verifier must differ from the independent QCID verifier")
     if verified_by == accepted_by:
         raise ConflictError("A12 acceptance principal must differ from the execution verifier")
 
@@ -78,7 +93,11 @@ def accept_route_a_execution(
         "snapshot_id": snapshot_id,
         "snapshot_digest": snapshot_digest,
         "qcid_assessment_id": verification_evidence["qcid"]["assessment_id"],
-        "qcid_artifact_digest": verification_evidence["qcid"]["artifact_digest"],
+        "qcid_artifact_digest": qcid["artifact_digest"],
+        "qcid_verifier_id": qcid["verifier_id"].strip(),
+        "qcid_artifact_ref": qcid["artifact_ref"],
+        "verification_evidence_digest": _canonical_digest(verification_evidence),
+        "verified_by": verified_by,
     }
     acceptance_id = design.accept(
         snapshot_id=snapshot_id, snapshot_digest=snapshot_digest,
