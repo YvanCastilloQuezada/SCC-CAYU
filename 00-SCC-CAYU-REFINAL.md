@@ -2619,3 +2619,10 @@ Permite que cada sección planificada se convierta en una tarea CAYU nativa asig
 - `b7710d96` — matriz de capacidades actualizada.
 
 **No declarar generación multiagente, ensamblaje completo ni E2E de Specification Engineering hasta que estén implementados y probados los siguientes incrementos.**
+
+
+## 24.51 — Corrección de input JSON para tareas de contribución OPC
+
+CI confirmó que scc_governance, scc-container y opc_agents pasaban, pero cayu-app fallaba en el nuevo test del worker: TaskCreate rechazó el input por contener un valor no JSON-compatible. El fallo se localizó en el límite de serialización entre los artefactos compilados por Agent Director y el TaskStore nativo de CAYU, no en cayu check ni en la validación del workflow.
+
+Se incorporó _json_value() en cayu-app/operations/specification_tasks.py para normalizar recursivamente mappings, secuencias, enums y fechas a JSON estricto y rechazar cualquier tipo no admitido. La operación se realiza antes de TaskCreate y antes de la comparación de idempotencia. Commit: 6322f1cbf9bcf0aa2b64f1f0a89e7957f06bee65. La corrección está enviada; su validez queda pendiente del CI del nuevo HEAD.
