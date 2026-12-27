@@ -619,6 +619,8 @@ class DesignStandardStore:
         governance = ExecutionGovernanceStore(self.database)
         authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
         intent = governance.get_intent(_required(intent_id, "intent_id"))
+        from .budget_ledger import BudgetLedger
+        execution_proof = BudgetLedger(self.database).get_verified_execution_proof(intent.intent_id)
         from datetime import datetime, timezone
         if authorization.decision != "ALLOW" or authorization.revoked_at is not None:
             raise ConflictError("verification requires an active ALLOW authorization")
@@ -633,6 +635,13 @@ class DesignStandardStore:
             raise ConflictError("SCC authorization does not match the exact design Snapshot")
         if intent.snapshot_id != snapshot_id or intent.approved_snapshot_digest != snapshot_digest:
             raise ConflictError("CAYU dispatch intent does not match the exact design Snapshot")
+        if (execution_proof["project_id"] != intent.project_id
+                or execution_proof["authorization_id"] != authorization_id
+                or execution_proof["snapshot_id"] != snapshot_id
+                or execution_proof["snapshot_digest"] != snapshot_digest
+                or execution_proof["runtime_execution_id"] != intent.runtime_execution_id
+                or execution_proof["terminal_status"] != "SUCCEEDED"):
+            raise ConflictError("Durable reconciliation proof does not match the exact authorized execution")
         # Validate the authorization and intent before requiring downstream QCID
         # evidence. This preserves deterministic not-found and scope errors for
         # invalid dispatch references without weakening the independent QCID gate.
@@ -661,6 +670,9 @@ class DesignStandardStore:
             expected_artifact_ref = f"cayu-evidence:{intent_id}"
             if qcid.get("artifact_ref") != expected_artifact_ref:
                 raise ConflictError("QCID assessment does not reference this CAYU dispatch intent")
+            authoritative_digest = execution_proof["evidence_digest"].removeprefix("sha256:")
+            if qcid.get("artifact_digest") != authoritative_digest:
+                raise ConflictError("QCID digest does not match the durable reconciled execution evidence")
             from .quality_director import QualityDirectorStore
             QualityDirectorStore(self.database).require_independent_pass(
                 assessment_id=qcid["assessment_id"],
