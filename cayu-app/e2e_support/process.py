@@ -53,13 +53,25 @@ async def run_native_worker() -> None:
                 await result
 
 
+def serve_scc(*, host: str, port: int) -> None:
+    """Run the actual SCC WSGI deployment against its configured SQLite file."""
+    from wsgiref.simple_server import make_server
+    from scc_core.server import create_deployment_app
+
+    application = create_deployment_app()
+    with make_server(host, port, application) as server:
+        server.serve_forever()
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="SCC-CAYU E2E process entrypoint")
-    parser.add_argument("role", choices=("cayu-http", "cayu-worker"))
+    parser.add_argument("role", choices=("scc-http", "cayu-http", "cayu-worker"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
-    if args.role == "cayu-http":
+    if args.role == "scc-http":
+        serve_scc(host=args.host, port=args.port)
+    elif args.role == "cayu-http":
         serve_cayu(host=args.host, port=args.port)
     else:
         asyncio.run(run_native_worker())
