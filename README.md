@@ -75,6 +75,6 @@ Verified repository components include:
 - GPU preflight requires exact model identity matching the IDs served by `/v1/models`; do not weaken this check to accept an unexpected model or quantization.
 - Worker logs are flushed JSONL diagnostics. Missing worker startup events should be investigated as process-launch/configuration failures, not attributed to output buffering without evidence.
 - The CAYU native task lease is 1800 seconds in the current worker implementation; do not confuse it with SCC dispatch-intent claim leases.
-- SQLite is the selected persistence backend. Do not require PostgreSQL/psycopg for this architecture.
+- SQLite is the selected persistence backend. The current `cayu-app/pyproject.toml` still requests CAYU's `postgres` optional extra; this is a dependency declaration inconsistency, not evidence that the runtime uses PostgreSQL. Remove that extra only together with a regenerated and checked `cayu-app/uv.lock`.
 
 For the current operational contract, see [SCC-CAYU opportunity worker](docs/SCC_CAYU_OPPORTUNITY_WORKER.md) and [canonical E2E route](00-RUTA-COMPLETA-E2E-SCC-CAYU.md).
