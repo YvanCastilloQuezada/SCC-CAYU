@@ -5,8 +5,10 @@ execution, leases, recovery, GPU preflight and workflow orchestration.
 """
 from __future__ import annotations
 
+import json
 import os
 import sys
+from datetime import datetime, timezone
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
 
@@ -50,6 +52,18 @@ Para cada archivo de codigo que generes, PRIMERO escribe el test, LUEGO el codig
 """
 
 
+def _worker_log(event: str, **fields: Any) -> None:
+    """Emit one flushed, secret-safe JSONL diagnostic event to stderr."""
+    record = {
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "component": "cayu.opportunity_worker",
+        "event": event,
+        **fields,
+    }
+    print(json.dumps(record, ensure_ascii=False, sort_keys=True, default=str),
+          file=sys.stderr, flush=True)
+
+
 def build_opportunity_authorization_adapter() -> SCCAuthorizationAdapter:
     """Build the trusted read-only SCC client from process configuration."""
     return SCCAuthorizationAdapter(
@@ -88,15 +102,18 @@ def _record_observation(*, project_id: str, agent_name: str, step_id: str,
                         kind: str, summary: str, detail: str = "") -> None:
     """Record an observation in SCC's ObservationStore."""
     try:
-        db = os.environ.get("SCC_DB_PATH", "/tmp/scc-phase-d/scc.sqlite3")
+        db = (os.environ.get("SCC_DATABASE_PATH", "").strip()
+              or os.environ.get("SCC_DB_PATH", "").strip())
+        if not db:
+            _worker_log("observation_skipped", reason="SCC_DATABASE_PATH/SCC_DB_PATH not configured")
+            return
         store = ObservationStore(db)
         store.record(
             project_id=project_id, agent_name=agent_name, step_id=step_id,
             kind=kind, summary=summary[:500], detail=detail[:4000],
         )
     except Exception as exc:
-        print(f"[WORKER] observation store failed: {type(exc).__name__}: {exc}",
-              file=sys.stderr, flush=True)
+        _worker_log("observation_write_failed", error_type=type(exc).__name__, error=str(exc))
 
 
 def opportunity_task_handler(
@@ -108,6 +125,7 @@ def opportunity_task_handler(
     """Create a handler bound to a trusted SCC client, never task-supplied URLs."""
 
     async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+        _worker_log("task_claimed", task_id=task.id, task_type=task.type, worker_id=worker_id)
         if task.type != OPPORTUNITY_EVALUATION_TASK:
             raise ValueError(f"unsupported opportunity task type: {task.type}")
         if task.lease_expires_at is None:
@@ -132,6 +150,10 @@ def opportunity_task_handler(
             raise RuntimeError(
                 "SCC authorization verification failed; execution blocked"
             ) from exc
+
+        _worker_log("authorization_verified", task_id=task.id,
+                    authorization_id=verified.authorization_id,
+                    dispatch_intent_id=verified.dispatch_intent_id)
 
         # Security Gate: scan request after authorization, before LLM
         _security_gate_scan(task.input)
@@ -202,6 +224,8 @@ def opportunity_task_handler(
         await complete_managed_task(
             current_app.task_store, task, worker_id, durable_result
         )
+        _worker_log("task_completed", task_id=task.id, worker_id=worker_id,
+                    workflow_session_id=workflow_session_id)
 
     return handle
 
@@ -214,19 +238,37 @@ async def run_opportunity_worker(
     recover_abandoned: bool = True,
 ) -> int:
     """Run the sole native CAYU worker for SCC-governed opportunity tasks."""
+    worker_id = f"{WORKER_ID_SUFFIX}-{os.getpid()}"
+    _worker_log("worker_starting", worker_id=worker_id,
+                task_type=OPPORTUNITY_EVALUATION_TASK,
+                cwd=os.getcwd(), recover_abandoned=recover_abandoned,
+                max_tasks=max_tasks)
     if app.task_store is None:
+        _worker_log("worker_start_failed", reason="task_store_unavailable")
         raise RuntimeError("CAYU task store is not configured")
 
-    require_opportunity_runtime(app)
-    adapter = build_opportunity_authorization_adapter()
+    try:
+        agents = sorted(app.list_agents())
+        _worker_log("runtime_preflight_started", registered_agents=agents)
+        require_opportunity_runtime(app)
+        _worker_log("runtime_preflight_passed", required_agents=sorted(_REQUIRED_AGENTS),
+                    gpu_targets="verified")
+        adapter = build_opportunity_authorization_adapter()
+    except Exception as exc:
+        _worker_log("worker_start_failed", error_type=type(exc).__name__, error=str(exc))
+        raise
     handler = opportunity_task_handler(
         app, authorization_adapter=adapter, environment_name=ENVIRONMENT_NAME
     )
-    return await run_task_worker(
+    _worker_log("worker_polling_started", worker_id=worker_id,
+                concurrency=1, lease_seconds=LEASE_SECONDS,
+                poll_interval_seconds=POLL_INTERVAL_SECONDS)
+    try:
+        completed = await run_task_worker(
         app,
         app.task_store,
         handler,
-        worker_id=f"{WORKER_ID_SUFFIX}-{os.getpid()}",
+        worker_id=worker_id,
         query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
         stop=stop,
         concurrency=1,
@@ -237,4 +279,10 @@ async def run_opportunity_worker(
         reconcile_abandoned_after_s=ABANDONED_RECOVERY_SECONDS if recover_abandoned else None,
         restart_abandoned=True if recover_abandoned else None,
         max_abandoned_restarts=OPPORTUNITY_TASK_MAX_RESTARTS if recover_abandoned else None,
-    )
+        )
+        _worker_log("worker_stopped", worker_id=worker_id, completed_tasks=completed)
+        return completed
+    except Exception as exc:
+        _worker_log("worker_failed", worker_id=worker_id,
+                    error_type=type(exc).__name__, error=str(exc))
+        raise
