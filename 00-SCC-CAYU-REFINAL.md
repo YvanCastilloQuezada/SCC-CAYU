@@ -2720,7 +2720,7 @@ Commits de código y pruebas:
 Se detectó que el proceso independiente de especificación escribía su marcador de disponibilidad antes de ejecutar cualquier comprobación del runtime. Además, el contenido del marcador estaba escapado como texto literal `\\n`. Esa señal no demostraba que el TaskStore estuviera disponible ni que el especialista requerido estuviera registrado; por tanto, `wait_for_file()` podía declarar listo un proceso que aún no podía consumir tareas.
 
 Corrección incorporada:
-- `run_specification_worker()` acepta un hook opcional `runtime_preflight`, conservando su invocación CLI normal de dos argumentos (`app`, `stop`).
+- El runner interno `_run_specification_worker()` admite el hook opcional `runtime_preflight`; el entry point público `run_specification_worker(app, stop)` conserva exactamente la firma exigida por CAYU CLI. El proceso del harness invoca el runner interno para aplicar el preflight de prueba.
 - El proceso E2E verifica TaskStore y presencia de `sdlc.business_analyst` antes de publicar el marcador, y solo después entra al worker.
 - El marcador se escribe con salto de línea real (`ready\\n`).
 - Se añadió una regresión que verifica que un rechazo del preflight impide iniciar el polling.
