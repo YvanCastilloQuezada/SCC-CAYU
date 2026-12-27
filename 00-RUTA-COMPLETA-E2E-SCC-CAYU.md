@@ -2139,3 +2139,30 @@ Esa doble propiedad del mismo ciclo podía hacer que CAYU encontrara una concesi
 
 **E2E integral: NO APROBADA.** La corrección elimina la doble propiedad del ciclo de envío en el código SCC y establece el contrato de replay. Falta demostrarlo con CI y con la ejecución multiproceso real SCC HTTP → CAYU HTTP → worker nativo → readback → reconciliación SCC.
 
+## 44. Digest semántico de opportunity.evaluate — corrección tras CI #2818 — 2026-12-27
+
+### Evidencia del fallo
+
+El workflow #2818 ejecutó la suite SCC Governance y reportó **749 passed, 2 failed, 48 subtests passed**. Los dos fallos fueron:
+
+- `test_real_governed_dispatch_resolves_exact_persisted_snapshot`
+- `test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapshot`
+
+Ambas pruebas llegaban a `PersistedSnapshotResolver` con `request_id=None` e `idea=None`. El resolver rechazó correctamente la OperationRequest porque no podía recomputar el digest semántico de oportunidad. No se relajó la validación del reconciliador.
+
+### Corrección
+
+- `GovernedDispatchCoordinator.dispatch()` ahora utiliza `opportunity_request_digest` para la acción `opportunity.evaluate`, usando exactamente proyecto, plan, tarea SCC, request_id, idea y context.
+- El digest de integridad de la OperationRequest continúa calculándose por separado desde su payload persistido.
+- Las dos fixtures ahora proporcionan request_id e idea explícitos y verificables.
+- Las demás acciones conservan el digest genérico de despacho.
+
+### Estado de validación
+
+- Workflow #2818: OPC Agents SUCCESS; SCC Container SUCCESS; CAYU App SUCCESS; SCC Governance FAILURE por las dos fixtures incompletas descritas.
+- Corrección de implementación y fixtures: incorporada al branch.
+- CI posterior al commit correctivo: todavía no observado.
+- E2E multiproceso: no ejecutada ni aprobada.
+
+**E2E integral: NO APROBADA.** El fallo de CI fue identificado con logs y corregido en el contrato de digest, pero la corrección necesita una nueva ejecución completa de CI.
+
