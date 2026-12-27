@@ -21,6 +21,7 @@ function tokenize(source: string): Token[] {
   const re = /\s*(?:(\d+(?:\.\d*)?|\.\d+)(?:([eE][+-]?\d+))?|([A-Za-z][A-Za-z0-9]*)|(.))/gy;
   let pos = 0;
   while (pos < source.length) {
+    if (source.slice(pos).trim().length === 0) break;
     re.lastIndex = pos;
     const m = re.exec(source);
     if (!m) throw new Error("Token no válido.");
