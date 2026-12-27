@@ -8,6 +8,8 @@ module never guesses it from a fragile LIKE lookup.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import hashlib
+import json
 from datetime import datetime, timedelta, timezone
 
 from .execution_governance import ExecutionGovernanceStore, opportunity_request_digest
@@ -112,6 +114,24 @@ def authorize_route_a_execution(
         snapshot_digest_sha256=snapshot_digest_hex,
         authorized_workstream_ids=[],
         idempotency_key=authorization_idempotency_key,
+    )
+    a11_evidence = {
+        "snapshot_id": snapshot["snapshot_id"],
+        "snapshot_digest": snapshot_digest_hex,
+        "authorization_id": authorization.authorization_id,
+        "request_id": request_id,
+    }
+    a11_canonical = json.dumps(a11_evidence, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":"), allow_nan=False)
+    a11_digest = hashlib.sha256(a11_canonical.encode("utf-8")).hexdigest()
+    ledger.accept_authorization_phase(
+        project_id=project_id,
+        request_id=request_id,
+        digest_sha256=a11_digest,
+        decided_by=principal_id,
+        snapshot_id=snapshot["snapshot_id"],
+        snapshot_digest=snapshot_digest_hex,
+        authorization_id=authorization.authorization_id,
     )
     return RouteAExecutionAuthorization(
         authorization_id=authorization.authorization_id,
