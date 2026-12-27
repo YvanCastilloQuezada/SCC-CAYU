@@ -2228,3 +2228,16 @@ No se añadió una tabla paralela ni se alteró el contrato público de despacho
 
 **Estado de validación:** cambios escritos y revisados en GitHub. No hay todavía resultado CI asociado al HEAD de este incremento. No declarar la atomicidad aceptada hasta que SCC Governance y el workflow completo pasen en el HEAD actual. Tampoco se ha ejecutado la E2E multiproceso real SCC → CAYU → worker → recibo → readback.
 
+## 48. Refuerzo de unicidad en cadena Snapshot-bound — 2026-12-27
+
+La prueba HTTP Snapshot-bound ahora consulta SQLite después del despacho y
+verifica explícitamente:
+- exactamente una fila en `operations` para proyecto + idempotency key;
+- exactamente un vínculo en `dispatch_operation_links`;
+- identidad exacta de operation_id e intent_id;
+- digest semántico original en el vínculo;
+- una sola autorización original.
+
+Esto complementa la prueba de rollback por conflicto de vínculo. Ambas pruebas
+están escritas en la rama de PR #63; todavía se requiere CI sobre el HEAD
+actual para aceptar el incremento.
