@@ -157,3 +157,10 @@ Se corrigió el límite de Route A a 12 en ambos puntos de validación del Gover
 **Límite de esta corrección:** amplía la cardinalidad del ledger de decisiones/transiciones; no crea por sí sola los dossier/review verifiers específicos de las fases canónicas A11/A12. El método `LifecycleGovernanceService.advance()` sigue exigiendo contratos A1–A10. Para A11/A12 se necesita completar el contrato de fase y su evidencia Snapshot/autorización/receipt antes de exponer una operación de transición de aplicación. No se debe invocar directamente `commit_transition()` como sustituto de esa validación de dominio.
 
 Los nuevos tests requieren CI del HEAD actualizado; no se declaran aprobados hasta observar esos jobs.
+
+
+## Endurecimiento canónico A1–A7 — 2026-12-27
+
+Se incorpora `SQLiteRouteALedger.accept_design_phase()` como puerta de aceptación para las siete primeras fases canónicas. La operación exige una fila persistida en `design_phase_evidence` para el mismo `project_id`, ruta A y ordinal cero-based (A1→0 … A7→6); el estado debe ser `READY`, el digest SHA-256 debe coincidir exactamente y el decisor debe coincidir con `recorded_by`. Solo después se registra la decisión inmutable A1–A7 en el ledger canónico. La API queda expuesta por `RouteAGovernanceService.accept_design_phase()`.
+
+La operación falla cerrada ante evidencia ausente, fase BLOCKED, digest distinto o actor distinto. No sustituye la revisión de dominio de cada fase: consume la evidencia ya validada por `DesignStandardStore.record_phase()`. Los contratos históricos A1–A10 mantienen identidad separada. Se añadieron pruebas para A1–A7, evidencia huérfana, digest/actor discordantes y fase bloqueada. La validación queda pendiente del CI del HEAD que contiene estos cambios.
