@@ -849,6 +849,20 @@ class SCCAPITests(unittest.TestCase):
                 )
                 self.assertEqual(operation.status, OperationStatus.QUEUED)
                 self.assertEqual(operation.runtime_execution_id, "cayu-task-001")
+                persisted_request = self.service.store.get_operation_request(
+                    operation.operation_id
+                )
+                self.assertEqual(persisted_request.action, "opportunity.evaluate")
+                self.assertEqual(
+                    persisted_request.payload["authorization_id"],
+                    intent.authorization_id,
+                )
+                self.assertEqual(
+                    persisted_request.payload["authorization_request_digest"],
+                    ExecutionGovernanceStore(
+                        self.service.store.database
+                    ).get_authorization(intent.authorization_id).request_digest,
+                )
 
             # A replay reaches CAYU again so its native creation receipt can
             # verify exact replay; SCC does not invent a second operation.
