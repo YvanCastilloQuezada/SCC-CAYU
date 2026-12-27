@@ -2514,3 +2514,14 @@ Commits:
 - `95458ffea0cbe2fd28b4bbb671e847ae9404eb11`: serialización transaccional de fase.
 - `fbc3118236a0bed39585b18fcbfaef877e0734ce`: prueba de replay concurrente.
 - El workflow de CI para la corrección SQL de A12 y el workflow del nuevo incremento de concurrencia deben completarse antes de declarar aprobado el HEAD.
+
+
+### A12: serialización de verificaciones concurrentes
+
+Se extendió el control de concurrencia a `DesignStandardStore.verify_execution()`. La lectura del Snapshot, la comprobación del registro previo y la inserción de la verificación única por (Snapshot, intent) ahora quedan bajo `BEGIN IMMEDIATE`. Así se evita que dos verificadores concurrentes lean simultáneamente “sin verificación previa” y compitan por la restricción UNIQUE.
+
+La prueba de persistencia/replay de A12 ahora ejecuta 16 verificaciones concurrentes con 8 workers y exige que todas devuelvan el mismo `verification_id`, con una sola fila durable. También conserva la prueba de replay tras aceptación terminal.
+
+- `dfe6b60259db702dd2d0f116c6b0021e8c816ab8`: transacción de serialización en verify_execution.
+- `603769a99d8d8a5871acd9fc933f199e713bed3b`: prueba de replay concurrente A12.
+- CI pendiente para ambos commits.
