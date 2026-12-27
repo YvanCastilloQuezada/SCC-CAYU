@@ -440,7 +440,8 @@ def post_exact_request_with_recovery(
         )
     except (OSError, TimeoutError, urllib.error.URLError):
         return http_json(
-            "POST", url, body=payload, bearer_token=bearer_token, timeout=timeout,
+            "POST", url, body=payload, bearer_token=bearer_token,
+            user_authorization_token=user_authorization_token, timeout=timeout,
         )
 
 
