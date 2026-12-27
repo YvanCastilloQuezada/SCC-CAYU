@@ -1547,3 +1547,26 @@ La respuesta estructurada determinista debe satisfacer los schemas del workflow,
 ### Límites
 
 La inspección confirma una API upstream para el proveedor de prueba; no se ha incorporado aún una implementación de respuestas ni un runner de procesos. No se considera prueba E2E ni cambia el gate de aceptación.
+
+
+## 24. Contrato de arranque del worker nativo y limitación del harness — 2026-12-26
+
+Se inspeccionó `cayu/cli/worker.py` de CAYU 0.28.0 (tag `v0.28.0`) y el entrypoint del proyecto:
+
+- `cayu worker opportunity` resuelve el target declarado en `[tool.cayu.workers]`, construye la aplicación con el factory de `[tool.cayu].factory` y exige una coroutine con firma exacta `async (app, stop)`.
+- El worker nativo administra señales, cierre de recursos, inicio de model slots, reconciliación de sesiones huérfanas y supervisión del entrypoint.
+- `run_opportunity_worker(app, stop)` ya tiene un seam explícito `runtime_preflight`, pero el CLI no expone inyección de ese argumento: invoca el target con exactamente dos argumentos.
+- El preflight de producción exige los dos endpoints llama-server independientes y la identidad exacta de ambos modelos. El test determinista no debe falsear ese requisito mediante variables de GPU ficticias. Debe usar el seam explícito de preflight en un runner de test que invoque el entrypoint nativo, o aportar un mecanismo de test aprobado sin alterar el contrato productivo.
+- El `build_app(provider=...)` admite inyección de proveedor, pero el factory configurado en `pyproject.toml` no admite argumentos. El runner de prueba necesita un factory de test explícito y separado o un proceso wrapper controlado que construya la app con ese proveedor y arranque el worker con cierre y señales equivalentes.
+
+### Decisión de integridad
+
+No se modificó `pyproject.toml`, no se agregaron URLs/modelos GPU ficticios y no se declaró que `cayu worker opportunity` se haya arrancado desde CLI en este harness. La E2E multiproceso requiere resolver de forma explícita estas dos seams (factory determinista y preflight de test) sin degradar el preflight productivo.
+
+### Evidencia
+
+- Upstream CAYU 0.28.0: `src/cayu/cli/worker.py`, `resolve_worker_project()`, `_load_worker_target()`, `_invoke_worker()`.
+- Proyecto SCC-CAYU: `cayu-app/operations/opportunity_worker.py`, `run_opportunity_worker(app, stop, runtime_preflight=...)`.
+- Proyecto SCC-CAYU: `cayu-app/app.py`, `build_app(provider=...)`.
+
+Estado: contrato inspeccionado; runner multiproceso aún no implementado ni ejecutado.
