@@ -191,6 +191,7 @@ def test_e2e_provider_uses_actual_cayu_request_metadata_for_specialist_identity(
     import pytest
 
     from e2e_support.runtime import _structured_result
+    from opc_agents.cayu_specification_workflow import CONTRIBUTION_OUTPUT_SCHEMA
 
     # Mirrors the fields CAYU's ModelRequest exposes to ModelProvider.stream().
     # The prompt/messages deliberately contain no agent or contract markers.
@@ -201,10 +202,10 @@ def test_e2e_provider_uses_actual_cayu_request_metadata_for_specialist_identity(
             options={
                 "structured_output": {
                     "name": "scc_specification_contribution",
-                    "json_schema": {
-                        "type": "object",
-                        "required": ["contract", "contributor_agent_id", "requirements"],
-                    },
+                    "schema": CONTRIBUTION_OUTPUT_SCHEMA,
+                    "max_retries": 2,
+                    "repair_prompt": "",
+                    "strategy": "tool",
                 },
                 "agent_metadata": {"scc_agent_id": agent_id},
             },
