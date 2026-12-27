@@ -208,5 +208,16 @@ the route:
 OPC specialists may draft and analyze specifications. Their output is a proposal:
 it does not constitute SCC approval, a frozen Snapshot, execution authorization,
 or dispatch. CAYU 0.28.0 remains the sole operational engine and SCC remains the
-governance authority. The current integration is document/template level; runtime
-generation and automated traceability are explicitly pending.
+governance authority.
+
+The shared Python interchange contract is
+src/opc_agents/specification_contribution.py. It validates structured specialist
+contributions and assembles a deterministic bundle for one project, request and
+route. It enforces requirement/evidence references, cross-contribution dependency
+resolution, globally unique requirement IDs and Route C workstream identity.
+It is a validation/assembly seam only: it does not invoke models, persist product
+specifications, create a Snapshot, approve a dossier or dispatch tasks. Tests are
+in tests/test_specification_contribution.py.
+
+Runtime generation, CAYU orchestration, route-native dossier adaptation and
+end-to-end requirement-to-test evidence traceability remain pending.
