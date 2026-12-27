@@ -42,6 +42,23 @@ class SCCDeploymentAppTests(unittest.TestCase):
                 with self.assertRaises(ValidationError):
                     create_deployment_app()
 
+    def test_deployment_wires_configured_cayu_runtime_but_keeps_dispatch_disabled(self):
+        with patch.dict(os.environ, {
+            **self.environment,
+            "CAYU_BASE_URL": "https://cayu.internal",
+            "CAYU_AUTH_MODE": "bearer",
+            "CAYU_OPERATOR_TOKEN": "cayu-test-token",
+            "CAYU_SCC_TASK_TYPE": "scc.execute",
+        }, clear=True):
+            with patch("scc_core.server.build_cayu_scc_integration") as factory:
+                factory.return_value.runtime.runtime_name = "cayu"
+                factory.return_value.dispatch = object()
+                app = create_deployment_app()
+        self.assertTrue(callable(app))
+        factory.assert_called_once()
+        self.assertFalse(factory.call_args.kwargs["execution_enabled"])
+        self.assertIsNone(factory.call_args.kwargs["policy"])
+
     def test_liveness_is_minimal_and_does_not_expose_database_or_secrets(self):
         with patch.dict(os.environ, self.environment, clear=True):
             app = create_deployment_app()
