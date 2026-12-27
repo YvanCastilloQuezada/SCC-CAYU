@@ -159,6 +159,48 @@ Where this mapping conflicts with an implemented domain contract, do not silentl
 9. Stage 12 appends a new continuity/replanning decision and preserves the prior audit trail; it does not rewrite accepted history.
 10. Rejected, returned, blocked, unknown or missing evidence is never normalized to accepted/success.
 
+## 6.1 Existing DesignStandardStore phase ledger — clarification 2026-12-27
+
+A further code inspection identified an existing SCC-owned SQLite phase-evidence ledger in
+`packages/scc_governance/src/scc_core/design_standard.py`:
+`design_phase_evidence`, keyed by `project_id`, `route` and zero-based
+`phase` (0–11). It is distinct from the historical route-contract
+`lifecycle_transitions` ledger and from the nine general lifecycle identifiers.
+
+The Design Standard phase catalog is a common 12-phase skeleton (INTAKE through
+VERIFICATION_ACCEPTANCE_OPERATION) applied to routes A/B/C/Q. It therefore
+provides durable phase evidence for that design-standard workflow, but it must
+not be represented as proof that every route-specific phase contract or all
+12 enterprise lifecycle stages have been accepted. In particular, phase
+evidence status READY is not by itself a human SCC lifecycle decision, execution
+authorization, verified CAYU receipt, QCID result or SCC acceptance.
+
+The existing methods already provide important domain operations:
+- `freeze_baseline()` creates a digest-bound immutable manifest from phase
+  evidence, the eleven Design Package artifacts, nine critical controls and
+  independent formal review.
+- `authorize_execution()` validates an existing SCC authorization against the
+  exact Snapshot and digest; it does not mint a new authorization.
+- `verify_execution()` checks that the existing authorization and dispatch
+  intent match the Snapshot and that the intent is SUCCEEDED.
+- `accept()` records a separate SCC acceptance decision after Snapshot status
+  becomes VERIFIED.
+
+A correction was applied on 2026-12-27: exact replay of the same acceptance
+decision (same Snapshot/digest, result, canonical evidence and accepting
+principal) now returns the original acceptance ID. A different result, evidence
+or accepting principal remains a conflict. This is idempotent replay, not a
+second decision. The corresponding regression test was added. Tests have not
+yet been executed on this branch head.
+
+Remaining conformance work: verify that the evidence passed to
+`verify_execution()` is itself derived from authenticated CAYU receipt and
+artifact readback, and that QCID's independent assessment is verified before
+SCC acceptance. The current generic evidence mapping and `intent.state ==
+SUCCEEDED` check alone do not establish those facts. Also verify reviewer/
+acceptor identity separation at the trusted API boundary. Do not infer those
+guarantees from the existence of the design tables.
+
 ## 7. Runtime persistence and enforcement status
 
 This document establishes the semantic mapping only. It does not assert that all 12 enterprise stages are currently persisted as a single append-only ledger or that transitions are enforced at runtime.
