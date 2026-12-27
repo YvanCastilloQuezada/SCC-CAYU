@@ -149,3 +149,12 @@ El identificador de tarea es el `task_id` determinista generado por el Agent Dir
 `cayu-app/tests/test_specification_contribution_worker.py` comprueba el registro del tipo de tarea, el enqueue repetido con identidad determinista y una ejecución con proveedor scripted a través del worker CAYU. El test verifica que el resultado durable contiene una contribución estructurada y el digest exacto del manifest.
 
 **Estado:** implementación inicial del circuito de contribución individual. No declarar E2E integral de Specification Engineering hasta integrar ensamblaje multiagente, adaptadores A/B/C, persistencia gobernada y trazabilidad de requisito a pruebas/evidencia.
+
+
+### Corrección de serialización del input CAYU — 2026-12-27
+
+La ejecución de CI con Python 3.13 detectó que TaskCreate de CAYU rechaza valores anidados que no sean JSON estrictos. El primer test de ejecución fallaba antes de encolar la tarea: el input derivado de asdict(PromptManifest)/asdict(AgentAssignment) no estaba normalizado completamente a los tipos JSON admitidos por el contrato nativo.
+
+Se corrigió cayu-app/operations/specification_tasks.py con una normalización recursiva y explícita: mappings con claves string, listas/tuplas a arrays, enums a su valor, fechas a ISO-8601 y escalares JSON; valores no admitidos o números no finitos se rechazan con la ruta del campo. La normalización se aplica antes de consultar/crear la tarea, por lo que la comparación de idempotencia usa exactamente el mismo input canónico que recibe CAYU.
+
+Motivo: hacer compatible el contrato de entrada con la validación estricta de CAYU sin debilitarla ni convertir valores arbitrarios silenciosamente. Estado: corrección enviada a CI; pendiente confirmar el resultado del nuevo run.
