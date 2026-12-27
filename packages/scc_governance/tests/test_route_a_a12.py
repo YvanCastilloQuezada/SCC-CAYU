@@ -34,7 +34,7 @@ def test_a12_coordinator_is_replayable_and_does_not_reauthorize_or_dispatch(tmp_
     database = str(tmp_path / "scc.sqlite3")
     ledger = SQLiteRouteALedger(database)
     for phase_id in ROUTE_A_PHASE_IDS[:11]:
-        ledger.accept(
+        ledger._accept_verified(
             project_id="project-1", request_id="request-1", phase_id=phase_id,
             digest_sha256="a" * 64, decided_by="scc",
         )
