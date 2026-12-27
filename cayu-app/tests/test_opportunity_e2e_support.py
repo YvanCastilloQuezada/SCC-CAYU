@@ -156,14 +156,17 @@ def test_independent_scc_process_uses_deployment_factory(monkeypatch):
         create_deployment_app=lambda: application
     ))
     monkeypatch.setitem(sys.modules, "wsgiref.simple_server", SimpleNamespace(
-        make_server=lambda host, port, app: (
-            calls.update(server=(host, port, app)) or Server()
+        WSGIServer=type("WSGIServer", (), {}),
+        make_server=lambda host, port, app, *, server_class: (
+            calls.update(server=(host, port, app), server_class=server_class) or Server()
         )
     ))
 
     process.serve_scc(host="127.0.0.1", port=8766)
 
     assert calls["server"] == ("127.0.0.1", 8766, application)
+    assert calls["server_class"].__name__ == "ThreadingWSGIServer"
+    assert calls["server_class"].daemon_threads is True
     assert calls["entered"] and calls["served"] and calls["closed"]
 
 
