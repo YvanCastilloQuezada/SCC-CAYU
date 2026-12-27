@@ -3,7 +3,7 @@ import { Calculator01Icon } from "@kit/icons";
 import { AppPageDescription, AppPageHeader, AppPageSection, AppPageTitle } from "@kit/layouts/app";
 import type { AppArea } from "../app/area";
 import { evaluateExpression, formatDimension, type Quantity } from "./aec-calculator-engine";
-import { calculationResultV1Schema, plotSeriesV1Schema, sceneModelV1Schema } from "./aec-calculator-contracts";
+import { createCalculationResult, createPlotSeries, createSceneModel } from "./aec-calculator-adapters";
 
 export const aecCalculatorArea: AppArea = {
   id: "aec-calculator", label: "AEC Calculator", icon: Calculator01Icon, path: "/aec-calculator",
@@ -25,11 +25,7 @@ function CalculatorPage() {
   function calculate() {
     try {
       const q = evaluateExpression(expression);
-      const validated = calculationResultV1Schema.parse({
-        schema: "calculation-result.v1", expression: expression.trim(),
-        quantity: { schema: "quantity.v1", value: q.value, dimension: [...q.dimension], siUnit: formatDimension(q.dimension) === "adimensional" ? "1" : formatDimension(q.dimension) },
-        engine: "aec-expression-engine.v1",
-      });
+      const validated = createCalculationResult(expression, q);
       setResult({ value: validated.quantity.value, dimension: validated.quantity.dimension }); setError("");
     }
     catch (e) { setError(e instanceof Error ? e.message : "Error de cálculo."); setResult(null); }
@@ -41,22 +37,17 @@ function CalculatorPage() {
     ctx.clearRect(0, 0, w, h); ctx.strokeStyle = "#a1a1aa"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, h); ctx.stroke();
     try {
-      const points = Array.from({ length: w + 1 }, (_, i) => {
-        const x = (i - w / 2) / 35;
-        const y = evaluateExpression(plotExpression, { x: { value: x, dimension: [0, 0, 0] } }).value;
-        return { x, y };
-      });
-      const series = plotSeriesV1Schema.parse({
-        schema: "plot-series.v1", id: "aec-function", label: `y = ${plotExpression}`,
-        xUnit: "1", yUnit: "1", points,
-      });
-      ctx.strokeStyle = "#0d9488"; ctx.lineWidth = 2; ctx.beginPath();
-      series.points.forEach(({ x, y }, i) => {
+      const series = createPlotSeries(plotExpression, w + 1, -w / 70, w / 70);
+      ctx.strokeStyle = "#0d9488"; ctx.lineWidth = 2;
+      let segmentOpen = false;
+      series.points.forEach(({ x, y }) => {
         const px = (x * 35) + w / 2, py = mid - y * 30;
-        if (!Number.isFinite(py) || Math.abs(py) > h * 4) { ctx.moveTo(px, mid); return; }
-        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        if (!Number.isFinite(py) || Math.abs(py) > h * 4) { segmentOpen = false; return; }
+        if (!segmentOpen) { ctx.beginPath(); ctx.moveTo(px, py); segmentOpen = true; }
+        else ctx.lineTo(px, py);
+        ctx.stroke();
       });
-      ctx.stroke(); setError("");
+      setError("");
     } catch { setError("La función del gráfico no produce una serie válida."); }
   }
   useEffect(() => { drawPlot(); drawScene(); }, [plotExpression, shape, cameraAzimuth, cameraElevation]);
@@ -65,16 +56,9 @@ function CalculatorPage() {
     const canvas = sceneRef.current; if (!canvas) return;
     const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
     if (!gl) return;
-    const vertices = shape === "plane"
-      ? [[-2,-2,0],[2,-2,0],[2,2,0],[-2,2,0]]
-      : [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
-    const edges = shape === "plane"
-      ? [[0,1],[1,2],[2,3],[3,0]]
-      : [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-    const validatedScene = sceneModelV1Schema.safeParse({
-      schema: "scene-model.v1", id: shape, units: "m", vertices, edges,
-    });
-    if (!validatedScene.success) { setError("La geometría no cumple el contrato scene-model.v1."); return; }
+    const validatedScene = createSceneModel(shape as "cube" | "plane");
+    const vertices = validatedScene.vertices;
+    const edges = validatedScene.edges;
     const shader = (type: number, source: string) => {
       const item = gl.createShader(type);
       if (!item) throw new Error("No se pudo crear el shader WebGL.");
