@@ -2166,3 +2166,8 @@ La validación de inferencia real y doble GPU permanece separada: el harness scr
 Se añadió al harness `cayu-app/e2e_support/orchestrator.py` la operación `submit_and_replay_cayu_opportunity()`. Recibe un payload de dispatch que debe venir ya autorizado y persistido por SCC; no crea autorizaciones. Envía el mismo payload dos veces al endpoint HTTP nativo de CAYU y exige que ambas respuestas conserven exactamente el mismo `dispatch_intent_ref` y `task_id`. Se añadieron dos pruebas: replay estable aceptado y cambio de identidad de tarea rechazado.
 
 **Estado de evidencia:** código y pruebas añadidos en la rama canónica; ejecución de estas pruebas y CI del nuevo HEAD aún no confirmadas. Este avance cubre el contrato de replay HTTP, no acredita por sí solo la preparación SCC, ejecución del worker, recibo, readback ni reconciliación E2E integral.
+
+
+## Segundo incremento E2E — composición del ciclo CAYU HTTP — 2026-12-27
+
+Se añadió `run_cayu_opportunity_http_cycle()` en `cayu-app/e2e_support/orchestrator.py`. Compone despacho + replay exacto, espera de tarea terminal y readback verificado del artefacto, usando token de despacho y token de lectura separados. Verifica que la tarea terminal conserve el mismo `dispatch_intent_ref` enviado por SCC. Se añadieron dos pruebas de composición y rechazo de sustitución de intent. Las pruebas de este incremento aún deben confirmarse en CI. No constituye todavía una corrida real SCC→CAYU→SCC: la preparación de registros SCC y la llamada al reconciliador siguen siendo el siguiente enlace.
