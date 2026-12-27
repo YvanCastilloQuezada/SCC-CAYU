@@ -61,3 +61,69 @@ class SCCDeploymentAppTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_deployment_forwards_injected_governed_dispatch_coordinator(self):
+        from dataclasses import dataclass
+        from scc_core.identity import AuthenticatedPrincipal
+
+        @dataclass
+        class Operation:
+            operation_id: str
+            project_id: str
+            status: str
+
+        @dataclass
+        class Intent:
+            intent_id: str
+            authorization_id: str
+            snapshot_id: str
+
+        class Coordinator:
+            def dispatch(self, **kwargs):
+                assert kwargs["principal_id"] == "deployment-principal"
+                return Operation("operation-deployment-1", kwargs["project_id"], "QUEUED")
+
+            def get_intent_for_operation(self, operation_id):
+                assert operation_id == "operation-deployment-1"
+                return Intent("intent-deployment-1", "authorization-deployment-1", "snapshot-deployment-1")
+
+        def resolver(environ):
+            if environ.get("scc.authenticated_principal") != "deployment-principal":
+                return None
+            return AuthenticatedPrincipal(
+                "deployment-principal", frozenset({"execution:dispatch"}), "deployment-test"
+            )
+
+        coordinator = Coordinator()
+        with patch.dict(os.environ, self.environment, clear=True):
+            app = create_deployment_app(
+                principal_resolver=resolver,
+                governed_dispatch_coordinator=coordinator,
+            )
+
+        import io
+        body = json.dumps({
+            "project_id": "project-1",
+            "plan_id": "plan-1",
+            "task_id": "task-1",
+            "action": "code.change",
+            "payload": {"snapshot_id": "snapshot-deployment-1"},
+            "idempotency_key": "deployment-dispatch-1",
+        }).encode()
+        captured = {}
+        def start_response(status, headers):
+            captured["status"] = status
+        response = b"".join(app({
+            "REQUEST_METHOD": "POST",
+            "PATH_INFO": "/v1/governed-dispatch",
+            "QUERY_STRING": "",
+            "CONTENT_LENGTH": str(len(body)),
+            "wsgi.input": io.BytesIO(body),
+            "HTTP_AUTHORIZATION": f"Bearer {self.environment['SCC_API_BEARER_TOKEN']}",
+            "scc.authenticated_principal": "deployment-principal",
+        }, start_response))
+        self.assertEqual(captured["status"], "201 Created")
+        result = json.loads(response)
+        self.assertEqual(result["operation"]["operation_id"], "operation-deployment-1")
+        self.assertEqual(result["intent"]["intent_id"], "intent-deployment-1")
