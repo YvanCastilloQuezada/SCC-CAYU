@@ -2166,3 +2166,29 @@ Ambas pruebas llegaban a `PersistedSnapshotResolver` con `request_id=None` e `id
 
 **E2E integral: NO APROBADA.** El fallo de CI fue identificado con logs y corregido en el contrato de digest, pero la corrección necesita una nueva ejecución completa de CI.
 
+## 45. Correlación de OperationRequest HTTP con reconciliación — 2026-12-27
+
+### Hallazgo adicional
+
+La inspección de `PersistedSnapshotResolver` frente al handler HTTP reveló tres incompatibilidades que impedían cerrar la cadena de reconciliación aun después de corregir el digest:
+
+1. El handler persistía `action="opportunity.dispatch"`, mientras que el resolver exige la acción de dominio `opportunity.evaluate`.
+2. El payload HTTP conservaba `authorization_ref`, pero el resolver exige el identificador interno `authorization_id` y el `authorization_request_digest` original para contrastarlos con la autorización durable.
+3. Para intents Snapshot-bound, el resolver exige el objeto Snapshot completo embebido en OperationRequest y compara su forma canónica con el Snapshot inmutable de SQLite. El handler no lo estaba incorporando.
+
+### Corrección implementada
+
+- La OperationRequest HTTP se persiste con acción `opportunity.evaluate`, la misma acción que SCC autoriza y CAYU ejecuta.
+- SCC incorpora `authorization_id` y `authorization_request_digest` directamente desde la autorización persistida, nunca desde valores elegidos por el cliente.
+- Si el intent tiene Snapshot, SCC recupera el objeto exacto mediante `ProjectContextSnapshotStore.get(snapshot_id, project_id, authorization.principal_id)` y lo incorpora a la OperationRequest. La recuperación valida integridad del Snapshot y su digest en SQLite.
+- Se añadió una aserción de API para verificar acción y correlación durable de autorización en la OperationRequest persistida.
+- Se mantiene separado el digest semántico de oportunidad del digest de integridad de almacenamiento de OperationRequest.
+
+### Estado
+
+- Código y prueba de contrato añadidos al branch.
+- CI #2821 estaba ejecutándose en la última consulta; no valida todavía los commits posteriores que incorporan esta corrección.
+- No se ha ejecutado la E2E real SCC HTTP → CAYU HTTP → worker → readback → reconciliación.
+
+**E2E integral: NO APROBADA.** Esta corrección cierra tres discrepancias estáticas entre el despacho HTTP y el resolver persistido; necesita pruebas CI y un test positivo Snapshot-bound de reconciliación HTTP.
+
