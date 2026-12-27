@@ -548,11 +548,14 @@ def test_verify_execution_persists_and_replays_exact_verification(tmp_path, monk
         evidence=evidence,
         verified_by="design-verifier",
     )
-    first = store.verify_execution(**args)
-    reopened = DesignStandardStore(db)
-    replay = reopened.verify_execution(**args)
+    from concurrent.futures import ThreadPoolExecutor
 
-    assert replay == first
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        verification_ids = list(pool.map(
+            lambda _: DesignStandardStore(db).verify_execution(**args), range(16)
+        ))
+    first = verification_ids[0]
+    assert set(verification_ids) == {first}
     # A crash after terminal acceptance but before A12 phase-ledger write must
     # replay the same verification instead of rejecting the ACCEPTED Snapshot.
     store.accept(
