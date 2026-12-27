@@ -185,3 +185,87 @@ def test_specification_worker_runs_runtime_preflight_before_polling():
             await app.aclose()
 
     asyncio.run(exercise())
+
+def test_e2e_provider_emits_valid_specification_contribution():
+    from types import SimpleNamespace
+    from e2e_support.runtime import _structured_result
+
+    request = SimpleNamespace(messages=[
+        SimpleNamespace(
+            role=SimpleNamespace(value="user"),
+            content=[SimpleNamespace(text=(
+                "Return a structured specialist contribution conforming to "
+                "scc.specification.contribution.v1"
+            ))],
+        )
+    ])
+    result = _structured_result(request)
+    assert result["contract"] == "scc.specification.contribution.v1"
+    assert result["project_id"] == "PROJECT-SPEC-E2E"
+    assert result["contributor_agent_id"] == "sdlc.business_analyst"
+    assert result["requirements"][0]["requirement_id"] == "E2E-001"
+
+
+def test_specification_worker_executes_task_in_independent_process_and_reopens_sqlite(tmp_path, monkeypatch):
+    import os
+    from dataclasses import asdict
+
+    from e2e_support.orchestrator import ThreeProcessHarness
+    from e2e_support.runtime import build_app as build_e2e_app
+    from operations.specification_coordinator import execute_specification_plan
+
+    database = tmp_path / "specification-e2e.sqlite3"
+    data_root = tmp_path / "specification-data"
+    ready_file = tmp_path / "specification-worker.ready"
+    monkeypatch.setenv("CAYU_DATABASE_URL", f"sqlite:///{database}")
+    monkeypatch.setenv("SCC_CAYU_E2E_DATA_DIR", str(data_root))
+    monkeypatch.setenv("SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE", str(ready_file))
+
+    section = SpecificationSectionRequest(
+        section_id="requirements",
+        title="Functional requirements",
+        description="Define functional requirements with traceable evidence.",
+        agent_id="sdlc.business_analyst",
+        deliverables=("typed functional requirements", "evidence register"),
+        acceptance_criteria=("each requirement has evidence and a testable criterion",),
+        source_refs=("evidence:intake-001",),
+    )
+    plan = compile_specification_prompt_plan(
+        _context(), "A", (section,),
+        model_profile_ref="model-profile:e2e",
+        policy_ref="scc-policy:specification",
+        tools_ref="cayu-tools:specification",
+    )
+
+    environment = os.environ.copy()
+    with ThreeProcessHarness(environment=environment) as harness:
+        worker = harness.start_specification_worker()
+        app = build_e2e_app()
+        try:
+            receipt = asyncio.run(execute_specification_plan(
+                app, plan, timeout_seconds=30, poll_interval_seconds=0.05,
+            ))
+            assert receipt["readback_verified"] is True
+            assert receipt["contribution_count"] == 1
+            assert receipt["requirement_count"] == 1
+            assert receipt["governance_status"] == "PENDING_SCC_REVIEW"
+            assert receipt["approval_granted"] is False
+            assert receipt["snapshot_created"] is False
+            assert receipt["execution_authorized"] is False
+            task_id = plan.entries[0].assignment.task_id
+            stored = asyncio.run(app.task_store.load_task(task_id))
+            assert stored.status is TaskStatus.COMPLETED
+            assert stored.result["executor_id"].startswith("scc-specification-")
+        finally:
+            asyncio.run(app.aclose())
+        assert worker.poll() is None
+
+        reopened = build_e2e_app()
+        try:
+            stored_after_reopen = asyncio.run(
+                reopened.task_store.load_task(plan.entries[0].assignment.task_id)
+            )
+            assert stored_after_reopen.status is TaskStatus.COMPLETED
+            assert stored_after_reopen.result["manifest_digest_sha256"] == plan.entries[0].manifest.digest_sha256
+        finally:
+            asyncio.run(reopened.aclose())
