@@ -2594,3 +2594,32 @@ Commits:
 ### Estado
 
 El workflow #2878 / run ID `52087109542` fue creado para el HEAD `b74710f62d92e9de354c6fc8fefd72a5ed546493` y está en cola al registrar esta sección. La corrección no se considera validada hasta que CAYU App complete la prueba multiproceso y la corrida demuestre worker, recibo durable, artefacto, readback y reconciliación. La E2E integral continúa **NO APROBADA**.
+
+
+## 61. Vinculación de identidad workload en el fixture E2E — 2026-12-27
+
+### Evidencia y rectificación del diagnóstico
+
+El workflow #2878 / run ID `52087109542`, sobre el HEAD `b74710f62d92e9de354c6fc8fefd72a5ed546493`, terminó con tres jobs SUCCESS y CAYU App FAILURE (98 passed, 1 failed). El error completo del despacho fue:
+
+`SCC dispatch API returned HTTP 403: forbidden`.
+
+Esto cambia el diagnóstico inmediato: la E2E no estaba fallando por un deadlock demostrado. La concurrencia del servidor SCC se mantiene en el harness para soportar callbacks HTTP anidados, pero el 403 identifica una denegación de autorización en una transición del worker.
+
+### Causa raíz en el fixture
+
+La API SCC clasifica las rutas `claim`, `claim-submission-recovery`, `submission-started` y `runtime-submission` como transiciones workload. Antes de aceptar la transición, valida el principal autenticado contra `MotorRegistry.assert_principal_binding()`. El token workload del fixture identificaba correctamente al principal `cayu-worker`, issuer `scc-workloads` y motor `cayu-028`, pero el fixture no creaba el registro persistido de vinculación activa entre ese principal y el motor. La autenticación criptográfica, por sí sola, no satisface la vinculación de gobernanza.
+
+### Corrección aplicada
+
+- `packages/scc_governance/src/scc_core/e2e_fixture.py`: antes de preparar el proyecto, registra el motor `cayu-028` y su vinculación workload mediante `MotorRegistry.bootstrap_motor_binding()`, usando issuer `scc-workloads`, principal `cayu-worker` y actor de fixture `scc-e2e-fixture`.
+- `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py`: verifica que el principal workload autenticado resuelve a una vinculación ACTIVE del motor `cayu-028`.
+- No se debilitó la comprobación de identidad, no se omitió el registro, ni se amplió el permiso workload. Se completó el dato de gobernanza que faltaba en el fixture aislado.
+
+Commits:
+- `da1f2fc8846c3c2ce37cfea5c4235bade37bb330`: bootstrap de motor y vinculación en fixture.
+- `d03cf801148160cabf3ab9af1ad04abb826e4eed`: prueba de regresión de la vinculación.
+
+### Validación pendiente
+
+Workflow #2881 / run ID `52087503855` está en ejecución sobre el HEAD `d03cf801148160cabf3ab9af1ad04abb826e4eed`. Al registrar esta sección, los cuatro jobs están en progreso. No se afirma que la E2E haya pasado. La aceptación exige que CAYU App complete la prueba de tres procesos y que la prueba verifique ejecución worker, recibo durable, artefacto, readback, replay exacto y reconciliación SCC con la misma autorización y Snapshot.
