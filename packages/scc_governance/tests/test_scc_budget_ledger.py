@@ -239,6 +239,50 @@ class BudgetLedgerTests(unittest.TestCase):
         )
         self.assertEqual(repeated.reservation_id, settled.reservation_id)
 
+    def test_verified_execution_proof_reads_exact_durable_settlement(self):
+        governance = ExecutionGovernanceStore(self.database)
+        self.ledger.reserve(
+            self.intent.intent_id, reserved_tokens=600, reserved_cost_microunits=3000
+        )
+        submit_claim = governance.claim_intent(
+            self.intent.intent_id, worker_id="proof-submitter"
+        )
+        governance.mark_submission_started(
+            self.intent.intent_id, worker_id="proof-submitter",
+            fencing_token=submit_claim.fencing_token,
+        )
+        governance.record_runtime_submission(
+            self.intent.intent_id, worker_id="proof-submitter",
+            fencing_token=submit_claim.fencing_token,
+            runtime_name="cayu", runtime_execution_id="cayu-task-proof", status="UNKNOWN",
+        )
+        self.ledger.mark_unknown(self.intent.intent_id, reason="proof test")
+        claim = governance.claim_reconciliation(
+            self.intent.intent_id, worker_id="proof-reconciler"
+        )
+        self.ledger.reconcile_execution(
+            self.intent.intent_id, worker_id="proof-reconciler",
+            fencing_token=claim.fencing_token, runtime_name="cayu",
+            runtime_execution_id="cayu-task-proof", terminal_status="SUCCEEDED",
+            actual_tokens=420, actual_cost_microunits=2100,
+            usage_digest="sha256:" + "a" * 64,
+            evidence_digest="sha256:" + "b" * 64,
+        )
+        import sqlite3
+        with sqlite3.connect(self.database) as conn:
+            conn.execute(
+                "UPDATE dispatch_intents SET snapshot_id=?,approved_snapshot_digest=? WHERE intent_id=?",
+                ("snapshot-proof", "c" * 64, self.intent.intent_id),
+            )
+        proof = self.ledger.get_verified_execution_proof(self.intent.intent_id)
+        self.assertEqual(proof["contract"], "scc.verified_execution_proof.v1")
+        self.assertEqual(proof["intent_id"], self.intent.intent_id)
+        self.assertEqual(proof["runtime_execution_id"], "cayu-task-proof")
+        self.assertEqual(proof["snapshot_id"], "snapshot-proof")
+        self.assertEqual(proof["usage_digest"], "sha256:" + "a" * 64)
+        self.assertEqual(proof["evidence_digest"], "sha256:" + "b" * 64)
+        self.assertEqual(proof["budget_state"], "SETTLED")
+
     def test_budget_reservation_requires_at_least_one_dimension(self):
         with self.assertRaises(ValidationError):
             self.ledger.reserve(self.intent.intent_id)
