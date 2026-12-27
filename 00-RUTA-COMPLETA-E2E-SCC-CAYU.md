@@ -1804,3 +1804,22 @@ Tras la absorción, la comparación `main...feature/opc-agent-catalog-v1` contin
 ### Próxima verificación
 
 Antes de considerar cerrada esta subfase, falta añadir pruebas HTTP específicas de los endpoints nuevos, incluyendo validación, persistencia y readback con SQLite file-backed. Después se continúa la reconciliación de la divergencia sin sobrescribir el hardening del dispatch, identidad workload, leases ni resolver de Snapshot. La E2E integral permanece NO APROBADA hasta demostrar el recorrido real SCC HTTP → CAYU HTTP → worker → ArtifactStore/readback → reconciliación SCC.
+
+
+## 34. Pruebas HTTP de registros de gobierno y perfil de desarrollo — 2026-12-27
+
+Se añadió `packages/scc_governance/tests/test_governance_records_http.py` para probar sobre SQLite file-backed los siete grupos de endpoints incorporados en la sección 33:
+- POST y GET de decisiones de ruta, discovery, prefactibilidad y factibilidad.
+- POST y GET de veredictos QCID, decisiones humanas y replanificaciones.
+- Rechazo de ruta inválida y puntuación QCID fuera del rango.
+- Respuesta 404 para registros de proyecto inexistentes.
+
+La primera ejecución CI del test nuevo detectó un fallo de integración: el control de identidad se había insertado en el ámbito interno de routing, donde no existen las variables del resolver HTTP. El resultado fue 500 en las nueve comprobaciones afectadas; las suites restantes pasaron. Se corrigió el fallo y se retiró ese control de identidad adicional de los endpoints de desarrollo.
+
+### Perfil de seguridad acordado para esta fase
+
+Durante desarrollo se conserva la autenticación básica de servicio ya aplicada globalmente por SCC (Bearer token) y la validación de datos de los modelos/SQLite. No se añade todavía autorización granular por endpoint ni se presenta el campo `signed_by` como identidad criptográficamente verificada. La identidad fuerte, firma verificable, autorización granular y endurecimiento de exposición se reservan para la fase de madurez/seguridad, antes de cualquier despliegue productivo. No se debe interpretar este perfil como apto para producción.
+
+### Estado de verificación
+
+El commit `dcf5c76372ac5e69d18680cb96f3fa39bd8b31c9` dispara el workflow `52048829746`. Al redactar esta sección el workflow está en cola; todavía no se declara PASS. La E2E real multiproceso continúa separada y NO APROBADA.
