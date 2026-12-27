@@ -2728,3 +2728,22 @@ Corrección incorporada:
 Commits: `303f8957d30a55b57125352c8897bc68a3ffc73e`, `ccc596474c4532404b477533241f774d81512d78`, `f4c7f3156db01365258a8df820638591f15bd208`.
 
 Límite: el preflight demuestra disponibilidad mínima del TaskStore y del agente scripted; no demuestra todavía que una tarea de especificación haya sido reclamada, ejecutada y completada entre procesos. El proveedor E2E aún debe producir el contrato de contribución válido para el workflow; no se declara E2E multiagente completado. CI de estos commits pendiente.
+
+### 24.59 — Proveedor E2E de contribuciones y prueba multiproceso con SQLite
+
+Se amplió el proveedor scripted exclusivo del harness para reconocer el contrato scc.specification.contribution.v1 y devolver una contribución tipada con requisito, evidencia, criterio de aceptación, método de verificación, dependencias, supuestos e incógnitas. El runtime E2E registra sdlc.business_analyst; no se modifica el catálogo productivo ni se habilita inferencia GPU para esta prueba.
+
+Se añadió una prueba de integración que:
+1. Configura una base SQLite temporal compartida por el proceso padre y el worker independiente.
+2. Compila una asignación con Agent Director.
+3. Arranca el worker nativo de especificación como proceso separado y espera su preflight.
+4. Ejecuta el coordinador, que encola la tarea en el TaskStore compartido y espera el resultado del worker.
+5. Valida la publicación del bundle y el readback de bytes/digest desde el ArtifactStore.
+6. Cierra y vuelve a abrir la aplicación para comprobar que el resultado de la tarea sigue disponible en SQLite.
+7. Comprueba que el bundle permanece PENDING_SCC_REVIEW y no concede aprobación, Snapshot ni autorización.
+
+Archivos: cayu-app/e2e_support/runtime.py y cayu-app/tests/test_specification_contribution_worker.py.
+
+Commits: 1538d6b3de1a4cf319440a86510c15cb474d457a, dba8727d5b730419be34a4c4b93f60e490e2925a, be3bf2078adfcf809a26771425e114ded338308c, 3e6b9d1b13808693b68380bc11f3a542af791a4d, f9b02c9596f841e13ad738d30c06a56311a2e9a1, 284b7de89644284ab98703c7cac7689f92577e66, 7dfb5e182a44685e8f54381eee7b82df6b2167e0.
+
+Estado de validación: el código y la prueba están incorporados, pero la prueba no se declara aprobada hasta que CI la ejecute satisfactoriamente en el HEAD que contiene todos estos cambios. La prueba cubre una asignación de especialista, no aún varias especialidades concurrentes ni las rutas completas A/B/C.
