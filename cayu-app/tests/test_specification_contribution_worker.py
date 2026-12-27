@@ -15,7 +15,7 @@ from operations.specification_tasks import (
     SPECIFICATION_CONTRIBUTION_TASK,
     create_specification_contribution_task,
 )
-from operations.specification_worker import run_specification_worker
+from operations.specification_worker import _run_specification_worker, run_specification_worker
 from opc_agents.agent_director import ProjectContext
 from opc_agents.specification_prompt_plan import (
     SpecificationSectionRequest, compile_specification_prompt_plan,
@@ -129,7 +129,7 @@ def test_specification_contribution_executes_through_cayu_worker_and_validates()
                 assignment=asdict(entry.assignment),
             )
             assert duplicate.id == task.id
-            completed = await run_specification_worker(app, stop=asyncio.Event(), max_tasks=1)
+            completed = await _run_specification_worker(app, stop=asyncio.Event(), max_tasks=1)
             stored = await app.task_store.load_task(task.id)
             assert completed == 1
             assert stored.status is TaskStatus.COMPLETED, f"task failed: {stored!r}"
