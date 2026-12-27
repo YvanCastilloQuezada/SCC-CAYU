@@ -172,3 +172,7 @@ La inspección de pyproject.toml mostró que el worker de oportunidades estaba d
 ### Durable result serialization correction (2026-12-27)
 
 The first native specialist execution reached result persistence but CAYU rejected the result as non-portable JSON (`invalid_json_type`, path `$ /#11/#7` in the durable diagnostic; the actual payload location is the nested contribution requirements). The cause was `dataclasses.asdict()` preserving tuple-valued contract fields. The worker now recursively normalizes the complete execution result to JSON-native objects before `complete_managed_task`; a regression assertion checks that requirements and their reference arrays are lists after durable readback. This does not alter the contribution contract, task ownership, approval boundary, or persistence backend. CI must still verify the change before this execution path is considered validated.
+
+### Descubrimiento del worker por el CLI nativo — 2026-12-27
+
+Se añadió una regresión que usa `resolve_worker_project("specification")` y `_load_worker_target` de CAYU 0.28.0 sobre el pyproject.toml real del proyecto. Comprueba que el CLI resuelve el nombre `specification`, obtiene el entry point `operations.specification_worker:run_specification_worker`, respeta el proceso único declarado y carga exactamente la función implementada. Esto verifica descubrimiento y resolución de la configuración por el CLI; no simula ni afirma todavía el arranque de un proceso supervisado ni un despliegue. La prueba de ejecución directa del worker continúa separada.
