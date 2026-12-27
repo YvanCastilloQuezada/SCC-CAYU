@@ -143,6 +143,6 @@ async def _run_specification_worker(
     )
 
 
-async def run_specification_worker(app: CayuApp, stop, *, runtime_preflight=None) -> None:
-    """CAYU CLI entrypoint; optional preflight is used only by the E2E harness."""
-    await _run_specification_worker(app, stop, runtime_preflight=runtime_preflight)
+async def run_specification_worker(app: CayuApp, stop) -> None:
+    """CAYU CLI entrypoint with the exact native (app, stop) signature."""
+    await _run_specification_worker(app, stop)
