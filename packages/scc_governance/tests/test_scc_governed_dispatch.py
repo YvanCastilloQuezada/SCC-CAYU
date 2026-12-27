@@ -806,8 +806,35 @@ def test_policy_authorized_dispatch_persists_exact_snapshot_scope_without_second
         store=store, runtime=runtime, governance=governance,
         policy=policy, execution_enabled=True,
     )
+    import hashlib
+    import json
+    from scc_core.design_standard import DesignStandardStore
+
+    snapshot_store = DesignStandardStore(database)
     snapshot_id = "route-a-frozen-snapshot-001"
-    snapshot_digest = "c" * 64
+    manifest = {
+        "snapshot_id": snapshot_id,
+        "project_id": project.project_id,
+        "route": "A",
+        "revision": 1,
+        "design_package": {"baseline": "approved-for-test"},
+    }
+    snapshot_digest = hashlib.sha256(json.dumps(
+        manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")).hexdigest()
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            """INSERT INTO design_snapshots(
+                snapshot_id,project_id,route,revision,digest,manifest_json,
+                status,created_by,created_at
+            ) VALUES(?,?,?,?,?,?,?,?,?)""",
+            (
+                snapshot_id, project.project_id, "A", 1, snapshot_digest,
+                json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":")),
+                "FROZEN", "test-principal", datetime.now(timezone.utc).isoformat(),
+            ),
+        )
     payload = {
         "value": "AEC calculator implementation",
         "snapshot_id": snapshot_id,
