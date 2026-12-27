@@ -2408,3 +2408,28 @@ La nueva prueba `test_three_process_governed_dispatch_executes_worker_and_reconc
 ### Alcance y estado
 
 El código de prueba está escrito; todavía no existe resultado CI para estos commits ni ejecución local observada. La prueba debe considerarse **pendiente de validación**, no E2E aceptada. En particular, CI debe confirmar compatibilidad del fixture, configuración de identidad, permisos, contrato de payload, ruta HTTP CAYU y recibo ArtifactStore. Si falla, corregir la causa observada antes de ampliar el escenario a reinicio SCC y pérdida real de respuesta.
+
+
+## 54. Primera falla E2E real y corrección del contrato HTTP CAYU — 2026-12-27
+
+### Evidencia observada
+
+El workflow #2848 / run ID `52083660867`, job CAYU App, ejecutó 97 pruebas: 96 pasaron y falló la nueva prueba multiproceso gobernada.
+
+La ejecución alcanzó los tres procesos y llegó al POST de despacho SCC. SCC respondió HTTP 503 con `runtime_unavailable`.
+
+### Causa raíz identificada en el contrato
+
+Durante el despacho, SCC valida la autorización y recupera el Snapshot exacto persistido. Después añade ese objeto al payload como `project_context_snapshot` antes de enviarlo a CAYU.
+
+La ruta HTTP de CAYU aceptaba únicamente los campos base y el grupo Snapshot `snapshot_id`, `snapshot_digest_sha256`, `authorized_workstream_ids`. Rechazaba `project_context_snapshot` como campo adicional (HTTP 422). SCC traduce cualquier HTTPError de CAYU distinto de 409 a `RuntimeUnavailableError`, expuesto al cliente como HTTP 503. Por eso el 503 no representaba necesariamente caída de proceso: ocultaba una incompatibilidad de contrato entre SCC y CAYU.
+
+### Corrección aplicada
+
+En `cayu-app/integrations/http/__init__.py`, el contrato permitido de la ruta interna ahora incluye `project_context_snapshot` dentro del grupo de campos Snapshot. La ruta conserva el payload completo y lo entrega al bridge nativo de despacho, sin reconstruir ni sustituir el Snapshot.
+
+Commit: `39f541c314872ed54ae5d356a8385c073d5ccc88`.
+
+### Estado
+
+La corrección está comprometida en PR #63. El CI del commit de corrección está pendiente. No se afirma todavía que el ciclo E2E haya pasado. Si la siguiente corrida falla, el siguiente paso es inspeccionar el error real del proceso CAYU/SCC y corregir el contrato o configuración concreta, sin debilitar las verificaciones de identidad, autorización, Snapshot o recibo.
