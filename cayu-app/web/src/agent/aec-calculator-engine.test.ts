@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { evaluateExpression, formatDimension } from "./aec-calculator-engine.ts";
 import { calculationResultV1Schema, plotSeriesV1Schema, quantityV1Schema, sceneModelV1Schema } from "./aec-calculator-contracts.ts";
+import { createCalculationResult, createPlotSeries, createSceneModel } from "./aec-calculator-adapters.ts";
 
 const close = (actual: number, expected: number, tolerance = 1e-10) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `expected ${expected}, received ${actual}`);
@@ -86,4 +87,28 @@ test("scene-model contract validates vertex references", () => {
   assert.equal(sceneModelV1Schema.safeParse(base).success, true);
   assert.equal(sceneModelV1Schema.safeParse({ ...base, edges: [[0,9]] }).success, false);
   assert.equal(sceneModelV1Schema.safeParse({ ...base, edges: [[1,1]] }).success, false);
+});
+
+test("UI adapters create validated calculation, plot and scene payloads", () => {
+  const quantity = evaluateExpression("3 m + 40 cm");
+  const result = createCalculationResult(" 3 m + 40 cm ", quantity);
+  assert.equal(result.schema, "calculation-result.v1");
+  assert.equal(result.expression, "3 m + 40 cm");
+  close(result.quantity.value, 3.4);
+  assert.deepEqual(result.quantity.dimension, [1, 0, 0]);
+
+  const series = createPlotSeries("x^2", 5, -2, 2);
+  assert.deepEqual(series.points, [
+    { x: -2, y: 4 }, { x: -1, y: 1 }, { x: 0, y: 0 },
+    { x: 1, y: 1 }, { x: 2, y: 4 },
+  ]);
+  assert.throws(() => createPlotSeries("x", 1), /ancho de muestreo/);
+  assert.throws(() => createPlotSeries("sqrt(x)", 5, -2, 2));
+
+  const cube = createSceneModel("cube");
+  assert.equal(cube.vertices.length, 8);
+  assert.equal(cube.edges.length, 12);
+  const plane = createSceneModel("plane");
+  assert.equal(plane.vertices.length, 4);
+  assert.equal(plane.edges.length, 4);
 });
