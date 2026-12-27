@@ -553,6 +553,22 @@ def test_verify_execution_persists_and_replays_exact_verification(tmp_path, monk
     replay = reopened.verify_execution(**args)
 
     assert replay == first
+    # A crash after terminal acceptance but before A12 phase-ledger write must
+    # replay the same verification instead of rejecting the ACCEPTED Snapshot.
+    store.accept(
+        snapshot_id=snapshot.snapshot_id,
+        snapshot_digest=snapshot.digest,
+        result="ACCEPTED",
+        evidence={
+            "verification_id": first,
+            "snapshot_id": snapshot.snapshot_id,
+            "snapshot_digest": snapshot.digest,
+            "authorization_id": "authorization-a12",
+            "intent_id": "intent-a12",
+        },
+        accepted_by="independent-scc-acceptor",
+    )
+    assert DesignStandardStore(db).verify_execution(**args) == first
     with sqlite3.connect(db) as conn:
         rows = conn.execute(
             "SELECT verification_id FROM design_verifications WHERE snapshot_id=? AND intent_id=?",
