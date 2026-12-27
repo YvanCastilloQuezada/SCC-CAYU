@@ -73,3 +73,67 @@ def test_a12_requires_distinct_verifier_and_acceptor(tmp_path):
             verification_evidence={"qcid": {"assessment_id": "q", "artifact_digest": "b" * 64}},
             verified_by="same", accepted_by="same",
         )
+
+
+@pytest.mark.parametrize("failure_stage", ["verify", "accept", "phase"])
+def test_a12_recovers_after_restart_at_each_durable_boundary(
+    tmp_path, monkeypatch, failure_stage
+):
+    database = str(tmp_path / "scc-recovery.sqlite3")
+    ledger = SQLiteRouteALedger(database)
+    for phase_id in ROUTE_A_PHASE_IDS[:11]:
+        ledger.accept(
+            project_id="project-recovery", request_id="request-recovery",
+            phase_id=phase_id, digest_sha256="a" * 64, decided_by="scc",
+        )
+
+    class CrashAfterWriteStore:
+        completed = set()
+        fail_at = failure_stage
+
+        def __init__(self, database):
+            self.database = database
+
+        def _persist_then_maybe_crash(self, stage, value):
+            if stage not in self.completed:
+                self.completed.add(stage)
+                if stage == self.fail_at:
+                    raise RuntimeError("simulated process restart after durable write")
+            return value
+
+        def verify_execution(self, **kwargs):
+            return self._persist_then_maybe_crash("verify", "verification-recovery")
+
+        def accept(self, **kwargs):
+            assert kwargs["evidence"]["verification_id"] == "verification-recovery"
+            return self._persist_then_maybe_crash("accept", "acceptance-recovery")
+
+        def record_phase(self, **kwargs):
+            assert kwargs["evidence"]["acceptance_id"] == "acceptance-recovery"
+            return self._persist_then_maybe_crash("phase", "phase-evidence-recovery")
+
+    monkeypatch.setattr(route_a_a12, "DesignStandardStore", CrashAfterWriteStore)
+    args = dict(
+        database=database, project_id="project-recovery", request_id="request-recovery",
+        snapshot_id="snapshot-recovery", snapshot_digest="c" * 64,
+        authorization_id="authorization-recovery", intent_id="intent-recovery",
+        verification_evidence={
+            "qcid": {
+                "assessment_id": "qcid-recovery",
+                "artifact_ref": "cayu-evidence:intent-recovery",
+                "artifact_digest": "b" * 64,
+                "verifier_id": "qcid-verifier",
+            }
+        },
+        verified_by="execution-verifier", accepted_by="scc-acceptor",
+    )
+
+    with pytest.raises(RuntimeError, match="simulated process restart"):
+        route_a_a12.accept_route_a_execution(**args)
+
+    recovered = route_a_a12.accept_route_a_execution(**args)
+    assert recovered.verification_id == "verification-recovery"
+    assert recovered.acceptance_id == "acceptance-recovery"
+    assert ledger.get(
+        project_id="project-recovery", request_id="request-recovery", phase_id="A12"
+    ).state == "ACCEPTED"
