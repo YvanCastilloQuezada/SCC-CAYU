@@ -416,6 +416,29 @@ def read_verified_cayu_artifact(
     return projection, content
 
 
+def post_exact_request_with_recovery(
+    url: str,
+    payload: dict[str, Any],
+    *,
+    bearer_token: str,
+    timeout: float = 20.0,
+) -> tuple[int, dict[str, Any]]:
+    """Retry the identical POST once when the first response is lost.
+
+    The first request may have committed remotely even when the caller sees a
+    transport error. Recovery therefore reuses the exact URL, body and token;
+    it must never mint a new intent, authorization or idempotency key.
+    """
+    try:
+        return http_json(
+            "POST", url, body=payload, bearer_token=bearer_token, timeout=timeout,
+        )
+    except (OSError, TimeoutError, urllib.error.URLError):
+        return http_json(
+            "POST", url, body=payload, bearer_token=bearer_token, timeout=timeout,
+        )
+
+
 def run_scc_governed_opportunity_http_cycle(
     scc_base_url: str,
     cayu_base_url: str,
@@ -466,9 +489,8 @@ def run_scc_governed_opportunity_http_cycle(
 
     scc_root = scc_base_url.rstrip("/")
     dispatch_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/dispatch"
-    status, submission = http_json(
-        "POST", dispatch_url, body=dispatch_payload,
-        bearer_token=scc_token, timeout=20.0,
+    status, submission = post_exact_request_with_recovery(
+        dispatch_url, dispatch_payload, bearer_token=scc_token, timeout=20.0,
     )
     if status != 202 or submission.get("status") != "SUBMITTED":
         raise E2EProcessError(
