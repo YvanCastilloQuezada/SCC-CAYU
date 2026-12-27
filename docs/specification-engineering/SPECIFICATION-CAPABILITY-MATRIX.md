@@ -24,7 +24,7 @@
 | Checklist / calidad | Criterios de aceptación y validadores nativos A/B/C | `sdlc.qa`, `scc.reviewer` | PARCIAL | Orquestar checklist por ruta y producir hallazgos vinculados a campos y evidencias exactas. |
 | Converge / ensamblaje | `assemble_specification_bundle` con digest determinista | `sdlc.solution_architect`, `sdlc.documentation` | PARCIAL | Adaptar el bundle al constructor nativo de cada ruta; no generar valores obligatorios que no estén respaldados. |
 | Revisión independiente | Revisores y gates SCC existentes en contratos de dominio | `sdlc.qa`, `scc.reviewer`, Red Team existente cuando aplique | PARCIAL | Integrar revisión técnica como etapa del workflow; la decisión SCC sigue siendo externa al agente. |
-| Descomposición en encargos | CAYU Task API y worker nativo existentes | Agent Director + especialistas OPC | PARCIAL | Crear tareas por sección desde CAYU con IDs idempotentes, scope y digest de plan/contribución. |
+| Descomposición en encargos | CAYU Task API, `TaskCreate`, TaskStore y worker nativo | Agent Director + especialistas OPC | IMPLEMENTADO INICIAL | Se registra `scc.specification.contribute`; enqueue usa task_id determinista y rechaza colisión de contenido. Falta plan-level batch orchestration. |
 | Trazabilidad requisito → prueba → evidencia | IDs, source refs, acceptance criteria y verification method | `sdlc.qa`, especialistas técnicos | PARCIAL | Persistir relaciones y enlazar resultados reales de pruebas y evidencias de ejecución. |
 
 ## 3. Especialización por ruta
@@ -90,3 +90,23 @@ Specification Engineering solo podrá declararse integrado cuando CI y E2E demue
 - La aceptación final está vinculada al digest exacto del resultado y a evidencias de ejecución recuperables.
 
 **Estado final de esta matriz:** describe cobertura existente y brechas. No afirma que invocación automática, persistencia del expediente, trazabilidad completa o E2E estén implementados.
+
+## 8. Primer circuito de ejecución individual incorporado
+
+Se implementaron los siguientes componentes en la rama:
+
+- `cayu-app/operations/specification_tasks.py`: schema y registro del tipo de tarea `scc.specification.contribute`, más enqueue idempotente por ID determinista.
+- `packages/opc_agents/src/opc_agents/cayu_specification_workflow.py`: workflow de una asignación; verifica manifest y assignment, invoca al especialista por `step()` y exige salida estructurada.
+- `cayu-app/operations/specification_worker.py`: handler y worker nativo con leases, recuperación de abandonadas y validación tipada del resultado.
+- `cayu-app/app.py`: registro del tipo de tarea desde el composition root.
+- `cayu-app/tests/test_specification_contribution_worker.py`: prueba scripted del registro, enqueue repetido y ejecución individual.
+
+Esto mueve la capacidad de prompt planning a ejecución de una contribución real dentro de CAYU. No completa el ciclo multiagente ni el ensamblaje de bundles. La persistencia durable actual es el resultado de la tarea CAYU; no equivale a persistencia gobernada de expediente en Design Standard.
+
+### Brechas siguientes
+
+1. Ejecutar múltiples asignaciones de un mismo plan y reunir sus resultados con detección de faltantes y duplicados.
+2. Ensamblar contribuciones con `assemble_specification_bundle` y persistir el bundle de forma durable usando el mecanismo de artefactos existente, con readback/digest.
+3. Implementar adaptadores A/B/C que conviertan los datos suficientes a sus inputs nativos, sin rellenar datos ausentes ni saltar gates.
+4. Añadir pruebas de recuperación/retry que demuestren que no se duplica ni se mezcla una contribución de otro digest.
+5. Vincular requisito, tarea, prueba y evidencia de ejecución.
