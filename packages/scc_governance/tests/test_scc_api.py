@@ -810,18 +810,20 @@ class SCCAPITests(unittest.TestCase):
         worker_id = "cayu-native-test-worker"
 
         def submit(payload):
-            claim = governance.claim_intent(
-                intent.intent_id, worker_id=worker_id, lease_seconds=60
-            )
-            governance.mark_submission_started(
-                intent.intent_id, worker_id=worker_id,
-                fencing_token=claim.fencing_token,
-            )
-            governance.record_runtime_submission(
-                intent.intent_id, worker_id=worker_id,
-                fencing_token=claim.fencing_token, runtime_name="cayu",
-                runtime_execution_id="cayu-task-001", status="QUEUED",
-            )
+            current = governance.get_intent(intent.intent_id)
+            if current.state != "SUBMITTED":
+                claim = governance.claim_intent(
+                    intent.intent_id, worker_id=worker_id, lease_seconds=60
+                )
+                governance.mark_submission_started(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token,
+                )
+                governance.record_runtime_submission(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token, runtime_name="cayu",
+                    runtime_execution_id="cayu-task-001", status="QUEUED",
+                )
             return {
                 "task_id": "cayu-task-001",
                 "dispatch_intent_ref": intent.intent_id,
@@ -938,7 +940,6 @@ class SCCAPITests(unittest.TestCase):
             self.assertEqual(result["status"], "202 Accepted")
             self.assertEqual(response["task_id"], "cayu-task-recovered")
             self.assertEqual(attempts["count"], 2)
-            submit_mock.assert_has_calls(submit_mock.call_args_list)
             operation = self.service.store.get_operation_by_idempotency_key(
                 intent.project_id, intent.idempotency_key
             )
