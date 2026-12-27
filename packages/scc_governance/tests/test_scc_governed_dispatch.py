@@ -717,6 +717,7 @@ def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapsho
         assert persisted == snapshot
 
         governance = ExecutionGovernanceStore(database)
+        authorization_request_digest = "authorization-request-digest-001"
         authorization = governance.authorize(
             project_id=project.project_id,
             plan_id=plan.plan_id,
@@ -730,7 +731,7 @@ def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapsho
                 "max_tokens": 1000,
             },
             expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
-            request_digest=snapshot["snapshot_digest"],
+            request_digest=authorization_request_digest,
             snapshot_id=snapshot["snapshot_id"],
             snapshot_digest_sha256=snapshot["snapshot_digest"],
             authorized_workstream_ids=["opportunity-assessment"],
@@ -761,7 +762,7 @@ def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapsho
             payload=payload,
             idempotency_key="route-c-persisted-001",
             authorization_id=authorization.authorization_id,
-            authorization_request_digest=snapshot["snapshot_digest"],
+            authorization_request_digest=authorization_request_digest,
             motor_id="cayu",
         )
         intent = coordinator.get_intent_for_operation(operation.operation_id)
