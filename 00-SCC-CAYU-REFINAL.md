@@ -39,7 +39,7 @@
 **Fecha de actualización:** 2026-12-27  
 **Estado:** documento rector vivo; edición 1.6.0 — secuencia normativa de ingreso, estudios previos, decisión y ejecución  
 **Repositorio:** `YvanCastilloQuezada/SCC-CAYU`  
-**Rama de integración:** `integration/canonical-e2e-routes-20261225`  
+**Rama de integración:** `feature/opc-agent-catalog-v1`  
 **Propietario de las decisiones:** titular del proyecto SCC-CAYU  
 **Autoridad de gobierno:** SCC  
 **Motor operativo:** CAYU 0.28.0
