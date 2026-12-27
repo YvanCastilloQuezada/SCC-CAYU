@@ -723,6 +723,10 @@ class DesignStandardStore:
         if qcid_verifier == verifier:
             raise ConflictError("Design verifier must differ from the independent QCID verifier")
         with closing(self._connect()) as conn:
+            # The verification record and Snapshot transition are one durable
+            # state change. A crash or failed second write must not strand a
+            # verification row while the Snapshot remains executable.
+            conn.execute("BEGIN IMMEDIATE")
             snapshot = conn.execute("SELECT status,digest FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
@@ -753,6 +757,7 @@ class DesignStandardStore:
                          (verification_id, snapshot_id, snapshot_digest, authorization_id, intent_id,
                           _json(evidence), _required(verified_by, "verified_by"), utc_now()))
             conn.execute("UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?", (snapshot_id,))
+            conn.commit()
             return verification_id
 
     def accept(self, *, snapshot_id: str, snapshot_digest: str, result: str,
