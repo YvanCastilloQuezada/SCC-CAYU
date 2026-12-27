@@ -134,6 +134,7 @@ def test_real_opportunity_workflow_with_scripted_provider_and_artifact_readback(
         "scc_task_id": SCC_TASK_ID,
         "request_id": REQUEST_ID,
         "authorization_ref": AUTHORIZATION_ID,
+        "task_id": "cayu-task-scripted-e2e",
         "idea": "Evaluar una oportunidad de inversión con evidencia trazable.",
         "context": {
             "snapshot_id": SNAPSHOT_ID,
@@ -159,7 +160,14 @@ def test_real_opportunity_workflow_with_scripted_provider_and_artifact_readback(
             async for event in workflow.execute("session-scripted-e2e"):
                 events.append(event)
             assert len(provider.requests) == 6
-            assert len(events) > 0
+            completed = [event for event in events if getattr(event, "type", None) == "workflow.completed"]
+            assert len(completed) == 1
+            payload = completed[0].payload
+            assert payload["status"] == "READY_FOR_SCC_REVIEW"
+            assert payload["artifact_readback_verified"] is True
+            assert payload["receipt"]["readback_verified"] is True
+            assert payload["receipt"]["human_decision_required"] is True
+            assert payload["receipt"]["funding_authorized"] is False
             return events
 
     events = asyncio.run(scenario())
