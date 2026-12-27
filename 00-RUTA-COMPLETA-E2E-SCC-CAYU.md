@@ -1776,3 +1776,31 @@ El commit documental anterior `48f87dd1ac8c8f4a3ee7da3d1d2ad54d2d06ba1c` quedó 
 - `opc_agents`: suite completa y regresiones de persistencia Route A.
 
 Este PASS no ejecuta la nueva E2E; solo valida el HEAD anterior y sus suites configuradas.
+
+
+## 33. Absorción de evaluación de rutas y decisiones de gobierno — 2026-12-27
+
+Se absorbieron desde `main` hacia esta rama los módulos y pruebas de:
+- `scc_core.route_evaluation`: decisiones de ruta, discovery, prefactibilidad y factibilidad.
+- `scc_core.governance_decisions`: veredictos QCID, decisiones humanas y replanificaciones.
+- `test_route_evaluation.py` y `test_governance_decisions.py`.
+
+Se integraron además las rutas HTTP correspondientes en `scc_core.api`. La integración no copió el bloque HTTP de `main` literalmente: se corrigieron las respuestas GET de decisión de ruta, decisión humana y replanificación para devolver los campos de sus respectivos modelos, evitando referencias cruzadas a atributos inexistentes.
+
+### Evidencia de CI
+
+El commit `3c8e5836eeac95084464bad7115a49c5fcec42bf` quedó validado por workflow run `52048125855`. Los cuatro trabajos finalizaron SUCCESS:
+- `scc-container`: build y liveness aislado.
+- `cayu-app`: check, pytest y pruebas del adaptador ArtifactStore.
+- `opc_agents`: pruebas unitarias y regresiones.
+- `scc_governance`: suite completa de gobierno SCC.
+
+Este resultado valida las suites configuradas para el commit. No demuestra por sí mismo una E2E HTTP multiproceso ni una cobertura exhaustiva de cada endpoint recién integrado.
+
+### Estado de integración de ramas
+
+Tras la absorción, la comparación `main...feature/opc-agent-catalog-v1` continúa `diverged`, con 179 commits ahead y 20 behind, merge base `d8cc9e014f14d64aeacfd444deb02eb1c6b93272`. No se declara reconciliación topológica. No se ha forzado el ref, fusionado el PR ni habilitado ejecución productiva.
+
+### Próxima verificación
+
+Antes de considerar cerrada esta subfase, falta añadir pruebas HTTP específicas de los endpoints nuevos, incluyendo validación, persistencia y readback con SQLite file-backed. Después se continúa la reconciliación de la divergencia sin sobrescribir el hardening del dispatch, identidad workload, leases ni resolver de Snapshot. La E2E integral permanece NO APROBADA hasta demostrar el recorrido real SCC HTTP → CAYU HTTP → worker → ArtifactStore/readback → reconciliación SCC.
