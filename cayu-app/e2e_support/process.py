@@ -70,9 +70,15 @@ async def run_native_specification_worker() -> None:
         raise RuntimeError("SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE is required")
     marker = Path(marker_value).expanduser().resolve()
     marker.parent.mkdir(parents=True, exist_ok=True)
-    marker.write_text("ready\\n", encoding="utf-8")
+    def preflight(current_app) -> None:
+        if current_app.task_store is None:
+            raise RuntimeError("specification worker task store is unavailable")
+        if "sdlc.business_analyst" not in set(current_app.list_agents()):
+            raise RuntimeError("specification worker E2E agent is not registered")
+        marker.write_text("ready\\n", encoding="utf-8")
+
     try:
-        await run_specification_worker(app, stop)
+        await run_specification_worker(app, stop, runtime_preflight=preflight)
     finally:
         close = getattr(app, "close", None)
         if callable(close):
