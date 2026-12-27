@@ -164,3 +164,8 @@ Los nuevos tests requieren CI del HEAD actualizado; no se declaran aprobados has
 Se incorpora `SQLiteRouteALedger.accept_design_phase()` como puerta de aceptación para las siete primeras fases canónicas. La operación exige una fila persistida en `design_phase_evidence` para el mismo `project_id`, ruta A y ordinal cero-based (A1→0 … A7→6); el estado debe ser `READY`, el digest SHA-256 debe coincidir exactamente y el decisor debe coincidir con `recorded_by`. Solo después se registra la decisión inmutable A1–A7 en el ledger canónico. La API queda expuesta por `RouteAGovernanceService.accept_design_phase()`.
 
 La operación falla cerrada ante evidencia ausente, fase BLOCKED, digest distinto o actor distinto. No sustituye la revisión de dominio de cada fase: consume la evidencia ya validada por `DesignStandardStore.record_phase()`. Los contratos históricos A1–A10 mantienen identidad separada. Se añadieron pruebas para A1–A7, evidencia huérfana, digest/actor discordantes y fase bloqueada. La validación queda pendiente del CI del HEAD que contiene estos cambios.
+
+
+### Cierre del bypass directo A1–A7
+
+La API pública `SQLiteRouteALedger.accept()` ahora rechaza A1–A7. La única entrada de aceptación para esas fases es `accept_design_phase()`, que primero verifica evidencia persistida; el método interno de inserción no se expone como API de servicio. Se conserva la independencia entre quien registra la evidencia de diseño y quien toma la decisión SCC. Las pruebas cubren el intento de bypass directo. Los jobs disparados por los commits de esta serie aún deben terminar en el HEAD final antes de declarar CI verde.
