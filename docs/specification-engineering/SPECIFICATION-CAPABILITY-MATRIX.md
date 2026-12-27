@@ -120,3 +120,8 @@ El primer test de ejecución individual falló en TaskCreate porque CAYU valida 
 ## 10. Observabilidad del worker de contribución
 
 El run posterior a la normalización JSON mostró que la tarea se creaba pero terminaba FAILED. Se incorporó logging JSONL acotado en el worker para distinguir claim, fallo de ejecución y completion, registrando el tipo y mensaje de excepción sin volcar prompts ni contenido del especialista. El test aporta el estado durable completo cuando falla. El objetivo es diagnosticar la causa real sin debilitar los controles de CAYU.
+
+
+## 11. Registro del worker en CAYU
+
+La configuración de CAYU ya declaraba el worker de oportunidades, pero no el worker de especificaciones. Se añadió el entry point de run_specification_worker y una instancia en tool.cayu.worker_processes. Esto cubre la integración de configuración que faltaba entre el export Python y el supervisor CAYU. No se afirma despliegue operativo: falta validar en CI y demostrar que el supervisor descubre e inicia ambos workers en el modo de ejecución previsto.
