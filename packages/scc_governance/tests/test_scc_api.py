@@ -108,6 +108,35 @@ class SCCAPITests(unittest.TestCase):
         response = b"".join(self.app(environ, start_response))
         return captured, json.loads(response)
 
+    def test_reconciled_qcid_assessment_requires_trusted_assessor_permission(self):
+        denied, body = self.request(
+            "POST", "/v1/qcid/reconciled-assessments",
+            {"intent_id": "intent-untrusted", "lifecycle_stage": "EXECUTION"},
+            principal="assessor-without-qcid-permission",
+        )
+        self.assertEqual(denied["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+        def qcid_resolver(environ):
+            principal_id = environ.get("scc.authenticated_principal")
+            if not principal_id:
+                return None
+            return AuthenticatedPrincipal(
+                principal_id, frozenset({"qcid:assess"}), "test-issuer"
+            )
+
+        self.app = create_app(
+            self.service, "unit-test-token", principal_resolver=qcid_resolver
+        )
+        malformed, error = self.request(
+            "POST", "/v1/qcid/reconciled-assessments",
+            {"intent_id": "intent-untrusted", "lifecycle_stage": "EXECUTION",
+             "artifact_digest": "client-controlled"},
+            principal="independent-assessor",
+        )
+        self.assertEqual(malformed["status"], "400 Bad Request")
+        self.assertIn("unsupported", error["error"])
+
     def test_authentication_required(self):
         result, body = self.request(token="")
         self.assertEqual(result["status"], "401 Unauthorized")
