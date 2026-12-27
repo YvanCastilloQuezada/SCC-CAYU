@@ -2527,3 +2527,8 @@ Los cambios de código están en commits `7e5e8ff`, `a3ea172`, `d838901`, `bfb80
 Las pruebas añadidas no sustituyen la E2E completa: el test de reinicio cubre recuperación de Snapshot/aceptación SQLite en un proceso nuevo, mientras que la verificación integral de autorización, dispatch CAYU, receipt durable, reconciliación, QCID y aceptación independiente sigue pendiente de una corrida cross-process reproducible.
 
 No se declara CI verde para los nuevos cambios hasta que los jobs terminen SUCCESS en el HEAD exacto.
+## 24.46 Corrección del harness HTTP cross-process — 2026-12-27
+
+El test `packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py` iniciaba el servidor SCC con WSGI single-threaded. Se cambió a `ThreadingWSGIServer` en sus dos escenarios para permitir callbacks HTTP concurrentes durante el dispatch. Esto corrige una limitación del entorno de prueba identificada en el deadlock SCC↔CAYU; no se debe interpretar como prueba de que el worker nativo CAYU ya ejecuta E2E ni como solución de producción. La E2E integral permanece pendiente.
+
+Commit de código: `8ff9b47`. Registro E2E: `f297cd8`. El CI del HEAD posterior debe validar esta modificación.
