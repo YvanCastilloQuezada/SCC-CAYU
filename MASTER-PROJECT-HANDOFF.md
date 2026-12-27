@@ -2186,3 +2186,23 @@ Se creó `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md` (v1.0.0). 
 - Se detectó una discrepancia de conteos que debe permanecer explícita: `LifecycleGovernanceService` define A1–A10, B1–B7 y C1–C12. El registro contractual fue corregido para reflejar la implementación observada, sin asumir doce fases para A/B.
 - Se verificó que el API SCC de esta rama aplica `workload_principal_resolver`, binding de `MotorRegistry` y permiso `execution:worker` a claim, recovery, submission-started y runtime-submission. Por tanto, el siguiente riesgo no es añadir otra capa de autenticación: es probar esta configuración en procesos independientes y verificar el flujo real con el cliente CAYU.
 - El siguiente cierre sigue siendo la corrida real SCC HTTP → CAYU HTTP → worker → receipt/artifact readback → SCC reconciliation, incluyendo replay/recovery y persistencia SQLite. La CI #2674 no cubre por sí sola ese criterio de aceptación.
+
+
+## 2026-12-27 — correspondencia contractual de las 12 etapas y auditoría de persistencia
+
+Se creó `docs/contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md` como contrato de correspondencia, sin añadir C16 ni un segundo motor. Define las 12 etapas empresariales, las nueve etiquetas generales usadas por QCID y las fases específicas A/B/C como dimensiones diferentes. Se añadieron tablas de cobertura explícita A/B/C.
+
+Auditoría del código vigente en `feature/opc-agent-catalog-v1`:
+- `packages/opc_agents/src/opc_agents/governance_gate.py` ya persiste `governance_decisions` y `lifecycle_transitions` en SQLite, con append-only triggers, digest, idempotencia, scope y control secuencial de predecesoras dentro de `BEGIN IMMEDIATE`.
+- El ledger admite A1–A12, B1–B7 y C1–C12; `LifecycleGovernanceService` conecta contratos históricos A1–A10, B1–B7 y C1–C12.
+- `project_intake.py` define 12 fases canónicas A, 7 B y 12 C. En Ruta A, las 12 fases no son equivalentes ordinalmente a los diez contratos históricos A1–A10. Esta distinción ya estaba especificada en `docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md`.
+- Por ello, no se añadió `route_phase_events`: crearía un ledger paralelo. `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md` fue actualizado para marcar esa propuesta como histórica/supersedida y señalar la decisión de reutilización del ledger existente.
+- La persistencia secuencial de contratos históricos no prueba por sí sola el cierre de las 12 etapas empresariales ni de Route A A11/A12. Estas requieren autorización Snapshot-bound, dispatch, evidencia, QCID y aceptación desde sus contratos de dominio.
+
+Archivos modificados:
+1. `docs/contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md`
+2. `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`
+3. `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`
+4. `MASTER-PROJECT-HANDOFF.md`
+
+Estado de validación: inspección estática del código y documentación en GitHub. No se ejecutó pytest ni CI en este entorno para los commits documentales; no declarar PASS. El E2E empresarial SCC→CAYU→SCC permanece abierto.
