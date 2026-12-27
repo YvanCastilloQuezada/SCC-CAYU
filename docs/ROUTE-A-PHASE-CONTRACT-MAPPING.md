@@ -111,6 +111,10 @@ La igualdad numérica de B y C no elimina la distinción semántica entre fase, 
 | C11 AUTORIZACION_EJECUCION_GOBERNADA | C11 `governed_execution_authorization` | Referencias de autorización e intención de despacho, workstreams y plan de receipts. |
 | C12 VERIFICACION_ACEPTACION_OPERACION | C12 `integrated_verification_acceptance` | Verificación integrada, reconciliación, QCID, aceptación SCC y traspaso operativo. |
 
+### Regla de transición para aceptación condicional — 2026-12-27
+
+Route C distingue `ACCEPTED_WITH_CONDITIONS` de `ACCEPTED`, igual que Route B. Una revisión condicional debe registrar al menos una condición explícita y queda vinculada al digest exacto del dossier; **no desbloquea la fase siguiente ni una autorización de ejecución**. Para avanzar, el responsable debe resolver las condiciones, producir/revisar el expediente corregido y obtener una nueva decisión SCC `ACCEPTED` sobre el digest exacto. Las decisiones `CONDITIONAL` por workstream en C6 siguen siendo distintas: solo los workstreams `APPROVED` pueden entrar al scope autorizado de C11.
+
 ### Consecuencias para el modelo persistente
 
 1. La clave de fase debe incluir al menos `project_id`, `request_id`, `route` y `phase_id`; no se debe identificar una fase únicamente con un entero.
