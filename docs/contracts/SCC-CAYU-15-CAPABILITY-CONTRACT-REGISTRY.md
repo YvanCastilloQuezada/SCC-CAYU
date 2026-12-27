@@ -2,7 +2,7 @@
 
 **Contrato:** `scc.cayu.capability-registry`  
 **Versión:** 1.0.0  
-**Estado:** baseline contractual consolidada; la aceptación de cada enlace depende de pruebas de implementación.  
+**Estado:** baseline contractual consolidada; la aceptación de cada enlace depende de pruebas de implementación. La CI #2674 validó el contrato tipado C07 y su integración con el motor de recomendaciones.  
 **Fecha:** 2026-12-27  
 **Ámbito:** las 15 capacidades de la matriz maestra SCC–CAYU.  
 **Autoridad:** SCC gobierna; CAYU 0.28.0 ejecuta. SQLite es el único almacén persistente de esta integración.
@@ -159,11 +159,11 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 **Operaciones:** classify route, define lifecycle plan, evaluate phase, pass/fail gate, replan, transition.  
 **Entrada:** project_id, route_id (A/B/C), lifecycle_stage_id, phase_id, gate_id, evidence_refs, decision_ref.  
 **Salida:** route plan, ordered phases, gate criteria, gate assessment, next permitted transition.  
-**Invariantes:** A = producto nuevo; B = mejora de producto existente; C = incorporación de capacidades a plataforma existente. Mantener las nueve etapas generales separadas de las doce fases/gates de cada ruta y de las catorce etapas/doce gates de AI Software Factory. **Nomenclatura obligatoria:** estas rutas A/B/C son rutas de ciclo de vida de proyecto. Las rutas A/B/C/D descritas en `docs/SCC-CAYU-INTEGRATION-CONTRACT.md` son canales de capacidad/runtime (IK_llama.cpp, OpenCode, agentes/frameworks, otros proveedores); no son las mismas rutas y no deben compartir el campo `route_id`. Usar `project_route_id` para ciclo de vida y `capability_route_id` para selección de runtime. QC transversal no sustituye gates. Transición solo con evidencia/decisión requeridas.  
+**Invariantes:** A = producto nuevo; B = mejora de producto existente; C = incorporación de capacidades a plataforma existente. Mantener las nueve etapas generales separadas de las fases/gates específicos de cada ruta y de las catorce etapas/doce gates de AI Software Factory. **La implementación consultada de `LifecycleGovernanceService` define actualmente Ruta A: 10 etapas, Ruta B: 7 etapas y Ruta C: 12 etapas.** No uniformar ni afirmar 12 para A/B sin una reconciliación de contratos de dominio y catálogo; esta diferencia debe resolverse como control de consistencia de lifecycle. **Nomenclatura obligatoria:** estas rutas A/B/C son rutas de ciclo de vida de proyecto. Las rutas A/B/C/D descritas en `docs/SCC-CAYU-INTEGRATION-CONTRACT.md` son canales de capacidad/runtime (IK_llama.cpp, OpenCode, agentes/frameworks, otros proveedores); no son las mismas rutas y no deben compartir el campo `route_id`. Usar `project_route_id` para ciclo de vida y `capability_route_id` para selección de runtime. QC transversal no sustituye gates. Transición solo con evidencia/decisión requeridas.  
 **Eventos:** RouteClassified, PhasePrepared, GatePassed, GateBlocked, RouteReplanned.  
 **Rechazos:** route ambiguity, lifecycle ID inválido, gate sin evidencia, transición no permitida.  
 **Evidencia:** tests route evaluation/lifecycle preparation y E2E de transición.  
-**Brecha:** el mapping documental no prueba que cada transición sea enforced por API/runtime; se requiere test de rechazo de bypass. El contrato de lifecycle debe usar `project_route_id`; no reutilizar `route_id` de los canales de capacidad.
+**Evidencia de código:** `opc_agents.lifecycle_service` configura A1–A10, B1–B7 y C1–C12, con verificación de dossier, review y decisión humana persistida. La suite `test_lifecycle_service.py` cubre rechazo de dossier inválido, review no aceptada, ruta/etapa desconocida, decisión fuera de scope, actor agente y registro de 12 contratos C. **Brecha:** falta demostrar consistencia de estos conteos con la definición maestra de rutas y enforcement desde todas las APIs de transición. El contrato de lifecycle debe usar `project_route_id`; no reutilizar `route_id` de los canales de capacidad.
 
 ### C09 — Discovery y evaluación de inversión
 
