@@ -357,6 +357,7 @@ class QualityDirectorStoreTests(unittest.TestCase):
                 assessor_id="quality-assessor",
             )
             self.assertEqual(replay, first)
+            self.assertEqual(first.artifact_digest, "a" * 64)
             with self.assertRaisesRegex(ConflictError, "assessor"):
                 self.qcid.record_reconciled_execution_assessment(
                     intent_id="intent-e2e-001",
