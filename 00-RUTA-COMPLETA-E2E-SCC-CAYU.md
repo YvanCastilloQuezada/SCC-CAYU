@@ -2089,3 +2089,8 @@ Se corrigió la fixture y se extendió la prueba para mantener distintos el dige
 - Replay/restart/crash sin duplicados: no demostrado.
 
 **E2E integral: NO APROBADA.**
+
+
+## Incremento implementado — replay de despacho HTTP (2026-12-27)
+
+El harness de `cayu-app/e2e_support/orchestrator.py` ahora incluye `submit_and_replay_cayu_opportunity()`, que invoca dos veces el endpoint real de despacho de CAYU con el mismo payload previamente autorizado por SCC y rechaza cualquier cambio de `task_id` o `dispatch_intent_ref`. Las pruebas asociadas cubren replay idempotente y sustitución de identidad en la respuesta. Este incremento conecta el harness con el contrato HTTP de despacho; no debe interpretarse como E2E integral aceptada. La ejecución de pruebas/CI del nuevo HEAD queda pendiente de confirmación.
