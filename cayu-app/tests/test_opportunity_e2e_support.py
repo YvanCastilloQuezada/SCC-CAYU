@@ -505,3 +505,91 @@ def test_http_dispatch_helper_rejects_task_identity_change_on_replay(monkeypatch
         assert "changed the task or intent identity" in str(exc)
     else:
         raise AssertionError("exact replay must reject a changed CAYU task identity")
+
+
+
+def test_http_cycle_composes_dispatch_replay_worker_completion_and_readback(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    calls = []
+    def submit(base_url, payload, *, bearer_token):
+        calls.append(("submit", base_url, payload, bearer_token))
+        return {
+            "task_id": "cayu-task-e2e-003",
+            "dispatch_intent_ref": payload["dispatch_intent_ref"],
+            "status": "SUBMITTED",
+        }
+
+    def wait(base_url, task_id, *, bearer_token, timeout):
+        calls.append(("wait", base_url, task_id, bearer_token, timeout))
+        return {
+            "id": task_id,
+            "input": {"dispatch_intent_ref": "intent-e2e-003"},
+            "status": "completed",
+            "result": {"receipt": {"artifact_id": "artifact-e2e-003"}},
+        }
+
+    def read(base_url, task, *, bearer_token, expected_snapshot_id, expected_snapshot_digest):
+        calls.append(("read", base_url, task["id"], bearer_token, expected_snapshot_id, expected_snapshot_digest))
+        return {"artifact_id": "artifact-e2e-003"}, b'{"verified":true}'
+
+    monkeypatch.setattr(orchestrator, "submit_and_replay_cayu_opportunity", submit)
+    monkeypatch.setattr(orchestrator, "wait_for_cayu_terminal_task", wait)
+    monkeypatch.setattr(orchestrator, "read_verified_cayu_artifact", read)
+
+    payload = {"dispatch_intent_ref": "intent-e2e-003"}
+    submission, projection, content = orchestrator.run_cayu_opportunity_http_cycle(
+        "http://127.0.0.1:8765",
+        payload,
+        dispatch_token="dispatch-token",
+        readback_token="readback-token",
+        expected_snapshot_id="snapshot-e2e-003",
+        expected_snapshot_digest="a" * 64,
+        timeout=90.0,
+    )
+
+    assert submission["task_id"] == "cayu-task-e2e-003"
+    assert projection["artifact_id"] == "artifact-e2e-003"
+    assert content == b'{"verified":true}'
+    assert [call[0] for call in calls] == ["submit", "wait", "read"]
+    assert calls[0][3] == "dispatch-token"
+    assert calls[1][3] == calls[2][3] == "readback-token"
+
+
+def test_http_cycle_rejects_terminal_task_bound_to_another_dispatch_intent(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    monkeypatch.setattr(
+        orchestrator, "submit_and_replay_cayu_opportunity",
+        lambda *_args, **_kwargs: {
+            "task_id": "cayu-task-e2e-004",
+            "dispatch_intent_ref": "intent-e2e-004",
+            "status": "SUBMITTED",
+        },
+    )
+    monkeypatch.setattr(
+        orchestrator, "wait_for_cayu_terminal_task",
+        lambda *_args, **_kwargs: {
+            "id": "cayu-task-e2e-004",
+            "input": {"dispatch_intent_ref": "intent-substituted"},
+            "status": "completed",
+            "result": {"receipt": {}},
+        },
+    )
+    monkeypatch.setattr(
+        orchestrator, "read_verified_cayu_artifact",
+        lambda *_args, **_kwargs: ({"artifact_id": "artifact"}, b"content"),
+    )
+    try:
+        orchestrator.run_cayu_opportunity_http_cycle(
+            "http://127.0.0.1:8765",
+            {"dispatch_intent_ref": "intent-e2e-004"},
+            dispatch_token="dispatch-token",
+            readback_token="readback-token",
+            expected_snapshot_id="snapshot-e2e-004",
+            expected_snapshot_digest="b" * 64,
+        )
+    except orchestrator.E2EProcessError as exc:
+        assert "not bound to the submitted dispatch intent" in str(exc)
+    else:
+        raise AssertionError("cycle must reject a task bound to another dispatch intent")
