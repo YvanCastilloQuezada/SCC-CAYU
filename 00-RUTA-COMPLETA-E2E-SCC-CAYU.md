@@ -787,3 +787,26 @@ Estas ramas corresponden a PR cerrados y su contenido se ha absorbido, sustituid
 | 57 | `hardening/executor-attestation-e2e-20261226` |
 
 Antes de borrar, verificar que el remoto sigue apuntando a esos nombres y que no son base de ningún PR abierto distinto de #56. La rama #56 fue retargeteada a la base original de #22 y conserva el contenido consolidado.
+
+## Incidencia worker pendiente — diagnóstico actualizado 2026-12-27
+
+El incidente reportado (worker.log vacío, task PENDING tras polling prolongado) no queda resuelto por el dispatch HTTP 202. El 202 solo prueba que la solicitud fue aceptada y que se creó/identificó una tarea; no prueba que un worker la reclamara.
+
+El entry point registrado es `operations.opportunity_worker:run_opportunity_worker` y el comando de arranque documentado por CAYU es:
+
+```bash
+cd cayu-app
+uv run --no-sync cayu worker opportunity
+```
+
+El servidor HTTP no arranca el worker. La inspección del worker en `main` confirmó que anteriormente no registraba eventos de inicio ni polling. Se incorporó logging JSONL con flush a stderr para distinguir:
+- fallo antes del preflight;
+- preflight de agentes/GPU;
+- inicio del polling;
+- claim de tarea;
+- verificación de autorización;
+- finalización o excepción fatal.
+
+La investigación debe verificar también que el proceso HTTP y el worker comparten el mismo archivo `cayu-app/data/cayu.db`. El worker no debe apuntar a otra base debido a cwd o configuración divergente. El log vacío previo no prueba por sí solo que exista buffering.
+
+**Estado:** corrección de observabilidad incorporada en rama PR #62; no se ha ejecutado el worker real ni la E2E completa en esta revisión. No declarar la incidencia resuelta hasta demostrar claim y finalización con evidencia de procesos independientes.
