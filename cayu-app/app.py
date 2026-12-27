@@ -28,6 +28,7 @@ from environments.local import build_local_environment, register_local_workspace
 from knowledge.retrieval import build_knowledge_scope
 from operations.completion import register_verified_work
 from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+from operations.specification_tasks import register_specification_contribution_task_type
 from policies.context import build_tool_result_projection_policy
 
 
@@ -112,5 +113,6 @@ def build_app(
         )
         register_opportunity_gpu_agents(app)
         register_opportunity_evaluation_task_type(app)
+        register_specification_contribution_task_type(app)
         register_verified_work(app)
     return app
