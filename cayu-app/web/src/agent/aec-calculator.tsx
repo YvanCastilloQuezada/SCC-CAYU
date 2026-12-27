@@ -15,6 +15,8 @@ function CalculatorPage() {
   const [result, setResult] = useState<Quantity | null>(null);
   const [error, setError] = useState("");
   const [shape, setShape] = useState("cube");
+  const [cameraAzimuth, setCameraAzimuth] = useState(35);
+  const [cameraElevation, setCameraElevation] = useState(25);
   const plotRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<HTMLCanvasElement>(null);
   const resultText = useMemo(() => result ? `${Number(result.value.toPrecision(12))} SI · ${formatDimension(result.dimension)}` : "Ejecuta una expresión", [result]);
@@ -41,7 +43,7 @@ function CalculatorPage() {
       ctx.stroke();
     } catch { setError("La función del gráfico contiene una expresión no válida."); }
   }
-  useEffect(() => { drawPlot(); drawScene(); }, [plotExpression, shape]);
+  useEffect(() => { drawPlot(); drawScene(); }, [plotExpression, shape, cameraAzimuth, cameraElevation]);
 
   function drawScene() {
     const canvas = sceneRef.current; if (!canvas) return;
@@ -67,8 +69,15 @@ function CalculatorPage() {
     gl.linkProgram(program);
     if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "No se pudo enlazar WebGL.");
     const project = ([x,y,z]: number[]): [number,number] => {
+      const az = cameraAzimuth * Math.PI / 180;
+      const el = cameraElevation * Math.PI / 180;
+      const rx = x * Math.cos(az) - y * Math.sin(az);
+      const ry = x * Math.sin(az) + y * Math.cos(az);
+      const rz = z;
+      const screenX = rx;
+      const screenY = ry * Math.sin(el) - rz * Math.cos(el);
       const scale = 0.34;
-      return [(x-y)*0.72*scale, ((x+y)*0.36-z)*scale];
+      return [screenX * scale, screenY * scale];
     };
     const positions: number[] = [];
     for (const [a,b] of edges) positions.push(...project(vertices[a]), ...project(vertices[b]));
@@ -101,7 +110,7 @@ function CalculatorPage() {
           <label className="text-sm" htmlFor="aec-plot">f(x)</label><div className="mt-2 flex gap-2"><input id="aec-plot" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 font-mono" value={plotExpression} onChange={e=>setPlotExpression(e.target.value)}/><button className="rounded-md border px-3" onClick={drawPlot}>Graficar</button></div><canvas ref={plotRef} width={640} height={300} className="mt-3 w-full rounded-lg border bg-card" aria-label="Gráfico cartesiano" />
         </AppPageSection>
         <AppPageSection title="Vista geométrica 3D" description="Renderizado wireframe mediante WebGL nativo; geometría de demostración sin cámara orbital ni modelado paramétrico avanzado.">
-          <select value={shape} onChange={e=>setShape(e.target.value)} className="rounded-md border bg-background px-3 py-2"><option value="cube">Cubo</option><option value="plane">Plano XY</option></select><canvas ref={sceneRef} width={640} height={300} className="mt-3 w-full rounded-lg border bg-card" aria-label="Vista geométrica wireframe renderizada con WebGL"/>
+          <div className="flex flex-wrap items-center gap-4"><select value={shape} onChange={e=>setShape(e.target.value)} className="rounded-md border bg-background px-3 py-2"><option value="cube">Cubo</option><option value="plane">Plano XY</option></select><label className="flex items-center gap-2 text-xs">Azimut <input aria-label="Azimut de cámara" type="range" min="0" max="360" value={cameraAzimuth} onChange={e=>setCameraAzimuth(Number(e.target.value))}/></label><label className="flex items-center gap-2 text-xs">Elevación <input aria-label="Elevación de cámara" type="range" min="-80" max="80" value={cameraElevation} onChange={e=>setCameraElevation(Number(e.target.value))}/></label></div><canvas ref={sceneRef} width={640} height={300} className="mt-3 w-full rounded-lg border bg-card" aria-label="Vista geométrica wireframe renderizada con WebGL"/>
         </AppPageSection>
       </div>
       <p className="text-xs text-text-secondary">Alcance del prototipo: aritmética, trigonometría, logaritmos, potencias, dimensiones SI básicas y proyección 3D esquemática. No usar para decisiones estructurales, seguridad ni cumplimiento normativo.</p>
