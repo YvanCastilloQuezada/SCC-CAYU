@@ -2104,3 +2104,234 @@ El harness ya compone el envío idempotente de un encargo previamente autorizado
 ## Contratos de las 15 capacidades — 2026-12-27
 
 Referencia canónica: `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`. Contiene contratos C01–C15, owners, operaciones, entradas/salidas, invariantes, eventos, rechazos, evidencia y brechas. El registro consolida; no reemplaza contratos de dominio ni prueba ejecución E2E.
+
+## 43. Auditoría de la ruta activa de reconciliación y verificadores — 2026-12-27
+
+### Ruta HTTP activa confirmada
+
+La inspección del HEAD `17761d3f1c06f91b1b3bd7a7ac02a89b381590c7` confirma que `POST /v1/execution-dispatch-intents/{intent_id}/reconcile` construye `SCCOpportunityReconciliationAdapter` con:
+- `ExecutionGovernanceStore` del deployment SCC;
+- `BudgetLedger` sobre la base SQLite del deployment;
+- `CayuOpportunityHTTPTransport` configurado por `CAYU_SCC_READBACK_BASE_URL` y `CAYU_SCC_DISPATCH_TOKEN`;
+- `PersistedSnapshotResolver` sobre la misma base SQLite.
+
+Por tanto, la ruta HTTP especializada no invoca `CayuReconciliationAdapter` ni el builder `build_cayu_opportunity_evidence_verifier()`. No se debe sustituir ni duplicar el reconciliador especializado para resolver la E2E de oportunidad.
+
+### Distinción de los verificadores
+
+- `SCCOpportunityReconciliationAdapter` llama a `verify_cayu_opportunity_evidence()` del módulo `opportunity_reconciliation.py`. Valida la autorización e intent persistidos, el Snapshot inmutable, el resultado de tarea, el receipt, identidad del worker/claim, uso medido y bytes/digest del artefacto.
+- `CayuReconciliationAdapter` es un adaptador genérico que recibe un `EvidenceVerifier` y un `AuthorityResolver`; no está cableado por el endpoint HTTP de oportunidad revisado.
+- `cayu_evidence_verifier.py` conserva `verify_cayu_evidence()` para evidencia reconstruida desde eventos persistidos y `build_cayu_opportunity_evidence_verifier()` como builder para la interfaz genérica. El helper `_contract_digest_from_scc()` tiene un fallback determinista cuando el bloque SCC no trae el contrato completo. Ese fallback no forma parte de la ruta HTTP especializada inspeccionada; no se modifica sin identificar consumidores y contratos genéricos que dependan de él.
+
+### Cobertura comprobada y límite
+
+Las pruebas de `test_scc_cayu_opportunity_evidence.py` cubren rechazos de identidad/digest/intent, workload identity, executor/claim generation, recibo, bytes del artefacto y revisor independiente mediante fixtures controladas. Las pruebas de `test_scc_reconciliation.py` ejercitan el adaptador genérico con runtime y verificadores de prueba. La ruta HTTP especializada se construye desde `api.py`, pero esta inspección no demuestra todavía que un escenario de negocio completo se haya ejecutado con SCC HTTP, CAYU HTTP y worker nativo como tres procesos reales.
+
+El harness `cayu-app/e2e_support/orchestrator.py` ya contiene arranque de roles independientes, sincronización de readiness del worker, despacho y replay HTTP, polling de tarea terminal y readback del artefacto. Sin embargo, `test_opportunity_e2e_support.py` prueba la composición de esas utilidades mediante sustituciones controladas; el test de ciclo de vida del harness sustituye `subprocess.Popen` por `FakeProcess`. No es todavía la prueba funcional multiproceso completa.
+
+### Decisión
+
+No se eliminan ni fusionan verificadores. No se introduce una tercera ruta. La siguiente implementación debe reutilizar el endpoint de despacho CAYU existente, el reconciliador HTTP especializado y el harness de tres procesos. El test de aceptación debe preparar la OperationRequest, el link, Snapshot y autorización mediante el flujo gobernado real y persistente, y luego completar dispatch → worker → receipt/artifact readback → reconcile → QCID → verify/accept, con reinicio/replay. Mantener las limitaciones de proveedor determinista de pruebas explícitas y no llamar a ese escenario producción.
+
+**Estado:** auditoría de wiring y responsabilidades completada; E2E funcional de tres procesos sigue NO APROBADA.
+
+## 44. CI verde y auditoría del test multiproceso existente — 2026-12-27
+
+### CI del HEAD
+
+- HEAD: `6c3a9d004d3785913a6c7365021bd50644531a06`.
+- Workflow: `52073597464`, run 2761.
+- Conclusión final: `SUCCESS`.
+- Trabajos aprobados: `opc_agents`, `cayu-web`, `scc-container`, `scc_governance`, `cayu-app`.
+- En `cayu-app): `cayu check), `pytest) y `OPC ArtifactStore adapter tests (CAYU 0.28.0)` completaron con éxito.
+
+Este CI valida el HEAD indicado. No es una corrida E2E de negocio de tres procesos.
+
+### Auditoría de pruebas del harness
+
+Archivo: `cayu-app/tests/test_opportunity_e2e_support.py`.
+
+La inspección de sus 18 funciones de prueba confirma:
+
+- Entry points SCC, CAYU HTTP y worker se prueban individualmente con sustituciones de dependencias.
+- `test_three_independent_processes_start_against_isolated_sqlite_stores` sí lanza los tres procesos OS reales y comprueba readiness, archivos SQLite y directorio ArtifactStore.
+- Ese test no prepara una operación gobernada, no crea una autorización real, no despacha una tarea, no espera una ejecución de negocio ni llama a la reconciliación SCC.
+- Las pruebas de `submit_and_replay_cayu_opportunity` sustituyen `http_json`; no llaman al CAYU HTTP real.
+- `test_http_cycle_composes_dispatch_replay_worker_completion_and_readback` sustituye submit, wait y readback con funciones simuladas. Demuestra composición de helpers, no ejecución de worker.
+- Las pruebas de readback usan un servidor HTTP local de respuestas controladas; no leen el ArtifactStore del proceso CAYU iniciado por el harness.
+
+### Conclusión
+
+La infraestructura de tres procesos está implementada y su arranque aislado está probado. Sin embargo, **no existe todavía en este archivo una prueba funcional que conecte los tres procesos en una misma operación real**. El gap no es crear otro harness ni otro conjunto de helpers: es completar el escenario de negocio dentro de la infraestructura existente.
+
+### Siguiente implementación
+
+Añadir la prueba funcional al módulo E2E existente o al módulo de integración que ya organiza el harness. Debe:
+
+1. Preparar por las APIs/store canónicos la OperationRequest, link, Snapshot inmutable, autorización única e intent, conservando los digests separados.
+2. Arrancar SCC HTTP, CAYU HTTP y worker nativo como procesos OS distintos con SQLite y ArtifactStore temporales.
+3. Despachar a través del endpoint HTTP real de CAYU con el intent y autorización preexistentes.
+4. Esperar la tarea terminal real del worker y recuperar por HTTP el recibo y los bytes del ArtifactStore.
+5. Reconciliar por la API HTTP SCC especializada y verificar identidad, digest, executor y claim generation.
+6. Completar QCID independiente, verificación y aceptación SCC cuando la evidencia de negocio reúna los requisitos; no sintetizar un PASS artificial para forzar aceptación.
+7. Reiniciar procesos y repetir el mismo intent, comprobando una sola autorización, una sola tarea y replay exacto.
+
+La factory determinista de modelos es admisible para esta prueba de integración técnica, pero el resultado debe etiquetarse como ejecución de prueba, no como validación profesional AEC ni inferencia real.
+
+**Estado:** CI del HEAD aprobado; arranque de tres procesos probado; E2E funcional de negocio no implementada/ejecutada; aceptación integral NO APROBADA.
+
+
+## 45. Decisiones de política SCC para transiciones de ciclo de vida — 2026-12-27
+
+Se implementó en el ledger canónico SQLiteGovernanceStore soporte para dos identidades de decisión diferenciadas:
+
+- HUMAN: conserva los roles scc.governance.approve y scc.governance.transition.
+- POLICY: requiere identidad resuelta por el PrincipalResolver de confianza y roles separados scc.governance.policy.evaluate y scc.governance.policy.transition.
+
+Las decisiones POLICY deben comenzar su justificación con SCC_POLICY_VERSION:; el actor, tipo, justificación, alcance y digest forman parte del registro inmutable. Se amplió el CHECK SQLite para HUMAN/POLICY mediante la migración del ledger existente, preservando registros, claves foráneas, índices y triggers append-only. La migración se vuelve a ejecutar cuando el esquema todavía no admite POLICY.
+
+El servicio de ciclo de vida y la autorización C11 aceptan decisiones APPROVED de ambos tipos, pero mantienen la validación de contrato, scope, digest, transición persistida y vinculación exacta. No se falsifican aprobaciones humanas.
+
+IMPORTANTE: esta implementación habilita la identidad POLICY en el ledger; no activa por sí sola una identidad POLICY en el deployment. La configuración del PrincipalResolver debe provisionar una credencial interna no expuesta al cliente, con permisos limitados por proyecto y entorno. Tampoco se ha demostrado todavía la E2E de Ruta C ni el arranque multiproceso de negocio.
+
+Pruebas añadidas: cobertura de decisión POLICY, versión de política obligatoria, permisos diferenciados y transición persistida. Pendiente de resultado CI para este HEAD.
+
+## 46. Compatibilidad de migración del ledger POLICY — 2026-12-27
+
+Se amplió la prueba de migración del esquema SQLite heredado A/B: después de migrar el ledger que ya contiene una decisión y una transición HUMAN, la prueba crea una decisión POLICY en el mismo archivo SQLite. También vuelve a comprobar la integridad de claves foráneas y que el registro HUMAN previo siga siendo legible. Esta cobertura evita validar POLICY únicamente contra una base recién creada.
+
+El cambio está incorporado en el test `packages/opc_agents/tests/test_governance_gate.py`. No se informa PASS porque todavía no se ha obtenido una corrida de CI para el HEAD actual. La prueba de migración no modifica la base de datos de producción: utiliza el fixture aislado del test.
+
+El estado de la integración operativa sigue siendo parcial: el ledger reconoce identidades POLICY, pero el deployment todavía debe inyectar el resolver interno de política y enlazarlo al flujo de decisión de las etapas. La ruta HTTP pública no debe aceptar credenciales de política ni actor_type desde el payload.
+## 47. Evaluación interna de políticas para transiciones de ciclo de vida — 2026-12-27
+
+Se conectó LifecycleGovernanceService al ledger SQLite existente mediante advance_by_policy() y el contrato LifecycleDecisionPolicy. La evaluación de ciclo de vida se mantiene separada de ExecutionPolicy: esta última conserva su responsabilidad de autorizar ejecución CAYU.
+
+Flujo implementado:
+1. Verificar el contrato del dossier y la revisión de la etapa.
+2. Evaluar la política con proyecto, solicitud, ruta, etapa, digest del dossier, decisión de revisión y digest de la revisión.
+3. Resolver la credencial del principal POLICY mediante un callback interno del deployment; no se recibe desde el payload de la petición.
+4. Persistir APPROVED, REJECTED o RETURNED en el ledger canónico, identificando versión de política y justificación.
+5. Crear transición únicamente cuando la decisión POLICY sea APPROVED y la revisión esté dentro de las decisiones de aceptación del contrato.
+6. Derivar claves de idempotencia e identificadores deterministas del alcance y la versión de política.
+
+Se añadieron pruebas para aprobación con transición, devolución durable sin transición y rechazo de intento de aprobar una revisión no aceptada.
+
+Límites: el servicio está implementado y cubierto por pruebas añadidas, pero no se afirma que el deployment haya inyectado el evaluador ni la credencial interna. Tampoco se afirma ejecución local de pytest; debe confirmarse en CI. La ruta HTTP pública no debe exponer la credencial POLICY. La evaluación automática no elimina los contratos de etapa ni la evidencia de revisión.
+
+
+## Integración de política en la factory canónica — 2026-12-27
+
+Se corrigió el seam de composición: `build_route_c_lifecycle_service()` acepta ahora `lifecycle_policy` y `policy_credential_resolver` y los propaga al `LifecycleGovernanceService` que construye. Antes, aunque el servicio ya implementaba `advance_by_policy()`, la factory canónica de Ruta C no permitía inyectar esos dos componentes; por tanto, la integración quedaba desconectada para cualquier consumidor que utilizara la factory.
+
+Se amplió `test_route_c_composition_factory_wires_both_scc_ledgers_to_same_database` para comprobar que la factory conserva el evaluador y el resolver POLICY suministrados. El test está añadido, pero no se ha ejecutado en este entorno.
+
+**Límite de integración:** esto corrige la composición del paquete OPC; no conecta por sí solo la factory con `create_deployment_app()`. El servidor SCC actual recibe `route_c_application` por inyección y su Dockerfile instala únicamente `scc-governance`, no `scc-opc-agents`. No se ha añadido una dependencia cruzada ni una política automática de aprobación al proceso SCC porque eso requeriría definir el propietario del runtime OPC y su ciclo de vida dentro del deployment. La política y su credencial deben seguir siendo componentes de servidor, no entradas HTTP.
+
+**Validación:** cambio y test registrados en Git; no hay evidencia de pytest ni CI para este HEAD. No se declara ejecución automática de etapas ni E2E completa.
+
+
+## Manejo de fallos en adaptadores de política de lifecycle — 2026-12-27
+
+Se reforzó `advance_by_policy()`: las excepciones del evaluador y del resolvedor de credenciales internas se convierten en `LifecycleServiceError` sin propagar detalles internos del backend. La credencial se sigue resolviendo después de validar dossier, review y resultado de política, y no se acepta desde el payload HTTP.
+
+Se añadieron dos pruebas para fallo del evaluador y fallo del resolvedor. Ambas comprueban que no se crea una transición. Las pruebas están registradas, pero no ejecutadas; no se afirma PASS.
+
+El deployment SCC continúa sin componer este servicio automáticamente. La frontera real sigue siendo una dependencia OPC instalable y un proveedor de identidad/política interno explícito. No se añadió una política de aprobación automática ni se modificó el comando de arranque de producción.
+
+
+## Empaquetado de OPC en la imagen SCC — 2026-12-27
+
+Se modificó `Dockerfile.scc` para instalar `packages/opc_agents` después de `packages/scc_governance`. El orden importa: OPC importa tipos y servicios de `scc_core`, por lo que el paquete de gobernanza debe estar instalado primero. No se añadió una base de datos ni un servicio adicional.
+
+Se añadió al job `scc-container` de `.github/workflows/test.yml` un smoke test de imports dentro de la imagen construida: comprueba que el contenedor puede importar `LifecycleGovernanceService`, `build_route_c_lifecycle_service` y `RouteCLifecycleApplication`. Esto verifica el empaquetado y la compatibilidad de importación, no la composición de runtime ni la ejecución de políticas.
+
+**Frontera que permanece:** `create_deployment_app()` todavía no construye automáticamente los stores OPC, el evaluador de ciclo de vida, la identidad POLICY ni `RouteCLifecycleApplication`. No se ha conectado porque el repositorio no define todavía un proveedor de política de lifecycle desplegable y un resolver de credenciales POLICY de servidor. El smoke test no debe interpretarse como E2E.
+
+**Validación:** cambios de Dockerfile y workflow registrados. No se ha ejecutado Docker build local ni hay resultado CI para este HEAD al momento de documentar.
+
+
+## 48. Vinculación del despacho con Snapshot en la autorización creada por política — 2026-12-27
+
+Se corrigió un hueco en GovernedDispatchCoordinator.dispatch(): cuando la autorización se creaba durante el propio despacho mediante ExecutionPolicy, el coordinador persistía la autorización y el intent sin propagar el Snapshot incluido en el payload. La ruta de autorización preexistente ya soportaba Snapshot, pero la ruta de autorización creada por política no.
+
+Cambio aplicado:
+- Si el payload incluye alcance Snapshot, ahora exige conjuntamente snapshot_id, snapshot_digest_sha256 y authorized_workstream_ids.
+- El coordinador transmite esos tres campos a ExecutionGovernanceStore.authorize().
+- create_intent() hereda el Snapshot, digest y workstreams desde la autorización persistida.
+- La autorización continúa siendo única; el intent no crea una segunda autorización.
+- Los payloads sin alcance Snapshot conservan el comportamiento anterior.
+- Un alcance parcial se rechaza antes de llamar al runtime.
+
+Pruebas añadidas en packages/scc_governance/tests/test_scc_governed_dispatch.py:
+- Persistencia y propagación exacta del Snapshot desde autorización por política hasta el intent.
+- Rechazo de un payload con alcance Snapshot incompleto antes del submit.
+
+Commit de implementación: 34706d863c379f11ad665e73c67d67bce910032a.
+Commit de pruebas: f3107c50540c7dabb264e052fbb9820cc63a088a.
+
+Estado de validación: cambios registrados en la rama pilot/route-a-aec-calculator; no se informa PASS de pytest ni CI hasta obtener el resultado del workflow. Este cambio cierra la propagación del alcance Snapshot en el coordinador; no demuestra todavía que el Snapshot del Design Standard esté validado por el productor de autorización ni que la E2E multiproceso se haya completado.
+
+
+## 49. Validación del Snapshot persistido antes de emitir autorización — 2026-12-27
+
+Se cerró una segunda brecha en el despacho gobernado. La propagación de snapshot_id y digest no era suficiente: el coordinador podía recibir un identificador y un digest arbitrarios desde el payload y pedir a ExecutionGovernanceStore que los persistiera como alcance autorizado, sin comprobar primero que el Snapshot existiera en el Design Standard de ese proyecto.
+
+Cambio en packages/scc_governance/src/scc_core/governed_dispatch.py:
+- Antes de evaluar la política de una nueva autorización, si el payload contiene alcance Snapshot, el coordinador consulta DesignStandardStore sobre la misma base SQLite canónica.
+- Exige que el Snapshot exista para el project_id de la operación.
+- Verifica el digest SHA-256 contra el manifest persistido y su digest recalculado por get_snapshot().
+- Exige estado FROZEN para emitir una nueva autorización. Un Snapshot ya autorizado no puede usarse para crear otra autorización nueva.
+- Si la validación falla, no se llama a ExecutionPolicy, no se crea autorización ni intent y no se invoca CAYU.
+- Se mantiene la ruta de autorización preexistente: consume la autorización exacta y no crea otra.
+
+Pruebas añadidas/ajustadas en packages/scc_governance/tests/test_scc_governed_dispatch.py:
+- El caso positivo crea un Snapshot FROZEN persistido y verifica que autorización e intent heredan su ID y digest exactos.
+- Un Snapshot inexistente se rechaza antes de evaluar la política o llamar al runtime.
+- Se conserva el rechazo de alcance Snapshot parcial.
+
+Commits de esta continuación:
+- e92d1b288f9996e2af422705db4476f54ec13b2d — validar Snapshot persistido antes de autorización.
+- b16683eaf09ace703da5045bdd0b34e20e069cfa — prueba de Snapshot inexistente.
+- a0c447d32a0b8490740e235d8d5497c10472e73d — fixture de Snapshot FROZEN real para el caso positivo.
+
+Validación: no se declara PASS de pytest hasta obtener CI. Esta comprobación autentica la existencia, propiedad de proyecto y digest del Snapshot; no reemplaza los controles de política de ejecución ni constituye por sí sola aprobación de negocio.
+
+
+## 50. Adaptador HTTP hacia el coordinador canónico de despacho — 2026-12-27
+
+Se conectó la API SCC con GovernedDispatchCoordinator mediante inyección explícita, sin implementar un segundo dispatcher ni duplicar la lógica de autorización.
+
+Nuevo punto de entrada: POST /v1/governed-dispatch.
+
+Contrato HTTP:
+- Campos requeridos: project_id, plan_id, task_id, action, payload e idempotency_key.
+- Campos opcionales para autorización preexistente: authorization_id, authorization_request_digest y motor_id.
+- La identidad principal se obtiene exclusivamente del principal autenticado resuelto por middleware; el body no puede declarar principal_id.
+- Requiere execution:dispatch.
+- Delega una sola vez en el objeto GovernedDispatchCoordinator inyectado.
+- Devuelve la operación y el intent durable enlazado, obteniendo este último con get_intent_for_operation().
+- Si el coordinador no está configurado, responde 503; no cae en un dispatcher alternativo.
+
+Se añadieron pruebas de API para confirmar la delegación, la identidad autenticada, la propagación del Snapshot/idempotency key y el cierre seguro cuando no hay coordinador inyectado.
+
+Commits:
+- ce185043e1acddac94458c7d25421083514d6c90 — adaptador HTTP al coordinador canónico.
+- e0db3b387b64afe575c703db2fc0c72440137add — pruebas de delegación y fail-closed.
+
+Límite explícito: create_deployment_app() todavía no construye ni inyecta automáticamente un NativeCayuSCCIntegration. El nuevo endpoint solo queda operativo cuando el proceso SCC recibe el coordinador canónico ya compuesto con runtime, política y base SQLite de deployment. Por tanto, se ha implementado el seam HTTP y su delegación, pero no se declara que el endpoint esté habilitado en el deployment actual ni que haya ocurrido ejecución CAYU real. El siguiente cambio debe resolver la composición de runtime en el deployment, sin iniciar procesos secundarios ni crear otra base.
+
+
+## 51. Propagación del coordinador canónico hasta la factory de deployment — 2026-12-27
+
+Se extendió create_deployment_app() para aceptar governed_dispatch_coordinator y pasarlo sin sustituciones a create_app(). Esto conecta el seam HTTP documentado en la sección 50 con la factory del proceso SCC: el propietario del deployment puede inyectar la instancia canónica ya compuesta con la base SQLite de deployment, el runtime CAYU, la política y los stores existentes.
+
+No se construye un segundo coordinador, no se inicia un proceso CAYU desde SCC y no se crea una base de datos adicional. La inyección es explícita. Si no se suministra coordinador, POST /v1/governed-dispatch conserva respuesta 503 y no deriva a otra ruta.
+
+Se añadió una prueba de deployment que inyecta un coordinador controlado y comprueba el recorrido HTTP autenticado hasta la respuesta con operación e intent.
+
+Commits:
+- af8590987947d79d53694a21bbc393ab744fdd46 — inyección explícita en create_deployment_app().
+- 42412d68af0393efc6bb157de8ea98bcfbf3f5e0 — prueba de propagación en deployment.
+
+Límite: la factory no puede construir automáticamente NativeCayuSCCIntegration porque aún no hay proveedor de política de ejecución y configuración del transporte IPC CAYU definidos en esta factory. Este cambio permite conectar el componente existente cuando el deployment lo compone; la E2E real requiere proporcionar esa instancia y arrancar el proceso CAYU/worker por su supervisor operativo.

@@ -163,21 +163,50 @@ def test_route_c_composition_factory_wires_both_scc_ledgers_to_same_database(mon
             roles=frozenset({"scc.governance.approve", "scc.governance.transition"}),
             project_ids=frozenset({"project-1"}),
         )
+        policy_principal = Principal(
+            principal_id="scc:policy:lifecycle",
+            principal_type="POLICY",
+            roles=frozenset({
+                "scc.governance.policy.evaluate",
+                "scc.governance.policy.transition",
+            }),
+            project_ids=frozenset({"project-1"}),
+        )
         lifecycle = SQLiteGovernanceStore(
-            database, lambda credential: principal if credential == "valid" else None
+            database,
+            lambda credential: (
+                principal if credential == "valid"
+                else policy_principal if credential == "policy"
+                else None
+            ),
         )
         execution = ExecutionGovernanceStore(database)
         policy = AllowRouteCPolicy()
+
+        class LifecyclePolicy:
+            def evaluate(self, **scope):
+                from opc_agents.lifecycle_service import LifecyclePolicyDecision
+                return LifecyclePolicyDecision(
+                    decision="APPROVED",
+                    policy_version="route-lifecycle-test-v1",
+                    rationale="Exact dossier and review satisfy test policy.",
+                )
+
+        lifecycle_policy = LifecyclePolicy()
         service = build_route_c_lifecycle_service(
             governance_store=lifecycle,
             execution_governance=execution,
             policy=policy,
+            lifecycle_policy=lifecycle_policy,
+            policy_credential_resolver=lambda project_id: "policy",
         )
         assert service.route_c_store.database == str(database)
         assert isinstance(
             service.route_c_authorization_service,
             RouteCExecutionAuthorizationService,
         )
+        assert service.lifecycle_policy is lifecycle_policy
+        assert service.policy_credential_resolver("project-1") == "policy"
 
 
 def test_route_c_composition_factory_rejects_split_governance_databases():

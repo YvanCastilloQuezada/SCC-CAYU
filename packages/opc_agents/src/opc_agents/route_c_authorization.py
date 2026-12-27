@@ -1,6 +1,6 @@
 """SCC-owned C11 authorization producer for an accepted Route C baseline.
 
-This application service bridges the human C6/C10 lifecycle ledger to the
+This application service bridges the governed C6/C10 lifecycle ledger to the
 canonical SCC execution-governance store. It never runs in CAYU and never
 creates a parallel authorization ledger.
 """
@@ -68,7 +68,7 @@ class RouteCExecutionAuthorizationService:
         authorization_idempotency_key: str,
         dispatch_idempotency_key: str,
     ) -> RouteCAuthorizationResult:
-        """Verify human C6/C10 approvals, evaluate policy, then persist SCC auth+intent.
+        """Verify exact C6/C10 governance decisions, evaluate policy, then persist SCC auth+intent.
 
         C11's final dossier is built after this method returns, using the
         returned authorization and intent references. This avoids the previous
@@ -122,11 +122,11 @@ class RouteCExecutionAuthorizationService:
                 credential=credential, project_id=c10_dossier.project_id
             )
         except GovernanceError as exc:
-            raise AuthorizationError(f"Route C human governance verification failed: {exc}") from exc
+            raise AuthorizationError(f"Route C governance verification failed: {exc}") from exc
 
         for stage, approval in ((6, c6_approval), (10, c10_approval)):
-            if approval.actor_type != "HUMAN" or approval.decision != "APPROVED":
-                raise AuthorizationError(f"C{stage} lacks an approved human decision")
+            if approval.actor_type not in {"HUMAN", "POLICY"} or approval.decision != "APPROVED":
+                raise AuthorizationError(f"C{stage} lacks an approved governance decision")
             if not any(
                 item.get("decision_id") == approval.decision_id
                 and item.get("route") == "C"

@@ -971,3 +971,97 @@ if __name__ == "__main__":
         kwargs = adapter_factory.call_args.kwargs
         self.assertIsInstance(kwargs["snapshot_resolver"], PersistedSnapshotResolver)
         self.assertEqual(kwargs["snapshot_resolver"].database, self.service.store.database)
+
+
+    def test_governed_dispatch_api_delegates_to_injected_canonical_coordinator(self):
+        from dataclasses import dataclass
+
+        @dataclass
+        class Operation:
+            operation_id: str
+            project_id: str
+            status: str
+
+        @dataclass
+        class Intent:
+            intent_id: str
+            authorization_id: str
+            snapshot_id: str
+
+        class Coordinator:
+            def __init__(self):
+                self.received = None
+
+            def dispatch(self, **kwargs):
+                self.received = kwargs
+                return Operation("operation-1", kwargs["project_id"], "QUEUED")
+
+            def get_intent_for_operation(self, operation_id):
+                assert operation_id == "operation-1"
+                return Intent("intent-1", "authorization-1", "snapshot-1")
+
+        coordinator = Coordinator()
+
+        def resolver(environ):
+            principal_id = environ.get("scc.authenticated_principal")
+            if not principal_id:
+                return None
+            return AuthenticatedPrincipal(
+                principal_id, frozenset({"execution:dispatch"}), "test-issuer"
+            )
+
+        self.app = create_app(
+            self.service, "unit-test-token",
+            principal_resolver=resolver,
+            governed_dispatch_coordinator=coordinator,
+        )
+        result, body = self.request(
+            "POST", "/v1/governed-dispatch",
+            {
+                "project_id": "project-1",
+                "plan_id": "plan-1",
+                "task_id": "task-1",
+                "action": "code.change",
+                "payload": {
+                    "snapshot_id": "snapshot-1",
+                    "snapshot_digest_sha256": "a" * 64,
+                    "authorized_workstream_ids": ["calculator-core"],
+                },
+                "idempotency_key": "route-a-api-dispatch-1",
+            },
+            principal="verified-architect",
+        )
+
+        self.assertEqual(result["status"], "201 Created")
+        self.assertEqual(body["operation"]["operation_id"], "operation-1")
+        self.assertEqual(body["intent"]["intent_id"], "intent-1")
+        self.assertEqual(coordinator.received["principal_id"], "verified-architect")
+        self.assertEqual(coordinator.received["payload"]["snapshot_id"], "snapshot-1")
+        self.assertEqual(coordinator.received["idempotency_key"], "route-a-api-dispatch-1")
+
+    def test_governed_dispatch_api_fails_closed_without_coordinator(self):
+        def resolver(environ):
+            principal_id = environ.get("scc.authenticated_principal")
+            if not principal_id:
+                return None
+            return AuthenticatedPrincipal(
+                principal_id, frozenset({"execution:dispatch"}), "test-issuer"
+            )
+
+        self.app = create_app(
+            self.service, "unit-test-token", principal_resolver=resolver
+        )
+        result, body = self.request(
+            "POST", "/v1/governed-dispatch",
+            {
+                "project_id": "project-1",
+                "plan_id": "plan-1",
+                "task_id": "task-1",
+                "action": "code.change",
+                "payload": {},
+                "idempotency_key": "route-a-api-dispatch-unwired",
+            },
+            principal="verified-architect",
+        )
+        self.assertEqual(result["status"], "503 Service Unavailable")
+        self.assertEqual(body["error"], "runtime_unavailable")

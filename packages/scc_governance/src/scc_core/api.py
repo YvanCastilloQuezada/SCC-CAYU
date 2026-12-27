@@ -58,6 +58,7 @@ def create_app(
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
     design_standard_store: Any | None = None,
+    governed_dispatch_coordinator: Any | None = None,
 ) -> Callable:
     """Create a WSGI app protected by one constant-time checked bearer token.
 
@@ -380,6 +381,7 @@ def create_app(
                 method == "POST"
                 and (
                     path == "/v1/operations/dispatch"
+                    or path == "/v1/governed-dispatch"
                     or (
                         path.startswith("/v1/execution-dispatch-intents/")
                         and path.endswith(("/dispatch", "/reconcile"))
@@ -408,7 +410,9 @@ def create_app(
                 if required_permission not in principal.permissions:
                     raise AuthorizationError("principal lacks required execution permission")
                 result, status = _route(
-                    service, director, method, path, query, body, principal=principal
+                    service, director, method, path, query, body,
+                    principal=principal,
+                    governed_dispatch_coordinator=governed_dispatch_coordinator,
                 )
             else:
                 result, status = _route(service, director, method, path, query, body)
@@ -580,7 +584,57 @@ def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _route(service: SCCService, director: ProjectDirectorStore, method: str, path: str,
            query: dict[str, list[str]], body: dict[str, Any],
-           *, principal: AuthenticatedPrincipal | None = None):
+           *, principal: AuthenticatedPrincipal | None = None,
+           governed_dispatch_coordinator: Any | None = None):
+    if method == "POST" and path == "/v1/governed-dispatch":
+        if not isinstance(principal, AuthenticatedPrincipal):
+            raise AuthorizationError("trusted execution principal is required")
+        if _EXECUTION_DISPATCH_PERMISSION not in principal.permissions:
+            raise AuthorizationError("principal lacks execution dispatch permission")
+        if governed_dispatch_coordinator is None:
+            raise RuntimeUnavailableError(
+                "Canonical governed dispatch coordinator is not configured"
+            )
+        required = {
+            "project_id", "plan_id", "task_id", "action", "payload",
+            "idempotency_key",
+        }
+        optional = {
+            "authorization_id", "authorization_request_digest", "motor_id",
+        }
+        missing = required - set(body)
+        unsupported = set(body) - required - optional
+        if missing or unsupported:
+            raise ValidationError(
+                f"governed dispatch fields invalid; missing={sorted(missing)}, "
+                f"unsupported={sorted(unsupported)}"
+            )
+        for field in ("project_id", "plan_id", "task_id", "action", "idempotency_key"):
+            value = body[field]
+            if not isinstance(value, str) or not value.strip():
+                raise ValidationError(f"{field} must be a non-empty string")
+        if not isinstance(body["payload"], dict):
+            raise ValidationError("payload must be an object")
+        operation = governed_dispatch_coordinator.dispatch(
+            principal_id=principal.principal_id,
+            project_id=body["project_id"],
+            plan_id=body["plan_id"],
+            task_id=body["task_id"],
+            action=body["action"],
+            payload=body["payload"],
+            idempotency_key=body["idempotency_key"],
+            authorization_id=body.get("authorization_id"),
+            authorization_request_digest=body.get("authorization_request_digest"),
+            motor_id=body.get("motor_id"),
+        )
+        intent = governed_dispatch_coordinator.get_intent_for_operation(
+            operation.operation_id
+        )
+        return {
+            "operation": asdict(operation),
+            "intent": asdict(intent),
+        }, "201 Created"
+
     if method == "POST" and path.startswith("/v1/execution-dispatch-intents/") and path.endswith("/dispatch"):
         if not isinstance(principal, AuthenticatedPrincipal):
             raise AuthorizationError("trusted execution principal is required")

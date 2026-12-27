@@ -8,6 +8,7 @@
     "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
   },
   "scripts": {
+    "test:engine": "node --experimental-strip-types --test src/agent/aec-calculator-engine.test.ts",
     "dev": "vp dev",
     "build": "tsc --noEmit -p tsconfig.json && vp build && node scripts/add-licenses.mjs static",
     "check:build": "node scripts/check-build.mjs",

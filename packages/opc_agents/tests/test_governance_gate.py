@@ -407,6 +407,36 @@ def test_legacy_ab_ledger_migrates_without_losing_records(tmp_path, principals):
         assert db.execute("SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='governance_decisions_no_update'").fetchone()[0] == 1
         with pytest.raises(sqlite3.IntegrityError, match="append-only"):
             db.execute("DELETE FROM governance_decisions WHERE decision_id='DEC-LEGACY'")
+    # The migrated legacy schema must accept POLICY without losing the old
+    # human decision/transition records or weakening append-only enforcement.
+    policy = Principal(
+        "scc-policy:migration-v1",
+        "POLICY",
+        frozenset({"scc.governance.policy.evaluate"}),
+        frozenset({"PRJ-001"}),
+    )
+    policy_store = SQLiteGovernanceStore(
+        database,
+        lambda credential: policy if credential == "trusted-policy" else principals.get(credential),
+    )
+    policy_record = policy_store.record_decision(
+        credential="trusted-policy",
+        decision_id="DEC-POLICY-MIGRATED",
+        idempotency_key="idem-policy-migrated",
+        project_id="PRJ-001",
+        request_id="REQ-001",
+        route="C",
+        stage=1,
+        dossier_digest_sha256="b" * 64,
+        decision="APPROVED",
+        rationale="SCC_POLICY_VERSION:migration-v1; migrated schema accepts scoped policy actor.",
+    )
+    assert policy_record.actor_type == "POLICY"
+    assert policy_store.list_decisions(
+        credential="human-approve", project_id="PRJ-001"
+    )[0].decision_id == "DEC-LEGACY"
+    with policy_store._connection() as db:
+        assert db.execute("PRAGMA foreign_key_check").fetchall() == []
 
 
 
@@ -515,3 +545,89 @@ def test_route_a_governance_ledger_accepts_canonical_stages_11_and_12(store):
 def test_route_a_governance_rejects_stage_thirteen(store):
     with pytest.raises(GovernanceError, match="outside the selected lifecycle route"):
         record(store, route="A", stage=13)
+
+
+
+def test_scoped_policy_principal_can_record_and_commit_policy_decision(tmp_path):
+    policy = Principal(
+        "scc-policy:development-v1",
+        "POLICY",
+        frozenset({
+            "scc.governance.policy.evaluate",
+            "scc.governance.policy.transition",
+            "scc.governance.policy.audit",
+        }),
+        frozenset({"PRJ-001"}),
+    )
+    store = SQLiteGovernanceStore(
+        tmp_path / "policy-ledger.sqlite3",
+        lambda credential: policy if credential == "trusted-policy-internal" else None,
+    )
+    decision = store.record_decision(
+        credential="trusted-policy-internal",
+        decision_id="DEC-POLICY-001",
+        idempotency_key="policy-decision-001",
+        project_id="PRJ-001",
+        request_id="REQ-POLICY-001",
+        route="C",
+        stage=1,
+        dossier_digest_sha256="c" * 64,
+        decision="APPROVED",
+        rationale="SCC_POLICY_VERSION:development-v1; dossier contract and evidence checks passed.",
+    )
+    assert decision.actor_type == "POLICY"
+    assert decision.actor_id == "scc-policy:development-v1"
+    transition = store.commit_transition(
+        credential="trusted-policy-internal",
+        transition_id="TR-POLICY-001",
+        idempotency_key="policy-transition-001",
+        decision_id=decision.decision_id,
+        project_id="PRJ-001",
+        request_id="REQ-POLICY-001",
+        route="C",
+        stage=1,
+        dossier_digest_sha256="c" * 64,
+    )
+    assert transition["decision_id"] == decision.decision_id
+    assert transition["actor_id"] == "scc-policy:development-v1"
+    assert store.list_decisions(
+        credential="trusted-policy-internal", project_id="PRJ-001"
+    )[0].actor_type == "POLICY"
+
+
+def test_policy_decision_requires_policy_version_and_scoped_role(store, principals):
+    policy = Principal(
+        "scc-policy:development-v1",
+        "POLICY",
+        frozenset({"scc.governance.policy.evaluate"}),
+        frozenset({"PRJ-001"}),
+    )
+    policy_store = SQLiteGovernanceStore(
+        store.database,
+        lambda credential: policy if credential == "policy" else principals.get(credential),
+    )
+    with pytest.raises(GovernanceError, match="policy version"):
+        policy_store.record_decision(
+            credential="policy",
+            decision_id="DEC-POLICY-NO-VERSION",
+            idempotency_key="policy-no-version",
+            project_id="PRJ-001",
+            request_id="REQ-001",
+            route="C",
+            stage=1,
+            dossier_digest_sha256="d" * 64,
+            decision="APPROVED",
+            rationale="Approved without provenance.",
+        )
+    with pytest.raises(GovernanceError, match="policy.transition"):
+        policy_store.commit_transition(
+            credential="policy",
+            transition_id="TR-POLICY-NO-ROLE",
+            idempotency_key="policy-transition-no-role",
+            decision_id="missing",
+            project_id="PRJ-001",
+            request_id="REQ-001",
+            route="C",
+            stage=1,
+            dossier_digest_sha256="d" * 64,
+        )

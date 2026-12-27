@@ -8,6 +8,7 @@ authorization engine or an identity provider.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -533,6 +534,41 @@ class GovernedDispatchCoordinator:
             return existing_operation
 
         if authorization_id is None:
+            snapshot_fields = {
+                "snapshot_id", "snapshot_digest_sha256",
+                "authorized_workstream_ids",
+            }
+            supplied_snapshot_fields = snapshot_fields.intersection(payload)
+            if supplied_snapshot_fields:
+                if supplied_snapshot_fields != snapshot_fields:
+                    raise ValidationError(
+                        "Snapshot-scoped dispatch requires snapshot_id, "
+                        "snapshot_digest_sha256 and authorized_workstream_ids together"
+                    )
+                snapshot_id = payload["snapshot_id"]
+                snapshot_digest = payload["snapshot_digest_sha256"]
+                if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+                    raise ValidationError("snapshot_id is required")
+                if not isinstance(snapshot_digest, str) or not re.fullmatch(
+                    r"[0-9a-f]{64}", snapshot_digest
+                ):
+                    raise ValidationError(
+                        "snapshot_digest_sha256 must be a lowercase SHA-256 digest"
+                    )
+                from .design_standard import DesignStandardStore
+                snapshot = DesignStandardStore(self.database).get_snapshot(
+                    snapshot_id=snapshot_id,
+                    project_id=project_id,
+                )
+                if snapshot.digest != snapshot_digest:
+                    raise AuthorizationError(
+                        "Dispatch Snapshot digest does not match the persisted design baseline"
+                    )
+                if snapshot.status != "FROZEN":
+                    raise ConflictError(
+                        "A new dispatch authorization requires a FROZEN design Snapshot"
+                    )
+
             policy_decision = self._evaluate_policy(
                 principal_id=principal_id,
                 project_id=project_id,
@@ -542,6 +578,27 @@ class GovernedDispatchCoordinator:
                 payload=payload,
                 digest=digest,
             )
+            snapshot_fields = {
+                "snapshot_id", "snapshot_digest_sha256",
+                "authorized_workstream_ids",
+            }
+            supplied_snapshot_fields = snapshot_fields.intersection(payload)
+            if supplied_snapshot_fields and supplied_snapshot_fields != snapshot_fields:
+                raise ValidationError(
+                    "Snapshot-scoped dispatch requires snapshot_id, "
+                    "snapshot_digest_sha256 and authorized_workstream_ids together"
+                )
+            snapshot_id = payload.get("snapshot_id", "")
+            snapshot_digest = payload.get("snapshot_digest_sha256")
+            workstreams = payload.get("authorized_workstream_ids", ())
+            if not isinstance(workstreams, (list, tuple)) or any(
+                not isinstance(item, str) or not item.strip() for item in workstreams
+            ):
+                raise ValidationError(
+                    "authorized_workstream_ids must be an array of non-empty strings"
+                )
+            if len(set(workstreams)) != len(workstreams):
+                raise ValidationError("authorized_workstream_ids cannot contain duplicates")
             authorization = self.governance.authorize(
                 project_id=project_id,
                 plan_id=plan_id,
@@ -552,6 +609,9 @@ class GovernedDispatchCoordinator:
                 limits=policy_decision.limits,
                 expires_at=policy_decision.expires_at,
                 request_digest=digest,
+                snapshot_id=snapshot_id,
+                snapshot_digest_sha256=snapshot_digest,
+                authorized_workstream_ids=workstreams,
             )
 
         intent, created = self.governance.create_intent(
@@ -560,7 +620,7 @@ class GovernedDispatchCoordinator:
             request_digest=digest,
             approved_snapshot_digest=(
                 authorization.snapshot_digest_sha256
-                if authorization_id is not None and authorization.snapshot_id
+                if authorization.snapshot_id
                 else authorization_request_digest if authorization_id is not None else digest
             ),
             snapshot_id=authorization.snapshot_id if authorization.snapshot_id else None,

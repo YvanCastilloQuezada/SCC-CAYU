@@ -126,11 +126,15 @@ __all__ += [
 
 
 from .lifecycle_service import (
-    LifecycleContract, LifecycleGovernanceService, LifecycleServiceError,
+    LifecycleContract, LifecycleDecisionPolicy, LifecyclePolicyDecision,
+    LifecycleGovernanceService, LifecycleServiceError,
+    build_route_c_lifecycle_service,
 )
 
 __all__ += [
-    "LifecycleContract", "LifecycleGovernanceService", "LifecycleServiceError",
+    "LifecycleContract", "LifecycleDecisionPolicy", "LifecyclePolicyDecision",
+    "LifecycleGovernanceService", "LifecycleServiceError",
+    "build_route_c_lifecycle_service",
 ]
 
 

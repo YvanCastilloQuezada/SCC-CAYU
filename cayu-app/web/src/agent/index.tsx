@@ -4,6 +4,7 @@ import { knowledgeArea } from "../generated/knowledge";
 import { settingsArea } from "../generated/settings";
 import { conversationsArea } from "./conversations";
 import { taskRunsArea } from "./task-runs";
+import { aecCalculatorArea } from "./aec-calculator";
 
 /**
  * THE AGENT'S OWN. What the generated shell shows for this Agent: its name, its areas in
@@ -25,6 +26,7 @@ export const areas: AppArea[] = [
   overviewArea({ description: "The Agent's metrics, and what waits for a person." }),
   conversationsArea,
   taskRunsArea,
+  aecCalculatorArea,
   knowledgeArea,
   settingsArea,
 ];

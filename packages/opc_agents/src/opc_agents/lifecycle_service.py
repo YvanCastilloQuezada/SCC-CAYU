@@ -6,7 +6,9 @@ Governance Gate. Route C uses twelve explicit, digest-bound integrated phase con
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
+import hashlib
+import json
+from typing import Any, Callable, Mapping, Protocol
 
 from .delivery_lifecycle import (
     verify_stage_delivery_dossier, verify_stage_delivery_review,
@@ -26,6 +28,21 @@ from .route_c_authorization import (
 
 class LifecycleServiceError(ValueError):
     """Raised when a lifecycle dossier/review cannot advance."""
+
+
+@dataclass(frozen=True)
+class LifecyclePolicyDecision:
+    decision: str
+    policy_version: str
+    rationale: str
+
+
+class LifecycleDecisionPolicy(Protocol):
+    def evaluate(
+        self, *, project_id: str, request_id: str, route: str, stage: int,
+        dossier_digest_sha256: str, review_decision: str,
+        review_digest_sha256: str,
+    ) -> LifecyclePolicyDecision: ...
 
 
 @dataclass(frozen=True)
@@ -95,6 +112,8 @@ def build_route_c_lifecycle_service(
     route_a_contracts: Mapping[int, LifecycleContract] | None = None,
     route_b_contracts: Mapping[int, LifecycleContract] | None = None,
     route_c_contracts: Mapping[int, LifecycleContract] | None = None,
+    lifecycle_policy: LifecycleDecisionPolicy | None = None,
+    policy_credential_resolver: Callable[[str], str] | None = None,
 ) -> "LifecycleGovernanceService":
     """Compose the canonical Route C lifecycle and SCC authorization services.
 
@@ -127,6 +146,8 @@ def build_route_c_lifecycle_service(
         route_c_contracts=route_c_contracts,
         route_c_authorization_service=authorization_service,
         route_c_store=route_c_store,
+        lifecycle_policy=lifecycle_policy,
+        policy_credential_resolver=policy_credential_resolver,
     )
 
 
@@ -146,6 +167,8 @@ class LifecycleGovernanceService:
         route_c_contracts: Mapping[int, LifecycleContract] | None = None,
         route_c_authorization_service: RouteCExecutionAuthorizationService | None = None,
         route_c_store: Any | None = None,
+        lifecycle_policy: LifecycleDecisionPolicy | None = None,
+        policy_credential_resolver: Callable[[str], str] | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -159,6 +182,14 @@ class LifecycleGovernanceService:
             raise TypeError("route_c_authorization_service must be RouteCExecutionAuthorizationService")
         self.route_c_authorization_service = route_c_authorization_service
         self.route_c_store = route_c_store
+        if lifecycle_policy is not None and not callable(getattr(lifecycle_policy, "evaluate", None)):
+            raise TypeError("lifecycle_policy must implement evaluate()")
+        if policy_credential_resolver is not None and not callable(policy_credential_resolver):
+            raise TypeError("policy_credential_resolver must be callable")
+        if (lifecycle_policy is None) != (policy_credential_resolver is None):
+            raise ValueError("lifecycle policy and its trusted credential resolver must be configured together")
+        self.lifecycle_policy = lifecycle_policy
+        self.policy_credential_resolver = policy_credential_resolver
         if route_c_store is not None:
             from pathlib import Path
             route_c_database = getattr(route_c_store, "database", None)
@@ -194,7 +225,7 @@ class LifecycleGovernanceService:
             raise
 
     def bind_route_c_review_to_decision(self, *, credential: str, review_id: str, decision_id: str) -> None:
-        """Bind a persisted review to the exact approved human ledger decision."""
+        """Bind a persisted review to the exact approved governance ledger decision."""
         if self.route_c_store is None:
             raise LifecycleServiceError("Route C durable registry is not configured; fail closed")
         try:
@@ -208,8 +239,8 @@ class LifecycleGovernanceService:
                 route="C", stage=review.stage,
                 dossier_digest_sha256=review.dossier_digest_sha256,
             )
-            if approval.decision != "APPROVED" or approval.actor_type != "HUMAN":
-                raise LifecycleServiceError("review binding requires an approved human decision")
+            if approval.decision != "APPROVED" or approval.actor_type not in {"HUMAN", "POLICY"}:
+                raise LifecycleServiceError("review binding requires an approved human or SCC policy decision")
             transitions = self.governance_store.list_transitions(
                 credential=credential, project_id=review.project_id
             )
@@ -281,6 +312,111 @@ class LifecycleGovernanceService:
             return getattr(value, name)
         except AttributeError as exc:
             raise LifecycleServiceError(f"lifecycle object is missing {name}") from exc
+
+
+    def advance_by_policy(
+        self, *, route: str, dossier: Any, review: Any,
+    ) -> dict[str, Any]:
+        """Evaluate a validated lifecycle stage with an internal SCC policy principal.
+
+        The policy credential is resolved server-side and is never accepted from
+        an HTTP payload. A policy decision is persisted in the existing SQLite
+        governance ledger; only APPROVED decisions create a lifecycle transition.
+        """
+        if self.lifecycle_policy is None or self.policy_credential_resolver is None:
+            raise LifecycleServiceError("internal lifecycle policy is not configured; fail closed")
+        normalized_route = route.strip().upper() if isinstance(route, str) else ""
+        contracts = {"A": self.route_a_contracts, "B": self.route_b_contracts}
+        if normalized_route == "C":
+            if self.route_c_contracts is None:
+                raise LifecycleServiceError("Route C requires twelve explicit dossier/review contracts")
+            contracts["C"] = self.route_c_contracts
+        if normalized_route not in contracts:
+            raise LifecycleServiceError("route must be A, B or C")
+        stage = self._field(dossier, "stage")
+        if isinstance(stage, bool) or not isinstance(stage, int):
+            raise LifecycleServiceError("dossier stage must be an integer")
+        contract = contracts[normalized_route].get(stage)
+        if contract is None:
+            raise LifecycleServiceError("stage is outside the selected lifecycle route")
+        if not contract.verify_dossier(dossier):
+            raise LifecycleServiceError("stage dossier failed its contract verifier")
+        if not contract.verify_review(review, dossier):
+            raise LifecycleServiceError("stage review failed verification or does not match dossier")
+
+        project_id = self._field(dossier, "project_id")
+        request_id = self._field(dossier, "request_id")
+        digest = self._field(dossier, contract.digest_field)
+        review_decision = self._field(review, "decision")
+        review_digest = self._field(review, "digest_sha256")
+        if not isinstance(digest, str) or len(digest) != 64:
+            raise LifecycleServiceError("dossier digest is missing or malformed")
+        if not isinstance(review_digest, str) or len(review_digest) != 64:
+            raise LifecycleServiceError("review digest is missing or malformed")
+
+        try:
+            result = self.lifecycle_policy.evaluate(
+                project_id=project_id, request_id=request_id, route=normalized_route,
+                stage=stage, dossier_digest_sha256=digest,
+                review_decision=review_decision, review_digest_sha256=review_digest,
+            )
+        except Exception as exc:
+            raise LifecycleServiceError(
+                f"lifecycle policy evaluation failed: {type(exc).__name__}"
+            ) from exc
+        policy_decision = self._field(result, "decision")
+        policy_version = self._field(result, "policy_version")
+        rationale = self._field(result, "rationale")
+        if policy_decision not in {"APPROVED", "REJECTED", "RETURNED"}:
+            raise LifecycleServiceError("lifecycle policy returned an unsupported decision")
+        if not isinstance(policy_version, str) or not policy_version.strip():
+            raise LifecycleServiceError("lifecycle policy version is required")
+        if not isinstance(rationale, str) or not rationale.strip():
+            raise LifecycleServiceError("lifecycle policy rationale is required")
+        if policy_decision == "APPROVED" and review_decision not in contract.accepted_decisions:
+            raise LifecycleServiceError("policy cannot approve a non-acceptance review")
+
+        scope = {
+            "project_id": project_id, "request_id": request_id,
+            "route": normalized_route, "stage": stage,
+            "dossier_digest_sha256": digest, "review_digest_sha256": review_digest,
+            "policy_version": policy_version,
+        }
+        fingerprint = hashlib.sha256(json.dumps(
+            scope, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")).hexdigest()
+        decision_key = f"lifecycle-policy-decision:{fingerprint}"
+        transition_key = f"lifecycle-policy-transition:{fingerprint}"
+        decision_id = f"lpd-{fingerprint[:32]}"
+        transition_id = f"lpt-{fingerprint[:32]}"
+        try:
+            credential = self.policy_credential_resolver(project_id)
+        except Exception as exc:
+            raise LifecycleServiceError(
+                f"trusted lifecycle policy credential resolution failed: {type(exc).__name__}"
+            ) from exc
+        if not isinstance(credential, str) or not credential.strip():
+            raise LifecycleServiceError("trusted SCC policy credential is unavailable")
+        try:
+            decision = self.governance_store.record_decision(
+                credential=credential, decision_id=decision_id,
+                idempotency_key=decision_key, project_id=project_id,
+                request_id=request_id, route=normalized_route, stage=stage,
+                dossier_digest_sha256=digest, decision=policy_decision,
+                rationale=f"SCC_POLICY_VERSION:{policy_version}; {rationale}",
+            )
+            if policy_decision != "APPROVED":
+                return {"decision": decision, "transition": None}
+            transition = self.governance_store.commit_transition(
+                credential=credential, transition_id=transition_id,
+                idempotency_key=transition_key, decision_id=decision.decision_id,
+                project_id=project_id, request_id=request_id,
+                route=normalized_route, stage=stage,
+                dossier_digest_sha256=digest,
+            )
+            return {"decision": decision, "transition": transition}
+        except GovernanceError as exc:
+            raise LifecycleServiceError(f"internal lifecycle policy could not persist its decision: {exc}") from exc
 
     def advance(
         self,
