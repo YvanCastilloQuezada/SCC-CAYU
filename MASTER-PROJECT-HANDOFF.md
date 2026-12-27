@@ -2593,3 +2593,12 @@ La prueba no demuestra paralelismo: el worker mantiene concurrencia 1. Tampoco d
 El CI del HEAD `135af96f` pasó OPC Agents, SCC Governance y SCC container, pero falló CAYU App: 109 pruebas pasaron y falló la prueba multiproceso de dos especialistas. El worker marcó FAILED la tarea de Business Analyst antes de publicar el bundle. Se detectó que el proveedor scripted decidía el rol de arquitectura buscando el ID del agente dentro del texto de prompt; esa premisa no está garantizada por el workflow, que ya invoca al agente mediante el campo `agent_id`. La corrección hace que el fixture use el alcance textual de la sección de arquitectura y añade una prueba unitaria específica de ambas salidas. El preflight verifica el registro de los dos agentes. El coordinador expone, si existe, el motivo de fallo durable sin revelar prompts.
 
 Commits: `8b398a3f`, `e07d5093`, `ec641116`, `fae742d8`. CI del nuevo HEAD pendiente. No declarar multi-especialista aprobado hasta que CAYU App y los otros tres jobs pasen.
+
+
+## 2026-12-27 — Corrección del proveedor scripted basada en ModelRequest
+
+El CI confirmó que la corrección previa de selección textual no bastaba: CAYU App volvió a fallar con 109 pruebas aprobadas y el E2E de dos especialistas fallido por validación de salida estructurada. Se inspeccionó el contrato de CAYU 0.28.0: el esquema efectivo viaja en `request.options["structured_output"]["schema"]`, y la metadata del agente en `request.options["agent_metadata"]`. La clave de esquema correcta es `schema`, no `json_schema`.
+
+El proveedor E2E se actualizó para usar esos campos explícitos, validar su respuesta con el esquema JSON efectivo y rechazar identidad ausente o desconocida. La prueba ahora utiliza el esquema real de la contribución y un request de forma equivalente a `ModelRequest`, sin depender del prompt textual. Se documentó el detalle técnico en la sección 24.63 de `00-SCC-CAYU-REFINAL.md`.
+
+Commits: `92aadb8b`, `dc194c8a`, `2d1de725`, `849c35a7`, `0c20432e`, `6dd2f612`. CI de este HEAD pendiente. No declarar resuelto ni aceptar E2E hasta que la prueba multiproceso y los cuatro jobs pasen. La PR sigue Draft, sin merge ni ejecución productiva.
