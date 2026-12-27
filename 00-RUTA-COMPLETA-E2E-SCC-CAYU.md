@@ -2539,4 +2539,23 @@ Commits:
 ### Límite
 
 Esto no cambia la autorización, el scope, el claim, la identidad ni la creación nativa de CAYU. Es instrumentación de diagnóstico, no una corrección funcional. La siguiente corrida debe revelar el detalle exacto del 409; sólo entonces se modificará el contrato responsable. El modo detallado queda desactivado por defecto.
+## 59. Canonicalización del digest Snapshot en el límite de despacho CAYU — 2026-12-27
 
+### Evidencia CI y causa confirmada
+
+El workflow 52084922364 falló únicamente en `test_three_process_governed_dispatch_executes_worker_and_reconciles` (97 passed, 1 failed). La instrumentación opt-in de SCC expuso el detalle CAYU: `Route C context conflicts with authorized snapshot_digest`.
+
+El expediente persistido por `ProjectContextSnapshotStore` conserva `snapshot_digest` con prefijo `sha256:`. En cambio, la autorización, el intent y el campo `snapshot_digest_sha256` del contrato de despacho utilizan los 64 caracteres hexadecimales sin prefijo. El fixture E2E construía `context.snapshot_digest` con la representación persistida, mientras que `_task_input()` comparaba literalmente contra la representación canónica autorizada. Ambas cadenas representaban el mismo digest, pero el bridge las trataba como valores distintos.
+
+### Corrección aplicada
+
+- `cayu-app/operations/opportunity_dispatch.py`: `_task_input()` acepta la representación equivalente `sha256:<hex>` únicamente para `context.snapshot_digest`, cuando coincide exactamente con el digest autorizado. Antes de crear la tarea, normaliza `context.snapshot_digest` al valor hexadecimal canónico. Cualquier otro valor contradictorio continúa rechazado.
+- `cayu-app/tests/test_opportunity_dispatch.py`: se añadió `test_dispatch_bridge_normalizes_prefixed_snapshot_digest_in_context`, que comprueba la normalización en la tarea nativa y la conservación del Snapshot persistido completo.
+
+Commits:
+- `96ffed5cd7968124fee84303a7ce4ef46ba19a14`: normalización en el bridge CAYU.
+- `ad5dbe52477c608d9fda7613e3f0cc642397c02d`: prueba de regresión.
+
+### Estado y criterio de aceptación
+
+El cambio está comprometido en PR #63. Aún no existe resultado CI para estos commits. El siguiente gate es que el test de regresión y la E2E multiproceso pasen; después debe verificarse la ejecución del worker, el recibo durable, el readback del artefacto y la reconciliación SCC con la autorización y Snapshot originales. No se declara aprobada la E2E ni se autoriza el merge.
