@@ -123,7 +123,35 @@ def create_app(
         try:
             body = _read_json_body(environ) if method in {"POST", "PUT", "PATCH"} else {}
             query = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=False)
-            if path.startswith("/v1/design/"):
+            if path == "/v1/qcid/reconciled-assessments":
+                if method != "POST":
+                    raise NotFoundError("QCID reconciled assessment route not found")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required for QCID")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified QCID principal is missing")
+                if "qcid:assess" not in principal.permissions:
+                    raise AuthorizationError("principal lacks qcid:assess permission")
+                required = {"intent_id", "lifecycle_stage"}
+                optional = {"lifecycle_stage_id"}
+                missing = required - set(body)
+                unsupported = set(body) - required - optional
+                if missing or unsupported:
+                    raise ValidationError(
+                        f"QCID request fields invalid; missing={sorted(missing)}, unsupported={sorted(unsupported)}"
+                    )
+                from .quality_director import QualityDirectorStore
+                qcid_store = QualityDirectorStore(service.store.database)
+                assessment = qcid_store.record_reconciled_execution_assessment(
+                    intent_id=body["intent_id"],
+                    lifecycle_stage=body["lifecycle_stage"],
+                    lifecycle_stage_id=body.get("lifecycle_stage_id"),
+                    assessor_id=principal.principal_id,
+                )
+                result = asdict(assessment)
+                status = "201 Created"
+            elif path.startswith("/v1/design/"):
                 if method != "POST" or design_standard_store is None:
                     raise RuntimeUnavailableError("Design standard service is not configured for POST")
                 if principal_resolver is None:
