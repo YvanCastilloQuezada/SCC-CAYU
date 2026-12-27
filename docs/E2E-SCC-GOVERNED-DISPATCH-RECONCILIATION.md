@@ -90,6 +90,26 @@ replay does not create another operation, link, intent, or authorization.
 This blocker is established by source inspection; it has not yet been patched
 or validated by CI.
 
+A second digest-contract mismatch is also present in the same boundary:
+
+- The HTTP opportunity intent is created and validated with
+  `opportunity_request_digest()`, whose canonical fields are
+  `project_id`, `plan_id`, `scc_task_id`, `request_id`, `idea`, and
+  `context`.
+- `PersistedSnapshotResolver` currently reconstructs a different object
+  containing `principal_id`, `project_id`, `plan_id`, `task_id`,
+  `action`, and `payload`, then hashes it with `SQLiteStore.digest_payload()`.
+- Those are different canonical contracts. Creating the missing operation/link
+  alone will not make reconciliation pass; the resolver must recompute the
+  opportunity digest from the persisted OperationRequest fields using the
+  same canonical function as the HTTP dispatch validator, while separately
+  verifying the operation payload's own integrity digest.
+
+The implementation must keep these digests distinct: the operation payload
+integrity digest protects the persisted OperationRequest bytes, while the
+intent request digest binds the approved opportunity request. They must not be
+substituted for one another.
+
 ## Remaining integration gates
 
 1. Provision a clearly marked E2E fixture through existing SCC domain services
