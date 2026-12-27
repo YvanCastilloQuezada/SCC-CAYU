@@ -620,7 +620,7 @@ class GovernedDispatchCoordinator:
             request_digest=digest,
             approved_snapshot_digest=(
                 authorization.snapshot_digest_sha256
-                if authorization_id is not None and authorization.snapshot_id
+                if authorization.snapshot_id
                 else authorization_request_digest if authorization_id is not None else digest
             ),
             snapshot_id=authorization.snapshot_id if authorization.snapshot_id else None,
