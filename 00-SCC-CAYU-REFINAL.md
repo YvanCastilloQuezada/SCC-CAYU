@@ -2692,3 +2692,25 @@ No se encontró todavía una coordinación integrada que, para un plan con múlt
 Implementar una capa fina de coordinación en `cayu-app/operations` que reutilice el plan del Agent Director, el TaskStore nativo, el worker existente, `assemble_specification_bundle()` y el ArtifactStore del entorno CAYU. El contrato debe incluir: conjunto esperado de task IDs derivado del plan; espera acotada; rechazo explícito de faltantes, estados no completados e identidades/digests discordantes; reconstrucción tipada de contribuciones; publicación idempotente por identidad estable; verificación de bytes y digest mediante readback. Añadir pruebas de múltiples especialistas, incompletitud, fallo, deriva de identidad, replay y lectura durable. La persistencia y el ensamblaje no conceden aprobación SCC ni crean Snapshot/autorización.
 
 No se declara implementado este coordinador en esta sección: aquí queda registrado el resultado de auditoría y el límite preciso del siguiente cambio de código.
+
+
+## 24.57 — Primera implementación de coordinación de especificaciones (2026-12-27)
+
+Se añadió `cayu-app/operations/specification_coordinator.py` como capa fina de coordinación sobre los componentes existentes. `execute_specification_plan()`:
+
+1. Recibe un `SpecificationPromptPlan` no vacío y deriva el conjunto esperado de IDs de tareas desde las asignaciones inmutables del Agent Director.
+2. Encola las asignaciones mediante `create_specification_contribution_task()`, conservando la idempotencia del TaskStore.
+3. Espera con timeout acotado la finalización de cada tarea ya ejecutada por el worker nativo separado; no inicia un worker ni runtime paralelo.
+4. Rechaza desaparición, fallo/cancelación, timeout y resultados sin contrato o identidad exactos.
+5. Reconstruye las contribuciones tipadas y usa `assemble_specification_bundle()` existente.
+6. Publica un artefacto con ID determinista en el ArtifactStore del entorno CAYU, y verifica bytes, tamaño, digest y metadata mediante readback.
+7. Marca explícitamente el resultado como pendiente de revisión SCC; no aprueba, no crea Snapshot y no autoriza ejecución.
+
+Se añadió `cayu-app/tests/test_specification_coordinator.py` con cobertura de plan de dos secciones/especialistas, ensamblaje/publicación/readback, bloqueo ante tarea fallida y replay con identidad estable. Los tests usan dobles herméticos de TaskStore y ArtifactStore; no constituyen todavía una prueba de worker multiproceso ni de persistencia SQLite tras cerrar/reabrir el proceso.
+
+Commits de código y pruebas:
+- `035de3ea0419fc701fa916153a5dd891398d2d12`: coordinador inicial.
+- `2083c86af98e38b45e31b85bc74220aceffeebd9`: corrección de validación de ruta y limpieza de import.
+- `431414de5f05fd727b43338d63d2ba87696e7a85`: pruebas del coordinador.
+
+**Estado:** implementación incorporada a la rama, pendiente de CI. Antes de integrarla en los contratos A/B/C se debe validar el nuevo HEAD con CI y luego añadir una prueba de proceso que ejecute varios especialistas con el worker CAYU real, lea el bundle tras reinicio/reapertura del ArtifactStore y verifique recuperación/idempotencia.
