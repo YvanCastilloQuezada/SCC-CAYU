@@ -135,3 +135,29 @@ def test_route_a_rejects_missing_phase_identity(field, value):
     args[field] = value
     with pytest.raises(RouteALedgerError, match=f"{field} must be a non-empty string"):
         ledger.accept(**args)
+
+
+
+def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
+    from concurrent.futures import ThreadPoolExecutor
+
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    ledger.accept(
+        project_id="p-concurrent", request_id="r-concurrent", phase_id="A1",
+        digest_sha256=_digest(), decided_by="scc",
+    )
+
+    def accept_a2():
+        return ledger.accept(
+            project_id="p-concurrent", request_id="r-concurrent", phase_id="A2",
+            digest_sha256="b" * 64, decided_by="scc",
+        )
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(lambda _: accept_a2(), range(16)))
+
+    assert len({record.decided_at for record in results}) == 1
+    assert all(record.phase_id == "A2" for record in results)
+    assert len(ledger.list_for_request(
+        project_id="p-concurrent", request_id="r-concurrent"
+    )) == 2
