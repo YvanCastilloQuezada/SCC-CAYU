@@ -177,6 +177,49 @@ class SQLiteRouteALedger:
             decided_at=decided_at,
         )
 
+    def accept_authorization_phase(
+        self, *, project_id: str, request_id: str, digest_sha256: str,
+        decided_by: str, snapshot_id: str, snapshot_digest: str,
+        authorization_id: str,
+    ) -> RouteAPhaseRecord:
+        """Accept A11 only when its persisted DesignStandard phase binds the exact active authorization."""
+        import sqlite3
+        for name, value in (("snapshot_id", snapshot_id), ("authorization_id", authorization_id)):
+            if not isinstance(value, str) or not value.strip():
+                raise RouteALedgerError(f"{name} must be a non-empty string")
+        if not isinstance(snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", snapshot_digest):
+            raise RouteALedgerError("snapshot_digest must be a lowercase SHA-256 hex digest")
+        if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
+            raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT status,evidence_json,evidence_digest FROM design_phase_evidence "
+                "WHERE project_id=? AND route='A' AND phase=10",
+                (project_id,),
+            ).fetchone()
+            if row is None or row["status"] != "READY":
+                raise RouteALedgerError("A11 requires persisted READY DesignStandard authorization evidence")
+            evidence = __import__("json").loads(row["evidence_json"])
+            if row["evidence_digest"] != digest_sha256:
+                raise RouteALedgerError("A11 digest does not match persisted authorization evidence")
+            if (evidence.get("snapshot_id") != snapshot_id
+                    or evidence.get("snapshot_digest") != snapshot_digest
+                    or evidence.get("authorization_id") != authorization_id):
+                raise RouteALedgerError("A11 evidence does not bind the exact Snapshot and authorization")
+            auth = conn.execute(
+                "SELECT project_id,decision,revoked_at,snapshot_id,snapshot_digest_sha256 "
+                "FROM execution_authorizations WHERE authorization_id=?",
+                (authorization_id,),
+            ).fetchone()
+            if auth is None or auth["project_id"] != project_id or auth["decision"] != "ALLOW" or auth["revoked_at"] is not None:
+                raise RouteALedgerError("A11 requires an active ALLOW authorization for this project")
+            if auth["snapshot_id"] != snapshot_id or auth["snapshot_digest_sha256"] != snapshot_digest:
+                raise RouteALedgerError("A11 authorization does not match the exact Snapshot")
+        return self._accept_verified(
+            project_id=project_id, request_id=request_id, phase_id="A11",
+            digest_sha256=digest_sha256, decided_by=decided_by,
+        )
+
     def accept_design_phase(
         self, *, project_id: str, request_id: str, phase_id: str,
         digest_sha256: str, decided_by: str,
@@ -188,8 +231,8 @@ class SQLiteRouteALedger:
         both stores to share the same SQLite database and refuses orphan digests.
         """
         index = self._phase_index(phase_id)
-        if index > 6:
-            raise RouteALedgerError("accept_design_phase only supports canonical A1..A7")
+        if index > 9:
+            raise RouteALedgerError("accept_design_phase only supports canonical A1..A10")
         if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
             raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
         with self._connect() as conn:
@@ -228,9 +271,9 @@ class SQLiteRouteALedger:
             for record in self.list_for_request(project_id=project_id, request_id=request_id)
             if record.state == "ACCEPTED"
         }
-        missing = [phase for phase in ROUTE_A_PHASE_IDS[:11] if phase not in accepted]
+        missing = [phase for phase in ROUTE_A_PHASE_IDS[:10] if phase not in accepted]
         if missing:
             raise RouteALedgerError(
-                "Route A execution authorization requires A1..A11 ACCEPTED; missing: "
+                "Route A execution authorization requires A1..A10 ACCEPTED; missing: "
                 + ", ".join(missing)
             )
