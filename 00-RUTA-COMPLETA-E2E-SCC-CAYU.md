@@ -1736,3 +1736,43 @@ La factory `e2e_support.runtime.build_app()` configura un proveedor scripted y A
 6. repita/reinicie y demuestre ausencia de autorización o tarea duplicada.
 
 **Estado:** entrypoints y supervisor SOURCE_REVIEWED; pruebas unitarias de sus contratos CI PASS; escenario de negocio multiproceso REAL NOT IMPLEMENTED / NOT RUN. La E2E integral sigue NO APROBADA. No se modifica la clasificación de aceptación por el CI verde.
+
+## 32. Reutilización del vínculo durable Snapshot–OperationRequest — 2026-12-27
+
+La inspección de `packages/scc_governance/tests/test_scc_governed_dispatch.py` localizó una prueba de integración que ya cubre una parte sustantiva de la preparación de la E2E: `test_dispatch_persists_operation_link_and_resolves_exact_snapshot`.
+
+La prueba:
+- crea proyecto, tarea y plan publicado en SQLite;
+- construye un Snapshot canónico y lo persiste mediante `ProjectContextSnapshotStore`;
+- crea una autorización SCC ALLOW vinculada al digest aprobado;
+- ejecuta `GovernedDispatchCoordinator.dispatch()` con autorización preexistente;
+- recupera el intent a partir de la operación persistida;
+- invoca `PersistedSnapshotResolver` y exige igualdad canónica con el Snapshot original;
+- verifica que el digest aprobado se conserva y que solo existe una llamada al runtime de prueba.
+
+Esto confirma que no hace falta sembrar manualmente `dispatch_operation_links` para el caso de integración: la ruta real del coordinador crea `OperationRequest` y vínculo durable. El resolver verifica identidad, digest de solicitud, autorización, intent, proyecto, tarea, plan, principal, idempotency key y Snapshot inmutable.
+
+### Límite que permanece
+
+El runtime de esa prueba es `CountingRuntime`, un doble que cuenta la llamada y devuelve una submission sintética. La prueba no inicia SCC HTTP, no conecta con CAYU HTTP, no ejecuta el worker ni recupera un recibo/artefacto real. Por tanto, cubre la persistencia y resolución del Snapshot, pero no el salto entre servicios.
+
+### Reutilización obligatoria para la E2E
+
+El nuevo escenario multiproceso debe partir del mismo contrato de preparación y conservar:
+- el Snapshot creado y guardado en SCC;
+- la autorización única existente;
+- el intent y la OperationRequest creados por el dispatch gobernado;
+- el vínculo durable creado por el coordinador;
+- el mismo request digest y Snapshot digest durante el transporte HTTP.
+
+No debe duplicar manualmente la lógica de construcción de esos registros ni introducir un segundo mecanismo de correlación. El cambio pendiente es sustituir el runtime sintético de esa prueba por el puente HTTP real hacia CAYU, manteniendo la preparación SCC canónica y el resolver persistido.
+
+### CI observado
+
+El commit documental anterior `48f87dd1ac8c8f4a3ee7da3d1d2ad54d2d06ba1c` quedó validado por el run `52046768243`, con los cuatro jobs SUCCESS:
+- `cayu-app`: lock check, `cayu check`, pytest y adaptadores ArtifactStore.
+- `scc-container`: validación Compose, build, liveness y stop.
+- `scc_governance`: suite completa.
+- `opc_agents`: suite completa y regresiones de persistencia Route A.
+
+Este PASS no ejecuta la nueva E2E; solo valida el HEAD anterior y sus suites configuradas.
