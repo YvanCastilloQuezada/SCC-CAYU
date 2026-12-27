@@ -214,11 +214,11 @@ def test_e2e_provider_uses_actual_cayu_request_metadata_for_specialist_identity(
     business_result = _structured_result(request("sdlc.business_analyst"))
     assert business_result["contract"] == "scc.specification.contribution.v1"
     assert business_result["contributor_agent_id"] == "sdlc.business_analyst"
-    assert business_result["requirements"][0]["requirement_id"] == "E2E-BA-001"
+    assert business_result["requirements"][0]["requirement_id"] == "E2EBA-001"
 
     architecture_result = _structured_result(request("sdlc.solution_architect"))
     assert architecture_result["contributor_agent_id"] == "sdlc.solution_architect"
-    assert architecture_result["requirements"][0]["requirement_id"] == "E2E-SA-001"
+    assert architecture_result["requirements"][0]["requirement_id"] == "E2ESA-001"
 
     # Missing or unknown identity must fail closed; never silently impersonate BA.
     with pytest.raises(ValueError, match="unsupported E2E specialist identity"):
