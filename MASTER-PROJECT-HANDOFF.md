@@ -2284,3 +2284,46 @@ The correction has been pushed to the canonical integration branch. Its
 follow-up CI result is not yet known at the time of this entry. No local
 pytest execution is claimed. PR #1 remains Draft/unmerged; C15 E2E remains
 unaccepted and production remains disabled.
+
+## 15. CI green and evidence-boundary audit — 2026-12-27
+
+GitHub Actions Tests #2691, run `52064116011`, completed with **4/4 jobs
+SUCCESS** on the code correction commit `73bbd094aecdc442190b36abf3b7dc6c1b47b95d`.
+The SCC Governance log reports **746 passed, 48 subtests passed** in 20.98s.
+The other successful jobs were OPC Agents (unit tests and Route A intake
+persistence regressions), CAYU app (`cayu check`, pytest and OPC ArtifactStore
+adapter tests), and SCC container (image build, isolated start, liveness and
+stop). This validates the exact acceptance replay fix and the covered component
+suites; it is not an end-to-end business execution.
+
+Targeted source audit clarified an important integration boundary:
+- `SCCOpportunityReconciliationAdapter` already calls
+  `verify_cayu_opportunity_evidence()` and validates the persisted authorization,
+  dispatch intent, Snapshot, native CAYU task identity, workload submission
+  identity, worker/claim generation, receipt v2, measured usage and exact
+  ArtifactStore bytes before budget reconciliation.
+- `QualityDirectorStore` already records independent QCID assessment
+  verification and derives a gate recommendation. Its
+  `execution_evidence_bundle()` is explicitly read-only and does not create
+  assessments or independent verifications.
+- `DesignStandardStore.verify_execution()` is a separate, generic Snapshot
+  verification path. It currently validates authorization/intent/Snapshot
+  linkage and intent state, but does not consume a typed result from the
+  opportunity evidence verifier or require a QCID assessment/verification
+  record. Its API accepts a generic evidence object. Therefore the existing
+  opportunity reconciliation proof must not be claimed as proof that the
+  Design Standard acceptance path consumes that proof.
+
+No new verifier, QCID store, parallel ledger or second authorization was added
+during this audit. The next implementation increment must define and test the
+smallest adapter/contract that passes an already verified CAYU evidence
+reference and a project/Snapshot-scoped QCID PASS into Design Standard
+verification, with distinct authenticated verifier and acceptor principals.
+It must use existing persisted records and reject missing, mismatched, failed,
+or cross-project evidence. Before changing schema or API, inspect current
+QCID assessment/verification records and the design API principal resolver
+together.
+
+Status: CI #2691 green for the covered component suites. No cross-process
+SCC→CAYU→SCC business E2E was run. C15 remains open; PR #1 remains Draft and
+unmerged; production remains disabled.
