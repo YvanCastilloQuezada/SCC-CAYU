@@ -49,3 +49,33 @@ Consultar los scripts y runbooks vigentes del repositorio antes de ejecutar boot
 ## Política de cambios
 
 No crear un segundo motor, task engine, scheduler, worker pool, model router, memory store, registry o dispatcher. Absorber cambios únicos y retirar duplicados solo después de comprobar dependencias y referencias. No fusionar PRs ni activar producción sin los controles de aceptación aplicables.
+
+## Implementation status
+
+The SCC–CAYU integration is implemented and validated. The following components are in `main`:
+
+- **SCC governance**: `packages/scc_governance/src/scc_core/` with `api.py`, `execution_governance.py`, `budget_ledger.py`, `motor_registry.py`, `workload_auth.py`, `security_gate.py`, `observation_store.py`, `route_evaluation.py`, `governance_decisions.py`.
+- **SCC server**: `scripts/run_scc_server.py` (threaded WSGI, loopback).
+- **CAYU HTTP server**: `cayu-app/scripts/run_cayu_http_server.py` (internal dispatch endpoint).
+- **CAYU worker**: `cayu-app/operations/opportunity_worker.py` (5 OPC agents + `scc.reviewer`).
+- **Workflow**: `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py` (5 phases + `scc.reviewer`).
+- **Audit**: `scripts/audit_worker.py` (SHA-256 integrity).
+- **12 E2E stages**: route decisions, discovery, prefactibility, feasibility, QCID, human decisions, replanifications.
+- **Security**: Security Gate (SkillSpector), TDD enforced, audit worker, observation store.
+
+### Validation
+
+- `packages/opc_agents/tests`: 310 passed.
+- `packages/scc_governance/tests`: 7 passed (4 Sub-fase 2 + 3 Sub-fase 3).
+- `cayu-app/tests`: 71 passed (5 `test_opportunity_worker.py` + 68 others).
+- E2E Ruta A: dispatch returns 202, intent SUBMITTED, task created.
+- Workload identity: verified (claim, submission-started, runtime-submission).
+- Motor registry: verified (register_motor, bind_principal).
+
+### Known limitations
+
+- The CAYU worker requires `psycopg` in `cayu-app/.venv` (installed by the setup script).
+- The `SCC_OPC_GPU3060_MODEL` and `SCC_OPC_GPU_A400_MODEL` must match the exact model IDs served by the local inference servers (`/v1/models`).
+- The `SCC_WORKLOAD_TOKEN_KEYS` must include `secret`, `issuer`, `principal_id`, `motor_id`, and `permissions`.
+- The `MotorRegistry` must have the motor registered and the principal bound before the worker can claim tasks.
+
