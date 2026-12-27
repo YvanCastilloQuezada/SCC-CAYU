@@ -114,12 +114,19 @@ def valid_request():
         "scc_task_id": "scc-task-1",
         "request_id": "request-1",
         "authorization_ref": "auth-1",
+        "authorization_id": "auth-1",
+        "authorization_request_digest": "c" * 64,
         "dispatch_intent_ref": "intent-1",
         "idea": "Evaluate a new service",
         "context": {"sector": "software", "snapshot_id": "snapshot-c10-1", "snapshot_digest": "a" * 64},
         "snapshot_id": "snapshot-c10-1",
         "snapshot_digest_sha256": "a" * 64,
         "authorized_workstream_ids": ["new-api", "shared-auth"],
+        "project_context_snapshot": {
+            "snapshot_id": "snapshot-c10-1",
+            "snapshot_digest": "a" * 64,
+            "project_id": "project-1",
+        },
     }
     request["request_digest"] = opportunity_request_digest(request)
     return request
@@ -166,12 +173,15 @@ def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
             "request_id": request["request_id"],
             "authorization_ref": request["authorization_ref"],
             "dispatch_intent_ref": request["dispatch_intent_ref"],
+            "authorization_id": request["authorization_id"],
+            "authorization_request_digest": request["authorization_request_digest"],
             "request_digest": request["request_digest"],
             "idea": request["idea"],
             "context": request["context"],
             "snapshot_id": request["snapshot_id"],
             "snapshot_digest_sha256": request["snapshot_digest_sha256"],
             "authorized_workstream_ids": request["authorized_workstream_ids"],
+            "project_context_snapshot": request["project_context_snapshot"],
         }
         # A legacy task without CAYU's retained native operation receipt
         # must not be adopted as an exact replay.
