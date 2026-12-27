@@ -63,8 +63,8 @@ def _fixture():
     auth.plan_id = "plan-1"
     auth.task_id = "scc-task-1"
     auth.principal_id = "principal-1"
-    auth.snapshot_digest_sha256 = snapshot["snapshot_digest"]
-    intent.approved_snapshot_digest = snapshot["snapshot_digest"]
+    auth.snapshot_digest_sha256 = snapshot["snapshot_digest"].removeprefix("sha256:")
+    intent.approved_snapshot_digest = auth.snapshot_digest_sha256
     task_input = {
         "project_id": "project-1",
         "plan_id": "plan-1",
@@ -653,7 +653,7 @@ def _persisted_resolver_fixture(tmp_path):
         expires_at="2099-01-01T00:00:00+00:00",
         request_digest="authorization-request-digest",
         snapshot_id=snapshot["snapshot_id"],
-        snapshot_digest_sha256=snapshot["snapshot_digest"],
+        snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
         authorized_workstream_ids=[],
     )
     payload = {
@@ -720,7 +720,7 @@ def _persisted_resolver_fixture(tmp_path):
         plan_id="plan-resolver-1",
         task_id=task.task_id,
         request_digest=dispatch_digest,
-        approved_snapshot_digest=snapshot["snapshot_digest"],
+        approved_snapshot_digest=snapshot["snapshot_digest"].removeprefix("sha256:"),
         snapshot_id=snapshot["snapshot_id"],
         authorized_workstream_ids=(),
         idempotency_key="idem-resolver-1",
