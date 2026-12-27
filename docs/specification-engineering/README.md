@@ -100,7 +100,9 @@ Antes de copiar código se revisan licencia, procedencia, versión, dependencias
 
 **Implementado:** guía canónica y tres plantillas; separación de autoridad; método de evidencia y revisión; contrato Python versionado scc.specification.contribution.v1 en packages/opc_agents/src/opc_agents/specification_contribution.py. El contrato valida contribuciones de especialistas, IDs únicos, fuentes de evidencia, criterios verificables, dependencias entre requisitos, identidad de proyecto/request/ruta y las invariantes de workstream de Ruta C. El ensamblador produce un digest determinista y no aprueba ni persiste el expediente.
 
-**Pendiente:** invocación efectiva desde CAYU, asignación automática de especialistas por sección, conversión de las contribuciones a los dossiers nativos A/B/C, revisión técnica coordinada, persistencia gobernada en el Design Standard existente, trazabilidad automática hasta pruebas y evidencias de ejecución, y E2E. El contrato común no reemplaza los validadores de product_blueprint.py, route_b.py ni route_c.py.
+**Implementado en el siguiente corte:** planificador de prompts por sección en packages/opc_agents/src/opc_agents/specification_prompt_plan.py. Reutiliza AgentDirector.compile_prompt(), el catálogo OPC y sus manifiestos/assignments existentes para compilar un prompt por especialista y sección, con scope de proyecto, route, task ID y límites de autoridad. Tiene pruebas para A/B/C, agentes desconocidos, secciones duplicadas y límites del prompt.
+
+**Pendiente:** invocación efectiva desde CAYU, selección/validación de cobertura de especialistas por cada sección, adaptación de contribuciones a los dossiers nativos A/B/C, revisión técnica coordinada, persistencia gobernada en el Design Standard existente, trazabilidad automática hasta pruebas y evidencias de ejecución, y E2E. El contrato común no reemplaza los validadores de product_blueprint.py, route_b.py ni route_c.py. El planificador compila prompts; no ejecuta modelos ni crea tareas CAYU.
 
 No declarar generación automática ni integración runtime completa hasta que la orquestación y sus pruebas demuestren esas capacidades.
 
