@@ -1841,3 +1841,27 @@ Se comparó el PR #16 contra la línea canónica y se verificó que su aportaci�
 No se copió el archivo histórico `cayu-app/scripts/run_cayu_http_server.py`: la rama canónica utiliza el entrypoint actual de servidor y el worker CAYU 0.28.0. Reintroducir ese wrapper antiguo crearía una segunda ruta de arranque. Las rutas restantes del PR existen en la rama canónica, con versiones más nuevas y endurecimiento de claim identity/receipt. El test GPU canónico ya afirma explícitamente los seis agentes y sus asignaciones.
 
 **Estado:** PR #16 se cierra como absorbido/superado, sin merge separado. La validación de la línea consolidada depende del CI del HEAD actual; no se infiere PASS a partir de un CI anterior.
+
+
+## Actualización de continuidad — worker CAYU y consolidación — 2026-12-27
+
+### Cambios en la rama PR #62
+
+- Se añadió logging JSONL con flush explícito en `cayu-app/operations/opportunity_worker.py`: startup, preflight, polling, claim, autorización, completion y fallos.
+- Se eliminó el fallback implícito de observaciones hacia `/tmp/scc-phase-d/scc.sqlite3`. Se usa `SCC_DATABASE_PATH` o el legacy `SCC_DB_PATH`; sin configuración, la observación opcional se omite y registra diagnóstico.
+- Se corrigió la prueba del lease nativo para esperar 1800 segundos, valor configurado en el worker y documentado en el contrato.
+- README y runbook aclaran que dispatch 202/task creation no demuestran claim, ejecución ni E2E.
+- Se mantiene la validación exacta de modelos GPU; no se tolera silenciosamente un modelo diferente.
+
+### Pendientes explícitos
+
+1. Ejecutar CI sobre el HEAD exacto de PR #62 y corregir cualquier regresión.
+2. Ejecutar worker nativo con `uv run --no-sync cayu worker opportunity`, no con un proceso ad hoc que solo invoque `build_app()`.
+3. Verificar que servidor y worker usan el mismo SQLite CAYU persistente.
+4. Eliminar el extra `postgres` de `cayu-app/pyproject.toml` y regenerar `cayu-app/uv.lock` mediante uv; no instalar psycopg como requisito para SQLite.
+5. Revisar `scripts/run_scc_server.py`: contiene `AllowAuthorizer` y `NoopRuntime`, por lo que no debe presentarse como servidor de producción ni como runtime SCC-CAYU operativo. La superficie deployable fail-closed está en `scc_core.server.create_deployment_app`; su runtime de dispatch sigue sin estar conectado por ese factory.
+6. Repetir E2E real: autorización, intent, dispatch, task persistida, claim de worker, seis contribuciones/model calls, recibo durable, readback, correlación y reconciliación SCC.
+
+### Estado
+
+PR #62 sigue abierto. No se ha hecho merge ni habilitado ejecución productiva. La E2E Ruta A no está aprobada; rutas B/C tampoco se deben marcar completadas por inferencia. Mantener la rama y el historial de evidencia; no crear PRs pequeños para cada corrección.
