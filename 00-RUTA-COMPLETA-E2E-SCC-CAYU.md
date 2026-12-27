@@ -1436,6 +1436,7 @@ Gate CI añadido:
 - Antes de refrescar el lock por los paquetes locales editables, CI ejecuta `uv lock --check` contra el lockfile committed. Así, un lock obsoleto no puede quedar oculto por el paso posterior `uv lock`.
 
 Estado de validación:
-- El cambio de lockfile y el nuevo gate necesitan su propio resultado CI.
-- No afirmar todavía que `uv lock --check` pasa.
-- Mantener SQLite como único backend configurado; no instalar ni habilitar PostgreSQL.
+- Run `52041269578` (commit `06535a873a93178d04e95378f7e2e6bd41ef0097`): los cuatro jobs finalizaron SUCCESS; `Validate committed lockfile` terminó SUCCESS antes del refresco.
+- Run `52041225404` (commit `7ad8221c6b1bb4da1691b9af6796d1b7a5f3d12b`): los cuatro jobs finalizaron SUCCESS.
+- Run `52041259847` (commit `857c193475f44ef6f0f70e21df37173484c126e5`): tres jobs ya finalizaron SUCCESS y `cayu-app` estaba en limpieza final al último chequeo; el run posterior `52041269578` confirma la misma revisión documental con los cuatro jobs SUCCESS.
+- La selección de extras del lockfile queda validada por `uv lock --check`; mantener SQLite como único backend configurado, sin instalar ni habilitar PostgreSQL.
