@@ -1,10 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Calculator01Icon } from "@kit/icons";
 import { AppPageDescription, AppPageHeader, AppPageSection, AppPageTitle } from "@kit/layouts/app";
 import type { AppArea } from "../app/area";
 import { evaluateExpression, formatDimension, type Quantity } from "./aec-calculator-engine";
 
 export const aecCalculatorArea: AppArea = {
-  id: "aec-calculator", label: "AEC Calculator", icon: "function" as never, path: "/aec-calculator",
+  id: "aec-calculator", label: "AEC Calculator", icon: Calculator01Icon, path: "/aec-calculator",
   routes: () => [{ path: "aec-calculator", element: <CalculatorPage /> }],
 };
 
