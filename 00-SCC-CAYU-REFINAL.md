@@ -2233,3 +2233,46 @@ Se verificó el código vigente en `feature/opc-agent-catalog-v1`: endpoint inte
 Se actualizaron `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, `OPERATIONS.md` y `MASTER-PROJECT-HANDOFF.md` para retirar afirmaciones obsoletas y distinguir las pruebas unitarias/SQLite restart de la E2E integral todavía no ejecutada. El gate sigue siendo la ejecución con SCC HTTP, CAYU HTTP y worker nativo independientes, ArtifactStore real, readback, reconciliación y recuperación por fallos. No se declara producción ni inferencia GPU live.
 
 Commits documentales: E2E `55a04d8c6967dfe5abb0af272dca8d66c88a090c`; OPERATIONS `59d205ec9f2f868ca1cf837c003006f7f296e132`; handoff `9a26af0d23b308a4fdffc0176dd814cf960a81d8`.
+
+
+## 24.42 Reconciliación de integración paralela y SRS — 2026-12-26
+
+### 24.42.1 Absorción de Fases 0–5
+
+PR #58 fue fusionado en `main` mediante merge commit `73bc2c0bcddd4e991f7ae9e1e212bbf9efafcd90`. El PR integró los cambios de endurecimiento de Security Gate, TDD, reviewer, auditoría, observaciones, worker y despliegue HTTP. No se debe volver a importar el commit paralelo `077d187` ni duplicar los módulos que PR #58 ya integró.
+
+La revisión del run #2495 (ID `52024186832`) encontró CI **FAIL**, aunque SCC Governance y SCC Container pasaron:
+- CAYU: 69 passed; 2 failed. Los tests fallidos son `test_ik_llama_is_an_explicit_provider_choice` (API key no entregada al provider) y `test_cayu_run_performs_live_ik_llama_chat_completion_over_http` (el CLI detecta varios agentes y exige `--agent`).
+- OPC Agents: 303 passed, 1 skipped; 3 failed. Se detectó discrepancia entre contrato de seis contribuciones y árbol de workflow evaluado, rechazo de contexto no JSON con excepción no normalizada y referencia a `_measured_model_usage` inexistente en un test.
+- SCC Governance: SUCCESS.
+- SCC Container: SUCCESS.
+
+La comparación con `feature/opc-agent-catalog-v1` detecta una diferencia funcional relevante: esa rama conserva el workflow de seis contribuciones y `opportunity_usage.py` exige las seis sesiones (`strategic`, `technical`, `financial`, `red_team`, `integrator`, `reviewer`). En `main`, el agregador observado exige cinco sesiones y la prueba contiene una llamada a `_measured_model_usage` que no está importada/definida. La consolidación debe preservar el contrato de seis contribuciones, no degradarlo a cinco.
+
+**Decisión de reconciliación:** utilizar el código de seis contribuciones del PR #1 como referencia funcional y absorber selectivamente el endurecimiento de PR #58. No reemplazar archivos completos ni aceptar resoluciones de conflicto `--theirs` sin comparar contratos, porque eso puede eliminar la sexta contribución, los controles del reviewer o el agregador correcto. Corregir primero las tres fallas OPC y las dos fallas CAYU con pruebas de regresión. No se declara CI PASS para el merge #58.
+
+PR #1 continúa siendo el único PR abierto, Draft y no fusionado. Su HEAD observado antes de esta actualización era `32c7ee3f72be846a596ef13a1a11cf69ba12af8d`; no fusionar a `main` ni habilitar producción por esta actualización documental.
+
+### 24.42.2 Absorción del SRS
+
+Se incorpora `docs/SRS_REQUIREMENTS_GOVERNANCE_CONTRACT.md`. El SRS se absorbe como artefacto `REQUIREMENTS_SPECIFICATION` dentro del Design Standard existente. No se crea `srs_documents`, otro registro ni endpoints paralelos `/v1/srs`.
+
+La revisión de código confirmó que el Design Standard ya dispone de:
+- tipo de artefacto `REQUIREMENTS_SPECIFICATION`;
+- persistencia SQLite versionada, contenido JSON y digest;
+- revisión de artefactos;
+- Snapshot con manifiesto y digest;
+- endpoints `/v1/design/artifacts` y `/v1/design/artifact-reviews`.
+
+La brecha que queda por verificar/implementar no es un nuevo almacén: es el schema SRS, validación de RF/RNF, trazabilidad requisito→diseño→componente→prueba→evidencia, propagación de IDs de requisito a resultados CAYU y un gate de aceptación que compruebe cobertura crítica. El SRS aprobado debe quedar dentro del Snapshot exacto; cualquier modificación requiere nueva versión/Snapshot y nueva autorización para ese alcance.
+
+Se rechaza el mapeo automático propuesto entre RNF y límites de autorización: P95 no equivale a `max_wall_seconds`, uptime no equivale a `deadline_at`, y algoritmos de hashing no se demuestran con `allowed_actions`. Cada RNF requiere método, entorno, métrica, umbral y evidencia de verificación propios.
+
+### 24.42.3 Estado
+
+- PR #58: MERGED; su CI posterior al merge FALLÓ en CAYU y OPC Agents.
+- PR #1: único PR abierto, Draft; no fusionado.
+- Seis contribuciones del comité: contrato preservado en PR #1; reconciliar contra el árbol de `main`.
+- SRS: contrato documental añadido; implementación SRS específica no declarada.
+- SQLite-only: se mantiene; no introducir PostgreSQL.
+- E2E integral multiproceso SCC→CAYU con worker nativo, ArtifactStore, receipt y reconciliación: no acreditada por este run.
