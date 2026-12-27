@@ -2476,3 +2476,14 @@ Commits:
 Estado CI al documentar:
 - El workflow `52170161010` para `bb3128e...` falló en una prueba de roles A12; el log mostró 768 passed, 1 failed y 48 subtests.
 - Los workflows de los commits posteriores estaban queued/in_progress en la última consulta. No declarar este endurecimiento aprobado hasta que CI complete sobre el HEAD final, incluyendo el último commit de pruebas `9233e5b...`.
+
+
+### Recuperación A12 después de aceptación terminal
+
+Se detectó y corrigió otra frontera de reinicio: si SCC persistía la aceptación del Snapshot, pero el proceso se interrumpía antes de registrar A12 en el ledger, el replay volvía a entrar por `verify_execution()`. La implementación anterior rechazaba el Snapshot en estado `ACCEPTED` antes de buscar la verificación ya persistida, rompiendo la idempotencia del coordinador.
+
+Ahora se permite consultar y devolver la verificación exacta ya persistida cuando el Snapshot está `ACCEPTED`; no se permite crear una verificación nueva para un Snapshot aceptado que carezca de ese registro. Se añadió prueba que verifica aceptación terminal y replay posterior de la misma verificación.
+
+- `6adc3a3a261753fe27cb47f6d4f2e2a55c8d30e2`: corrección de replay post-aceptación.
+- `0893a29025314a36dc54b0d90862ca9f9f57f446`: prueba de reinicio entre aceptación y registro A12.
+- CI de estos commits y del HEAD documental posterior queda pendiente de confirmación.
