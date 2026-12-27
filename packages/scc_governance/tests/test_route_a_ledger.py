@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import shutil
+from pathlib import Path
+
 import pytest
 
 from scc_core.route_a_ledger import (
@@ -8,13 +11,29 @@ from scc_core.route_a_ledger import (
     SQLiteRouteALedger,
 )
 
+# Ruta real dentro del repo. No usar /tmp ni tmp_path.
+REAL_DB = Path(__file__).resolve().parents[1] / "data" / "route_a_ledger_test.sqlite3"
+
 
 def _digest() -> str:
     return "a" * 64
 
 
-def test_route_a_phase_sequence_is_enforced(tmp_path):
-    ledger = SQLiteRouteALedger(str(tmp_path / "route_a.sqlite3"))
+def _clean_db() -> None:
+    REAL_DB.parent.mkdir(parents=True, exist_ok=True)
+    if REAL_DB.exists():
+        REAL_DB.unlink()
+
+
+@pytest.fixture(autouse=True)
+def _real_db_per_test():
+    _clean_db()
+    yield
+    _clean_db()
+
+
+def test_route_a_phase_sequence_is_enforced():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
     with pytest.raises(RouteALedgerError, match="requires A1 to be ACCEPTED"):
         ledger.accept(
             project_id="p1",
@@ -25,8 +44,8 @@ def test_route_a_phase_sequence_is_enforced(tmp_path):
         )
 
 
-def test_route_a_accepts_twelve_canonical_phases_in_order(tmp_path):
-    ledger = SQLiteRouteALedger(str(tmp_path / "route_a.sqlite3"))
+def test_route_a_accepts_twelve_canonical_phases_in_order():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
     for phase in ROUTE_A_PHASE_IDS:
         ledger.accept(
             project_id="p1",
@@ -40,8 +59,8 @@ def test_route_a_accepts_twelve_canonical_phases_in_order(tmp_path):
     assert all(record.state == "ACCEPTED" for record in records)
 
 
-def test_route_a_execution_requires_a1_to_a11_accepted(tmp_path):
-    ledger = SQLiteRouteALedger(str(tmp_path / "route_a.sqlite3"))
+def test_route_a_execution_requires_a1_to_a11_accepted():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
     for phase in ROUTE_A_PHASE_IDS[:10]:
         ledger.accept(
             project_id="p1",
@@ -62,8 +81,8 @@ def test_route_a_execution_requires_a1_to_a11_accepted(tmp_path):
     ledger.assert_ready_for_execution(project_id="p1", request_id="r1")
 
 
-def test_route_a_rejects_unknown_phase(tmp_path):
-    ledger = SQLiteRouteALedger(str(tmp_path / "route_a.sqlite3"))
+def test_route_a_rejects_unknown_phase():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
     with pytest.raises(RouteALedgerError, match="Unknown Route A phase"):
         ledger.accept(
             project_id="p1",
