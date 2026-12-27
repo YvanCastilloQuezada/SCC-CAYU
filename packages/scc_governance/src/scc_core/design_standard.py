@@ -700,6 +700,7 @@ class DesignStandardStore:
                          (verification_id, snapshot_id, snapshot_digest, authorization_id, intent_id,
                           _json(evidence), _required(verified_by, "verified_by"), utc_now()))
             conn.execute("UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?", (snapshot_id,))
+            conn.commit()
             return verification_id
 
     def accept(self, *, snapshot_id: str, snapshot_digest: str, result: str,
