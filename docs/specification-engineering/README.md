@@ -98,15 +98,16 @@ Antes de copiar código se revisan licencia, procedencia, versión, dependencias
 
 ## 8. Estado de implementación
 
-**Implementado en esta fase básica:** guía canónica y tres plantillas de ruta; separación de autoridad; matriz de fuentes; checklist de calidad; reglas de evidencia y trazabilidad.
+**Implementado:** guía canónica y tres plantillas; separación de autoridad; método de evidencia y revisión; contrato Python versionado scc.specification.contribution.v1 en packages/opc_agents/src/opc_agents/specification_contribution.py. El contrato valida contribuciones de especialistas, IDs únicos, fuentes de evidencia, criterios verificables, dependencias entre requisitos, identidad de proyecto/request/ruta y las invariantes de workstream de Ruta C. El ensamblador produce un digest determinista y no aprueba ni persiste el expediente.
 
-**No implementado todavía:** generación automática desde agentes, parser/validador runtime de estos documentos, persistencia de especificaciones de producto en SQLite, integración automática con Design Standard/Snapshot y pruebas automatizadas de conformidad. No declarar esas capacidades como disponibles hasta implementarlas y probarlas.
+**Pendiente:** invocación efectiva desde CAYU, asignación automática de especialistas por sección, conversión de las contribuciones a los dossiers nativos A/B/C, revisión técnica coordinada, persistencia gobernada en el Design Standard existente, trazabilidad automática hasta pruebas y evidencias de ejecución, y E2E. El contrato común no reemplaza los validadores de product_blueprint.py, route_b.py ni route_c.py.
+
+No declarar generación automática ni integración runtime completa hasta que la orquestación y sus pruebas demuestren esas capacidades.
 
 ## 9. Siguiente endurecimiento
 
-1. Definir esquema de datos versionado para requisitos y relaciones.
-2. Integrar el contrato con el expediente y la ruta existentes sin crear otro store.
-3. Validar requisitos y workstreams mediante código y pruebas.
-4. Añadir trazabilidad automatizada requisito → diseño → tarea → prueba → evidencia.
-5. Conectar la revisión técnica con SCC sin permitir autoaprobación.
-6. Verificar el ciclo completo en E2E antes de declarar cierre.
+1. Conectar el contrato con el Agent Director y las asignaciones de especialistas existentes.
+2. Hacer que CAYU invoque y reúna contribuciones mediante sus interfaces nativas, sin crear otro runtime.
+3. Adaptar el bundle a los contratos nativos de cada ruta y ejecutar sus validadores.
+4. Vincular requisitos con Design Standard/Snapshot y después con tareas, pruebas y evidencia.
+5. Verificar el ciclo en E2E antes de declarar cierre.
