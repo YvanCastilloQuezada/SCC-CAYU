@@ -2041,3 +2041,45 @@ Después obtiene el intent desde la operación creada y pasa ese intent al `Pers
 - Replay/restart/crash sin duplicados: no demostrados.
 
 **E2E integral: NO APROBADA.** La prueba cubre la cadena de persistencia SCC que necesita el reconciliador; no sustituye la ejecución multiproceso.
+
+
+---
+
+## 42. Separación de digests de autorización, despacho y Snapshot — 2026-12-27
+
+### Incompatibilidad detectada
+
+La revisión del camino C11 → despacho → reconciliación detectó que el adaptador comparaba `authorization.request_digest` con `intent.approved_snapshot_digest`. Son contratos distintos:
+
+- `authorization.request_digest`: digest de la solicitud que evaluó la política de autorización.
+- `intent.request_digest`: digest de la solicitud de despacho persistida y correlacionada con OperationRequest.
+- `authorization.snapshot_digest_sha256` / `intent.approved_snapshot_digest`: digest SHA-256 del Snapshot aprobado. El campo de autorización usa 64 caracteres hexadecimales; el Snapshot persistido conserva la representación `sha256:<hex>`.
+
+La comparación anterior confundía el digest de la solicitud de autorización con el digest del Snapshot. Además, la OperationRequest no conservaba explícitamente el primer digest, por lo que el resolver no podía comprobarlo tras reinicio.
+
+### Correcciones implementadas
+
+- `governed_dispatch.py`: la OperationRequest ahora conserva `authorization_request_digest` como campo distinto, después de comprobar que coincide con la autorización preaprobada.
+- `PersistedSnapshotResolver`: recupera la autorización desde SQLite y comprueba el digest de autorización persistido en la OperationRequest, el ID/digest del Snapshot aprobado y los workstreams autorizados.
+- `PersistedSnapshotResolver`: normaliza únicamente la representación del digest del Snapshot al comparar el valor SHA-256 hexadecimal de la autorización con el valor `sha256:<hex>` del Snapshot. La comparación del Snapshot embebido contra el Snapshot inmutable y el contexto conserva la representación canónica completa.
+- `SCCOpportunityReconciliationAdapter`: valida la identidad y el digest del Snapshot mediante los campos Snapshot de la autorización, sin equipararlos al digest de la solicitud de autorización.
+- Se actualizaron las fixtures para que los digests de solicitud y Snapshot sean diferentes y se mantengan verificables por separado.
+
+### Evidencia CI y corrección posterior
+
+El workflow `52050771264` (run 2625), disparado por el commit inicial de la prueba de persistencia, terminó con:
+- CAYU: SUCCESS.
+- OPC Agents: SUCCESS.
+- SCC Container: SUCCESS.
+- SCC Governance: FAILURE; 739 passed y 1 failed. El fallo fue la fixture nueva: se suministró el digest con prefijo `sha256:` a un campo de autorización que exige 64 caracteres hexadecimales sin prefijo.
+
+Se corrigió la fixture y se extendió la prueba para mantener distintos el digest de autorización y el del Snapshot. También se ajustó la fixture del resolver y la representación del digest en el contrato. Los commits posteriores a ese run todavía no tienen un resultado CI confirmado; por tanto, no se declara resuelta la regresión hasta ejecutar y revisar CI sobre el HEAD actual.
+
+### Estado
+
+- Corrección de código y fixtures: implementada en el branch.
+- CI del HEAD actual: pendiente de confirmación.
+- E2E multiproceso, readback y reconciliación HTTP: no demostrados.
+- Replay/restart/crash sin duplicados: no demostrado.
+
+**E2E integral: NO APROBADA.**
