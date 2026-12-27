@@ -153,7 +153,40 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
             if phase == "A11":
                 continue
             index = int(phase[1:]) - 1
-            evidence = {"fixture_phase": phase, "evidence_refs": [f"test:{phase}"]}
+            if index == 7:
+                evidence = {
+                    "threat_model": "validated threat model",
+                    "integration_contracts": ["contract:v1"],
+                    "test_strategy": "unit integration recovery",
+                    "data_classification": "internal",
+                    "security_controls": ["least-privilege"],
+                    "privacy_assessment": "completed",
+                    "failure_modes": ["runtime outage"],
+                    "observability": "logs metrics traces",
+                    "evidence_refs": ["test:A8"],
+                }
+            elif index == 8:
+                review_id = f"review-{project_id}"
+                conn.execute(
+                    "INSERT INTO design_reviews "
+                    "(review_id,project_id,route,decision,reviewer_id,artifact_manifest_digest,findings_json,conditions_json,created_at) "
+                    "VALUES(?,?,'A','APPROVED','independent-reviewer',?,'[]','[]','2026-12-27T00:00:00+00:00')",
+                    (review_id, project_id, "c" * 64),
+                )
+                evidence = {"review_id": review_id, "evidence_refs": ["test:A9"]}
+            elif index == 9:
+                manifest = {}
+                manifest_json = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                snapshot_digest = hashlib.sha256(manifest_json.encode("utf-8")).hexdigest()
+                conn.execute(
+                    "INSERT INTO design_snapshots "
+                    "(snapshot_id,project_id,route,revision,digest,manifest_json,status,created_by,created_at) "
+                    "VALUES(?,?,'A',1,?,?,'FROZEN','scc','2026-12-27T00:00:00+00:00')",
+                    (f"design-snapshot-{project_id}", project_id, snapshot_digest, manifest_json),
+                )
+                evidence = {"technical_specification": "baseline spec", "evidence_refs": ["test:A10"]}
+            else:
+                evidence = {"fixture_phase": phase, "evidence_refs": [f"test:{phase}"]}
             canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
             digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
             conn.execute(
