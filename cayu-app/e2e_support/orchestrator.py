@@ -189,6 +189,26 @@ class ThreeProcessHarness:
             raise
         return process
 
+    def start_specification_worker(self) -> subprocess.Popen[Any]:
+        """Start the native specification worker as an independent CAYU process."""
+        marker = self.environment.get(
+            "SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE", ""
+        ).strip()
+        if not marker:
+            raise E2EProcessError(
+                "SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE must point to a per-run readiness marker"
+            )
+        marker_path = Path(marker).expanduser().resolve()
+        marker_path.parent.mkdir(parents=True, exist_ok=True)
+        marker_path.unlink(missing_ok=True)
+        process = self._start("cayu-specification-worker")
+        try:
+            wait_for_file(marker_path, process)
+        except Exception:
+            self.close()
+            raise
+        return process
+
     def close(self) -> None:
         for process in reversed(self.processes):
             if process.poll() is None:
