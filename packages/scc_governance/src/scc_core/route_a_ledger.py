@@ -169,6 +169,40 @@ class SQLiteRouteALedger:
             decided_at=decided_at,
         )
 
+    def accept_design_phase(
+        self, *, project_id: str, request_id: str, phase_id: str,
+        digest_sha256: str, decided_by: str,
+    ) -> RouteAPhaseRecord:
+        """Accept canonical A1..A7 only when bound to persisted DesignStandard evidence.
+
+        DesignStandard phase indexes are zero-based (0..6); canonical Route A
+        identifiers are one-based (A1..A7). This method deliberately requires
+        both stores to share the same SQLite database and refuses orphan digests.
+        """
+        index = self._phase_index(phase_id)
+        if index > 6:
+            raise RouteALedgerError("accept_design_phase only supports canonical A1..A7")
+        if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
+            raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
+        with self._connect() as conn:
+            row = conn.execute(
+                "SELECT status,evidence_digest,recorded_by FROM design_phase_evidence "
+                "WHERE project_id=? AND route='A' AND phase=?",
+                (project_id, index),
+            ).fetchone()
+        if row is None:
+            raise RouteALedgerError(f"{phase_id} requires persisted DesignStandard phase evidence")
+        if row["status"] != "READY":
+            raise RouteALedgerError(f"{phase_id} DesignStandard evidence must be READY")
+        if row["evidence_digest"] != digest_sha256:
+            raise RouteALedgerError(f"{phase_id} digest does not match persisted DesignStandard evidence")
+        if row["recorded_by"] != decided_by:
+            raise RouteALedgerError(f"{phase_id} decision actor does not match evidence recorder")
+        return self.accept(
+            project_id=project_id, request_id=request_id, phase_id=phase_id,
+            digest_sha256=digest_sha256, decided_by=decided_by,
+        )
+
     def list_for_request(self, *, project_id: str, request_id: str) -> list[RouteAPhaseRecord]:
         with self._connect() as conn:
             rows = conn.execute(
