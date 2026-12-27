@@ -137,11 +137,22 @@ def build_app():
 
 
 async def run_worker(app, stop):
-    """Native opportunity worker with only its GPU preflight isolated for E2E."""
+    """Native worker; publish readiness only after its real preflight succeeds."""
+    def preflight(current_app) -> None:
+        _require_test_agents(current_app)
+        marker = os.environ.get("SCC_CAYU_E2E_WORKER_READY_FILE", "").strip()
+        if not marker:
+            raise RuntimeError("SCC_CAYU_E2E_WORKER_READY_FILE is required for the E2E worker")
+        marker_path = Path(marker).expanduser().resolve()
+        marker_path.parent.mkdir(parents=True, exist_ok=True)
+        temporary = marker_path.with_name(marker_path.name + f".{os.getpid()}.tmp")
+        temporary.write_text("ready\\n", encoding="utf-8")
+        os.replace(temporary, marker_path)
+
     return await run_opportunity_worker(
         app,
         stop,
-        runtime_preflight=lambda current_app: _require_test_agents(current_app),
+        runtime_preflight=preflight,
     )
 
 
