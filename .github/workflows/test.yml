@@ -65,6 +65,11 @@ jobs:
         if: hashFiles('cayu-app/pyproject.toml') != ''
         run: uv python install 3.13
 
+      - name: Validate committed lockfile
+        if: hashFiles('cayu-app/pyproject.toml') != ''
+        working-directory: cayu-app
+        run: uv lock --check
+
       - name: Refresh lock for local governance package
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
