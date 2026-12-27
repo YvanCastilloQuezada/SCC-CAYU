@@ -61,6 +61,18 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
             not isinstance(item, str) or not item.strip() for item in workstreams
         ) or len(workstreams) != len(set(workstreams)):
             raise SCCDispatchSubmissionError("Route C workstream scope is invalid")
+        context = dict(result["context"])
+        for context_field, expected_value in (
+            ("snapshot_id", snapshot_id),
+            ("snapshot_digest", snapshot_digest),
+        ):
+            existing = context.get(context_field)
+            if existing is not None and existing != expected_value:
+                raise SCCDispatchSubmissionError(
+                    f"Route C context conflicts with authorized {context_field}"
+                )
+            context[context_field] = expected_value
+        result["context"] = context
         result.update({
             "snapshot_id": snapshot_id,
             "snapshot_digest_sha256": snapshot_digest,
