@@ -1625,3 +1625,21 @@ Se actualizaron las pruebas del puente y del endpoint de lectura para representa
 - `182baa2bdd87252f3b5bef22f6d1f34b1f3a78fd`: prueba de propagación y consistencia del Snapshot.
 
 **Estado de verificación:** código y pruebas actualizados en la rama. La CI consultada para el commit `5e332d0bff5e97e3e827a8f8f9594d461ce1d031` seguía en ejecución; los commits posteriores todavía no tenían un resultado CI visible. No se declara esta corrección probada por ejecución ni se declara completada la E2E multiproceso. El runner SCC + CAYU HTTP + worker independiente y la reconciliación integral siguen siendo el cierre técnico pendiente.
+
+
+## 27. Entrypoints de procesos CAYU independientes (2026-12-27)
+
+Se añadió `cayu-app/e2e_support/process.py` como launcher exclusivo de pruebas para separar el servidor HTTP y el worker nativo en procesos del sistema operativo distintos:
+
+- `python -m e2e_support.process cayu-http --host 127.0.0.1 --port <puerto>`: construye la composición CAYU real, crea el servidor ASGI con `ServerConfig.local_development()`, monta `integrations.http:build_router` sobre la misma instancia y arranca Uvicorn con lifespan habilitado.
+- `python -m e2e_support.process cayu-worker`: construye una instancia independiente de CAYU, registra señales de parada y ejecuta `run_opportunity_worker` nativo mediante el wrapper determinista E2E. Al terminar intenta cerrar la aplicación.
+
+Ambos procesos usan la misma configuración de almacenamiento por entorno (`CAYU_DATABASE_URL`) y el directorio compartido `SCC_CAYU_E2E_DATA_DIR`; no comparten objetos Python. La base SQLite y el ArtifactStore deben estar en un directorio temporal aislado por ejecución.
+
+Se añadieron pruebas unitarias del montaje del router sobre el servidor CAYU y del ciclo de parada/cierre del worker. Estas pruebas verifican los entrypoints, no simulan ni afirman el dispatch completo.
+
+**Commits:**
+- `02dabe36c73426d8f4100dc52cec5bf784da41f5`: entrypoints independientes HTTP/worker.
+- `924fb625c7e27082b380e086946cb39df7519172`: pruebas de los entrypoints.
+
+**Límite actual:** este avance aún no contiene el orquestador de tres procesos ni la prueba que crea/usa un intent autorizado por SCC, envía el payload por HTTP a CAYU, espera la ejecución del worker, recupera el recibo/artefacto y llama a reconciliación. La E2E completa permanece NO aprobada hasta que ese circuito se ejecute en CI y se comprueben sus invariantes de replay y persistencia.
