@@ -41,6 +41,8 @@ function CalculatorPage() {
       ctx.stroke();
     } catch { setError("La función del gráfico contiene una expresión no válida."); }
   }
+  useEffect(() => { drawPlot(); drawScene(); }, [plotExpression, shape]);
+
   function drawScene() {
     const canvas = sceneRef.current; if (!canvas) return;
     const ctx = canvas.getContext("2d"); if (!ctx) return;
