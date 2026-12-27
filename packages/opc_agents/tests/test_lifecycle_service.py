@@ -285,3 +285,44 @@ def test_internal_policy_cannot_approve_rejected_review(tmp_path, principals):
         lifecycle.advance_by_policy(
             route="A", dossier=Dossier(), review=Review(decision="REJECTED")
         )
+
+
+def test_internal_policy_evaluator_failure_is_reported_as_lifecycle_error(tmp_path, principals):
+    store = SQLiteGovernanceStore(
+        tmp_path / "policy-evaluator-error.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+
+    class BrokenPolicy:
+        def evaluate(self, **scope):
+            raise RuntimeError("private policy backend detail")
+
+    lifecycle = policy_lifecycle(store, BrokenPolicy())
+    with pytest.raises(LifecycleServiceError, match="policy evaluation failed: RuntimeError"):
+        lifecycle.advance_by_policy(route="A", dossier=Dossier(), review=Review())
+    assert store.list_transitions(credential="owner", project_id="PRJ-001") == ()
+
+
+def test_internal_policy_credential_resolution_failure_fails_closed(tmp_path, principals):
+    store = SQLiteGovernanceStore(
+        tmp_path / "policy-credential-error.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+    contract = LifecycleContract(
+        lambda dossier: dossier.valid,
+        lambda review, dossier: review.valid,
+        frozenset({"APPROVED", "ACCEPTED"}),
+    )
+    lifecycle = LifecycleGovernanceService(
+        store,
+        route_a_contracts={stage: contract for stage in range(1, 11)},
+        route_b_contracts={stage: contract for stage in range(1, 8)},
+        lifecycle_policy=StaticLifecyclePolicy(),
+        policy_credential_resolver=lambda project_id: (_ for _ in ()).throw(RuntimeError("resolver detail")),
+    )
+    with pytest.raises(
+        LifecycleServiceError,
+        match="credential resolution failed: RuntimeError",
+    ):
+        lifecycle.advance_by_policy(route="A", dossier=Dossier(), review=Review())
+    assert store.list_transitions(credential="owner", project_id="PRJ-001") == ()
