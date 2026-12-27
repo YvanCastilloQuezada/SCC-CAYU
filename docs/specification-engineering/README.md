@@ -158,3 +158,8 @@ La ejecución de CI con Python 3.13 detectó que TaskCreate de CAYU rechaza valo
 Se corrigió cayu-app/operations/specification_tasks.py con una normalización recursiva y explícita: mappings con claves string, listas/tuplas a arrays, enums a su valor, fechas a ISO-8601 y escalares JSON; valores no admitidos o números no finitos se rechazan con la ruta del campo. La normalización se aplica antes de consultar/crear la tarea, por lo que la comparación de idempotencia usa exactamente el mismo input canónico que recibe CAYU.
 
 Motivo: hacer compatible el contrato de entrada con la validación estricta de CAYU sin debilitarla ni convertir valores arbitrarios silenciosamente. Estado: corrección enviada a CI; pendiente confirmar el resultado del nuevo run.
+
+
+### Diagnóstico de fallo del worker — 2026-12-27
+
+El siguiente CI confirmó que la serialización JSON ya permitía crear y encolar la tarea, pero la ejecución terminaba en TaskStatus.FAILED. El test anterior solo comprobaba el estado final y no exponía la causa persistida. Se añadió logging JSONL, con datos de identidad de tarea y tipo/mensaje de excepción, al límite de ejecución del worker; no registra prompts ni payloads del modelo. El test ahora incluye la representación del Task recuperado en el mensaje de fallo. Esto permite localizar la excepción real en CI antes de cambiar el workflow o sus contratos. La corrección de serialización no se considera suficiente hasta que el test pase.
