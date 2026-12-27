@@ -1823,3 +1823,19 @@ Durante desarrollo se conserva la autenticación básica de servicio ya aplicada
 ### Estado de verificación
 
 El commit `dcf5c76372ac5e69d18680cb96f3fa39bd8b31c9` dispara el workflow `52048829746`. Al redactar esta sección el workflow está en cola; todavía no se declara PASS. La E2E real multiproceso continúa separada y NO APROBADA.
+
+
+## 35. CI verde para endpoints HTTP de gobierno — 2026-12-27
+
+El workflow `52048858934`, ejecutado sobre el commit `21d9b1980d9aeb205318597768aa2ff5691cbe0f`, terminó con los cuatro trabajos SUCCESS:
+
+- `scc_governance`: 739 passed, 48 subtests passed.
+- `cayu-app`: `cayu check` con `diagnostics: []`; 84 passed, 1 warning; adaptador ArtifactStore: 4 passed.
+- `opc_agents`: 324 passed, 1 skipped; regresiones de persistencia Route A: 18 passed.
+- `scc-container`: Compose service graph validado, imagen construida, contenedor iniciado, liveness verificado y contenedor detenido correctamente.
+
+La suite SCC incluye ahora las pruebas HTTP de la sección 34 y los escenarios multiproceso SCC existentes para autenticación workload y ciclo fenced de dispatch. Estos últimos prueban el proceso SCC independiente y el ciclo de intent; no ejecutan aún CAYU HTTP ni el worker nativo como parte del mismo escenario de negocio.
+
+### Interpretación correcta
+
+Este CI valida el estado de los cuatro paquetes y los endpoints HTTP añadidos. No constituye todavía la E2E integral SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore real/readback → recibo durable → reconciliación SCC. Esa aceptación continúa pendiente de una ejecución única multiproceso con los tres roles reales.
