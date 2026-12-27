@@ -11,7 +11,7 @@
 | Prompt Director | **Implementado e integrado** | Verificar digest, versión y consumo del manifiesto en el dispatch real. |
 | QCID | **Implementado e integrado** | La evaluación/aceptación debe consumir evidencia real y mantener revisión independiente. |
 | Project Director — optimización de nueve pasos | **Implementado e integrado** | El expediente debe conservar los nueve pasos, supuestos, autorización requerida y resultado posterior. |
-| Rutas A/B/C | **Implementado e integrado** | Verificar enforcement transaccional de fases/gates y sus pruebas de secuencia/recovery. |
+| Rutas A/B/C | **Implementado e integrado, con propósitos distintos** | A, B y C no son variantes intercambiables: cada ruta se selecciona según el tipo de encargo y conserva su contrato, secuencia y gates propios. La aceptación E2E común sigue pendiente. |
 | Discovery y evaluación de inversión | **Implementado e integrado** | La decisión de inversión sigue siendo distinta de la autorización de ejecución. |
 | SCC Governance | **Implementado e integrado** | Identidad humana productiva y políticas contextuales siguen sujetas a aceptación de deployment. |
 | CAYU 0.28.0 | **Implementado e integrado** | Único motor operativo; verificar runtime y worker en procesos independientes. |
@@ -2314,3 +2314,141 @@ Se rechaza el mapeo automático propuesto entre RNF y límites de autorización:
 ## Contratos de interoperabilidad — 2026-12-27
 
 La matriz de 15 capacidades dispone ahora del registro canónico `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`. Los estados de implementación se mantienen separados de la existencia contractual y de la aceptación E2E. Las brechas deben cerrarse con pruebas de conformidad y runtime, no solo con documentación.
+
+
+## 24.43 Estado técnico y documental reconciliado — 2026-12-27
+
+**Punto de corte verificado:** rama `feature/opc-agent-catalog-v1`, HEAD
+`497b40911ffbc36ff192e1fbe4f8f6cb6aae964a`. Este apartado prevalece sobre
+estados históricos anteriores cuando describan los mismos componentes, pruebas o
+brechas. No elimina el valor histórico de las secciones previas.
+
+### 24.43.1 Rutas A, B y C: separación de propósito
+
+Las rutas resuelven **clases distintas de encargo**. No deben compararse como si
+fueran tres variantes del mismo flujo ni homogeneizar sus reglas de avance por
+ordinal:
+
+- **Ruta A — producto nuevo:** necesidad sin producto existente que pueda
+  intervenirse; comprende discovery, prefactibilidad, factibilidad, decisión de
+  inversión SCC, definición/diseño, baseline, autorización de ejecución y
+  aceptación. Su secuencia canónica es A1–A12.
+- **Ruta B — intervención de producto existente:** parte de un producto,
+  repositorio o activo ya existente y organiza diagnóstico, evaluación de estado,
+  estrategia de intervención, arquitectura objetivo, ejecución controlada,
+  validación y operación/evolución. Su secuencia es B1–B7.
+- **Ruta C — encargo híbrido:** combina capacidad nueva con activos existentes.
+  Primero particiona el trabajo en workstreams NEW/EXISTING/SHARED y mantiene
+  decisiones, alcance y autorizaciones por workstream. Su secuencia es C1–C12.
+
+La selección de ruta debe respetar el tipo de encargo definido en la documentación
+de intake y en los contratos de cada ruta. La cantidad de fases no implica
+equivalencia semántica. Tampoco se debe trasladar automáticamente a B o C una
+regla específica de A.
+
+**No se modifica en esta actualización el comportamiento de aceptación condicional
+de B/C.** La diferencia observada entre el avance de B y C se conserva como
+comportamiento de cada contrato hasta verificar su intención normativa contra la
+documentación específica y sus pruebas. No se debe “corregir” esa diferencia
+mediante una unificación superficial. Cualquier cambio futuro requiere evidencia
+de que contradice el caso de uso documentado de esa ruta.
+
+Referencias de contrato:
+- `docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md`: identidad y correspondencia de fases
+  y contratos, incluida la descripción diferenciada de B y C.
+- `packages/opc_agents/src/opc_agents/route_b.py` y `route_c.py`: enforcement
+  específico de cada ruta.
+- `packages/opc_agents/README.md`: contratos y secuencias de OPC Agents.
+
+### 24.43.2 Ruta A: enforcement actualizado A1–A12
+
+Se reforzó el ledger SQLite de Ruta A en
+`packages/scc_governance/src/scc_core/route_a_ledger.py`. Las identidades de
+fase canónica A1–A12 permanecen separadas de los contratos históricos de
+LifecycleGovernanceService. No se deben inferir equivalencias por ordinal.
+
+Cambios verificados en el código:
+
+1. **A1–A10:** la aceptación de fase exige evidencia persistida READY en
+   `design_phase_evidence`, digest coincidente y validaciones específicas de
+   fase. La ausencia de la tabla/evidencia falla de forma cerrada.
+2. **A8:** exige el conjunto de evidencia de seguridad, integración, pruebas,
+   clasificación de datos, privacidad, modos de fallo y observabilidad.
+3. **A9:** exige una revisión formal APPROVED vinculada al mismo proyecto y
+   Route A.
+4. **A10:** exige Snapshot congelado y manifiesto canónico con digest válido.
+   El manifiesto debe declarar Route A y vincular la entrada `phase_evidence["9"]`
+   con estado READY, el mismo `evidence_digest` y el mismo objeto de evidencia
+   persistido que se intenta aceptar. Esto evita aceptar A10 usando un Snapshot
+   que no contenga exactamente la evidencia de la fase.
+5. **A11:** `accept_authorization_phase()` exige autorización SCC ALLOW activa,
+   no revocada ni expirada, para el mismo proyecto y el Snapshot ID/digest exactos.
+   La evidencia de autorización se canoniza y su digest se valida antes de
+   aceptar A11.
+6. **A12:** la operación `accept_route_a_execution()` valida referencias de
+   Snapshot, autorización, intent, evidencia CAYU y artefacto; requiere separación
+   entre identidad de ejecución, verificación QCID y aceptación SCC. Después
+   registra la aceptación y la fase A12. El replay está diseñado para ser
+   idempotente, pero las pruebas actuales de reinicio que usan stores simulados
+   **no demuestran todavía recuperación durable real de SQLite tras reiniciar
+   procesos**.
+
+El gate de preparación de ejecución requiere A1–A10. A11 es el gate de autorización
+y A12 es verificación/aceptación posterior; no se introduce circularidad haciendo
+que el dispatch dependa de A11 para poder crear la autorización que A11 valida.
+
+### 24.43.3 CI del HEAD vigente
+
+Workflow Tests, run `52172831174`, HEAD
+`497b40911ffbc36ff192e1fbe4f8f6cb6aae964a`: **4/4 jobs SUCCESS**.
+
+- `cayu-app (tests + check + OPC ArtifactStore)`: SUCCESS.
+- `scc-container (build + isolated liveness smoke)`: SUCCESS.
+- `opc_agents (unit tests; adapter tests in cayu-app)`: SUCCESS.
+- `scc_governance (imported SCC core tests)`: SUCCESS.
+
+Este resultado valida las suites ejecutadas sobre ese SHA, incluido el test fixture
+actualizado para el binding de evidencia A10 al Snapshot. No equivale a una
+corrida E2E integral SCC → CAYU → SCC y no habilita producción.
+
+### 24.43.4 Brechas que siguen abiertas; no volver a auditar lo ya confirmado
+
+El trabajo siguiente debe concentrarse en estas brechas concretas:
+
+1. Sustituir las pruebas simuladas de recuperación A12 por pruebas con SQLite
+   file-backed, cierre/reapertura de conexiones y reinicio real del proceso en
+   los límites durables pertinentes.
+2. Completar y ejecutar una E2E multiproceso que incluya SCC HTTP independiente,
+   CAYU HTTP, worker nativo, SQLite persistente, ArtifactStore real, receipt v2,
+   readback, reconciliación, QCID, aceptación SCC, replay y recuperación tras
+   interrupción. La prueba HTTP cross-process existente que cubre autenticación
+   y transporte no debe describirse como ejecución integral CAYU.
+3. Verificar idempotencia de dispatch ante petición duplicada y respuesta perdida,
+   asegurando que un replay consuma la autorización original y no cree una
+   segunda autorización ni una segunda ejecución.
+4. Mantener diferenciadas las reglas de B y C y comprobar cada una contra su
+   documentación y pruebas específicas antes de cambiar cualquier política.
+
+No reabrir auditorías de las cuatro suites que ya terminaron SUCCESS en el run
+indicado salvo que cambie el código cubierto, falle CI o aparezca evidencia
+concreta de regresión. La documentación debe registrar el SHA y el alcance de
+cada prueba para evitar trasladar resultados entre commits.
+
+### 24.43.5 Estado ejecutivo al punto de corte
+
+| Elemento | Estado verificable |
+|---|---|
+| Rama/HEAD | `feature/opc-agent-catalog-v1` / `497b40911ffbc36ff192e1fbe4f8f6cb6aae964a` |
+| CI del HEAD | 4/4 SUCCESS — run `52172831174` |
+| A10 Snapshot/evidencia | Binding exacto implementado y cubierto por fixture/test; CI del HEAD verde |
+| A11 autorización | Gate de autorización exacta implementado; sujeto a E2E integral |
+| A12 aceptación | Flujo implementado; recuperación durable real SQLite pendiente |
+| Ruta B | Caso de intervención de producto/activo existente; contrato B1–B7 independiente |
+| Ruta C | Caso híbrido NEW/EXISTING/SHARED; contrato C1–C12 independiente |
+| E2E integral SCC → CAYU → SCC | Pendiente; no acreditada por el CI de suites |
+| Producción | No habilitada por este estado |
+
+**Regla de continuidad:** tomar este punto de corte como base. No repetir inventarios,
+auditorías generales ni rediseños de capacidades ya confirmadas. Avanzar sobre las
+brechas enumeradas y actualizar esta sección solo cuando haya un cambio de código,
+prueba o decisión verificable.
