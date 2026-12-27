@@ -2498,3 +2498,19 @@ Corregido:
 - `e906bd5ec392e4d60406438f8c91261469c07e6c`: pruebas negativas de aceptación con Snapshot, digest, autorización, intent y verification_id no coincidentes.
 
 La ejecución CI de estos dos commits aún debe confirmar la corrección. El último fallo medido fue 1 test fallido y 776 aprobados, 48 subtests aprobados; causa exacta: `IndexError: No item with that key` en el control de proyecto del Snapshot.
+
+
+### Ledger A1–A12: serialización de aceptación concurrente
+
+Se cerró una condición de carrera en `SQLiteRouteALedger.accept()`. Antes, la validación de la fase predecesora ocurría en una lectura separada de la inserción. Dos solicitudes concurrentes podían validar contra una lectura obsoleta y competir por insertar la misma fase; la PK impedía duplicar filas, pero el segundo camino podía terminar en `sqlite3.IntegrityError` no traducido y el chequeo de secuencia no era una única operación serializable.
+
+Ahora:
+- La validación de fase anterior, replay inmutable y escritura se ejecutan dentro de una transacción `BEGIN IMMEDIATE`.
+- Replay exacto concurrente devuelve el mismo registro.
+- Digest o decisor distinto sigue rechazándose como decisión inmutable.
+- Prueba concurrente con 16 llamadas y 8 workers comprueba una sola fila A2 y un mismo `decided_at`.
+
+Commits:
+- `95458ffea0cbe2fd28b4bbb671e847ae9404eb11`: serialización transaccional de fase.
+- `fbc3118236a0bed39585b18fcbfaef877e0734ce`: prueba de replay concurrente.
+- El workflow de CI para la corrección SQL de A12 y el workflow del nuevo incremento de concurrencia deben completarse antes de declarar aprobado el HEAD.
