@@ -204,6 +204,12 @@ class DesignStandardStore:
                 created_by TEXT NOT NULL, created_at TEXT NOT NULL,
                 UNIQUE(project_id, revision)
             );
+            CREATE TABLE IF NOT EXISTS design_execution_bindings(
+                snapshot_id TEXT PRIMARY KEY REFERENCES design_snapshots(snapshot_id),
+                snapshot_digest TEXT NOT NULL,
+                authorization_id TEXT NOT NULL,
+                bound_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS design_verifications(
                 verification_id TEXT PRIMARY KEY, snapshot_id TEXT NOT NULL REFERENCES design_snapshots(snapshot_id),
                 snapshot_digest TEXT NOT NULL, authorization_id TEXT NOT NULL, intent_id TEXT NOT NULL,
@@ -317,10 +323,9 @@ class DesignStandardStore:
         project_id = _required(project_id, "project_id")
         evidence_json = _json(evidence)
         with closing(self._connect()) as conn:
-            # Phase 10 delegates to the existing authorization store on another
-            # connection; do not hold a SQLite write lock across that call.
-            if phase < 10:
-                conn.execute("BEGIN IMMEDIATE")
+            # All phase writes, including A11 authorization, share one SQLite
+            # transaction. This makes Snapshot binding and phase evidence atomic.
+            conn.execute("BEGIN IMMEDIATE")
             prior = conn.execute("SELECT * FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                  (project_id, route, phase)).fetchone()
             if prior:
@@ -348,9 +353,13 @@ class DesignStandardStore:
                 required = {"snapshot_id", "snapshot_digest", "authorization_id"}
                 if not required.issubset(evidence):
                     raise ValidationError("phase 10 requires exact Snapshot ID, digest and existing SCC authorization ID")
-                self.authorize_execution(snapshot_id=evidence["snapshot_id"],
-                                         snapshot_digest=evidence["snapshot_digest"],
-                                         authorization_id=evidence["authorization_id"])
+                self._authorize_execution_in_transaction(
+                    conn,
+                    snapshot_id=_required(evidence["snapshot_id"], "snapshot_id"),
+                    snapshot_digest=_required(evidence["snapshot_digest"], "snapshot_digest"),
+                    authorization_id=_required(evidence["authorization_id"], "authorization_id"),
+                    project_id=project_id,
+                )
             if phase == 11:
                 required = {"snapshot_id", "snapshot_digest", "acceptance_id"}
                 if not required.issubset(evidence):
@@ -570,40 +579,94 @@ class DesignStandardStore:
             row["digest"], row["status"], row["created_at"],
         )
 
-    def authorize_execution(self, *, snapshot_id: str, snapshot_digest: str,
-                            authorization_id: str) -> str:
-        """Validate and bind the existing SCC execution authorization; never mint one."""
+    def _authorize_execution_in_transaction(
+        self, conn: sqlite3.Connection, *, snapshot_id: str,
+        snapshot_digest: str, authorization_id: str, project_id: str | None = None,
+    ) -> str:
+        """Validate and bind the original SCC authorization in the caller transaction."""
         from datetime import datetime, timezone
-        from .execution_governance import ExecutionGovernanceStore
 
-        governance = ExecutionGovernanceStore(self.database)
-        authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
-        if authorization.decision != "ALLOW":
+        authorization = conn.execute(
+            """SELECT project_id,decision,snapshot_id,snapshot_digest_sha256,
+                      expires_at,revoked_at
+               FROM execution_authorizations WHERE authorization_id=?""",
+            (authorization_id,),
+        ).fetchone()
+        if authorization is None:
+            raise NotFoundError(f"Authorization not found: {authorization_id}")
+        if authorization["decision"] != "ALLOW":
             raise ConflictError("existing SCC execution authorization is not ALLOW")
-        if authorization.revoked_at is not None:
+        if authorization["revoked_at"] is not None:
             raise ConflictError("existing SCC execution authorization has been revoked")
-        expiry = datetime.fromisoformat(authorization.expires_at.replace("Z", "+00:00"))
+        try:
+            expiry = datetime.fromisoformat(authorization["expires_at"].replace("Z", "+00:00"))
+        except (TypeError, ValueError):
+            raise ConflictError("existing SCC execution authorization expiry is invalid") from None
         if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
             raise ConflictError("existing SCC execution authorization is expired or invalid")
-        if authorization.snapshot_id != snapshot_id:
+        if authorization["snapshot_id"] != snapshot_id:
             raise ConflictError("existing SCC authorization references a different Snapshot ID")
-        if authorization.snapshot_digest_sha256 != snapshot_digest:
+        if authorization["snapshot_digest_sha256"] != snapshot_digest:
             raise ConflictError("existing SCC authorization references a different Snapshot digest")
+
+        snapshot = conn.execute(
+            "SELECT project_id,digest,status FROM design_snapshots WHERE snapshot_id=?",
+            (snapshot_id,),
+        ).fetchone()
+        if snapshot is None:
+            raise NotFoundError("design snapshot not found")
+        if snapshot["digest"] != snapshot_digest:
+            raise ConflictError("snapshot digest mismatch")
+        if project_id is not None and snapshot["project_id"] != project_id:
+            raise ConflictError("phase project does not own the authorized Snapshot")
+        if authorization["project_id"] != snapshot["project_id"]:
+            raise ConflictError("SCC authorization and Snapshot belong to different projects")
+
+        binding = conn.execute(
+            """SELECT snapshot_digest,authorization_id
+               FROM design_execution_bindings WHERE snapshot_id=?""",
+            (snapshot_id,),
+        ).fetchone()
+        if binding is not None:
+            if (binding["snapshot_digest"] != snapshot_digest
+                    or binding["authorization_id"] != authorization_id):
+                raise ConflictError("Snapshot is already bound to a different authorization scope")
+            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
+                raise ConflictError("Snapshot binding exists with an incompatible Snapshot state")
+            return authorization_id
+        if snapshot["status"] != "FROZEN":
+            raise ConflictError("Snapshot is not available for its first authorization binding")
+
+        conn.execute(
+            """INSERT INTO design_execution_bindings(
+                   snapshot_id,snapshot_digest,authorization_id,bound_at
+               ) VALUES(?,?,?,?)""",
+            (snapshot_id, snapshot_digest, authorization_id, utc_now()),
+        )
+        changed = conn.execute(
+            """UPDATE design_snapshots SET status='AUTHORIZED'
+               WHERE snapshot_id=? AND digest=? AND status='FROZEN'""",
+            (snapshot_id, snapshot_digest),
+        ).rowcount
+        if changed != 1:
+            raise ConflictError("Snapshot authorization was concurrently consumed or changed")
+        return authorization_id
+
+    def authorize_execution(self, *, snapshot_id: str, snapshot_digest: str,
+                            authorization_id: str) -> str:
+        """Validate and bind the existing SCC authorization; never mint one."""
+        snapshot_id = _required(snapshot_id, "snapshot_id")
+        snapshot_digest = _required(snapshot_digest, "snapshot_digest")
+        authorization_id = _required(authorization_id, "authorization_id")
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
-            snapshot = conn.execute("SELECT digest,status FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
-            if snapshot is None: raise NotFoundError("design snapshot not found")
-            if snapshot["digest"] != snapshot_digest: raise ConflictError("snapshot digest mismatch")
-            if snapshot["status"] != "FROZEN":
-                raise ConflictError("snapshot is not available for authorization")
-            changed = conn.execute(
-                "UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=? AND digest=? AND status='FROZEN'",
-                (snapshot_id, snapshot_digest),
-            ).rowcount
-            if changed != 1:
-                raise ConflictError("Snapshot authorization was concurrently consumed or changed")
+            result = self._authorize_execution_in_transaction(
+                conn, snapshot_id=snapshot_id, snapshot_digest=snapshot_digest,
+                authorization_id=authorization_id,
+            )
             conn.commit()
-        return authorization.authorization_id
+            return result
+
     def verify_execution(self, *, snapshot_id: str, snapshot_digest: str,
                          authorization_id: str, intent_id: str,
                          evidence: dict, verified_by: str) -> str:
