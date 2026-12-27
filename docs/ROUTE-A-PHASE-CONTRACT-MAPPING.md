@@ -169,3 +169,13 @@ La operación falla cerrada ante evidencia ausente, fase BLOCKED, digest distint
 ### Cierre del bypass directo A1–A7
 
 La API pública `SQLiteRouteALedger.accept()` ahora rechaza A1–A7. La única entrada de aceptación para esas fases es `accept_design_phase()`, que primero verifica evidencia persistida; el método interno de inserción no se expone como API de servicio. Se conserva la independencia entre quien registra la evidencia de diseño y quien toma la decisión SCC. Las pruebas cubren el intento de bypass directo. Los jobs disparados por los commits de esta serie aún deben terminar en el HEAD final antes de declarar CI verde.
+
+
+## Endurecimiento A8–A11 — 2026-12-27
+
+- **A8:** la aceptación canónica requiere evidencia READY persistida de la fase 7 de DesignStandard, digest idéntico y presencia de threat model, contratos de integración, estrategia de pruebas, clasificación de datos, controles de seguridad, privacidad, modos de fallo, observabilidad y referencias de evidencia. Se rechazan campos de control vacíos.
+- **A9:** la aceptación exige que `review_id` resuelva a una revisión formal persistida, `APPROVED`, del mismo proyecto y ruta A. La fase 8 READY aislada no basta.
+- **A10:** la aceptación exige un Snapshot técnico persistido para el mismo proyecto/ruta A, en estado congelado o posterior permitido, y recalcula SHA-256 del manifiesto para comprobar su integridad.
+- **A11:** el gate de autorización ahora requiere A1–A10, no A1–A11. Tras emitir la autorización SCC, el flujo persiste evidencia A11 canónica ligada a `snapshot_id`, digest exacto, `authorization_id` y `request_id`; comprueba decisión ALLOW, revocación, expiración y scope de Snapshot antes de aceptar A11. La API pública del ledger no puede insertar A8–A11 directamente.
+
+La autorización no se considera A11 aceptada antes de existir. El control de fase A11 se registra después de la autorización real. Las pruebas de estos cambios requieren cierre del CI en el HEAD final.
