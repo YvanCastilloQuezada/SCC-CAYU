@@ -379,18 +379,3 @@ Construir el harness E2E con dos procesos:
 La prueba debe invocar el POST CAYU real; no llamar directamente submit_opportunity_evaluation desde el test runner. Esto valida la ruta HTTP de producción de CAYU sin usar el servidor antiguo.
 
 Después de recibir task_id, el harness espera el worker nativo, consulta el GET readback y valida receipt/artifact. Un workflow determinista de test puede sustituir inferencia externa, pero no task store, router, dispatcher, SCC adapter ni worker.
-
-## Wiring del runtime CAYU en deployment SCC — 2026-12-27
-
-Se modificó `scc_core.server.create_deployment_app()` para reutilizar el factory existente `build_cayu_scc_integration()` cuando está configurado `CAYU_BASE_URL`. El runtime adapter y el `GovernedDispatchCoordinator` quedan inyectados en `SCCService`; no se creó un segundo dispatcher ni se arranca ningún worker desde el servidor SCC.
-
-La configuración conserva cierre seguro:
-- Sin `CAYU_BASE_URL`, SCC mantiene `_UnavailableRuntime` y no crea integración CAYU.
-- Con `CAYU_BASE_URL`, se construye el transporte CAYU existente con las credenciales y task type de entorno.
-- `cayu_execution_enabled` permanece `False` por defecto.
-- La política predeterminada sigue siendo `DenyByDefaultExecutionPolicy`; configurar URL y credenciales no autoriza ejecución.
-- Para habilitar dispatch se requieren explícitamente una instancia de política confiable y el flag de habilitación. No se ha habilitado desde este cambio.
-
-Se añadió una prueba de factory que comprueba que la integración se solicita cuando existe configuración CAYU y que la habilitación de ejecución permanece desactivada. El cambio está en validación CI; todavía no se declara probado hasta que el workflow del nuevo HEAD termine.
-
-**Límite que permanece:** el transporte genérico todavía requiere verificar contra un host CAYU 0.28.0 real los endpoints `GET /api/task-types`, `POST /api/tasks` y `GET /api/tasks/{task_id}`, la autenticación, el tipo `scc.execute` y la persistencia compartida con el worker. Este wiring no acredita por sí mismo el contrato HTTP del host, receipt, identidad del ejecutor ni E2E.
