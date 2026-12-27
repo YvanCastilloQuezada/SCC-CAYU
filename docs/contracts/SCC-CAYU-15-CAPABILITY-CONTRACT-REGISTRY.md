@@ -149,7 +149,7 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 **Eventos:** OptimizationCaseOpened, AlternativesCompared, RecommendationIssued, AuthorizationLinked, OutcomeMeasured.  
 **Rechazos:** evidencia insuficiente, alternativas sin comparabilidad, falta de supuestos o autorización para side effect.  
 **Evidencia:** test específico de completitud/orden de nueve pasos y test de resultado posterior.  
-**Brecha:** las clases Recommendation/Scenario existentes no demuestran por sí solas que el expediente de nueve pasos sea un único contrato validado end-to-end. Este contrato fija el shape lógico; falta verificación de su implementación unificada.
+**Código contractual añadido:** `scc_core.project_optimization_contract.ProjectOptimizationContract` (v1.0.0), con validación al construir y pruebas negativas para evidencia, dimensiones comparativas, autoridad SCC y resultado posterior. El motor `ProjectRecommendationEngine` ya produce la proyección de nueve pasos y conserva el resultado posterior en registros. La prueba añadida valida el contrato tipado; la suite CI debe confirmar el incremento.
 
 ### C08 — Rutas A/B/C y lifecycle
 
@@ -159,11 +159,11 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 **Operaciones:** classify route, define lifecycle plan, evaluate phase, pass/fail gate, replan, transition.  
 **Entrada:** project_id, route_id (A/B/C), lifecycle_stage_id, phase_id, gate_id, evidence_refs, decision_ref.  
 **Salida:** route plan, ordered phases, gate criteria, gate assessment, next permitted transition.  
-**Invariantes:** A = producto nuevo; B = mejora de producto existente; C = incorporación de capacidades a plataforma existente. Mantener las nueve etapas generales separadas de las doce fases/gates de cada ruta y de las catorce etapas/ doce gates de AI Software Factory. QC transversal no sustituye gates. Transición solo con evidencia/decisión requeridas.  
+**Invariantes:** A = producto nuevo; B = mejora de producto existente; C = incorporación de capacidades a plataforma existente. Mantener las nueve etapas generales separadas de las doce fases/gates de cada ruta y de las catorce etapas/doce gates de AI Software Factory. **Nomenclatura obligatoria:** estas rutas A/B/C son rutas de ciclo de vida de proyecto. Las rutas A/B/C/D descritas en `docs/SCC-CAYU-INTEGRATION-CONTRACT.md` son canales de capacidad/runtime (IK_llama.cpp, OpenCode, agentes/frameworks, otros proveedores); no son las mismas rutas y no deben compartir el campo `route_id`. Usar `project_route_id` para ciclo de vida y `capability_route_id` para selección de runtime. QC transversal no sustituye gates. Transición solo con evidencia/decisión requeridas.  
 **Eventos:** RouteClassified, PhasePrepared, GatePassed, GateBlocked, RouteReplanned.  
 **Rechazos:** route ambiguity, lifecycle ID inválido, gate sin evidencia, transición no permitida.  
 **Evidencia:** tests route evaluation/lifecycle preparation y E2E de transición.  
-**Brecha:** el mapping documental no prueba que cada transición sea enforced por API/runtime; se requiere test de rechazo de bypass.
+**Brecha:** el mapping documental no prueba que cada transición sea enforced por API/runtime; se requiere test de rechazo de bypass. El contrato de lifecycle debe usar `project_route_id`; no reutilizar `route_id` de los canales de capacidad.
 
 ### C09 — Discovery y evaluación de inversión
 
