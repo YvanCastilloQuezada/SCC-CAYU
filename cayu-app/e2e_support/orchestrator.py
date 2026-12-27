@@ -419,6 +419,7 @@ def read_verified_cayu_artifact(
 def run_scc_governed_opportunity_http_cycle(
     scc_base_url: str,
     cayu_base_url: str,
+    intent_id: str,
     dispatch_payload: dict[str, Any],
     *,
     scc_token: str,
@@ -456,17 +457,11 @@ def run_scc_governed_opportunity_http_cycle(
     ):
         raise E2EProcessError("authorized_workstream_ids contains an invalid value")
 
-    intent_id = dispatch_payload.get("dispatch_intent_ref")
     if not isinstance(intent_id, str) or not intent_id.strip():
-        # The SCC endpoint takes the intent ID in the URL, not in the body.
-        intent_id = dispatch_payload.get("intent_id")
-    if not isinstance(intent_id, str) or not intent_id.strip():
+        raise E2EProcessError("intent_id must be a non-empty persisted SCC intent reference")
+    if any(field in dispatch_payload for field in ("dispatch_intent_ref", "intent_id")):
         raise E2EProcessError(
-            "dispatch intent ID must be supplied as dispatch_intent_ref or intent_id"
-        )
-    if "dispatch_intent_ref" in dispatch_payload or "intent_id" in dispatch_payload:
-        raise E2EProcessError(
-            "dispatch intent ID belongs in the URL and must not be duplicated in the payload"
+            "dispatch intent ID belongs in the SCC URL and must not be duplicated in the payload"
         )
 
     scc_root = scc_base_url.rstrip("/")
