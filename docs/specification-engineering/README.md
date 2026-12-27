@@ -176,3 +176,7 @@ The first native specialist execution reached result persistence but CAYU reject
 ### Descubrimiento del worker por el CLI nativo — 2026-12-27
 
 Se añadió una regresión que usa `resolve_worker_project("specification")` y `_load_worker_target` de CAYU 0.28.0 sobre el pyproject.toml real del proyecto. Comprueba que el CLI resuelve el nombre `specification`, obtiene el entry point `operations.specification_worker:run_specification_worker`, respeta el proceso único declarado y carga exactamente la función implementada. Esto verifica descubrimiento y resolución de la configuración por el CLI; no simula ni afirma todavía el arranque de un proceso supervisado ni un despliegue. La prueba de ejecución directa del worker continúa separada.
+
+### Corrección del contrato de entrada del worker — 2026-12-27
+
+La prueba de descubrimiento por el CLI nativo encontró que el entry point público aceptaba argumentos opcionales de test además de `(app, stop)`. CAYU 0.28.0 valida estrictamente dos parámetros posicionales requeridos. Se separó el runner acotable de pruebas (`_run_specification_worker`) del entry point público (`run_specification_worker(app, stop)`), que delega al mismo runner y conserva TaskStore, leases y recuperación. El test de ejecución usa el helper interno; la prueba de descubrimiento carga y valida el entry point público. No se añade otro worker runtime.
