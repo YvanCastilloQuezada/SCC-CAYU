@@ -595,6 +595,51 @@ def test_http_cycle_rejects_terminal_task_bound_to_another_dispatch_intent(monke
         raise AssertionError("cycle must reject a task bound to another dispatch intent")
 
 
+def test_governed_dispatch_recovers_when_first_http_response_is_lost(monkeypatch):
+    import urllib.error
+    import e2e_support.orchestrator as orchestrator
+
+    payload = {
+        "project_id": "project-recovery-001",
+        "plan_id": "plan-recovery-001",
+        "scc_task_id": "task-recovery-001",
+        "request_id": "request-recovery-001",
+        "authorization_ref": "authorization-original-001",
+        "request_digest": "a" * 64,
+        "idea": "Recover the exact already-authorized dispatch.",
+        "context": {"snapshot": "immutable"},
+        "snapshot_id": "snapshot-recovery-001",
+        "snapshot_digest_sha256": "b" * 64,
+        "authorized_workstream_ids": ["opportunity-assessment"],
+    }
+    calls = []
+
+    def fake_http_json(method, url, *, body=None, bearer_token=None, timeout=10.0):
+        calls.append((method, url, body, bearer_token, timeout))
+        if len(calls) == 1:
+            # The remote SCC may have committed the dispatch before the
+            # connection failed; the caller must replay the identical request.
+            raise urllib.error.URLError("response connection dropped")
+        return 202, {
+            "task_id": "cayu-task-recovered-001",
+            "dispatch_intent_ref": "intent-recovery-001",
+            "status": "SUBMITTED",
+        }
+
+    monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
+    status, response = orchestrator.post_exact_request_with_recovery(
+        "http://127.0.0.1:8700/v1/execution-dispatch-intents/intent-recovery-001/dispatch",
+        payload,
+        bearer_token="original-scc-token",
+    )
+
+    assert status == 202
+    assert response["task_id"] == "cayu-task-recovered-001"
+    assert len(calls) == 2
+    assert calls[0] == calls[1]
+    assert calls[0][2] is payload
+
+
 def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(monkeypatch):
     import e2e_support.orchestrator as orchestrator
 
