@@ -26,7 +26,7 @@ from .errors import (
     RuntimeUnavailableError, ValidationError,
 )
 from .identity import AuthenticatedPrincipal
-from .models import OperationStatus, TaskStatus
+from .models import OperationRequest, OperationStatus, TaskStatus, new_id
 from .planning import PlannedTask
 from .project_director import ProjectDirectorStore
 from .service import SCCService
@@ -670,6 +670,9 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             reserved_cost_microunits=reserved_cost,
         )
 
+        from .models import OperationRequest, new_id
+        from .governed_dispatch import GovernedDispatchCoordinator
+
         if intent.state == "SUBMITTED" and intent.runtime_execution_id:
             return {
                 "task_id": intent.runtime_execution_id,
@@ -677,18 +680,93 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 "status": "SUBMITTED",
                 "recovered": True,
             }, "202 Accepted"
-        if intent.state not in {"PREPARED", "CLAIMED", "SUBMISSION_STARTED", "UNKNOWN"}:
-            raise ConflictError("Dispatch intent is not in a dispatchable state")
+        # An uncertain external outcome must be reconciled, never blindly resent.
+        if intent.state != "PREPARED":
+            raise ConflictError(
+                "Dispatch intent has advanced; reconcile its runtime outcome before retrying"
+            )
 
+        worker_id = f"scc-http-dispatcher:{principal.issuer}:{principal.principal_id}"
+        claim = governance.claim_intent(
+            intent_id, worker_id=worker_id, lease_seconds=60
+        )
         payload = dict(body)
         payload["dispatch_intent_ref"] = intent_id
-        result = _submit_to_cayu(payload)
-        if result.get("dispatch_intent_ref") != intent_id:
-            raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
-        if not isinstance(result.get("task_id"), str) or not result["task_id"].strip():
-            raise RuntimeUnavailableError("CAYU returned no runtime task identity")
-        if result.get("status") != "SUBMITTED":
-            raise RuntimeUnavailableError("CAYU did not confirm task submission")
+        operation_request = OperationRequest(
+            operation_id=new_id("op"),
+            idempotency_key=intent.idempotency_key,
+            project_id=intent.project_id,
+            task_id=intent.task_id,
+            actor_id=principal.principal_id,
+            action="opportunity.dispatch",
+            payload=payload,
+            payload_digest=service.store.digest_payload({
+                "project_id": intent.project_id,
+                "task_id": intent.task_id,
+                "actor_id": principal.principal_id,
+                "action": "opportunity.dispatch",
+                "payload": payload,
+            }),
+            created_at="",
+        )
+        operation, created = service.store.create_operation(operation_request)
+        if not created:
+            raise ConflictError(
+                "An operation already exists without a verified dispatch correlation"
+            )
+
+        # Reuse the canonical link schema and idempotency checks owned by the
+        # governed-dispatch coordinator; no second link registry is introduced.
+        linker = GovernedDispatchCoordinator(
+            store=service.store,
+            runtime=None,
+            governance=governance,
+            execution_enabled=False,
+            worker_id=worker_id,
+        )
+        linker._link_operation(
+            operation_id=operation.operation_id,
+            intent_id=intent_id,
+            project_id=intent.project_id,
+            idempotency_key=intent.idempotency_key,
+            request_digest=intent.request_digest,
+        )
+        governance.mark_submission_started(
+            intent_id, worker_id=worker_id, fencing_token=claim.fencing_token
+        )
+        try:
+            result = _submit_to_cayu(payload)
+            if result.get("dispatch_intent_ref") != intent_id:
+                raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
+            if not isinstance(result.get("task_id"), str) or not result["task_id"].strip():
+                raise RuntimeUnavailableError("CAYU returned no runtime task identity")
+            if result.get("status") != "SUBMITTED":
+                raise RuntimeUnavailableError("CAYU did not confirm task submission")
+        except Exception:
+            governance.mark_submission_unknown(
+                intent_id, worker_id=worker_id, fencing_token=claim.fencing_token
+            )
+            service.store.transition_operation(
+                operation.operation_id,
+                OperationStatus.UNKNOWN,
+                error_code="CAYU_SUBMISSION_OUTCOME_UNCERTAIN",
+            )
+            raise
+
+        governance.record_runtime_submission(
+            intent_id,
+            worker_id=worker_id,
+            fencing_token=claim.fencing_token,
+            runtime_name="cayu",
+            runtime_execution_id=result["task_id"],
+            status="QUEUED",
+        )
+        service.store.transition_operation(
+            operation.operation_id,
+            OperationStatus.QUEUED,
+            runtime_name="cayu",
+            runtime_execution_id=result["task_id"],
+        )
         return result, "202 Accepted"
 
     if method == "GET" and path.startswith("/v1/execution-authorizations/"):
