@@ -185,6 +185,29 @@ def _verify_dossier_structure(dossier: dict[str, Any]) -> None:
     ):
         raise ValidationError("Dossier GO recommendation violates deterministic acceptance gate")
 
+    reviewer = dossier.get("reviewer")
+    if not isinstance(reviewer, dict) or reviewer.get("agent_id") != "scc.reviewer":
+        raise ValidationError("Dossier independent reviewer attribution is invalid")
+    reviewer_record = dict(reviewer)
+    reviewer_digest = reviewer_record.pop("digest_sha256", None)
+    if not isinstance(reviewer_digest, str) or reviewer_digest != _sha256(_canonical_bytes(reviewer_record)):
+        raise ValidationError("Dossier independent reviewer digest mismatch")
+    text_field(reviewer_record.get("session_ref"), "reviewer.session_ref")
+    if reviewer_record.get("approved") is not True:
+        raise ValidationError("Dossier independent reviewer did not approve the evidence")
+    issues = reviewer_record.get("issues")
+    if not isinstance(issues, list):
+        raise ValidationError("Dossier reviewer issues must be a list")
+    for index, issue in enumerate(issues):
+        if not isinstance(issue, dict):
+            raise ValidationError(f"Dossier reviewer issue {index} must be an object")
+        if issue.get("severity") not in {"critical", "important", "minor"}:
+            raise ValidationError(f"Dossier reviewer issue {index} severity is invalid")
+        text_field(issue.get("description"), f"reviewer.issues[{index}].description")
+        if issue["severity"] in {"critical", "important"}:
+            raise ValidationError("Dossier independent reviewer has a blocking issue")
+    string_list(reviewer_record.get("suggestions"), "reviewer.suggestions")
+
 def verify_cayu_opportunity_evidence(
     raw: dict[str, Any],
     *,
