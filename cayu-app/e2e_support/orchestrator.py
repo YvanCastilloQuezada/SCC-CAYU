@@ -287,6 +287,45 @@ def submit_and_replay_cayu_opportunity(
     return first
 
 
+
+def run_cayu_opportunity_http_cycle(
+    base_url: str,
+    payload: dict[str, Any],
+    *,
+    dispatch_token: str,
+    readback_token: str,
+    expected_snapshot_id: str,
+    expected_snapshot_digest: str,
+    timeout: float = 120.0,
+) -> tuple[dict[str, Any], dict[str, Any], bytes]:
+    """Compose native dispatch, exact replay, terminal wait and verified readback.
+
+    SCC must have persisted and approved the payload before this function is
+    called. This function does not create governance records or authorizations.
+    """
+    submission = submit_and_replay_cayu_opportunity(
+        base_url, payload, bearer_token=dispatch_token
+    )
+    task = wait_for_cayu_terminal_task(
+        base_url,
+        submission["task_id"],
+        bearer_token=readback_token,
+        timeout=timeout,
+    )
+    projection, content = read_verified_cayu_artifact(
+        base_url,
+        task,
+        bearer_token=readback_token,
+        expected_snapshot_id=expected_snapshot_id,
+        expected_snapshot_digest=expected_snapshot_digest,
+    )
+    if task.get("id") != submission["task_id"]:
+        raise E2EProcessError("terminal CAYU task differs from the submitted task")
+    if task.get("input", {}).get("dispatch_intent_ref") != payload.get("dispatch_intent_ref"):
+        raise E2EProcessError("terminal CAYU task is not bound to the submitted dispatch intent")
+    return submission, projection, content
+
+
 def wait_for_cayu_terminal_task(
     base_url: str,
     task_id: str,
