@@ -2489,3 +2489,9 @@ Commit de corrección del bridge: `c743037fb8dd793253855629edaf65c1bc26d2b8`.
 ### Estado
 
 La corrección todavía no tiene resultado CI al registrar esta sección. No se declara aprobada la E2E. El siguiente control es comprobar que recuperan las pruebas unitarias de creación/replay nativo y SQLite, y que el ciclo HTTP multiproceso supera el despacho.
+
+
+Complemento de la sección 56:
+- `9373c10feed56ac6bad2de480e7f7220292bdf53`: los fixtures unitarios Route C se alinean con la retención de metadatos de autorización y Snapshot.
+- `faf801cb639ea060a7bf37b890dad0790f7317fe`: se añadieron aserciones explícitas para `authorization_id`, `authorization_request_digest` y `project_context_snapshot` en la entrada nativa de la tarea.
+- CI de estos commits: en cola o ejecución al registrar el complemento; todavía no hay resultado verde del HEAD actual.
