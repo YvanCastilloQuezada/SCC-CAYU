@@ -56,7 +56,7 @@ La interfaz está conectada a la navegación del frontend de CAYU. El render ini
 2. Corregir y formalizar precedencia/asociatividad, tolerancias y errores numéricos.
 3. Ampliar catálogo de unidades con factores y reglas de conversión revisadas.
 4. Definir contratos versionados `quantity.v1`, `calculation-result.v1`, `plot-series.v1` y `scene-model.v1`.
-5. Sustituir la proyección esquemática por WebGL y geometría paramétrica.
+5. Ampliar el renderer WebGL con cámara orbital, geometría paramétrica, picking y herramientas de medición.
 6. Validar accesibilidad, rendimiento y casos de uso con profesionales AEC.
 
 Este incremento es un prototipo funcional inicial del núcleo y la interfaz, no una calculadora profesional terminada ni una autorización de ejecución productiva.
