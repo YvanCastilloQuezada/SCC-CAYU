@@ -575,3 +575,41 @@ def test_verify_execution_persists_and_replays_exact_verification(tmp_path, monk
             (snapshot.snapshot_id, "intent-a12"),
         ).fetchall()
     assert rows == [(first,)]
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("snapshot_id", "another-snapshot"),
+        ("snapshot_digest", "f" * 64),
+        ("authorization_id", "another-authorization"),
+        ("intent_id", "another-intent"),
+        ("verification_id", "missing-verification"),
+    ],
+)
+def test_accept_rejects_evidence_not_bound_to_persisted_verification(
+    tmp_path, field, value
+):
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+    persist_test_execution_verification(db, snapshot)
+    evidence = {
+        "verification_id": "verification-test",
+        "snapshot_id": snapshot.snapshot_id,
+        "snapshot_digest": snapshot.digest,
+        "authorization_id": "authorization-test",
+        "intent_id": "intent-test",
+        "qcid": {"assessment_id": "qcid-test"},
+    }
+    evidence[field] = value
+    with pytest.raises(ConflictError):
+        store.accept(
+            snapshot_id=snapshot.snapshot_id,
+            snapshot_digest=snapshot.digest,
+            result="ACCEPTED",
+            evidence=evidence,
+            accepted_by="independent-acceptor",
+        )
