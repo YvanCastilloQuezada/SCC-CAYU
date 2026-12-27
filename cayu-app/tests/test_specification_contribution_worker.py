@@ -186,37 +186,42 @@ def test_specification_worker_runs_runtime_preflight_before_polling():
 
     asyncio.run(exercise())
 
-def test_e2e_provider_emits_valid_specification_contribution():
+def test_e2e_provider_uses_actual_cayu_request_metadata_for_specialist_identity():
     from types import SimpleNamespace
+    import pytest
+
     from e2e_support.runtime import _structured_result
 
-    request = SimpleNamespace(messages=[
-        SimpleNamespace(
-            role=SimpleNamespace(value="user"),
-            content=[SimpleNamespace(text=(
-                "Return a structured specialist contribution conforming to "
-                "scc.specification.contribution.v1"
-            ))],
+    # Mirrors the fields CAYU's ModelRequest exposes to ModelProvider.stream().
+    # The prompt/messages deliberately contain no agent or contract markers.
+    def request(agent_id):
+        return SimpleNamespace(
+            messages=[],
+            tools=[],
+            options={
+                "structured_output": {
+                    "name": "scc_specification_contribution",
+                    "json_schema": {
+                        "type": "object",
+                        "required": ["contract", "contributor_agent_id", "requirements"],
+                    },
+                },
+                "agent_metadata": {"scc_agent_id": agent_id},
+            },
         )
-    ])
-    result = _structured_result(request)
-    assert result["contract"] == "scc.specification.contribution.v1"
-    assert result["project_id"] == "PROJECT-SPEC-E2E"
-    assert result["contributor_agent_id"] == "sdlc.business_analyst"
-    assert result["requirements"][0]["requirement_id"] == "E2E-BA-001"
 
-    architecture_request = SimpleNamespace(messages=[
-        SimpleNamespace(
-            role=SimpleNamespace(value="user"),
-            content=[SimpleNamespace(text=(
-                "Solution architecture. Define component boundaries and "
-                "verifiable technical interfaces. Return scc.specification.contribution.v1"
-            ))],
-        )
-    ])
-    architecture_result = _structured_result(architecture_request)
+    business_result = _structured_result(request("sdlc.business_analyst"))
+    assert business_result["contract"] == "scc.specification.contribution.v1"
+    assert business_result["contributor_agent_id"] == "sdlc.business_analyst"
+    assert business_result["requirements"][0]["requirement_id"] == "E2E-BA-001"
+
+    architecture_result = _structured_result(request("sdlc.solution_architect"))
     assert architecture_result["contributor_agent_id"] == "sdlc.solution_architect"
     assert architecture_result["requirements"][0]["requirement_id"] == "E2E-SA-001"
+
+    # Missing or unknown identity must fail closed; never silently impersonate BA.
+    with pytest.raises(ValueError, match="unsupported E2E specialist identity"):
+        _structured_result(request("sdlc.unassigned_agent"))
 
 
 def test_specification_worker_executes_task_in_independent_process_and_reopens_sqlite(tmp_path, monkeypatch):
