@@ -48,9 +48,12 @@ From `cayu-app`, using the project's selected Python environment:
 python -m pytest tests/test_opportunity_e2e_support.py -q
 ```
 
-This command has not been executed by the remote repository edit operation.
-A green result must be recorded against the exact resulting commit before this
-increment is considered validated.
+The remote CI run `Tests #2800` completed successfully for exact code
+HEAD `ce6bf3a600e5dbc3b8fb298be4980776f317f852`. The SCC Governance,
+CAYU App, OPC Agents, and SCC Container jobs all completed with
+`success`. This validates the committed suites and container liveness smoke
+test; it does not establish that the live three-process governed dispatch
+scenario below has executed.
 
 ## Remaining integration gates
 
@@ -72,7 +75,8 @@ increment is considered validated.
 
 ## Status
 
-Implementation and stronger readback assertions added. The earlier CI run
-validated the previous code HEAD, not these latest commits. The latest code
-HEAD still requires a new green CI run; no live three-process E2E has been
-executed in this remote-edit session.
+Implementation and stronger readback assertions added. CI run `Tests #2800`
+passed on exact code HEAD `ce6bf3a600e5dbc3b8fb298be4980776f317f852`
+across SCC Governance, CAYU App, OPC Agents, and SCC Container. No live
+three-process SCC-governed dispatch E2E has yet been executed in this
+remote-edit session; the integration gates above remain open.
