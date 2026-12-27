@@ -670,16 +670,10 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             reserved_cost_microunits=reserved_cost,
         )
 
-        from .governed_dispatch import GovernedDispatchCoordinator
-
-        # CAYU owns the fenced submission lifecycle. Its native endpoint claims
-        # the intent, records the deterministic task identity in SCC, and then
-        # creates/replays the task under CAYU's durable TaskCreationOperation
-        # receipt. SCC must not pre-claim the same intent here.
+        # CAYU owns the fenced submission lifecycle. SCC atomically persists
+        # the operation and its existing dispatch link in one SQLite transaction.
         payload = dict(body)
         payload["dispatch_intent_ref"] = intent_id
-        # Persist the exact authorization correlation and immutable Snapshot
-        # from SCC's own stores. The HTTP caller cannot substitute these records.
         payload["authorization_id"] = authorization.authorization_id
         payload["authorization_request_digest"] = authorization.request_digest
         if intent.snapshot_id:
@@ -708,22 +702,9 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             }),
             created_at="",
         )
-        operation, _created = service.store.create_operation(operation_request)
-
-        # Reuse the canonical link schema and idempotency checks. An exact replay
-        # resolves the original operation rather than creating a second one.
-        linker = GovernedDispatchCoordinator(
-            store=service.store,
-            runtime=None,
-            governance=governance,
-            execution_enabled=False,
-            worker_id=f"scc-http-dispatcher:{principal.issuer}:{principal.principal_id}",
-        )
-        linker._link_operation(
-            operation_id=operation.operation_id,
+        operation, _created = service.store.create_governed_operation(
+            operation_request,
             intent_id=intent_id,
-            project_id=intent.project_id,
-            idempotency_key=intent.idempotency_key,
             request_digest=intent.request_digest,
         )
         try:
