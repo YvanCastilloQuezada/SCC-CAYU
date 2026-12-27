@@ -2179,3 +2179,19 @@ Añadir la prueba funcional al módulo E2E existente o al módulo de integració
 La factory determinista de modelos es admisible para esta prueba de integración técnica, pero el resultado debe etiquetarse como ejecución de prueba, no como validación profesional AEC ni inferencia real.
 
 **Estado:** CI del HEAD aprobado; arranque de tres procesos probado; E2E funcional de negocio no implementada/ejecutada; aceptación integral NO APROBADA.
+
+
+## 45. Decisiones de política SCC para transiciones de ciclo de vida — 2026-12-27
+
+Se implementó en el ledger canónico SQLiteGovernanceStore soporte para dos identidades de decisión diferenciadas:
+
+- HUMAN: conserva los roles scc.governance.approve y scc.governance.transition.
+- POLICY: requiere identidad resuelta por el PrincipalResolver de confianza y roles separados scc.governance.policy.evaluate y scc.governance.policy.transition.
+
+Las decisiones POLICY deben comenzar su justificación con SCC_POLICY_VERSION:; el actor, tipo, justificación, alcance y digest forman parte del registro inmutable. Se amplió el CHECK SQLite para HUMAN/POLICY mediante la migración del ledger existente, preservando registros, claves foráneas, índices y triggers append-only. La migración se vuelve a ejecutar cuando el esquema todavía no admite POLICY.
+
+El servicio de ciclo de vida y la autorización C11 aceptan decisiones APPROVED de ambos tipos, pero mantienen la validación de contrato, scope, digest, transición persistida y vinculación exacta. No se falsifican aprobaciones humanas.
+
+IMPORTANTE: esta implementación habilita la identidad POLICY en el ledger; no activa por sí sola una identidad POLICY en el deployment. La configuración del PrincipalResolver debe provisionar una credencial interna no expuesta al cliente, con permisos limitados por proyecto y entorno. Tampoco se ha demostrado todavía la E2E de Ruta C ni el arranque multiproceso de negocio.
+
+Pruebas añadidas: cobertura de decisión POLICY, versión de política obligatoria, permisos diferenciados y transición persistida. Pendiente de resultado CI para este HEAD.
