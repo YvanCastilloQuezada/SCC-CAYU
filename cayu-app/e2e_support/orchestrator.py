@@ -53,6 +53,33 @@ def wait_for_http(url: str, process: subprocess.Popen[Any], *, timeout: float = 
     raise E2EProcessError(f"Service health timeout for {url}: {last_error}")
 
 
+def wait_for_file(
+    path: str | Path,
+    process: subprocess.Popen[Any],
+    *,
+    timeout: float = 20.0,
+) -> None:
+    """Wait for an explicit child-process readiness marker, not process creation."""
+    marker = Path(path)
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if marker.is_file():
+            return
+        if process.poll() is not None:
+            stderr = ""
+            if process.stderr is not None:
+                try:
+                    stderr = process.stderr.read()[-4000:]
+                except (OSError, ValueError):
+                    pass
+            raise E2EProcessError(
+                f"Process exited before readiness marker {marker} "
+                f"(code={process.returncode}): {stderr}"
+            )
+        time.sleep(0.05)
+    raise E2EProcessError(f"Process readiness timeout; marker not created: {marker}")
+
+
 def http_json(
     method: str,
     url: str,
@@ -143,7 +170,21 @@ class ThreeProcessHarness:
         raise E2EProcessError(f"CAYU machine router did not become ready; last status={last_status}")
 
     def start_worker(self) -> subprocess.Popen[Any]:
-        return self._start("cayu-worker")
+        marker = self.environment.get("SCC_CAYU_E2E_WORKER_READY_FILE", "").strip()
+        if not marker:
+            raise E2EProcessError(
+                "SCC_CAYU_E2E_WORKER_READY_FILE must point to a per-run readiness marker"
+            )
+        marker_path = Path(marker).expanduser().resolve()
+        marker_path.parent.mkdir(parents=True, exist_ok=True)
+        marker_path.unlink(missing_ok=True)
+        process = self._start("cayu-worker")
+        try:
+            wait_for_file(marker_path, process)
+        except Exception:
+            self.close()
+            raise
+        return process
 
     def close(self) -> None:
         for process in reversed(self.processes):
