@@ -52,30 +52,29 @@ No crear un segundo motor, task engine, scheduler, worker pool, model router, me
 
 ## Implementation status
 
-The SCC–CAYU integration is implemented and validated. The following components are in `main`:
+The repository contains SCC governance components and a native CAYU 0.28.0 opportunity worker integration. Component presence and unit/contract tests do not establish a complete live E2E execution or production readiness.
 
-- **SCC governance**: `packages/scc_governance/src/scc_core/` with `api.py`, `execution_governance.py`, `budget_ledger.py`, `motor_registry.py`, `workload_auth.py`, `security_gate.py`, `observation_store.py`, `route_evaluation.py`, `governance_decisions.py`.
-- **SCC server**: `scripts/run_scc_server.py` (threaded WSGI, loopback).
-- **CAYU HTTP server**: `cayu-app/scripts/run_cayu_http_server.py` (internal dispatch endpoint).
-- **CAYU worker**: `cayu-app/operations/opportunity_worker.py` (5 OPC agents + `scc.reviewer`).
-- **Workflow**: `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py` (5 phases + `scc.reviewer`).
-- **Audit**: `scripts/audit_worker.py` (SHA-256 integrity).
-- **12 E2E stages**: route decisions, discovery, prefactibility, feasibility, QCID, human decisions, replanifications.
-- **Security**: Security Gate (SkillSpector), TDD enforced, audit worker, observation store.
+Verified repository components include:
+- SCC governance package under `packages/scc_governance/src/scc_core/`.
+- SCC and CAYU HTTP integration entry points.
+- Native CAYU opportunity worker registered in `cayu-app/pyproject.toml`.
+- OPC opportunity workflow with five phases and an independent SCC reviewer contribution.
+- SQLite-backed governance stores, dispatch intents, observations and project records.
 
-### Validation
+### Validation boundary
 
-- `packages/opc_agents/tests`: 310 passed.
-- `packages/scc_governance/tests`: 7 passed (4 Sub-fase 2 + 3 Sub-fase 3).
-- `cayu-app/tests`: 71 passed (5 `test_opportunity_worker.py` + 68 others).
-- E2E Ruta A: dispatch returns 202, intent SUBMITTED, task created.
-- Workload identity: verified (claim, submission-started, runtime-submission).
-- Motor registry: verified (register_motor, bind_principal).
+- Historical package test counts in older commits are not current validation evidence for this branch HEAD.
+- HTTP dispatch returning 202 and a CAYU task being created prove submission only; they do not prove that the worker claimed or completed the task.
+- A complete E2E requires separate SCC and CAYU processes, the configured durable SQLite stores, both live inference endpoints, worker claim and execution, durable receipt readback, correlation checks and SCC reconciliation.
+- No production execution is enabled by this documentation update.
 
-### Known limitations
+### Operational requirements
 
-- The CAYU worker requires `psycopg` in `cayu-app/.venv` (installed by the setup script).
-- The `SCC_OPC_GPU3060_MODEL` and `SCC_OPC_GPU_A400_MODEL` must match the exact model IDs served by the local inference servers (`/v1/models`).
-- The `SCC_WORKLOAD_TOKEN_KEYS` must include `secret`, `issuer`, `principal_id`, `motor_id`, and `permissions`.
-- The `MotorRegistry` must have the motor registered and the principal bound before the worker can claim tasks.
+- CAYU server and worker must share the same durable CAYU SQLite database and ArtifactStore configuration.
+- SCC must use one durable SQLite database path consistently across API, worker and observation components.
+- GPU preflight requires exact model identity matching the IDs served by `/v1/models`; do not weaken this check to accept an unexpected model or quantization.
+- Worker logs are flushed JSONL diagnostics. Missing worker startup events should be investigated as process-launch/configuration failures, not attributed to output buffering without evidence.
+- The CAYU native task lease is 1800 seconds in the current worker implementation; do not confuse it with SCC dispatch-intent claim leases.
+- SQLite is the selected persistence backend. Do not require PostgreSQL/psycopg for this architecture.
 
+For the current operational contract, see [SCC-CAYU opportunity worker](docs/SCC_CAYU_OPPORTUNITY_WORKER.md) and [canonical E2E route](00-RUTA-COMPLETA-E2E-SCC-CAYU.md).
