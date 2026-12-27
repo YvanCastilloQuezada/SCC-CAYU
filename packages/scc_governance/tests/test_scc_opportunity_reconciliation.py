@@ -664,16 +664,19 @@ def _persisted_resolver_fixture(tmp_path):
         snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
         authorized_workstream_ids=[],
     )
+    context = {
+        "snapshot_id": snapshot["snapshot_id"],
+        "snapshot_digest": snapshot["snapshot_digest"],
+    }
     payload = {
         "plan_id": plan.plan_id,
+        "request_id": "request-resolver-1",
+        "idea": "Evaluate the resolver opportunity",
+        "context": context,
         "authorization_id": authorization.authorization_id,
         "authorization_request_digest": authorization.request_digest,
         "dispatch_intent_ref": "intent-resolver-1",
         "project_context_snapshot": snapshot,
-        "context": {
-            "snapshot_id": snapshot["snapshot_id"],
-            "snapshot_digest": snapshot["snapshot_digest"],
-        },
     }
     request = OperationRequest(
         operation_id="op-resolver-1",
@@ -693,18 +696,15 @@ def _persisted_resolver_fixture(tmp_path):
         created_at="2026-12-25T00:00:00+00:00",
     )
     store.create_operation(request)
-    # dispatch_intent_ref is allocated after the dispatch digest and must
-    # therefore be excluded from the canonical pre-allocation digest.
-    digest_payload = dict(payload)
-    digest_payload.pop("dispatch_intent_ref", None)
-    dispatch_digest = store.digest_payload({
-        "principal_id": request.actor_id,
-        "project_id": request.project_id,
-        "plan_id": payload["plan_id"],
-        "task_id": request.task_id,
-        "action": request.action,
-        "payload": digest_payload,
-    })
+    from scc_core.execution_governance import opportunity_request_digest
+    dispatch_digest = opportunity_request_digest(
+        project_id=request.project_id,
+        plan_id=plan.plan_id,
+        scc_task_id=request.task_id,
+        request_id=payload["request_id"],
+        idea=payload["idea"],
+        context=payload["context"],
+    )
     with sqlite3.connect(database) as conn:
         conn.execute("""
             CREATE TABLE dispatch_operation_links (
