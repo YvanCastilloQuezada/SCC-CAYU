@@ -121,9 +121,32 @@ La igualdad numérica de B y C no elimina la distinción semántica entre fase, 
 6. En Route A, la decisión de inversión A5 no equivale a la autorización de ejecución A11. Ninguna transición de fase debe inferir una de la otra.
 7. El orden secuencial del ledger histórico no sustituye el control de fases canónicas. Los dos registros deben compartir autoridad, digest y transacción cuando una operación deba actualizar ambos.
 
-## Estado de implementación tras la inspección
+## Registro consolidado de contratos A/B/C — 2026-12-27
 
-La correspondencia de Route B y Route C está documentada como análisis de contratos existentes. No se ha añadido todavía un registro de RoutePhaseId ni se afirma enforcement runtime de las fases canónicas A/B/C. La siguiente modificación de código debe comenzar por una especificación de estados/transiciones y pruebas sobre el esquema SCC existente, incluyendo compatibilidad de datos históricos y transacciones atómicas.
+Este registro consolida la localización y alcance de los contratos existentes. No crea un segundo motor ni renumera fases.
+
+| Ruta | Contrato de dominio | Secuencia | Verificación | Persistencia y gobierno |
+|---|---|---:|---|---|
+| A — producto nuevo | `DesignStandardStore` y contratos históricos de producto/entrega | A1–A12 | A1–A4: `preliminary_study.py`, `preinvestment.py`, `product_blueprint.py`, `feasibility.py`. A5–A10: `delivery_lifecycle.py`. A11–A12: operaciones Snapshot/autorización/verificación/aceptación de `DesignStandardStore`; no contratos históricos A11/A12. | SQLite SCC; `LifecycleGovernanceService` enlaza A1–A10. A11–A12 se gobiernan por `DesignStandardStore` y servicios de ejecución; `advance()` no las cubre aún. |
+| B — intervención existente | `scc.route_b.stage.v1` y `scc.route_b.review.v1` | B1–B7 | `build_route_b_dossier`, `verify_route_b_dossier`, `record_route_b_review`, `verify_route_b_review`. | `LifecycleGovernanceService` instala siete contratos y `SQLiteGovernanceStore` persiste decisiones/transiciones. B1 es read-only; B5 concentra cambios; efectos externos requieren autorización SCC. |
+| C — incorporación híbrida | `scc.route_c.stage.v1` y `scc.route_c.review.v1` | C1–C12 | `build_route_c_dossier`, `verify_route_c_dossier`, `record_route_c_review`, `verify_route_c_review`. | `LifecycleGovernanceService` instala doce contratos; `SQLiteRouteCStore` conserva dossiers/reviews/bindings. C6 decide por workstream; C10 fija Snapshot; C11 limita autorización a workstreams aprobados; C12 verifica y acepta. |
+
+### Invariantes comunes obligatorios
+
+1. `project_route_id` solo admite A/B/C y no se reutiliza como `capability_route_id` del runtime.
+2. La selección de ruta por intake no aprueba fases ni crea autorización de ejecución.
+3. Cada revisión verifica el digest del dossier exacto y su identidad de proyecto/solicitud.
+4. Las decisiones SCC se persisten en el ledger común. Los dossiers específicos pueden mantener su registro durable existente, pero no crean un ledger de decisiones paralelo.
+5. Las rutas A/B/C convergen en el mismo contrato de Snapshot, autorización original, dispatch, recibo CAYU, readback, reconciliación, QCID y aceptación independiente.
+6. El éxito de ejecución no equivale a aceptación. QCID, verificador de ejecución y aceptante SCC deben respetar separación de identidad.
+7. Los contratos de ruta no autorizan por sí mismos efectos externos, despliegues ni ejecución productiva.
+
+### Cobertura demostrada y brechas que permanecen
+
+- B: pruebas de siete fases secuenciales, digest-bound, predecesor aceptado, evidencia obligatoria, estrategia de intervención, cambios B5 y restricciones de efectos externos.
+- C: pruebas de doce fases secuenciales, partición NEW/EXISTING/SHARED, dependencias, decisiones C6 por workstream, Snapshot C10, autorización C11 y binding de revisión.
+- A: contratos históricos A1–A10 y doce fases de `DesignStandardStore`; A11/A12 no están registrados como contratos de transición en `LifecycleGovernanceService`. Sus operaciones de dominio están implementadas, pero su avance integrado en un ledger único de doce fases no está demostrado.
+- La cobertura contractual de rutas no demuestra por sí sola la ejecución E2E SCC → CAYU → SCC. C15 permanece abierto hasta la prueba cross-process durable.
 
 ## Corrección de cardinalidad del ledger SCC — 2026-12-26
 
