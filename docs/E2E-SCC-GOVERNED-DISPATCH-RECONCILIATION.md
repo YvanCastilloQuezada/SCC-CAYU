@@ -90,25 +90,30 @@ replay does not create another operation, link, intent, or authorization.
 This blocker is established by source inspection; it has not yet been patched
 or validated by CI.
 
-A second digest-contract mismatch is also present in the same boundary:
+A second digest-contract mismatch was confirmed and a code correction has
+now been committed:
 
 - The HTTP opportunity intent is created and validated with
   `opportunity_request_digest()`, whose canonical fields are
   `project_id`, `plan_id`, `scc_task_id`, `request_id`, `idea`, and
   `context`.
-- `PersistedSnapshotResolver` currently reconstructs a different object
-  containing `principal_id`, `project_id`, `plan_id`, `task_id`,
-  `action`, and `payload`, then hashes it with `SQLiteStore.digest_payload()`.
-- Those are different canonical contracts. Creating the missing operation/link
-  alone will not make reconciliation pass; the resolver must recompute the
-  opportunity digest from the persisted OperationRequest fields using the
-  same canonical function as the HTTP dispatch validator, while separately
-  verifying the operation payload's own integrity digest.
+- `PersistedSnapshotResolver` previously reconstructed a different object
+  and hashed it with `SQLiteStore.digest_payload()`.
+- The resolver now recomputes the intent digest using
+  `opportunity_request_digest()` from the persisted OperationRequest fields.
+  The existing `get_operation_request()` path independently verifies the
+  OperationRequest storage-integrity digest before semantic correlation.
+- The resolver fixture now uses the canonical opportunity digest and includes
+  a rehashed semantic-payload substitution regression case.
 
-The implementation must keep these digests distinct: the operation payload
-integrity digest protects the persisted OperationRequest bytes, while the
-intent request digest binds the approved opportunity request. They must not be
-substituted for one another.
+Code and test commits:
+- `7ec15fa62229d803b2cb64541f30f284616a89e0`: resolver digest correction.
+- `a73d22551a55757eab1371af32e98477b55f44e3`: canonical resolver fixture.
+- `e4ce3cd4796f88c473a92879cb5557e54c14f8df`: semantic substitution test.
+
+This correction has not yet been executed in CI. The separate missing
+OperationRequest / dispatch-operation link in the HTTP dispatch path remains
+unfixed and is still a blocker for the live E2E.
 
 ## Remaining integration gates
 
