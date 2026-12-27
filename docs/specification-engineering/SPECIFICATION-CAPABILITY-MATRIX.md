@@ -129,3 +129,7 @@ La configuración de CAYU ya declaraba el worker de oportunidades, pero no el wo
 ### Durable result serialization correction (2026-12-27)
 
 The first native specialist execution reached result persistence but CAYU rejected the result as non-portable JSON (`invalid_json_type`, path `$ /#11/#7` in the durable diagnostic; the actual payload location is the nested contribution requirements). The cause was `dataclasses.asdict()` preserving tuple-valued contract fields. The worker now recursively normalizes the complete execution result to JSON-native objects before `complete_managed_task`; a regression assertion checks that requirements and their reference arrays are lists after durable readback. This does not alter the contribution contract, task ownership, approval boundary, or persistence backend. CI must still verify the change before this execution path is considered validated.
+
+## 12. Regresión de descubrimiento del worker por CAYU CLI
+
+Se añadió una prueba contra las funciones nativas `resolve_worker_project` y `_load_worker_target` de CAYU 0.28.0. La prueba lee la configuración real del proyecto y verifica nombre, entry point, proceso único y resolución al callable implementado. Evidencia el descubrimiento y la carga del target por el CLI, pero no demuestra aún el arranque de un proceso hijo supervisado ni el despliegue productivo. La ejecución del worker y el readback durable siguen cubiertos por su prueba independiente.
