@@ -1,0 +1,142 @@
+from __future__ import annotations
+
+import asyncio
+from dataclasses import asdict
+
+from cayu import AgentSpec
+from cayu.evals import ScriptedModelProvider, scripted_structured_output
+from cayu.providers import ModelStreamEvent
+from cayu.tasks import InMemoryTaskStore, TaskStatus
+from jsonschema import Draft202012Validator
+
+from app import build_app
+from operations.specification_tasks import (
+    SPECIFICATION_CONTRIBUTION_INPUT_SCHEMA,
+    SPECIFICATION_CONTRIBUTION_TASK,
+    create_specification_contribution_task,
+)
+from operations.specification_worker import run_specification_worker
+from opc_agents.agent_director import ProjectContext
+from opc_agents.specification_prompt_plan import (
+    SpecificationSectionRequest, compile_specification_prompt_plan,
+)
+
+
+def _context():
+    return ProjectContext(
+        project_id="PROJECT-SPEC-E2E", request_id="REQUEST-SPEC-E2E",
+        domain="software", software_kind="web application",
+        product_typology="service platform", industry="general",
+        jurisdiction="PE", project_phase="SPECIFICATION",
+        objectives=("define a verifiable service specification",),
+        constraints=("no external side effects",),
+        unknowns=("deployment topology not confirmed",),
+        authoritative_sources=("evidence:intake-001",),
+    )
+
+
+def _contribution():
+    return {
+        "contract": "scc.specification.contribution.v1",
+        "project_id": "PROJECT-SPEC-E2E",
+        "request_id": "REQUEST-SPEC-E2E",
+        "route": "A",
+        "contributor_agent_id": "sdlc.business_analyst",
+        "contribution_id": "contribution:requirements-001",
+        "scope": "Functional requirements for the service request flow.",
+        "requirements": [{
+            "requirement_id": "FR-001",
+            "statement": "The system shall record a service request with a unique identifier.",
+            "requirement_type": "FUNCTIONAL",
+            "priority": "MUST",
+            "source_refs": ["evidence:intake-001"],
+            "acceptance_criteria": ["A test creates a request and reads its unique identifier."],
+            "verification_method": "Automated integration test",
+            "component_refs": ["component:request-api"],
+            "depends_on": [],
+        }],
+        "evidence_refs": ["evidence:intake-001"],
+        "dependencies": [],
+        "workstream_id": "",
+        "workstream_kind": "",
+        "existing_asset_id": "",
+        "assumptions": [],
+        "unknowns": [],
+        "version": "1.0.0",
+    }
+
+
+def _scripted_reply(_request):
+    return (
+        scripted_structured_output(_contribution())[0],
+        ModelStreamEvent.completed({
+            "finish_reason": "tool_calls",
+            "usage": {"input_tokens": 12, "output_tokens": 20, "total_tokens": 32},
+        }),
+    )
+
+
+def test_native_specification_task_schema_is_registered_and_strict():
+    async def exercise():
+        app = build_app(task_store=InMemoryTaskStore())
+        try:
+            spec = app.get_task_type(SPECIFICATION_CONTRIBUTION_TASK)
+            Draft202012Validator.check_schema(spec.input_schema)
+            assert spec.input_schema == SPECIFICATION_CONTRIBUTION_INPUT_SCHEMA
+            assert spec.input_schema["additionalProperties"] is False
+        finally:
+            await app.aclose()
+    asyncio.run(exercise())
+
+
+def test_specification_contribution_executes_through_cayu_worker_and_validates():
+    provider = ScriptedModelProvider(response_factory=_scripted_reply)
+    section = SpecificationSectionRequest(
+        section_id="requirements",
+        title="Functional requirements",
+        description="Define functional requirements with traceable evidence.",
+        agent_id="sdlc.business_analyst",
+        deliverables=("typed functional requirements", "evidence register"),
+        acceptance_criteria=("each requirement has evidence and a testable criterion",),
+        source_refs=("evidence:intake-001",),
+    )
+    plan = compile_specification_prompt_plan(
+        _context(), "A", (section,),
+        model_profile_ref="model-profile:scripted",
+        policy_ref="scc-policy:specification",
+        tools_ref="cayu-tools:specification",
+    )
+    entry = plan.entries[0]
+
+    async def exercise():
+        app = build_app(provider=provider, task_store=InMemoryTaskStore())
+        try:
+            app.register_agent(AgentSpec(
+                name="sdlc.business_analyst",
+                model="scripted-specification-model",
+                provider_name=provider.name,
+            ))
+            task = await create_specification_contribution_task(
+                app, route="A", section_id=entry.section_id,
+                agent_id=entry.agent_id,
+                prompt_manifest=asdict(entry.manifest),
+                assignment=asdict(entry.assignment),
+            )
+            duplicate = await create_specification_contribution_task(
+                app, route="A", section_id=entry.section_id,
+                agent_id=entry.agent_id,
+                prompt_manifest=asdict(entry.manifest),
+                assignment=asdict(entry.assignment),
+            )
+            assert duplicate.id == task.id
+            completed = await run_specification_worker(app, stop=None, max_tasks=1)
+            stored = await app.task_store.load_task(task.id)
+            assert completed == 1
+            assert stored.status is TaskStatus.COMPLETED
+            assert stored.result["contribution"]["contract"] == "scc.specification.contribution.v1"
+            assert stored.result["contribution"]["requirements"][0]["requirement_id"] == "FR-001"
+            assert stored.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
+            assert len(provider.requests) == 1
+        finally:
+            await app.aclose()
+    asyncio.run(exercise())
