@@ -43,9 +43,66 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
     schema = output_spec.get("schema")
     if not isinstance(schema, dict):
         raise ValueError("E2E provider requires the effective JSON output schema")
+    contract_schema = schema.get("properties", {}).get("contract", {})
+    is_specification_request = (
+        isinstance(contract_schema, dict)
+        and contract_schema.get("const") == "scc.specification.contribution.v1"
+    )
     agent_id = agent_metadata.get("scc_agent_id")
-    if agent_id not in {"sdlc.business_analyst", "sdlc.solution_architect"}:
+    if is_specification_request and agent_id not in {
+        "sdlc.business_analyst", "sdlc.solution_architect"
+    }:
         raise ValueError(f"unsupported E2E specialist identity: {agent_id!r}")
+
+    if not is_specification_request:
+        # Preserve the pre-existing deterministic fixtures for the opportunity
+        # workflow. Only the new specification contract uses explicit agent IDs.
+        rendered = json.dumps(
+            [
+                {
+                    "role": message.role.value,
+                    "content": [
+                        getattr(part, "text", "")
+                        for part in message.content
+                        if isinstance(getattr(part, "text", None), str)
+                    ],
+                }
+                for message in request.messages
+            ],
+            ensure_ascii=False,
+        ).lower()
+        if any(marker in rendered for marker in (
+            "independent quality review",
+            "audita de forma independiente la coherencia del expediente",
+            "reviewer-verification",
+        )):
+            return {"approved": True, "issues": [], "suggestions": []}
+        if "consolida sin alterar" in rendered or "immutable_opinions" in rendered:
+            return {
+                "recommendation": "PIVOT",
+                "executive_summary": "Resultado sintético de integración; no autoriza inversión.",
+                "evidence": [{"claim": "La solicitud fue procesada en entorno E2E.", "source_ref": "e2e:request"}],
+                "assumptions": ["Proveedor determinista de pruebas."],
+                "risks": ["No se ha ejecutado inferencia de modelos reales."],
+                "unresolved_questions": ["Validar evidencia primaria antes de decisión humana."],
+            }
+        if "red team" in rendered or "refuta independientemente" in rendered:
+            return {
+                "summary": "Revisión adversarial determinista; requiere validación humana.",
+                "objections": [],
+                "unresolved_questions": [],
+                "risks": ["La evidencia de prueba no sustituye investigación de campo."],
+                "affected_opinions": ["strategic", "technical", "financial"],
+            }
+        return {
+            "position": "CONDITIONAL",
+            "summary": "Dictamen sintético de prueba, sujeto a evidencia primaria.",
+            "evidence": [{"claim": "Existe una solicitud gobernada.", "source_ref": "e2e:request"}],
+            "assumptions": ["Salida determinista exclusiva para pruebas."],
+            "risks": ["No representa evaluación profesional ni inferencia real."],
+            "questions": ["¿Se verificó la evidencia primaria?"],
+            "confidence": 0.5,
+        }
 
     is_architecture = agent_id == "sdlc.solution_architect"
     requirement_id = "E2E-SA-001" if is_architecture else "E2E-BA-001"
