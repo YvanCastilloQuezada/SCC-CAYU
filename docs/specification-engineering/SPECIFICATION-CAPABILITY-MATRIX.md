@@ -133,3 +133,7 @@ The first native specialist execution reached result persistence but CAYU reject
 ## 12. Regresión de descubrimiento del worker por CAYU CLI
 
 Se añadió una prueba contra las funciones nativas `resolve_worker_project` y `_load_worker_target` de CAYU 0.28.0. La prueba lee la configuración real del proyecto y verifica nombre, entry point, proceso único y resolución al callable implementado. Evidencia el descubrimiento y la carga del target por el CLI, pero no demuestra aún el arranque de un proceso hijo supervisado ni el despliegue productivo. La ejecución del worker y el readback durable siguen cubiertos por su prueba independiente.
+
+## 13. Ajuste del contrato de entry point del worker
+
+CI mostró que el CLI nativo exige una función async con exactamente dos parámetros requeridos: `(app, stop)`. El entry point anterior exponía opciones internas de prueba (`max_tasks`, `recover_abandoned`) y CAYU lo rechazó correctamente. Se separó el runner acotable de test del entry point público de dos argumentos. Ambos usan el mismo TaskStore y `run_task_worker`; no hay runtime paralelo. El nuevo test verifica que el CLI resuelve el callable con la firma admitida.
