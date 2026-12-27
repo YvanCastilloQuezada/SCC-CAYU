@@ -275,6 +275,43 @@ def test_verifier_binds_task_receipt_artifact_and_measured_usage():
     assert verified.evidence_digest.startswith("sha256:")
 
 
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        (lambda dossier: dossier.pop("reviewer"), "reviewer attribution"),
+        (lambda dossier: dossier["reviewer"].update({"approved": False}), "did not approve"),
+        (lambda dossier: dossier["reviewer"].update({
+            "issues": [{"severity": "critical", "description": "Evidence mismatch"}]
+        }), "blocking issue"),
+    ],
+)
+def test_verifier_rejects_missing_or_blocking_independent_reviewer(mutation, message):
+    auth, intent, raw, artifact, snapshot = _fixture()
+    dossier = json.loads(artifact["content_bytes"].decode("utf-8"))
+    mutation(dossier)
+    reviewer = dossier.get("reviewer")
+    if isinstance(reviewer, dict):
+        reviewer_body = dict(reviewer)
+        reviewer_body.pop("digest_sha256", None)
+        reviewer["digest_sha256"] = _sha(_canonical(reviewer_body))
+    dossier_body = dict(dossier)
+    dossier_body.pop("digest_sha256", None)
+    dossier["digest_sha256"] = _sha(_canonical(dossier_body))
+    content = _canonical(dossier)
+    artifact["content_bytes"] = content
+    artifact["content_digest_sha256"] = _sha(content)
+    artifact["dossier_digest_sha256"] = dossier["digest_sha256"]
+    artifact["size_bytes"] = len(content)
+    raw["result"]["receipt"]["content_digest_sha256"] = artifact["content_digest_sha256"]
+    raw["result"]["receipt"]["dossier_digest_sha256"] = artifact["dossier_digest_sha256"]
+    artifact["receipt"] = raw["result"]["receipt"]
+    with pytest.raises(ValidationError, match=message):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
+
 def test_verifier_rejects_artifact_bytes_that_do_not_match_receipt():
     auth, intent, raw, artifact, snapshot = _fixture()
     artifact = dict(artifact, content_bytes=b"tampered")
