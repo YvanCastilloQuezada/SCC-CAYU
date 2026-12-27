@@ -157,3 +157,47 @@ Se corrigió el límite de Route A a 12 en ambos puntos de validación del Gover
 **Límite de esta corrección:** amplía la cardinalidad del ledger de decisiones/transiciones; no crea por sí sola los dossier/review verifiers específicos de las fases canónicas A11/A12. El método `LifecycleGovernanceService.advance()` sigue exigiendo contratos A1–A10. Para A11/A12 se necesita completar el contrato de fase y su evidencia Snapshot/autorización/receipt antes de exponer una operación de transición de aplicación. No se debe invocar directamente `commit_transition()` como sustituto de esa validación de dominio.
 
 Los nuevos tests requieren CI del HEAD actualizado; no se declaran aprobados hasta observar esos jobs.
+
+## Corrección normativa: estructura contractual de las doce etapas — 2026-12-27
+
+La siguiente estructura define el ciclo contractual canónico de las rutas A, B y C. Esta definición sustituye cualquier interpretación anterior que agrupe de forma ambigua Snapshot/autorización, dispatch/resultados o QCID/aceptación. No renumera ni cambia el significado de los contratos históricos.
+
+| N.º | Etapa canónica | Responsabilidad principal |
+|---:|---|---|
+| 1 | Recepción y continuidad | Registrar solicitudes, contexto y continuidad del proyecto. |
+| 2 | Investigación y clasificación | Comprender el problema y clasificar el encargo. |
+| 3 | Discovery | Identificar oportunidades, necesidades y alternativas. |
+| 4 | Prefactibilidad | Descartar opciones inviables preliminarmente. |
+| 5 | Factibilidad | Evaluar viabilidad técnica, económica, operativa y de riesgos. |
+| 6 | Decisión SCC | Resolver la decisión de gobierno correspondiente. |
+| 7 | Definición y planificación | Establecer alcance, entregables, recursos y plan. |
+| 8 | Snapshot y autorización | Congelar el contexto aprobado y emitir la autorización de ejecución. |
+| 9 | Dispatch y ejecución | Entregar la autorización original al CAYU 0.28.0 y ejecutar. |
+| 10 | Resultados y evidencia | Recuperar recibos, artefactos, métricas y evidencias verificables. |
+| 11 | QCID y aceptación | Verificación independiente y aceptación gobernada. |
+| 12 | Replanificación y continuidad | Gestionar correcciones, cambios y siguiente ciclo. |
+
+### Reglas de interpretación y enforcement
+
+1. Las doce etapas son identidades de proceso, no los diez contratos históricos de `LifecycleGovernanceService`, ni los índices internos de `DesignStandardStore`. No se permite inferir equivalencia por número.
+2. Cada etapa debe tener contrato de entrada, evidencia mínima, responsable/autoridad de cierre, condición READY/BLOCKED y referencias durables al proyecto y solicitud. Los contratos existentes se reutilizan cuando su semántica coincide; se amplían o crean contratos solo para brechas demostradas.
+3. La etapa 8 congela un Snapshot inmutable y vincula una autorización SCC existente al Snapshot ID y digest exactos. No se crea una autorización nueva durante dispatch, reintento o recuperación.
+4. La etapa 9 consume esa autorización original y despacha a CAYU 0.28.0. La identidad del ejecutor, intent, Snapshot, digest y autorización deben quedar correlacionados en la evidencia de ejecución.
+5. La etapa 10 recupera y reconcilia la evidencia durable de CAYU. Un estado SUCCEEDED sin recibo/proof durable y readback verificable no satisface la etapa.
+6. La etapa 11 exige QCID independiente PASS sobre el digest de evidencia reconciliada, verificación de ejecución separada y aceptación SCC por una identidad distinta del verificador. La aceptación debe referirse al mismo Snapshot y digest.
+7. La etapa 12 gobierna el resultado posterior: cierre/continuidad o apertura de un nuevo ciclo de replanificación con referencias a la versión anterior. No se modifica retroactivamente un Snapshot autorizado.
+8. La decisión SCC de la etapa 6 no equivale a la autorización de ejecución de la etapa 8.
+9. Las rutas A/B/C convergen en los mismos contratos de Snapshot, autorización original, dispatch, recibo, reconciliación, QCID, aceptación y replanificación; sus contratos previos pueden diferir según el tipo de encargo.
+10. No se declara una etapa implementada por la mera existencia de un documento, fixture o registro de ledger. El cierre requiere enforcement ejecutable y pruebas sobre el almacén SQLite real.
+11. La aceptación no debe confundirse con resultados/evidencia: etapa 10 produce y reconcilia la evidencia; etapa 11 la evalúa independientemente y decide aceptación.
+12. La replanificación no reabre ni altera la autorización o Snapshot anteriores. Debe crear una nueva revisión/ciclo con trazabilidad al antecedente.
+
+### Estado de correspondencia del código inspeccionado en PR #65
+
+El `DesignStandardStore` inspeccionado contiene doce índices internos (0–11), pero sus nombres actuales (`INTAKE`, `DISCOVERY`, `PREFEASIBILITY`, `FEASIBILITY`, `INVESTMENT_DECISION`, `PRODUCT_DEFINITION`, `UX_UI_ARCHITECTURE`, `SECURITY_INTEGRATION_TESTS`, `FORMAL_DESIGN_REVIEW`, `TECHNICAL_SPECIFICATION_BASELINE`, `SCC_AUTHORIZATION_CAYU_EXECUTION`, `VERIFICATION_ACCEPTANCE_OPERATION`) no son equivalentes uno a uno a la estructura contractual aquí definida. En particular, no separan como etapas independientes dispatch/ejecución, resultados/evidencia y QCID/aceptación, ni expresan explícitamente replanificación/continuidad.
+
+Por tanto, este documento fija la semántica objetivo, pero **no declara que el enforcement de las doce etapas ya esté alineado**. Antes de cambiar IDs o migrar datos se debe inventariar consumidores, persistencia y pruebas; definir una matriz explícita de cobertura; y conservar los IDs históricos. La brecha se cierra mediante contratos y pruebas integrados en SQLite SCC, sin crear un ledger paralelo ni duplicar responsabilidades de CAYU.
+
+### Verificación CI del PR #65
+
+El workflow `52071753113` terminó con los cinco jobs en `success`: `scc-container`, `opc_agents`, `cayu-app`, `scc_governance` y `cayu-web`. Este resultado valida el HEAD probado por ese workflow; no demuestra por sí mismo que la estructura contractual de esta sección ya esté implementada ni que exista una E2E cross-process SCC → CAYU → SCC.
