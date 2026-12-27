@@ -2631,3 +2631,8 @@ Se incorporó _json_value() en cayu-app/operations/specification_tasks.py para n
 ## 24.52 — Diagnóstico del fallo durante ejecución de contribución
 
 La normalización JSON resolvió el rechazo de TaskCreate, pero el siguiente CI evidenció un segundo fallo: la tarea fue reclamada y terminó FAILED durante la ejecución del worker. Se instrumentó el handler con eventos JSONL de claim/failure/completion y se amplió el mensaje de aserción del test para mostrar el registro durable fallido. La instrumentación excluye prompts y respuestas del modelo. No se modifica la política de retries, los leases ni el contrato de contribución. Commits: 3101335c804758d36d96674cdee12654407ca8c2 y 3242a977b59a4b84f9896dc6b59cf3408c862910.
+
+
+## 24.53 — Registro de proceso worker de especificaciones
+
+La inspección de cayu-app/pyproject.toml detectó una brecha de wiring: tool.cayu.workers y tool.cayu.worker_processes solo declaraban opportunity. La existencia de operations.workers.py no registraba automáticamente el worker en el supervisor. Se añadió specification = operations.specification_worker:run_specification_worker y specification = 1 bajo las tablas de configuración nativas de CAYU. Se conserva un único supervisor/runtime CAYU. La configuración está incorporada, pero su descubrimiento y arranque efectivos quedan sujetos a CI y a una prueba de proceso controlada. Commit: 90c732980f0ee6522637d3c0f8a04da0ad2c2857.
