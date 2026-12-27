@@ -149,7 +149,7 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 **Eventos:** OptimizationCaseOpened, AlternativesCompared, RecommendationIssued, AuthorizationLinked, OutcomeMeasured.  
 **Rechazos:** evidencia insuficiente, alternativas sin comparabilidad, falta de supuestos o autorización para side effect.  
 **Evidencia:** test específico de completitud/orden de nueve pasos y test de resultado posterior.  
-**Código contractual añadido:** `scc_core.project_optimization_contract.ProjectOptimizationContract` (v1.0.0), con validación al construir y pruebas negativas para evidencia, dimensiones comparativas, autoridad SCC y resultado posterior. El motor `ProjectRecommendationEngine` ya produce la proyección de nueve pasos y conserva el resultado posterior en registros. La prueba añadida valida el contrato tipado; la suite CI debe confirmar el incremento.
+**Código contractual añadido:** `scc_core.project_optimization_contract.ProjectOptimizationContract` (v1.0.0), con validación al construir y pruebas negativas para evidencia, dimensiones comparativas, autoridad SCC y resultado posterior. El motor `ProjectRecommendationEngine` ya produce la proyección de nueve pasos y conserva el resultado posterior en registros. `test_project_recommendations.py` ahora pasa la recomendación real del motor por el contrato tipado, además de las pruebas unitarias positivas/negativas del contrato. La suite CI debe confirmar el incremento.
 
 ### C08 — Rutas A/B/C y lifecycle
 
