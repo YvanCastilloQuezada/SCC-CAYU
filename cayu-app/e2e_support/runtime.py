@@ -39,7 +39,11 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
         ensure_ascii=False,
     ).lower()
 
-    if "reviewer" in rendered or "independent quality review" in rendered:
+    if any(marker in rendered for marker in (
+        "independent quality review",
+        "audita de forma independiente la coherencia del expediente",
+        "reviewer-verification",
+    )):
         return {"approved": True, "issues": [], "suggestions": []}
     if "red team" in rendered or "refuta independientemente" in rendered:
         return {
