@@ -461,6 +461,10 @@ class GovernedDispatchCoordinator:
                 raise AuthorizationError("Preapproved authorization is not active")
             if authorization.request_digest != authorization_request_digest:
                 raise AuthorizationError("Preapproved authorization request digest mismatch")
+            # Preserve the original authorization-request digest separately from
+            # the dispatch digest and the approved Snapshot digest. Reconciliation
+            # must be able to verify all three contracts without conflating them.
+            dispatch_payload["authorization_request_digest"] = authorization_request_digest
             supplied_snapshot_id = payload.get("snapshot_id")
             supplied_snapshot_digest = payload.get("snapshot_digest_sha256")
             supplied_workstreams = payload.get("authorized_workstream_ids")
