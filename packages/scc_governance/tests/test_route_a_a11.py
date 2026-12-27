@@ -162,12 +162,13 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                 "VALUES(?,?, 'A', ?, 'READY', ?, ?, 'scc-evidence', '2026-12-27T00:00:00+00:00')",
                 (f"fixture-{project_id}-{phase}", project_id, index, canonical, digest),
             )
+            conn.commit()
             ledger.accept_design_phase(
                 project_id=project_id, request_id=request_id, phase_id=phase,
                 digest_sha256=digest, decided_by="scc",
             )
 
-def test_a11_authorization_requires_a1_to_a11_accepted():
+def test_a11_authorization_requires_a1_to_a10_accepted():
     database = str(REAL_DB)
     ctx = _build_snapshot(database)
     with pytest.raises(RouteALedgerError, match="missing: A1"):
@@ -192,7 +193,7 @@ def test_a11_authorization_requires_a1_to_a11_accepted():
 def test_a11_authorization_succeeds_with_a1_to_a11_accepted():
     database = str(REAL_DB)
     ctx = _build_snapshot(database)
-    _accept_phases(database, project_id=ctx["project"].project_id, request_id="route-a-a11-request-001", phases=ROUTE_A_PHASE_IDS[:11])
+    _accept_phases(database, project_id=ctx["project"].project_id, request_id="route-a-a11-request-001", phases=ROUTE_A_PHASE_IDS[:10])
     auth = authorize_route_a_execution(
         database=database,
         project_id=ctx["project"].project_id,
@@ -215,12 +216,18 @@ def test_a11_authorization_succeeds_with_a1_to_a11_accepted():
     assert auth.project_id == ctx["project"].project_id
     assert auth.task_id == ctx["task"].task_id
     assert auth.request_digest
+    accepted_a11 = SQLiteRouteALedger(database).get(
+        project_id=ctx["project"].project_id,
+        request_id="route-a-a11-request-001", phase_id="A11",
+    )
+    assert accepted_a11 is not None and accepted_a11.state == "ACCEPTED"
+    assert accepted_a11.decided_by == "scc-owner"
 
 
 def test_a11_authorization_rejects_missing_snapshot():
     database = str(REAL_DB)
     ctx = _build_snapshot(database)
-    _accept_phases(database, project_id=ctx["project"].project_id, request_id="nonexistent-request-xyz", phases=ROUTE_A_PHASE_IDS[:11])
+    _accept_phases(database, project_id=ctx["project"].project_id, request_id="nonexistent-request-xyz", phases=ROUTE_A_PHASE_IDS[:10])
     with pytest.raises(RouteAA11Error, match="No persisted Snapshot"):
         authorize_route_a_execution(
             database=database,
