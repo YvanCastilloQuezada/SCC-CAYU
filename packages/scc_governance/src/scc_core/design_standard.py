@@ -669,7 +669,7 @@ class DesignStandardStore:
                 raise ConflictError("design Snapshot and CAYU intent belong to different projects")
             if snapshot["project_id"] != authorization.project_id:
                 raise ConflictError("design Snapshot and SCC authorization belong to different projects")
-            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED"}:
+            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
                 raise ConflictError("Snapshot is not in an executable state")
             project_row = conn.execute(
                 "SELECT project_id FROM design_snapshots WHERE snapshot_id=?",
@@ -705,6 +705,8 @@ class DesignStandardStore:
                         or prior["verified_by"] != verifier):
                     raise ConflictError("existing execution verification conflicts with the A12 replay")
                 return prior["verification_id"]
+            if snapshot["status"] == "ACCEPTED":
+                raise ConflictError("accepted Snapshot has no matching persisted verification to replay")
             verification_id = new_id("design_verification")
             conn.execute("INSERT INTO design_verifications VALUES(?,?,?,?,?,?,?,?)",
                          (verification_id, snapshot_id, snapshot_digest, authorization_id, intent_id,
