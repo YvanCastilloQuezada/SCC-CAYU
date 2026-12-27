@@ -2296,3 +2296,27 @@ Commits de esta continuación:
 - a0c447d32a0b8490740e235d8d5497c10472e73d — fixture de Snapshot FROZEN real para el caso positivo.
 
 Validación: no se declara PASS de pytest hasta obtener CI. Esta comprobación autentica la existencia, propiedad de proyecto y digest del Snapshot; no reemplaza los controles de política de ejecución ni constituye por sí sola aprobación de negocio.
+
+
+## 50. Adaptador HTTP hacia el coordinador canónico de despacho — 2026-12-27
+
+Se conectó la API SCC con GovernedDispatchCoordinator mediante inyección explícita, sin implementar un segundo dispatcher ni duplicar la lógica de autorización.
+
+Nuevo punto de entrada: POST /v1/governed-dispatch.
+
+Contrato HTTP:
+- Campos requeridos: project_id, plan_id, task_id, action, payload e idempotency_key.
+- Campos opcionales para autorización preexistente: authorization_id, authorization_request_digest y motor_id.
+- La identidad principal se obtiene exclusivamente del principal autenticado resuelto por middleware; el body no puede declarar principal_id.
+- Requiere execution:dispatch.
+- Delega una sola vez en el objeto GovernedDispatchCoordinator inyectado.
+- Devuelve la operación y el intent durable enlazado, obteniendo este último con get_intent_for_operation().
+- Si el coordinador no está configurado, responde 503; no cae en un dispatcher alternativo.
+
+Se añadieron pruebas de API para confirmar la delegación, la identidad autenticada, la propagación del Snapshot/idempotency key y el cierre seguro cuando no hay coordinador inyectado.
+
+Commits:
+- ce185043e1acddac94458c7d25421083514d6c90 — adaptador HTTP al coordinador canónico.
+- e0db3b387b64afe575c703db2fc0c72440137add — pruebas de delegación y fail-closed.
+
+Límite explícito: create_deployment_app() todavía no construye ni inyecta automáticamente un NativeCayuSCCIntegration. El nuevo endpoint solo queda operativo cuando el proceso SCC recibe el coordinador canónico ya compuesto con runtime, política y base SQLite de deployment. Por tanto, se ha implementado el seam HTTP y su delegación, pero no se declara que el endpoint esté habilitado en el deployment actual ni que haya ocurrido ejecución CAYU real. El siguiente cambio debe resolver la composición de runtime en el deployment, sin iniciar procesos secundarios ni crear otra base.
