@@ -2065,3 +2065,18 @@ La lectura de implementación confirma:
 
 **Estado:** CI de las suites existentes aprobado. E2E completo aún no ejecutado. La siguiente implementación debe reutilizar el ciclo SCC ya probado y añadir CAYU HTTP y worker nativo como procesos independientes, dos servidores de inferencia deterministas con respuestas que cumplan los esquemas JSON del workflow, y verificaciones de receipt, artefacto, digest, reconciliación y replay. La inferencia real sobre GPU permanece como validación local separada. No declarar E2E aprobado hasta tener evidencia de ejecución de esa ruta completa.
 
+
+
+## Continuidad de worker — 2026-12-26
+
+La línea canónica de PR #1 recibió la reconciliación selectiva del worker:
+- JSONL con flush a stderr.
+- Security Gate antes del workflow.
+- ObservationStore SCC existente.
+- Lease CAYU 1800 s.
+- Se preservan los seis agentes requeridos, incluido `scc.reviewer`.
+- El preflight sigue inyectable en pruebas y fail-closed por defecto.
+
+Commits de código: `007ba0d3f477d7edcdf8ba09e766961d24a1be65`, `1f9d0942e56ab81d8bef9377a8bd3b45b607f466`.
+
+No hay todavía CI observado para el HEAD resultante; no declarar PASS. La E2E multiproceso permanece pendiente. El `uv.lock` requiere regeneración con uv porque aún conserva el extra PostgreSQL pese a que `pyproject.toml` ya es SQLite-only.
