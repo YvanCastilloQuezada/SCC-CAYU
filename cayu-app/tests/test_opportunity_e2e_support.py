@@ -39,7 +39,7 @@ def test_provider_emits_structured_output_and_measured_usage():
 
     assert len(events) == 2
     assert events[0].type.value == "tool_call"
-    assert events[0].arguments["output"] == {
+    assert events[0].payload["arguments"]["output"] == {
         "approved": True, "issues": [], "suggestions": []
     }
     usage = events[1].payload["usage"]
