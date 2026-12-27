@@ -16,6 +16,23 @@ def setup(tmp_path):
     return db, project, DesignStandardStore(db)
 
 
+def persist_test_execution_verification(db, snapshot, verified_by="independent-execution-verifier"):
+    """Seed the persisted verification prerequisite for acceptance-invariant tests."""
+    import sqlite3
+
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "INSERT INTO design_verifications VALUES(?,?,?,?,?,?,?,?)",
+            ("verification-test", snapshot.snapshot_id, snapshot.digest,
+             "authorization-test", "intent-test", '{"fixture":"verified"}',
+             verified_by, "2026-12-27T00:00:00+00:00"),
+        )
+        conn.execute(
+            "UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?",
+            (snapshot.snapshot_id,),
+        )
+
+
 def phase_evidence(route, phase, review_id="formal-review-1"):
     fields = {
         0: {"mandate": "approved mandate", "sponsor": "sponsor",
@@ -335,12 +352,8 @@ def test_snapshot_cannot_receive_contradictory_acceptance_decisions(tmp_path):
     db, project, store = setup(tmp_path)
     complete_design(store, project.project_id, "A")
     snapshot = store.freeze_baseline(project_id=project.project_id, route="A", created_by="owner")
-    # Isolate the acceptance invariant: execution verification is covered by
-    # the separate authorization/intent binding contract.
-    import sqlite3
-    with sqlite3.connect(db) as conn:
-        conn.execute("UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?",
-                     (snapshot.snapshot_id,))
+    # Seed the durable prerequisite while isolating terminal-decision behavior.
+    persist_test_execution_verification(db, snapshot)
     store.accept(snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
                  result="REJECTED", evidence={"reason": "acceptance criteria not met"},
                  accepted_by="scc-reviewer")
@@ -356,12 +369,7 @@ def test_snapshot_acceptance_exact_replay_returns_original_record(tmp_path):
     snapshot = store.freeze_baseline(
         project_id=project.project_id, route="A", created_by="owner"
     )
-    import sqlite3
-    with sqlite3.connect(db) as conn:
-        conn.execute(
-            "UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?",
-            (snapshot.snapshot_id,),
-        )
+    persist_test_execution_verification(db, snapshot)
 
     evidence = {"qcid_result": "PASS", "review_reference": "qcid-review-001"}
     first = store.accept(
