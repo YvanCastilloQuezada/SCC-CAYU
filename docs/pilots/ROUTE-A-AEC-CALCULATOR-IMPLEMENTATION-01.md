@@ -1,0 +1,56 @@
+# Calculadora científica AEC — incremento funcional 1
+
+**Proyecto:** REQ-AEC-CALCULATOR-001  
+**Ruta:** A — producto nuevo  
+**Ubicación de la primera interfaz:** `cayu-app/web/src/agent/aec-calculator.tsx`  
+**Motor:** `cayu-app/web/src/agent/aec-calculator-engine.ts`
+
+## Implementación incorporada
+
+Se añadió una página React al frontend web existente de CAYU y se registró en la navegación del agente como **AEC Calculator**.
+
+### Motor de expresiones
+
+- Parser recursivo propio; no usa `eval()` ni `Function()`.
+- Aritmética, paréntesis, potencias, trigonometría, logaritmos, exponencial, raíz cuadrada y valor absoluto.
+- Constantes `pi` y `e`.
+- Variables para evaluación de funciones.
+- Límite de longitud y cantidad de tokens.
+- Errores explícitos para variables desconocidas, magnitudes incompatibles y resultados no finitos.
+
+### Magnitudes y unidades iniciales
+
+El motor representa magnitudes mediante exponentes de longitud, masa y tiempo, con conversión interna a SI. El catálogo inicial incluye longitud, área, volumen, masa, tiempo, fuerza y presión. Suma y resta exigen dimensiones iguales; multiplicación y división componen dimensiones.
+
+Esto es una base de ingeniería, no un catálogo completo de unidades AEC. Faltan, entre otros, temperatura con conversiones afines, ángulos explícitos, corriente eléctrica, energía, potencia, densidad y unidades compuestas de uso regional. Debe revisarse el tratamiento de precisión y tolerancias antes de ampliar el catálogo.
+
+### Visualización incorporada
+
+- Gráfico cartesiano 2D para expresiones `f(x)`.
+- Proyección isométrica esquemática de un cubo y un plano.
+
+**Límite importante:** la vista 3D actual es una proyección dibujada en Canvas 2D. No es WebGL, no permite órbita de cámara ni representa un motor geométrico 3D real. Se incorporó como visualización preliminar para validar el flujo de interfaz; la etapa siguiente debe reemplazarla por un renderer 3D real y añadir geometría paramétrica, cámara, escala y picking.
+
+## Estado de calidad
+
+La interfaz está conectada a la navegación del frontend de CAYU. Los cambios deben pasar el build y typecheck del paquete web. No se declara aquí una ejecución local del build ni una validación de navegador: el resultado de CI posterior a estos commits debe revisarse antes de aceptar el incremento.
+
+## Riesgos y exclusiones
+
+- No usar para dimensionamiento estructural, diseño de instalaciones ni decisiones de seguridad.
+- No es software de cálculo normativo certificado.
+- La representación SI actual debe ampliarse y validarse con casos de referencia.
+- La evaluación numérica usa `number` de JavaScript (IEEE-754); todavía no implementa precisión arbitraria ni aritmética intervalar.
+- No hay persistencia de memoria/historial, exportación ni trazabilidad de sesión en este incremento.
+- Los gráficos y el resultado todavía no comparten un contrato versionado de cantidades y series; eso debe formalizarse antes de depender de ellos en proyectos reales.
+
+## Próximo incremento técnico
+
+1. Añadir pruebas unitarias ejecutables del parser y del análisis dimensional.
+2. Corregir y formalizar precedencia/asociatividad, tolerancias y errores numéricos.
+3. Ampliar catálogo de unidades con factores y reglas de conversión revisadas.
+4. Definir contratos versionados `quantity.v1`, `calculation-result.v1`, `plot-series.v1` y `scene-model.v1`.
+5. Sustituir la proyección esquemática por WebGL y geometría paramétrica.
+6. Validar accesibilidad, rendimiento y casos de uso con profesionales AEC.
+
+Este incremento es un prototipo funcional inicial del núcleo y la interfaz, no una calculadora profesional terminada ni una autorización de ejecución productiva.
