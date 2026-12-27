@@ -354,11 +354,16 @@ class LifecycleGovernanceService:
         if not isinstance(review_digest, str) or len(review_digest) != 64:
             raise LifecycleServiceError("review digest is missing or malformed")
 
-        result = self.lifecycle_policy.evaluate(
-            project_id=project_id, request_id=request_id, route=normalized_route,
-            stage=stage, dossier_digest_sha256=digest,
-            review_decision=review_decision, review_digest_sha256=review_digest,
-        )
+        try:
+            result = self.lifecycle_policy.evaluate(
+                project_id=project_id, request_id=request_id, route=normalized_route,
+                stage=stage, dossier_digest_sha256=digest,
+                review_decision=review_decision, review_digest_sha256=review_digest,
+            )
+        except Exception as exc:
+            raise LifecycleServiceError(
+                f"lifecycle policy evaluation failed: {type(exc).__name__}"
+            ) from exc
         policy_decision = self._field(result, "decision")
         policy_version = self._field(result, "policy_version")
         rationale = self._field(result, "rationale")
@@ -384,7 +389,12 @@ class LifecycleGovernanceService:
         transition_key = f"lifecycle-policy-transition:{fingerprint}"
         decision_id = f"lpd-{fingerprint[:32]}"
         transition_id = f"lpt-{fingerprint[:32]}"
-        credential = self.policy_credential_resolver(project_id)
+        try:
+            credential = self.policy_credential_resolver(project_id)
+        except Exception as exc:
+            raise LifecycleServiceError(
+                f"trusted lifecycle policy credential resolution failed: {type(exc).__name__}"
+            ) from exc
         if not isinstance(credential, str) or not credential.strip():
             raise LifecycleServiceError("trusted SCC policy credential is unavailable")
         try:
