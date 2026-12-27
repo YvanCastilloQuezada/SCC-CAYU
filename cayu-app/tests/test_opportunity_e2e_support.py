@@ -134,3 +134,34 @@ def test_independent_worker_process_runs_native_worker_and_closes_app(monkeypatc
     assert calls[0][0] == "worker"
     assert calls[0][1] is app
     assert calls[-1] == "closed"
+
+
+def test_independent_scc_process_uses_deployment_factory(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import e2e_support.process as process
+
+    application = object()
+    calls = {}
+    class Server:
+        def __enter__(self):
+            calls["entered"] = True
+            return self
+        def __exit__(self, *args):
+            calls["closed"] = True
+        def serve_forever(self):
+            calls["served"] = True
+
+    monkeypatch.setitem(sys.modules, "scc_core.server", SimpleNamespace(
+        create_deployment_app=lambda: application
+    ))
+    monkeypatch.setitem(sys.modules, "wsgiref.simple_server", SimpleNamespace(
+        make_server=lambda host, port, app: (
+            calls.update(server=(host, port, app)) or Server()
+        )
+    ))
+
+    process.serve_scc(host="127.0.0.1", port=8766)
+
+    assert calls["server"] == ("127.0.0.1", 8766, application)
+    assert calls["entered"] and calls["served"] and calls["closed"]
