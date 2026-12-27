@@ -727,7 +727,10 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 if set(body):
                     raise ValidationError("reconcile accepts no request body fields")
                 from .budget_ledger import BudgetLedger
-                from .opportunity_reconciliation import SCCOpportunityReconciliationAdapter
+                from .opportunity_reconciliation import (
+                    PersistedSnapshotResolver,
+                    SCCOpportunityReconciliationAdapter,
+                )
                 from .runtime import CayuOpportunityHTTPTransport
 
                 base_url = os.environ.get("CAYU_SCC_READBACK_BASE_URL", "").strip()
@@ -752,6 +755,7 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                     governance=governance,
                     budget=BudgetLedger(service.store.database),
                     worker_id=f"scc-reconciler:{principal.principal_id}",
+                    snapshot_resolver=PersistedSnapshotResolver(service.store.database),
                 )
                 return adapter.reconcile(intent_id), "200 OK"
             worker_id = None
