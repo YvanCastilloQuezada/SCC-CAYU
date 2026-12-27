@@ -158,8 +158,13 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             raise HTTPException(status_code=503, detail=detail) from None
         except SCCDispatchSubmissionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=422, detail="invalid opportunity dispatch request") from None
+        except (TypeError, ValueError) as exc:
+            # Keep production responses generic. The isolated E2E opts in to a
+            # bounded validation detail so request-contract failures are actionable.
+            detail = "invalid opportunity dispatch request"
+            if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
+                detail = f"{detail}: {str(exc)[:384]}"
+            raise HTTPException(status_code=422, detail=detail) from None
         return {
             "task_id": task.id,
             "task_type": task.type,
