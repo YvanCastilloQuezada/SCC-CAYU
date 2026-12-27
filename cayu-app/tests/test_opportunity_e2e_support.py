@@ -68,3 +68,69 @@ def test_provider_recognizes_actual_reviewer_prompt_without_role_label():
     )
     result = _structured_result(_request(prompt))
     assert result == {"approved": True, "issues": [], "suggestions": []}
+
+
+def test_independent_http_process_mounts_machine_router_on_real_cayu_server(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import e2e_support.process as process
+
+    app = object()
+    calls = {}
+    server = SimpleNamespace(
+        include_router=lambda router: calls.setdefault("router", router)
+    )
+    config = object()
+    router = object()
+
+    monkeypatch.setattr(process, "_build_app", lambda: app)
+    monkeypatch.setitem(sys.modules, "uvicorn", SimpleNamespace(
+        run=lambda target, **kwargs: calls.update(uvicorn=(target, kwargs))
+    ))
+    import cayu.server as cayu_server
+    import integrations.http as http_integration
+    monkeypatch.setattr(cayu_server, "ServerConfig", SimpleNamespace(
+        local_development=lambda: config
+    ))
+    monkeypatch.setattr(cayu_server, "create_server", lambda actual, *, config: (
+        calls.update(create_server=(actual, config)) or server
+    ))
+    monkeypatch.setattr(http_integration, "build_router", lambda actual, **kwargs: (
+        calls.update(build_router=(actual, kwargs)) or router
+    ))
+
+    process.serve_cayu(host="127.0.0.1", port=8765)
+
+    assert calls["create_server"] == (app, config)
+    assert calls["build_router"] == (
+        app, {"development": True, "auth": None}
+    )
+    assert calls["router"] is router
+    assert calls["uvicorn"] == (
+        server,
+        {"host": "127.0.0.1", "port": 8765, "lifespan": "on", "log_level": "warning"},
+    )
+
+
+def test_independent_worker_process_runs_native_worker_and_closes_app(monkeypatch):
+    import asyncio
+    import e2e_support.process as process
+    import e2e_support.runtime as runtime
+
+    calls = []
+    class App:
+        def close(self):
+            calls.append("closed")
+
+    app = App()
+    async def worker(actual, stop):
+        calls.append(("worker", actual, stop.is_set()))
+        stop.set()
+
+    monkeypatch.setattr(process, "_build_app", lambda: app)
+    monkeypatch.setattr(runtime, "run_worker", worker)
+    asyncio.run(process.run_native_worker())
+
+    assert calls[0][0] == "worker"
+    assert calls[0][1] is app
+    assert calls[-1] == "closed"
