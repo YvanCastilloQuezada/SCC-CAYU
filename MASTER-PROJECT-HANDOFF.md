@@ -2404,3 +2404,31 @@ CI observado al momento de esta actualización:
 - No se declara todavía CI verde para el HEAD final de este incremento.
 
 Límite pendiente: `DesignStandardStore.verify_execution()` aún debe exigir que el QCID recibido corresponda al comprobante durable exacto (intent, Snapshot, runtime execution ID y evidence digest), y el endpoint HTTP debe exponer la creación de assessment sin aceptar esos valores del cliente. Añadir pruebas negativas e idempotencia antes de declarar cerrada la cadena. La E2E real entre procesos SCC→CAYU→SCC sigue sin aceptación.
+
+## Cierre de vínculo QCID/API con la reconciliación durable — 2026-12-27
+
+Nuevo incremento implementado sobre el comprobante durable anterior:
+
+- `DesignStandardStore.verify_execution()` ahora carga `BudgetLedger.get_verified_execution_proof(intent_id)` y exige coincidencia exacta entre el comprobante, el intent, la autorización, el Snapshot, el digest del Snapshot, el runtime execution ID y el estado terminal SUCCEEDED.
+- Antes de aceptar el QCID PASS, contrasta el digest del assessment con el `evidence_digest` del comprobante reconciliado. La verificación independiente ya no puede aprobar un digest que el cliente haya elegido arbitrariamente.
+- API SCC: `POST /v1/qcid/reconciled-assessments`. Requiere principal autenticado con permiso `qcid:assess`; el cuerpo admite `intent_id`, `lifecycle_stage` y opcionalmente `lifecycle_stage_id`. No admite project_id, artifact_ref, artifact_digest, runtime identity ni evidence payload aportados por el cliente.
+- Se añadió prueba de API que verifica denegación sin permiso QCID y rechazo de campos de digest suministrados por el cliente.
+
+Commits:
+- `bb52eed553538974c124438f95de9737774e8a0d`: verificación de diseño enlazada a prueba durable.
+- `b8bafa6239e5311278d76f0332d253542b96d69a`: endpoint autenticado de evaluación QCID reconciliada.
+- `8d166f472b207832d1f4b60cf6c550be958152d3`: pruebas de autorización y esquema de API.
+
+CI:
+- Run `52065493338` para documentación anterior: SUCCESS.
+- Run `52065465607` para digest QCID: SUCCESS.
+- Run `52065445105` para creación QCID desde prueba durable: SUCCESS.
+- Run `52065603541` para el endurecimiento de verificación: trabajos todavía IN_PROGRESS al registrar esta nota.
+- Run `52065613282` para API QCID: trabajos todavía IN_PROGRESS al registrar esta nota.
+- La prueba nueva del endpoint y la integración de verificación requieren esperar ambos workflows; no se declara aún el HEAD final aprobado.
+
+Pendiente de cierre:
+1. Validar la semántica exacta del permiso `qcid:assess` en los perfiles de identidad y asignarlo a los roles correctos de evaluación; no concederlo automáticamente a workers CAYU.
+2. Añadir prueba positiva completa de evaluación desde intent realmente reconciliado, y prueba de verificación de diseño contra QCID PASS ligado a ese mismo proof.
+3. Añadir idempotencia de creación de evaluación QCID para reintentos HTTP (misma intención no debe crear evaluaciones duplicadas).
+4. Ejecutar E2E multiproceso SCC→CAYU→SCC. La implementación de estas conexiones no equivale a aceptación E2E.
