@@ -662,6 +662,9 @@ class DesignStandardStore:
         if qcid_verifier == verifier:
             raise ConflictError("Design verifier must differ from the independent QCID verifier")
         with closing(self._connect()) as conn:
+            # Serialize the unique (Snapshot, intent) verification decision so
+            # concurrent exact replays cannot race between read and insert.
+            conn.execute("BEGIN IMMEDIATE")
             snapshot = conn.execute("SELECT status,digest,project_id FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
@@ -704,6 +707,7 @@ class DesignStandardStore:
                         or prior["evidence_json"] != evidence_json
                         or prior["verified_by"] != verifier):
                     raise ConflictError("existing execution verification conflicts with the A12 replay")
+                conn.commit()
                 return prior["verification_id"]
             if snapshot["status"] == "ACCEPTED":
                 raise ConflictError("accepted Snapshot has no matching persisted verification to replay")
