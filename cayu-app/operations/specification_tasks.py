@@ -5,12 +5,38 @@ create a Snapshot, authorize execution or replace route-specific SCC contracts.
 """
 from __future__ import annotations
 
+from datetime import date, datetime
+from enum import Enum
 from typing import Any, Mapping
 
 from cayu import CayuApp
 from cayu.tasks import Task, TaskCreate, TaskTypeSpec
 
 SPECIFICATION_CONTRIBUTION_TASK = "scc.specification.contribute"
+
+
+def _json_value(value: Any, *, path: str = "$") -> Any:
+    """Normalize supported Python containers/scalars to strict JSON values."""
+    if value is None or isinstance(value, (str, bool, int)):
+        return value
+    if isinstance(value, float):
+        if value != value or value in (float("inf"), float("-inf")):
+            raise ValueError(f"non-finite number is not valid JSON at {path}")
+        return value
+    if isinstance(value, Enum):
+        return _json_value(value.value, path=path)
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Mapping):
+        normalized = {}
+        for key, item in value.items():
+            if not isinstance(key, str):
+                raise TypeError(f"JSON object key must be a string at {path}")
+            normalized[key] = _json_value(item, path=f"{path}/{key}")
+        return normalized
+    if isinstance(value, (list, tuple)):
+        return [_json_value(item, path=f"{path}/{index}") for index, item in enumerate(value)]
+    raise TypeError(f"unsupported non-JSON value {type(value).__name__} at {path}")
 SPECIFICATION_TASK_MAX_RESTARTS = 2
 
 SPECIFICATION_CONTRIBUTION_INPUT_SCHEMA: dict[str, Any] = {
@@ -104,7 +130,7 @@ async def create_specification_contribution_task(
     if not all(isinstance(value, str) and value.strip()
                for value in (task_id, project_id, request_id, route, section_id, agent_id)):
         raise ValueError("specification task identity fields must be non-empty strings")
-    task_input = {
+    task_input = _json_value({
         "project_id": project_id,
         "request_id": request_id,
         "route": route,
@@ -112,7 +138,7 @@ async def create_specification_contribution_task(
         "agent_id": agent_id,
         "prompt_manifest": dict(prompt_manifest),
         "assignment": dict(assignment),
-    }
+    })
     existing = await app.task_store.load_task(task_id)
     if existing is not None:
         if existing.type != SPECIFICATION_CONTRIBUTION_TASK or existing.input != task_input:
