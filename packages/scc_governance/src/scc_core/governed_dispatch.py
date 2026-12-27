@@ -533,6 +533,41 @@ class GovernedDispatchCoordinator:
             return existing_operation
 
         if authorization_id is None:
+            snapshot_fields = {
+                "snapshot_id", "snapshot_digest_sha256",
+                "authorized_workstream_ids",
+            }
+            supplied_snapshot_fields = snapshot_fields.intersection(payload)
+            if supplied_snapshot_fields:
+                if supplied_snapshot_fields != snapshot_fields:
+                    raise ValidationError(
+                        "Snapshot-scoped dispatch requires snapshot_id, "
+                        "snapshot_digest_sha256 and authorized_workstream_ids together"
+                    )
+                snapshot_id = payload["snapshot_id"]
+                snapshot_digest = payload["snapshot_digest_sha256"]
+                if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+                    raise ValidationError("snapshot_id is required")
+                if not isinstance(snapshot_digest, str) or not re.fullmatch(
+                    r"[0-9a-f]{64}", snapshot_digest
+                ):
+                    raise ValidationError(
+                        "snapshot_digest_sha256 must be a lowercase SHA-256 digest"
+                    )
+                from .design_standard import DesignStandardStore
+                snapshot = DesignStandardStore(self.database).get_snapshot(
+                    snapshot_id=snapshot_id,
+                    project_id=project_id,
+                )
+                if snapshot.digest != snapshot_digest:
+                    raise AuthorizationError(
+                        "Dispatch Snapshot digest does not match the persisted design baseline"
+                    )
+                if snapshot.status != "FROZEN":
+                    raise ConflictError(
+                        "A new dispatch authorization requires a FROZEN design Snapshot"
+                    )
+
             policy_decision = self._evaluate_policy(
                 principal_id=principal_id,
                 project_id=project_id,
