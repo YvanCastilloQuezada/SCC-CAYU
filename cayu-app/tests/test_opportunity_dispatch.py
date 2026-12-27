@@ -162,6 +162,23 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
     asyncio.run(exercise())
 
 
+def test_dispatch_bridge_normalizes_prefixed_snapshot_digest_in_context():
+    async def exercise():
+        app = FakeApp()
+        client = FakeDispatchClient()
+        request = valid_request()
+        digest = request["snapshot_digest_sha256"]
+        request["context"]["snapshot_digest"] = f"sha256:{digest}"
+        request["request_digest"] = opportunity_request_digest(request)
+        client.intent["request_digest"] = request["request_digest"]
+        task = await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="bridge-prefixed-digest"
+        )
+        assert task.input["snapshot_digest_sha256"] == digest
+        assert task.input["context"]["snapshot_digest"] == digest
+        assert task.input["project_context_snapshot"]["snapshot_digest"] == f"sha256:{digest}"
+    asyncio.run(exercise())
+
 def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
     async def exercise():
         app = FakeApp()
