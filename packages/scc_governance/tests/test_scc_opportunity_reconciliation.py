@@ -653,7 +653,6 @@ def _persisted_resolver_fixture(tmp_path):
         expires_at="2099-01-01T00:00:00+00:00",
         request_digest="authorization-request-digest",
         snapshot_id=snapshot["snapshot_id"],
-        snapshot_id=snapshot["snapshot_id"],
         snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
         authorized_workstream_ids=[],
     )
