@@ -634,9 +634,26 @@ def _persisted_resolver_fixture(tmp_path):
     snapshot["snapshot_digest"] = snapshot_digest(snapshot)
     ProjectContextSnapshotStore(database).save(snapshot)
 
+    from scc_core.execution_governance import ExecutionGovernanceStore
+    governance = ExecutionGovernanceStore(database)
+    authorization = governance.authorize(
+        project_id=project.project_id,
+        plan_id="plan-resolver-1",
+        task_id=task.task_id,
+        principal_id="principal-resolver",
+        decision="ALLOW",
+        policy_version="resolver-test-v1",
+        limits={"allowed_actions": ["opportunity.evaluate"], "allowed_motor_ids": ["cayu"]},
+        expires_at="2099-01-01T00:00:00+00:00",
+        request_digest="authorization-request-digest",
+        snapshot_id=snapshot["snapshot_id"],
+        snapshot_digest_sha256=snapshot["snapshot_digest"],
+        authorized_workstream_ids=[],
+    )
     payload = {
         "plan_id": "plan-resolver-1",
-        "authorization_id": "auth-resolver-1",
+        "authorization_id": authorization.authorization_id,
+        "authorization_request_digest": authorization.request_digest,
         "dispatch_intent_ref": "intent-resolver-1",
         "project_context_snapshot": snapshot,
         "context": {
@@ -692,12 +709,14 @@ def _persisted_resolver_fixture(tmp_path):
         )
     intent = SimpleNamespace(
         intent_id="intent-resolver-1",
-        authorization_id="auth-resolver-1",
+        authorization_id=authorization.authorization_id,
         project_id=project.project_id,
         plan_id="plan-resolver-1",
         task_id=task.task_id,
         request_digest=dispatch_digest,
         approved_snapshot_digest=snapshot["snapshot_digest"],
+        snapshot_id=snapshot["snapshot_id"],
+        authorized_workstream_ids=(),
         idempotency_key="idem-resolver-1",
     )
     return PersistedSnapshotResolver(database), intent, snapshot, database
