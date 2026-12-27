@@ -44,7 +44,11 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
         # prompt. Return distinct, deterministic contributions for each role.
         agent_id = (
             "sdlc.solution_architect"
-            if "sdlc.solution_architect" in rendered
+            if (
+                "sdlc.solution_architect" in rendered
+                or "solution architecture" in rendered
+                or "component boundaries" in rendered
+            )
             else "sdlc.business_analyst"
         )
         is_architecture = agent_id == "sdlc.solution_architect"
