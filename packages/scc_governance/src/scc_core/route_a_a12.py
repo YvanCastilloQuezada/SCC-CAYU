@@ -60,6 +60,10 @@ def accept_route_a_execution(
         raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
     if not isinstance(verification_evidence, dict) or not verification_evidence:
         raise ValidationError("verification_evidence is required")
+    # Reject role collapse before validating supporting QCID payload.
+    if verified_by.strip() == accepted_by.strip():
+        raise ConflictError("A12 acceptance principal must differ from the execution verifier")
+
     qcid = verification_evidence.get("qcid")
     if not isinstance(qcid, dict):
         raise ValidationError("A12 requires an independent QCID record")
@@ -72,9 +76,6 @@ def accept_route_a_execution(
         raise ConflictError("A12 QCID artifact_ref must identify the exact dispatch intent")
     if qcid["verifier_id"].strip() == verified_by:
         raise ConflictError("A12 design verifier must differ from the independent QCID verifier")
-    if verified_by == accepted_by:
-        raise ConflictError("A12 acceptance principal must differ from the execution verifier")
-
     design = DesignStandardStore(database)
     ledger = SQLiteRouteALedger(database)
 
