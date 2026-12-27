@@ -631,6 +631,12 @@ class DesignStandardStore:
             raise ConflictError("CAYU dispatch intent must be SUCCEEDED before verification")
         if intent.authorization_id != authorization.authorization_id:
             raise ConflictError("dispatch intent does not consume the supplied SCC authorization")
+        if authorization.project_id != intent.project_id:
+            raise ConflictError("SCC authorization and CAYU intent belong to different projects")
+        if authorization.plan_id != intent.plan_id or authorization.task_id != intent.task_id:
+            raise ConflictError("SCC authorization and CAYU intent have different plan/task scope")
+        if authorization.request_digest != intent.request_digest:
+            raise ConflictError("SCC authorization and CAYU intent request digests differ")
         if authorization.snapshot_id != snapshot_id or authorization.snapshot_digest_sha256 != snapshot_digest:
             raise ConflictError("SCC authorization does not match the exact design Snapshot")
         if intent.snapshot_id != snapshot_id or intent.approved_snapshot_digest != snapshot_digest:
@@ -659,6 +665,10 @@ class DesignStandardStore:
             snapshot = conn.execute("SELECT status,digest FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
+            if snapshot["project_id"] != intent.project_id:
+                raise ConflictError("design Snapshot and CAYU intent belong to different projects")
+            if snapshot["project_id"] != authorization.project_id:
+                raise ConflictError("design Snapshot and SCC authorization belong to different projects")
             if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED"}:
                 raise ConflictError("Snapshot is not in an executable state")
             project_row = conn.execute(
@@ -712,6 +722,17 @@ class DesignStandardStore:
             raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
         if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
         accepted_by = _required(accepted_by, "accepted_by")
+        verification_id = _required(evidence.get("verification_id"), "acceptance evidence verification_id")
+        evidence_snapshot_id = _required(evidence.get("snapshot_id"), "acceptance evidence snapshot_id")
+        evidence_snapshot_digest = _required(
+            evidence.get("snapshot_digest"), "acceptance evidence snapshot_digest"
+        )
+        evidence_authorization_id = _required(
+            evidence.get("authorization_id"), "acceptance evidence authorization_id"
+        )
+        evidence_intent_id = _required(evidence.get("intent_id"), "acceptance evidence intent_id")
+        if evidence_snapshot_id != snapshot_id or evidence_snapshot_digest != snapshot_digest:
+            raise ConflictError("acceptance evidence does not bind the exact Snapshot")
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
             snapshot = conn.execute("SELECT * FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
@@ -740,12 +761,16 @@ class DesignStandardStore:
             if snapshot["status"] != "VERIFIED":
                 raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
             latest_verification = conn.execute(
-                """SELECT verified_by FROM design_verifications
-                   WHERE snapshot_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1""",
-                (snapshot_id,),
+                """SELECT verification_id,snapshot_digest,authorization_id,intent_id,verified_by
+                   FROM design_verifications WHERE snapshot_id=? AND verification_id=?""",
+                (snapshot_id, verification_id),
             ).fetchone()
             if latest_verification is None:
-                raise ConflictError("Snapshot has no persisted execution verification")
+                raise ConflictError("acceptance evidence does not reference a persisted Snapshot verification")
+            if (latest_verification["snapshot_digest"] != snapshot_digest
+                    or latest_verification["authorization_id"] != evidence_authorization_id
+                    or latest_verification["intent_id"] != evidence_intent_id):
+                raise ConflictError("acceptance evidence does not match the persisted execution verification")
             if latest_verification["verified_by"] == accepted_by:
                 raise ConflictError("Acceptance principal must differ from the execution verifier")
             acceptance_id = new_id("design_acceptance")
