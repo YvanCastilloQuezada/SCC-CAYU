@@ -2495,3 +2495,29 @@ Complemento de la sección 56:
 - `9373c10feed56ac6bad2de480e7f7220292bdf53`: los fixtures unitarios Route C se alinean con la retención de metadatos de autorización y Snapshot.
 - `faf801cb639ea060a7bf37b890dad0790f7317fe`: se añadieron aserciones explícitas para `authorization_id`, `authorization_request_digest` y `project_context_snapshot` en la entrada nativa de la tarea.
 - CI de estos commits: en cola o ejecución al registrar el complemento; todavía no hay resultado verde del HEAD actual.
+
+## 57. Ámbito Snapshot-bound con lista de workstreams vacía — 2026-12-27
+
+### Evidencia CI
+
+Los workflows 52084433195, 52084444147 y 52084460160 fallaron en el job CAYU App. En el primero, cayu check terminó correctamente y pytest reportó 96 pruebas aprobadas y una fallida. La prueba fallida fue test_three_process_governed_dispatch_executes_worker_and_reconciles; el despacho SCC devolvió HTTP 409.
+
+### Causa raíz
+
+El fixture E2E crea una autorización y un Snapshot válidos para una evaluación de oportunidad sin workstreams individuales. En ambos registros, authorized_workstream_ids es explícitamente una lista vacía. El bridge de CAYU rechazaba esa lista por una condición adicional que prohibía listas vacías, aunque el contrato de ámbito solamente exige que el campo exista, sea una lista y contenga identificadores válidos y únicos cuando haya elementos.
+
+La lista vacía no significa que falte el campo ni que se haya omitido el ámbito: representa el ámbito autorizado exacto sin workstreams declarados. Rechazarla hacía incompatible el bridge con el expediente Snapshot-bound ya persistido por SCC.
+
+### Corrección aplicada
+
+- cayu-app/operations/opportunity_dispatch.py: se eliminó únicamente la condición que prohibía una lista vacía. Se mantienen las validaciones de tipo, elementos no vacíos y unicidad.
+- cayu-app/tests/test_opportunity_dispatch.py: se añadió test_dispatch_bridge_preserves_explicitly_empty_authorized_workstream_scope, que comprueba que el bridge conserva la lista vacía y mantiene el Snapshot ID/digest.
+
+Commits:
+- b666f5cbbf0c1dccec6f1736b69872a82e7aea18: corrección del bridge.
+- c598d954e1f46770f00506a0c57caa3e027b24ff: prueba de regresión.
+
+### Estado y criterio siguiente
+
+La corrección está comprometida en PR #63. El resultado CI del nuevo HEAD aún debe verificarse. No se declara aprobada la E2E: el siguiente gate es comprobar que el despacho supera este punto y que la tarea nativa, worker, recibo durable, artifact readback y reconciliación final quedan correlacionados con la autorización y Snapshot originales.
+
