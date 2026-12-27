@@ -2240,3 +2240,19 @@ La prueba HTTP Snapshot-bound ejecuta dos veces el mismo despacho aprobado. El r
 Esto complementa la prueba de rollback por conflicto de vínculo. Ambas pruebas
 están escritas en la rama de PR #63; todavía se requiere CI sobre el HEAD
 actual para aceptar el incremento.
+
+
+## 49. Recuperación del despacho gobernado ante pérdida de respuesta HTTP — 2026-12-27
+
+Se incorporó `post_exact_request_with_recovery()` en `cayu-app/e2e_support/orchestrator.py`. Si el primer POST de despacho SCC falla por una excepción de transporte (`OSError`, `TimeoutError` o `URLError`), el helper reintenta una sola vez con el mismo URL, cuerpo, token y timeout.
+
+La semántica es deliberadamente conservadora: el error de transporte no permite concluir que SCC no haya persistido el despacho. El segundo POST es un replay exacto del mismo intent ya autorizado; no se crea otra autorización, Snapshot, intent ni idempotency key.
+
+Se añadió `test_governed_dispatch_recovers_when_first_http_response_is_lost`, que simula la pérdida de la primera respuesta y comprueba que:
+- el segundo intento devuelve la identidad de tarea ya creada;
+- ambos intentos usan método, URL, cuerpo, token y timeout idénticos;
+- el helper no modifica ni reconstruye el payload autorizado.
+
+**Límite de evidencia:** la prueba simula la pérdida de respuesta en el cliente y la respuesta de replay de SCC. No reproduce todavía una caída real del proceso SCC entre commit SQLite y respuesta HTTP, ni prueba el recibo durable CAYU tras reiniciar procesos. Tampoco se ha ejecutado localmente desde esta sesión.
+
+**Estado:** implementación y prueba añadidas a PR #63. CI sobre este HEAD pendiente. La E2E multiproceso integral permanece NO APROBADA hasta ejecutar SCC HTTP + CAYU HTTP + worker nativo con almacenes SQLite persistentes, recuperación tras reinicio, recibo CAYU y readback de artefacto.
