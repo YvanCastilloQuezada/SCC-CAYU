@@ -112,16 +112,24 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "authorization_ref", "dispatch_intent_ref", "request_digest",
             "idea", "context",
         }
-        route_c = {
+        authorization_metadata = {
+            "authorization_id", "authorization_request_digest",
+        }
+        snapshot_fields = {
             "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
             # SCC attaches the exact persisted Snapshot after validating the
-            # approved authorization; CAYU must retain it in the native task input.
+            # approved authorization; CAYU retains it in the native task input.
             "project_context_snapshot",
         }
         supplied = set(payload)
+        extra = supplied - required
+        has_authorization_metadata = bool(extra & authorization_metadata)
+        has_snapshot_scope = bool(extra & snapshot_fields)
         if (
             not required.issubset(supplied)
-            or supplied - required not in (set(), route_c)
+            or extra - authorization_metadata - snapshot_fields
+            or (has_authorization_metadata and not authorization_metadata.issubset(extra))
+            or (has_snapshot_scope and not snapshot_fields.issubset(extra))
         ):
             raise HTTPException(status_code=422, detail="invalid opportunity dispatch payload")
         try:
