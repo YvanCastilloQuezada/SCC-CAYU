@@ -133,3 +133,46 @@ Solo implementar extensiones que no estén ya cubiertas por el Design Standard, 
 | Readback de SRS aprobado y digest tras reinicio | Requiere prueba específica |
 
 **Conclusión:** la base arquitectónica para absorber el SRS ya existe. La integración correcta reutiliza Design Standard y Snapshot; la brecha pendiente es el contrato de datos, validación semántica, trazabilidad ejecutable y pruebas. No crear `srs_documents` ni duplicar stores.
+
+
+## 10. Alineación normativa ampliada (corte: 2026-12-26)
+
+La referencia principal de ingeniería de requisitos sigue siendo **ISO/IEC/IEEE 29148:2018**, edición publicada y confirmada en 2024. ISO ya tiene en desarrollo **ISO/IEC/IEEE DIS 29148, edición 3**, en etapa de consulta/votación (40.60 al corte de esta revisión); todavía no debe citarse como norma publicada ni reemplazar la edición vigente. El contrato debe mantener una matriz de vigilancia normativa y preparar una evaluación de impacto cuando se publique la nueva edición.
+
+Normas complementarias que aplican según el tipo de producto:
+
+| Norma | Aplicación en SRS / diseño / verificación | Estado al 2026-12-26 |
+|---|---|---|
+| ISO/IEC/IEEE 29148:2018 | Ingeniería, análisis, especificación, validación y gestión de requisitos | Publicada; confirmada en 2024; revisión DIS en curso |
+| ISO/IEC/IEEE 12207 | Procesos del ciclo de vida del software | Referencia de ciclo de vida; aplicar edición vigente confirmada al aprobar el plan normativo del proyecto |
+| ISO/IEC/IEEE 15288 | Procesos del ciclo de vida de sistemas | Aplicable cuando el alcance sea sistema/software intensivo |
+| ISO/IEC 25010:2023 | Modelo de calidad del producto software/ICT; base para RNF medibles | Publicada |
+| ISO/IEC 25019:2023 | Calidad en uso | Publicada |
+| ISO/IEC 25059:2023 | Modelo de calidad específico para sistemas de IA | Publicada; FDIS de segunda edición en desarrollo; no anticipar conformidad con borrador |
+| ISO/IEC TS 25058:2024 | Guía para evaluación de calidad de sistemas IA | Publicada como especificación técnica |
+| ISO/IEC 5338:2023 | Procesos del ciclo de vida de sistemas de IA | Publicada |
+| ISO/IEC 23894:2023 | Gestión de riesgos específicos de IA | Publicada |
+| ISO/IEC 42001:2023 | Sistema de gestión organizacional de IA (AIMS) | Publicada |
+| ISO/IEC 5259 (serie) | Calidad de datos para analítica e IA | Aplicar partes vigentes que correspondan al uso de datos |
+| ISO 21502:2020 | Dirección y gestión del proyecto, incluida planificación y control | Publicada; guía de gestión de proyectos |
+
+No se declara que todas las normas sean normativas obligatorias para todo proyecto. El Project Director debe determinar aplicabilidad, justificar exclusiones y registrar edición/estado consultados. La matriz normativa se aprueba como parte del plan del proyecto y se revisa ante cambios de alcance o publicación de nuevas ediciones.
+
+### Requisitos específicos cuando el producto incorpora IA
+
+El SRS debe identificar explícitamente si el sistema contiene IA, qué componentes la usan y para qué tareas. Cuando aplique, añadir requisitos verificables para:
+- propósito previsto, usuarios afectados, contexto y límites de uso;
+- datos: procedencia, derechos, calidad, representatividad, preparación, etiquetado, linaje, retención y controles de acceso;
+- modelo: identidad/versionado, configuración, evaluación, límites conocidos, deriva y condiciones de actualización;
+- rendimiento por tarea y segmento pertinente, calibración/incertidumbre cuando aplique, robustez y comportamiento ante entradas fuera de distribución;
+- supervisión humana, intervención, reversión, escalamiento y modos degradados;
+- transparencia, explicabilidad apropiada al riesgo, trazabilidad y registro de decisiones;
+- seguridad, privacidad, ciberseguridad, sesgos/impactos y gestión de incidentes;
+- evaluación predespliegue, monitorización en operación, reevaluación y retirada;
+- consumo/costo computacional, latencia y sostenibilidad cuando sean objetivos pertinentes.
+
+No convertir estos puntos en umbrales inventados. Cada requisito debe fijar contexto, población/dataset de evaluación, métrica, umbral aprobado, método, tamaño de muestra, responsable y evidencia. Las métricas de IA deben reflejar la tarea y el daño potencial; una sola métrica global no demuestra calidad ni confiabilidad.
+
+### Separación SRS–cronograma
+
+La SRS puede declarar fechas externas, ventanas, restricciones temporales y requisitos de calendario que condicionen al producto. **No es el repositorio del cronograma de ejecución del proyecto.** El cronograma maestro es un artefacto de gestión del proyecto, separado, controlado por SCC y vinculado al SRS y al Snapshot. La regla y su estructura se definen en `docs/PROJECT_MASTER_SCHEDULE_GOVERNANCE.md`.
