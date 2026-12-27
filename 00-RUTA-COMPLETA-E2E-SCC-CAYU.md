@@ -2218,3 +2218,14 @@ Flujo implementado:
 Se añadieron pruebas para aprobación con transición, devolución durable sin transición y rechazo de intento de aprobar una revisión no aceptada.
 
 Límites: el servicio está implementado y cubierto por pruebas añadidas, pero no se afirma que el deployment haya inyectado el evaluador ni la credencial interna. Tampoco se afirma ejecución local de pytest; debe confirmarse en CI. La ruta HTTP pública no debe exponer la credencial POLICY. La evaluación automática no elimina los contratos de etapa ni la evidencia de revisión.
+
+
+## Integración de política en la factory canónica — 2026-12-27
+
+Se corrigió el seam de composición: `build_route_c_lifecycle_service()` acepta ahora `lifecycle_policy` y `policy_credential_resolver` y los propaga al `LifecycleGovernanceService` que construye. Antes, aunque el servicio ya implementaba `advance_by_policy()`, la factory canónica de Ruta C no permitía inyectar esos dos componentes; por tanto, la integración quedaba desconectada para cualquier consumidor que utilizara la factory.
+
+Se amplió `test_route_c_composition_factory_wires_both_scc_ledgers_to_same_database` para comprobar que la factory conserva el evaluador y el resolver POLICY suministrados. El test está añadido, pero no se ha ejecutado en este entorno.
+
+**Límite de integración:** esto corrige la composición del paquete OPC; no conecta por sí solo la factory con `create_deployment_app()`. El servidor SCC actual recibe `route_c_application` por inyección y su Dockerfile instala únicamente `scc-governance`, no `scc-opc-agents`. No se ha añadido una dependencia cruzada ni una política automática de aprobación al proceso SCC porque eso requeriría definir el propietario del runtime OPC y su ciclo de vida dentro del deployment. La política y su credencial deben seguir siendo componentes de servidor, no entradas HTTP.
+
+**Validación:** cambio y test registrados en Git; no hay evidencia de pytest ni CI para este HEAD. No se declara ejecución automática de etapas ni E2E completa.
