@@ -15,12 +15,22 @@ from scc_core.project_director import ProjectDirectorStore
 from scc_core.project_memory import ProjectMemoryStore
 from scc_core.project_memory_candidates import ProjectMemoryCandidateStore
 from scc_core.project_memory_sources import ProjectMemorySourceStore
+from scc_core.motor_registry import MotorRegistry
 from scc_core.store import SQLiteStore
 
 
 def prepare_governed_e2e_fixture(database_path):
     database = database_path
     core = SQLiteStore(database)
+    # The worker's signed workload identity must be bound to the same active
+    # execution motor in SCC's canonical registry before any worker transition.
+    MotorRegistry(database).bootstrap_motor_binding(
+        motor_id="cayu-028",
+        motor_type="CAYU",
+        issuer="scc-workloads",
+        principal_id="cayu-worker",
+        created_by="scc-e2e-fixture",
+    )
     project = core.create_project("SCC governed E2E fixture")
     task = core.create_task(project.project_id, "Evaluate opportunity")
     access = ProjectAccessStore(database)
