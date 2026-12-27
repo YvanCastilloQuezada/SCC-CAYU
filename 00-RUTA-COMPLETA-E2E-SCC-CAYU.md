@@ -2192,3 +2192,22 @@ La inspección de `PersistedSnapshotResolver` frente al handler HTTP reveló tre
 
 **E2E integral: NO APROBADA.** Esta corrección cierra tres discrepancias estáticas entre el despacho HTTP y el resolver persistido; necesita pruebas CI y un test positivo Snapshot-bound de reconciliación HTTP.
 
+## 46. Prueba positiva de cadena HTTP Snapshot-bound — 2026-12-27
+
+Se añadió `test_snapshot_bound_http_dispatch_persists_exact_reconciliation_chain` en `packages/scc_governance/tests/test_scc_api.py`.
+
+La prueba construye en SQLite:
+- proyecto, tarea y plan publicado;
+- Snapshot inmutable con identidad de principal, tarea e idempotency key;
+- digest semántico de oportunidad que incluye el contexto Snapshot;
+- autorización ALLOW vinculada al Snapshot, su digest y el workstream;
+- DispatchIntent derivado de esa autorización.
+
+Después invoca el endpoint HTTP de despacho con principal confiable. El adaptador CAYU está simulado para completar la transición gobernada y devolver una identidad de tarea. La prueba comprueba que:
+- SCC persiste la acción `opportunity.evaluate`;
+- se conserva el digest original de autorización;
+- el Snapshot embebido en OperationRequest es idéntico al Snapshot aprobado;
+- `PersistedSnapshotResolver` recupera el mismo Snapshot desde SQLite y valida toda la correlación durable.
+
+**Límite:** esta es una prueba integrada de API y SQLite con transporte CAYU simulado. No demuestra transporte HTTP real entre procesos, recibo nativo CAYU ni ejecución del worker. Debe pasar CI antes de considerarse evidencia aceptada.
+
