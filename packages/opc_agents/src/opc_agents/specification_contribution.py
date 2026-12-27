@@ -90,7 +90,7 @@ class SpecificationContribution:
             raise SpecificationContributionError("unsupported specification contribution contract")
         if self.route not in {"A", "B", "C"}:
             raise SpecificationContributionError("route must be A, B or C")
-        if not re.fullmatch(r"[0-9]+\\.[0-9]+\\.[0-9]+", self.version):
+        if not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", self.version):
             raise SpecificationContributionError("version must use semantic version X.Y.Z")
         if not self.requirements or any(not isinstance(item, SpecificationRequirement)
                                         for item in self.requirements):
@@ -102,12 +102,7 @@ class SpecificationContribution:
         requirement_sources = {ref for item in self.requirements for ref in item.source_refs}
         if not requirement_sources.issubset(set(evidence)):
             raise SpecificationContributionError("every requirement source_ref must exist in evidence_refs")
-        known = set(ids)
         for item in self.requirements:
-            if not set(item.depends_on).issubset(known):
-                raise SpecificationContributionError(
-                    f"{item.requirement_id} has dependency outside this contribution"
-                )
             if item.requirement_id in item.depends_on:
                 raise SpecificationContributionError("a requirement cannot depend on itself")
         object.__setattr__(self, "evidence_refs", evidence)
@@ -175,6 +170,13 @@ def assemble_specification_bundle(
     requirement_ids = [req.requirement_id for item in items for req in item.requirements]
     if len(requirement_ids) != len(set(requirement_ids)):
         raise SpecificationContributionError("requirement IDs must be globally unique")
+    all_requirement_ids = set(requirement_ids)
+    for contribution in items:
+        for requirement in contribution.requirements:
+            if not set(requirement.depends_on).issubset(all_requirement_ids):
+                raise SpecificationContributionError(
+                    f"{requirement.requirement_id} references an unknown requirement dependency"
+                )
     if first.route == "C":
         workstreams: dict[str, str] = {}
         assets: dict[str, str] = {}
