@@ -1595,3 +1595,33 @@ La ruta de base SQLite debe configurarse mediante el mecanismo existente `CAYU_D
 - `97495b4f4b62c441dfee210a1fe114380b401c73`: corrección de lectura del payload del tool call.
 
 CI no reporta ejecuciones asociadas a estos commits en la consulta realizada. Las pruebas no se declaran ejecutadas.
+
+
+## 26. Corrección del contrato Route C: Snapshot, workflow y readback (2026-12-27)
+
+La revisión del contrato real detectó una desalineación que impedía considerar confiable el readback de un expediente Route C:
+
+- El payload HTTP de dispatch contiene `snapshot_id`, `snapshot_digest_sha256` y `authorized_workstream_ids` en el nivel superior.
+- `OpportunityEvaluationWorkflow` consume el Snapshot desde `request.context.snapshot_id` y `request.context.snapshot_digest`.
+- El recibo durable publica `snapshot_digest_sha256`; el resultado del workflow conserva `snapshot_digest`.
+- El endpoint de readback comparaba campos con una representación anterior y no alineada con el recibo canónico.
+
+Se corrigió el puente de dispatch para propagar al contexto del workflow los valores autorizados del Snapshot y rechazar cualquier valor previo contradictorio. Se corrigió el readback para comprobar por separado:
+
+1. Snapshot ID y digest SHA-256 del recibo frente a los campos superiores inmutables de la tarea.
+2. Snapshot ID y digest del resultado frente al contexto consumido por el workflow.
+3. Digest de metadatos del ArtifactStore frente al contexto del workflow.
+4. Identidad de autorización, intent, task y runtime.
+
+Se actualizaron las pruebas del puente y del endpoint de lectura para representar el contrato Route C canónico. También se corrigió el selector de salida del proveedor E2E para reconocer el prompt efectivo del reviewer.
+
+**Commits:**
+- `c7442cc7b6abad3889a69538f43bb2c7090bbc18`: routing del reviewer determinista.
+- `5a3d37a1c136049462d7271c958aec20ceb56cfb`: regresión del prompt real.
+- `2a5884c211e78b32c8c887fb1564fe7c3676b246`: propagación del Snapshot al contexto.
+- `328fcd64b4baf964aab1ed76c0f5a7b4d33f6d20`: comprobación del digest del recibo.
+- `1750019113a3ff2712ef9883380ca219edc45b66`: integridad de metadatos en readback.
+- `5e332d0bff5e97e3e827a8f8f9594d461ce1d031`: fixture de readback Route C.
+- `182baa2bdd87252f3b5bef22f6d1f34b1f3a78fd`: prueba de propagación y consistencia del Snapshot.
+
+**Estado de verificación:** código y pruebas actualizados en la rama. La CI consultada para el commit `5e332d0bff5e97e3e827a8f8f9594d461ce1d031` seguía en ejecución; los commits posteriores todavía no tenían un resultado CI visible. No se declara esta corrección probada por ejecución ni se declara completada la E2E multiproceso. El runner SCC + CAYU HTTP + worker independiente y la reconciliación integral siguen siendo el cierre técnico pendiente.
