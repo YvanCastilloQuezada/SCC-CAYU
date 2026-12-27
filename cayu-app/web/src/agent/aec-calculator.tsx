@@ -45,15 +45,47 @@ function CalculatorPage() {
 
   function drawScene() {
     const canvas = sceneRef.current; if (!canvas) return;
-    const ctx = canvas.getContext("2d"); if (!ctx) return;
-    const w = canvas.width, h = canvas.height; ctx.clearRect(0, 0, w, h);
-    const s = 65, ox = w / 2, oy = h / 2 + 20;
-    const project = ([x, y, z]: number[]) => [ox + (x - y) * s * .72, oy + (x + y) * s * .36 - z * s];
-    const vertices = shape === "plane" ? [[-2,-2,0],[2,-2,0],[2,2,0],[-2,2,0]] : [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
-    const edges = shape === "plane" ? [[0,1],[1,2],[2,3],[3,0]] : [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
-    ctx.strokeStyle = "#0d9488"; ctx.lineWidth = 2;
-    for (const [a,b] of edges) { const p=project(vertices[a]), q=project(vertices[b]); ctx.beginPath(); ctx.moveTo(p[0],p[1]); ctx.lineTo(q[0],q[1]); ctx.stroke(); }
-    ctx.fillStyle = "#71717a"; ctx.font = "12px sans-serif"; ctx.fillText(shape === "plane" ? "Plano XY (esquema)" : "Cubo unitario (esquema)", 12, 20);
+    const gl = canvas.getContext("webgl", { antialias: true, alpha: false });
+    if (!gl) return;
+    const vertices = shape === "plane"
+      ? [[-2,-2,0],[2,-2,0],[2,2,0],[-2,2,0]]
+      : [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+    const edges = shape === "plane"
+      ? [[0,1],[1,2],[2,3],[3,0]]
+      : [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+    const shader = (type: number, source: string) => {
+      const item = gl.createShader(type);
+      if (!item) throw new Error("No se pudo crear el shader WebGL.");
+      gl.shaderSource(item, source); gl.compileShader(item);
+      if (!gl.getShaderParameter(item, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(item) ?? "Error de shader WebGL.");
+      return item;
+    };
+    const program = gl.createProgram();
+    if (!program) return;
+    gl.attachShader(program, shader(gl.VERTEX_SHADER, "attribute vec2 position; void main(){ gl_Position=vec4(position,0.0,1.0); }"));
+    gl.attachShader(program, shader(gl.FRAGMENT_SHADER, "precision mediump float; void main(){ gl_FragColor=vec4(0.05,0.58,0.52,1.0); }"));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program) ?? "No se pudo enlazar WebGL.");
+    const project = ([x,y,z]: number[]): [number,number] => {
+      const scale = 0.34;
+      return [(x-y)*0.72*scale, ((x+y)*0.36-z)*scale];
+    };
+    const positions: number[] = [];
+    for (const [a,b] of edges) positions.push(...project(vertices[a]), ...project(vertices[b]));
+    const buffer = gl.createBuffer();
+    if (!buffer) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(positions), gl.STATIC_DRAW);
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clearColor(0.98,0.98,0.98,1); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.useProgram(program);
+    const location = gl.getAttribLocation(program,"position");
+    gl.enableVertexAttribArray(location);
+    gl.vertexAttribPointer(location,2,gl.FLOAT,false,0,0);
+    gl.lineWidth(2);
+    gl.drawArrays(gl.LINES,0,positions.length/2);
+    gl.deleteBuffer(buffer);
+    gl.deleteProgram(program);
   }
   return (
     <div className="flex flex-col gap-8">
@@ -68,8 +100,8 @@ function CalculatorPage() {
         <AppPageSection title="Gráfico 2D" description="Función cartesiana y = f(x), dominio de -9 a 9.">
           <label className="text-sm" htmlFor="aec-plot">f(x)</label><div className="mt-2 flex gap-2"><input id="aec-plot" className="min-w-0 flex-1 rounded-md border bg-background px-3 py-2 font-mono" value={plotExpression} onChange={e=>setPlotExpression(e.target.value)}/><button className="rounded-md border px-3" onClick={drawPlot}>Graficar</button></div><canvas ref={plotRef} width={640} height={300} className="mt-3 w-full rounded-lg border bg-card" aria-label="Gráfico cartesiano" />
         </AppPageSection>
-        <AppPageSection title="Vista geométrica 3D" description="Proyección isométrica esquemática; no es todavía un motor WebGL.">
-          <select value={shape} onChange={e=>setShape(e.target.value)} className="rounded-md border bg-background px-3 py-2"><option value="cube">Cubo</option><option value="plane">Plano XY</option></select><canvas ref={sceneRef} width={640} height={300} className="mt-3 w-full rounded-lg border bg-card" aria-label="Proyección geométrica 3D esquemática"/>
+        <AppPageSection title="Vista geométrica 3D" description="Renderizado wireframe mediante WebGL nativo; geometría de demostración sin cámara orbital ni modelado paramétrico avanzado.">
+          <select value={shape} onChange={e=>setShape(e.target.value)} className="rounded-md border bg-background px-3 py-2"><option value="cube">Cubo</option><option value="plane">Plano XY</option></select><canvas ref={sceneRef} width={640} height={300} className="mt-3 w-full rounded-lg border bg-card" aria-label="Vista geométrica wireframe renderizada con WebGL"/>
         </AppPageSection>
       </div>
       <p className="text-xs text-text-secondary">Alcance del prototipo: aritmética, trigonometría, logaritmos, potencias, dimensiones SI básicas y proyección 3D esquemática. No usar para decisiones estructurales, seguridad ni cumplimiento normativo.</p>
