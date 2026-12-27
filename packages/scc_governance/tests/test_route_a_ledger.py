@@ -55,7 +55,7 @@ def test_route_a_a1_to_a10_require_persisted_design_evidence_and_a11_has_dedicat
             project_id="p1", request_id="r1", phase_id=phase,
             digest_sha256=_digest(), decided_by="scc",
         )
-    with pytest.raises(RouteALedgerError, match="dedicated evidence gates"):
+    with pytest.raises(RouteALedgerError, match="evidence-bound governance gate"):
         ledger.accept(
             project_id="p1", request_id="r1", phase_id="A11",
             digest_sha256=_digest(), decided_by="scc",
