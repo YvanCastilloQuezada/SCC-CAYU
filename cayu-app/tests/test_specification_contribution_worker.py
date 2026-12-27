@@ -205,6 +205,19 @@ def test_e2e_provider_emits_valid_specification_contribution():
     assert result["contributor_agent_id"] == "sdlc.business_analyst"
     assert result["requirements"][0]["requirement_id"] == "E2E-BA-001"
 
+    architecture_request = SimpleNamespace(messages=[
+        SimpleNamespace(
+            role=SimpleNamespace(value="user"),
+            content=[SimpleNamespace(text=(
+                "Solution architecture. Define component boundaries and "
+                "verifiable technical interfaces. Return scc.specification.contribution.v1"
+            ))],
+        )
+    ])
+    architecture_result = _structured_result(architecture_request)
+    assert architecture_result["contributor_agent_id"] == "sdlc.solution_architect"
+    assert architecture_result["requirements"][0]["requirement_id"] == "E2E-SA-001"
+
 
 def test_specification_worker_executes_task_in_independent_process_and_reopens_sqlite(tmp_path, monkeypatch):
     import os
