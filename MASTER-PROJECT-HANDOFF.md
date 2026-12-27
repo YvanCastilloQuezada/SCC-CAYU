@@ -2432,3 +2432,15 @@ Pendiente de cierre:
 2. Añadir prueba positiva completa de evaluación desde intent realmente reconciliado, y prueba de verificación de diseño contra QCID PASS ligado a ese mismo proof.
 3. Añadir idempotencia de creación de evaluación QCID para reintentos HTTP (misma intención no debe crear evaluaciones duplicadas).
 4. Ejecutar E2E multiproceso SCC→CAYU→SCC. La implementación de estas conexiones no equivale a aceptación E2E.
+
+## QCID — idempotencia de evaluaciones derivadas de ejecución reconciliada (2026-12-27)
+
+Se corrigió `QualityDirectorStore.record_reconciled_execution_assessment()` para que los reintentos de una solicitud no creen evaluaciones duplicadas sobre la misma evidencia CAYU:
+
+- La identidad de replay queda delimitada por proyecto, referencia `cayu-evidence:<intent_id>`, etiqueta de etapa y `lifecycle_stage_id` canónico.
+- La operación usa `BEGIN IMMEDIATE` en SQLite para serializar reintentos concurrentes entre procesos SCC.
+- Un replay exacto devuelve el mismo `assessment_id` persistido.
+- Un replay con otro digest o asesor se rechaza con `ConflictError`; si ya hay duplicados históricos para esa identidad, también se rechaza en lugar de elegir uno arbitrariamente.
+- No se modifica el flujo genérico `record_assessment()` ni se introduce un segundo almacén o ledger.
+
+Se añadió una prueba unitaria que simula la proyección de prueba durable de BudgetLedger y comprueba replay exacto, rechazo de asesor conflictivo y cardinalidad final de una evaluación. La prueba todavía debe quedar respaldada por CI en el SHA correspondiente; no se declara ejecución local ni E2E.
