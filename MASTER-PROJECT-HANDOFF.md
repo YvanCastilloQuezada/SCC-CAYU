@@ -2454,3 +2454,25 @@ Se añadió una prueba unitaria que simula la proyección de prueba durable de B
 - Se añadió `test_real_sqlite_submission_boundary_survives_process_restart_without_resubmit` en `packages/scc_governance/tests/test_scc_recovery.py`. La prueba prepara autorización, intent y reserva reales en SQLite, persiste la frontera `SUBMISSION_STARTED`, vuelve a abrir los stores y comprueba que RecoveryManager clasifica el resultado como `SUBMISSION_OUTCOME_UNCERTAIN` y recomienda revisión manual sin reenvío automático.
 - Commit de la prueba: `883b006d783164951d389d8bd8fc4342810c1fce`. CI de este nuevo HEAD queda pendiente de confirmación; no declarar la prueba aprobada hasta obtener el resultado del workflow.
 - Siguiente secuencia: verificar CI de este commit; ampliar recuperación durable para estados UNKNOWN/RECONCILING con lease/fencing y presupuesto correlacionado; completar la E2E multiproceso con worker CAYU real; ejecutar conformidad de contratos Route B y Route C; consolidar evidencias en esta documentación y en el dossier E2E.
+
+
+## 2026-12-27 — Endurecimiento incremental A12 y ledger de Ruta A
+
+Se corrigió primero un fallo de orden de validación detectado por CI: la separación entre principal verificador y aceptante se valida antes de inspeccionar el payload QCID. El fallo observado en el SHA `bb3128e6e1cf205433f49a4870a9f712a4e9467e` fue una prueba que esperaba `ConflictError` por colisión de roles, pero recibía `ValidationError` por falta de `qcid.verifier_id`. La corrección está en `e3c9f806c3197ccc70d1192981d3ef926a3a3bc8`.
+
+Endurecimiento adicional en curso:
+- `DesignStandardStore.verify_execution()` exige coincidencia de proyecto, plan, tarea y request digest entre autorización e intent; también compara el proyecto del Snapshot con ambos registros.
+- `DesignStandardStore.accept()` exige que la evidencia incluya `verification_id`, Snapshot, digest, autorización e intent; el ID debe identificar una verificación persistida para ese Snapshot y sus enlaces deben coincidir exactamente.
+- `SQLiteRouteALedger.accept()` valida proyecto, request y decisor no vacíos y digest SHA-256 hexadecimal minúsculo de 64 caracteres.
+- Se agregaron pruebas de límites de digest e identidad del ledger y se adaptaron las pruebas de aceptación al contrato de evidencia persistida.
+
+Commits:
+- `e3c9f806c3197ccc70d1192981d3ef926a3a3bc8`: orden de validación de roles A12.
+- `1283951547d42ab0cb2bf9cd389930a7d7ad41e1`: scope proyecto/plan/tarea/request y aceptación enlazada a verificación persistida.
+- `dee9ed285c4098d746cf62f21885382ee83bbecc`: pruebas de contrato de aceptación.
+- `8bffc1909c2e4c1f85ebf8fa9347015124a05c70`: validación de identidad/digest en Route A ledger.
+- `9233e5be269b89b84e3c2af68b80e75a737a7c22`: pruebas negativas del ledger.
+
+Estado CI al documentar:
+- El workflow `52170161010` para `bb3128e...` falló en una prueba de roles A12; el log mostró 768 passed, 1 failed y 48 subtests.
+- Los workflows de los commits posteriores estaban queued/in_progress en la última consulta. No declarar este endurecimiento aprobado hasta que CI complete sobre el HEAD final, incluyendo el último commit de pruebas `9233e5b...`.
