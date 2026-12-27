@@ -36,7 +36,7 @@
 
 **Identificador:** SCC-CAYU-00  
 **Versión:** 1.6.0  
-**Fecha de actualización:** 2026-12-26  
+**Fecha de actualización:** 2026-12-27  
 **Estado:** documento rector vivo; edición 1.6.0 — secuencia normativa de ingreso, estudios previos, decisión y ejecución  
 **Repositorio:** `YvanCastilloQuezada/SCC-CAYU`  
 **Rama de integración:** `integration/canonical-e2e-routes-20261225`  
