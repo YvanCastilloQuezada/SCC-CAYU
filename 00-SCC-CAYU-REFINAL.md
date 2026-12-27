@@ -2785,3 +2785,19 @@ Corrección:
 - El coordinador incluye el motivo de fallo durable del TaskStore cuando este lo expone, sin volcar prompts ni respuestas del modelo.
 
 Commits de corrección: `8b398a3f`, `e07d5093`, `ec641116`, `fae742d8`. El test de dos especialistas y su corrección quedan **pendientes de nuevo CI**. No se considera resuelto hasta que el nuevo HEAD pase los cuatro jobs.
+
+
+## 24.63 — Corrección del contrato del proveedor scripted E2E (2026-12-27)
+
+El siguiente CI volvió a fallar en la misma prueba: 109 pasaron y falló la ejecución de Business Analyst. El mensaje durable disponible fue `Structured output validation failed after 3 attempt(s)`. La corrección anterior, basada en buscar frases en el prompt, no resolvía la fragilidad del límite de proveedor.
+
+Se inspeccionó el contrato real de CAYU 0.28.0 en `ModelRequest` y `structured_output_spec_payload()`. El request expone:
+- `request.options["structured_output"]["schema"]`: esquema JSON efectivo (la clave es `schema`, no `json_schema`).
+- `request.options["agent_metadata"]`: metadata registrada en el `AgentSpec`.
+- `request.tools`: catálogo de herramientas expuesto al proveedor.
+
+El proveedor E2E ahora toma la identidad del especialista desde `agent_metadata.scc_agent_id`, toma el esquema desde `structured_output.schema` y valida la respuesta scripted contra ese esquema con Draft 2020-12 antes de emitir la llamada de herramienta. No infiere el rol por coincidencias de texto y falla cerrado ante identidad no registrada o metadatos ausentes. Los dos agentes E2E se registran con metadata explícita.
+
+La prueba unitaria reproduce la forma de request que recibe un `ModelProvider`, sin depender del contenido de `messages`, y utiliza el esquema real `CONTRIBUTION_OUTPUT_SCHEMA`. Verifica respuestas diferenciadas para Business Analyst y Solution Architect y rechazo de un agente no asignado.
+
+Commits: `92aadb8b`, `dc194c8a`, `2d1de725`, `849c35a7`, `0c20432e`. La evidencia CI de este HEAD aún no está disponible; la corrección está implementada en la rama, pero no aprobada. La PR continúa Draft y no se habilita ejecución productiva.
