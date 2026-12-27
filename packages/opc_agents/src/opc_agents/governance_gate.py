@@ -90,7 +90,7 @@ class SQLiteGovernanceStore:
             transition_sql = db.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name='lifecycle_transitions'").fetchone()
             if not decision_sql or not transition_sql:
                 return
-            if "'C'" in decision_sql[0] and "'C'" in transition_sql[0]:
+            if "'C'" in decision_sql[0] and "'C'" in transition_sql[0] and "'POLICY'" in decision_sql[0]:
                 return
             db.execute("PRAGMA foreign_keys = OFF")
             db.execute("BEGIN IMMEDIATE")
@@ -103,7 +103,7 @@ class SQLiteGovernanceStore:
                     dossier_digest_sha256 TEXT NOT NULL CHECK(length(dossier_digest_sha256)=64),
                     decision TEXT NOT NULL CHECK(decision IN ('APPROVED','REJECTED','RETURNED')),
                     rationale TEXT NOT NULL, actor_id TEXT NOT NULL,
-                    actor_type TEXT NOT NULL CHECK(actor_type='HUMAN'),
+                    actor_type TEXT NOT NULL CHECK(actor_type IN ('HUMAN','POLICY')),
                     created_at TEXT NOT NULL,
                     record_digest_sha256 TEXT NOT NULL CHECK(length(record_digest_sha256)=64))""")
                 db.execute("INSERT INTO governance_decisions_v2 SELECT * FROM governance_decisions")
@@ -151,7 +151,7 @@ class SQLiteGovernanceStore:
                     decision TEXT NOT NULL CHECK(decision IN ('APPROVED', 'REJECTED', 'RETURNED')),
                     rationale TEXT NOT NULL,
                     actor_id TEXT NOT NULL,
-                    actor_type TEXT NOT NULL CHECK(actor_type='HUMAN'),
+                    actor_type TEXT NOT NULL CHECK(actor_type IN ('HUMAN','POLICY')),
                     created_at TEXT NOT NULL,
                     record_digest_sha256 TEXT NOT NULL CHECK(length(record_digest_sha256)=64)
                 )
@@ -207,10 +207,16 @@ class SQLiteGovernanceStore:
         dossier_digest_sha256: str, decision: str, rationale: str,
     ) -> DecisionRecord:
         principal = self._resolve(_required(credential, "credential"))
-        if principal is None or principal.principal_type != "HUMAN":
-            raise GovernanceError("an authenticated human principal is required")
-        if "scc.governance.approve" not in principal.roles:
-            raise GovernanceError("principal lacks scc.governance.approve")
+        if principal is None or principal.principal_type not in {"HUMAN", "POLICY"}:
+            raise GovernanceError("an authenticated human or SCC policy principal is required")
+        required_role = (
+            "scc.governance.approve" if principal.principal_type == "HUMAN"
+            else "scc.governance.policy.evaluate"
+        )
+        if required_role not in principal.roles:
+            raise GovernanceError("principal lacks " + required_role)
+        if principal.principal_type == "POLICY" and not rationale.startswith("SCC_POLICY_VERSION:"):
+            raise GovernanceError("policy decisions must identify their policy version in the rationale")
         project_id = _required(project_id, "project_id")
         if project_id not in principal.project_ids:
             raise GovernanceError("principal has no grant for this project")
@@ -236,7 +242,7 @@ class SQLiteGovernanceStore:
             "project_id": project_id, "request_id": request_id, "route": route,
             "stage": stage, "dossier_digest_sha256": digest, "decision": decision,
             "rationale": rationale, "actor_id": principal.principal_id,
-            "actor_type": "HUMAN", "created_at": created_at,
+            "actor_type": principal.principal_type, "created_at": created_at,
         }
         record_digest = _digest(body)
         values = (*body.values(), record_digest)
@@ -271,10 +277,14 @@ class SQLiteGovernanceStore:
         request_id: str, route: str, stage: int, dossier_digest_sha256: str,
     ) -> DecisionRecord:
         principal = self._resolve(_required(credential, "credential"))
-        if principal is None or principal.principal_type != "HUMAN":
-            raise GovernanceError("an authenticated human principal is required")
-        if "scc.governance.transition" not in principal.roles:
-            raise GovernanceError("principal lacks scc.governance.transition")
+        if principal is None or principal.principal_type not in {"HUMAN", "POLICY"}:
+            raise GovernanceError("an authenticated human principal or SCC policy principal is required")
+        required_role = (
+            "scc.governance.transition" if principal.principal_type == "HUMAN"
+            else "scc.governance.policy.transition"
+        )
+        if required_role not in principal.roles:
+            raise GovernanceError("principal lacks " + required_role)
         project_id = _required(project_id, "project_id")
         request_id = _required(request_id, "request_id")
         route = _required(route, "route").upper()
@@ -323,9 +333,14 @@ class SQLiteGovernanceStore:
 
     def list_decisions(self, *, credential: str, project_id: str) -> tuple[DecisionRecord, ...]:
         principal = self._resolve(_required(credential, "credential"))
-        if principal is None or principal.principal_type != "HUMAN":
-            raise GovernanceError("an authenticated human principal is required")
-        if not ({"scc.governance.audit", "scc.governance.approve"} & principal.roles):
+        if principal is None or principal.principal_type not in {"HUMAN", "POLICY"}:
+            raise GovernanceError("an authenticated governance principal is required")
+        allowed_roles = (
+            {"scc.governance.audit", "scc.governance.approve"}
+            if principal.principal_type == "HUMAN"
+            else {"scc.governance.policy.audit", "scc.governance.policy.evaluate"}
+        )
+        if not (allowed_roles & principal.roles):
             raise GovernanceError("principal lacks governance audit access")
         project_id = _required(project_id, "project_id")
         if project_id not in principal.project_ids:
@@ -365,10 +380,14 @@ class SQLiteGovernanceStore:
     ) -> dict:
         """Persist a lifecycle transition only after an exact approved decision."""
         principal = self._resolve(_required(credential, "credential"))
-        if principal is None or principal.principal_type != "HUMAN":
-            raise GovernanceError("an authenticated human principal is required")
-        if "scc.governance.transition" not in principal.roles:
-            raise GovernanceError("principal lacks scc.governance.transition")
+        if principal is None or principal.principal_type not in {"HUMAN", "POLICY"}:
+            raise GovernanceError("an authenticated human principal or SCC policy principal is required")
+        required_role = (
+            "scc.governance.transition" if principal.principal_type == "HUMAN"
+            else "scc.governance.policy.transition"
+        )
+        if required_role not in principal.roles:
+            raise GovernanceError("principal lacks " + required_role)
         transition_id = _required(transition_id, "transition_id")
         idempotency_key = _required(idempotency_key, "idempotency_key")
         project_id = _required(project_id, "project_id")
@@ -473,9 +492,14 @@ class SQLiteGovernanceStore:
 
     def list_transitions(self, *, credential: str, project_id: str) -> tuple[dict, ...]:
         principal = self._resolve(_required(credential, "credential"))
-        if principal is None or principal.principal_type != "HUMAN":
-            raise GovernanceError("an authenticated human principal is required")
-        if not ({"scc.governance.audit", "scc.governance.transition"} & principal.roles):
+        if principal is None or principal.principal_type not in {"HUMAN", "POLICY"}:
+            raise GovernanceError("an authenticated governance principal is required")
+        allowed_roles = (
+            {"scc.governance.audit", "scc.governance.transition"}
+            if principal.principal_type == "HUMAN"
+            else {"scc.governance.policy.audit", "scc.governance.policy.transition"}
+        )
+        if not (allowed_roles & principal.roles):
             raise GovernanceError("principal lacks lifecycle audit access")
         if project_id not in principal.project_ids:
             raise GovernanceError("principal has no grant for this project")
