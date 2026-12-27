@@ -113,3 +113,7 @@ No declarar generación automática ni integración runtime completa hasta que l
 3. Adaptar el bundle a los contratos nativos de cada ruta y ejecutar sus validadores.
 4. Vincular requisitos con Design Standard/Snapshot y después con tareas, pruebas y evidencia.
 5. Verificar el ciclo en E2E antes de declarar cierre.
+
+## 10. Matriz de capacidades y brechas
+
+La matriz de incorporación por ruta, agentes existentes, patrones externos, límites de adaptación y criterios de cierre está en `SPECIFICATION-CAPABILITY-MATRIX.md`. Es la referencia para continuar la integración sin duplicar roles ni declarar capacidades runtime que aún no están demostradas.
