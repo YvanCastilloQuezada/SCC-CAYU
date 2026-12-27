@@ -3,6 +3,7 @@ from __future__ import annotations
 import pytest
 
 from scc_core import route_a_a12
+from scc_core.errors import ConflictError
 from scc_core.route_a_ledger import ROUTE_A_PHASE_IDS, SQLiteRouteALedger
 
 
@@ -64,7 +65,7 @@ def test_a12_coordinator_is_replayable_and_does_not_reauthorize_or_dispatch(tmp_
 
 
 def test_a12_requires_distinct_verifier_and_acceptor(tmp_path):
-    with pytest.raises(Exception, match="must differ"):
+    with pytest.raises(ConflictError, match="must differ"):
         route_a_a12.accept_route_a_execution(
             database=str(tmp_path / "scc.sqlite3"),
             project_id="p", request_id="r", snapshot_id="s",
