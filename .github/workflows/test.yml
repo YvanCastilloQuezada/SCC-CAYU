@@ -2,7 +2,7 @@ name: Tests
 
 on:
   pull_request:
-    branches: [main, feature/opc-agent-catalog-v1, 'integration/**', 'architecture/**', 'feat/**']
+    branches: [main, feature/opc-agent-catalog-v1, 'integration/**', 'architecture/**', 'feat/**', 'pilot/**']
   push:
     branches: [main, feature/opc-agent-catalog-v1, feature/cayu-app-e2e, 'integration/**', 'architecture/**', 'feat/**']
 
