@@ -194,7 +194,7 @@ class LifecycleGovernanceService:
             raise
 
     def bind_route_c_review_to_decision(self, *, credential: str, review_id: str, decision_id: str) -> None:
-        """Bind a persisted review to the exact approved human ledger decision."""
+        """Bind a persisted review to the exact approved governance ledger decision."""
         if self.route_c_store is None:
             raise LifecycleServiceError("Route C durable registry is not configured; fail closed")
         try:
@@ -208,8 +208,8 @@ class LifecycleGovernanceService:
                 route="C", stage=review.stage,
                 dossier_digest_sha256=review.dossier_digest_sha256,
             )
-            if approval.decision != "APPROVED" or approval.actor_type != "HUMAN":
-                raise LifecycleServiceError("review binding requires an approved human decision")
+            if approval.decision != "APPROVED" or approval.actor_type not in {"HUMAN", "POLICY"}:
+                raise LifecycleServiceError("review binding requires an approved human or SCC policy decision")
             transitions = self.governance_store.list_transitions(
                 credential=credential, project_id=review.project_id
             )
