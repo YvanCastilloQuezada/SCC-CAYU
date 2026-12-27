@@ -20,6 +20,20 @@ def test_ik_llama_is_an_explicit_provider_choice(monkeypatch):
     assert provider.name == "ik_llama"
 
 
+def test_ik_llama_requires_api_key_before_provider_construction(monkeypatch):
+    monkeypatch.setenv("CAYU_PROVIDER", "ik-llama")
+    monkeypatch.setenv("CAYU_MODEL", "gemma-4-12B-it-Q4_K_M")
+    monkeypatch.setenv("IK_LLAMA_BASE_URL", "http://127.0.0.1:11810/v1")
+    monkeypatch.delenv("IK_LLAMA_API_KEY", raising=False)
+
+    try:
+        configured_provider()
+    except ValueError as error:
+        assert "IK_LLAMA_API_KEY" in str(error)
+    else:
+        raise AssertionError("missing IK_LLAMA_API_KEY must block provider construction")
+
+
 def test_ik_llama_requires_explicit_base_url(monkeypatch):
     monkeypatch.setenv("CAYU_PROVIDER", "ik-llama")
     monkeypatch.setenv("CAYU_MODEL", "local-model")
