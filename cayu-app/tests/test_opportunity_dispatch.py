@@ -802,3 +802,15 @@ def test_sqlite_rejects_truncated_backup_before_restore(tmp_path):
     with pytest.raises(sqlite3.DatabaseError):
         with sqlite3.connect(f"file:{truncated}?mode=ro", uri=True) as connection:
             connection.execute("PRAGMA integrity_check").fetchone()
+
+def test_dispatch_bridge_preserves_explicitly_empty_authorized_workstream_scope():
+    from operations.opportunity_dispatch import _task_input
+
+    request = valid_request()
+    request["authorized_workstream_ids"] = []
+    task_input = _task_input(request, "intent-empty-workstreams")
+
+    assert task_input["authorized_workstream_ids"] == []
+    assert task_input["snapshot_id"] == "snapshot-c10-1"
+    assert task_input["snapshot_digest_sha256"] == "a" * 64
+
