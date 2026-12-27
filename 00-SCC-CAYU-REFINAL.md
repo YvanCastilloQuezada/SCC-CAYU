@@ -2801,3 +2801,10 @@ El proveedor E2E ahora toma la identidad del especialista desde `agent_metadata.
 La prueba unitaria reproduce la forma de request que recibe un `ModelProvider`, sin depender del contenido de `messages`, y utiliza el esquema real `CONTRIBUTION_OUTPUT_SCHEMA`. Verifica respuestas diferenciadas para Business Analyst y Solution Architect y rechazo de un agente no asignado.
 
 Commits: `92aadb8b`, `dc194c8a`, `2d1de725`, `849c35a7`, `0c20432e`. La evidencia CI de este HEAD aún no está disponible; la corrección está implementada en la rama, pero no aprobada. La PR continúa Draft y no se habilita ejecución productiva.
+
+
+## 24.64 — Reparación de sintaxis del runtime E2E (2026-12-27)
+
+El workflow disparado por el HEAD `002f5cf5` no llegó a ejecutar las pruebas de CAYU: la recopilación se interrumpió al importar `e2e_support/runtime.py`. El log identificó un `SyntaxError` en el registro de agentes: el bloque `AgentSpec` contenía secuencias literales `\\n` en lugar de saltos de línea reales. Los jobs de SCC Governance, OPC Agents y SCC container sí finalizaron correctamente; CAYU App falló durante la colección.
+
+Se reparó el bloque de registro y se ordenaron los imports en `cayu-app/e2e_support/runtime.py`. La corrección quedó en el commit `bde04a92a8647ab5523bf78864a2065003bb3246`. El workflow nuevo `52190861773` aparece en estado queued al registrar esta nota. Por tanto, el arreglo está comprometido, pero aún no tiene evidencia de CI aprobada. Mantener PR Draft; no habilitar ejecución productiva ni declarar aceptado el E2E.
