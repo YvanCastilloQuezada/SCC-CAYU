@@ -144,6 +144,9 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         assert task.id == "scc-opportunity-intent-1"
         assert task.type == OPPORTUNITY_EVALUATION_TASK
         assert task.input["dispatch_intent_ref"] == "intent-1"
+        assert task.input["authorization_id"] == "auth-1"
+        assert task.input["authorization_request_digest"] == "c" * 64
+        assert task.input["project_context_snapshot"] == request["project_context_snapshot"]
         assert task.input["snapshot_id"] == "snapshot-c10-1"
         assert task.input["snapshot_digest_sha256"] == "a" * 64
         assert task.input["context"]["snapshot_id"] == "snapshot-c10-1"
