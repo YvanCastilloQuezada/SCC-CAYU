@@ -175,8 +175,28 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                 )
                 evidence = {"review_id": review_id, "evidence_refs": ["test:A9"]}
             elif index == 9:
-                manifest = {}
-                manifest_json = json.dumps(manifest, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
+                evidence = {"technical_specification": "baseline spec", "evidence_refs": ["test:A10"]}
+                evidence_json = json.dumps(evidence, ensure_ascii=False, sort_keys=True,
+                                           separators=(",", ":"), allow_nan=False)
+                evidence_digest = hashlib.sha256(evidence_json.encode("utf-8")).hexdigest()
+                manifest = {
+                    "route": "A",
+                    "phases": {"9": "READY"},
+                    "phase_evidence": {
+                        "9": {
+                            "status": "READY",
+                            "evidence_digest": evidence_digest,
+                            "evidence": evidence,
+                            "recorded_by": "scc-evidence",
+                        }
+                    },
+                    "artifacts": {},
+                    "controls": {},
+                    "review_id": "review-" + project_id,
+                    "review_manifest_digest": "c" * 64,
+                }
+                manifest_json = json.dumps(manifest, ensure_ascii=False, sort_keys=True,
+                                           separators=(",", ":"), allow_nan=False)
                 snapshot_digest = hashlib.sha256(manifest_json.encode("utf-8")).hexdigest()
                 conn.execute(
                     "INSERT INTO design_snapshots "
@@ -184,7 +204,6 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                     "VALUES(?,?,'A',1,?,?,'FROZEN','scc','2026-12-27T00:00:00+00:00')",
                     (f"design-snapshot-{project_id}", project_id, snapshot_digest, manifest_json),
                 )
-                evidence = {"technical_specification": "baseline spec", "evidence_refs": ["test:A10"]}
             else:
                 evidence = {"fixture_phase": phase, "evidence_refs": [f"test:{phase}"]}
             canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
