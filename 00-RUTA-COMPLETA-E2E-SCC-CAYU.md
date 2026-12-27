@@ -1394,3 +1394,25 @@ Criterio mínimo de la nueva prueba:
 9. Evidencia exportable sin secretos: SHA, IDs, digests, estados, executor y resultados de fallos inyectados.
 
 Estado de fase: CI de paquetes aprobado; identidad workload revisada en fuente; E2E completa sigue NOT_RUN.
+
+
+---
+
+## 15. Delimitación de la integración IPC genérica — 2026-12-27
+
+Se inspeccionaron `cayu_native_integration.py`, `cayu_ipc.py`, `governed_dispatch.py`, sus pruebas y el inventario de archivos de PR #1.
+
+Hallazgos:
+- `build_native_cayu_scc_integration()` construye `CayuRuntimeAdapter`, `CayuIPCTransport` y `GovernedDispatchCoordinator`; no inicia CAYU ni crea el socket.
+- `CayuIPCTransport` requiere un gateway del lado CAYU que atienda el protocolo Unix socket `health/submit_task/inspect_task/read_artifact`.
+- La prueba `test_builds_native_ipc_runtime_without_connecting_or_starting_worker` verifica explícitamente que construir la integración no crea el socket y que la política permanece deny-by-default.
+- En los archivos de PR #1 revisados no aparece una implementación del gateway del lado CAYU que atienda ese protocolo. El documento `docs/agent-components-lab/CAYU-0.28.0-NATIVE-INTEGRATION.md` también clasifica la integración nativa como contrato de API, no como ejecución live.
+- El flujo SCC Opportunity HTTP usa otra frontera ya conectada: `CayuOpportunityHTTPTransport` / `CAYU_SCC_DISPATCH_TOKEN`, las rutas `/app/internal/scc/opportunity-evaluations` y el worker nativo de oportunidad.
+
+Decisión de alcance:
+1. La E2E prioritaria de este documento valida el flujo SCC Opportunity HTTP existente, desde una única autorización hasta readback de artefacto y reconciliación.
+2. La integración IPC genérica permanece desactivada y deny-by-default. No usarla como segundo dispatcher, no habilitar `execution_enabled` y no crear un gateway paralelo para hacer pasar la E2E HTTP.
+3. No borrar aún `cayu_native_integration.py`, `cayu_ipc.py` ni `governed_dispatch.py`: antes se necesita inventario de consumidores y decidir si son un contrato genérico futuro, una ruta redundante o una capacidad que debe retirarse. Esta auditoría no demuestra que puedan eliminarse sin impacto.
+4. Las dos superficies no se deben presentar como un único circuito integrado. La E2E de oportunidad HTTP no certifica el protocolo IPC.
+
+Estado: IPC genérico SOURCE_REVIEWED / NOT_LIVE_PROVEN; oportunidad HTTP SOURCE_REVIEWED / CI_COMPONENTS_GREEN; E2E multiproceso completa NOT_RUN.
