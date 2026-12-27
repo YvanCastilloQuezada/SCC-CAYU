@@ -424,6 +424,7 @@ def post_exact_request_with_recovery(
     payload: dict[str, Any],
     *,
     bearer_token: str,
+    user_authorization_token: str | None = None,
     timeout: float = 20.0,
 ) -> tuple[int, dict[str, Any]]:
     """Retry the identical POST once when the first response is lost.
@@ -434,7 +435,8 @@ def post_exact_request_with_recovery(
     """
     try:
         return http_json(
-            "POST", url, body=payload, bearer_token=bearer_token, timeout=timeout,
+            "POST", url, body=payload, bearer_token=bearer_token,
+            user_authorization_token=user_authorization_token, timeout=timeout,
         )
     except (OSError, TimeoutError, urllib.error.URLError):
         return http_json(
@@ -449,7 +451,7 @@ def run_scc_governed_opportunity_http_cycle(
     dispatch_payload: dict[str, Any],
     *,
     scc_token: str,
-    scc_user_token: str,
+    scc_user_token: str | None = None,
     cayu_readback_token: str,
     expected_snapshot_id: str,
     expected_snapshot_digest: str,
@@ -494,7 +496,8 @@ def run_scc_governed_opportunity_http_cycle(
     scc_root = scc_base_url.rstrip("/")
     dispatch_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/dispatch"
     status, submission = post_exact_request_with_recovery(
-        dispatch_url, dispatch_payload, bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=20.0,
+        dispatch_url, dispatch_payload, bearer_token=scc_token,
+        user_authorization_token=scc_user_token, timeout=20.0,
     )
     if status != 202 or submission.get("status") != "SUBMITTED":
         raise E2EProcessError(
