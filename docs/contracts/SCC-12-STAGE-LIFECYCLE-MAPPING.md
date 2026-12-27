@@ -1,0 +1,127 @@
+# SCC–CAYU: contrato de correspondencia del ciclo empresarial de 12 etapas
+
+**Contract ID:** `scc.cayu.lifecycle_stage_mapping`
+**Version:** 1.0.0
+**Status:** normative mapping; does not introduce a new lifecycle engine or claim runtime phase-persistence acceptance
+**Owners:** SCC Governance; CAYU 0.28.0 for authorized execution only
+**Persistence:** SQLite
+**Canonical branch:** `feature/opc-agent-catalog-v1`
+
+## 1. Purpose
+
+This contract fixes the meaning and relationship of three existing structures that must not be conflated:
+
+1. The 12 enterprise lifecycle stages listed in this document.
+2. The nine general lifecycle identifiers in `scc_core/lifecycle_stages.py`, consumed by QCID and lifecycle evidence.
+3. The route-specific phases exposed by `packages/opc_agents/src/opc_agents/project_intake.py`: Route A (12), Route B (7), and Route C (12).
+
+These are different dimensions. Their numeric positions are not interchangeable. This document is a mapping contract, not a new workflow engine, stage store, decision ledger, authorization system, or task dispatcher. It does not add a C16 capability to the C01–C15 registry.
+
+## 2. Canonical enterprise lifecycle
+
+| Stage | Canonical name | Purpose / exit evidence | Authority |
+|---:|---|---|---|
+| 1 | Recepción y continuidad | Request recorded, project/request scope resolved, source and continuity references retained. Intake is not approval. | SCC |
+| 2 | Investigación y clasificación | Problem, context, evidence provenance, uncertainties and initial classification recorded. | SCC |
+| 3 | Discovery | Need, users/stakeholders, current state, opportunities, constraints and alternatives investigated. | SCC |
+| 4 | Prefactibilidad | Early viability screening; fatal constraints and options to discard are evidenced. | SCC |
+| 5 | Factibilidad | Technical, economic, operational, legal/regulatory and delivery feasibility assessed to the scope applicable. | SCC |
+| 6 | Decisión SCC | Explicit, attributable and durable SCC decision with scope, evidence digest, conditions and rationale. Decision may be GO, CONDITIONAL_GO, NO_GO or a domain-specific equivalent. | SCC human/governance authority |
+| 7 | Definición y planificación | Approved direction translated into scope, requirements, deliverables, acceptance criteria, dependencies, resources and plan. | SCC / Project Director |
+| 8 | Snapshot y autorización | Immutable Snapshot and digest verified; one original execution authorization bound to exact scope, budget and Snapshot. | SCC |
+| 9 | Dispatch y ejecución | Existing authorization and intent consumed by governed dispatch; CAYU 0.28.0 executes the exact authorized operation. No second authorization. | SCC authorizes; CAYU executes |
+| 10 | Resultados y evidencia | Durable task outcome, receipt, artifact, digests, measured usage and executor correlation are read back and verified. | CAYU produces; SCC verifies |
+| 11 | QCID y aceptación | Independent quality assessment and mitigation verification; SCC records acceptance or rejection. Execution success is not acceptance. | QCID verifies; SCC accepts |
+| 12 | Replanificación y continuidad | Findings, changed assumptions, residual work and new baseline/decision needs are recorded for the next controlled cycle. | SCC |
+
+Stage 6 (investment/intervention decision) and Stage 8 (execution authorization) are separate decisions. A positive decision at Stage 6 does not authorize dispatch. Stage 8 requires the exact Snapshot and execution scope.
+
+## 3. Mapping to the nine general lifecycle identifiers
+
+The nine identifiers remain canonical for general lifecycle evidence and QCID. Do not rename, renumber, or replace them with the 12 enterprise stage numbers.
+
+| Enterprise stage(s) | Nine-stage identifier | Mapping rule |
+|---|---|---|
+| 1 | `RECEPCION_CONTINUIDAD` | Direct correspondence. |
+| 2, 3, 4, 5, 6 | `INVESTIGACION_CLASIFICACION` | The enterprise process separates discovery, feasibility and SCC decision into explicit control stages. They remain within the broader investigation/classification lifecycle dimension; the decision remains an independently governed event, not an additional QCID lifecycle ID. |
+| 7 | `DEFINICION`, `PLANIFICACION` | One enterprise stage intentionally spans two existing general lifecycle dimensions. Preserve both IDs when evidence is specifically attributable to definition or planning. |
+| 8 | `PREPARACION_ENCARGO` | Snapshot creation/verification and authorization preparation belong to preparation; authorization remains its own governed object. |
+| 9 | `EJECUCION` | Direct correspondence. |
+| 10 | `SUPERVISION_VERIFICACION` | Direct correspondence for results, readback and evidence verification. |
+| 11 | `ACEPTACION_ENTREGA` | Direct correspondence; QCID independent assessment is evidence for, not a substitute for, SCC acceptance. |
+| 12 | `REPLANIFICACION_CONTINUIDAD` | Direct correspondence. |
+
+A record may carry the enterprise stage reference and the applicable general `lifecycle_stage_id` as separate fields. Never place an enterprise stage number into `lifecycle_stage_id`. If evidence spans multiple general identifiers, emit separately attributable observations; do not invent a composite identifier.
+
+## 4. Relationship to Route A/B/C
+
+Route-specific phase IDs describe the detailed work sequence for the selected project route. They are not the enterprise stage IDs and must not be stored in `lifecycle_stage_id`.
+
+- Route A: 12 route phases from `RECEPCION_NECESIDAD` through `VERIFICACION_ACEPTACION_OPERACION`.
+- Route B: 7 route phases from `DIAGNOSTICO_DESCUBRIMIENTO` through `OPERACION_EVOLUCION`.
+- Route C: 12 route phases from `RECEPCION_ENCARGO_HIBRIDO` through `VERIFICACION_ACEPTACION_OPERACION`.
+
+The route phase catalog and its existing identifiers remain owned by `project_intake.py` and their route contracts. A phase may contribute evidence to one or more enterprise stages. The mapping must be explicit in route-specific records; never infer a route phase from a general lifecycle ID or vice versa.
+
+`project_route_id` (A/B/C) and any runtime `capability_route_id` are distinct identifiers and must never share a field or be substituted for one another.
+
+## 5. Contract reuse and precedence
+
+This mapping composes existing contracts; it does not supersede their domain rules:
+
+- C01–C12 in `SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md` govern the corresponding capabilities.
+- C13 and `SCC-WORKLOAD-IDENTITY-CONTRACT.md` govern Snapshot-bound authorization and workload identity.
+- C14 and `SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md` govern dispatch, native execution, receipt and reconciliation.
+- C15 governs full cross-process E2E acceptance.
+- Existing route-specific contracts govern route deliverables, decisions and phase-specific gates.
+- `lifecycle_stages.py` remains the source of truth for the nine general lifecycle IDs.
+
+Where this mapping conflicts with an implemented domain contract, do not silently change the domain contract. Record and resolve the conflict through a versioned amendment approved by the relevant owner.
+
+## 6. Transition invariants
+
+1. Intake, classification, discovery or a feasibility dossier does not by itself approve investment or execution.
+2. Stage 6 requires an explicit SCC decision bound to project, request, route/workstream, evidence and decision scope.
+3. NO_GO blocks the affected downstream scope. CONDITIONAL_GO advances only within its explicit conditions; it is not unconditional approval.
+4. Stage 7 must preserve the decision conditions and produce a versioned scope/plan.
+5. Stage 8 creates or verifies one immutable Snapshot and one original authorization for the exact execution scope. A changed material scope requires a new SCC decision/authorization according to policy.
+6. Stage 9 consumes the existing authorization and intent. Recovery/replay must not issue a second authorization or duplicate task.
+7. Stage 10 requires durable CAYU receipt/artifact evidence and authenticated SCC readback. A task status alone is insufficient.
+8. Stage 11 requires independent QCID verification and an explicit SCC acceptance decision. The executor cannot accept its own work.
+9. Stage 12 appends a new continuity/replanning decision and preserves the prior audit trail; it does not rewrite accepted history.
+10. Rejected, returned, blocked, unknown or missing evidence is never normalized to accepted/success.
+
+## 7. Runtime persistence and enforcement status
+
+This document establishes the semantic mapping only. It does not assert that all 12 enterprise stages are currently persisted as a single append-only ledger or that transitions are enforced at runtime.
+
+The existing `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md` describes a proposed `route_phase_events` ledger and explicitly identifies itself as a design, not runtime enforcement. Its current implementation status must be verified against the branch before any claim that route-phase persistence is complete. Do not create a parallel table or service if an equivalent canonical implementation already exists.
+
+Runtime acceptance requires evidence that the authoritative SCC SQLite store:
+- records stage/route-phase transitions with immutable event identity and digest;
+- checks predecessor acceptance, route/version and decision scope transactionally;
+- links decision, Snapshot, authorization and dispatch intent by exact IDs/digests;
+- handles exact replay idempotently and rejects conflicting replay;
+- preserves returned/rejected/blocked states and historical records;
+- survives SQLite close/reopen and process restart;
+- exposes the same persisted state through authenticated readback.
+
+Until those tests are executed on the exact branch head, this mapping is normative but the end-to-end transition-enforcement gate remains unaccepted.
+
+## 8. Required conformance tests
+
+- Every enterprise stage maps only to the declared general lifecycle identifier(s).
+- Enterprise stage numbers are rejected as `lifecycle_stage_id` values.
+- Route A/B/C phase IDs are not accepted as general lifecycle IDs.
+- Missing/unknown IDs are rejected or explicitly UNMAPPED under the existing observation contract; never inferred from event names.
+- Stage 6 decision cannot be treated as Stage 8 execution authorization.
+- Stage 8 Snapshot/digest mismatch blocks Stage 9 dispatch.
+- Stage 9 replay returns the same native task and does not create a second authorization.
+- Stage 10 receipt mismatch (intent, authorization, Snapshot, digest, executor, artifact or usage) blocks reconciliation.
+- Stage 11 rejects self-verification and records SCC acceptance separately.
+- Stage 12 preserves prior decisions and accepted evidence.
+- All durable transition tests run against file-backed SQLite and include close/reopen/restart coverage.
+
+## 9. Change control
+
+This document is a mapping contract, not a new capability ID. It does not add C16 and does not create a second lifecycle implementation. Changes to enterprise stage semantics require a major version when IDs or ordering change; additive clarifications may use a minor version. Changes to route catalogs or nine-stage IDs remain governed by their respective source contracts and code.
