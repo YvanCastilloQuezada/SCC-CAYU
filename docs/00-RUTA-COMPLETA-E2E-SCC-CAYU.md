@@ -400,3 +400,66 @@ Se retiraron del código y test los cambios de wiring genérico:
 - La afirmación documental de que el runtime genérico quedó conectado al deployment fue retirada.
 
 **Estado correcto:** el protocolo de dispatch de oportunidad SCC↔CAYU existe en la ruta dedicada. La E2E cross-process sigue pendiente. El siguiente trabajo debe verificar y ejecutar esa ruta dedicada, no conectar `CayuRuntimeAdapter` como un dispatcher paralelo.
+
+## 14. Verificación de CI y delimitación de E2E — 2026-12-26
+
+### CI del HEAD revisado
+
+Commit revisado: `e35eaf8d7ef86c1a63297b284fb5955f0b6013f4`.
+
+Workflow run: `52034945339`.
+
+Resultado observado al consultar GitHub:
+- `opc_agents`: SUCCESS.
+- `cayu-app`: SUCCESS.
+- `scc_governance`: SUCCESS.
+- `scc-container`: SUCCESS.
+
+Los cuatro jobs terminaron correctamente. Esto valida la matriz CI configurada para ese commit, no acredita por sí solo la E2E completa de oportunidad entre procesos.
+
+### Qué cubre realmente la prueba cross-process existente
+
+Archivo: `packages/scc_governance/tests/test_scc_cross_process_workload_e2e.py`.
+
+La prueba levanta un proceso HTTP SCC separado, usa SQLite persistente y verifica:
+- rechazo de credencial de workload incorrecta;
+- aceptación de token válido y consumo de JTI de un solo uso;
+- ciclo de dispatch intent PREPARED → CLAIMED → SUBMISSION_STARTED → SUBMITTED;
+- fencing token y persistencia de runtime_execution_id, authorization_id y request_digest.
+
+**Límite de cobertura:** el proceso separado es SCC. La segunda prueba ejecuta el lifecycle de dispatch por HTTP, pero no levanta CAYU HTTP, no invoca el POST CAYU de oportunidad, no ejecuta el worker nativo CAYU y no verifica el readback del ArtifactStore. Por tanto, no debe etiquetarse como E2E SCC→CAYU completa.
+
+### Estado de la reconciliación
+
+El adapter `SCCOpportunityReconciliationAdapter.reconcile()`:
+- inspecciona la tarea CAYU mediante el runtime inyectado;
+- exige que la identidad runtime coincida con el intent SCC persistido;
+- vuelve a leer la autorización canónica y comprueba su scope y vigencia en el instante de submission;
+- resuelve el Snapshot persistido;
+- delega la validación de tarea, receipt, identidad de workload, ejecutor, claim generation, dossier, uso y artefactos a `verify_cayu_opportunity_evidence()`;
+- lee artefactos mediante `runtime.read_artifact(task_id, artifact_id)`, renovando el lease de reconciliación antes de cada lectura.
+
+La verificación de contenido se realiza sobre bytes obtenidos por el runtime reader, no solamente sobre un digest declarado en el receipt. Aun así, la E2E debe demostrar que ese reader está conectado al endpoint CAYU autenticado y al ArtifactStore real del proceso CAYU.
+
+### Deuda de dependencias SQLite-only identificada
+
+En `cayu-app/pyproject.toml`, la dependencia declarada continúa siendo:
+
+```toml
+"cayu[otel,postgres,server]==0.28.0"
+```
+
+El `uv.lock` confirma que el paquete virtual `cayu-app` conserva los extras `otel`, `postgres` y `server`, y que el extra postgres introduce `psycopg` y `psycopg-pool`.
+
+Esto contradice la decisión de arquitectura SQLite-only. No se ha modificado el lock manualmente ni se declara resuelto: quitar el extra exige regenerar `uv.lock` con uv y validar el lock en CI. El siguiente cambio debe retirar solo `postgres`, conservar los extras requeridos `otel` y `server`, regenerar el lock de forma reproducible y verificar que no queden dependencias PostgreSQL transitivas en el entorno de `cayu-app`.
+
+### Próxima secuencia obligatoria
+
+1. Resolver la dependencia PostgreSQL y regenerar/validar `uv.lock`.
+2. Crear el harness multiproceso sobre entrypoints existentes: SCC HTTP real, CAYU HTTP real, task store SQLite, ArtifactStore, dispatcher HTTP y worker nativo.
+3. Invocar el POST CAYU real; no llamar al dispatcher directamente desde el test.
+4. Ejecutar worker en proceso independiente y usar proveedor/workflow determinista solo para aislar inferencia externa, sin sustituir router, dispatcher, stores, autorización ni worker.
+5. Hacer readback autenticado de tarea y bytes de artefacto; ejecutar reconciliación SCC y verificar correlación completa.
+6. Añadir fallos inyectados en las fronteras de persistencia y probar recuperación idempotente sin duplicar tarea ni autorización.
+
+No habilitar ejecución productiva ni fusionar PR #62 como consecuencia de estos resultados. La condición de salida de esta fase es evidencia reproducible de la ruta completa, no únicamente CI verde.
