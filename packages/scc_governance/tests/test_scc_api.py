@@ -1068,6 +1068,27 @@ class SCCAPITests(unittest.TestCase):
             governance.get_intent(intent.intent_id)
         )
         self.assertEqual(resolved, snapshot)
+        with sqlite3.connect(self.service.store.database) as connection:
+            linked = connection.execute(
+                """SELECT operation_id,intent_id,request_digest
+                   FROM dispatch_operation_links
+                   WHERE project_id=? AND idempotency_key=?""",
+                (project["project_id"], idempotency_key),
+            ).fetchall()
+            operation_count = connection.execute(
+                "SELECT COUNT(*) FROM operations WHERE project_id=? AND idempotency_key=?",
+                (project["project_id"], idempotency_key),
+            ).fetchone()[0]
+            authorization_count = connection.execute(
+                "SELECT COUNT(*) FROM execution_authorizations WHERE authorization_id=?",
+                (authorization.authorization_id,),
+            ).fetchone()[0]
+        self.assertEqual(len(linked), 1)
+        self.assertEqual(linked[0][0], operation.operation_id)
+        self.assertEqual(linked[0][1], intent.intent_id)
+        self.assertEqual(linked[0][2], digest)
+        self.assertEqual(operation_count, 1)
+        self.assertEqual(authorization_count, 1)
 
     def test_opportunity_dispatch_uncertain_outcome_replays_exact_cayu_operation(self):
         from unittest.mock import patch
