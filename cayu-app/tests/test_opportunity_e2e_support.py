@@ -437,3 +437,71 @@ def test_three_independent_processes_start_against_isolated_sqlite_stores(tmp_pa
         assert scc_database.is_file()
         assert cayu_database.is_file()
         assert (data_root / "artifacts").is_dir()
+
+
+
+def test_http_dispatch_helper_requires_same_task_identity_on_exact_replay(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    payload = {
+        "dispatch_intent_ref": "intent-e2e-001",
+        "authorization_ref": "authorization-original-001",
+    }
+    responses = iter([
+        (200, {
+            "task_id": "cayu-task-stable-001",
+            "dispatch_intent_ref": "intent-e2e-001",
+            "status": "SUBMITTED",
+        }),
+        (200, {
+            "task_id": "cayu-task-stable-001",
+            "dispatch_intent_ref": "intent-e2e-001",
+            "status": "SUBMITTED",
+        }),
+    ])
+    calls = []
+    def fake_http_json(method, url, *, body=None, bearer_token=None, timeout=10.0):
+        calls.append((method, url, body, bearer_token))
+        return next(responses)
+
+    monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
+    result = orchestrator.submit_and_replay_cayu_opportunity(
+        "http://127.0.0.1:8765",
+        payload,
+        bearer_token="dispatch-test-token",
+    )
+    assert result["task_id"] == "cayu-task-stable-001"
+    assert len(calls) == 2
+    assert calls[0][0] == calls[1][0] == "POST"
+    assert calls[0][2] == calls[1][2] == payload
+
+
+def test_http_dispatch_helper_rejects_task_identity_change_on_replay(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    responses = iter([
+        (200, {
+            "task_id": "cayu-task-first",
+            "dispatch_intent_ref": "intent-e2e-002",
+            "status": "SUBMITTED",
+        }),
+        (200, {
+            "task_id": "cayu-task-duplicate",
+            "dispatch_intent_ref": "intent-e2e-002",
+            "status": "SUBMITTED",
+        }),
+    ])
+    monkeypatch.setattr(
+        orchestrator, "http_json",
+        lambda *_args, **_kwargs: next(responses),
+    )
+    try:
+        orchestrator.submit_and_replay_cayu_opportunity(
+            "http://127.0.0.1:8765",
+            {"dispatch_intent_ref": "intent-e2e-002"},
+            bearer_token="dispatch-test-token",
+        )
+    except orchestrator.E2EProcessError as exc:
+        assert "changed the task or intent identity" in str(exc)
+    else:
+        raise AssertionError("exact replay must reject a changed CAYU task identity")
