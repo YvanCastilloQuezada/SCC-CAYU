@@ -189,7 +189,11 @@ def test_three_process_harness_launches_distinct_roles_and_stops_processes(monke
             self.returncode = -9
 
     monkeypatch.setattr(orchestrator.subprocess, "Popen", FakeProcess)
-    harness = orchestrator.ThreeProcessHarness(environment={"E2E": "1"})
+    monkeypatch.setattr(orchestrator, "wait_for_file", lambda *_args, **_kwargs: None)
+    harness = orchestrator.ThreeProcessHarness(environment={
+        "E2E": "1",
+        "SCC_CAYU_E2E_WORKER_READY_FILE": "/tmp/scc-cayu-worker-ready-test",
+    })
     scc = harness._start("scc-http", port=harness.ports["scc"])
     cayu = harness._start("cayu-http", port=harness.ports["cayu"])
     worker = harness.start_worker()
@@ -333,3 +337,28 @@ def test_http_artifact_readback_rejects_snapshot_mismatch(monkeypatch):
         assert "snapshot_digest" in str(exc)
     else:
         raise AssertionError("Artifact readback with a different Snapshot digest must fail")
+
+
+
+def test_worker_readiness_wait_rejects_early_process_exit():
+    import subprocess
+    from pathlib import Path
+    from e2e_support.orchestrator import E2EProcessError, wait_for_file
+
+    class ExitedProcess:
+        returncode = 7
+        stderr = None
+
+        def poll(self):
+            return self.returncode
+
+    try:
+        wait_for_file(
+            Path("/tmp/scc-cayu-e2e-never-created-ready-marker"),
+            ExitedProcess(),
+            timeout=0.1,
+        )
+    except E2EProcessError as exc:
+        assert "exited before readiness marker" in str(exc)
+    else:
+        raise AssertionError("worker startup must fail when the process exits before readiness")
