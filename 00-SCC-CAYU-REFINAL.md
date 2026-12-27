@@ -2773,3 +2773,15 @@ La prueba multiproceso con SQLite ahora compila dos secciones (funcional y arqui
 Esto es un incremento de cobertura de ejecución multi-especialista, no una prueba de concurrencia paralela: el worker sigue configurado con concurrencia 1 y procesa ambas asignaciones de forma secuencial. Tampoco demuestra todavía la integración con revisión SCC, Snapshot, dispatch o recibo E2E. El proveedor es determinista y no representa inferencia real de modelos ni GPU.
 
 Commits: `5529e089` (proveedor y registro de agente) y `cbf8b6dc` (prueba multiproceso de dos especialistas). **Validación CI de estos commits pendiente**.
+
+## 24.62 — Diagnóstico y corrección de selección del especialista en E2E (2026-12-27)
+
+El primer CI del incremento de dos especialistas falló en la tarea de Business Analyst. El fallo se produjo durante la ejecución de la tarea, antes del ensamblaje del bundle; no se atribuye al ArtifactStore ni a SQLite. La inspección del workflow mostró que el proveedor scripted intentaba identificar Solution Architect buscando el ID literal `sdlc.solution_architect` en el texto enviado al modelo. Sin embargo, el workflow invoca al agente por separado y el prompt puede no contener ese ID literal. El selector podía devolver una contribución de identidad incorrecta.
+
+Corrección:
+- El proveedor scripted reconoce también el alcance textual explícito de arquitectura (`solution architecture` / `component boundaries`), además del ID literal cuando esté presente.
+- Se añadió una prueba unitaria que comprueba salidas diferenciadas BA y Solution Architect.
+- El preflight del proceso worker ahora exige que ambos especialistas del plan E2E estén registrados.
+- El coordinador incluye el motivo de fallo durable del TaskStore cuando este lo expone, sin volcar prompts ni respuestas del modelo.
+
+Commits de corrección: `8b398a3f`, `e07d5093`, `ec641116`, `fae742d8`. El test de dos especialistas y su corrección quedan **pendientes de nuevo CI**. No se considera resuelto hasta que el nuevo HEAD pase los cuatro jobs.
