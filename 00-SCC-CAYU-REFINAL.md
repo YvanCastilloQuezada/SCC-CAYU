@@ -2747,3 +2747,14 @@ Archivos: cayu-app/e2e_support/runtime.py y cayu-app/tests/test_specification_co
 Commits: 1538d6b3de1a4cf319440a86510c15cb474d457a, dba8727d5b730419be34a4c4b93f60e490e2925a, be3bf2078adfcf809a26771425e114ded338308c, 3e6b9d1b13808693b68380bc11f3a542af791a4d, f9b02c9596f841e13ad738d30c06a56311a2e9a1, 284b7de89644284ab98703c7cac7689f92577e66, 7dfb5e182a44685e8f54381eee7b82df6b2167e0.
 
 Estado de validación: el código y la prueba están incorporados, pero la prueba no se declara aprobada hasta que CI la ejecute satisfactoriamente en el HEAD que contiene todos estos cambios. La prueba cubre una asignación de especialista, no aún varias especialidades concurrentes ni las rutas completas A/B/C.
+
+
+## 24.60 — Corrección de identidad de ArtifactStore para el bundle de especificación (2026-12-27)
+
+La ejecución E2E del worker nativo de especificación llegó a completar la tarea y la coordinación del bundle, pero falló al publicar el artefacto en el `LocalArtifactStore`: `Invalid local artifact id`. El fallo no estaba en SQLite, el worker ni la validación de la contribución; estaba en el prefijo del identificador generado por el coordinador (`spec_`).
+
+Se alineó el identificador determinista del bundle con el formato ya utilizado y validado por el flujo de artefactos de oportunidad (`art_` + SHA-256 truncado). La identidad sigue derivándose del proyecto, solicitud, ruta y digest del plan; por tanto, el replay exacto conserva identidad estable y no permite sustituir contenido bajo la misma identidad. Se añadió una aserción de regresión para exigir el prefijo canónico.
+
+**Estado de evidencia:** el workflow del HEAD anterior `fcc7040` registró 109 pruebas aprobadas y una fallida; los otros tres jobs (SCC Governance, OPC Agents y contenedor SCC) finalizaron correctamente. La corrección quedó en los commits `0971224` y `4ccdf1d`. El resultado CI del HEAD posterior todavía debe verificarse; no se declara resuelto hasta que el job CAYU y el workflow completo pasen en el nuevo HEAD.
+
+**Límite funcional:** este test cubre un especialista en proceso independiente, persistencia SQLite, publicación y readback del bundle. No equivale todavía al E2E integral SCC → autorización de Snapshot → dispatch → CAYU → recibo → reconciliación SCC, ni habilita ejecución productiva.
