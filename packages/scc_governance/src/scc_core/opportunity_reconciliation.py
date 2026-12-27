@@ -26,7 +26,7 @@ _PHASES = {
     "4_contract_verification": "VERIFIED",
     "5_scc_governance_handoff": "PENDING_SCC_DECISION",
 }
-_ROLES = {"strategic", "technical", "financial", "red_team", "integrator"}
+_ROLES = {"strategic", "technical", "financial", "red_team", "integrator", "reviewer"}
 _USAGE_FIELDS = (
     "input_tokens", "output_tokens", "reasoning_tokens",
     "cached_input_tokens", "total_tokens", "model_calls",
@@ -61,7 +61,7 @@ def _verify_usage(usage: Any) -> int:
         raise ValidationError("CAYU model usage is not fully measured")
     steps = usage.get("steps")
     if not isinstance(steps, dict) or set(steps) != _ROLES:
-        raise ValidationError("CAYU usage must cover exactly five model sessions")
+        raise ValidationError("CAYU usage must cover exactly six model sessions")
     totals = {field: 0 for field in _USAGE_FIELDS}
     for role, row in steps.items():
         if not isinstance(row, dict) or row.get("usage_available") is not True:
