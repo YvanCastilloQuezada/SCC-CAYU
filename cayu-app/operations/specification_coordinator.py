@@ -203,7 +203,7 @@ async def execute_specification_plan(
     identity = (
         f"{plan.project_id}:{plan.request_id}:{plan.route}:{plan.digest_sha256}"
     ).encode("utf-8")
-    artifact_id = "spec_" + hashlib.sha256(identity).hexdigest()[:32]
+    artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
     try:
         environment = app.get_environment(environment_name).environment
