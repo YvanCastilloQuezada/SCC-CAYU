@@ -616,16 +616,6 @@ class DesignStandardStore:
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("verification evidence is required")
         verifier = _required(verified_by, "verified_by")
-        qcid = evidence.get("qcid")
-        if not isinstance(qcid, dict):
-            raise ValidationError("verification requires an exact independent QCID record")
-        qcid_fields = ("assessment_id", "artifact_digest", "verifier_id")
-        if any(not isinstance(qcid.get(field), str) or not qcid[field].strip()
-               for field in qcid_fields):
-            raise ValidationError("verification QCID reference is incomplete")
-        qcid_verifier = qcid["verifier_id"].strip()
-        if qcid_verifier == verifier:
-            raise ConflictError("Design verifier must differ from the independent QCID verifier")
         governance = ExecutionGovernanceStore(self.database)
         authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
         intent = governance.get_intent(_required(intent_id, "intent_id"))
@@ -643,6 +633,19 @@ class DesignStandardStore:
             raise ConflictError("SCC authorization does not match the exact design Snapshot")
         if intent.snapshot_id != snapshot_id or intent.approved_snapshot_digest != snapshot_digest:
             raise ConflictError("CAYU dispatch intent does not match the exact design Snapshot")
+        # Validate the authorization and intent before requiring downstream QCID
+        # evidence. This preserves deterministic not-found and scope errors for
+        # invalid dispatch references without weakening the independent QCID gate.
+        qcid = evidence.get("qcid")
+        if not isinstance(qcid, dict):
+            raise ValidationError("verification requires an exact independent QCID record")
+        qcid_fields = ("assessment_id", "artifact_digest", "verifier_id")
+        if any(not isinstance(qcid.get(field), str) or not qcid[field].strip()
+               for field in qcid_fields):
+            raise ValidationError("verification QCID reference is incomplete")
+        qcid_verifier = qcid["verifier_id"].strip()
+        if qcid_verifier == verifier:
+            raise ConflictError("Design verifier must differ from the independent QCID verifier")
         with closing(self._connect()) as conn:
             snapshot = conn.execute("SELECT status,digest FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
