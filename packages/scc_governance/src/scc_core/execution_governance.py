@@ -411,8 +411,13 @@ class ExecutionGovernanceStore:
         workstream_ids = tuple(sorted(set(item.strip() for item in authorized_workstream_ids)))
         if len(workstream_ids) != len(authorized_workstream_ids):
             raise ValidationError("authorized_workstream_ids cannot contain duplicates")
-        if bool(snapshot_id) != bool(authorized_workstream_ids):
-            raise ValidationError("Snapshot identity and authorized workstream scope must be supplied together")
+        # An approved Snapshot may intentionally authorize an empty workstream
+        # set. Presence of the Snapshot is the boundary; an empty list is still
+        # an explicit, valid scope and must not be confused with a missing one.
+        if not snapshot_id and workstream_ids:
+            raise ValidationError(
+                "Authorized workstream scope requires a Project Context Snapshot"
+            )
         if idempotency_key is not None and (
             not isinstance(idempotency_key, str) or not idempotency_key.strip()
         ):
