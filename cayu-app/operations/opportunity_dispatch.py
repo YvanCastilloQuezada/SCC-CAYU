@@ -35,12 +35,16 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
         "request_id": request["request_id"],
         "authorization_ref": request["authorization_ref"],
         "dispatch_intent_ref": intent_id,
+        "authorization_id": request.get("authorization_id", request["authorization_ref"]),
+        "authorization_request_digest": request.get("authorization_request_digest"),
         "request_digest": request["request_digest"],
         "idea": request["idea"],
         "context": dict(request.get("context") or {}),
     }
+    if result["authorization_request_digest"] is None:
+        result.pop("authorization_request_digest")
     route_c_fields = (
-        "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids"
+        "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
     )
     supplied = [field for field in route_c_fields if field in request]
     if supplied and len(supplied) != len(route_c_fields):
@@ -57,7 +61,7 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
             char not in "0123456789abcdef" for char in snapshot_digest
         ):
             raise SCCDispatchSubmissionError("Route C Snapshot digest must be lowercase SHA-256")
-        if not isinstance(workstreams, (list, tuple)) or not workstreams or any(
+        if not isinstance(workstreams, (list, tuple)) or any(
             not isinstance(item, str) or not item.strip() for item in workstreams
         ) or len(workstreams) != len(set(workstreams)):
             raise SCCDispatchSubmissionError("Route C workstream scope is invalid")
@@ -67,17 +71,44 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
             ("snapshot_digest", snapshot_digest),
         ):
             existing = context.get(context_field)
-            if existing is not None and existing != expected_value:
+            # Preserve the authorized context value verbatim: opportunity_request_digest
+            # hashes the request's context, so rewriting it here would invalidate the
+            # authorized request_digest. Only fill missing fields; validate equality
+            # without mutating what SCC authorized.
+            if existing is None:
+                context[context_field] = expected_value
+                continue
+            equivalent = existing == expected_value or (
+                context_field == "snapshot_digest"
+                and existing == f"sha256:{expected_value}"
+            )
+            if not equivalent:
                 raise SCCDispatchSubmissionError(
                     f"Route C context conflicts with authorized {context_field}"
                 )
-            context[context_field] = expected_value
+            # keep existing verbatim
         result["context"] = context
         result.update({
             "snapshot_id": snapshot_id,
             "snapshot_digest_sha256": snapshot_digest,
             "authorized_workstream_ids": list(workstreams),
         })
+        project_snapshot = request.get("project_context_snapshot")
+        if project_snapshot is not None:
+            if not isinstance(project_snapshot, Mapping):
+                raise SCCDispatchSubmissionError(
+                    "Route C project context Snapshot must be an object"
+                )
+            if (
+                project_snapshot.get("snapshot_id") != snapshot_id
+                or project_snapshot.get("snapshot_digest") not in {
+                    snapshot_digest, f"sha256:{snapshot_digest}"
+                }
+            ):
+                raise SCCDispatchSubmissionError(
+                    "Route C project context Snapshot does not match its authorized ID and digest"
+                )
+            result["project_context_snapshot"] = dict(project_snapshot)
     return result
 
 

@@ -431,9 +431,16 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
 
     route_c_payload = {
         **payload,
+        "authorization_id": "auth-1",
+        "authorization_request_digest": "c" * 64,
         "snapshot_id": "snapshot-route-c-1",
         "snapshot_digest_sha256": "b" * 64,
         "authorized_workstream_ids": ["workstream-a", "workstream-b"],
+        "project_context_snapshot": {
+            "snapshot_id": "snapshot-route-c-1",
+            "snapshot_digest": "b" * 64,
+            "project_id": "project-1",
+        },
     }
 
     with _client(app, auth=_signed_in("admin")) as client:

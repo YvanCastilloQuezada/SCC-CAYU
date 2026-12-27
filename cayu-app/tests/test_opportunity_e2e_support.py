@@ -156,14 +156,17 @@ def test_independent_scc_process_uses_deployment_factory(monkeypatch):
         create_deployment_app=lambda: application
     ))
     monkeypatch.setitem(sys.modules, "wsgiref.simple_server", SimpleNamespace(
-        make_server=lambda host, port, app: (
-            calls.update(server=(host, port, app)) or Server()
+        WSGIServer=type("WSGIServer", (), {}),
+        make_server=lambda host, port, app, *, server_class: (
+            calls.update(server=(host, port, app), server_class=server_class) or Server()
         )
     ))
 
     process.serve_scc(host="127.0.0.1", port=8766)
 
     assert calls["server"] == ("127.0.0.1", 8766, application)
+    assert calls["server_class"].__name__ == "ThreadingWSGIServer"
+    assert calls["server_class"].daemon_threads is True
     assert calls["entered"] and calls["served"] and calls["closed"]
 
 
@@ -378,25 +381,60 @@ def test_worker_readiness_wait_accepts_marker_after_preflight(tmp_path):
 
     wait_for_file(marker, RunningProcess(), timeout=0.1)
 
-def test_three_independent_processes_start_against_isolated_sqlite_stores(tmp_path):
-    """Exercise the real SCC HTTP, CAYU HTTP and native worker process entrypoints."""
+def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path):
+    """Run one pre-authorized opportunity through independent SCC/CAYU/worker processes."""
     import json
     import os
 
-    from e2e_support.orchestrator import ThreeProcessHarness
+    from scc_core.dev_identity import DevelopmentIdentityProvider
+    from scc_core.e2e_fixture import prepare_governed_e2e_fixture
+    from e2e_support.orchestrator import (
+        ThreeProcessHarness,
+        run_scc_governed_opportunity_http_cycle,
+    )
 
     scc_database = tmp_path / "scc.sqlite3"
     cayu_database = tmp_path / "cayu.sqlite3"
     data_root = tmp_path / "cayu-data"
     ready_file = tmp_path / "worker.ready"
-    bearer = "three-process-e2e-api-bearer-token-32-bytes"
+    service_token = "three-process-e2e-service-token-32-bytes"
     workload_secret = "three-process-e2e-workload-secret-32-bytes"
-    dispatch_token = "three-process-e2e-cayu-dispatch-token"
+    cayu_token = "three-process-e2e-cayu-dispatch-token"
+    human_password = "scc-e2e-human-password-2026"
+
+    # Prepare the sole authorization, Snapshot and intent before SCC HTTP starts.
+    fixture = prepare_governed_e2e_fixture(scc_database)
+    password_hash = DevelopmentIdentityProvider.hash_password(human_password)
+    users = {
+        "e2e-owner": {
+            "password_hash": password_hash,
+            "principal_id": "e2e-owner",
+            "permissions": ["execution:dispatch", "execution:reconcile"],
+        }
+    }
+    idp_secret = "three-process-e2e-development-idp-secret-32-bytes"
+    identity_provider = DevelopmentIdentityProvider(
+        secret=idp_secret,
+        users=users,
+        issuer="scc-e2e",
+        audience="scc-e2e-http",
+        token_ttl_seconds=900,
+    )
+    human_token = identity_provider.authenticate("e2e-owner", human_password)
 
     environment = os.environ.copy()
     environment.update({
+        "SCC_ENVIRONMENT": "development",
+        "SCC_CAYU_DEBUG_DISPATCH_ERRORS": "true",
+        "SCC_DISPATCH_DEBUG_ERRORS": "true",
+        "SCC_DEV_IDP_ENABLED": "true",
+        "SCC_DEV_IDP_SECRET": idp_secret,
+        "SCC_DEV_IDP_USERS_JSON": json.dumps(users),
+        "SCC_DEV_IDP_ISSUER": "scc-e2e",
+        "SCC_DEV_IDP_AUDIENCE": "scc-e2e-http",
+        "SCC_DEV_IDP_TOKEN_TTL_SECONDS": "900",
         "SCC_DATABASE_PATH": str(scc_database),
-        "SCC_API_BEARER_TOKEN": bearer,
+        "SCC_API_BEARER_TOKEN": service_token,
         "SCC_WORKLOAD_TOKEN_KEYS": json.dumps({
             "e2e-key": {
                 "secret": workload_secret,
@@ -410,8 +448,7 @@ def test_three_independent_processes_start_against_isolated_sqlite_stores(tmp_pa
         "SCC_CAYU_E2E_DATA_DIR": str(data_root),
         "SCC_CAYU_E2E_WORKER_READY_FILE": str(ready_file),
         "CAYU_DATABASE_URL": f"sqlite:///{cayu_database}",
-        "CAYU_SCC_DISPATCH_TOKEN": dispatch_token,
-        "SCC_API_BEARER_TOKEN": bearer,
+        "CAYU_SCC_DISPATCH_TOKEN": cayu_token,
         "SCC_API_TIMEOUT_SECONDS": "3",
         "SCC_WORKLOAD_KEY_ID": "e2e-key",
         "SCC_WORKLOAD_HMAC_SECRET": workload_secret,
@@ -423,17 +460,36 @@ def test_three_independent_processes_start_against_isolated_sqlite_stores(tmp_pa
 
     with ThreeProcessHarness(environment=environment) as harness:
         environment["SCC_API_BASE_URL"] = f"http://127.0.0.1:{harness.ports['scc']}"
-        # The harness snapshots its environment at construction; update the child
-        # environment before starting any process.
+        environment["CAYU_SCC_DISPATCH_URL"] = (
+            f"http://127.0.0.1:{harness.ports['cayu']}/app/internal/scc/opportunity-evaluations"
+        )
+        environment["CAYU_SCC_DISPATCH_ALLOW_HTTP_INTERNAL"] = "true"
+        environment["CAYU_SCC_READBACK_BASE_URL"] = f"http://127.0.0.1:{harness.ports['cayu']}"
+        environment["CAYU_SCC_READBACK_ALLOW_HTTP_INTERNAL"] = "true"
         harness.environment.update(environment)
         scc_url = harness.start_scc()
         cayu_url = harness.start_cayu()
         worker = harness.start_worker()
 
-        assert scc_url.endswith(f":{harness.ports['scc']}")
-        assert cayu_url.endswith(f":{harness.ports['cayu']}")
+        result = run_scc_governed_opportunity_http_cycle(
+            scc_url,
+            cayu_url,
+            fixture["intent"].intent_id,
+            fixture["dispatch_payload"],
+            scc_token=service_token,
+            scc_user_token=human_token,
+            cayu_readback_token=cayu_token,
+            expected_snapshot_id=fixture["snapshot"]["snapshot_id"],
+            expected_snapshot_digest=fixture["snapshot"]["snapshot_digest"].removeprefix("sha256:"),
+            timeout=120.0,
+        )
+
         assert worker.poll() is None
         assert ready_file.is_file()
+        assert result["dispatch"]["task_id"] == result["cayu_task"]["id"]
+        assert result["replay"]["task_id"] == result["cayu_task"]["id"]
+        assert result["intent_after_reconciliation"]["state"] == "SUCCEEDED"
+        assert result["authorization"]["authorization_id"] == fixture["authorization"].authorization_id
         assert scc_database.is_file()
         assert cayu_database.is_file()
         assert (data_root / "artifacts").is_dir()
@@ -460,8 +516,11 @@ def test_http_dispatch_helper_requires_same_task_identity_on_exact_replay(monkey
         }),
     ])
     calls = []
-    def fake_http_json(method, url, *, body=None, bearer_token=None, timeout=10.0):
-        calls.append((method, url, body, bearer_token))
+    def fake_http_json(
+        method, url, *, body=None, bearer_token=None,
+        user_authorization_token=None, timeout=10.0,
+    ):
+        calls.append((method, url, body, bearer_token, user_authorization_token))
         return next(responses)
 
     monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
@@ -593,3 +652,256 @@ def test_http_cycle_rejects_terminal_task_bound_to_another_dispatch_intent(monke
         assert "not bound to the submitted dispatch intent" in str(exc)
     else:
         raise AssertionError("cycle must reject a task bound to another dispatch intent")
+
+
+def test_governed_dispatch_recovers_when_first_http_response_is_lost(monkeypatch):
+    import urllib.error
+    import e2e_support.orchestrator as orchestrator
+
+    payload = {
+        "project_id": "project-recovery-001",
+        "plan_id": "plan-recovery-001",
+        "scc_task_id": "task-recovery-001",
+        "request_id": "request-recovery-001",
+        "authorization_ref": "authorization-original-001",
+        "request_digest": "a" * 64,
+        "idea": "Recover the exact already-authorized dispatch.",
+        "context": {"snapshot": "immutable"},
+        "snapshot_id": "snapshot-recovery-001",
+        "snapshot_digest_sha256": "b" * 64,
+        "authorized_workstream_ids": ["opportunity-assessment"],
+    }
+    calls = []
+
+    def fake_http_json(
+        method, url, *, body=None, bearer_token=None,
+        user_authorization_token=None, timeout=10.0,
+    ):
+        calls.append((method, url, body, bearer_token, user_authorization_token, timeout))
+        if len(calls) == 1:
+            # The remote SCC may have committed the dispatch before the
+            # connection failed; the caller must replay the identical request.
+            raise urllib.error.URLError("response connection dropped")
+        return 202, {
+            "task_id": "cayu-task-recovered-001",
+            "dispatch_intent_ref": "intent-recovery-001",
+            "status": "SUBMITTED",
+        }
+
+    monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
+    status, response = orchestrator.post_exact_request_with_recovery(
+        "http://127.0.0.1:8700/v1/execution-dispatch-intents/intent-recovery-001/dispatch",
+        payload,
+        bearer_token="original-scc-token",
+    )
+
+    assert status == 202
+    assert response["task_id"] == "cayu-task-recovered-001"
+    assert len(calls) == 2
+    assert calls[0] == calls[1]
+    assert calls[0][2] is payload
+    assert calls[0][4] is None
+
+
+def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    intent_id = "intent-governed-e2e-001"
+    authorization_id = "authorization-governed-e2e-001"
+    snapshot_id = "snapshot-governed-e2e-001"
+    snapshot_digest = "c" * 64
+    task_id = "cayu-task-governed-e2e-001"
+    dispatch_payload = {
+        "project_id": "project-e2e-001",
+        "plan_id": "plan-e2e-001",
+        "scc_task_id": "scc-task-e2e-001",
+        "request_id": "request-e2e-001",
+        "authorization_ref": authorization_id,
+        "request_digest": "d" * 64,
+        "idea": "Verify governed opportunity execution.",
+        "context": {"fixture": "deterministic-e2e"},
+        "snapshot_id": snapshot_id,
+        "snapshot_digest_sha256": snapshot_digest,
+        "authorized_workstream_ids": ["workstream-e2e-001"],
+    }
+    intent_projection = {
+        "intent_id": intent_id,
+        "authorization_id": authorization_id,
+        "snapshot_id": snapshot_id,
+        "approved_snapshot_digest": snapshot_digest,
+        "project_id": dispatch_payload["project_id"],
+        "plan_id": dispatch_payload["plan_id"],
+        "task_id": dispatch_payload["scc_task_id"],
+        "request_digest": dispatch_payload["request_digest"],
+        "authorized_workstream_ids": dispatch_payload["authorized_workstream_ids"],
+        "runtime_execution_id": task_id,
+        "state": "SUBMITTED",
+    }
+    authorization_projection = {
+        "authorization_id": authorization_id,
+        "decision": "ALLOW",
+        "revoked_at": None,
+        "snapshot_id": snapshot_id,
+        "snapshot_digest_sha256": snapshot_digest,
+        "project_id": dispatch_payload["project_id"],
+        "plan_id": dispatch_payload["plan_id"],
+        "task_id": dispatch_payload["scc_task_id"],
+        "request_digest": dispatch_payload["request_digest"],
+        "authorized_workstream_ids": dispatch_payload["authorized_workstream_ids"],
+    }
+    final_intent = {
+        **intent_projection,
+        "state": "SUCCEEDED",
+        "runtime_execution_id": task_id,
+    }
+    calls = []
+    responses = iter([
+        (202, {
+            "task_id": task_id,
+            "dispatch_intent_ref": intent_id,
+            "status": "SUBMITTED",
+        }),
+        (202, {
+            "task_id": task_id,
+            "dispatch_intent_ref": intent_id,
+            "status": "SUBMITTED",
+            "recovered": True,
+        }),
+        (200, intent_projection),
+        (200, authorization_projection),
+        (200, {"intent_id": intent_id, "state": "SUCCEEDED"}),
+        (200, final_intent),
+    ])
+
+    def fake_http_json(
+        method, url, *, body=None, bearer_token=None,
+        user_authorization_token=None, timeout=10.0,
+    ):
+        calls.append((method, url, body, bearer_token, user_authorization_token))
+        return next(responses)
+
+    monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
+    monkeypatch.setattr(
+        orchestrator, "wait_for_cayu_terminal_task",
+        lambda *args, **kwargs: {
+            "id": task_id,
+            "status": "completed",
+            "input": {"dispatch_intent_ref": intent_id},
+            "result": {"receipt": {"artifact_id": "artifact-e2e-001"}},
+        },
+    )
+    monkeypatch.setattr(
+        orchestrator, "read_verified_cayu_artifact",
+        lambda *args, **kwargs: (
+            {"artifact_id": "artifact-e2e-001"}, b'{"fixture":true}'
+        ),
+    )
+
+    result = orchestrator.run_scc_governed_opportunity_http_cycle(
+        "http://127.0.0.1:8700",
+        "http://127.0.0.1:8701",
+        intent_id,
+        dispatch_payload,
+        scc_token="scc-api-token",
+        scc_user_token="scc-human-e2e-token",
+        cayu_readback_token="cayu-readback-token",
+        expected_snapshot_id=snapshot_id,
+        expected_snapshot_digest=snapshot_digest,
+        timeout=5,
+    )
+
+    assert result["dispatch"]["task_id"] == task_id
+    assert result["replay"]["task_id"] == task_id
+    assert result["intent_after_reconciliation"]["state"] == "SUCCEEDED"
+    assert result["artifact_bytes"] == b'{"fixture":true}'
+    assert [call[0] for call in calls] == ["POST", "POST", "GET", "GET", "POST", "GET"]
+    assert calls[0][1] == calls[1][1]
+    assert calls[0][2] == calls[1][2] == dispatch_payload
+    assert calls[0][3] == calls[1][3] == "scc-api-token"
+    assert calls[0][4] == calls[1][4] == "scc-human-e2e-token"
+    assert calls[2][4] == calls[3][4] == calls[4][4] == calls[5][4] == "scc-human-e2e-token"
+    assert calls[4][1].endswith(f"/{intent_id}/reconcile")
+
+
+def test_scc_governed_http_cycle_rejects_changed_task_on_replay(monkeypatch):
+    import e2e_support.orchestrator as orchestrator
+
+    dispatch_payload = {
+        "project_id": "project-e2e-002",
+        "plan_id": "plan-e2e-002",
+        "scc_task_id": "scc-task-e2e-002",
+        "request_id": "request-e2e-002",
+        "authorization_ref": "authorization-e2e-002",
+        "request_digest": "e" * 64,
+        "idea": "Verify exact replay.",
+        "context": {"fixture": "deterministic-e2e"},
+        "snapshot_id": "snapshot-e2e-002",
+        "snapshot_digest_sha256": "f" * 64,
+        "authorized_workstream_ids": ["workstream-e2e-002"],
+    }
+    responses = iter([
+        (202, {
+            "task_id": "cayu-task-original",
+            "dispatch_intent_ref": "intent-e2e-002",
+            "status": "SUBMITTED",
+        }),
+        (202, {
+            "task_id": "cayu-task-duplicate",
+            "dispatch_intent_ref": "intent-e2e-002",
+            "status": "SUBMITTED",
+        }),
+    ])
+    monkeypatch.setattr(
+        orchestrator, "http_json",
+        lambda *_args, **_kwargs: next(responses),
+    )
+    try:
+        orchestrator.run_scc_governed_opportunity_http_cycle(
+            "http://127.0.0.1:8700",
+            "http://127.0.0.1:8701",
+            "intent-e2e-002",
+            dispatch_payload,
+            scc_token="scc-api-token",
+            scc_user_token="scc-human-e2e-token",
+            cayu_readback_token="cayu-readback-token",
+            expected_snapshot_id="snapshot-e2e-002",
+            expected_snapshot_digest="f" * 64,
+        )
+    except orchestrator.E2EProcessError as exc:
+        assert "SCC exact replay changed task or intent identity" in str(exc)
+    else:
+        raise AssertionError("SCC exact replay must reject a changed runtime task identity")
+
+
+def test_scc_governed_http_cycle_rejects_payload_snapshot_mismatch():
+    import e2e_support.orchestrator as orchestrator
+
+    payload = {
+        "project_id": "project-e2e-003",
+        "plan_id": "plan-e2e-003",
+        "scc_task_id": "scc-task-e2e-003",
+        "request_id": "request-e2e-003",
+        "authorization_ref": "authorization-e2e-003",
+        "request_digest": "a" * 64,
+        "idea": "Verify Snapshot binding.",
+        "context": {"fixture": "deterministic-e2e"},
+        "snapshot_id": "snapshot-original",
+        "snapshot_digest_sha256": "b" * 64,
+        "authorized_workstream_ids": ["workstream-e2e-003"],
+    }
+    try:
+        orchestrator.run_scc_governed_opportunity_http_cycle(
+            "http://127.0.0.1:8700",
+            "http://127.0.0.1:8701",
+            "intent-e2e-003",
+            payload,
+            scc_token="scc-api-token",
+            scc_user_token="scc-human-e2e-token",
+            cayu_readback_token="cayu-readback-token",
+            expected_snapshot_id="snapshot-substituted",
+            expected_snapshot_digest="b" * 64,
+        )
+    except orchestrator.E2EProcessError as exc:
+        assert "does not match the expected Snapshot" in str(exc)
+    else:
+        raise AssertionError("governed dispatch must reject a substituted Snapshot")

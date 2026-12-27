@@ -45,14 +45,9 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
         "reviewer-verification",
     )):
         return {"approved": True, "issues": [], "suggestions": []}
-    if "red team" in rendered or "refuta independientemente" in rendered:
-        return {
-            "summary": "Revisión adversarial determinista; requiere validación humana.",
-            "objections": [],
-            "unresolved_questions": [],
-            "risks": ["La evidencia de prueba no sustituye investigación de campo."],
-            "affected_opinions": ["strategic", "technical", "financial"],
-        }
+    # Integrator must be evaluated before Red Team: the integrator prompt
+    # mentions "Red Team" in its instruction, which would otherwise match
+    # the red-team marker and return the wrong schema.
     if "consolida sin alterar" in rendered or "immutable_opinions" in rendered:
         return {
             "recommendation": "PIVOT",
@@ -61,6 +56,14 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
             "assumptions": ["Proveedor determinista de pruebas."],
             "risks": ["No se ha ejecutado inferencia de modelos reales."],
             "unresolved_questions": ["Validar evidencia primaria antes de decisión humana."],
+        }
+    if "red team" in rendered or "refuta independientemente" in rendered:
+        return {
+            "summary": "Revisión adversarial determinista; requiere validación humana.",
+            "objections": [],
+            "unresolved_questions": [],
+            "risks": ["La evidencia de prueba no sustituye investigación de campo."],
+            "affected_opinions": ["strategic", "technical", "financial"],
         }
     return {
         "position": "CONDITIONAL",

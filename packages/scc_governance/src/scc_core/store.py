@@ -405,6 +405,99 @@ class SQLiteStore:
             conn.commit()
             return self._operation(row), True
 
+    def create_governed_operation(
+        self,
+        request: OperationRequest,
+        *,
+        intent_id: str,
+        request_digest: str,
+    ) -> tuple[Operation, bool]:
+        """Atomically persist one operation and its governed dispatch link."""
+        if request.payload_digest != self.digest_operation_request(request):
+            raise ValidationError("Operation payload digest does not match request content")
+        if not all(isinstance(value, str) and value.strip() for value in (
+            intent_id, request_digest, request.idempotency_key, request.actor_id,
+        )):
+            raise ValidationError("Governed operation identity fields are required")
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS dispatch_operation_links (
+                    operation_id TEXT PRIMARY KEY,
+                    intent_id TEXT NOT NULL UNIQUE,
+                    project_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(project_id, idempotency_key)
+                )
+            """)
+            task = conn.execute(
+                "SELECT project_id FROM tasks WHERE task_id=?", (request.task_id,)
+            ).fetchone()
+            if task is None or task["project_id"] != request.project_id:
+                raise NotFoundError("Task does not exist in the requested project")
+
+            existing = conn.execute(
+                "SELECT * FROM operations WHERE project_id=? AND idempotency_key=?",
+                (request.project_id, request.idempotency_key),
+            ).fetchone()
+            created = existing is None
+            if existing is not None:
+                if existing["payload_digest"] != request.payload_digest:
+                    raise ConflictError("Idempotency key reused with a different payload")
+                operation_id = existing["operation_id"]
+            else:
+                operation_id = request.operation_id
+                now = utc_now()
+                conn.execute(
+                    """INSERT INTO operations(
+                        operation_id,idempotency_key,project_id,task_id,actor_id,action,
+                        payload_json,payload_digest,status,runtime_name,runtime_execution_id,
+                        error_code,created_at,updated_at
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (operation_id, request.idempotency_key, request.project_id,
+                     request.task_id, request.actor_id, request.action,
+                     json.dumps(request.payload, sort_keys=True, ensure_ascii=False),
+                     request.payload_digest, OperationStatus.ACCEPTED.value,
+                     None, None, None, now, now),
+                )
+                self._insert_event(
+                    conn, "operation", operation_id, "operation.accepted",
+                    {"task_id": request.task_id, "actor_id": request.actor_id,
+                     "payload_digest": request.payload_digest},
+                )
+
+            linked = conn.execute(
+                """SELECT operation_id,intent_id,request_digest
+                   FROM dispatch_operation_links
+                   WHERE project_id=? AND idempotency_key=?""",
+                (request.project_id, request.idempotency_key),
+            ).fetchone()
+            if linked is not None:
+                if (
+                    linked["operation_id"] != operation_id
+                    or linked["intent_id"] != intent_id
+                    or linked["request_digest"] != request_digest
+                ):
+                    raise ConflictError(
+                        "Operation idempotency key is already linked to another intent"
+                    )
+            else:
+                conn.execute(
+                    """INSERT INTO dispatch_operation_links(
+                        operation_id,intent_id,project_id,idempotency_key,
+                        request_digest,created_at
+                    ) VALUES(?,?,?,?,?,?)""",
+                    (operation_id, intent_id, request.project_id,
+                     request.idempotency_key, request_digest, utc_now()),
+                )
+            row = conn.execute(
+                "SELECT * FROM operations WHERE operation_id=?", (operation_id,)
+            ).fetchone()
+            conn.commit()
+            return self._operation(row), created
+
     def transition_operation(
         self,
         operation_id: str,

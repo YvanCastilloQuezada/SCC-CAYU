@@ -114,12 +114,19 @@ def valid_request():
         "scc_task_id": "scc-task-1",
         "request_id": "request-1",
         "authorization_ref": "auth-1",
+        "authorization_id": "auth-1",
+        "authorization_request_digest": "c" * 64,
         "dispatch_intent_ref": "intent-1",
         "idea": "Evaluate a new service",
         "context": {"sector": "software", "snapshot_id": "snapshot-c10-1", "snapshot_digest": "a" * 64},
         "snapshot_id": "snapshot-c10-1",
         "snapshot_digest_sha256": "a" * 64,
         "authorized_workstream_ids": ["new-api", "shared-auth"],
+        "project_context_snapshot": {
+            "snapshot_id": "snapshot-c10-1",
+            "snapshot_digest": "a" * 64,
+            "project_id": "project-1",
+        },
     }
     request["request_digest"] = opportunity_request_digest(request)
     return request
@@ -137,6 +144,9 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         assert task.id == "scc-opportunity-intent-1"
         assert task.type == OPPORTUNITY_EVALUATION_TASK
         assert task.input["dispatch_intent_ref"] == "intent-1"
+        assert task.input["authorization_id"] == "auth-1"
+        assert task.input["authorization_request_digest"] == "c" * 64
+        assert task.input["project_context_snapshot"] == request["project_context_snapshot"]
         assert task.input["snapshot_id"] == "snapshot-c10-1"
         assert task.input["snapshot_digest_sha256"] == "a" * 64
         assert task.input["context"]["snapshot_id"] == "snapshot-c10-1"
@@ -152,6 +162,26 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
     asyncio.run(exercise())
 
 
+def test_dispatch_bridge_normalizes_prefixed_snapshot_digest_in_context():
+    async def exercise():
+        app = FakeApp()
+        client = FakeDispatchClient()
+        request = valid_request()
+        digest = request["snapshot_digest_sha256"]
+        request["context"]["snapshot_digest"] = f"sha256:{digest}"
+        request["request_digest"] = opportunity_request_digest(request)
+        client.intent["request_digest"] = request["request_digest"]
+        task = await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="bridge-prefixed-digest"
+        )
+        assert task.input["snapshot_digest_sha256"] == digest
+        # context is hashed by opportunity_request_digest, so it must be
+        # preserved verbatim from the authorized request (prefix included);
+        # only Route C fields normalize to the canonical hex digest.
+        assert task.input["context"]["snapshot_digest"] == f"sha256:{digest}"
+        assert task.input["project_context_snapshot"]["snapshot_digest"] == digest
+    asyncio.run(exercise())
+
 def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
     async def exercise():
         app = FakeApp()
@@ -166,12 +196,15 @@ def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
             "request_id": request["request_id"],
             "authorization_ref": request["authorization_ref"],
             "dispatch_intent_ref": request["dispatch_intent_ref"],
+            "authorization_id": request["authorization_id"],
+            "authorization_request_digest": request["authorization_request_digest"],
             "request_digest": request["request_digest"],
             "idea": request["idea"],
             "context": request["context"],
             "snapshot_id": request["snapshot_id"],
             "snapshot_digest_sha256": request["snapshot_digest_sha256"],
             "authorized_workstream_ids": request["authorized_workstream_ids"],
+            "project_context_snapshot": request["project_context_snapshot"],
         }
         # A legacy task without CAYU's retained native operation receipt
         # must not be adopted as an exact replay.
@@ -789,3 +822,15 @@ def test_sqlite_rejects_truncated_backup_before_restore(tmp_path):
     with pytest.raises(sqlite3.DatabaseError):
         with sqlite3.connect(f"file:{truncated}?mode=ro", uri=True) as connection:
             connection.execute("PRAGMA integrity_check").fetchone()
+
+def test_dispatch_bridge_preserves_explicitly_empty_authorized_workstream_scope():
+    from operations.opportunity_dispatch import _task_input
+
+    request = valid_request()
+    request["authorized_workstream_ids"] = []
+    task_input = _task_input(request, "intent-empty-workstreams")
+
+    assert task_input["authorized_workstream_ids"] == []
+    assert task_input["snapshot_id"] == "snapshot-c10-1"
+    assert task_input["snapshot_digest_sha256"] == "a" * 64
+

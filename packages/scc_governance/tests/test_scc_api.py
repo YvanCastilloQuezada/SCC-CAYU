@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import io
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -10,9 +11,10 @@ from scc_core.api import create_app
 from scc_core.copilot import CopilotResponse
 from scc_core.copilot_memory import CopilotMemoryStore, SCCCopilotSessionService
 from scc_core.identity import AuthenticatedPrincipal
-from scc_core.errors import AuthorizationError, ValidationError
+from scc_core.errors import AuthorizationError, ConflictError, ValidationError
 from scc_core.motor_registry import MotorRegistry
 from scc_core.service import SCCService
+from scc_core.models import OperationRequest, OperationStatus
 from scc_core.execution_governance import ExecutionGovernanceStore, opportunity_request_digest
 from scc_core.budget_ledger import BudgetLedger
 from scc_core.store import SQLiteStore
@@ -791,6 +793,63 @@ class SCCAPITests(unittest.TestCase):
         finally:
             self.app = previous
 
+    def test_atomic_governed_operation_rolls_back_operation_when_link_conflicts(self):
+        store = self.service.store
+        project = store.create_project("Atomic governed operation rollback")
+        task = store.create_task(project.project_id, "Atomicity test task")
+        payload = {"request_id": "atomic-rollback-1", "idea": "atomicity"}
+        request = OperationRequest(
+            operation_id="op-atomic-rollback-1",
+            idempotency_key="atomic-rollback-key",
+            project_id=project.project_id,
+            task_id=task.task_id,
+            actor_id="trusted-owner-1",
+            action="opportunity.evaluate",
+            payload=payload,
+            payload_digest=store.digest_payload({
+                "project_id": project.project_id,
+                "task_id": task.task_id,
+                "actor_id": "trusted-owner-1",
+                "action": "opportunity.evaluate",
+                "payload": payload,
+            }),
+            created_at="",
+        )
+        with sqlite3.connect(store.database) as connection:
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS dispatch_operation_links (
+                    operation_id TEXT PRIMARY KEY,
+                    intent_id TEXT NOT NULL UNIQUE,
+                    project_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(project_id, idempotency_key)
+                )
+            """)
+            connection.execute(
+                """INSERT INTO dispatch_operation_links(
+                    operation_id,intent_id,project_id,idempotency_key,request_digest,created_at
+                ) VALUES(?,?,?,?,?,?)""",
+                ("op-preexisting-other", "intent-preexisting-other",
+                 project.project_id, request.idempotency_key, "other-digest", "2026-12-27T00:00:00Z"),
+            )
+        with self.assertRaisesRegex(ConflictError, "already linked to another intent"):
+            store.create_governed_operation(
+                request, intent_id="intent-atomic-rollback", request_digest="atomic-digest"
+            )
+        with sqlite3.connect(store.database) as connection:
+            operation_count = connection.execute(
+                "SELECT COUNT(*) FROM operations WHERE project_id=? AND idempotency_key=?",
+                (project.project_id, request.idempotency_key),
+            ).fetchone()[0]
+            event_count = connection.execute(
+                "SELECT COUNT(*) FROM audit_events WHERE aggregate_id=?",
+                (request.operation_id,),
+            ).fetchone()[0]
+        self.assertEqual(operation_count, 0)
+        self.assertEqual(event_count, 0)
+
     def test_opportunity_intent_dispatch_calls_cayu_only_after_scope_and_digest_checks(self):
         from unittest.mock import patch
 
@@ -805,31 +864,312 @@ class SCCAPITests(unittest.TestCase):
         )
         previous = self.app
         self.app = app
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        worker_id = "cayu-native-test-worker"
+
+        def submit(payload):
+            current = governance.get_intent(intent.intent_id)
+            if current.state != "SUBMITTED":
+                claim = governance.claim_intent(
+                    intent.intent_id, worker_id=worker_id, lease_seconds=60
+                )
+                governance.mark_submission_started(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token,
+                )
+                governance.record_runtime_submission(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token, runtime_name="cayu",
+                    runtime_execution_id="cayu-task-001", status="QUEUED",
+                )
+            return {
+                "task_id": "cayu-task-001",
+                "dispatch_intent_ref": intent.intent_id,
+                "status": "SUBMITTED",
+            }
+
         try:
-            with patch("scc_core.api._submit_to_cayu") as submit:
-                submit.return_value = {
-                    "task_id": "cayu-task-001",
-                    "dispatch_intent_ref": intent.intent_id,
-                    "status": "SUBMITTED",
-                }
+            with patch("scc_core.api._submit_to_cayu", side_effect=submit) as submit_mock:
                 result, response = self.request("POST", path, body)
                 self.assertEqual(result["status"], "202 Accepted")
                 self.assertEqual(response["task_id"], "cayu-task-001")
                 self.assertEqual(
-                    submit.call_args.args[0]["dispatch_intent_ref"], intent.intent_id
+                    submit_mock.call_args.args[0]["dispatch_intent_ref"], intent.intent_id
                 )
                 reservation = BudgetLedger(self.service.store.database).get(intent.intent_id)
                 self.assertEqual(reservation.state, "RESERVED")
                 self.assertEqual(reservation.reserved_tokens, 10000)
+                persisted_intent = governance.get_intent(intent.intent_id)
+                self.assertEqual(persisted_intent.state, "SUBMITTED")
+                self.assertEqual(persisted_intent.runtime_execution_id, "cayu-task-001")
+                operation = self.service.store.get_operation_by_idempotency_key(
+                    intent.project_id, intent.idempotency_key
+                )
+                self.assertEqual(operation.status, OperationStatus.QUEUED)
+                self.assertEqual(operation.runtime_execution_id, "cayu-task-001")
+                persisted_request = self.service.store.get_operation_request(
+                    operation.operation_id
+                )
+                self.assertEqual(persisted_request.action, "opportunity.evaluate")
+                self.assertEqual(
+                    persisted_request.payload["authorization_id"],
+                    intent.authorization_id,
+                )
+                self.assertEqual(
+                    persisted_request.payload["authorization_request_digest"],
+                    ExecutionGovernanceStore(
+                        self.service.store.database
+                    ).get_authorization(intent.authorization_id).request_digest,
+                )
+
+            # A replay reaches CAYU again so its native creation receipt can
+            # verify exact replay; SCC does not invent a second operation.
+            with patch("scc_core.api._submit_to_cayu", side_effect=submit) as submit_mock:
+                result, response = self.request("POST", path, body)
+                self.assertEqual(result["status"], "202 Accepted")
+                self.assertEqual(response["task_id"], "cayu-task-001")
+                submit_mock.assert_called_once()
+                operation = self.service.store.get_operation_by_idempotency_key(
+                    intent.project_id, intent.idempotency_key
+                )
+                self.assertEqual(operation.status, OperationStatus.QUEUED)
 
             altered = dict(body, idea="Different content with old digest")
-            with patch("scc_core.api._submit_to_cayu") as submit:
+            with patch("scc_core.api._submit_to_cayu") as submit_mock:
                 result, response = self.request("POST", path, altered)
                 self.assertEqual(result["status"], "403 Forbidden")
                 self.assertEqual(response["error"], "forbidden")
-                submit.assert_not_called()
+                submit_mock.assert_not_called()
         finally:
             self.app = previous
+
+
+    def test_snapshot_bound_http_dispatch_persists_exact_reconciliation_chain(self):
+        from datetime import datetime, timedelta, timezone
+        from unittest.mock import patch
+        from scc_core.project_context_snapshot import snapshot_digest
+        from scc_core.project_context_snapshot_store import ProjectContextSnapshotStore
+        from scc_core.opportunity_reconciliation import PersistedSnapshotResolver
+
+        _, project = self.request("POST", "/v1/projects", {"name": "Snapshot-bound HTTP dispatch"})
+        _, task = self.request("POST", "/v1/tasks", {
+            "project_id": project["project_id"], "title": "Evaluate Snapshot-bound opportunity"
+        })
+        _, objective = self.request("POST", "/v1/objectives", {
+            "project_id": project["project_id"], "title": "Snapshot-bound plan"
+        })
+        _, plan = self.request(
+            "POST", f"/v1/objectives/{objective['objective_id']}/plans",
+            {"tasks": [{"task_id": task["task_id"]}]},
+        )
+        self.request("POST", f"/v1/plan-revisions/{plan['plan_id']}/publish", {})
+        principal_id = "trusted-owner-1"
+        idempotency_key = "snapshot-bound-http-001"
+        snapshot = {
+            "contract": "scc.project_context_snapshot",
+            "version": "1.0",
+            "snapshot_id": "snapshot-bound-http-001",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+            "project": {"project_id": project["project_id"], "plan_id": plan["plan_id"]},
+            "request": {
+                "principal_id": principal_id,
+                "task_id": task["task_id"],
+                "idempotency_key": idempotency_key,
+            },
+            "context": {"approved": True},
+        }
+        snapshot["snapshot_digest"] = snapshot_digest(snapshot)
+        ProjectContextSnapshotStore(self.service.store.database).save(snapshot)
+
+        request_fields = {
+            "project_id": project["project_id"],
+            "plan_id": plan["plan_id"],
+            "scc_task_id": task["task_id"],
+            "request_id": "snapshot-bound-request-001",
+            "idea": "Evaluate this opportunity using the immutable approved Snapshot",
+            "context": {
+                "snapshot_id": snapshot["snapshot_id"],
+                "snapshot_digest": snapshot["snapshot_digest"],
+            },
+        }
+        digest = opportunity_request_digest(**request_fields)
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        authorization = governance.authorize(
+            project_id=project["project_id"],
+            plan_id=plan["plan_id"],
+            task_id=task["task_id"],
+            principal_id=principal_id,
+            decision="ALLOW",
+            policy_version="snapshot-bound-http-v1",
+            limits={"max_tokens": 10000},
+            expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+            request_digest=digest,
+            snapshot_id=snapshot["snapshot_id"],
+            snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
+            authorized_workstream_ids=["opportunity-assessment"],
+        )
+        intent, _ = governance.create_intent(
+            authorization.authorization_id,
+            idempotency_key=idempotency_key,
+            request_digest=digest,
+        )
+        body = {
+            **request_fields,
+            "authorization_ref": authorization.authorization_id,
+            "request_digest": digest,
+            "snapshot_id": snapshot["snapshot_id"],
+            "snapshot_digest_sha256": snapshot["snapshot_digest"].removeprefix("sha256:"),
+            "authorized_workstream_ids": ["opportunity-assessment"],
+        }
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                principal_id, frozenset({"execution:dispatch"}), "test-issuer"
+            ),
+        )
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/dispatch"
+
+        def submit(payload):
+            current = governance.get_intent(intent.intent_id)
+            if current.state != "SUBMITTED":
+                claim = governance.claim_intent(
+                    intent.intent_id, worker_id="cayu-snapshot-test", lease_seconds=60
+                )
+                governance.mark_submission_started(
+                    intent.intent_id, worker_id="cayu-snapshot-test",
+                    fencing_token=claim.fencing_token,
+                )
+                governance.record_runtime_submission(
+                    intent.intent_id, worker_id="cayu-snapshot-test",
+                    fencing_token=claim.fencing_token, runtime_name="cayu",
+                    runtime_execution_id="cayu-snapshot-task-001", status="QUEUED",
+                )
+            return {
+                "task_id": "cayu-snapshot-task-001",
+                "dispatch_intent_ref": payload["dispatch_intent_ref"],
+                "status": "SUBMITTED",
+            }
+
+        with patch("scc_core.api._submit_to_cayu", side_effect=submit):
+            result, response = self.request("POST", path, body)
+        self.assertEqual(result["status"], "202 Accepted")
+        self.assertEqual(response["task_id"], "cayu-snapshot-task-001")
+        with patch("scc_core.api._submit_to_cayu", side_effect=submit) as replay_mock:
+            replay_result, replay_response = self.request("POST", path, body)
+        self.assertEqual(replay_result["status"], "202 Accepted")
+        self.assertEqual(replay_response["task_id"], "cayu-snapshot-task-001")
+        replay_mock.assert_called_once()
+        operation = self.service.store.get_operation_by_idempotency_key(
+            project["project_id"], idempotency_key
+        )
+        persisted = self.service.store.get_operation_request(operation.operation_id)
+        self.assertEqual(persisted.action, "opportunity.evaluate")
+        self.assertEqual(
+            persisted.payload["authorization_request_digest"],
+            authorization.request_digest,
+        )
+        self.assertEqual(persisted.payload["project_context_snapshot"], snapshot)
+        resolved = PersistedSnapshotResolver(self.service.store.database)(
+            governance.get_intent(intent.intent_id)
+        )
+        self.assertEqual(resolved, snapshot)
+        with sqlite3.connect(self.service.store.database) as connection:
+            linked = connection.execute(
+                """SELECT operation_id,intent_id,request_digest
+                   FROM dispatch_operation_links
+                   WHERE project_id=? AND idempotency_key=?""",
+                (project["project_id"], idempotency_key),
+            ).fetchall()
+            operation_count = connection.execute(
+                "SELECT COUNT(*) FROM operations WHERE project_id=? AND idempotency_key=?",
+                (project["project_id"], idempotency_key),
+            ).fetchone()[0]
+            authorization_count = connection.execute(
+                "SELECT COUNT(*) FROM execution_authorizations WHERE authorization_id=?",
+                (authorization.authorization_id,),
+            ).fetchone()[0]
+        self.assertEqual(len(linked), 1)
+        self.assertEqual(linked[0][0], operation.operation_id)
+        self.assertEqual(linked[0][1], intent.intent_id)
+        self.assertEqual(linked[0][2], digest)
+        self.assertEqual(operation_count, 1)
+        self.assertEqual(authorization_count, 1)
+
+    def test_opportunity_dispatch_uncertain_outcome_replays_exact_cayu_operation(self):
+        from unittest.mock import patch
+        from scc_core.errors import RuntimeUnavailableError
+
+        intent, body = self._create_opportunity_dispatch_intent()
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/dispatch"
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "trusted-owner-1", frozenset({"execution:dispatch"}), "test-issuer"
+            ),
+        )
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        worker_id = "cayu-native-recovery-test-worker"
+        attempts = {"count": 0}
+
+        def submit(payload):
+            attempts["count"] += 1
+            if attempts["count"] == 1:
+                claim = governance.claim_intent(
+                    intent.intent_id, worker_id=worker_id, lease_seconds=60
+                )
+                governance.mark_submission_started(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token,
+                )
+                governance.mark_submission_unknown(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token,
+                )
+                raise RuntimeUnavailableError("simulated lost acknowledgement")
+            claim = governance.claim_submission_recovery(
+                intent.intent_id, worker_id=worker_id, lease_seconds=60
+            )
+            governance.mark_submission_started(
+                intent.intent_id, worker_id=worker_id,
+                fencing_token=claim.fencing_token,
+            )
+            governance.record_runtime_submission(
+                intent.intent_id, worker_id=worker_id,
+                fencing_token=claim.fencing_token, runtime_name="cayu",
+                runtime_execution_id="cayu-task-recovered", status="QUEUED",
+            )
+            return {
+                "task_id": "cayu-task-recovered",
+                "dispatch_intent_ref": intent.intent_id,
+                "status": "SUBMITTED",
+            }
+
+        with patch("scc_core.api._submit_to_cayu", side_effect=submit) as submit_mock:
+            result, response = self.request("POST", path, body)
+            self.assertEqual(result["status"], "503 Service Unavailable")
+            self.assertEqual(attempts["count"], 1)
+            persisted = governance.get_intent(intent.intent_id)
+            self.assertEqual(persisted.state, "UNKNOWN")
+            self.assertIsNone(persisted.runtime_execution_id)
+            operation = self.service.store.get_operation_by_idempotency_key(
+                intent.project_id, intent.idempotency_key
+            )
+            self.assertEqual(operation.status, OperationStatus.UNKNOWN)
+
+            # The exact request is replayed through CAYU's deterministic native
+            # creation operation. Its durable receipt, not SCC, deduplicates it.
+            result, response = self.request("POST", path, body)
+            self.assertEqual(result["status"], "202 Accepted")
+            self.assertEqual(response["task_id"], "cayu-task-recovered")
+            self.assertEqual(attempts["count"], 2)
+            operation = self.service.store.get_operation_by_idempotency_key(
+                intent.project_id, intent.idempotency_key
+            )
+            self.assertEqual(operation.status, OperationStatus.QUEUED)
+            self.assertEqual(operation.runtime_execution_id, "cayu-task-recovered")
 
 
     def test_opportunity_reconciliation_endpoint_requires_dedicated_trusted_permission(self):
@@ -937,10 +1277,6 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(rejected["status"], "400 Bad Request")
         self.assertIn("unsupported Route C fields", body["error"])
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_opportunity_reconciliation_endpoint_wires_persisted_snapshot_resolver(self):
         import os
         from unittest.mock import Mock, patch
@@ -971,3 +1307,7 @@ if __name__ == "__main__":
         kwargs = adapter_factory.call_args.kwargs
         self.assertIsInstance(kwargs["snapshot_resolver"], PersistedSnapshotResolver)
         self.assertEqual(kwargs["snapshot_resolver"].database, self.service.store.database)
+
+
+if __name__ == "__main__":
+    unittest.main()

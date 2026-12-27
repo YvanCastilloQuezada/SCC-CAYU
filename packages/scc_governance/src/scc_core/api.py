@@ -26,7 +26,7 @@ from .errors import (
     RuntimeUnavailableError, ValidationError,
 )
 from .identity import AuthenticatedPrincipal
-from .models import OperationStatus, TaskStatus
+from .models import OperationRequest, OperationStatus, TaskStatus, new_id
 from .planning import PlannedTask
 from .project_director import ProjectDirectorStore
 from .service import SCCService
@@ -423,9 +423,13 @@ def create_app(
             return _respond(start_response, "403 Forbidden", {"error": "forbidden"})
         except InvalidTransitionError as exc:
             return _respond(start_response, "409 Conflict", {"error": str(exc)})
-        except RuntimeUnavailableError:
-            return _respond(start_response, "503 Service Unavailable",
-                            {"error": "runtime_unavailable"})
+        except RuntimeUnavailableError as exc:
+            payload = {"error": "runtime_unavailable"}
+            # Isolated E2E diagnostics may reveal the upstream failure category.
+            # Production responses remain deliberately non-disclosing.
+            if os.environ.get("SCC_CAYU_DEBUG_DISPATCH_ERRORS", "").strip().lower() == "true":
+                payload["detail"] = str(exc)[:512]
+            return _respond(start_response, "503 Service Unavailable", payload)
         except Exception:
             # Do not leak stack traces, request payloads, tokens, or provider data.
             return _respond(start_response, "500 Internal Server Error",
@@ -558,10 +562,26 @@ def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
             status = getattr(response, "status", 200)
             raw = response.read()
     except HTTPError as exc:
+        # Detailed upstream responses are exposed only in isolated development
+        # E2E runs. Production retains non-disclosing errors.
+        detail = ""
+        if os.environ.get("SCC_CAYU_DEBUG_DISPATCH_ERRORS", "").strip().lower() == "true":
+            try:
+                upstream = json.loads(exc.read().decode("utf-8"))
+                if isinstance(upstream, dict):
+                    value = upstream.get("detail")
+                    if isinstance(value, str):
+                        detail = f": {value[:512]}"
+                    elif isinstance(upstream.get("error"), str):
+                        detail = f": {upstream['error'][:512]}"
+            except (UnicodeDecodeError, json.JSONDecodeError, OSError):
+                pass
         if exc.code == 409:
-            raise ConflictError("CAYU rejected dispatch due to an intent conflict") from None
+            raise ConflictError(
+                "CAYU rejected dispatch due to an intent conflict" + detail
+            ) from None
         raise RuntimeUnavailableError(
-            f"CAYU dispatch adapter returned HTTP {exc.code}"
+            f"CAYU dispatch adapter returned HTTP {exc.code}" + detail
         ) from None
     except (URLError, TimeoutError, OSError):
         raise RuntimeUnavailableError(
@@ -670,25 +690,79 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             reserved_cost_microunits=reserved_cost,
         )
 
-        if intent.state == "SUBMITTED" and intent.runtime_execution_id:
-            return {
-                "task_id": intent.runtime_execution_id,
-                "dispatch_intent_ref": intent.intent_id,
-                "status": "SUBMITTED",
-                "recovered": True,
-            }, "202 Accepted"
-        if intent.state not in {"PREPARED", "CLAIMED", "SUBMISSION_STARTED", "UNKNOWN"}:
-            raise ConflictError("Dispatch intent is not in a dispatchable state")
-
+        # CAYU owns the fenced submission lifecycle. SCC atomically persists
+        # the operation and its existing dispatch link in one SQLite transaction.
         payload = dict(body)
         payload["dispatch_intent_ref"] = intent_id
-        result = _submit_to_cayu(payload)
-        if result.get("dispatch_intent_ref") != intent_id:
-            raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
-        if not isinstance(result.get("task_id"), str) or not result["task_id"].strip():
-            raise RuntimeUnavailableError("CAYU returned no runtime task identity")
-        if result.get("status") != "SUBMITTED":
-            raise RuntimeUnavailableError("CAYU did not confirm task submission")
+        payload["authorization_id"] = authorization.authorization_id
+        payload["authorization_request_digest"] = authorization.request_digest
+        if intent.snapshot_id:
+            from .project_context_snapshot_store import ProjectContextSnapshotStore
+            payload["project_context_snapshot"] = ProjectContextSnapshotStore(
+                service.store.database
+            ).get(
+                snapshot_id=intent.snapshot_id,
+                project_id=intent.project_id,
+                principal_id=authorization.principal_id,
+            )
+        operation_request = OperationRequest(
+            operation_id=new_id("op"),
+            idempotency_key=intent.idempotency_key,
+            project_id=intent.project_id,
+            task_id=intent.task_id,
+            actor_id=principal.principal_id,
+            action="opportunity.evaluate",
+            payload=payload,
+            payload_digest=service.store.digest_payload({
+                "project_id": intent.project_id,
+                "task_id": intent.task_id,
+                "actor_id": principal.principal_id,
+                "action": "opportunity.evaluate",
+                "payload": payload,
+            }),
+            created_at="",
+        )
+        operation, _created = service.store.create_governed_operation(
+            operation_request,
+            intent_id=intent_id,
+            request_digest=intent.request_digest,
+        )
+        try:
+            # CAYU's native operation_id is the dispatch intent ID. Replaying this
+            # exact request is safe only because CAYU verifies its durable creation
+            # receipt and rejects a payload conflict.
+            result = _submit_to_cayu(payload)
+            if result.get("dispatch_intent_ref") != intent_id:
+                raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
+            if not isinstance(result.get("task_id"), str) or not result["task_id"].strip():
+                raise RuntimeUnavailableError("CAYU returned no runtime task identity")
+            if result.get("status") != "SUBMITTED":
+                raise RuntimeUnavailableError("CAYU did not confirm task submission")
+            persisted = governance.get_intent(intent_id)
+            if (
+                persisted.runtime_name != "cayu"
+                or persisted.runtime_execution_id != result["task_id"]
+                or persisted.state not in {"SUBMITTED", "SUCCEEDED"}
+            ):
+                raise RuntimeUnavailableError(
+                    "CAYU response is not backed by the exact SCC runtime submission record"
+                )
+        except Exception:
+            current = service.store.get_operation(operation.operation_id)
+            if current.status != OperationStatus.UNKNOWN:
+                service.store.transition_operation(
+                    operation.operation_id,
+                    OperationStatus.UNKNOWN,
+                    error_code="CAYU_SUBMISSION_OUTCOME_UNCERTAIN",
+                )
+            raise
+
+        service.store.transition_operation(
+            operation.operation_id,
+            OperationStatus.QUEUED,
+            runtime_name="cayu",
+            runtime_execution_id=result["task_id"],
+        )
         return result, "202 Accepted"
 
     if method == "GET" and path.startswith("/v1/execution-authorizations/"):

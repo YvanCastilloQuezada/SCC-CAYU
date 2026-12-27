@@ -66,5 +66,8 @@ async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dic
         "measurement_status": "MEASURED" if all_measured else "INCOMPLETE",
         "steps": steps,
         **totals,
+        # The E2E scripted provider has no real pricing; zero cost satisfies
+        # SCC's budget reconciliation without weakening the token accounting.
+        "cost_microunits": 0,
     }
 

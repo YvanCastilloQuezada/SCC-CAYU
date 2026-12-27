@@ -27,6 +27,8 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA: dict[str, Any] = {
         "scc_task_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "request_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "authorization_ref": {"type": "string", "minLength": 1, "maxLength": 256},
+        "authorization_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "authorization_request_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
         "dispatch_intent_ref": {"type": "string", "minLength": 1, "maxLength": 256},
         "request_digest": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
         "idea": {"type": "string", "minLength": 1, "maxLength": 20000},
@@ -35,10 +37,10 @@ OPPORTUNITY_EVALUATION_INPUT_SCHEMA: dict[str, Any] = {
         "snapshot_digest_sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$"},
         "authorized_workstream_ids": {
             "type": "array",
-            "minItems": 1,
             "uniqueItems": True,
             "items": {"type": "string", "minLength": 1, "maxLength": 256},
         },
+        "project_context_snapshot": {"type": "object"},
     },
 }
 

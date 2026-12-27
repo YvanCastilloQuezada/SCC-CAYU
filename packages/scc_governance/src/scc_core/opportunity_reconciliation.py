@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from .errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
-from .execution_governance import DispatchIntent, ExecutionAuthorization, ExecutionGovernanceStore
+from .execution_governance import DispatchIntent, ExecutionAuthorization, ExecutionGovernanceStore, opportunity_request_digest
 from .budget_ledger import BudgetLedger
 from .reconciliation import ReconciliationResult, VerifiedExecutionEvidence
 from .project_context_snapshot import canonical_json, verify_snapshot_digest
@@ -304,6 +304,16 @@ def verify_cayu_opportunity_evidence(
         or result.get("claim_generation") != claim_generation
     ):
         raise ConflictError("CAYU durable result does not match native task claim identity")
+    # The persisted ProjectContextSnapshot carries snapshot_digest with the
+    # "sha256:" prefix, while the publication receipt uses the canonical
+    # lowercase hex digest (snapshot_digest_sha256). Normalize only for the
+    # receipt comparison; result_expected["snapshot_digest"] keeps the
+    # prefixed form to match CAYU's workflow result.
+    snapshot_digest_hex = (
+        snapshot_digest.removeprefix("sha256:")
+        if isinstance(snapshot_digest, str)
+        else snapshot_digest
+    )
     receipt_expected = {
         "receipt_contract": "scc.opportunity.dossier.receipt.v2",
         "project_id": intent.project_id,
@@ -316,7 +326,7 @@ def verify_cayu_opportunity_evidence(
         "executor_identity": executor_identity,
         "claim_generation": claim_generation,
         "snapshot_id": snapshot_id,
-        "snapshot_digest_sha256": snapshot_digest,
+        "snapshot_digest_sha256": snapshot_digest_hex,
         "runtime_execution_id": runtime_id,
         "task_id": runtime_id,
         "artifact_id": result.get("artifact_id"),
@@ -329,8 +339,17 @@ def verify_cayu_opportunity_evidence(
         "funding_authorized": False,
         "external_side_effects_allowed": False,
     }
+    def _normalize_digest(value: Any) -> Any:
+        if isinstance(value, str) and value.startswith("sha256:"):
+            return value.removeprefix("sha256:")
+        return value
+
     for field, value in receipt_expected.items():
-        if receipt.get(field) != value:
+        actual = receipt.get(field)
+        if field == "snapshot_digest_sha256":
+            actual = _normalize_digest(actual)
+            value = _normalize_digest(value)
+        if actual != value:
             raise ConflictError(f"CAYU publication receipt does not match SCC authority: {field}")
 
     actual_tokens = _verify_usage(result.get("usage"))
@@ -351,6 +370,11 @@ def verify_cayu_opportunity_evidence(
     content_digest = _sha256(content)
     if receipt.get("content_digest_sha256") != content_digest:
         raise ConflictError("CAYU artifact bytes do not match the publication receipt")
+    def _normalize_snapshot_digest(value: Any) -> Any:
+        if isinstance(value, str) and value.startswith("sha256:"):
+            return value.removeprefix("sha256:")
+        return value
+
     for field, value in {
         "runtime_execution_id": runtime_id,
         "artifact_id": artifact_id,
@@ -364,7 +388,11 @@ def verify_cayu_opportunity_evidence(
         "snapshot_digest": snapshot_digest,
         "receipt": receipt,
     }.items():
-        if artifact.get(field) != value:
+        actual = artifact.get(field)
+        if field == "snapshot_digest":
+            actual = _normalize_snapshot_digest(actual)
+            value = _normalize_snapshot_digest(value)
+        if actual != value:
             raise ConflictError(f"CAYU artifact metadata mismatch: {field}")
 
     try:
@@ -417,9 +445,15 @@ def verify_cayu_opportunity_evidence(
         "dossier_digest_sha256": dossier_digest,
         "usage_digest_sha256": usage_digest_hex,
     }
+    usage = result.get("usage")
+    actual_cost_microunits = None
+    if isinstance(usage, dict):
+        cost = usage.get("cost_microunits")
+        if type(cost) is int and cost >= 0:
+            actual_cost_microunits = cost
     return VerifiedExecutionEvidence(
         actual_tokens=actual_tokens,
-        actual_cost_microunits=None,
+        actual_cost_microunits=actual_cost_microunits,
         usage_digest="sha256:" + usage_digest_hex,
         evidence_digest="sha256:" + _sha256(_canonical_bytes(evidence_payload)),
     )
@@ -473,21 +507,19 @@ class PersistedSnapshotResolver:
             or authorization.authorized_workstream_ids != intent.authorized_workstream_ids
         ):
             raise ConflictError("Persisted OperationRequest identity does not match dispatch intent and authorization")
-        # dispatch_intent_ref is a post-allocation correlation field. It is
-        # intentionally excluded from the dispatch digest to avoid a circular
-        # dependency between intent identity and the digest stored on that intent.
-        digest_payload = dict(request.payload)
-        digest_payload.pop("dispatch_intent_ref", None)
-        recomputed_request_digest = self.operation_store.digest_payload({
-            "principal_id": request.actor_id,
-            "project_id": request.project_id,
-            "plan_id": request.payload.get("plan_id"),
-            "task_id": request.task_id,
-            "action": request.action,
-            "payload": digest_payload,
-        })
+        # The intent digest is the opportunity contract, not the independent
+        # OperationRequest storage-integrity digest. get_operation_request()
+        # has already verified the latter before this semantic correlation.
+        recomputed_request_digest = opportunity_request_digest(
+            project_id=request.project_id,
+            plan_id=request.payload.get("plan_id"),
+            scc_task_id=request.task_id,
+            request_id=request.payload.get("request_id"),
+            idea=request.payload.get("idea"),
+            context=request.payload.get("context"),
+        )
         if recomputed_request_digest != row["request_digest"]:
-            raise ConflictError("Persisted OperationRequest does not match durable dispatch request digest")
+            raise ConflictError("Persisted OperationRequest does not match durable opportunity request digest")
         embedded = request.payload.get("project_context_snapshot")
         if not isinstance(embedded, dict) or not verify_snapshot_digest(embedded):
             raise ValidationError("Persisted OperationRequest omitted a valid Project Context Snapshot")

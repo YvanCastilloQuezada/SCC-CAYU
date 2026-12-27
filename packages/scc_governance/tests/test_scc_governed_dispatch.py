@@ -662,6 +662,8 @@ def test_real_governed_dispatch_resolves_exact_persisted_snapshot(tmp_path):
         action="opportunity.evaluate",
         payload={
             "authorization_ref": authorization.authorization_id,
+            "request_id": idempotency_key,
+            "idea": "Evaluate governed opportunity against the approved project context",
             "project_context_snapshot": snapshot,
             "snapshot_id": snapshot["snapshot_id"],
             "snapshot_digest_sha256": snapshot["snapshot_digest"].removeprefix("sha256:"),
@@ -750,6 +752,8 @@ def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapsho
             execution_enabled=True,
         )
         payload = {
+            "request_id": "route-c-persisted-001",
+            "idea": "Evaluate the Route C opportunity against the approved Snapshot",
             "project_context_snapshot": snapshot,
             "context": {
                 "snapshot_id": snapshot["snapshot_id"],

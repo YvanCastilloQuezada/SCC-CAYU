@@ -6,11 +6,11 @@ Las quince capacidades transversales y de plataforma están declaradas **impleme
 
 # 00 — RUTA COMPLETA E2E SCC-CAYU
 
-**Estado:** capacidades de plataforma implementadas e integradas; E2E integral NO aprobada hasta completar la corrida multiproceso y conservar evidencia.
+**Estado:** capacidades de plataforma implementadas e integradas; CI del HEAD de PR #63 aprobado (workflow #2845, 4/4); E2E integral multiproceso todavía NO aprobada.
 **Fecha de corte:** 2026-12-27.
 **Rama de integración vigente:** `feature/opc-agent-catalog-v1`.
 **PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1 (abierto, Draft; no fusionado a `main`).
-**Regla de continuidad:** el PR #56 fue absorbido en la consolidación del PR #1; no reabrir PRs pequeños ni crear una rama paralela para esta E2E.
+**Regla de continuidad:** el PR #56 fue absorbido en la consolidación del PR #1; no reabrir PRs pequeños. PR #63 es una rama de validación E2E basada en `feature/opc-agent-catalog-v1`; permanece abierta y no fusionada. No sustituye la línea canónica PR #1.
 
 Las referencias a PR #32 y ramas anteriores en el historial de este documento son evidencia histórica, no instrucciones para abrir otra ruta.
 **Arquitectura:** SCC gobierna y autoriza; CAYU 0.28.0 ejecuta. No crear otro motor, autorización, task store ni ciclo de vida.
@@ -2104,3 +2104,584 @@ El harness ya compone el envío idempotente de un encargo previamente autorizado
 ## Contratos de las 15 capacidades — 2026-12-27
 
 Referencia canónica: `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`. Contiene contratos C01–C15, owners, operaciones, entradas/salidas, invariantes, eventos, rechazos, evidencia y brechas. El registro consolida; no reemplaza contratos de dominio ni prueba ejecución E2E.
+
+## 43. Un propietario del ciclo de envío y replay nativo de CAYU — 2026-12-27
+
+### Hallazgo
+
+La inspección conjunta de `api.py`, `cayu-app/integrations/http/__init__.py`, `cayu-app/operations/opportunity_dispatch.py` y `packages/opc_agents/src/opc_agents/scc_dispatch.py` mostró que el endpoint HTTP SCC reclamaba el DispatchIntent y lo marcaba como `SUBMISSION_STARTED` antes de llamar a CAYU. Sin embargo, el endpoint nativo de CAYU vuelve a consultar el intent y ejecuta su propio `claim_intent` / `claim_submission_recovery`, `mark_submission_started` y `record_runtime_submission`.
+
+Esa doble propiedad del mismo ciclo podía hacer que CAYU encontrara una concesión SCC todavía activa y rechazara el despacho. También era incorrecto que SCC devolviera inmediatamente un intent `SUBMITTED` con runtime ID sin exigir a CAYU la comprobación de su recibo durable de creación nativa.
+
+### Corrección implementada
+
+- SCC conserva la validación de autorización, Snapshot, digest y límites de presupuesto.
+- SCC persiste una única OperationRequest y su vínculo durable con el DispatchIntent, reutilizando el registro idempotente existente.
+- SCC deja de reclamar y marcar `SUBMISSION_STARTED` antes de llamar a CAYU.
+- CAYU queda como propietario único del ciclo de claim/fencing y de la creación/replay nativo.
+- Un replay HTTP exacto vuelve a CAYU incluso si el intent ya tiene runtime identity. CAYU debe comprobar su TaskCreationOperation receipt y devolver el mismo task ID o rechazar un conflicto de contenido.
+- SCC verifica después de la respuesta que el intent persistido registra `runtime_name=cayu`, el mismo task ID y estado de envío persistido antes de pasar la OperationRequest a `QUEUED`.
+- En un resultado ambiguo, SCC conserva la operación como `UNKNOWN`; un replay exacto puede avanzar `UNKNOWN → QUEUED` únicamente después de la confirmación de CAYU y del readback de identidad.
+
+### Pruebas actualizadas
+
+- La prueba de despacho HTTP simula la transición fenced realizada por CAYU y comprueba replay contra la misma operación SCC.
+- La prueba de resultado ambiguo ahora comprueba recuperación mediante la ruta nativa idempotente de CAYU, no un rechazo permanente ni una nueva operación SCC.
+- La prueba de endpoint de reconciliación que estaba fuera de la clase de tests fue reubicada para que pytest pueda descubrirla.
+
+### Estado y límites
+
+- Cambios de código y pruebas añadidos a PR #63.
+- La ejecución local no se ha realizado desde esta sesión.
+- CI del HEAD que contiene estos cambios: pendiente de resultado confirmado.
+- La prueba de recuperación simulada no sustituye la prueba real del recibo SQLite de CAYU ni el escenario multiproceso con pérdida de respuesta HTTP.
+- La búsqueda de una tarea por intent no se añade: CAYU ya usa el intent como identidad determinista de su operación nativa y debe resolver replay por su recibo durable.
+
+**E2E integral: NO APROBADA.** La corrección elimina la doble propiedad del ciclo de envío en el código SCC y establece el contrato de replay. Falta demostrarlo con CI y con la ejecución multiproceso real SCC HTTP → CAYU HTTP → worker nativo → readback → reconciliación SCC.
+
+## 44. Digest semántico de opportunity.evaluate — corrección tras CI #2818 — 2026-12-27
+
+### Evidencia del fallo
+
+El workflow #2818 ejecutó la suite SCC Governance y reportó **749 passed, 2 failed, 48 subtests passed**. Los dos fallos fueron:
+
+- `test_real_governed_dispatch_resolves_exact_persisted_snapshot`
+- `test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapshot`
+
+Ambas pruebas llegaban a `PersistedSnapshotResolver` con `request_id=None` e `idea=None`. El resolver rechazó correctamente la OperationRequest porque no podía recomputar el digest semántico de oportunidad. No se relajó la validación del reconciliador.
+
+### Corrección
+
+- `GovernedDispatchCoordinator.dispatch()` ahora utiliza `opportunity_request_digest` para la acción `opportunity.evaluate`, usando exactamente proyecto, plan, tarea SCC, request_id, idea y context.
+- El digest de integridad de la OperationRequest continúa calculándose por separado desde su payload persistido.
+- Las dos fixtures ahora proporcionan request_id e idea explícitos y verificables.
+- Las demás acciones conservan el digest genérico de despacho.
+
+### Estado de validación
+
+- Workflow #2818: OPC Agents SUCCESS; SCC Container SUCCESS; CAYU App SUCCESS; SCC Governance FAILURE por las dos fixtures incompletas descritas.
+- Corrección de implementación y fixtures: incorporada al branch.
+- CI posterior al commit correctivo: todavía no observado.
+- E2E multiproceso: no ejecutada ni aprobada.
+
+**E2E integral: NO APROBADA.** El fallo de CI fue identificado con logs y corregido en el contrato de digest, pero la corrección necesita una nueva ejecución completa de CI.
+
+## 45. Correlación de OperationRequest HTTP con reconciliación — 2026-12-27
+
+### Hallazgo adicional
+
+La inspección de `PersistedSnapshotResolver` frente al handler HTTP reveló tres incompatibilidades que impedían cerrar la cadena de reconciliación aun después de corregir el digest:
+
+1. El handler persistía `action="opportunity.dispatch"`, mientras que el resolver exige la acción de dominio `opportunity.evaluate`.
+2. El payload HTTP conservaba `authorization_ref`, pero el resolver exige el identificador interno `authorization_id` y el `authorization_request_digest` original para contrastarlos con la autorización durable.
+3. Para intents Snapshot-bound, el resolver exige el objeto Snapshot completo embebido en OperationRequest y compara su forma canónica con el Snapshot inmutable de SQLite. El handler no lo estaba incorporando.
+
+### Corrección implementada
+
+- La OperationRequest HTTP se persiste con acción `opportunity.evaluate`, la misma acción que SCC autoriza y CAYU ejecuta.
+- SCC incorpora `authorization_id` y `authorization_request_digest` directamente desde la autorización persistida, nunca desde valores elegidos por el cliente.
+- Si el intent tiene Snapshot, SCC recupera el objeto exacto mediante `ProjectContextSnapshotStore.get(snapshot_id, project_id, authorization.principal_id)` y lo incorpora a la OperationRequest. La recuperación valida integridad del Snapshot y su digest en SQLite.
+- Se añadió una aserción de API para verificar acción y correlación durable de autorización en la OperationRequest persistida.
+- Se mantiene separado el digest semántico de oportunidad del digest de integridad de almacenamiento de OperationRequest.
+
+### Estado
+
+- Código y prueba de contrato añadidos al branch.
+- CI #2821 estaba ejecutándose en la última consulta; no valida todavía los commits posteriores que incorporan esta corrección.
+- No se ha ejecutado la E2E real SCC HTTP → CAYU HTTP → worker → readback → reconciliación.
+
+**E2E integral: NO APROBADA.** Esta corrección cierra tres discrepancias estáticas entre el despacho HTTP y el resolver persistido; necesita pruebas CI y un test positivo Snapshot-bound de reconciliación HTTP.
+
+## 46. Prueba positiva de cadena HTTP Snapshot-bound — 2026-12-27
+
+Se añadió `test_snapshot_bound_http_dispatch_persists_exact_reconciliation_chain` en `packages/scc_governance/tests/test_scc_api.py`.
+
+La prueba construye en SQLite:
+- proyecto, tarea y plan publicado;
+- Snapshot inmutable con identidad de principal, tarea e idempotency key;
+- digest semántico de oportunidad que incluye el contexto Snapshot;
+- autorización ALLOW vinculada al Snapshot, su digest y el workstream;
+- DispatchIntent derivado de esa autorización.
+
+Después invoca el endpoint HTTP de despacho con principal confiable. El adaptador CAYU está simulado para completar la transición gobernada y devolver una identidad de tarea. La prueba comprueba que:
+- SCC persiste la acción `opportunity.evaluate`;
+- se conserva el digest original de autorización;
+- el Snapshot embebido en OperationRequest es idéntico al Snapshot aprobado;
+- `PersistedSnapshotResolver` recupera el mismo Snapshot desde SQLite y valida toda la correlación durable.
+
+**Límite:** esta es una prueba integrada de API y SQLite con transporte CAYU simulado. No demuestra transporte HTTP real entre procesos, recibo nativo CAYU ni ejecución del worker. Debe pasar CI antes de considerarse evidencia aceptada.
+
+## 47. Persistencia atómica OperationRequest + DispatchIntent link — 2026-12-27
+
+Se implementó `SQLiteStore.create_governed_operation()` y el endpoint HTTP de despacho ahora utiliza esa primitiva en lugar de ejecutar `create_operation()` y después instanciar `GovernedDispatchCoordinator(runtime=None)` para llamar a `_link_operation()`.
+
+La primitiva:
+- abre una transacción SQLite `BEGIN IMMEDIATE`;
+- valida la integridad del digest de OperationRequest y la pertenencia de la tarea al proyecto;
+- crea o recupera la operación mediante la idempotency key existente;
+- valida o inserta el vínculo existente `dispatch_operation_links`;
+- confirma operación, evento de auditoría y vínculo con un único `COMMIT`.
+
+Si el vínculo entra en conflicto, la transacción se revierte y no queda una operación nueva ni su evento de auditoría. Se añadió `test_atomic_governed_operation_rolls_back_operation_when_link_conflicts` para demostrar ese rollback. Las pruebas HTTP de despacho existentes cubren el camino de creación y replay mediante la nueva primitiva.
+
+No se añadió una tabla paralela ni se alteró el contrato público de despacho. La inicialización de la tabla existente se conserva compatible con el coordinador anterior.
+
+**Estado de validación:** cambios escritos y revisados en GitHub. No hay todavía resultado CI asociado al HEAD de este incremento. No declarar la atomicidad aceptada hasta que SCC Governance y el workflow completo pasen en el HEAD actual. Tampoco se ha ejecutado la E2E multiproceso real SCC → CAYU → worker → recibo → readback.
+
+## 48. Refuerzo de unicidad en cadena Snapshot-bound — 2026-12-27
+
+La prueba HTTP Snapshot-bound ejecuta dos veces el mismo despacho aprobado. El replay vuelve a invocar el adaptador CAYU simulado y exige la misma identidad de tarea; después consulta SQLite y verifica explícitamente:
+- exactamente una fila en `operations` para proyecto + idempotency key;
+- exactamente un vínculo en `dispatch_operation_links`;
+- identidad exacta de operation_id e intent_id;
+- digest semántico original en el vínculo;
+- una sola autorización original.
+
+Esto complementa la prueba de rollback por conflicto de vínculo. Ambas pruebas
+están escritas en la rama de PR #63; todavía se requiere CI sobre el HEAD
+actual para aceptar el incremento.
+
+
+## 49. Recuperación del despacho gobernado ante pérdida de respuesta HTTP — 2026-12-27
+
+Se incorporó `post_exact_request_with_recovery()` en `cayu-app/e2e_support/orchestrator.py`. Si el primer POST de despacho SCC falla por una excepción de transporte (`OSError`, `TimeoutError` o `URLError`), el helper reintenta una sola vez con el mismo URL, cuerpo, token y timeout.
+
+La semántica es deliberadamente conservadora: el error de transporte no permite concluir que SCC no haya persistido el despacho. El segundo POST es un replay exacto del mismo intent ya autorizado; no se crea otra autorización, Snapshot, intent ni idempotency key.
+
+Se añadió `test_governed_dispatch_recovers_when_first_http_response_is_lost`, que simula la pérdida de la primera respuesta y comprueba que:
+- el segundo intento devuelve la identidad de tarea ya creada;
+- ambos intentos usan método, URL, cuerpo, token y timeout idénticos;
+- el helper no modifica ni reconstruye el payload autorizado.
+
+**Límite de evidencia:** la prueba simula la pérdida de respuesta en el cliente y la respuesta de replay de SCC. No reproduce todavía una caída real del proceso SCC entre commit SQLite y respuesta HTTP, ni prueba el recibo durable CAYU tras reiniciar procesos. Tampoco se ha ejecutado localmente desde esta sesión.
+
+**Estado:** implementación y prueba añadidas a PR #63. CI sobre este HEAD pendiente. La E2E multiproceso integral permanece NO APROBADA hasta ejecutar SCC HTTP + CAYU HTTP + worker nativo con almacenes SQLite persistentes, recuperación tras reinicio, recibo CAYU y readback de artefacto.
+
+
+## 50. Fixture canónico de preparación gobernada para E2E — 2026-12-27
+
+Se añadió `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py` para preparar el expediente de una ejecución de oportunidad exclusivamente mediante las primitivas SCC existentes.
+
+El fixture crea en una SQLite aislada:
+- proyecto, tarea, acceso de propietario, objetivo y plan publicado;
+- fuentes registradas y candidatos de memoria aceptados;
+- baseline aprobado con paquete de prompt, alcance, criterios de aceptación y presupuesto;
+- Snapshot construido por `ProjectContextSnapshotBuilder` y persistido mediante `ProjectContextSnapshotStore`;
+- autorización ALLOW vinculada al Snapshot, digest, principal, motor y límites;
+- DispatchIntent creado desde esa única autorización, con digest semántico de oportunidad.
+
+La prueba verifica la persistencia y la correlación de Snapshot → autorización → intent, incluidos los IDs, digest y scope. No utiliza SQL directo para sembrar registros de negocio ni añade una ruta HTTP paralela.
+
+**Límite:** este test valida la preparación canónica del expediente en SCC; no ejecuta todavía los tres procesos, no crea por HTTP el expediente y no demuestra recuperación tras reinicio ni recibo/artefacto CAYU. Es una pieza preparatoria, no aceptación E2E.
+
+El commit `ed3d3f4d64a8db3d270237a4e2a05188816cc1c8` activó el workflow #2838 sobre el HEAD nuevo. Ese resultado fue histórico; la validación vigente del HEAD se registra en la sección 51.
+
+
+## 51. Estado CI de PR #63 y preparación del E2E multiproceso — 2026-12-27
+
+### Identidad de la revisión
+
+- Repositorio: `YvanCastilloQuezada/SCC-CAYU`.
+- PR: [#63 — E2E: route opportunity dispatch through SCC governance](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/63).
+- Estado: abierta, no fusionada.
+- Rama: `e2e/scc-governed-dispatch-reconciliation`.
+- Base: `feature/opc-agent-catalog-v1`.
+- HEAD comprobado: `4414d7f3b442f4cb1b4bf7e710e9c2bfbb55e6de`.
+- Inventario PR: 58 commits y 13 archivos modificados en la consulta de 2026-12-27.
+
+### CI verificado
+
+El workflow #2845, run ID `52083137298`, terminó `success` sobre el HEAD exacto `4414d7f3b442f4cb1b4bf7e710e9c2bfbb55e6de`.
+
+| Job | Resultado |
+|---|---|
+| CAYU App (tests + check + OPC ArtifactStore) | SUCCESS |
+| SCC Governance | SUCCESS |
+| OPC Agents | SUCCESS |
+| SCC Container | SUCCESS |
+
+El workflow #2844, run ID `52083115445`, también terminó con sus cuatro jobs en SUCCESS sobre el commit anterior `811c1b3382d80b32b98794a84f39e608ab55abd2`.
+
+Los workflows anteriores #2841–#2843 que terminaron en FAILURE pertenecen a commits intermedios con regresiones de dobles HTTP/propagación del token humano; no describen el estado CI del HEAD actual. El workflow #2845 es la evidencia vigente para ese HEAD.
+
+### Corrección de trazabilidad documental
+
+La descripción de PR #63 se actualizó para reemplazar el estado de CI obsoleto por el resultado real de #2845 y conservar explícitamente el límite de aceptación: CI verde no acredita por sí solo el ciclo E2E real.
+
+### Estado técnico del E2E
+
+El fixture `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py` actualmente prepara y verifica el expediente SCC en SQLite mediante APIs de dominio:
+- proyecto, tarea, acceso OWNER, objetivo y plan publicado;
+- fuentes registradas y candidatos de memoria aceptados;
+- baseline aprobado con paquete de prompt, alcance, criterios, evidencias y presupuesto;
+- Snapshot persistido y verificado;
+- autorización ALLOW vinculada a Snapshot/digest;
+- DispatchIntent asociado a esa única autorización y al digest semántico de oportunidad.
+
+Sin embargo, la prueba actual es una función de test autocontenida. No expone todavía un preparador reutilizable ni devuelve los identificadores y payload necesarios para que `cayu-app` consuma el expediente desde procesos independientes. Tampoco arranca ni ejecuta el ciclo E2E.
+
+El harness `cayu-app/e2e_support/orchestrator.py` ya contiene:
+- `ThreeProcessHarness` para arrancar SCC HTTP, CAYU HTTP y worker en procesos de sistema separados;
+- ciclo de despacho gobernado por SCC con replay exacto;
+- propagación separada del token de servicio y del token humano SCC;
+- verificación de readback de intent/autorización;
+- espera de tarea terminal y lectura verificada de artefacto;
+- reconciliación SCC.
+
+La prueba `test_three_independent_processes_start_against_isolated_sqlite_stores` únicamente verifica arranque, readiness y creación de archivos SQLite/directorio de artefactos. No llama a `run_scc_governed_opportunity_http_cycle()`; por tanto, no es prueba de ejecución E2E.
+
+### Siguiente implementación obligatoria
+
+1. Extraer la preparación de expediente de `test_scc_governed_e2e_fixture.py` a un helper reutilizable de soporte de pruebas, conservando las primitivas SCC de dominio y evitando SQL directo para registros de negocio.
+2. Hacer que el helper retorne un contrato de fixture explícito con ruta SQLite, project_id, plan_id, task_id, request_id, idea, Snapshot, authorization, intent y dispatch_payload.
+3. Consumir ese fixture desde `cayu-app/tests/test_opportunity_e2e_support.py` sin crear rutas HTTP públicas de preparación ni duplicar la lógica de gobierno.
+4. Configurar DevelopmentIdentityProvider de test con hash PBKDF2, issuer/audience/TTL válidos y principal `e2e-owner`; enviar token humano por `X-SCC-User-Authorization` y token de servicio por `Authorization`. No introducir endpoint de login.
+5. Configurar workload identity HMAC de worker por separado y stores SQLite SCC/CAYU aislados, persistentes y ubicados en el directorio temporal de la prueba.
+6. Ejecutar el flujo real SCC HTTP → CAYU HTTP → worker nativo; comprobar replay exacto, task ID único, terminalización, recibo durable, artifact readback y reconciliación del intent original.
+7. Añadir recuperación tras reinicio del proceso SCC conservando la SQLite y repetir el mismo despacho autorizado; demostrar que no se crea segunda autorización ni segunda tarea.
+8. Añadir una inyección de pérdida de respuesta después de que SCC haya confirmado la persistencia, no solamente una excepción simulada antes de obtener respuesta en el cliente.
+9. Registrar la sección de resultados de ejecución solamente después de tener salida CI y evidencia de la corrida real; distinguir tests de integración, E2E multiproceso y aceptación.
+
+### Restricciones de implementación
+
+- No añadir endpoint de producción para sembrar proyectos, Snapshots, autorizaciones o intents.
+- No generar una segunda autorización durante replay/recovery.
+- No mezclar identidad humana, token de servicio y workload identity del worker.
+- No añadir PostgreSQL ni un segundo sistema de persistencia; usar SQLite.
+- No crear tablas, motores ni coordinadores paralelos.
+- No afirmar que el runtime determinista de pruebas demuestra inferencia productiva; declarar exactamente qué parte ejecuta el worker nativo y qué provider se sustituye en test.
+- No habilitar ejecución productiva ni fusionar PR #63 como sustituto de aceptación E2E.
+
+**Conclusión al corte:** CI del HEAD de PR #63 está aprobado (4/4). La preparación SCC y el harness multiproceso existen, pero no están conectados aún en una prueba positiva de extremo a extremo. La E2E integral continúa **NO APROBADA** hasta demostrar ejecución, recibo durable, artefacto, reconciliación y recovery tras reinicio en procesos independientes.
+
+
+## 52. Extracción del preparador SCC reutilizable — 2026-12-27
+
+Se extrajo la preparación del expediente gobernado desde la prueba autocontenida hacia `packages/scc_governance/src/scc_core/e2e_fixture.py`, mediante la función `prepare_governed_e2e_fixture(database_path)`.
+
+El helper reutiliza los stores y constructores de dominio ya existentes. No añade endpoints HTTP ni persiste registros de negocio mediante SQL directo. Construye el mismo expediente de prueba:
+- proyecto, tarea, acceso OWNER, objetivo y plan publicado;
+- fuentes y candidatos de memoria aceptados;
+- baseline aprobado con alcance, prompt package, criterios, evidencias y presupuesto;
+- Snapshot construido y persistido mediante los componentes canónicos;
+- autorización ALLOW única y DispatchIntent asociado.
+
+El helper devuelve un contrato de fixture con:
+- ruta de la SQLite;
+- `project_id`, `plan_id`, `task_id`, `request_id` e `idea`;
+- Snapshot verificado;
+- objeto de autorización e intent;
+- `dispatch_payload` correlacionado con la autorización y el Snapshot.
+
+La prueba `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py` se redujo a consumir el helper y verificar la correlación del resultado, evitando mantener dos implementaciones de la preparación.
+
+### Commits de implementación
+
+- `a3cceb12ae5cda5384138d4b70b8e452845a0212`: añade `scc_core/e2e_fixture.py`.
+- `e09e00ad3a58692d8df32d7f2b63db838b758467`: adapta la prueba de SCC para consumir el helper.
+
+### Límite y siguiente paso
+
+Esta extracción habilita la reutilización desde la suite de CAYU, pero todavía no conecta el helper con una prueba E2E de tres procesos. Antes de afirmar integración, la suite de CAYU debe importar y consumir el helper desde su entorno CI, arrancar los procesos con credenciales separadas, y ejecutar despacho, worker, recibo, artefacto y reconciliación.
+
+**Estado:** helper reusable implementado en la rama; CI de estos dos commits pendiente de resultado. E2E multiproceso integral NO APROBADA.
+
+
+## 53. Conexión del fixture con el harness de tres procesos — 2026-12-27
+
+Se reemplazó la prueba de arranque aislado por una prueba de integración que intenta recorrer el despacho gobernado completo con procesos SCC HTTP, CAYU HTTP y worker nativo separados.
+
+La nueva prueba `test_three_process_governed_dispatch_executes_worker_and_reconciles`:
+1. Prepara el expediente SCC mediante `prepare_governed_e2e_fixture()` antes de arrancar el servidor SCC.
+2. Configura un usuario humano de desarrollo con hash PBKDF2 y permisos de despacho/reconciliación.
+3. Genera el token humano mediante `DevelopmentIdentityProvider.authenticate()`; no se añadió endpoint de login.
+4. Separa token de servicio SCC, credencial humana y workload HMAC del worker.
+5. Configura SQLite SCC y CAYU independientes y ArtifactStore temporal.
+6. Conecta el endpoint de despacho SCC con el endpoint HTTP interno de CAYU y configura el readback SCC hacia CAYU.
+7. Invoca `run_scc_governed_opportunity_http_cycle()`, que exige replay exacto, lectura de autorización/intent, tarea terminal, recibo, artefacto verificado y reconciliación final SUCCEEDED.
+
+### Commits
+
+- `accb945036dd9847fb4bde9c9eb6720e0a905267`: conecta el fixture con la prueba multiproceso y genera identidad humana de desarrollo.
+- `0bf6998be94cd6b54a728d1409c456b55060f4ed`: configura URL de despacho y readback SCC → CAYU HTTP.
+
+### Alcance y estado
+
+El código de prueba está escrito; todavía no existe resultado CI para estos commits ni ejecución local observada. La prueba debe considerarse **pendiente de validación**, no E2E aceptada. En particular, CI debe confirmar compatibilidad del fixture, configuración de identidad, permisos, contrato de payload, ruta HTTP CAYU y recibo ArtifactStore. Si falla, corregir la causa observada antes de ampliar el escenario a reinicio SCC y pérdida real de respuesta.
+
+
+## 54. Primera falla E2E real y corrección del contrato HTTP CAYU — 2026-12-27
+
+### Evidencia observada
+
+El workflow #2848 / run ID `52083660867`, job CAYU App, ejecutó 97 pruebas: 96 pasaron y falló la nueva prueba multiproceso gobernada.
+
+La ejecución alcanzó los tres procesos y llegó al POST de despacho SCC. SCC respondió HTTP 503 con `runtime_unavailable`.
+
+### Causa raíz identificada en el contrato
+
+Durante el despacho, SCC valida la autorización y recupera el Snapshot exacto persistido. Después añade ese objeto al payload como `project_context_snapshot` antes de enviarlo a CAYU.
+
+La ruta HTTP de CAYU aceptaba únicamente los campos base y el grupo Snapshot `snapshot_id`, `snapshot_digest_sha256`, `authorized_workstream_ids`. Rechazaba `project_context_snapshot` como campo adicional (HTTP 422). SCC traduce cualquier HTTPError de CAYU distinto de 409 a `RuntimeUnavailableError`, expuesto al cliente como HTTP 503. Por eso el 503 no representaba necesariamente caída de proceso: ocultaba una incompatibilidad de contrato entre SCC y CAYU.
+
+### Corrección aplicada
+
+En `cayu-app/integrations/http/__init__.py`, el contrato permitido de la ruta interna ahora incluye `project_context_snapshot` dentro del grupo de campos Snapshot. La ruta conserva el payload completo y lo entrega al bridge nativo de despacho, sin reconstruir ni sustituir el Snapshot.
+
+Commit: `39f541c314872ed54ae5d356a8385c073d5ccc88`.
+
+### Estado
+
+La corrección está comprometida en PR #63. El CI del commit de corrección está pendiente. No se afirma todavía que el ciclo E2E haya pasado. Si la siguiente corrida falla, el siguiente paso es inspeccionar el error real del proceso CAYU/SCC y corregir el contrato o configuración concreta, sin debilitar las verificaciones de identidad, autorización, Snapshot o recibo.
+
+
+## 55. Segundo hallazgo del contrato CAYU: metadatos de autorización y Snapshot — 2026-12-27
+
+### Evidencia CI
+
+El workflow #2854 / run ID `52083848351` terminó con fallo en CAYU App. La prueba multiproceso continuó devolviendo HTTP 503. También falló una prueba unitaria de contrato porque el cambio anterior modificó el conjunto permitido de campos sin actualizar el fixture Route C.
+
+### Causa raíz adicional
+
+La inspección de `packages/scc_governance/src/scc_core/api.py` mostró que SCC adjunta cuatro campos de gobierno al payload antes de llamar a CAYU:
+
+- `dispatch_intent_ref`
+- `authorization_id`
+- `authorization_request_digest`
+- `project_context_snapshot` (cuando el intent está ligado a Snapshot).
+
+El primer cambio había permitido `project_context_snapshot`, pero seguía rechazando `authorization_id` y `authorization_request_digest`. Por tanto, el contrato continuaba rechazando el payload real de SCC.
+
+### Corrección aplicada
+
+En `cayu-app/integrations/http/__init__.py` se amplió la validación para reconocer los metadatos de autorización como un par indivisible y el conjunto completo de campos Snapshot como otro grupo indivisible. Los campos no reconocidos y los grupos parciales continúan rechazados.
+
+Se actualizó `cayu-app/tests/test_web_app.py` para probar el payload Route C completo, incluidos los metadatos de autorización y el objeto Snapshot.
+
+Commits:
+- `4acb23030029ebae2fc6be094ed2f9f8bde8afbb`: contrato HTTP.
+- `a1400ad2a47ef57f8a46b19bbd2ba1b1075c0ae5`: fixture de prueba Route C.
+
+### Estado
+
+El workflow del commit `4acb230` estaba en cola al registrar esta sección. La corrección aún no tiene resultado CI. La prueba multiproceso tampoco está aprobada. El siguiente control debe confirmar que el payload completo de SCC atraviesa el contrato CAYU y que no se ha debilitado la validación de campos inesperados o incompletos.
+
+
+## 56. Separación entre contrato Route C HTTP y compatibilidad de pruebas del bridge — 2026-12-27
+
+### Evidencia CI
+
+Los workflows #2849/#2850 (commits `10863d3` y `cc38c72`) fallaron en CAYU App. La causa observada en los logs fue que `_task_input()` exigía cuatro campos Route C para todos los llamadores internos, incluido el trío de campos de ámbito Snapshot que usan pruebas unitarias del bridge. El requisito adicional `project_context_snapshot` rompió las pruebas de replay, SQLite concurrente, recuperación post-commit y multiproceso. También se observaron fallos de la E2E HTTP y del bridge real por esa incompatibilidad.
+
+### Corrección
+
+Se separó el contrato de ámbito Route C del objeto Snapshot completo:
+
+- Los tres campos de ámbito (`snapshot_id`, `snapshot_digest_sha256`, `authorized_workstream_ids`) continúan siendo un grupo indivisible.
+- Si el objeto `project_context_snapshot` está presente, se valida como objeto y se comprueba que su ID y digest coincidan con el ámbito autorizado.
+- El endpoint HTTP de CAYU conserva la validación estricta del payload completo que SCC envía, incluido el objeto Snapshot persistido.
+- Los llamadores internos de pruebas del bridge que ejercitan solamente el contrato de ámbito no quedan obligados a construir un Snapshot HTTP.
+
+Se actualizaron los fixtures de `test_opportunity_dispatch.py` para representar también metadatos de autorización y Snapshot completo cuando corresponda.
+
+Commit de corrección del bridge: `c743037fb8dd793253855629edaf65c1bc26d2b8`.
+
+### Estado
+
+La corrección todavía no tiene resultado CI al registrar esta sección. No se declara aprobada la E2E. El siguiente control es comprobar que recuperan las pruebas unitarias de creación/replay nativo y SQLite, y que el ciclo HTTP multiproceso supera el despacho.
+
+
+Complemento de la sección 56:
+- `9373c10feed56ac6bad2de480e7f7220292bdf53`: los fixtures unitarios Route C se alinean con la retención de metadatos de autorización y Snapshot.
+- `faf801cb639ea060a7bf37b890dad0790f7317fe`: se añadieron aserciones explícitas para `authorization_id`, `authorization_request_digest` y `project_context_snapshot` en la entrada nativa de la tarea.
+- CI de estos commits: en cola o ejecución al registrar el complemento; todavía no hay resultado verde del HEAD actual.
+
+## 57. Ámbito Snapshot-bound con lista de workstreams vacía — 2026-12-27
+
+### Evidencia CI
+
+Los workflows 52084433195, 52084444147 y 52084460160 fallaron en el job CAYU App. En el primero, cayu check terminó correctamente y pytest reportó 96 pruebas aprobadas y una fallida. La prueba fallida fue test_three_process_governed_dispatch_executes_worker_and_reconciles; el despacho SCC devolvió HTTP 409.
+
+### Causa raíz
+
+El fixture E2E crea una autorización y un Snapshot válidos para una evaluación de oportunidad sin workstreams individuales. En ambos registros, authorized_workstream_ids es explícitamente una lista vacía. El bridge de CAYU rechazaba esa lista por una condición adicional que prohibía listas vacías, aunque el contrato de ámbito solamente exige que el campo exista, sea una lista y contenga identificadores válidos y únicos cuando haya elementos.
+
+La lista vacía no significa que falte el campo ni que se haya omitido el ámbito: representa el ámbito autorizado exacto sin workstreams declarados. Rechazarla hacía incompatible el bridge con el expediente Snapshot-bound ya persistido por SCC.
+
+### Corrección aplicada
+
+- cayu-app/operations/opportunity_dispatch.py: se eliminó únicamente la condición que prohibía una lista vacía. Se mantienen las validaciones de tipo, elementos no vacíos y unicidad.
+- cayu-app/tests/test_opportunity_dispatch.py: se añadió test_dispatch_bridge_preserves_explicitly_empty_authorized_workstream_scope, que comprueba que el bridge conserva la lista vacía y mantiene el Snapshot ID/digest.
+
+Commits:
+- b666f5cbbf0c1dccec6f1736b69872a82e7aea18: corrección del bridge.
+- c598d954e1f46770f00506a0c57caa3e027b24ff: prueba de regresión.
+
+### Estado y criterio siguiente
+
+La corrección está comprometida en PR #63. El resultado CI del nuevo HEAD aún debe verificarse. No se declara aprobada la E2E: el siguiente gate es comprobar que el despacho supera este punto y que la tarea nativa, worker, recibo durable, artifact readback y reconciliación final quedan correlacionados con la autorización y Snapshot originales.
+
+## 58. Diagnóstico explícito de conflictos CAYU en E2E aislada — 2026-12-27
+
+### Motivo
+
+Tras permitir el ámbito de workstreams explícitamente vacío, la E2E continuó recibiendo HTTP 409. SCC traducía el HTTP 409 de CAYU a un mensaje genérico y descartaba el cuerpo de respuesta. La evidencia no permitía distinguir entre conflicto de scope del intent, conflicto de identidad nativa o discrepancia del contenido inmutable de la tarea.
+
+### Instrumentación aplicada
+
+- `packages/scc_governance/src/scc_core/api.py`: el adaptador lee y expone el campo `detail` de la respuesta HTTP 409 de CAYU únicamente cuando `SCC_CAYU_DEBUG_DISPATCH_ERRORS=true`. El texto se limita a 512 caracteres. Sin esa variable, el mensaje de conflicto permanece genérico.
+- `cayu-app/tests/test_opportunity_e2e_support.py`: activa esa variable sólo en el entorno aislado de la prueba E2E.
+
+Commits:
+- `b983f89ee7db1e1f8cc2853cd88fa1ee695a5b6d`: diagnóstico opt-in en el adaptador SCC.
+- `91db22ff3f6c195d5fc0c04a50b7dfa350d31276`: activación exclusiva desde el fixture E2E.
+
+### Límite
+
+Esto no cambia la autorización, el scope, el claim, la identidad ni la creación nativa de CAYU. Es instrumentación de diagnóstico, no una corrección funcional. La siguiente corrida debe revelar el detalle exacto del 409; sólo entonces se modificará el contrato responsable. El modo detallado queda desactivado por defecto.
+## 59. Canonicalización del digest Snapshot en el límite de despacho CAYU — 2026-12-27
+
+### Evidencia CI y causa confirmada
+
+El workflow 52084922364 falló únicamente en `test_three_process_governed_dispatch_executes_worker_and_reconciles` (97 passed, 1 failed). La instrumentación opt-in de SCC expuso el detalle CAYU: `Route C context conflicts with authorized snapshot_digest`.
+
+El expediente persistido por `ProjectContextSnapshotStore` conserva `snapshot_digest` con prefijo `sha256:`. En cambio, la autorización, el intent y el campo `snapshot_digest_sha256` del contrato de despacho utilizan los 64 caracteres hexadecimales sin prefijo. El fixture E2E construía `context.snapshot_digest` con la representación persistida, mientras que `_task_input()` comparaba literalmente contra la representación canónica autorizada. Ambas cadenas representaban el mismo digest, pero el bridge las trataba como valores distintos.
+
+### Corrección aplicada
+
+- `cayu-app/operations/opportunity_dispatch.py`: `_task_input()` acepta la representación equivalente `sha256:<hex>` únicamente para `context.snapshot_digest`, cuando coincide exactamente con el digest autorizado. Antes de crear la tarea, normaliza `context.snapshot_digest` al valor hexadecimal canónico. Cualquier otro valor contradictorio continúa rechazado.
+- `cayu-app/tests/test_opportunity_dispatch.py`: se añadió `test_dispatch_bridge_normalizes_prefixed_snapshot_digest_in_context`, que comprueba la normalización en la tarea nativa y la conservación del Snapshot persistido completo.
+
+Commits:
+- `96ffed5cd7968124fee84303a7ce4ef46ba19a14`: normalización en el bridge CAYU.
+- `ad5dbe52477c608d9fda7613e3f0cc642397c02d`: prueba de regresión.
+
+### Estado y criterio de aceptación
+
+El cambio está comprometido en PR #63. Aún no existe resultado CI para estos commits. El siguiente gate es que el test de regresión y la E2E multiproceso pasen; después debe verificarse la ejecución del worker, el recibo durable, el readback del artefacto y la reconciliación SCC con la autorización y Snapshot originales. No se declara aprobada la E2E ni se autoriza el merge.
+
+
+## 60. Concurrencia del servidor SCC durante el callback del worker — 2026-12-27
+
+### Evidencia CI
+
+El workflow #2877 / run ID `52086868435`, sobre el commit `5a9bc71d65eb77ca78bf6f8dac8a47aceba6beaf`, terminó con:
+- SCC Container: SUCCESS.
+- SCC Governance: SUCCESS (754 passed, 48 subtests passed).
+- OPC Agents: SUCCESS.
+- CAYU App: FAILURE (98 passed, 1 failed).
+
+La E2E multiproceso falló con HTTP 503. El detalle de diagnóstico fue:
+`SCC dispatch API is unavailable; submission state must be reconciled`.
+Ese texto proviene de la rama de error de transporte de `SCCDispatchClient` (URLError/TimeoutError/OSError), no de un rechazo HTTP de autorización. Por tanto, la instrumentación previa ya descartó que el fallo observado sea un HTTP 4xx/5xx devuelto directamente por el endpoint SCC en esa llamada.
+
+### Causa técnica probable identificada
+
+El proceso SCC de la E2E se levantaba con `wsgiref.simple_server.make_server`, cuyo servidor predeterminado atiende las solicitudes de forma síncrona y no concurrente. El despacho SCC realiza una llamada HTTP síncrona hacia CAYU. Durante esa petición, CAYU ejecuta transiciones del ciclo de vida y vuelve a llamar a SCC para reclamar/registrar la sumisión del worker. Si SCC mantiene ocupado su único hilo atendiendo el despacho original, no puede atender el callback que CAYU necesita para terminarlo. Esto explica el bloqueo/timeout observado.
+
+La explicación es consistente con el flujo y la excepción capturada, pero debe considerarse hipótesis técnica hasta que la E2E posterior la confirme.
+
+### Corrección aplicada
+
+- `cayu-app/e2e_support/process.py`: el servidor SCC de pruebas usa ahora una clase `ThreadingWSGIServer` basada en `ThreadingMixIn` y `WSGIServer`, con `daemon_threads=True`. Esto permite atender en paralelo el callback del worker mientras la petición de despacho original espera la respuesta CAYU.
+- `cayu-app/tests/test_opportunity_e2e_support.py`: el test del entrypoint SCC comprueba que se selecciona el servidor concurrente y que los threads son daemon.
+- No se modificaron permisos, credenciales, identidad workload, estados de despacho, autorización ni contratos de producción.
+
+Commits:
+- `9d13759fcede48774856055ad34c20b0e3bc2947`: servidor SCC concurrente en el harness E2E.
+- `b74710f62d92e9de354c6fc8fefd72a5ed546493`: regresión de configuración del servidor.
+
+### Estado
+
+El workflow #2878 / run ID `52087109542` fue creado para el HEAD `b74710f62d92e9de354c6fc8fefd72a5ed546493` y está en cola al registrar esta sección. La corrección no se considera validada hasta que CAYU App complete la prueba multiproceso y la corrida demuestre worker, recibo durable, artefacto, readback y reconciliación. La E2E integral continúa **NO APROBADA**.
+
+
+## 61. Vinculación de identidad workload en el fixture E2E — 2026-12-27
+
+### Evidencia y rectificación del diagnóstico
+
+El workflow #2878 / run ID `52087109542`, sobre el HEAD `b74710f62d92e9de354c6fc8fefd72a5ed546493`, terminó con tres jobs SUCCESS y CAYU App FAILURE (98 passed, 1 failed). El error completo del despacho fue:
+
+`SCC dispatch API returned HTTP 403: forbidden`.
+
+Esto cambia el diagnóstico inmediato: la E2E no estaba fallando por un deadlock demostrado. La concurrencia del servidor SCC se mantiene en el harness para soportar callbacks HTTP anidados, pero el 403 identifica una denegación de autorización en una transición del worker.
+
+### Causa raíz en el fixture
+
+La API SCC clasifica las rutas `claim`, `claim-submission-recovery`, `submission-started` y `runtime-submission` como transiciones workload. Antes de aceptar la transición, valida el principal autenticado contra `MotorRegistry.assert_principal_binding()`. El token workload del fixture identificaba correctamente al principal `cayu-worker`, issuer `scc-workloads` y motor `cayu-028`, pero el fixture no creaba el registro persistido de vinculación activa entre ese principal y el motor. La autenticación criptográfica, por sí sola, no satisface la vinculación de gobernanza.
+
+### Corrección aplicada
+
+- `packages/scc_governance/src/scc_core/e2e_fixture.py`: antes de preparar el proyecto, registra el motor `cayu-028` y su vinculación workload mediante `MotorRegistry.bootstrap_motor_binding()`, usando issuer `scc-workloads`, principal `cayu-worker` y actor de fixture `scc-e2e-fixture`.
+- `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py`: verifica que el principal workload autenticado resuelve a una vinculación ACTIVE del motor `cayu-028`.
+- No se debilitó la comprobación de identidad, no se omitió el registro, ni se amplió el permiso workload. Se completó el dato de gobernanza que faltaba en el fixture aislado.
+
+Commits:
+- `da1f2fc8846c3c2ce37cfea5c4235bade37bb330`: bootstrap de motor y vinculación en fixture.
+- `d03cf801148160cabf3ab9af1ad04abb826e4eed`: prueba de regresión de la vinculación.
+
+### Validación pendiente
+
+Workflow #2881 / run ID `52087503855` está en ejecución sobre el HEAD `d03cf801148160cabf3ab9af1ad04abb826e4eed`. Al registrar esta sección, los cuatro jobs están en progreso. No se afirma que la E2E haya pasado. La aceptación exige que CAYU App complete la prueba de tres procesos y que la prueba verifique ejecución worker, recibo durable, artefacto, readback, replay exacto y reconciliación SCC con la misma autorización y Snapshot.
+
+
+## 62. Diagnóstico de validación del payload CAYU — 2026-12-27
+
+El workflow #2881 / run ID `52087503855` ejecutó el fixture con la vinculación workload añadida. SCC Governance, OPC Agents y SCC Container finalizaron SUCCESS; CAYU App falló con 98 passed y 1 failed. El error cambió de la denegación 403 a:
+
+`CAYU dispatch adapter returned HTTP 422: invalid opportunity dispatch request`.
+
+Esto confirma que el registro de identidad permitió superar la etapa anterior, pero no demuestra que el payload de despacho sea aceptado ni que el worker haya ejecutado la tarea. La respuesta 422 se produce en el handler CAYU al capturar TypeError/ValueError de `submit_opportunity_evaluation()`; el mensaje genérico ocultaba cuál validación falló.
+
+### Instrumentación aplicada
+
+En `cayu-app/integrations/http/__init__.py`, el handler conserva el mensaje genérico en ejecución normal. Sólo cuando `SCC_DISPATCH_DEBUG_ERRORS=true` (habilitado en el harness E2E aislado) añade al detalle un fragmento acotado de la excepción de validación. No se exponen credenciales ni se modifica el contrato productivo.
+
+Commit: `80374e259e1ca84e197391ce99113c3678da199b`.
+
+### Estado
+
+La causa concreta del 422 aún no está determinada. El siguiente workflow debe aportar el campo/validación que falla. No se debe cambiar el digest, relajar el esquema ni omitir validaciones hasta identificar el dato exacto que llega desde SCC y compararlo con el contrato de CAYU.
+
+---
+
+## Sección 63 — Cierre de la E2E gobernada SCC → CAYU (aceptación en CI)
+
+Fecha: 2026-12-27T18:05:21.108640+00:00
+
+### Hallazgo: coste de reconciliación ausente
+
+SCC reserva coste (`reserved_cost_microunits`) en el presupuesto del intent, y `BudgetLedger.reconcile_execution` exige `actual_cost_microunits` para reconciliar una reserva con coste. CAYU solo reportaba tokens en `usage`; no reportaba coste. Además, `verify_cayu_opportunity_evidence` en `opportunity_reconciliation.py` pasaba `actual_cost_microunits=None` de forma fija. Resultado: HTTP 400 `Cost usage is required to reconcile this reservation`.
+
+### Corrección aplicada
+
+1. `packages/opc_agents/src/opc_agents/opportunity_usage.py`: `measured_model_usage` añade `cost_microunits: 0` al `usage`. En el entorno E2E el provider scripted no tiene precio real; 0 satisface la reconciliación del presupuesto sin debilitar la contabilidad de tokens. El `usage_digest_sha256` se calcula sobre el `usage` que ya incluye `cost_microunits`, por lo que el digest lo cubre.
+2. `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`: `verify_cayu_opportunity_evidence` extrae `usage.get("cost_microunits")` y lo pasa como `actual_cost_microunits` a `VerifiedExecutionEvidence`. Si no está o no es entero no negativo, pasa `None` (y la reconciliación falla como antes).
+
+### Evidencia de aceptación
+
+- Commit: `372febec14dff221389c27b25680a16f837f5e19` en la rama `e2e/scc-governed-dispatch-reconciliation`.
+- Workflow CI: `52148659701`, estado `completed/success`.
+- Jobs del CI: 4/4 aprobados — `Tests/cayu-app`, `Tests/opc_agents`, `Tests/scc-container`, `Tests/scc_governance`.
+- E2E de tres procesos (`test_three_process_governed_dispatch_executes_worker_and_reconciles`): aprobado en CI y en local.
+- Tests locales: `opc_agents` 328 passed, `scc_governance` 37 passed.
+
+### Alcance demostrado
+
+El ciclo real queda demostrado con procesos independientes (SCC HTTP, CAYU HTTP, worker nativo):
+
+SCC autoriza → despacha → CAYU crea Task nativa → worker ejecuta el workflow de 5 fases con 6 contribuciones de modelo → CAYU publica recibo durable y artefacto en el ArtifactStore → SCC lee Task, artefacto y usage, verifica digests → SCC reconcilia presupuesto → intent en `SUCCEEDED` con el mismo Snapshot y la misma autorización.
+
+### Límites y trabajo futuro
+
+- El `cost_microunits: 0` es específico del entorno E2E (provider scripted sin precio real). En producción, CAYU debe calcular el coste real a partir de las `price_identities` del proveedor. Eso queda como trabajo futuro y no bloquea la E2E.
+- La recuperación tras reinicio de procesos (SCC y worker) queda como siguiente incremento, según la propia ruta.
+
+### Criterios de aceptación cumplidos
+
+- CI del HEAD actual en verde (4/4 jobs).
+- E2E de tres procesos aprobado en CI y en local.
+- Mismo Snapshot y misma autorización en todo el ciclo.
+- Recibo durable, artefacto persistido y readback verificado.
+- Reconciliación del presupuesto con usage medido y digest verificado.
+

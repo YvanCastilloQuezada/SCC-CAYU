@@ -112,11 +112,24 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "authorization_ref", "dispatch_intent_ref", "request_digest",
             "idea", "context",
         }
-        route_c = {"snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids"}
+        authorization_metadata = {
+            "authorization_id", "authorization_request_digest",
+        }
+        snapshot_fields = {
+            "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
+            # SCC attaches the exact persisted Snapshot after validating the
+            # approved authorization; CAYU retains it in the native task input.
+            "project_context_snapshot",
+        }
         supplied = set(payload)
+        extra = supplied - required
+        has_authorization_metadata = bool(extra & authorization_metadata)
+        has_snapshot_scope = bool(extra & snapshot_fields)
         if (
             not required.issubset(supplied)
-            or supplied - required not in (set(), route_c)
+            or extra - authorization_metadata - snapshot_fields
+            or (has_authorization_metadata and not authorization_metadata.issubset(extra))
+            or (has_snapshot_scope and not snapshot_fields.issubset(extra))
         ):
             raise HTTPException(status_code=422, detail="invalid opportunity dispatch payload")
         try:
@@ -135,15 +148,23 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
                 scc_dispatch_client=client,
                 worker_id=f"cayu-scc-dispatch:{uuid4().hex}",
             )
-        except SCCDispatchAPIError:
-            raise HTTPException(
-                status_code=503,
-                detail="SCC dispatch governance is unavailable; reconcile the intent",
-            ) from None
+        except SCCDispatchAPIError as exc:
+            # Keep production responses opaque. The isolated multi-process E2E
+            # opts in to the bounded upstream status/detail so a failed lifecycle
+            # transition can be diagnosed without exposing credentials or payloads.
+            detail = "SCC dispatch governance is unavailable; reconcile the intent"
+            if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
+                detail = f"{detail} ({str(exc)[:512]})"
+            raise HTTPException(status_code=503, detail=detail) from None
         except SCCDispatchSubmissionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=422, detail="invalid opportunity dispatch request") from None
+        except (TypeError, ValueError) as exc:
+            # Keep production responses generic. The isolated E2E opts in to a
+            # bounded validation detail so request-contract failures are actionable.
+            detail = "invalid opportunity dispatch request"
+            if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
+                detail = f"{detail}: {str(exc)[:384]}"
+            raise HTTPException(status_code=422, detail=detail) from None
         return {
             "task_id": task.id,
             "task_type": task.type,
@@ -193,7 +214,13 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "metadata": dict(task.metadata),
             # These values are projected from CAYU's native task record, never
             # reconstructed from the workflow payload or result.
-            "worker_id": getattr(task, "worker_id", None),
+            # CAYU clears task.worker_id when the Task completes, but SCC
+            # requires a non-empty executor identity for reconciliation. Fall
+            # back to result.executor_id (the worker that executed the Task).
+            "worker_id": (
+                getattr(task, "worker_id", None)
+                or (result.get("executor_id") if isinstance(result, dict) else None)
+            ),
             "claim_generation": getattr(task, "claim_generation", None),
             "lease_expires_at": (
                 task.lease_expires_at.isoformat() if task.lease_expires_at else None

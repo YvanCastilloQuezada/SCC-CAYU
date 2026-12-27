@@ -279,7 +279,7 @@ class CayuOpportunityHTTPTransport:
         if not isinstance(runtime_execution_id, str) or not runtime_execution_id.strip():
             raise ValidationError("runtime_execution_id cannot be empty")
         return self._get(
-            f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
+            f"/app/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
         )
 
     def list_event_sessions(
@@ -300,7 +300,7 @@ class CayuOpportunityHTTPTransport:
         if cursor is not None:
             suffix += f"&cursor={quote(cursor, safe='')}"
         result = self._get(
-            f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
+            f"/app/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
             f"/event-sessions{suffix}"
         )
         if (
@@ -340,7 +340,7 @@ class CayuOpportunityHTTPTransport:
         if type(limit) is not int or not 1 <= limit <= 500:
             raise ValidationError("event limit must be between 1 and 500")
         result = self._get(
-            f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}/events"
+            f"/app/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}/events"
             f"?session_id={quote(session_id, safe='')}&after_sequence={after_sequence}&limit={limit}"
         )
         if (
@@ -378,7 +378,7 @@ class CayuOpportunityHTTPTransport:
         if not isinstance(artifact_id, str) or not artifact_id.strip():
             raise ValidationError("artifact_id cannot be empty")
         result = self._get(
-            f"/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
+            f"/app/internal/scc/opportunity-evaluations/{quote(runtime_execution_id, safe='')}"
             f"/artifacts/{quote(artifact_id, safe='')}"
         )
         encoded = result.pop("content_base64", None)

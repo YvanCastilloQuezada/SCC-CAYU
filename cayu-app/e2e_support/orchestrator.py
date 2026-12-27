@@ -86,6 +86,7 @@ def http_json(
     *,
     body: dict[str, Any] | None = None,
     bearer_token: str | None = None,
+    user_authorization_token: str | None = None,
     timeout: float = 10.0,
 ) -> tuple[int, dict[str, Any]]:
     headers = {"Accept": "application/json"}
@@ -95,6 +96,8 @@ def http_json(
         headers["Content-Type"] = "application/json"
     if bearer_token is not None:
         headers["Authorization"] = f"Bearer {bearer_token}"
+    if user_authorization_token is not None:
+        headers["X-SCC-User-Authorization"] = f"Bearer {user_authorization_token}"
     request = urllib.request.Request(url, data=payload, headers=headers, method=method)
     try:
         response_context = urllib.request.urlopen(request, timeout=timeout)
@@ -414,3 +417,229 @@ def read_verified_cayu_artifact(
     ):
         raise E2EProcessError("CAYU receipt identity is not bound to the exact task and Snapshot")
     return projection, content
+
+
+def post_exact_request_with_recovery(
+    url: str,
+    payload: dict[str, Any],
+    *,
+    bearer_token: str,
+    user_authorization_token: str | None = None,
+    timeout: float = 20.0,
+) -> tuple[int, dict[str, Any]]:
+    """Retry the identical POST once when the first response is lost.
+
+    The first request may have committed remotely even when the caller sees a
+    transport error. Recovery therefore reuses the exact URL, body and token;
+    it must never mint a new intent, authorization or idempotency key.
+    """
+    try:
+        return http_json(
+            "POST", url, body=payload, bearer_token=bearer_token,
+            user_authorization_token=user_authorization_token, timeout=timeout,
+        )
+    except (OSError, TimeoutError, urllib.error.URLError):
+        return http_json(
+            "POST", url, body=payload, bearer_token=bearer_token,
+            user_authorization_token=user_authorization_token, timeout=timeout,
+        )
+
+
+def run_scc_governed_opportunity_http_cycle(
+    scc_base_url: str,
+    cayu_base_url: str,
+    intent_id: str,
+    dispatch_payload: dict[str, Any],
+    *,
+    scc_token: str,
+    scc_user_token: str | None = None,
+    cayu_readback_token: str,
+    expected_snapshot_id: str,
+    expected_snapshot_digest: str,
+    timeout: float = 120.0,
+) -> dict[str, Any]:
+    """Exercise the SCC-governed dispatch boundary through independent HTTP services.
+
+    The caller supplies an already persisted authorization and dispatch intent.
+    This function never creates, renews, substitutes, or mutates either record.
+    SCC performs the dispatch and reconciliation; CAYU owns execution and
+    artifact readback. The exact same SCC dispatch request is replayed once.
+    """
+    required = {
+        "project_id", "plan_id", "scc_task_id", "request_id",
+        "authorization_ref", "request_digest", "idea", "context",
+        "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
+    }
+    if not isinstance(dispatch_payload, dict) or set(dispatch_payload) != required:
+        raise E2EProcessError(
+            "SCC-governed dispatch payload must contain the exact required fields"
+        )
+    if (
+        dispatch_payload["snapshot_id"] != expected_snapshot_id
+        or dispatch_payload["snapshot_digest_sha256"] != expected_snapshot_digest
+    ):
+        raise E2EProcessError("dispatch payload does not match the expected Snapshot")
+    if not isinstance(dispatch_payload["authorized_workstream_ids"], list):
+        raise E2EProcessError("authorized_workstream_ids must be an array")
+    if not all(
+        isinstance(value, str) and value.strip()
+        for value in dispatch_payload["authorized_workstream_ids"]
+    ):
+        raise E2EProcessError("authorized_workstream_ids contains an invalid value")
+
+    if not isinstance(intent_id, str) or not intent_id.strip():
+        raise E2EProcessError("intent_id must be a non-empty persisted SCC intent reference")
+    if any(field in dispatch_payload for field in ("dispatch_intent_ref", "intent_id")):
+        raise E2EProcessError(
+            "dispatch intent ID belongs in the SCC URL and must not be duplicated in the payload"
+        )
+
+    scc_root = scc_base_url.rstrip("/")
+    dispatch_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/dispatch"
+    status, submission = post_exact_request_with_recovery(
+        dispatch_url, dispatch_payload, bearer_token=scc_token,
+        user_authorization_token=scc_user_token, timeout=20.0,
+    )
+    if status != 202 or submission.get("status") != "SUBMITTED":
+        raise E2EProcessError(
+            f"SCC governed dispatch returned HTTP {status}: {submission}"
+        )
+    task_id = submission.get("task_id")
+    if not isinstance(task_id, str) or not task_id.strip():
+        raise E2EProcessError("SCC dispatch did not return a CAYU task identity")
+    if submission.get("dispatch_intent_ref") != intent_id:
+        raise E2EProcessError("SCC dispatch response changed the dispatch intent identity")
+
+    replay_status, replay = http_json(
+        "POST", dispatch_url, body=dispatch_payload,
+        bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=20.0,
+    )
+    if replay_status != 202 or replay.get("status") != "SUBMITTED":
+        raise E2EProcessError(
+            f"SCC exact dispatch replay returned HTTP {replay_status}: {replay}"
+        )
+    if (
+        replay.get("task_id") != task_id
+        or replay.get("dispatch_intent_ref") != intent_id
+    ):
+        raise E2EProcessError("SCC exact replay changed task or intent identity")
+
+    intent_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}"
+    authorization_id = dispatch_payload["authorization_ref"]
+    authorization_url = f"{scc_root}/v1/execution-authorizations/{authorization_id}"
+    intent_before, authorization = None, None
+    for url, label in ((intent_url, "intent"), (authorization_url, "authorization")):
+        read_status, projection = http_json(
+            "GET", url, bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=10.0
+        )
+        if read_status != 200:
+            raise E2EProcessError(f"SCC {label} readback returned HTTP {read_status}")
+        if label == "intent":
+            intent_before = projection
+        else:
+            authorization = projection
+
+    if not isinstance(intent_before, dict) or not isinstance(authorization, dict):
+        raise E2EProcessError("SCC did not return persisted intent and authorization projections")
+    if (
+        intent_before.get("intent_id") != intent_id
+        or intent_before.get("authorization_id") != authorization_id
+        or intent_before.get("project_id") != dispatch_payload["project_id"]
+        or intent_before.get("plan_id") != dispatch_payload["plan_id"]
+        or intent_before.get("task_id") != dispatch_payload["scc_task_id"]
+        or intent_before.get("request_digest") != dispatch_payload["request_digest"]
+        or intent_before.get("snapshot_id") != expected_snapshot_id
+        or intent_before.get("approved_snapshot_digest") != expected_snapshot_digest
+        or intent_before.get("authorized_workstream_ids")
+        != dispatch_payload["authorized_workstream_ids"]
+        or intent_before.get("runtime_execution_id") != task_id
+    ):
+        raise E2EProcessError(
+            "persisted SCC intent does not match the complete dispatch, Snapshot and runtime identity"
+        )
+    if (
+        authorization.get("authorization_id") != authorization_id
+        or authorization.get("project_id") != dispatch_payload["project_id"]
+        or authorization.get("plan_id") != dispatch_payload["plan_id"]
+        or authorization.get("task_id") != dispatch_payload["scc_task_id"]
+        or authorization.get("request_digest") != dispatch_payload["request_digest"]
+        or authorization.get("decision") != "ALLOW"
+        or authorization.get("revoked_at") is not None
+        or authorization.get("snapshot_id") != expected_snapshot_id
+        or authorization.get("snapshot_digest_sha256") != expected_snapshot_digest
+        or authorization.get("authorized_workstream_ids")
+        != dispatch_payload["authorized_workstream_ids"]
+    ):
+        raise E2EProcessError(
+            "persisted SCC authorization does not match the complete dispatch scope"
+        )
+
+    terminal = wait_for_cayu_terminal_task(
+        cayu_base_url, task_id, bearer_token=cayu_readback_token, timeout=timeout,
+    )
+    artifact_projection, artifact_bytes = read_verified_cayu_artifact(
+        cayu_base_url,
+        terminal,
+        bearer_token=cayu_readback_token,
+        expected_snapshot_id=expected_snapshot_id,
+        expected_snapshot_digest=expected_snapshot_digest,
+    )
+    if terminal.get("input", {}).get("dispatch_intent_ref") != intent_id:
+        raise E2EProcessError("CAYU terminal task is not bound to the original SCC intent")
+
+    reconcile_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/reconcile"
+    import time
+    deadline = time.time() + timeout
+    reconcile_status, reconciliation = None, None
+    while time.time() < deadline:
+        reconcile_status, reconciliation = http_json(
+            "POST", reconcile_url, body={},
+            bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=30.0,
+        )
+        if reconcile_status == 200:
+            break
+        # SCC returns 409 while the submission lease is still active; the
+        # production reconciler retries on an interval until it expires.
+        if reconcile_status == 409 and "lease is still active" in str(reconciliation):
+            time.sleep(5.0)
+            continue
+        raise E2EProcessError(
+            f"SCC reconciliation returned HTTP {reconcile_status}: {reconciliation}"
+        )
+    if reconcile_status != 200:
+        raise E2EProcessError(
+            f"SCC reconciliation did not complete within {timeout}s: {reconciliation}"
+        )
+
+    final_status, final_intent = http_json(
+        "GET", intent_url, bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=10.0
+    )
+    if final_status != 200:
+        raise E2EProcessError(f"SCC final intent readback returned HTTP {final_status}")
+    if (
+        final_intent.get("intent_id") != intent_id
+        or final_intent.get("authorization_id") != authorization_id
+        or final_intent.get("project_id") != dispatch_payload["project_id"]
+        or final_intent.get("plan_id") != dispatch_payload["plan_id"]
+        or final_intent.get("task_id") != dispatch_payload["scc_task_id"]
+        or final_intent.get("request_digest") != dispatch_payload["request_digest"]
+        or final_intent.get("snapshot_id") != expected_snapshot_id
+        or final_intent.get("approved_snapshot_digest") != expected_snapshot_digest
+        or final_intent.get("authorized_workstream_ids")
+        != dispatch_payload["authorized_workstream_ids"]
+        or final_intent.get("runtime_execution_id") != task_id
+        or final_intent.get("state") != "SUCCEEDED"
+    ):
+        raise E2EProcessError("SCC final intent readback is not a reconciled exact execution")
+
+    return {
+        "dispatch": submission,
+        "replay": replay,
+        "authorization": authorization,
+        "intent_before_reconciliation": intent_before,
+        "cayu_task": terminal,
+        "artifact_projection": artifact_projection,
+        "artifact_bytes": artifact_bytes,
+        "reconciliation": reconciliation,
+        "intent_after_reconciliation": final_intent,
+    }
