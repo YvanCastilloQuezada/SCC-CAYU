@@ -1696,3 +1696,43 @@ Corrección:
 - `0a5f8cadbe9f496b2ad75ebcd8bdc1c5231bf398`: prueba de regresión.
 
 **Estado:** corrección de código y prueba incorporadas; CI de esta revisión pendiente. Esta corrección no constituye una prueba E2E completa ni demuestra por sí sola que la reconciliación de un recibo real concluya correctamente.
+
+## 31. Revalidación del harness y CI del HEAD — 2026-12-27
+
+### 31.1 CI observado
+
+El workflow `52046562171` terminó con **4/4 jobs SUCCESS**:
+
+| Job | Resultado |
+|---|---|
+| `opc_agents` | SUCCESS |
+| `cayu-app` | SUCCESS |
+| `scc_governance` | SUCCESS |
+| `scc-container` | SUCCESS |
+
+Esto valida las suites configuradas, `cayu check`, los adaptadores ArtifactStore y el smoke aislado del contenedor SCC. No ejecuta el escenario completo SCC HTTP → CAYU HTTP → worker → receipt/artifact → readback → reconciliación.
+
+### 31.2 Revisión de entrypoints: corrección de estado
+
+Se releyó el código vigente de `cayu-app/e2e_support/process.py` y `orchestrator.py` en el HEAD `38aa01e276c4bb0368bd05dac49dfd9eeae07121`.
+
+La revisión confirma que el rol `scc-http` **sí está implementado** en `process.py`: `serve_scc()` importa `create_deployment_app()` y sirve la aplicación WSGI mediante `wsgiref.simple_server.make_server`. El parser CLI incluye `scc-http`, `cayu-http` y `cayu-worker`. Por tanto, la sospecha anterior de que el supervisor invocaba un rol SCC inexistente no se sostiene para este HEAD y queda descartada.
+
+También se confirma:
+- `cayu-http` crea el servidor público CAYU 0.28.0 y monta el router real `integrations.http:build_router`.
+- `cayu-worker` construye otra instancia de la aplicación y ejecuta `run_opportunity_worker` en un proceso independiente.
+- `ThreeProcessHarness` arranca los tres roles, espera health SCC y verifica el montaje del router CAYU con un probe no autenticado que debe responder 401.
+
+### 31.3 Cobertura que todavía no existe
+
+La prueba `test_three_process_harness_launches_distinct_roles_and_stops_processes` sustituye `subprocess.Popen` por un proceso falso. Prueba el contrato del supervisor, pero no inicia los servicios ni acredita conectividad real entre ellos. Las pruebas del launcher SCC/CAYU y worker también son pruebas unitarias de composición.
+
+La factory `e2e_support.runtime.build_app()` configura un proveedor scripted y ArtifactStore local; es un punto de partida válido para la prueba determinista, pero todavía no hay evidencia de una corrida que:
+1. prepare una cadena persistida Snapshot → OperationRequest → dispatch link → autorización/intent;
+2. arranque los tres procesos con SQLite SCC y CAYU file-backed aislados;
+3. envíe el dispatch por HTTP CAYU y ejecute la tarea con el worker nativo;
+4. recupere el artefacto y receipt mediante readback autenticado;
+5. reconcilie el intent en SCC con el resolver persistido;
+6. repita/reinicie y demuestre ausencia de autorización o tarea duplicada.
+
+**Estado:** entrypoints y supervisor SOURCE_REVIEWED; pruebas unitarias de sus contratos CI PASS; escenario de negocio multiproceso REAL NOT IMPLEMENTED / NOT RUN. La E2E integral sigue NO APROBADA. No se modifica la clasificación de aceptación por el CI verde.
