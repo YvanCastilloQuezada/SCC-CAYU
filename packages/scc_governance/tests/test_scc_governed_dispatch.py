@@ -663,6 +663,9 @@ def test_real_governed_dispatch_resolves_exact_persisted_snapshot(tmp_path):
         payload={
             "authorization_ref": authorization.authorization_id,
             "project_context_snapshot": snapshot,
+            "snapshot_id": snapshot["snapshot_id"],
+            "snapshot_digest_sha256": snapshot["snapshot_digest"].removeprefix("sha256:"),
+            "authorized_workstream_ids": [],
             "context": {
                 "snapshot_id": snapshot["snapshot_id"],
                 "snapshot_digest": snapshot["snapshot_digest"],
