@@ -1306,3 +1306,39 @@ Commits:
 **Validación pendiente:** estos commits están en el HEAD actualizado de PR #1, pero todavía no hay un workflow CI asociado visible. No se declara suite aprobada ni E2E. La integración de PR #62 continúa siendo selectiva; no se fusiona su worker de cinco agentes porque eliminaba el requisito `scc.reviewer`.
 
 **Dependencias:** `cayu-app/pyproject.toml` ya declara `cayu[otel,server]==0.28.0`, sin extra PostgreSQL. El `uv.lock` de esta rama todavía incluye `postgres`, `psycopg` y `psycopg-pool`; regenerar con `uv lock` y validar `uv lock --check` en el checkout correcto. Prohibida la edición manual del lock.
+
+
+---
+
+## 13. CI worker — incidencia y corrección verificable (2026-12-27)
+
+### Run 52040747629 — FAIL
+
+HEAD evaluado: `94500207714ff3feb96a675e06a3bc07b9296a2e`.
+
+- `opc_agents`: SUCCESS.
+- `scc_governance`: SUCCESS.
+- `scc-container`: SUCCESS.
+- `cayu-app`: FAILURE en pytest; `cayu check` sí pasó.
+- Resultado pytest: 71 passed, 3 failed. Los tests ArtifactStore fueron omitidos por dependencia del paso pytest.
+
+Causas concretas observadas en el log:
+1. El test conservaba lease de 300 s, mientras el worker endurecido declara y envía 1800 s.
+2. El test de preflight inyectado usaba un objeto sin `list_agents()`; el worker registra agentes antes de invocar el preflight.
+3. El test Security Gate incluía dos indicadores HIGH que sumaban exactamente 50; el contrato actual del scanner considera seguro un score <= 50. La prueba no alcanzaba el umbral de rechazo y continuaba hasta necesitar `get_environment()`.
+
+### Corrección publicada
+
+Commit: `6acaf23daf21c5a996251b47453e0901985ea0e3`.
+
+Archivo: `cayu-app/tests/test_opportunity_worker.py`.
+
+- Alineado el valor esperado de lease con 1800 s.
+- Añadido `list_agents()` al fixture que usa preflight inyectado.
+- Ampliado el payload adversarial de la prueba para superar el umbral HIGH del scanner sin cambiar el umbral de producción ni debilitar el Security Gate.
+
+### Revalidación
+
+Workflow iniciado para el commit de corrección: `52040899422`.
+
+Estado al registrar esta nota: en ejecución; no se declara PASS. Debe confirmarse el job `cayu-app` y la suite completa antes de cerrar esta incidencia. Esta corrección de pruebas no demuestra por sí misma una E2E SCC↔CAYU entre procesos.
