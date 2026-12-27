@@ -60,8 +60,10 @@ def test_route_b_requires_existing_asset_identity():
 
 def test_route_c_requires_new_and_existing_workstreams():
     new = contribution(route="C", contribution_id="new",
+                       requirements=(requirement("FR-001"),),
                        workstream_id="WS-NEW", workstream_kind="NEW")
     existing = contribution(route="C", contribution_id="existing",
+                            requirements=(requirement("FR-002"),),
                             workstream_id="WS-EXISTING", workstream_kind="EXISTING",
                             existing_asset_id="asset:1")
     bundle = assemble_specification_bundle((new, existing))
@@ -70,8 +72,10 @@ def test_route_c_requires_new_and_existing_workstreams():
 
 def test_route_c_rejects_workstream_kind_drift():
     new = contribution(route="C", contribution_id="new",
+                       requirements=(requirement("FR-001"),),
                        workstream_id="WS-1", workstream_kind="NEW")
     drift = contribution(route="C", contribution_id="drift",
+                         requirements=(requirement("FR-002"),),
                          workstream_id="WS-1", workstream_kind="EXISTING",
                          existing_asset_id="asset:1")
     with pytest.raises(SpecificationContributionError, match="kind drift"):
