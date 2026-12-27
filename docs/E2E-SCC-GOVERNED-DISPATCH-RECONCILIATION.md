@@ -55,40 +55,27 @@ CAYU App, OPC Agents, and SCC Container jobs all completed with
 test; it does not establish that the live three-process governed dispatch
 scenario below has executed.
 
-## Newly confirmed integration blocker
+## Integration blocker status — atomic persistence implemented
 
-A source-level contract mismatch remains between the HTTP dispatch path and
-reconciliation:
+The previously documented split transaction between HTTP dispatch and
+`dispatch_operation_links` has been corrected in the current branch.
 
-- The SCC HTTP dispatch handler in
-  `packages/scc_governance/src/scc_core/api.py` validates the persisted intent
-  and authorization, reserves budget, then calls `_submit_to_cayu(payload)`.
-  It does not persist an `OperationRequest` or create a
-  `dispatch_operation_links` row.
-- `PersistedSnapshotResolver` in
-  `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`
-  requires that exact durable link and resolves the persisted
-  `OperationRequest` from it before it will accept the Snapshot.
-- The link is currently created by
-  `GovernedDispatchCoordinator.dispatch()`, but that coordinator path invokes
-  its configured runtime directly. It is not the same as the SCC HTTP handler
-  that the three-process E2E must exercise.
+- `SQLiteStore.create_governed_operation()` persists or recovers the
+  OperationRequest and its existing `dispatch_operation_links` row under one
+  `BEGIN IMMEDIATE` transaction.
+- The HTTP handler calls this shared store primitive directly. It no longer
+  creates a `GovernedDispatchCoordinator(runtime=None)` merely to invoke the
+  coordinator's private link method.
+- A conflicting link aborts the transaction, including the newly inserted
+  operation and audit event.
+- The Snapshot-bound HTTP test now asserts exactly one operation, one durable
+  link, the correct intent/digest correlation, and the original authorization.
 
-Therefore, a fixture that creates a link through the coordinator and then
-submits through the HTTP handler would risk creating two execution paths or
-pre-submitting the intent. That is not an acceptable E2E setup.
-
-**Required code correction:** unify the HTTP dispatch operation persistence
-with the existing governed dispatch operation/link contract, or introduce a
-single shared domain operation that both paths call. It must persist exactly
-one OperationRequest and one intent link, preserve the already-approved
-authorization and Snapshot without creating a second authorization, and submit
-to CAYU exactly once under the existing intent identity. Add an HTTP-level
-regression test proving the link exists before reconciliation and that exact
-replay does not create another operation, link, intent, or authorization.
-
-This blocker is established by source inspection; it has not yet been patched
-or validated by CI.
+The implementation and regression tests are committed. The atomicity increment
+still requires a successful CI run on the exact latest HEAD. The separate live
+three-process SCC → CAYU HTTP → native worker → durable receipt/artifact
+readback → SCC reconciliation scenario remains unexecuted and is still an
+acceptance gate.
 
 A second digest-contract mismatch was confirmed and a code correction has
 now been committed:
