@@ -852,6 +852,44 @@ class SCCAPITests(unittest.TestCase):
             self.app = previous
 
 
+    def test_opportunity_dispatch_uncertain_outcome_is_not_blindly_retried(self):
+        from unittest.mock import patch
+        from scc_core.errors import RuntimeUnavailableError
+
+        intent, body = self._create_opportunity_dispatch_intent()
+        path = f"/v1/execution-dispatch-intents/{intent.intent_id}/dispatch"
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "trusted-owner-1", frozenset({"execution:dispatch"}), "test-issuer"
+            ),
+        )
+        with patch(
+            "scc_core.api._submit_to_cayu",
+            side_effect=RuntimeUnavailableError("simulated lost acknowledgement"),
+        ) as submit:
+            result, response = self.request("POST", path, body)
+            self.assertEqual(result["status"], "503 Service Unavailable")
+            submit.assert_called_once()
+
+        persisted = ExecutionGovernanceStore(
+            self.service.store.database
+        ).get_intent(intent.intent_id)
+        self.assertEqual(persisted.state, "UNKNOWN")
+        self.assertIsNone(persisted.runtime_execution_id)
+        operation = self.service.store.get_operation_by_idempotency_key(
+            intent.project_id, intent.idempotency_key
+        )
+        self.assertEqual(operation.status, OperationStatus.UNKNOWN)
+
+        # The same HTTP request must not submit a second time while outcome
+        # remains uncertain; only the reconciliation path may resolve it.
+        with patch("scc_core.api._submit_to_cayu") as submit:
+            result, response = self.request("POST", path, body)
+            self.assertEqual(result["status"], "409 Conflict")
+            submit.assert_not_called()
+
     def test_opportunity_reconciliation_endpoint_requires_dedicated_trusted_permission(self):
         intent, _body = self._create_opportunity_dispatch_intent()
         path = f"/v1/execution-dispatch-intents/{intent.intent_id}/reconcile"
