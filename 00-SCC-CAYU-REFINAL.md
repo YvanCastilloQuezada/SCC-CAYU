@@ -2640,3 +2640,8 @@ La inspección de cayu-app/pyproject.toml detectó una brecha de wiring: tool.ca
 ### Durable result serialization correction (2026-12-27)
 
 The first native specialist execution reached result persistence but CAYU rejected the result as non-portable JSON (`invalid_json_type`, path `$ /#11/#7` in the durable diagnostic; the actual payload location is the nested contribution requirements). The cause was `dataclasses.asdict()` preserving tuple-valued contract fields. The worker now recursively normalizes the complete execution result to JSON-native objects before `complete_managed_task`; a regression assertion checks that requirements and their reference arrays are lists after durable readback. This does not alter the contribution contract, task ownership, approval boundary, or persistence backend. CI must still verify the change before this execution path is considered validated.
+
+
+## 24.54 — Verificación de descubrimiento del worker por CAYU CLI
+
+Se incorporó una prueba de integración de configuración que invoca `resolve_worker_project("specification")` y `_load_worker_target` del CLI de CAYU 0.28.0 sobre el pyproject.toml real. Verifica que el supervisor/CLI identifica el worker configurado, obtiene el entry point esperado, lee `worker_processes = 1` y resuelve la función real `run_specification_worker`. Alcance preciso: descubrimiento y resolución del callable. No equivale a demostrar el spawn de un proceso hijo ni el arranque operacional supervisado; esos pasos permanecen pendientes. Commit de la regresión: `bcbbf9d37344f22bfd8050e57131612c92770871`.
