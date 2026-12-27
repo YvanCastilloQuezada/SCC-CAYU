@@ -26,7 +26,7 @@ Esto es una base de ingeniería, no un catálogo completo de unidades AEC. Falta
 
 ### Contratos de datos versionados
 
-Se añadieron esquemas Zod estrictos en `aec-calculator-contracts.ts` para `quantity.v1`, `calculation-result.v1`, `plot-series.v1` y `scene-model.v1`. Los contratos verifican valores finitos, dimensiones acotadas, tamaños de series y referencias de aristas a vértices existentes. Son contratos de intercambio y validación; no implican que el motor 3D ni la persistencia estén implementados.
+Se añadieron esquemas Zod estrictos en `aec-calculator-contracts.ts` para `quantity.v1`, `calculation-result.v1`, `plot-series.v1` y `scene-model.v1`. Los contratos verifican valores finitos, dimensiones acotadas, tamaños de series y referencias de aristas a vértices existentes. La interfaz ahora valida el resultado de cálculo con `calculation-result.v1`, construye y valida los puntos del gráfico con `plot-series.v1` antes de dibujarlos y valida los vértices/aristas con `scene-model.v1` antes de renderizar la geometría. Esto conecta los contratos al flujo de interfaz, pero no añade persistencia ni convierte el wireframe en un motor geométrico avanzado.
 
 ### Visualización incorporada
 
@@ -39,7 +39,7 @@ Se añadieron esquemas Zod estrictos en `aec-calculator-contracts.ts` para `quan
 
 Se añadió `aec-calculator-engine.test.ts` con pruebas del parser, las magnitudes y los contratos versionados: precedencia aritmética, asociatividad derecha de potencias, precedencia unaria, trigonometría, logaritmos, conversión SI, unidades compuestas, conservación dimensional de `sqrt`/`abs`, rechazo de dimensiones incompatibles, símbolos desconocidos, división por cero y límites de complejidad, y validación de cantidades, resultados, series y referencias de geometría. Se ejecuta con `npm run test:engine` usando el test runner nativo de Node 24 y el borrado de tipos de TypeScript.
 
-La interfaz está conectada a la navegación del frontend de CAYU. El render inicial y los cambios de expresión/figura disparan ahora el dibujo de gráfico y escena. El primer CI de frontend encontró dos errores TypeScript (`useEffect` no usado y `drawScene` no usado); ambos se corrigieron en commits posteriores y se añadió la suite unitaria al workflow. **La validación de esos commits nuevos aún está pendiente de un CI que los incluya.** No se declara una ejecución local ni una validación visual en navegador.
+La interfaz está conectada a la navegación del frontend de CAYU. El render inicial y los cambios de expresión/figura disparan ahora el dibujo de gráfico y escena. El primer CI de frontend encontró dos errores TypeScript (`useEffect` no usado y `drawScene` no usado); ambos se corrigieron en commits posteriores y se añadió la suite unitaria al workflow. El CI del commit `74adb53fd748b316ac14a69b783a9f89a6ad77fb` confirmó `cayu-web` (pruebas, typecheck y build) como correcto. El workflow global aún tenía `scc_governance` y `cayu-app` en ejecución cuando se documentó esa observación. El cambio posterior de integración de contratos debe validarse en un nuevo CI que incluya su commit. No se declara una ejecución local ni una validación visual en navegador.
 
 ## Riesgos y exclusiones
 
@@ -55,7 +55,7 @@ La interfaz está conectada a la navegación del frontend de CAYU. El render ini
 1. Añadir pruebas unitarias ejecutables del parser y del análisis dimensional.
 2. Corregir y formalizar precedencia/asociatividad, tolerancias y errores numéricos.
 3. Ampliar catálogo de unidades con factores y reglas de conversión revisadas.
-4. Definir contratos versionados `quantity.v1`, `calculation-result.v1`, `plot-series.v1` y `scene-model.v1`.
+4. Añadir pruebas de integración de los adaptadores de contrato y casos límite del gráfico/escena.
 5. Ampliar el renderer WebGL con cámara orbital, geometría paramétrica, picking y herramientas de medición.
 6. Validar accesibilidad, rendimiento y casos de uso con profesionales AEC.
 
