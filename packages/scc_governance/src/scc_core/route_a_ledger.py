@@ -182,30 +182,31 @@ class SQLiteRouteALedger:
         decided_by: str, snapshot_id: str, snapshot_digest: str,
         authorization_id: str,
     ) -> RouteAPhaseRecord:
-        """Accept A11 only when its persisted DesignStandard phase binds the exact active authorization."""
-        import sqlite3
-        for name, value in (("snapshot_id", snapshot_id), ("authorization_id", authorization_id)):
+        """Persist and accept A11 only against the exact active SCC authorization."""
+        import hashlib
+        import json
+        from datetime import datetime, timezone
+        for name, value in (("snapshot_id", snapshot_id), ("authorization_id", authorization_id),
+                            ("project_id", project_id), ("request_id", request_id),
+                            ("decided_by", decided_by)):
             if not isinstance(value, str) or not value.strip():
                 raise RouteALedgerError(f"{name} must be a non-empty string")
-        if not isinstance(snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", snapshot_digest):
-            raise RouteALedgerError("snapshot_digest must be a lowercase SHA-256 hex digest")
-        if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
-            raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
+        for name, value in (("snapshot_digest", snapshot_digest), ("digest_sha256", digest_sha256)):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9a-f]{64}", value):
+                raise RouteALedgerError(f"{name} must be a lowercase SHA-256 hex digest")
+        evidence = {
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
+            "authorization_id": authorization_id,
+            "request_id": request_id,
+        }
+        canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":"), allow_nan=False)
+        expected_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        if digest_sha256 != expected_digest:
+            raise RouteALedgerError("A11 digest does not match its canonical authorization evidence")
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT status,evidence_json,evidence_digest FROM design_phase_evidence "
-                "WHERE project_id=? AND route='A' AND phase=10",
-                (project_id,),
-            ).fetchone()
-            if row is None or row["status"] != "READY":
-                raise RouteALedgerError("A11 requires persisted READY DesignStandard authorization evidence")
-            evidence = __import__("json").loads(row["evidence_json"])
-            if row["evidence_digest"] != digest_sha256:
-                raise RouteALedgerError("A11 digest does not match persisted authorization evidence")
-            if (evidence.get("snapshot_id") != snapshot_id
-                    or evidence.get("snapshot_digest") != snapshot_digest
-                    or evidence.get("authorization_id") != authorization_id):
-                raise RouteALedgerError("A11 evidence does not bind the exact Snapshot and authorization")
+            conn.execute("BEGIN IMMEDIATE")
             auth = conn.execute(
                 "SELECT project_id,decision,revoked_at,expires_at,snapshot_id,snapshot_digest_sha256 "
                 "FROM execution_authorizations WHERE authorization_id=?",
@@ -213,7 +214,6 @@ class SQLiteRouteALedger:
             ).fetchone()
             if auth is None or auth["project_id"] != project_id or auth["decision"] != "ALLOW" or auth["revoked_at"] is not None:
                 raise RouteALedgerError("A11 requires an active ALLOW authorization for this project")
-            from datetime import datetime, timezone
             try:
                 expiry = datetime.fromisoformat(auth["expires_at"].replace("Z", "+00:00"))
             except (TypeError, ValueError):
@@ -222,9 +222,26 @@ class SQLiteRouteALedger:
                 raise RouteALedgerError("A11 authorization is expired or has no timezone")
             if auth["snapshot_id"] != snapshot_id or auth["snapshot_digest_sha256"] != snapshot_digest:
                 raise RouteALedgerError("A11 authorization does not match the exact Snapshot")
+            prior = conn.execute(
+                "SELECT evidence_digest,evidence_json,status FROM design_phase_evidence "
+                "WHERE project_id=? AND route='A' AND phase=10",
+                (project_id,),
+            ).fetchone()
+            if prior is not None:
+                if prior["status"] != "READY" or prior["evidence_digest"] != expected_digest or prior["evidence_json"] != canonical:
+                    raise RouteALedgerError("A11 already has different immutable authorization evidence")
+            else:
+                conn.execute(
+                    "INSERT INTO design_phase_evidence "
+                    "(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) "
+                    "VALUES(?,?,'A',10,'READY',?,?,?,?)",
+                    (f"route-a-a11-{authorization_id}", project_id, canonical, expected_digest,
+                     decided_by, datetime.now(timezone.utc).isoformat()),
+                )
+            conn.commit()
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id="A11",
-            digest_sha256=digest_sha256, decided_by=decided_by,
+            digest_sha256=expected_digest, decided_by=decided_by,
         )
 
     def accept_design_phase(
