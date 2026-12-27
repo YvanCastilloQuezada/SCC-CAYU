@@ -2159,3 +2159,10 @@ El worker de prueba podrá inyectar `runtime_preflight` explícitamente desde el
 La validación de inferencia real y doble GPU permanece separada: el harness scripted acredita el circuito operativo, no la calidad de modelos ni el funcionamiento de GPU.
 
 **Estado:** diseño de harness refinado; no implementado ni ejecutado todavía. Referencia detallada: `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` §17.
+
+
+## Avance de integración E2E — 2026-12-27
+
+Se añadió al harness `cayu-app/e2e_support/orchestrator.py` la operación `submit_and_replay_cayu_opportunity()`. Recibe un payload de dispatch que debe venir ya autorizado y persistido por SCC; no crea autorizaciones. Envía el mismo payload dos veces al endpoint HTTP nativo de CAYU y exige que ambas respuestas conserven exactamente el mismo `dispatch_intent_ref` y `task_id`. Se añadieron dos pruebas: replay estable aceptado y cambio de identidad de tarea rechazado.
+
+**Estado de evidencia:** código y pruebas añadidos en la rama canónica; ejecución de estas pruebas y CI del nuevo HEAD aún no confirmadas. Este avance cubre el contrato de replay HTTP, no acredita por sí solo la preparación SCC, ejecución del worker, recibo, readback ni reconciliación E2E integral.
