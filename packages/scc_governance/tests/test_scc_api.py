@@ -11,7 +11,7 @@ from scc_core.api import create_app
 from scc_core.copilot import CopilotResponse
 from scc_core.copilot_memory import CopilotMemoryStore, SCCCopilotSessionService
 from scc_core.identity import AuthenticatedPrincipal
-from scc_core.errors import AuthorizationError, ValidationError
+from scc_core.errors import AuthorizationError, ConflictError, ValidationError
 from scc_core.motor_registry import MotorRegistry
 from scc_core.service import SCCService
 from scc_core.models import OperationRequest, OperationStatus
@@ -834,7 +834,7 @@ class SCCAPITests(unittest.TestCase):
                 ("op-preexisting-other", "intent-preexisting-other",
                  project.project_id, request.idempotency_key, "other-digest", "2026-12-27T00:00:00Z"),
             )
-        with self.assertRaisesRegex(Exception, "already linked to another intent"):
+        with self.assertRaisesRegex(ConflictError, "already linked to another intent"):
             store.create_governed_operation(
                 request, intent_id="intent-atomic-rollback", request_digest="atomic-digest"
             )
