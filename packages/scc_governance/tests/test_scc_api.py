@@ -806,25 +806,40 @@ class SCCAPITests(unittest.TestCase):
         )
         previous = self.app
         self.app = app
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        worker_id = "cayu-native-test-worker"
+
+        def submit(payload):
+            claim = governance.claim_intent(
+                intent.intent_id, worker_id=worker_id, lease_seconds=60
+            )
+            governance.mark_submission_started(
+                intent.intent_id, worker_id=worker_id,
+                fencing_token=claim.fencing_token,
+            )
+            governance.record_runtime_submission(
+                intent.intent_id, worker_id=worker_id,
+                fencing_token=claim.fencing_token, runtime_name="cayu",
+                runtime_execution_id="cayu-task-001", status="QUEUED",
+            )
+            return {
+                "task_id": "cayu-task-001",
+                "dispatch_intent_ref": intent.intent_id,
+                "status": "SUBMITTED",
+            }
+
         try:
-            with patch("scc_core.api._submit_to_cayu") as submit:
-                submit.return_value = {
-                    "task_id": "cayu-task-001",
-                    "dispatch_intent_ref": intent.intent_id,
-                    "status": "SUBMITTED",
-                }
+            with patch("scc_core.api._submit_to_cayu", side_effect=submit) as submit_mock:
                 result, response = self.request("POST", path, body)
                 self.assertEqual(result["status"], "202 Accepted")
                 self.assertEqual(response["task_id"], "cayu-task-001")
                 self.assertEqual(
-                    submit.call_args.args[0]["dispatch_intent_ref"], intent.intent_id
+                    submit_mock.call_args.args[0]["dispatch_intent_ref"], intent.intent_id
                 )
                 reservation = BudgetLedger(self.service.store.database).get(intent.intent_id)
                 self.assertEqual(reservation.state, "RESERVED")
                 self.assertEqual(reservation.reserved_tokens, 10000)
-                persisted_intent = ExecutionGovernanceStore(
-                    self.service.store.database
-                ).get_intent(intent.intent_id)
+                persisted_intent = governance.get_intent(intent.intent_id)
                 self.assertEqual(persisted_intent.state, "SUBMITTED")
                 self.assertEqual(persisted_intent.runtime_execution_id, "cayu-task-001")
                 operation = self.service.store.get_operation_by_idempotency_key(
@@ -833,26 +848,29 @@ class SCCAPITests(unittest.TestCase):
                 self.assertEqual(operation.status, OperationStatus.QUEUED)
                 self.assertEqual(operation.runtime_execution_id, "cayu-task-001")
 
-            # A replay returns the durable runtime identity without a second
-            # external CAYU submission.
-            with patch("scc_core.api._submit_to_cayu") as submit:
+            # A replay reaches CAYU again so its native creation receipt can
+            # verify exact replay; SCC does not invent a second operation.
+            with patch("scc_core.api._submit_to_cayu", side_effect=submit) as submit_mock:
                 result, response = self.request("POST", path, body)
                 self.assertEqual(result["status"], "202 Accepted")
-                self.assertTrue(response["recovered"])
                 self.assertEqual(response["task_id"], "cayu-task-001")
-                submit.assert_not_called()
+                submit_mock.assert_called_once()
+                operation = self.service.store.get_operation_by_idempotency_key(
+                    intent.project_id, intent.idempotency_key
+                )
+                self.assertEqual(operation.status, OperationStatus.QUEUED)
 
             altered = dict(body, idea="Different content with old digest")
-            with patch("scc_core.api._submit_to_cayu") as submit:
+            with patch("scc_core.api._submit_to_cayu") as submit_mock:
                 result, response = self.request("POST", path, altered)
                 self.assertEqual(result["status"], "403 Forbidden")
                 self.assertEqual(response["error"], "forbidden")
-                submit.assert_not_called()
+                submit_mock.assert_not_called()
         finally:
             self.app = previous
 
 
-    def test_opportunity_dispatch_uncertain_outcome_is_not_blindly_retried(self):
+    def test_opportunity_dispatch_uncertain_outcome_replays_exact_cayu_operation(self):
         from unittest.mock import patch
         from scc_core.errors import RuntimeUnavailableError
 
@@ -865,30 +883,68 @@ class SCCAPITests(unittest.TestCase):
                 "trusted-owner-1", frozenset({"execution:dispatch"}), "test-issuer"
             ),
         )
-        with patch(
-            "scc_core.api._submit_to_cayu",
-            side_effect=RuntimeUnavailableError("simulated lost acknowledgement"),
-        ) as submit:
+        governance = ExecutionGovernanceStore(self.service.store.database)
+        worker_id = "cayu-native-recovery-test-worker"
+        attempts = {"count": 0}
+
+        def submit(payload):
+            attempts["count"] += 1
+            if attempts["count"] == 1:
+                claim = governance.claim_intent(
+                    intent.intent_id, worker_id=worker_id, lease_seconds=60
+                )
+                governance.mark_submission_started(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token,
+                )
+                governance.mark_submission_unknown(
+                    intent.intent_id, worker_id=worker_id,
+                    fencing_token=claim.fencing_token,
+                )
+                raise RuntimeUnavailableError("simulated lost acknowledgement")
+            claim = governance.claim_submission_recovery(
+                intent.intent_id, worker_id=worker_id, lease_seconds=60
+            )
+            governance.mark_submission_started(
+                intent.intent_id, worker_id=worker_id,
+                fencing_token=claim.fencing_token,
+            )
+            governance.record_runtime_submission(
+                intent.intent_id, worker_id=worker_id,
+                fencing_token=claim.fencing_token, runtime_name="cayu",
+                runtime_execution_id="cayu-task-recovered", status="QUEUED",
+            )
+            return {
+                "task_id": "cayu-task-recovered",
+                "dispatch_intent_ref": intent.intent_id,
+                "status": "SUBMITTED",
+            }
+
+        with patch("scc_core.api._submit_to_cayu", side_effect=submit) as submit_mock:
             result, response = self.request("POST", path, body)
             self.assertEqual(result["status"], "503 Service Unavailable")
-            submit.assert_called_once()
+            self.assertEqual(attempts["count"], 1)
+            persisted = governance.get_intent(intent.intent_id)
+            self.assertEqual(persisted.state, "UNKNOWN")
+            self.assertIsNone(persisted.runtime_execution_id)
+            operation = self.service.store.get_operation_by_idempotency_key(
+                intent.project_id, intent.idempotency_key
+            )
+            self.assertEqual(operation.status, OperationStatus.UNKNOWN)
 
-        persisted = ExecutionGovernanceStore(
-            self.service.store.database
-        ).get_intent(intent.intent_id)
-        self.assertEqual(persisted.state, "UNKNOWN")
-        self.assertIsNone(persisted.runtime_execution_id)
-        operation = self.service.store.get_operation_by_idempotency_key(
-            intent.project_id, intent.idempotency_key
-        )
-        self.assertEqual(operation.status, OperationStatus.UNKNOWN)
-
-        # The same HTTP request must not submit a second time while outcome
-        # remains uncertain; only the reconciliation path may resolve it.
-        with patch("scc_core.api._submit_to_cayu") as submit:
+            # The exact request is replayed through CAYU's deterministic native
+            # creation operation. Its durable receipt, not SCC, deduplicates it.
             result, response = self.request("POST", path, body)
-            self.assertEqual(result["status"], "409 Conflict")
-            submit.assert_not_called()
+            self.assertEqual(result["status"], "202 Accepted")
+            self.assertEqual(response["task_id"], "cayu-task-recovered")
+            self.assertEqual(attempts["count"], 2)
+            submit_mock.assert_has_calls(submit_mock.call_args_list)
+            operation = self.service.store.get_operation_by_idempotency_key(
+                intent.project_id, intent.idempotency_key
+            )
+            self.assertEqual(operation.status, OperationStatus.QUEUED)
+            self.assertEqual(operation.runtime_execution_id, "cayu-task-recovered")
+
 
     def test_opportunity_reconciliation_endpoint_requires_dedicated_trusted_permission(self):
         intent, _body = self._create_opportunity_dispatch_intent()
