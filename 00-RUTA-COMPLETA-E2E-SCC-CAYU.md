@@ -1342,3 +1342,55 @@ Archivo: `cayu-app/tests/test_opportunity_worker.py`.
 Workflow iniciado para el commit de corrección: `52040899422`.
 
 Estado al registrar esta nota: en ejecución; no se declara PASS. Debe confirmarse el job `cayu-app` y la suite completa antes de cerrar esta incidencia. Esta corrección de pruebas no demuestra por sí misma una E2E SCC↔CAYU entre procesos.
+
+
+---
+
+## 14. Revalidación CI y auditoría de identidad — 2026-12-27
+
+### 14.1 Workflows posteriores a la corrección
+
+Se consultó el estado final de cada job, no solo el estado general del workflow:
+
+| Run | Commit | opc_agents | scc_governance | cayu-app | scc-container | Conclusión |
+|---|---|---|---|---|---|---|
+| 52040899422 | 6acaf23daf21c5a996251b47453e0901985ea0e3 | SUCCESS | SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+| 52040956405 | e95bfa9502ac53d2085af852ab9419f30b7fe451 | SUCCESS | SUCCESS | SUCCESS | SUCCESS | SUCCESS |
+
+El segundo run incluye la actualización de este documento. Los cuatro jobs de ambos runs finalizaron correctamente.
+
+**Alcance:** suites de paquete, `cayu check`, build/liveness de contenedor y tests de ArtifactStore incluidos en el workflow. Ninguno de estos runs inicia conjuntamente SCC HTTP, CAYU HTTP y el worker nativo en un único escenario E2E.
+
+### 14.2 Identidad de workload en lifecycle SCC
+
+Revisión de código en la rama `feature/opc-agent-catalog-v1`:
+
+- `packages/scc_governance/src/scc_core/api.py` (blob observado: `b63cab752c984195df893cca5cbd383ff987e0b3`): las transiciones del worker seleccionan `workload_principal_resolver`; si no está configurado, la ruta falla cerrada. La identidad `worker_id` se deriva de issuer + principal_id del token verificado y se hashea con SHA-256 como `workload:<digest>`. El `worker_id` suministrado en el JSON no es la fuente de identidad.
+- `packages/scc_governance/src/scc_core/workload_auth.py` (blob observado: `934f85004709156cc0233568c71631ce92a497b5`): valida HMAC, issuer, subject, motor, audience, permisos, expiración y JTI de un solo uso, con persistencia SQLite.
+- `packages/opc_agents/src/opc_agents/scc_dispatch.py` (blob observado: `aeada9bad982095a815536c8cd3ebe719f75ce2a`): emite el token workload para las llamadas de lifecycle; las transiciones claim/submission lo transportan mediante `X-SCC-Workload-Token`.
+- `cayu-app/integrations/http/__init__.py`: el endpoint de entrada CAYU valida el token machine-to-machine `CAYU_SCC_DISPATCH_TOKEN` antes de invocar el puente real. Esta credencial protege el salto SCC→CAYU; la credencial workload protege las transiciones worker→SCC. Son dos fronteras distintas y no deben confundirse.
+
+**Conclusión de auditoría:** el código de la rama contiene resolución de identidad workload del lado SCC y separación de credenciales en las dos fronteras. Esto es SOURCE_REVIEWED, no una prueba de despliegue. La E2E debe verificar en runtime que el principal autenticado, el submission_worker_id persistido, el worker CAYU que reclama la tarea y el executor_identity del recibo quedan correlacionados sin aceptar valores declarados por el payload.
+
+### 14.3 Próxima implementación E2E
+
+No duplicar los tests existentes:
+- `test_scc_cross_process_workload_e2e.py` ya cubre SCC HTTP independiente, credenciales reales y lifecycle fenced en SQLite.
+- `test_opportunity_dispatch.py` cubre idempotencia y replay con SQLiteTaskStore real, pero el cliente SCC es fake.
+- `test_web_app.py` cubre rutas CAYU y readback con TestClient y dobles.
+- `test_scc_opportunity_reconciliation.py` cubre verificación de recibo/artefacto y conciliación con runtime fake.
+
+La nueva prueba debe unir esas fronteras sin reemplazar el dispatcher, task store, ArtifactStore, workload verifier, adapter de autorización ni reconciliador por fakes. Puede usar proveedor/workflow determinista solo si mantiene worker nativo y almacenamiento reales y el recibo pasa la verificación productiva completa.
+
+Criterio mínimo de la nueva prueba:
+1. Procesos SCC y CAYU separados, cada uno con su SQLite temporal.
+2. CAYU HTTP real y token machine-to-machine.
+3. Una autorización y un intent creados una sola vez.
+4. Dispatch real y tarea CAYU nativa con identidad determinista.
+5. Worker nativo en proceso independiente y lease/claim reales.
+6. ArtifactStore persistente real y readback por HTTP.
+7. Reconciliación SCC con verificador real.
+8. Reinicio y retry con misma operación, sin segunda autorización ni tarea duplicada.
+9. Evidencia exportable sin secretos: SHA, IDs, digests, estados, executor y resultados de fallos inyectados.
+
+Estado de fase: CI de paquetes aprobado; identidad workload revisada en fuente; E2E completa sigue NOT_RUN.
