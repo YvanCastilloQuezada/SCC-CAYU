@@ -157,3 +157,31 @@ def test_cayu_cli_discovers_the_declared_specification_worker_entrypoint():
     assert configured.processes == 1
     target = _load_worker_target(configured.worker_target, name="specification")
     assert target is run_specification_worker
+
+def test_specification_worker_runs_runtime_preflight_before_polling():
+    class PreflightRejected(RuntimeError):
+        pass
+
+    called = []
+
+    def reject(app):
+        called.append(app.task_store is not None)
+        raise PreflightRejected("runtime preflight rejected")
+
+    async def exercise():
+        app = build_app(task_store=InMemoryTaskStore())
+        try:
+            try:
+                await _run_specification_worker(
+                    app, stop=asyncio.Event(), max_tasks=0,
+                    runtime_preflight=reject,
+                )
+            except PreflightRejected:
+                pass
+            else:
+                raise AssertionError("worker must stop when runtime preflight rejects")
+            assert called == [True]
+        finally:
+            await app.aclose()
+
+    asyncio.run(exercise())
