@@ -234,7 +234,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 raise RuntimeError(f"opinion-{role}: missing source session reference")
             session_refs[role] = session_ref
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={"phase": 1, "name": "independent_assessments", "roles": list(opinions)},
         )
 
@@ -258,7 +258,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         if not session_refs["red_team"]:
             raise RuntimeError("Red Team session reference missing")
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={"phase": 2, "name": "adversarial_review"},
         )
 
@@ -285,7 +285,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         if not session_refs["integrator"]:
             raise RuntimeError("integrator session reference missing")
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={"phase": 3, "name": "integrator_synthesis"},
         )
 
@@ -332,7 +332,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         reviewer = {"agent_id": "scc.reviewer", **reviewer_payload}
         session_refs["reviewer"] = reviewer_session_ref
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={"phase": 3, "name": "independent_quality_review"},
         )
 
@@ -359,7 +359,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             session_refs=session_refs,
         )
         yield await ctx.emit_custom_event(
-            "scc.opportunity.phase.completed",
+            "custom.scc.opportunity.phase.completed",
             payload={
                 "phase": 4, "name": "contract_verification",
                 "verification_status": "VERIFIED",
@@ -408,7 +408,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         receipt["task_id"] = task_id
 
         yield await ctx.emit_custom_event(
-            "scc.opportunity.dossier.ready_for_governance",
+            "custom.scc.opportunity.dossier.ready_for_governance",
             payload={
                 "phase": 5,
                 "name": "scc_governance_handoff",
