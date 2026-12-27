@@ -2327,3 +2327,35 @@ together.
 Status: CI #2691 green for the covered component suites. No cross-process
 SCC→CAYU→SCC business E2E was run. C15 remains open; PR #1 remains Draft and
 unmerged; production remains disabled.
+
+## 16. QCID-to-Design verification guard — 2026-12-27
+
+Implemented the first executable integration guard using the existing QCID
+SQLite tables and Design Standard service; no parallel store or table was
+introduced.
+
+Changes:
+- `QualityDirectorStore.require_independent_pass()` performs a read-only,
+  exact lookup of an assessment and its independent verification. It requires
+  the same assessment ID, project ID, artifact reference, artifact digest and
+  verifier ID, rejects assessor/verifier identity reuse, and only returns a
+  recorded `PASS`.
+- `DesignStandardStore.verify_execution()` now requires a structured
+  `evidence.qcid` reference with assessment ID, artifact reference, artifact
+  digest and verifier ID. The artifact reference is constrained to
+  `cayu-evidence:{intent_id}`; the QCID assessment must belong to the
+  Snapshot's project and match the exact digest. The Design verifier must be
+  distinct from the QCID verifier.
+- `DesignStandardStore.accept()` now requires a persisted execution
+  verification and rejects an acceptance principal equal to the execution
+  verifier. Exact replay of an already persisted acceptance remains checked
+  first and returns its original ID.
+- Added QCID tests for exact scope matching, project/reference mismatch and
+  failed independent verification.
+
+This is a service-level enforcement increment, not yet proof that the API
+caller supplies the correct evidence digest from the CAYU reconciliation
+receipt. The caller must build the QCID assessment from the already verified
+reconciliation evidence and persist the exact digest/reference. The
+cross-process E2E must prove this chain with real records. No production
+enablement or PR merge occurred.
