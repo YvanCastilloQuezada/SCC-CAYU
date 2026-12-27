@@ -1643,3 +1643,20 @@ Se añadieron pruebas unitarias del montaje del router sobre el servidor CAYU y 
 - `924fb625c7e27082b380e086946cb39df7519172`: pruebas de los entrypoints.
 
 **Límite actual:** este avance aún no contiene el orquestador de tres procesos ni la prueba que crea/usa un intent autorizado por SCC, envía el payload por HTTP a CAYU, espera la ejecución del worker, recupera el recibo/artefacto y llama a reconciliación. La E2E completa permanece NO aprobada hasta que ese circuito se ejecute en CI y se comprueben sus invariantes de replay y persistencia.
+
+
+## 28. Proceso SCC independiente incorporado al harness (2026-12-27)
+
+El launcher de E2E ahora incluye tres roles explícitos:
+
+- `python -m e2e_support.process scc-http --host 127.0.0.1 --port <puerto>`: ejecuta `scc_core.server.create_deployment_app()` mediante WSGI y utiliza la configuración de SQLite/credenciales suministrada al proceso.
+- `python -m e2e_support.process cayu-http --host 127.0.0.1 --port <puerto>`: ejecuta CAYU 0.28.0 ASGI y monta el router interno SCC sobre la instancia de aplicación.
+- `python -m e2e_support.process cayu-worker`: ejecuta el worker nativo en un tercer proceso.
+
+Se añadió una prueba del entrypoint SCC que verifica el uso de `create_deployment_app`, bind de host/puerto y cierre del servidor. Las pruebas de los otros dos entrypoints ya estaban añadidas en la sección 27.
+
+**Commits:**
+- `fe90fdc69b874a11a1d20b7aadcd52f37e119beb`: entrypoint SCC HTTP independiente.
+- `17028b894069ffdea55e35ae64963da9635376cb`: prueba del entrypoint SCC.
+
+**Estado:** ahora existen entrypoints para los tres procesos, pero no se debe confundir esto con un orquestador E2E. Sigue pendiente el test que inicializa la autorización/intent Route C en SCC, configura el entorno aislado, levanta los tres procesos, hace POST al endpoint CAYU, espera el resultado del worker, recupera el artefacto por readback y verifica la reconciliación. El siguiente cambio debe implementar ese recorrido, no ampliar la cantidad de pruebas superficiales.
