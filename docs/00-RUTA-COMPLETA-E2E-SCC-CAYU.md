@@ -379,3 +379,24 @@ Construir el harness E2E con dos procesos:
 La prueba debe invocar el POST CAYU real; no llamar directamente submit_opportunity_evaluation desde el test runner. Esto valida la ruta HTTP de producción de CAYU sin usar el servidor antiguo.
 
 Después de recibir task_id, el harness espera el worker nativo, consulta el GET readback y valida receipt/artifact. Un workflow determinista de test puede sustituir inferencia externa, pero no task store, router, dispatcher, SCC adapter ni worker.
+
+## Corrección de wiring — 2026-12-27
+
+La modificación temporal que intentó conectar `build_cayu_scc_integration()` a `create_deployment_app()` fue revertida. El análisis del flujo operativo activo demuestra que ese no es el punto correcto de integración para la E2E de oportunidad y que el transporte genérico `CayuHTTPTransport` (`/api/task-types`, `/api/tasks`) no equivale al contrato SCC-CAYU ya implementado.
+
+La ruta operativa de oportunidad ya existente es:
+- CAYU `POST /app/internal/scc/opportunity-evaluations`;
+- `submit_opportunity_evaluation()`;
+- `SCCDispatchClient` hacia los endpoints de lifecycle/dispatch intent de SCC;
+- task store nativo CAYU;
+- worker nativo;
+- readback autenticado de task y ArtifactStore.
+
+Por tanto, el flujo real de oportunidad usa SCC como autoridad de dispatch/intent y CAYU como motor de ejecución. El runtime genérico de `SCCService` no debe conectarse por conveniencia a un segundo camino de submit que pueda competir con ese protocolo. `create_deployment_app()` conserva `_UnavailableRuntime` para la superficie genérica; esto no invalida por sí mismo el protocolo inverso CAYU→SCC usado por la ruta de oportunidad.
+
+Se retiraron del código y test los cambios de wiring genérico:
+- `server.py`: revertido.
+- `test_scc_server.py`: prueba de wiring incorrecto retirada.
+- La afirmación documental de que el runtime genérico quedó conectado al deployment fue retirada.
+
+**Estado correcto:** el protocolo de dispatch de oportunidad SCC↔CAYU existe en la ruta dedicada. La E2E cross-process sigue pendiente. El siguiente trabajo debe verificar y ejecutar esa ruta dedicada, no conectar `CayuRuntimeAdapter` como un dispatcher paralelo.
