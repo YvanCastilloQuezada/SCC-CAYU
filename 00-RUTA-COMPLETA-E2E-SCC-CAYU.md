@@ -2104,3 +2104,33 @@ El harness ya compone el envío idempotente de un encargo previamente autorizado
 ## Contratos de las 15 capacidades — 2026-12-27
 
 Referencia canónica: `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`. Contiene contratos C01–C15, owners, operaciones, entradas/salidas, invariantes, eventos, rechazos, evidencia y brechas. El registro consolida; no reemplaza contratos de dominio ni prueba ejecución E2E.
+
+## 43. Auditoría de la ruta activa de reconciliación y verificadores — 2026-12-27
+
+### Ruta HTTP activa confirmada
+
+La inspección del HEAD `17761d3f1c06f91b1b3bd7a7ac02a89b381590c7` confirma que `POST /v1/execution-dispatch-intents/{intent_id}/reconcile` construye `SCCOpportunityReconciliationAdapter` con:
+- `ExecutionGovernanceStore` del deployment SCC;
+- `BudgetLedger` sobre la base SQLite del deployment;
+- `CayuOpportunityHTTPTransport` configurado por `CAYU_SCC_READBACK_BASE_URL` y `CAYU_SCC_DISPATCH_TOKEN`;
+- `PersistedSnapshotResolver` sobre la misma base SQLite.
+
+Por tanto, la ruta HTTP especializada no invoca `CayuReconciliationAdapter` ni el builder `build_cayu_opportunity_evidence_verifier()`. No se debe sustituir ni duplicar el reconciliador especializado para resolver la E2E de oportunidad.
+
+### Distinción de los verificadores
+
+- `SCCOpportunityReconciliationAdapter` llama a `verify_cayu_opportunity_evidence()` del módulo `opportunity_reconciliation.py`. Valida la autorización e intent persistidos, el Snapshot inmutable, el resultado de tarea, el receipt, identidad del worker/claim, uso medido y bytes/digest del artefacto.
+- `CayuReconciliationAdapter` es un adaptador genérico que recibe un `EvidenceVerifier` y un `AuthorityResolver`; no está cableado por el endpoint HTTP de oportunidad revisado.
+- `cayu_evidence_verifier.py` conserva `verify_cayu_evidence()` para evidencia reconstruida desde eventos persistidos y `build_cayu_opportunity_evidence_verifier()` como builder para la interfaz genérica. El helper `_contract_digest_from_scc()` tiene un fallback determinista cuando el bloque SCC no trae el contrato completo. Ese fallback no forma parte de la ruta HTTP especializada inspeccionada; no se modifica sin identificar consumidores y contratos genéricos que dependan de él.
+
+### Cobertura comprobada y límite
+
+Las pruebas de `test_scc_cayu_opportunity_evidence.py` cubren rechazos de identidad/digest/intent, workload identity, executor/claim generation, recibo, bytes del artefacto y revisor independiente mediante fixtures controladas. Las pruebas de `test_scc_reconciliation.py` ejercitan el adaptador genérico con runtime y verificadores de prueba. La ruta HTTP especializada se construye desde `api.py`, pero esta inspección no demuestra todavía que un escenario de negocio completo se haya ejecutado con SCC HTTP, CAYU HTTP y worker nativo como tres procesos reales.
+
+El harness `cayu-app/e2e_support/orchestrator.py` ya contiene arranque de roles independientes, sincronización de readiness del worker, despacho y replay HTTP, polling de tarea terminal y readback del artefacto. Sin embargo, `test_opportunity_e2e_support.py` prueba la composición de esas utilidades mediante sustituciones controladas; el test de ciclo de vida del harness sustituye `subprocess.Popen` por `FakeProcess`. No es todavía la prueba funcional multiproceso completa.
+
+### Decisión
+
+No se eliminan ni fusionan verificadores. No se introduce una tercera ruta. La siguiente implementación debe reutilizar el endpoint de despacho CAYU existente, el reconciliador HTTP especializado y el harness de tres procesos. El test de aceptación debe preparar la OperationRequest, el link, Snapshot y autorización mediante el flujo gobernado real y persistente, y luego completar dispatch → worker → receipt/artifact readback → reconcile → QCID → verify/accept, con reinicio/replay. Mantener las limitaciones de proveedor determinista de pruebas explícitas y no llamar a ese escenario producción.
+
+**Estado:** auditoría de wiring y responsabilidades completada; E2E funcional de tres procesos sigue NO APROBADA.
