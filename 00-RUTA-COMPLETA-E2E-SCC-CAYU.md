@@ -1981,3 +1981,34 @@ La señal se publica desde el callback de preflight del worker nativo, no desde 
 - Replay/restart/crash sin duplicados: no demostrado.
 
 **E2E integral: NO APROBADA.** Esta corrección elimina una carrera de arranque, pero no sustituye la aceptación funcional de los tres procesos.
+
+
+---
+
+## 40. Dependencia de reconciliación: OperationRequest y Snapshot persistidos — 2026-12-27
+
+### Hallazgo de inspección
+
+La reconciliación SCC no acepta como evidencia suficiente una autorización y un DispatchIntent creados aisladamente. PersistedSnapshotResolver exige además:
+
+1. Una fila durable dispatch_operation_links para el intent.
+2. Una OperationRequest persistida recuperable desde SQLiteStore.
+3. Coincidencia de proyecto, tarea, acción opportunity.evaluate, idempotency key, authorization_id, dispatch_intent_ref y plan_id.
+4. Recomputación del digest canónico de despacho sobre la OperationRequest, sin dispatch_intent_ref por la circularidad documentada.
+5. Un Project Context Snapshot embebido válido y coincidente, en forma canónica, con el Snapshot inmutable persistido en ProjectContextSnapshotStore.
+6. Coincidencia entre Snapshot digest, contexto de la solicitud e intent aprobado.
+
+Por ello, la fixture de aceptación no puede crear manualmente solo ExecutionAuthorization + DispatchIntent y esperar que el endpoint /reconcile acepte el resultado. Debe pasar por el flujo gobernado que persiste OperationRequest, link y Snapshot, o reproducir exactamente sus contratos de persistencia sin sustituirlos por mocks.
+
+### Decisión de implementación
+
+El runner de tres procesos debe reutilizar el camino SCC existente de operación gobernada y su persistencia canónica. No crear un segundo registro de autorización, no insertar una fila parcial en dispatch_operation_links y no usar un Snapshot sintético que no esté persistido en el store oficial. El siguiente bloque debe inspeccionar GovernedDispatchCoordinator y sus fixtures de pruebas para construir el caso aceptado mediante sus APIs reales.
+
+### Estado
+
+- Contrato del resolver y dependencias SQLite: inspeccionados.
+- Requisito de OperationRequest + dispatch_operation_links + Snapshot inmutable: confirmado por código.
+- Fixture funcional de operación gobernada multiproceso: todavía no implementada.
+- Reconciliación HTTP integral y replay/restart: no demostrados.
+
+**E2E integral: NO APROBADA.** Este hallazgo evita una fixture artificial que pasaría el despacho pero fallaría legítimamente al reconciliar.
