@@ -2452,3 +2452,49 @@ cada prueba para evitar trasladar resultados entre commits.
 auditorías generales ni rediseños de capacidades ya confirmadas. Avanzar sobre las
 brechas enumeradas y actualizar esta sección solo cuando haya un cambio de código,
 prueba o decisión verificable.
+
+
+## 24.44 Specification Engineering — integración básica por rutas A/B/C
+
+**Fecha:** 2026-12-27  
+**Estado:** integración documental inicial completada; endurecimiento runtime pendiente.
+
+Se incorporó `docs/specification-engineering/` con una guía común y tres plantillas especializadas:
+- `README.md`: método, autoridad, trazabilidad, calidad y límites de integración.
+- `ROUTE-A-TEMPLATE.md`: especificación de producto nuevo.
+- `ROUTE-B-TEMPLATE.md`: baseline AS-IS, impacto y especificación TO-BE de intervención.
+- `ROUTE-C-TEMPLATE.md`: especificación integrada con partición persistente NEW/EXISTING/SHARED.
+
+### 24.44.1 Principios de integración
+
+1. La selección de plantilla depende de la ruta ya clasificada por el proceso canónico; Specification Engineering no vuelve a clasificar ni altera el contrato de ruta.
+2. Los agentes especialistas producen propuestas y evidencia referenciada. La revisión técnica independiente verifica consistencia. SCC conserva la decisión y aprobación.
+3. Los documentos de especificación no crean Snapshot, autorización ni dispatch. Se conectan al Design Standard y al proceso de autorización existente cuando alcanzan sus gates.
+4. CAYU 0.28.0 sigue siendo el único motor operativo; no se incorpora Spec Kit CLI ni Spec Kitty como motor paralelo.
+5. No se crea una base de datos ni un registry adicional. SQLite y las fuentes de verdad existentes permanecen.
+6. Ruta B conserva la baseline del activo existente, análisis de impacto, compatibilidad, migración y regresión. Se respeta la correspondencia de sus agrupaciones especializadas con fases canónicas documentada en `ROUTE_B_EXISTING_PRODUCT.md`.
+7. Ruta C conserva identidad, alcance, responsables y dependencias de workstreams NEW/EXISTING/SHARED a lo largo de su cadena; la especificación integrada no fusiona ni sustituye las decisiones SCC por workstream.
+
+### 24.44.2 Fuentes de patrones
+
+| Fuente | Uso básico adoptado | No adoptado |
+|---|---|---|
+| GitHub Spec Kit | SDD, aclaración, análisis de consistencia, checklist y separación spec/plan/tasks | CLI/lifecycle paralelo |
+| Spec Kitty | Referencia para paquetes de trabajo y revisión trazable | Orquestador, tablero o gestor de worktrees |
+| Docker Sandbox Kit Spec | Referencia para contratos de capacidades y conformance de sandboxes | Generador general de requisitos o runtime nuevo |
+| dceoy/speckit-agent-skills | Baseline, specify, clarify, analyze, checklist y converge como patrones de skills | Duplicación de integraciones por runtime |
+| MartyBonacci/spec-kit-extensions | Impact analysis, modificación, bugfix, refactor, hotfix y deprecación | Dependencia runtime externa |
+
+No se copió código de terceros en esta integración inicial. Las plantillas y reglas se redactaron para SCC-CAYU. Cualquier incorporación futura de código debe pasar revisión de licencia, procedencia, seguridad, compatibilidad y mantenimiento.
+
+### 24.44.3 Alcance real y límites
+
+**Completado:** guía canónica, plantillas A/B/C, requisitos mínimos, estructura de evidencia, checklist metodológico, reglas de revisión y separación de autoridad.
+
+**Pendiente de endurecimiento:** esquema estructurado versionado, validación automática, integración runtime con agentes/Design Standard, persistencia gobernada de especificaciones de producto, enlaces automáticos requisito→tarea→prueba→evidencia y pruebas de integración/E2E.
+
+No declarar todavía un generador automático de especificaciones ni una integración runtime completa. Esta entrega es una base documental operativa para que los agentes la utilicen de forma controlada y para que el siguiente endurecimiento se apoye en contratos explícitos.
+
+### 24.44.4 Criterio de continuidad
+
+Usar las plantillas existentes y no volver a diseñar el formato desde cero. El siguiente cambio debe identificar la interfaz runtime más pequeña para que CAYU invoque la capacidad y reciba un expediente estructurado, reutilizando los contratos y almacenes existentes. No crear agentes, stores o registries paralelos si las capacidades actuales pueden absorber esta responsabilidad.
