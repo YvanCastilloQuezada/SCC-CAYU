@@ -9,6 +9,7 @@ from cayu.artifacts import LocalArtifactStore
 from app import build_app
 from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 from opc_agents.scc_authorization import VerifiedSCCAuthorization
+from opc_agents.opportunity_digest import opportunity_request_digest
 
 
 PROJECT_ID = "PROJECT-SCRIPTED-E2E"
@@ -140,6 +141,7 @@ def test_real_opportunity_workflow_with_scripted_provider_and_artifact_readback(
             "source": "scripted-cayu-workflow-test",
         },
     }
+    request["request_digest"] = opportunity_request_digest(request)
 
     async def scenario():
         async with build_app(
