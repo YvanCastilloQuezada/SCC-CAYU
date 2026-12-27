@@ -140,8 +140,19 @@ async def execute_specification_plan(
                 )
             status = _status(task)
             if status in {"failed", "cancelled", "canceled", "rejected"}:
+                # Preserve the durable task failure reason at the coordinator
+                # boundary. Do not dump task input, prompts or model output.
+                failure_detail = (
+                    getattr(task, "error", None)
+                    or getattr(task, "failure_reason", None)
+                    or getattr(task, "last_error", None)
+                )
+                if isinstance(failure_detail, Mapping):
+                    failure_detail = failure_detail.get("message") or failure_detail.get("error")
+                if not isinstance(failure_detail, str) or not failure_detail.strip():
+                    failure_detail = "no durable failure detail exposed by TaskStore"
                 raise SpecificationCoordinationError(
-                    f"specialist task {task_id} ended with status {status}"
+                    f"specialist task {task_id} ended with status {status}: {failure_detail[:500]}"
                 )
             if status in {"completed", "succeeded", "success"}:
                 completed[task_id] = task
