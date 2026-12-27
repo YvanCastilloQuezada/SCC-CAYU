@@ -112,7 +112,12 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "authorization_ref", "dispatch_intent_ref", "request_digest",
             "idea", "context",
         }
-        route_c = {"snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids"}
+        route_c = {
+            "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
+            # SCC attaches the exact persisted Snapshot after validating the
+            # approved authorization; CAYU must retain it in the native task input.
+            "project_context_snapshot",
+        }
         supplied = set(payload)
         if (
             not required.issubset(supplied)
