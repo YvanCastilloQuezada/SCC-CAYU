@@ -39,6 +39,36 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
         ensure_ascii=False,
     ).lower()
 
+    if "scc.specification.contribution.v1" in rendered or "structured specialist contribution" in rendered:
+        return {
+            "contract": "scc.specification.contribution.v1",
+            "project_id": "PROJECT-SPEC-E2E",
+            "request_id": "REQUEST-SPEC-E2E",
+            "route": "A",
+            "contributor_agent_id": "sdlc.business_analyst",
+            "contribution_id": "contribution:e2e-business-analysis",
+            "scope": "Functional requirements for the governed service request flow.",
+            "requirements": [{
+                "requirement_id": "E2E-001",
+                "statement": "The system shall persist each accepted request with a stable unique identifier.",
+                "requirement_type": "FUNCTIONAL",
+                "priority": "MUST",
+                "source_refs": ["evidence:intake-001"],
+                "acceptance_criteria": ["An integration test creates a request and reads the same stable identifier."],
+                "verification_method": "Automated integration test against the durable TaskStore.",
+                "component_refs": ["component:request-api"],
+                "depends_on": [],
+            }],
+            "evidence_refs": ["evidence:intake-001"],
+            "dependencies": [],
+            "workstream_id": "",
+            "workstream_kind": "",
+            "existing_asset_id": "",
+            "assumptions": ["The test intake evidence is authoritative within this isolated E2E fixture."],
+            "unknowns": ["Production deployment topology is outside this test."],
+            "version": "1.0.0",
+        }
+
     if any(marker in rendered for marker in (
         "independent quality review",
         "audita de forma independiente la coherencia del expediente",
@@ -124,14 +154,14 @@ def build_app():
     provider = _CrossProcessScriptedProvider()
     app = build_production_app(provider=provider, artifact_store=artifact_store)
     # The production GPU registration is intentionally left unconfigured. These
-    # six test agents all use the deterministic provider and do not contact GPUs.
+    # test agents all use the deterministic provider and do not contact GPUs.
     for name in (
         "opc.strategy",
         "sdlc.technical_feasibility",
         "sdlc.financial_feasibility",
         "sdlc.red_team",
         "sdlc.committee_moderator",
-        "scc.reviewer",
+        "scc.reviewer",\n        "sdlc.business_analyst",
     ):
         app.register_agent(
             AgentSpec(name=name, model="scc-e2e-deterministic", provider_name=provider.name)
