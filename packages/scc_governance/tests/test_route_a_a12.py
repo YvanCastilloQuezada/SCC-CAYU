@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from scc_core import route_a_a12
-from scc_core.errors import ConflictError
+from scc_core.errors import ConflictError, ValidationError
 from scc_core.route_a_ledger import ROUTE_A_PHASE_IDS, SQLiteRouteALedger
 
 
