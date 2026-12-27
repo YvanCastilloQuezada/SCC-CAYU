@@ -2104,3 +2104,38 @@ El harness ya compone el envío idempotente de un encargo previamente autorizado
 ## Contratos de las 15 capacidades — 2026-12-27
 
 Referencia canónica: `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`. Contiene contratos C01–C15, owners, operaciones, entradas/salidas, invariantes, eventos, rechazos, evidencia y brechas. El registro consolida; no reemplaza contratos de dominio ni prueba ejecución E2E.
+
+## 43. Un propietario del ciclo de envío y replay nativo de CAYU — 2026-12-27
+
+### Hallazgo
+
+La inspección conjunta de `api.py`, `cayu-app/integrations/http/__init__.py`, `cayu-app/operations/opportunity_dispatch.py` y `packages/opc_agents/src/opc_agents/scc_dispatch.py` mostró que el endpoint HTTP SCC reclamaba el DispatchIntent y lo marcaba como `SUBMISSION_STARTED` antes de llamar a CAYU. Sin embargo, el endpoint nativo de CAYU vuelve a consultar el intent y ejecuta su propio `claim_intent` / `claim_submission_recovery`, `mark_submission_started` y `record_runtime_submission`.
+
+Esa doble propiedad del mismo ciclo podía hacer que CAYU encontrara una concesión SCC todavía activa y rechazara el despacho. También era incorrecto que SCC devolviera inmediatamente un intent `SUBMITTED` con runtime ID sin exigir a CAYU la comprobación de su recibo durable de creación nativa.
+
+### Corrección implementada
+
+- SCC conserva la validación de autorización, Snapshot, digest y límites de presupuesto.
+- SCC persiste una única OperationRequest y su vínculo durable con el DispatchIntent, reutilizando el registro idempotente existente.
+- SCC deja de reclamar y marcar `SUBMISSION_STARTED` antes de llamar a CAYU.
+- CAYU queda como propietario único del ciclo de claim/fencing y de la creación/replay nativo.
+- Un replay HTTP exacto vuelve a CAYU incluso si el intent ya tiene runtime identity. CAYU debe comprobar su TaskCreationOperation receipt y devolver el mismo task ID o rechazar un conflicto de contenido.
+- SCC verifica después de la respuesta que el intent persistido registra `runtime_name=cayu`, el mismo task ID y estado de envío persistido antes de pasar la OperationRequest a `QUEUED`.
+- En un resultado ambiguo, SCC conserva la operación como `UNKNOWN`; un replay exacto puede avanzar `UNKNOWN → QUEUED` únicamente después de la confirmación de CAYU y del readback de identidad.
+
+### Pruebas actualizadas
+
+- La prueba de despacho HTTP simula la transición fenced realizada por CAYU y comprueba replay contra la misma operación SCC.
+- La prueba de resultado ambiguo ahora comprueba recuperación mediante la ruta nativa idempotente de CAYU, no un rechazo permanente ni una nueva operación SCC.
+- La prueba de endpoint de reconciliación que estaba fuera de la clase de tests fue reubicada para que pytest pueda descubrirla.
+
+### Estado y límites
+
+- Cambios de código y pruebas añadidos a PR #63.
+- La ejecución local no se ha realizado desde esta sesión.
+- CI del HEAD que contiene estos cambios: pendiente de resultado confirmado.
+- La prueba de recuperación simulada no sustituye la prueba real del recibo SQLite de CAYU ni el escenario multiproceso con pérdida de respuesta HTTP.
+- La búsqueda de una tarea por intent no se añade: CAYU ya usa el intent como identidad determinista de su operación nativa y debe resolver replay por su recibo durable.
+
+**E2E integral: NO APROBADA.** La corrección elimina la doble propiedad del ciclo de envío en el código SCC y establece el contrato de replay. Falta demostrarlo con CI y con la ejecución multiproceso real SCC HTTP → CAYU HTTP → worker nativo → readback → reconciliación SCC.
+
