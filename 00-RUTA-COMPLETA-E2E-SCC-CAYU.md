@@ -810,3 +810,47 @@ El servidor HTTP no arranca el worker. La inspección del worker en `main` confi
 La investigación debe verificar también que el proceso HTTP y el worker comparten el mismo archivo `cayu-app/data/cayu.db`. El worker no debe apuntar a otra base debido a cwd o configuración divergente. El log vacío previo no prueba por sí solo que exista buffering.
 
 **Estado:** corrección de observabilidad incorporada en rama PR #62; no se ha ejecutado el worker real ni la E2E completa en esta revisión. No declarar la incidencia resuelta hasta demostrar claim y finalización con evidencia de procesos independientes.
+
+
+## Revalidación CI y límites de E2E — 2026-12-27
+
+### CI del HEAD actual de PR #62
+
+Commit: `a3196579c4ddcaf2d49fb19b3ab402abd8f5e4f8`  
+Workflow: `52033666145` — SUCCESS.
+
+- CAYU App: check, pytest y OPC ArtifactStore adapter tests — SUCCESS.
+- SCC Governance — SUCCESS.
+- OPC Agents — SUCCESS.
+- SCC Container build y liveness — SUCCESS.
+
+El test HTTP del entry point CAYU ahora usa SSE realista (chunks, finish_reason, usage tail y [DONE]) y pasa en CI. Esto valida la prueba del proveedor y los jobs enumerados, no una inferencia contra los modelos GPU locales ni una E2E completa de dispatch/worker.
+
+### Frontera de runtime SCC
+
+La inspección de `scc_core/server.py:create_deployment_app` confirma que el factory construye `SCCService(SQLiteStore(...), _UnavailableRuntime())`. Por tanto, el deployment factory no ejecuta dispatch hacia CAYU: `submit` e `inspect` fallan cerrado.
+
+Existe `scc_core/cayu_integration.py:build_cayu_scc_integration`, que construye `CayuHTTPTransport`, `CayuRuntimeAdapter` y `GovernedDispatchCoordinator`. Sin embargo, el bootstrap test confirma que la integración permanece deshabilitada por defecto y usa `DenyByDefaultExecutionPolicy`. No está conectada al factory de deployment.
+
+El contrato genérico de `CayuHTTPTransport` está documentado como esperado, no como verificado contra el host desplegado CAYU 0.28.0. Requiere `/api/task-types`, `/api/tasks` y `/api/tasks/{id}`; hay que demostrar esos endpoints, autenticación, tipo de tarea y persistencia en el host real antes de habilitarlo. El transporte de oportunidad para readback de eventos/artifacts es otro contrato, de solo lectura, y no reemplaza submit.
+
+### Frontera de verificación de Snapshot
+
+La implementación actual de `DesignStandardStore.verify_execution` comprueba:
+- autorización ALLOW vigente y no revocada;
+- intent en estado SUCCEEDED y ligado a esa autorización;
+- igualdad exacta de snapshot_id y snapshot_digest entre Snapshot, autorización e intent;
+- estado ejecutable del Snapshot.
+
+Pero recibe `evidence: dict` del caller y lo persiste como JSON. En esa función no consulta CAYU, no lee ArtifactStore, no verifica un recibo durable ni autentica identidad/claim generation del ejecutor. Por tanto, la función no basta para demostrar ejecución real ni debe ser la única frontera de aceptación.
+
+### Condiciones que siguen bloqueando la aprobación E2E
+
+1. Conectar el runtime adapter real al deployment SCC mediante configuración explícita y fail-closed; no usar Allow/Deny implícitos como sustituto de una política aprobada.
+2. Verificar el contrato HTTP exacto del host CAYU 0.28.0 y la tarea registrada; demostrar que servidor y worker comparten el mismo SQLite persistente y ArtifactStore.
+3. Ejecutar worker nativo independiente y observar claim, autorización, inferencia, completion y receipt persistido.
+4. Hacer readback del recibo desde ArtifactStore y comprobar digest/tamaño, task ID, dispatch intent, autorización, Snapshot ID/digest, runtime execution ID y executor attestation/claim generation.
+5. Hacer que SCC derive la verificación de ese readback autenticado; rechazar evidencia suministrada por caller sin fuente durable, mismatch, replay, identidad no acreditada y claim vencido.
+6. Reabrir SQLite y repetir la reconciliación para demostrar persistencia, idempotencia y correlación.
+
+**Estado de aceptación:** CI de repositorio PASS en el HEAD citado. E2E SCC→CAYU, inferencia GPU local y aceptación de Snapshot permanecen NO APROBADAS. No habilitar producción ni marcar cierre.
