@@ -1887,3 +1887,35 @@ El harness reserva puertos y arranca roles, pero no ofrece todavía un método d
 - Factory determinista con SQLite y ArtifactStore local: implementado.
 - Test funcional SCC HTTP + CAYU HTTP + worker nativo + readback + replay/restart en una sola ejecución: no demostrado; sigue siendo el siguiente bloque de implementación.
 - E2E integral: NO APROBADA.
+
+
+## 37. Contratos HTTP y persistencia para cerrar el escenario E2E — 2026-12-27
+
+### Contratos confirmados en código
+
+- SCC expone lectura de autorización mediante `GET /v1/execution-authorizations/{authorization_id}` y lectura del intent mediante `GET /v1/execution-dispatch-intents/{intent_id}`. Ambas lecturas salen de `ExecutionGovernanceStore` sobre la base SQLite del deployment.
+- CAYU expone `POST /app/internal/scc/opportunity-evaluations`; el endpoint valida el token de dispatch, construye `SCCDispatchClient` desde el entorno y llama a `submit_opportunity_evaluation`.
+- El submitter verifica el intent, reclama/fencea el envío y persiste en SCC la identidad determinista `scc-opportunity-{intent_id}` antes de hacer visible la tarea en CAYU.
+- El worker consulta la autorización y el intent canónicos de SCC antes de ejecutar el workflow; comprueba digest, decisión, expiración/revocación, ámbito, Snapshot y runtime execution ID.
+- CAYU expone lectura autenticada de tarea y de artefacto. El endpoint de artefacto comprueba el recibo contra la tarea, recupera bytes desde el ArtifactStore real, recalcula SHA-256 y devuelve contenido codificado en Base64 para el transporte HTTP.
+- El verificador SCC comprueba el resultado, recibo, identidad del worker y claim generation, así como la identidad y digest del artefacto. El contrato de recibo exige `readback_verified=true`, `verification_status=VERIFIED` y `delivery_status=PUBLISHED`.
+
+### Requisitos de la fixture de integración
+
+La prueba multiproceso debe compartir configuración, no objetos Python:
+
+- SCC: `SCC_DATABASE_PATH` apuntando al SQLite temporal de la prueba; `SCC_API_BEARER_TOKEN` y configuración de workload identity.
+- CAYU HTTP y worker: mismo `SCC_CAYU_E2E_DATA_DIR` para stores SQLite y directorio de artefactos; mismo `SCC_API_BASE_URL`, `SCC_API_BEARER_TOKEN`, `SCC_API_ALLOW_INTERNAL_HTTP=true`; el worker debe consultar el SCC HTTP independiente.
+- CAYU HTTP: `CAYU_SCC_DISPATCH_TOKEN`; el cliente de dispatch necesita `SCC_WORKLOAD_KEY_ID`, `SCC_WORKLOAD_HMAC_SECRET`, `SCC_WORKLOAD_ISSUER`, `SCC_WORKLOAD_PRINCIPAL_ID`, `SCC_WORKLOAD_MOTOR_ID` y audiencia.
+- SCC reconciler/readback: `CAYU_SCC_READBACK_BASE_URL` y `CAYU_SCC_DISPATCH_TOKEN`, apuntando al CAYU HTTP independiente.
+- Los procesos deben iniciarse con el mismo entorno base, sobrescribiendo únicamente puertos/URLs por rol. Las claves de prueba deben ser efímeras y quedar confinadas a `tmp_path`.
+
+### Riesgo que debe verificarse antes de codificar el runner E2E
+
+La integración nativa local por IPC (`build_native_cayu_scc_integration`) es un camino distinto al transporte HTTP que usa el dispatch de oportunidad. No se debe mezclar el socket IPC con el escenario HTTP de tres procesos. Para esta aceptación se utilizarán exclusivamente los endpoints HTTP SCC/CAYU ya descritos y el worker nativo de CAYU como tercer proceso.
+
+El runner aún debe demostrar que el proceso worker termina una tarea real bajo proveedor determinista, que el resultado se observa desde el proceso HTTP CAYU y que SCC puede reconciliarlo desde su propia API. La lectura directa del SQLite por el proceso padre puede servir como comprobación adicional, pero no sustituye los readbacks HTTP.
+
+### Estado actualizado
+
+Los contratos de lectura, dispatch, autorización y readback existen en el código. No se ha agregado todavía el test que orquesta la operación completa con tres procesos reales, ni se ha ejecutado ese escenario. E2E integral: NO APROBADA.
