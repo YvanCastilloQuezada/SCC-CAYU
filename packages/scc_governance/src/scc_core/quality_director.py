@@ -312,7 +312,14 @@ class QualityDirectorStore:
         proof = BudgetLedger(self.database).get_verified_execution_proof(intent)
         project = _text(proof["project_id"], "project_id")
         artifact_ref = f"cayu-evidence:{intent}"
-        digest = _digest(proof["evidence_digest"])
+        proof_digest = proof["evidence_digest"]
+        if isinstance(proof_digest, str) and proof_digest.startswith("sha256:"):
+            proof_digest = proof_digest.removeprefix("sha256:")
+        if not isinstance(proof_digest, str) or len(proof_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in proof_digest
+        ):
+            raise ConflictError("Reconciled execution proof has an invalid evidence digest")
+        digest = proof_digest
         item = QualityAssessment(
             new_id("qca"), project, stage, artifact_ref, digest,
             assessor, utc_now(), canonical_stage_id,
