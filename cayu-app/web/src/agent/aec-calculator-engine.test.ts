@@ -64,6 +64,11 @@ test("enforces expression size and token complexity limits", () => {
   assert.throws(() => evaluateExpression(Array(81).fill("1").join("+")), /límite de complejidad/);
 });
 
+test("accepts surrounding and trailing whitespace without changing the result", () => {
+  close(evaluateExpression("  3 m + 40 cm   ").value, 3.4);
+  close(evaluateExpression(" 2 + 3 * 4 ").value, 14);
+});
+
 test("versioned quantity and calculation result contracts validate strict payloads", () => {
   const quantity = { schema: "quantity.v1", value: 3.4, dimension: [1, 0, 0], siUnit: "m" };
   assert.equal(quantityV1Schema.safeParse(quantity).success, true);
