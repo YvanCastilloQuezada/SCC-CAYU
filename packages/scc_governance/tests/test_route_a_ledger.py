@@ -34,26 +34,28 @@ def _real_db_per_test():
 
 def test_route_a_phase_sequence_is_enforced():
     ledger = SQLiteRouteALedger(str(REAL_DB))
+    _seed_design_phase(1)
     with pytest.raises(RouteALedgerError, match="requires A1 to be ACCEPTED"):
-        ledger.accept(
-            project_id="p1",
-            request_id="r1",
-            phase_id="A2",
-            digest_sha256=_digest(),
-            decided_by="scc",
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A2",
+            digest_sha256=_digest(), decided_by="scc",
         )
 
 
 def test_route_a_accepts_twelve_canonical_phases_in_order():
     ledger = SQLiteRouteALedger(str(REAL_DB))
     for phase in ROUTE_A_PHASE_IDS:
-        ledger.accept(
-            project_id="p1",
-            request_id="r1",
-            phase_id=phase,
-            digest_sha256=_digest(),
-            decided_by="scc",
-        )
+        if phase in {f"A{i}" for i in range(1, 8)}:
+            _seed_design_phase(int(phase[1:]) - 1)
+            ledger.accept_design_phase(
+                project_id="p1", request_id="r1", phase_id=phase,
+                digest_sha256=_digest(), decided_by="scc",
+            )
+        else:
+            ledger.accept(
+                project_id="p1", request_id="r1", phase_id=phase,
+                digest_sha256=_digest(), decided_by="scc",
+            )
     records = ledger.list_for_request(project_id="p1", request_id="r1")
     assert [record.phase_id for record in records] == list(ROUTE_A_PHASE_IDS)
     assert all(record.state == "ACCEPTED" for record in records)
@@ -62,13 +64,17 @@ def test_route_a_accepts_twelve_canonical_phases_in_order():
 def test_route_a_execution_requires_a1_to_a11_accepted():
     ledger = SQLiteRouteALedger(str(REAL_DB))
     for phase in ROUTE_A_PHASE_IDS[:10]:
-        ledger.accept(
-            project_id="p1",
-            request_id="r1",
-            phase_id=phase,
-            digest_sha256=_digest(),
-            decided_by="scc",
-        )
+        if int(phase[1:]) <= 7:
+            _seed_design_phase(int(phase[1:]) - 1)
+            ledger.accept_design_phase(
+                project_id="p1", request_id="r1", phase_id=phase,
+                digest_sha256=_digest(), decided_by="scc",
+            )
+        else:
+            ledger.accept(
+                project_id="p1", request_id="r1", phase_id=phase,
+                digest_sha256=_digest(), decided_by="scc",
+            )
     with pytest.raises(RouteALedgerError, match="missing: A11"):
         ledger.assert_ready_for_execution(project_id="p1", request_id="r1")
     ledger.accept(
@@ -95,11 +101,12 @@ def test_route_a_rejects_unknown_phase():
 
 def test_route_a_phase_replay_is_idempotent_but_changed_decision_is_rejected():
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    first = ledger.accept(
+    _seed_design_phase(0)
+    first = ledger.accept_design_phase(
         project_id="p1", request_id="r1", phase_id="A1",
         digest_sha256=_digest(), decided_by="scc",
     )
-    replay = ledger.accept(
+    replay = ledger.accept_design_phase(
         project_id="p1", request_id="r1", phase_id="A1",
         digest_sha256=_digest(), decided_by="scc",
     )
@@ -115,8 +122,9 @@ def test_route_a_phase_replay_is_idempotent_but_changed_decision_is_rejected():
 @pytest.mark.parametrize("bad_digest", ["A" * 64, "g" * 64, "a" * 63, "a" * 65, ""])
 def test_route_a_rejects_noncanonical_phase_digest(bad_digest):
     ledger = SQLiteRouteALedger(str(REAL_DB))
+    _seed_design_phase(0)
     with pytest.raises(RouteALedgerError, match="lowercase SHA-256"):
-        ledger.accept(
+        ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id="A1",
             digest_sha256=bad_digest, decided_by="scc",
         )
@@ -129,7 +137,7 @@ def test_route_a_rejects_noncanonical_phase_digest(bad_digest):
 def test_route_a_rejects_missing_phase_identity(field, value):
     ledger = SQLiteRouteALedger(str(REAL_DB))
     args = {
-        "project_id": "p1", "request_id": "r1", "phase_id": "A1",
+        "project_id": "p1", "request_id": "r1", "phase_id": "A8",
         "digest_sha256": _digest(), "decided_by": "scc",
     }
     args[field] = value
@@ -142,14 +150,16 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
     from concurrent.futures import ThreadPoolExecutor
 
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    ledger.accept(
-        project_id="p-concurrent", request_id="r-concurrent", phase_id="A1",
-        digest_sha256=_digest(), decided_by="scc",
-    )
+    for phase_index in range(7):
+        _seed_design_phase(phase_index, digest=_digest())
+        ledger.accept_design_phase(
+            project_id="p-concurrent", request_id="r-concurrent",
+            phase_id=f"A{phase_index + 1}", digest_sha256=_digest(), decided_by="scc",
+        )
 
     def accept_a2():
         return ledger.accept(
-            project_id="p-concurrent", request_id="r-concurrent", phase_id="A2",
+            project_id="p-concurrent", request_id="r-concurrent", phase_id="A8",
             digest_sha256="b" * 64, decided_by="scc",
         )
 
@@ -157,10 +167,10 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
         results = list(pool.map(lambda _: accept_a2(), range(16)))
 
     assert len({record.decided_at for record in results}) == 1
-    assert all(record.phase_id == "A2" for record in results)
+    assert all(record.phase_id == "A8" for record in results)
     assert len(ledger.list_for_request(
         project_id="p-concurrent", request_id="r-concurrent"
-    )) == 2
+    )) == 8
 
 
 def _seed_design_phase(phase: int, *, status: str = "READY", digest: str | None = None,
@@ -231,4 +241,13 @@ def test_route_a_a1_to_a7_rejects_blocked_design_phase():
         ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id="A1",
             digest_sha256=digest, decided_by="scc",
+        )
+
+
+def test_route_a_direct_ledger_accept_cannot_bypass_a1_to_a7_evidence_gate():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    with pytest.raises(RouteALedgerError, match="must be accepted through accept_design_phase"):
+        ledger.accept(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256=_digest(), decided_by="scc",
         )
