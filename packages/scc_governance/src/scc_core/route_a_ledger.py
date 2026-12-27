@@ -249,10 +249,10 @@ class SQLiteRouteALedger:
         self, *, project_id: str, request_id: str, phase_id: str,
         digest_sha256: str, decided_by: str,
     ) -> RouteAPhaseRecord:
-        """Accept canonical A1..A7 only when bound to persisted DesignStandard evidence.
+        """Accept canonical A1..A10 only when bound to persisted DesignStandard evidence.
 
-        DesignStandard phase indexes are zero-based (0..6); canonical Route A
-        identifiers are one-based (A1..A7). This method deliberately requires
+        DesignStandard phase indexes are zero-based (0..9); canonical Route A
+        identifiers are one-based (A1..A10). This method deliberately requires
         both stores to share the same SQLite database and refuses orphan digests.
         """
         index = self._phase_index(phase_id)
