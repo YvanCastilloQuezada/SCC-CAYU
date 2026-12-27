@@ -17,6 +17,7 @@ from opc_agents.specification_contribution import (
 )
 from operations.specification_tasks import (
     SPECIFICATION_CONTRIBUTION_TASK, SPECIFICATION_TASK_MAX_RESTARTS,
+    _json_value as _normalize_json_value,
 )
 
 
@@ -110,6 +111,9 @@ def specification_task_handler(app: CayuApp):
             "manifest_digest_sha256": completed["manifest_digest_sha256"],
             "contribution": contribution,
         }
+        # dataclasses.asdict preserves tuple fields; CAYU durable task results
+        # require portable JSON arrays, so normalize the entire result before write.
+        result = _normalize_json_value(result)
         await complete_managed_task(current_app.task_store, task, worker_id, result)
         _worker_log("task_completed", task_id=task.id, worker_id=worker_id,
                     manifest_digest_sha256=result["manifest_digest_sha256"])
