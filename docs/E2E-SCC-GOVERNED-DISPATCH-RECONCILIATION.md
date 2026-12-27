@@ -17,13 +17,15 @@ must already exist in SCC and must be supplied by their persisted identifiers.
 - Exact replay of the identical SCC request and assertion of stable CAYU task
   and dispatch-intent identities.
 - Readback of the persisted SCC dispatch intent and its original authorization.
-- Exact Snapshot ID and SHA-256 binding checks before reconciliation.
+- Full correlation checks across project, plan, task, request digest, authorization, Snapshot ID/digest, authorized workstreams, and CAYU runtime task identity.
+- Exact Snapshot ID and SHA-256 binding checks before reconciliation and again in the final intent projection.
 - Native CAYU terminal-task wait and authenticated artifact readback using the
   existing helpers, including receipt and content-digest verification.
 - Reconciliation through
   `POST /v1/execution-dispatch-intents/{intent_id}/reconcile`.
 - Final SCC intent readback requiring `SUCCEEDED` and preserving the original
-  authorization, intent, Snapshot, digest, and runtime execution identity.
+  authorization, intent, project/plan/task scope, request digest, Snapshot,
+  authorized workstreams, and runtime execution identity.
 - Unit coverage for successful orchestration, replay identity substitution,
   and Snapshot substitution.
 
@@ -70,4 +72,7 @@ increment is considered validated.
 
 ## Status
 
-Implementation added; remote CI and local E2E execution are not yet verified.
+Implementation and stronger readback assertions added. The earlier CI run
+validated the previous code HEAD, not these latest commits. The latest code
+HEAD still requires a new green CI run; no live three-process E2E has been
+executed in this remote-edit session.
