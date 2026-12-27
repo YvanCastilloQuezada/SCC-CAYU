@@ -362,3 +362,18 @@ def test_worker_readiness_wait_rejects_early_process_exit():
         assert "exited before readiness marker" in str(exc)
     else:
         raise AssertionError("worker startup must fail when the process exits before readiness")
+
+def test_worker_readiness_wait_accepts_marker_after_preflight(tmp_path):
+    from e2e_support.orchestrator import wait_for_file
+
+    marker = tmp_path / "worker.ready"
+    marker.write_text("ready\\n", encoding="utf-8")
+
+    class RunningProcess:
+        returncode = None
+        stderr = None
+
+        def poll(self):
+            return None
+
+    wait_for_file(marker, RunningProcess(), timeout=0.1)
