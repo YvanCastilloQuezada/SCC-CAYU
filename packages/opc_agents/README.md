@@ -192,3 +192,21 @@ request, verify its authorization receipt, and only then call the CAYU enqueue
 adapter. The enqueue function is not an authorization mechanism and must not be
 exposed directly to untrusted HTTP callers. See
 docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md and docs/SCC_CAYU_OPPORTUNITY_WORKER.md.
+
+
+## Specification Engineering (Route A/B/C)
+
+The initial route-specific specification method and templates are maintained in
+[`docs/specification-engineering/README.md`](../../docs/specification-engineering/README.md).
+Use the matching template only after the canonical intake process has selected
+the route:
+
+- Route A: new product specification.
+- Route B: existing-product baseline, impact analysis and target-state intervention.
+- Route C: integrated specification that preserves NEW/EXISTING/SHARED workstream identity.
+
+OPC specialists may draft and analyze specifications. Their output is a proposal:
+it does not constitute SCC approval, a frozen Snapshot, execution authorization,
+or dispatch. CAYU 0.28.0 remains the sole operational engine and SCC remains the
+governance authority. The current integration is document/template level; runtime
+generation and automated traceability are explicitly pending.
