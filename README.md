@@ -60,6 +60,7 @@ The integration uses CAYU 0.28.0 native tasks, one recoverable worker and Artifa
 - [Governed reconciliation, QCID event evidence and executor-identity boundary](docs/governance/SCC_OPPORTUNITY_RECONCILIATION_WORKER.md)
 - [Project intake and agent routing](docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md)
 - [Project Director monitoring, schedule and optimization contracts](docs/PROJECT_DIRECTOR_MONITORING_AND_SCHEDULE.md)
+- [Master schedule governance and standards alignment](docs/PROJECT_MASTER_SCHEDULE_GOVERNANCE.md)
 - [Project Director system master handoff](MASTER-PROJECT-HANDOFF.md)
 - [Executable design standard enforcement](docs/DESIGN_STANDARD_ENFORCEMENT.md)
 - [Dual-GPU six-agent runbook](docs/DUAL_GPU_OPPORTUNITY_RUNBOOK.md)
