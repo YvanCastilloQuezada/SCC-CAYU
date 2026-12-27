@@ -617,8 +617,11 @@ def test_governed_dispatch_recovers_when_first_http_response_is_lost(monkeypatch
     }
     calls = []
 
-    def fake_http_json(method, url, *, body=None, bearer_token=None, timeout=10.0):
-        calls.append((method, url, body, bearer_token, timeout))
+    def fake_http_json(
+        method, url, *, body=None, bearer_token=None,
+        user_authorization_token=None, timeout=10.0,
+    ):
+        calls.append((method, url, body, bearer_token, user_authorization_token, timeout))
         if len(calls) == 1:
             # The remote SCC may have committed the dispatch before the
             # connection failed; the caller must replay the identical request.
@@ -641,6 +644,7 @@ def test_governed_dispatch_recovers_when_first_http_response_is_lost(monkeypatch
     assert len(calls) == 2
     assert calls[0] == calls[1]
     assert calls[0][2] is payload
+    assert calls[0][4] is None
 
 
 def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(monkeypatch):
@@ -713,8 +717,11 @@ def test_scc_governed_http_cycle_dispatches_replays_and_reconciles_same_intent(m
         (200, final_intent),
     ])
 
-    def fake_http_json(method, url, *, body=None, bearer_token=None, timeout=10.0):
-        calls.append((method, url, body, bearer_token))
+    def fake_http_json(
+        method, url, *, body=None, bearer_token=None,
+        user_authorization_token=None, timeout=10.0,
+    ):
+        calls.append((method, url, body, bearer_token, user_authorization_token))
         return next(responses)
 
     monkeypatch.setattr(orchestrator, "http_json", fake_http_json)
