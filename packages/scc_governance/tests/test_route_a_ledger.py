@@ -91,3 +91,21 @@ def test_route_a_rejects_unknown_phase():
             digest_sha256=_digest(),
             decided_by="scc",
         )
+
+
+def test_route_a_phase_replay_is_idempotent_but_changed_decision_is_rejected():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    first = ledger.accept(
+        project_id="p1", request_id="r1", phase_id="A1",
+        digest_sha256=_digest(), decided_by="scc",
+    )
+    replay = ledger.accept(
+        project_id="p1", request_id="r1", phase_id="A1",
+        digest_sha256=_digest(), decided_by="scc",
+    )
+    assert replay == first
+    with pytest.raises(RouteALedgerError, match="immutable decision"):
+        ledger.accept(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256="b" * 64, decided_by="scc",
+        )

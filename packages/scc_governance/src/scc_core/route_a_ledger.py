@@ -124,19 +124,22 @@ class SQLiteRouteALedger:
                 raise RouteALedgerError(
                     f"Route A phase {phase_id} requires {previous} to be ACCEPTED first"
                 )
-        decided_at = datetime.now(timezone.utc).isoformat()
         with self._connect() as conn:
+            prior = conn.execute(
+                "SELECT * FROM route_a_phase_records WHERE project_id=? AND request_id=? AND phase_id=?",
+                (project_id, request_id, phase_id),
+            ).fetchone()
+            if prior is not None:
+                if (prior["state"] == "ACCEPTED"
+                        and prior["digest_sha256"] == digest_sha256
+                        and prior["decided_by"] == decided_by):
+                    return RouteAPhaseRecord(**dict(prior))
+                raise RouteALedgerError(f"Route A phase {phase_id} already has an immutable decision")
+            decided_at = datetime.now(timezone.utc).isoformat()
             conn.execute(
-                """
-                INSERT INTO route_a_phase_records
-                    (project_id, request_id, phase_id, route, state, digest_sha256, decided_by, decided_at)
-                VALUES (?, ?, ?, 'ROUTE_A', 'ACCEPTED', ?, ?, ?)
-                ON CONFLICT(project_id, request_id, phase_id) DO UPDATE SET
-                    state='ACCEPTED',
-                    digest_sha256=excluded.digest_sha256,
-                    decided_by=excluded.decided_by,
-                    decided_at=excluded.decided_at
-                """,
+                "INSERT INTO route_a_phase_records "
+                "(project_id, request_id, phase_id, route, state, digest_sha256, decided_by, decided_at) "
+                "VALUES (?, ?, ?, 'ROUTE_A', 'ACCEPTED', ?, ?, ?)",
                 (project_id, request_id, phase_id, digest_sha256, decided_by, decided_at),
             )
             conn.commit()
