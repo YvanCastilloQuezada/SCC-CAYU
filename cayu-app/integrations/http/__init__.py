@@ -339,7 +339,7 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             or readback.metadata.metadata.get("snapshot_id")
                 != receipt.get("snapshot_id")
             or readback.metadata.metadata.get("snapshot_digest")
-                != receipt.get("snapshot_digest")
+                != (task.input.get("context") or {}).get("snapshot_digest")
         ):
             raise HTTPException(status_code=409, detail="artifact readback integrity mismatch")
         return {
@@ -352,7 +352,7 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "content_digest_sha256": content_digest,
             "dossier_digest_sha256": receipt.get("dossier_digest_sha256"),
             "snapshot_id": receipt.get("snapshot_id"),
-            "snapshot_digest": receipt.get("snapshot_digest"),
+            "snapshot_digest": receipt.get("snapshot_digest_sha256"),
             "receipt": receipt,
             "content_base64": base64.b64encode(readback.content).decode("ascii"),
         }
