@@ -433,6 +433,7 @@ class PersistedSnapshotResolver:
         self.database = str(database)
         self.operation_store = SQLiteStore(self.database)
         self.snapshot_store = ProjectContextSnapshotStore(self.database)
+        self.governance = ExecutionGovernanceStore(self.database)
 
     def __call__(self, intent: DispatchIntent) -> dict[str, Any]:
         with closing(sqlite3.connect(self.database, timeout=10.0)) as conn:
@@ -450,6 +451,7 @@ class PersistedSnapshotResolver:
             raise ConflictError(
                 "Durable dispatch link does not resolve to a valid persisted OperationRequest"
             ) from exc
+        authorization = self.governance.get_authorization(intent.authorization_id)
         if (
             request.project_id != intent.project_id
             or request.task_id != intent.task_id
@@ -458,10 +460,14 @@ class PersistedSnapshotResolver:
             or request.idempotency_key != intent.idempotency_key
             or row["request_digest"] != intent.request_digest
             or request.payload.get("authorization_id") != intent.authorization_id
+            or request.payload.get("authorization_request_digest") != authorization.request_digest
             or request.payload.get("dispatch_intent_ref") != intent.intent_id
             or request.payload.get("plan_id") != intent.plan_id
+            or authorization.snapshot_id != intent.snapshot_id
+            or authorization.snapshot_digest_sha256 != intent.approved_snapshot_digest
+            or authorization.authorized_workstream_ids != intent.authorized_workstream_ids
         ):
-            raise ConflictError("Persisted OperationRequest identity does not match dispatch intent")
+            raise ConflictError("Persisted OperationRequest identity does not match dispatch intent and authorization")
         # dispatch_intent_ref is a post-allocation correlation field. It is
         # intentionally excluded from the dispatch digest to avoid a circular
         # dependency between intent identity and the digest stored on that intent.
@@ -569,7 +575,9 @@ class SCCOpportunityReconciliationAdapter:
             or authorization.project_id != before.project_id
             or authorization.plan_id != before.plan_id
             or authorization.task_id != before.task_id
-            or authorization.request_digest != before.approved_snapshot_digest
+            or authorization.snapshot_id != before.snapshot_id
+            or authorization.snapshot_digest_sha256 != before.approved_snapshot_digest
+            or authorization.authorized_workstream_ids != before.authorized_workstream_ids
         ):
             raise ConflictError(
                 "Persisted execution authorization does not match dispatch intent scope or approved Snapshot"
