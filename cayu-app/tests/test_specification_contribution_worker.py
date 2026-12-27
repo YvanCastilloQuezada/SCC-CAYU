@@ -142,3 +142,18 @@ def test_specification_contribution_executes_through_cayu_worker_and_validates()
         finally:
             await app.aclose()
     asyncio.run(exercise())
+
+def test_cayu_cli_discovers_the_declared_specification_worker_entrypoint():
+    """The native CLI resolves this worker from the canonical project config."""
+    from pathlib import Path
+
+    from cayu.cli.worker import _load_worker_target, resolve_worker_project
+
+    project_root = Path(__file__).resolve().parents[1]
+    configured = resolve_worker_project("specification", start=project_root)
+
+    assert configured.root == project_root
+    assert configured.worker_target == "operations.specification_worker:run_specification_worker"
+    assert configured.processes == 1
+    target = _load_worker_target(configured.worker_target, name="specification")
+    assert target is run_specification_worker
