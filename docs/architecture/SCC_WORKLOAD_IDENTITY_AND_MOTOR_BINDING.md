@@ -1,7 +1,7 @@
 # SCC workload identity and motor binding contract
 
-**Review date:** 2026-12-20  
-**Status:** Architecture contract proposal; not an identity-provider implementation.  
+**Review date:** 2026-12-27  
+**Status:** Implementation-aligned normative architecture contract; production qualification and full cross-process E2E acceptance remain open.  
 **Scope:** SCC API PRs #12 and #13, PR #14 for comparison, and the SCC-CAYU PR #7 client boundary.
 
 ## 1. Decision
@@ -317,3 +317,80 @@ separada de la base SQLite CAYU, con tres procesos independientes:
 
 Hasta que esta prueba se ejecute y deje evidencia reproducible, el gate de
 E2E empresarial permanece abierto.
+
+
+## 11. Contratos normativos desglosados — 2026-12-27
+
+La revisión detectó que el documento mezclaba análisis histórico de PR #13,
+arquitectura deseada, contrato de credenciales y ciclo operativo. Para evitar
+interpretaciones incompatibles, se separan ahora los contratos de interfaz
+necesarios sin crear otro sistema de identidad ni otro dispatcher:
+
+1. **Identidad y binding:** [SCC-WORKLOAD-IDENTITY-CONTRACT.md](../contracts/SCC-WORKLOAD-IDENTITY-CONTRACT.md)
+   define identidad canónica, token HMAC, configuración de ambos lados,
+   rutas protegidas, Motor Registry, fallos y pruebas de conformidad.
+2. **Ciclo dispatch–receipt–reconciliation:**
+   [SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md](../contracts/SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md)
+   define autoridad, secuencia, correlación, replay, worker, receipt v2,
+   readback, reconciliación, persistencia y recuperación.
+3. **Registro maestro C01–C15:**
+   [SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md](../SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md)
+   mantiene la vista consolidada de capacidades y sus owners.
+
+### 11.1 Decisión de precedencia
+
+- Las secciones de PR #12/#13 y la sección histórica titulada “Confirm(ed)
+  implementation defect in SCC PR #13” conservan valor como auditoría de
+  aquellas revisiones. No describen el estado actual del branch.
+- Las secciones 10.1–10.4 y los dos contratos normativos nuevos describen la
+  interfaz vigente que debe implementarse y probarse.
+- Ante contradicción, el código de la rama y los contratos normativos vigentes
+  prevalecen sobre las recomendaciones históricas; una divergencia del código
+  frente al contrato se registra como defecto, no se resuelve mediante
+  documentación solamente.
+
+### 11.2 Contratos necesarios y alcance
+
+C13 ya contiene Snapshot, autorización, HMAC y workload identity. El nuevo
+contrato de identidad desglosa los detalles de interoperabilidad necesarios:
+token wire format, variables de entorno, permisos, Motor Registry, ownership
+derivado y pruebas negativas. No crea un C16 ni un segundo registro de
+capacidad.
+
+C14 ya contiene native dispatch, receipt v2 y reconciliación. El nuevo contrato
+de ciclo de vida precisa el orden, las claves de correlación, replay, readback,
+reconciliación y crash recovery. Tampoco crea un segundo dispatcher.
+
+C15 conserva el criterio de aceptación E2E: una corrida automatizada real que
+cruce los tres procesos y cierre reconciliación SCC. Los helpers con mocks y el
+test que solo arranca los tres procesos no satisfacen C15.
+
+### 11.3 Estado comprobado y límites
+
+La inspección del branch confirma código para:
+- resolver HMAC configurado por SCC_WORKLOAD_TOKEN_KEYS;
+- verificar firma, issuer, subject, motor, audience, TTL y JTI anti-replay;
+- resolver workload principal para las cuatro mutaciones de lifecycle;
+- exigir execution:worker y derivar worker ownership desde issuer/principal;
+- persistir motor/binding en Motor Registry SQLite;
+- emitir tokens desde SCCDispatchClient para cada lifecycle request.
+
+No se declara por ello que la identidad esté cualificada para producción.
+Provisioning administrativo real, rotación/revocación operativa de secretos,
+despliegue seguro y prueba integrada cross-process siguen necesitando evidencia.
+
+### 11.4 Secuencia obligatoria de cierre
+
+1. Mantener el resolver humano separado del resolver de workload.
+2. Sembrar motor y binding en SCC por una ruta administrativa de test explícita.
+3. Crear Snapshot, autorización e intent originales en SCC, una sola vez.
+4. Ejecutar dispatch/replay, worker, receipt y artifact mediante procesos HTTP/worker reales.
+5. Reconciliar desde SCC con principal humano de desarrollo separado.
+6. Reiniciar procesos y comprobar recuperación SQLite sin nueva autorización
+   ni tarea duplicada.
+7. Registrar comandos, resultados, IDs, digests y readback en documentación
+   canónica después de ejecutar la prueba.
+
+No se debe cambiar el runtime fail-closed ni fabricar decisiones para cerrar
+el gate. El contrato define la aceptación; no sustituye la evidencia de
+ejecución.
