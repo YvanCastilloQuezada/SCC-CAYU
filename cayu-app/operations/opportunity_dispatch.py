@@ -45,7 +45,6 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
         result.pop("authorization_request_digest")
     route_c_fields = (
         "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
-        "project_context_snapshot",
     )
     supplied = [field for field in route_c_fields if field in request]
     if supplied and len(supplied) != len(route_c_fields):
@@ -78,26 +77,27 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
                 )
             context[context_field] = expected_value
         result["context"] = context
-        project_snapshot = request.get("project_context_snapshot")
-        if not isinstance(project_snapshot, Mapping):
-            raise SCCDispatchSubmissionError(
-                "Route C dispatch requires the exact persisted project context Snapshot"
-            )
-        if (
-            project_snapshot.get("snapshot_id") != snapshot_id
-            or project_snapshot.get("snapshot_digest") not in {
-                snapshot_digest, f"sha256:{snapshot_digest}"
-            }
-        ):
-            raise SCCDispatchSubmissionError(
-                "Route C project context Snapshot does not match its authorized ID and digest"
-            )
         result.update({
             "snapshot_id": snapshot_id,
             "snapshot_digest_sha256": snapshot_digest,
             "authorized_workstream_ids": list(workstreams),
-            "project_context_snapshot": dict(project_snapshot),
         })
+        project_snapshot = request.get("project_context_snapshot")
+        if project_snapshot is not None:
+            if not isinstance(project_snapshot, Mapping):
+                raise SCCDispatchSubmissionError(
+                    "Route C project context Snapshot must be an object"
+                )
+            if (
+                project_snapshot.get("snapshot_id") != snapshot_id
+                or project_snapshot.get("snapshot_digest") not in {
+                    snapshot_digest, f"sha256:{snapshot_digest}"
+                }
+            ):
+                raise SCCDispatchSubmissionError(
+                    "Route C project context Snapshot does not match its authorized ID and digest"
+                )
+            result["project_context_snapshot"] = dict(project_snapshot)
     return result
 
 
