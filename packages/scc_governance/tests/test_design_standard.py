@@ -404,6 +404,76 @@ def test_authorization_binds_exact_snapshot_and_acceptance(tmp_path):
         )
 
 
+
+def test_a11_rejects_snapshot_from_another_project_or_route(tmp_path):
+    import sqlite3
+
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+    other = SQLiteStore(db).create_project("A11 foreign snapshot scope")
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
+            ("phase-a10-predecessor", other.project_id, "A", 9, "READY",
+             '{"fixture":"phase-9"}', "a" * 64, "owner", "2026-12-27T00:00:00+00:00"),
+        )
+
+    with pytest.raises(ConflictError, match="exact Snapshot for this project and route"):
+        store.record_phase(
+            project_id=other.project_id, route="A", phase=10, status="READY",
+            evidence={
+                "snapshot_id": snapshot.snapshot_id,
+                "snapshot_digest": snapshot.digest,
+                "authorization_id": "authorization-for-other-project",
+            },
+            recorded_by="owner",
+        )
+
+
+def test_a12_rejects_accepted_snapshot_from_another_project(tmp_path):
+    import sqlite3
+
+    db, project, store = setup(tmp_path)
+    complete_design(store, project.project_id, "A")
+    snapshot = store.freeze_baseline(
+        project_id=project.project_id, route="A", created_by="owner"
+    )
+    persist_test_execution_verification(db, snapshot)
+    acceptance_id = store.accept(
+        snapshot_id=snapshot.snapshot_id, snapshot_digest=snapshot.digest,
+        result="ACCEPTED",
+        evidence={
+            "verification_id": "verification-test",
+            "snapshot_id": snapshot.snapshot_id,
+            "snapshot_digest": snapshot.digest,
+            "authorization_id": "authorization-test",
+            "intent_id": "intent-test",
+        },
+        accepted_by="independent-scc-acceptor",
+    )
+    other = SQLiteStore(db).create_project("A12 foreign acceptance scope")
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
+            ("phase-a11-predecessor", other.project_id, "A", 10, "READY",
+             '{"fixture":"phase-11"}', "b" * 64, "owner", "2026-12-27T00:00:00+00:00"),
+        )
+
+    with pytest.raises(ConflictError, match="exact Snapshot, project and route"):
+        store.record_phase(
+            project_id=other.project_id, route="A", phase=11, status="READY",
+            evidence={
+                "snapshot_id": snapshot.snapshot_id,
+                "snapshot_digest": snapshot.digest,
+                "acceptance_id": acceptance_id,
+            },
+            recorded_by="owner",
+        )
+
+
 def test_snapshot_readback_reopens_sqlite_and_verifies_manifest_digest(tmp_path):
     db, project, store = setup(tmp_path)
     complete_design(store, project.project_id, "A")
