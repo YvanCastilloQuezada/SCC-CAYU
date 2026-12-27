@@ -2203,3 +2203,18 @@ Se amplió la prueba de migración del esquema SQLite heredado A/B: después de 
 El cambio está incorporado en el test `packages/opc_agents/tests/test_governance_gate.py`. No se informa PASS porque todavía no se ha obtenido una corrida de CI para el HEAD actual. La prueba de migración no modifica la base de datos de producción: utiliza el fixture aislado del test.
 
 El estado de la integración operativa sigue siendo parcial: el ledger reconoce identidades POLICY, pero el deployment todavía debe inyectar el resolver interno de política y enlazarlo al flujo de decisión de las etapas. La ruta HTTP pública no debe aceptar credenciales de política ni actor_type desde el payload.
+## 47. Evaluación interna de políticas para transiciones de ciclo de vida — 2026-12-27
+
+Se conectó LifecycleGovernanceService al ledger SQLite existente mediante advance_by_policy() y el contrato LifecycleDecisionPolicy. La evaluación de ciclo de vida se mantiene separada de ExecutionPolicy: esta última conserva su responsabilidad de autorizar ejecución CAYU.
+
+Flujo implementado:
+1. Verificar el contrato del dossier y la revisión de la etapa.
+2. Evaluar la política con proyecto, solicitud, ruta, etapa, digest del dossier, decisión de revisión y digest de la revisión.
+3. Resolver la credencial del principal POLICY mediante un callback interno del deployment; no se recibe desde el payload de la petición.
+4. Persistir APPROVED, REJECTED o RETURNED en el ledger canónico, identificando versión de política y justificación.
+5. Crear transición únicamente cuando la decisión POLICY sea APPROVED y la revisión esté dentro de las decisiones de aceptación del contrato.
+6. Derivar claves de idempotencia e identificadores deterministas del alcance y la versión de política.
+
+Se añadieron pruebas para aprobación con transición, devolución durable sin transición y rechazo de intento de aprobar una revisión no aceptada.
+
+Límites: el servicio está implementado y cubierto por pruebas añadidas, pero no se afirma que el deployment haya inyectado el evaluador ni la credencial interna. Tampoco se afirma ejecución local de pytest; debe confirmarse en CI. La ruta HTTP pública no debe exponer la credencial POLICY. La evaluación automática no elimina los contratos de etapa ni la evidencia de revisión.
