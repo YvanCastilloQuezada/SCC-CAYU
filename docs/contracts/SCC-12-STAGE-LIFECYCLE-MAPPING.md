@@ -65,6 +65,74 @@ The route phase catalog and its existing identifiers remain owned by `project_in
 
 `project_route_id` (A/B/C) and any runtime `capability_route_id` are distinct identifiers and must never share a field or be substituted for one another.
 
+
+## 4.1 Explicit mapping from route phases to the enterprise stages
+
+The following is a semantic coverage map, not an assertion that route phase number equals enterprise stage number.
+
+### Route A — new product
+
+| Route A phase | Enterprise stage(s) | Reason |
+|---|---|---|
+| A1 RECEPCION_NECESIDAD | 1 | Intake and continuity. |
+| A2 DISCOVERY_PRODUCTO | 2, 3 | Classification and product discovery. |
+| A3 PREFACTIBILIDAD | 4 | Early viability. |
+| A4 FACTIBILIDAD | 5 | Full feasibility assessment. |
+| A5 DECISION_INVERSION_SCC | 6 | Explicit SCC investment decision. |
+| A6 DEFINICION_PRODUCTO_REQUISITOS | 7 | Scope and requirements definition. |
+| A7 DISENO_UX_UI_ARQUITECTURA | 7 | Detailed design contributes to the approved plan. |
+| A8 SEGURIDAD_INTEGRACION_PRUEBAS | 7, 8 | Design assurance and preparation of the exact baseline. |
+| A9 REVISION_FORMAL_DISENO | 7, 8 | Independent design review before baseline authorization. |
+| A10 ESPECIFICACION_LINEA_BASE | 8 | Snapshot/baseline preparation. |
+| A11 AUTORIZACION_SCC_EJECUCION_CAYU | 8, 9 | SCC authorization, then governed dispatch/execution; the authorization itself is not execution. |
+| A12 VERIFICACION_ACEPTACION_OPERACION | 10, 11, 12 | Results/evidence, independent QCID and acceptance, then operational continuity. |
+
+### Route B — intervention of an existing product
+
+| Route B phase | Enterprise stage(s) | Reason |
+|---|---|---|
+| B1 DIAGNOSTICO_DESCUBRIMIENTO | 1, 2, 3 | Intake, classification, diagnosis and discovery. |
+| B2 EVALUACION_ESTADO_FACTIBILIDAD | 4, 5 | Prefeasibility and feasibility of intervention. |
+| B3 ESTRATEGIA_INTERVENCION | 6 | SCC decision on intervention strategy and scope. |
+| B4 ARQUITECTURA_PLAN_OBJETIVO | 7, 8 | Target definition, plan and execution baseline preparation. |
+| B5 EJECUCION_CONTROLADA | 9 | Governed CAYU execution of authorized changes. |
+| B6 VALIDACION_ACEPTACION | 10, 11 | Results, evidence, independent quality verification and acceptance. |
+| B7 OPERACION_EVOLUCION | 12 | Operational handoff, continuity and next evolution cycle. |
+
+### Route C — hybrid incorporation of new and existing capabilities
+
+| Route C phase | Enterprise stage(s) | Reason |
+|---|---|---|
+| C1 RECEPCION_ENCARGO_HIBRIDO | 1 | Intake and continuity. |
+| C2 CLASIFICACION_PARTICION_WORKSTREAMS | 2 | Classification and workstream partition. |
+| C3 DISCOVERY_CAPACIDAD_NUEVA | 3 | Discovery of new capacity. |
+| C4 DIAGNOSTICO_ACTIVOS_EXISTENTES | 2, 3 | Evidence-based classification and discovery of existing assets. |
+| C5 FACTIBILIDAD_INTEGRADA | 4, 5 | Prefeasibility/feasibility of the integrated proposal. |
+| C6 DECISION_SCC_POR_WORKSTREAM | 6 | SCC decision per workstream and integrated scope. |
+| C7 REQUISITOS_ARQUITECTURA_INTEGRADA | 7 | Definition and integrated planning. |
+| C8 SEGURIDAD_MIGRACION_INTEGRACION_PRUEBAS | 7, 8 | Preparation, design controls and baseline readiness. |
+| C9 REVISION_FORMAL_MULTIDISCIPLINARIA | 7, 8 | Formal review before baseline and authorization. |
+| C10 DESIGN_PACKAGE_BASELINE_INTEGRADA | 8 | Integrated Snapshot/baseline preparation. |
+| C11 AUTORIZACION_EJECUCION_GOBERNADA | 8, 9 | Exact SCC authorization and CAYU dispatch/execution. |
+| C12 VERIFICACION_ACEPTACION_OPERACION | 10, 11, 12 | Results, QCID/acceptance and continuity. |
+
+These mappings deliberately allow one route phase to cover more than one enterprise stage and one enterprise stage to receive evidence from more than one route phase. A route phase is accepted only by its own applicable route contract and SCC decision; this mapping does not itself accept or close a phase.
+
+## 4.2 Existing persistence: what it does and does not prove
+
+The current `SQLiteGovernanceStore` in `packages/opc_agents/src/opc_agents/governance_gate.py` persists an append-only `lifecycle_transitions` ledger with project/request/route/stage, decision ID, dossier digest, approval digest, actor, idempotency key and transition digest. Its transaction checks route consistency and requires all earlier numeric stages before a later stage can be committed. The same store persists append-only human governance decisions.
+
+That ledger is the existing persistence mechanism for the historical route-contract stages:
+- Route A: A1–A10 in `LifecycleGovernanceService`;
+- Route B: B1–B7;
+- Route C: C1–C12.
+
+It is not a dedicated ledger for the 12 enterprise stages and does not make the historical Route A A1–A10 contracts equivalent to Route A's 12 canonical product phases. In particular, a stored A10 historical lifecycle transition is not proof that canonical Route A phase A10 (baseline), A11 (authorization) or A12 (acceptance) has been accepted. The route mapping, exact dossier/review contracts and authorization/receipt records remain necessary.
+
+Decision: do not add the proposed `route_phase_events` table as a parallel ledger. Reuse `lifecycle_transitions` for its existing historical contract semantics, and rely on the authoritative domain stores for Snapshot, authorization, dispatch intent, receipts and acceptance. If future runtime enforcement needs a separate RoutePhaseId event identity, first demonstrate that it cannot be represented safely as a versioned extension of the existing ledger without breaking historical meaning; only then propose a migration.
+
+**Current implementation gap:** Route A canonical 12-phase progression is not equivalent to the 10 historical Route A transitions enforced by `LifecycleGovernanceService`. The mapping above is normative, but canonical A11/A12 must be proven through their dedicated authorization, execution, evidence, QCID and acceptance contracts. Do not report the 12-stage enterprise lifecycle as a single persisted sequence until the complete cross-domain evidence chain is demonstrated.
+
 ## 5. Contract reuse and precedence
 
 This mapping composes existing contracts; it does not supersede their domain rules:
