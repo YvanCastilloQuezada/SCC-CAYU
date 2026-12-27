@@ -2320,3 +2320,18 @@ Commits:
 - e0db3b387b64afe575c703db2fc0c72440137add — pruebas de delegación y fail-closed.
 
 Límite explícito: create_deployment_app() todavía no construye ni inyecta automáticamente un NativeCayuSCCIntegration. El nuevo endpoint solo queda operativo cuando el proceso SCC recibe el coordinador canónico ya compuesto con runtime, política y base SQLite de deployment. Por tanto, se ha implementado el seam HTTP y su delegación, pero no se declara que el endpoint esté habilitado en el deployment actual ni que haya ocurrido ejecución CAYU real. El siguiente cambio debe resolver la composición de runtime en el deployment, sin iniciar procesos secundarios ni crear otra base.
+
+
+## 51. Propagación del coordinador canónico hasta la factory de deployment — 2026-12-27
+
+Se extendió create_deployment_app() para aceptar governed_dispatch_coordinator y pasarlo sin sustituciones a create_app(). Esto conecta el seam HTTP documentado en la sección 50 con la factory del proceso SCC: el propietario del deployment puede inyectar la instancia canónica ya compuesta con la base SQLite de deployment, el runtime CAYU, la política y los stores existentes.
+
+No se construye un segundo coordinador, no se inicia un proceso CAYU desde SCC y no se crea una base de datos adicional. La inyección es explícita. Si no se suministra coordinador, POST /v1/governed-dispatch conserva respuesta 503 y no deriva a otra ruta.
+
+Se añadió una prueba de deployment que inyecta un coordinador controlado y comprueba el recorrido HTTP autenticado hasta la respuesta con operación e intent.
+
+Commits:
+- af8590987947d79d53694a21bbc393ab744fdd46 — inyección explícita en create_deployment_app().
+- 42412d68af0393efc6bb157de8ea98bcfbf3f5e0 — prueba de propagación en deployment.
+
+Límite: la factory no puede construir automáticamente NativeCayuSCCIntegration porque aún no hay proveedor de política de ejecución y configuración del transporte IPC CAYU definidos en esta factory. Este cambio permite conectar el componente existente cuando el deployment lo compone; la E2E real requiere proporcionar esa instancia y arrancar el proceso CAYU/worker por su supervisor operativo.
