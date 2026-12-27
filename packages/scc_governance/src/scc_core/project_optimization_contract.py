@@ -83,7 +83,9 @@ class ProjectOptimizationContract:
                 raise ValueError(f"{field} must be non-empty")
         if not isinstance(post_decision, Mapping) or not post_decision.get("status"):
             raise ValueError("step 9 requires an explicit post-decision state")
-        return cls(
+        if any(not isinstance(item, Mapping) for item in alternatives):
+            raise ValueError("each alternative must be an object")
+        result = cls(
             contract=CONTRACT_ID,
             contract_version=CONTRACT_VERSION,
             recommendation_id=required_text["recommendation_id"],
@@ -101,6 +103,8 @@ class ProjectOptimizationContract:
             authorization_status=required_text["authorization_status"],
             post_decision_result=dict(post_decision),
         )
+        result.validate()
+        return result
 
     def validate(self) -> None:
         if self.contract != CONTRACT_ID or self.contract_version != CONTRACT_VERSION:
