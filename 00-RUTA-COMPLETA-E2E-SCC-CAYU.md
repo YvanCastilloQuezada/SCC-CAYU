@@ -1660,3 +1660,23 @@ Se añadió una prueba del entrypoint SCC que verifica el uso de `create_deploym
 - `17028b894069ffdea55e35ae64963da9635376cb`: prueba del entrypoint SCC.
 
 **Estado:** ahora existen entrypoints para los tres procesos, pero no se debe confundir esto con un orquestador E2E. Sigue pendiente el test que inicializa la autorización/intent Route C en SCC, configura el entorno aislado, levanta los tres procesos, hace POST al endpoint CAYU, espera el resultado del worker, recupera el artefacto por readback y verifica la reconciliación. El siguiente cambio debe implementar ese recorrido, no ampliar la cantidad de pruebas superficiales.
+
+
+## 29. Orquestador de ciclo de vida de tres procesos (2026-12-27)
+
+Se incorporó `cayu-app/e2e_support/orchestrator.py` con:
+
+- reserva de puertos loopback;
+- arranque de roles independientes `scc-http`, `cayu-http` y `cayu-worker` mediante subprocess;
+- espera de disponibilidad SCC por `/healthz`;
+- comprobación de montaje del router máquina-a-máquina CAYU mediante respuesta 401 al probe sin credencial válida (fail-closed);
+- helper HTTP JSON para intercambios reales;
+- terminación ordenada y fallback a kill al cerrar el harness.
+
+La prueba nueva verifica los tres roles, los puertos y el cierre de los procesos. Es una prueba del supervisor, no una prueba de dispatch E2E. La función `http_json` permite que el test integral haga las llamadas de red reales sin recurrir a mocks del transporte.
+
+**Commits:**
+- `2ca3aa037981736d84a5f70a71ef342e5aee4d99`: supervisor de tres procesos.
+- `4622ec8b08d2be11ab47c118b2e2ac78b41a93b5`: prueba del ciclo de vida.
+
+**Límite explícito:** todavía no se ha agregado el escenario que crea Snapshot/autorización/intent en SCC y recorre POST CAYU → worker → ArtifactStore → readback → reconciliación. El harness ya puede gestionar los procesos, pero falta el escenario de negocio y la configuración completa de workload identity y stores. No declarar E2E aceptada.
