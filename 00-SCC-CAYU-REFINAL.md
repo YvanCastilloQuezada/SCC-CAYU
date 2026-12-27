@@ -2758,3 +2758,18 @@ Se alineó el identificador determinista del bundle con el formato ya utilizado 
 **Estado de evidencia:** el workflow del HEAD anterior `fcc7040` registró 109 pruebas aprobadas y una fallida; los otros tres jobs (SCC Governance, OPC Agents y contenedor SCC) finalizaron correctamente. La corrección quedó en los commits `0971224` y `4ccdf1d`. El resultado CI del HEAD posterior todavía debe verificarse; no se declara resuelto hasta que el job CAYU y el workflow completo pasen en el nuevo HEAD.
 
 **Límite funcional:** este test cubre un especialista en proceso independiente, persistencia SQLite, publicación y readback del bundle. No equivale todavía al E2E integral SCC → autorización de Snapshot → dispatch → CAYU → recibo → reconciliación SCC, ni habilita ejecución productiva.
+
+## 24.61 — E2E multiproceso con dos especialistas distintos (2026-12-27)
+
+Se amplió el proveedor scripted exclusivo de pruebas para seleccionar la identidad de especialista desde el prompt inmutable del Agent Director y producir contribuciones distintas para Business Analyst y Solution Architect. Cada rol devuelve un `contribution_id` y `requirement_id` propios; la validación del worker continúa exigiendo que `contributor_agent_id` coincida exactamente con la asignación de la tarea.
+
+La prueba multiproceso con SQLite ahora compila dos secciones (funcional y arquitectura), registra ambos agentes en el runtime aislado, y entrega ambas tareas al mismo worker nativo de especificación. Verifica:
+- dos tareas completadas por el proceso worker independiente;
+- correspondencia exacta entre agente asignado y contribución devuelta;
+- bundle publicado con dos contribuciones y dos requisitos;
+- readback del artefacto y persistencia de ambas tareas tras cerrar/reabrir la aplicación;
+- estado `PENDING_SCC_REVIEW`, sin aprobación SCC, Snapshot ni autorización.
+
+Esto es un incremento de cobertura de ejecución multi-especialista, no una prueba de concurrencia paralela: el worker sigue configurado con concurrencia 1 y procesa ambas asignaciones de forma secuencial. Tampoco demuestra todavía la integración con revisión SCC, Snapshot, dispatch o recibo E2E. El proveedor es determinista y no representa inferencia real de modelos ni GPU.
+
+Commits: `5529e089` (proveedor y registro de agente) y `cbf8b6dc` (prueba multiproceso de dos especialistas). **Validación CI de estos commits pendiente**.
