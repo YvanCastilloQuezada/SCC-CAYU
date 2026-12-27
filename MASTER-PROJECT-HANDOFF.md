@@ -2132,3 +2132,24 @@ Los runs anteriores validan las suites de componentes, `cayu check`, ArtifactSto
 La E2E completa sigue NOT_RUN. Su implementación debe reutilizar el workflow real de seis contribuciones con dos proveedores deterministas OpenAI-compatible en CI, usage medido, ArtifactStore persistente real, workload identity, receipt v2, readback HTTP y reconciliación real. El preflight productivo no debe desactivarse mediante variable de entorno; el seam de inyección existente solo puede usarse desde harness de prueba explícito. No sustituir worker, stores, autorización ni reconciliador por fakes.
 
 El run `52041370034` correspondiente al HEAD documental `f3583ac5234835fb098fff61dfd3a23ccc3af1e1` estaba en ejecución al registrar esta sección. Su estado debe refrescarse antes de declarar CI del HEAD actual aprobado.
+
+
+## 13.29 Refinamiento de E2E: ScriptedModelProvider con workflow real — 2026-12-27
+
+Se revisó el contrato de CAYU 0.28.0 y el workflow real `packages/opc_agents/src/opc_agents/cayu_opportunity_workflow.py`.
+
+La propuesta anterior de dos servidores HTTP de inferencia deterministas queda supersedida para el harness CI. CAYU 0.28.0 expone `ScriptedModelProvider`, `response_factory` y `scripted_structured_output()`; sus eventos de completion pueden incluir usage. El harness debe utilizar esa capacidad pública para producir las seis respuestas estructuradas y uso medible, conservando:
+
+- `OpportunityEvaluationWorkflow` real;
+- worker nativo CAYU en proceso independiente;
+- SCCAuthorizationAdapter real;
+- task/session stores SQLite reales;
+- ArtifactStore real en directorio temporal;
+- CAYU HTTP real y dispatcher existente;
+- SCC HTTP real, workload identity, fencing y reconciliación real.
+
+El worker de prueba podrá inyectar `runtime_preflight` explícitamente desde el harness para aislar GPU; no se añade bypass por variable de entorno y el preflight productivo sigue siendo el valor predeterminado. Las seis sesiones deben conservar usage en el SQLite real y pasar `measured_model_usage()`; no se fabricará un receipt ni se reemplazará el workflow por un fake.
+
+La validación de inferencia real y doble GPU permanece separada: el harness scripted acredita el circuito operativo, no la calidad de modelos ni el funcionamiento de GPU.
+
+**Estado:** diseño de harness refinado; no implementado ni ejecutado todavía. Referencia detallada: `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` §17.
