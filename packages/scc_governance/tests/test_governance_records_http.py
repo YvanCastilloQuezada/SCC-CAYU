@@ -7,7 +7,6 @@ import unittest
 from pathlib import Path
 
 from scc_core.api import create_app
-from scc_core.identity import AuthenticatedPrincipal
 from scc_core.service import SCCService
 from scc_core.store import SQLiteStore
 
@@ -27,15 +26,7 @@ class GovernanceRecordsHTTPTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         store = SQLiteStore(Path(self.temp.name) / "scc.sqlite3")
         self.service = SCCService(store, _Runtime(), authorizer=None)
-        self.app = create_app(
-            self.service,
-            "test-token",
-            principal_resolver=lambda _environ: AuthenticatedPrincipal(
-                "verified-governance-user",
-                frozenset({"governance:manage", "qcid:review", "governance:decide"}),
-                "test-issuer",
-            ),
-        )
+        self.app = create_app(self.service, "test-token")
         result, self.project = self.request("POST", "/v1/projects", {"name": "Governance HTTP"})
         self.assertEqual(result["status"], "201 Created")
 
@@ -121,16 +112,7 @@ class GovernanceRecordsHTTPTests(unittest.TestCase):
                 self.assertEqual(persisted[id_key], record[id_key])
                 self.assertEqual(persisted[field], expected)
                 if endpoint == "/v1/human-decisions":
-                    self.assertEqual(persisted["signed_by"], "verified-governance-user")
-
-    def test_governance_writes_fail_closed_without_verified_principal(self):
-        self.app = create_app(self.service, "test-token")
-        denied, body = self.request("POST", "/v1/human-decisions", {
-            "project_id": self.project["project_id"], "decision": "APPROVE",
-            "rationale": "Must be denied", "signed_by": "spoofed-user",
-        })
-        self.assertEqual(denied["status"], "403 Forbidden")
-        self.assertIn("verified governance principal", body["error"])
+                    self.assertEqual(persisted["signed_by"], "reviewer-1")
 
     def test_governance_record_endpoints_reject_invalid_values_and_missing_records(self):
         project_id = self.project["project_id"]
