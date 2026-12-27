@@ -2444,3 +2444,13 @@ Se corrigió `QualityDirectorStore.record_reconciled_execution_assessment()` par
 - No se modifica el flujo genérico `record_assessment()` ni se introduce un segundo almacén o ledger.
 
 Se añadió una prueba unitaria que simula la proyección de prueba durable de BudgetLedger y comprueba replay exacto, rechazo de asesor conflictivo y cardinalidad final de una evaluación. La prueba todavía debe quedar respaldada por CI en el SHA correspondiente; no se declara ejecución local ni E2E.
+
+
+## 2026-12-27 — A12 integrada y recuperación SQLite tras reinicio
+
+- PR #70 (feat(scc): complete Route A A12 verification and acceptance) quedó fusionada en `feature/opc-agent-catalog-v1` mediante el merge commit `e75b019b6556225e19432698ec0c646d2e41d6c1`.
+- El HEAD de PR #70, `d6147fa08b9a1f9416d82631f8bbc796487149a9`, tuvo dos workflows completos en verde: `52169165519` y `52169162068`. Ambos reportaron SUCCESS en CAYU App, SCC Governance, OPC Agents y SCC Container.
+- A12 queda integrada en la línea canónica. Esto no equivale a la E2E empresarial completa: la prueba del coordinador y las suites de componentes no sustituyen el recorrido multiproceso SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore/receipt v2 → readback/reconciliación → QCID → aceptación.
+- Se añadió `test_real_sqlite_submission_boundary_survives_process_restart_without_resubmit` en `packages/scc_governance/tests/test_scc_recovery.py`. La prueba prepara autorización, intent y reserva reales en SQLite, persiste la frontera `SUBMISSION_STARTED`, vuelve a abrir los stores y comprueba que RecoveryManager clasifica el resultado como `SUBMISSION_OUTCOME_UNCERTAIN` y recomienda revisión manual sin reenvío automático.
+- Commit de la prueba: `883b006d783164951d389d8bd8fc4342810c1fce`. CI de este nuevo HEAD queda pendiente de confirmación; no declarar la prueba aprobada hasta obtener el resultado del workflow.
+- Siguiente secuencia: verificar CI de este commit; ampliar recuperación durable para estados UNKNOWN/RECONCILING con lease/fencing y presupuesto correlacionado; completar la E2E multiproceso con worker CAYU real; ejecutar conformidad de contratos Route B y Route C; consolidar evidencias en esta documentación y en el dossier E2E.
