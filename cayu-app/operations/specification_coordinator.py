@@ -1,0 +1,282 @@
+"""Coordinate a complete Agent Director specification plan through native CAYU.
+
+This module reuses the existing TaskStore, specialist task/worker contracts,
+bundle assembler and environment ArtifactStore. It does not approve, freeze,
+authorize or dispatch a specification.
+"""
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import json
+import time
+from collections.abc import Mapping
+from dataclasses import asdict
+from typing import Any
+
+from cayu.artifacts import ArtifactScope
+
+from opc_agents.specification_contribution import (
+    SpecificationContribution,
+    SpecificationRequirement,
+    assemble_specification_bundle,
+)
+from opc_agents.specification_prompt_plan import SpecificationPromptPlan
+
+from operations.specification_tasks import create_specification_contribution_task
+from operations.specification_worker import _normalize_json_value
+
+
+class SpecificationCoordinationError(RuntimeError):
+    """The complete Director plan could not be assembled and durably published."""
+
+
+def _status(task: Any) -> str:
+    value = getattr(task, "status", None)
+    return str(getattr(value, "value", value)).lower()
+
+
+def _typed_contribution(raw: Any) -> SpecificationContribution:
+    if not isinstance(raw, Mapping):
+        raise SpecificationCoordinationError("task result contribution must be an object")
+    try:
+        requirements = tuple(
+            SpecificationRequirement(**dict(item))
+            for item in raw["requirements"]
+        )
+        return SpecificationContribution(
+            contract=raw["contract"],
+            project_id=raw["project_id"],
+            request_id=raw["request_id"],
+            route=raw["route"],
+            contributor_agent_id=raw["contributor_agent_id"],
+            contribution_id=raw["contribution_id"],
+            scope=raw["scope"],
+            requirements=requirements,
+            evidence_refs=tuple(raw["evidence_refs"]),
+            dependencies=tuple(raw.get("dependencies", ())),
+            workstream_id=raw.get("workstream_id", ""),
+            workstream_kind=raw.get("workstream_kind", ""),
+            existing_asset_id=raw.get("existing_asset_id", ""),
+            assumptions=tuple(raw.get("assumptions", ())),
+            unknowns=tuple(raw.get("unknowns", ())),
+            version=raw.get("version", "1.0.0"),
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise SpecificationCoordinationError(
+            f"stored specialist contribution violates its contract: {exc}"
+        ) from exc
+
+
+def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any]:
+    return {
+        "contract": "scc.specification.bundle.v1",
+        "project_id": bundle.project_id,
+        "request_id": bundle.request_id,
+        "route": bundle.route,
+        "plan_digest_sha256": plan.digest_sha256,
+        "catalog_version": plan.catalog_version,
+        "contributions": [
+            item.canonical_payload() for item in bundle.contributions
+        ],
+        "requirement_ids": list(bundle.requirement_ids),
+        "bundle_digest_sha256": bundle.digest_sha256,
+        "governance_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False,
+        "snapshot_created": False,
+        "execution_authorized": False,
+    }
+
+
+async def execute_specification_plan(
+    app: Any,
+    plan: SpecificationPromptPlan,
+    *,
+    environment_name: str = "local",
+    timeout_seconds: float = 3600.0,
+    poll_interval_seconds: float = 0.25,
+) -> dict[str, Any]:
+    """Enqueue every Director assignment, collect exact results and publish one bundle.
+
+    A native CAYU specification worker must be running separately (normally through
+    the configured CAYU supervisor). This coordinator never runs a second worker.
+    """
+    if app.task_store is None:
+        raise SpecificationCoordinationError("CAYU TaskStore is unavailable")
+    if not isinstance(plan, SpecificationPromptPlan) or not plan.entries:
+        raise SpecificationCoordinationError("a non-empty Director specification plan is required")
+    if timeout_seconds <= 0 or poll_interval_seconds <= 0:
+        raise ValueError("timeout and poll interval must be positive")
+
+    expected_ids: set[str] = set()
+    entries_by_task: dict[str, Any] = {}
+    for entry in plan.entries:
+        assignment = asdict(entry.assignment)
+        task_id = assignment.get("task_id")
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise SpecificationCoordinationError("Director assignment has no task_id")
+        if task_id in expected_ids:
+            raise SpecificationCoordinationError("Director plan contains duplicate task IDs")
+        if (entry.route, entry.section_id, entry.agent_id) != (
+            plan.route, entry.section_id, entry.agent_id
+        ):
+            raise SpecificationCoordinationError("Director entry route does not match plan")
+        expected_ids.add(task_id)
+        entries_by_task[task_id] = entry
+        await create_specification_contribution_task(
+            app,
+            route=entry.route,
+            section_id=entry.section_id,
+            agent_id=entry.agent_id,
+            prompt_manifest=asdict(entry.manifest),
+            assignment=assignment,
+        )
+
+    deadline = time.monotonic() + timeout_seconds
+    completed: dict[str, Any] = {}
+    while len(completed) != len(expected_ids):
+        for task_id in sorted(expected_ids - completed.keys()):
+            task = await app.task_store.load_task(task_id)
+            if task is None:
+                raise SpecificationCoordinationError(
+                    f"expected specialist task disappeared: {task_id}"
+                )
+            status = _status(task)
+            if status in {"failed", "cancelled", "canceled", "rejected"}:
+                raise SpecificationCoordinationError(
+                    f"specialist task {task_id} ended with status {status}"
+                )
+            if status in {"completed", "succeeded", "success"}:
+                completed[task_id] = task
+        if len(completed) == len(expected_ids):
+            break
+        if time.monotonic() >= deadline:
+            missing = sorted(expected_ids - completed.keys())
+            raise SpecificationCoordinationError(
+                "timed out waiting for specialist assignments: " + ", ".join(missing)
+            )
+        await asyncio.sleep(poll_interval_seconds)
+
+    contributions: list[SpecificationContribution] = []
+    for task_id in sorted(expected_ids):
+        task = completed[task_id]
+        result = getattr(task, "result", None)
+        entry = entries_by_task[task_id]
+        if not isinstance(result, Mapping):
+            raise SpecificationCoordinationError(f"completed task {task_id} has no result object")
+        expected = {
+            "contract": "scc.specification.execution-result.v1",
+            "project_id": plan.project_id,
+            "request_id": plan.request_id,
+            "route": plan.route,
+            "section_id": entry.section_id,
+            "agent_id": entry.agent_id,
+            "assignment_task_id": task_id,
+            "manifest_id": entry.manifest.manifest_id,
+            "manifest_digest_sha256": entry.manifest.digest_sha256,
+        }
+        for key, value in expected.items():
+            if result.get(key) != value:
+                raise SpecificationCoordinationError(
+                    f"task {task_id} result {key} does not match the immutable Director plan"
+                )
+        contribution = _typed_contribution(result.get("contribution"))
+        if (
+            contribution.project_id != plan.project_id
+            or contribution.request_id != plan.request_id
+            or contribution.route != plan.route
+            or contribution.contributor_agent_id != entry.agent_id
+        ):
+            raise SpecificationCoordinationError(
+                f"task {task_id} contribution identity differs from its Director assignment"
+            )
+        contributions.append(contribution)
+
+    try:
+        bundle = assemble_specification_bundle(contributions)
+    except Exception as exc:
+        raise SpecificationCoordinationError(f"specialist bundle validation failed: {exc}") from exc
+
+    payload = _bundle_payload(bundle, plan)
+    content = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    content_digest = hashlib.sha256(content).hexdigest()
+    identity = (
+        f"{plan.project_id}:{plan.request_id}:{plan.route}:{plan.digest_sha256}"
+    ).encode("utf-8")
+    artifact_id = "spec_" + hashlib.sha256(identity).hexdigest()[:32]
+
+    try:
+        environment = app.get_environment(environment_name).environment
+        artifact_store = environment.artifact_store
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"CAYU environment {environment_name!r} has no accessible ArtifactStore"
+        ) from exc
+    if artifact_store is None:
+        raise SpecificationCoordinationError(
+            f"CAYU environment {environment_name!r} has no ArtifactStore"
+        )
+
+    try:
+        metadata = await artifact_store.put_bytes(
+            content,
+            artifact_id=artifact_id,
+            filename="specification-bundle.json",
+            content_type="application/json",
+            scope=ArtifactScope.ENVIRONMENT,
+            environment_name=environment_name,
+            agent_name="scc-specification-coordinator",
+            metadata={
+                "contract": payload["contract"],
+                "project_id": plan.project_id,
+                "request_id": plan.request_id,
+                "route": plan.route,
+                "plan_digest_sha256": plan.digest_sha256,
+                "bundle_digest_sha256": bundle.digest_sha256,
+                "content_digest_sha256": content_digest,
+                "governance_status": "PENDING_SCC_REVIEW",
+            },
+        )
+        if metadata.id != artifact_id or metadata.size_bytes != len(content):
+            raise SpecificationCoordinationError("ArtifactStore returned inconsistent bundle metadata")
+        readback = await artifact_store.read_bytes(artifact_id, max_bytes=len(content) + 1)
+        if readback.truncated or readback.content != content:
+            raise SpecificationCoordinationError("specification bundle readback bytes differ")
+        if hashlib.sha256(readback.content).hexdigest() != content_digest:
+            raise SpecificationCoordinationError("specification bundle readback digest differs")
+        stored_metadata = readback.metadata.metadata
+        if (
+            readback.metadata.id != artifact_id
+            or stored_metadata.get("plan_digest_sha256") != plan.digest_sha256
+            or stored_metadata.get("bundle_digest_sha256") != bundle.digest_sha256
+            or stored_metadata.get("content_digest_sha256") != content_digest
+        ):
+            raise SpecificationCoordinationError("specification bundle readback identity metadata differs")
+    except SpecificationCoordinationError:
+        raise
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"durable specification bundle publication/readback failed: {exc}"
+        ) from exc
+
+    return {
+        "contract": "scc.specification.publication-receipt.v1",
+        "project_id": plan.project_id,
+        "request_id": plan.request_id,
+        "route": plan.route,
+        "plan_digest_sha256": plan.digest_sha256,
+        "bundle_digest_sha256": bundle.digest_sha256,
+        "artifact_id": artifact_id,
+        "artifact_store_id": artifact_store.id,
+        "content_digest_sha256": content_digest,
+        "contribution_count": len(contributions),
+        "requirement_count": len(bundle.requirement_ids),
+        "readback_verified": True,
+        "governance_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False,
+        "snapshot_created": False,
+        "execution_authorized": False,
+    }
