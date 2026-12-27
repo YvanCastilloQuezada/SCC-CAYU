@@ -265,20 +265,24 @@ async def run_opportunity_worker(
                 poll_interval_seconds=POLL_INTERVAL_SECONDS)
     try:
         completed = await run_task_worker(
-        app,
-        app.task_store,
-        handler,
-        worker_id=worker_id,
-        query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
-        stop=stop,
-        concurrency=1,
-        lease_seconds=LEASE_SECONDS,
-        poll_interval_s=POLL_INTERVAL_SECONDS,
-        max_tasks=max_tasks,
-        execution_timeout_s=EXECUTION_TIMEOUT_SECONDS,
-        reconcile_abandoned_after_s=ABANDONED_RECOVERY_SECONDS if recover_abandoned else None,
-        restart_abandoned=True if recover_abandoned else None,
-        max_abandoned_restarts=OPPORTUNITY_TASK_MAX_RESTARTS if recover_abandoned else None,
+            app,
+            app.task_store,
+            handler,
+            worker_id=worker_id,
+            query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+            stop=stop,
+            concurrency=1,
+            lease_seconds=LEASE_SECONDS,
+            poll_interval_s=POLL_INTERVAL_SECONDS,
+            max_tasks=max_tasks,
+            execution_timeout_s=EXECUTION_TIMEOUT_SECONDS,
+            reconcile_abandoned_after_s=(
+                ABANDONED_RECOVERY_SECONDS if recover_abandoned else None
+            ),
+            restart_abandoned=True if recover_abandoned else None,
+            max_abandoned_restarts=(
+                OPPORTUNITY_TASK_MAX_RESTARTS if recover_abandoned else None
+            ),
         )
         _worker_log("worker_stopped", worker_id=worker_id, completed_tasks=completed)
         return completed
