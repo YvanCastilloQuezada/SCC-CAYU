@@ -55,11 +55,18 @@ async def run_native_worker() -> None:
 
 def serve_scc(*, host: str, port: int) -> None:
     """Run the actual SCC WSGI deployment against its configured SQLite file."""
-    from wsgiref.simple_server import make_server
+    from socketserver import ThreadingMixIn
+    from wsgiref.simple_server import WSGIServer, make_server
     from scc_core.server import create_deployment_app
 
+    class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+        # SCC dispatch synchronously calls CAYU, which calls back into SCC for
+        # worker lifecycle transitions. A single-threaded WSGI server deadlocks
+        # that legitimate nested request cycle.
+        daemon_threads = True
+
     application = create_deployment_app()
-    with make_server(host, port, application) as server:
+    with make_server(host, port, application, server_class=ThreadingWSGIServer) as server:
         server.serve_forever()
 
 
