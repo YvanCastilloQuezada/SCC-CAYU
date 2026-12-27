@@ -1919,3 +1919,29 @@ El runner aún debe demostrar que el proceso worker termina una tarea real bajo 
 ### Estado actualizado
 
 Los contratos de lectura, dispatch, autorización y readback existen en el código. No se ha agregado todavía el test que orquesta la operación completa con tres procesos reales, ni se ha ejecutado ese escenario. E2E integral: NO APROBADA.
+
+
+## 38. Aserciones HTTP reutilizables para la aceptación E2E — 2026-12-27
+
+### Código añadido
+
+Se amplió `cayu-app/e2e_support/orchestrator.py` con tres utilidades que operan contra el servidor HTTP CAYU real:
+
+- `wait_for_json_condition()`: polling acotado de una proyección JSON autenticada, con timeout y diagnóstico de última respuesta.
+- `wait_for_cayu_terminal_task()`: espera la terminación de la tarea nativa y rechaza estados fallidos/cancelados o resultados ausentes.
+- `read_verified_cayu_artifact()`: obtiene el artefacto por HTTP, decodifica Base64, recalcula SHA-256 y verifica el vínculo con task ID, artifact ID, Snapshot ID/digest y recibo publicado.
+
+Se añadieron pruebas en `cayu-app/tests/test_opportunity_e2e_support.py`:
+- servidor HTTP local real de prueba que devuelve la proyección terminal y los bytes del artefacto;
+- verificación del contenido y digest recuperados;
+- rechazo explícito cuando el Snapshot digest de readback difiere del Snapshot esperado.
+
+### Límite de la evidencia
+
+Estas pruebas ejercitan las utilidades HTTP y su validación de integridad; el servidor local de estas pruebas proporciona respuestas controladas. No lanzan SCC, CAYU y worker como tres procesos de negocio ni prueban el despacho completo, la autorización real, la reconciliación SCC o el replay tras reinicio.
+
+### Estado
+
+- Utilidades de polling de tarea y readback HTTP: añadidas al código.
+- Pruebas unitarias de esas utilidades: añadidas; ejecución CI de este HEAD todavía no disponible al registrar esta sección.
+- E2E funcional de tres procesos y ciclo completo: sigue NO APROBADA.
