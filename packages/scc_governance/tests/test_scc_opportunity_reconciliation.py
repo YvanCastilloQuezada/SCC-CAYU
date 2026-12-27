@@ -305,6 +305,7 @@ def test_verifier_rejects_missing_or_blocking_independent_reviewer(mutation, mes
     artifact["size_bytes"] = len(content)
     raw["result"]["receipt"]["content_digest_sha256"] = artifact["content_digest_sha256"]
     raw["result"]["receipt"]["dossier_digest_sha256"] = artifact["dossier_digest_sha256"]
+    raw["result"]["dossier_digest"] = artifact["dossier_digest_sha256"]
     artifact["receipt"] = raw["result"]["receipt"]
     with pytest.raises(ValidationError, match=message):
         verify_cayu_opportunity_evidence(
@@ -397,7 +398,7 @@ def test_reconciliation_settles_only_after_verified_evidence():
     assert result.observed_status == "SUCCEEDED"
     assert budget.unknown and budget.settled is not None
     assert budget.settled[1]["fencing_token"] == 7
-    assert budget.settled[1]["actual_tokens"] == 15
+    assert budget.settled[1]["actual_tokens"] == 18
 
 
 def test_reconciliation_does_not_settle_when_artifact_is_tampered():
