@@ -1,8 +1,11 @@
 """Native CAYU worker for specialist specification-contribution tasks."""
 from __future__ import annotations
 
+import json
 import os
+import sys
 from collections.abc import Mapping
+from datetime import datetime, timezone
 from typing import Any
 
 from cayu import CayuApp
@@ -15,6 +18,16 @@ from opc_agents.specification_contribution import (
 from operations.specification_tasks import (
     SPECIFICATION_CONTRIBUTION_TASK, SPECIFICATION_TASK_MAX_RESTARTS,
 )
+
+
+def _worker_log(event: str, **fields: Any) -> None:
+    """Emit secret-safe diagnostics for task failures and lifecycle transitions."""
+    print(json.dumps({
+        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "component": "cayu.specification_worker",
+        "event": event,
+        **fields,
+    }, ensure_ascii=False, sort_keys=True, default=str), file=sys.stderr, flush=True)
 
 
 def _validate_contribution(raw: Mapping[str, Any], task_input: Mapping[str, Any]) -> dict[str, Any]:
@@ -55,6 +68,7 @@ def _validate_contribution(raw: Mapping[str, Any], task_input: Mapping[str, Any]
 def specification_task_handler(app: CayuApp):
     """Execute a single Director assignment and persist its validated task result."""
     async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+        _worker_log("task_claimed", task_id=task.id, worker_id=worker_id)
         if task.type != SPECIFICATION_CONTRIBUTION_TASK:
             raise ValueError(f"unsupported specification task type: {task.type}")
         if task.lease_expires_at is None or getattr(task, "worker_id", None) != worker_id:
@@ -67,16 +81,21 @@ def specification_task_handler(app: CayuApp):
         request = dict(task.input)
         request["task_id"] = task.id
         workflow = SpecificationContributionWorkflow(current_app, request=request)
-        completed = None
-        async for event in workflow.execute(f"specification-contribution-{task.id}"):
-            if getattr(event, "type", None) == "workflow.completed":
-                payload = getattr(event, "payload", None)
-                if not isinstance(payload, Mapping):
-                    raise RuntimeError("CAYU workflow completed without an object payload")
-                completed = dict(payload)
-        if completed is None:
-            raise RuntimeError("specification workflow ended without completion")
-        contribution = _validate_contribution(completed.get("contribution"), request)
+        try:
+            completed = None
+            async for event in workflow.execute(f"specification-contribution-{task.id}"):
+                if getattr(event, "type", None) == "workflow.completed":
+                    payload = getattr(event, "payload", None)
+                    if not isinstance(payload, Mapping):
+                        raise RuntimeError("CAYU workflow completed without an object payload")
+                    completed = dict(payload)
+            if completed is None:
+                raise RuntimeError("specification workflow ended without completion")
+            contribution = _validate_contribution(completed.get("contribution"), request)
+        except Exception as exc:
+            _worker_log("task_execution_failed", task_id=task.id,
+                        error_type=type(exc).__name__, error=str(exc))
+            raise
         result = {
             "contract": "scc.specification.execution-result.v1",
             "project_id": request["project_id"],
@@ -92,6 +111,8 @@ def specification_task_handler(app: CayuApp):
             "contribution": contribution,
         }
         await complete_managed_task(current_app.task_store, task, worker_id, result)
+        _worker_log("task_completed", task_id=task.id, worker_id=worker_id,
+                    manifest_digest_sha256=result["manifest_digest_sha256"])
     return handle
 
 
