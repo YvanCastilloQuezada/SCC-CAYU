@@ -423,6 +423,7 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
     environment.update({
         "SCC_ENVIRONMENT": "development",
         "SCC_CAYU_DEBUG_DISPATCH_ERRORS": "true",
+        "SCC_DISPATCH_DEBUG_ERRORS": "true",
         "SCC_DEV_IDP_ENABLED": "true",
         "SCC_DEV_IDP_SECRET": idp_secret,
         "SCC_DEV_IDP_USERS_JSON": json.dumps(users),
