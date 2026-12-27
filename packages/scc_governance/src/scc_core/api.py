@@ -672,23 +672,10 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
 
         from .governed_dispatch import GovernedDispatchCoordinator
 
-        if intent.state == "SUBMITTED" and intent.runtime_execution_id:
-            return {
-                "task_id": intent.runtime_execution_id,
-                "dispatch_intent_ref": intent.intent_id,
-                "status": "SUBMITTED",
-                "recovered": True,
-            }, "202 Accepted"
-        # An uncertain external outcome must be reconciled, never blindly resent.
-        if intent.state != "PREPARED":
-            raise ConflictError(
-                "Dispatch intent has advanced; reconcile its runtime outcome before retrying"
-            )
-
-        worker_id = f"scc-http-dispatcher:{principal.issuer}:{principal.principal_id}"
-        claim = governance.claim_intent(
-            intent_id, worker_id=worker_id, lease_seconds=60
-        )
+        # CAYU owns the fenced submission lifecycle. Its native endpoint claims
+        # the intent, records the deterministic task identity in SCC, and then
+        # creates/replays the task under CAYU's durable TaskCreationOperation
+        # receipt. SCC must not pre-claim the same intent here.
         payload = dict(body)
         payload["dispatch_intent_ref"] = intent_id
         operation_request = OperationRequest(
@@ -708,20 +695,16 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             }),
             created_at="",
         )
-        operation, created = service.store.create_operation(operation_request)
-        if not created:
-            raise ConflictError(
-                "An operation already exists without a verified dispatch correlation"
-            )
+        operation, _created = service.store.create_operation(operation_request)
 
-        # Reuse the canonical link schema and idempotency checks owned by the
-        # governed-dispatch coordinator; no second link registry is introduced.
+        # Reuse the canonical link schema and idempotency checks. An exact replay
+        # resolves the original operation rather than creating a second one.
         linker = GovernedDispatchCoordinator(
             store=service.store,
             runtime=None,
             governance=governance,
             execution_enabled=False,
-            worker_id=worker_id,
+            worker_id=f"scc-http-dispatcher:{principal.issuer}:{principal.principal_id}",
         )
         linker._link_operation(
             operation_id=operation.operation_id,
@@ -730,10 +713,10 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             idempotency_key=intent.idempotency_key,
             request_digest=intent.request_digest,
         )
-        governance.mark_submission_started(
-            intent_id, worker_id=worker_id, fencing_token=claim.fencing_token
-        )
         try:
+            # CAYU's native operation_id is the dispatch intent ID. Replaying this
+            # exact request is safe only because CAYU verifies its durable creation
+            # receipt and rejects a payload conflict.
             result = _submit_to_cayu(payload)
             if result.get("dispatch_intent_ref") != intent_id:
                 raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
@@ -741,25 +724,25 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 raise RuntimeUnavailableError("CAYU returned no runtime task identity")
             if result.get("status") != "SUBMITTED":
                 raise RuntimeUnavailableError("CAYU did not confirm task submission")
+            persisted = governance.get_intent(intent_id)
+            if (
+                persisted.runtime_name != "cayu"
+                or persisted.runtime_execution_id != result["task_id"]
+                or persisted.state not in {"SUBMITTED", "SUCCEEDED"}
+            ):
+                raise RuntimeUnavailableError(
+                    "CAYU response is not backed by the exact SCC runtime submission record"
+                )
         except Exception:
-            governance.mark_submission_unknown(
-                intent_id, worker_id=worker_id, fencing_token=claim.fencing_token
-            )
-            service.store.transition_operation(
-                operation.operation_id,
-                OperationStatus.UNKNOWN,
-                error_code="CAYU_SUBMISSION_OUTCOME_UNCERTAIN",
-            )
+            current = service.store.get_operation(operation.operation_id)
+            if current.status != OperationStatus.UNKNOWN:
+                service.store.transition_operation(
+                    operation.operation_id,
+                    OperationStatus.UNKNOWN,
+                    error_code="CAYU_SUBMISSION_OUTCOME_UNCERTAIN",
+                )
             raise
 
-        governance.record_runtime_submission(
-            intent_id,
-            worker_id=worker_id,
-            fencing_token=claim.fencing_token,
-            runtime_name="cayu",
-            runtime_execution_id=result["task_id"],
-            status="QUEUED",
-        )
         service.store.transition_operation(
             operation.operation_id,
             OperationStatus.QUEUED,
