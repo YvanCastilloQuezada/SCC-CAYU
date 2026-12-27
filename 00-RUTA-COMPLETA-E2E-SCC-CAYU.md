@@ -2559,3 +2559,38 @@ Commits:
 ### Estado y criterio de aceptación
 
 El cambio está comprometido en PR #63. Aún no existe resultado CI para estos commits. El siguiente gate es que el test de regresión y la E2E multiproceso pasen; después debe verificarse la ejecución del worker, el recibo durable, el readback del artefacto y la reconciliación SCC con la autorización y Snapshot originales. No se declara aprobada la E2E ni se autoriza el merge.
+
+
+## 60. Concurrencia del servidor SCC durante el callback del worker — 2026-12-27
+
+### Evidencia CI
+
+El workflow #2877 / run ID `52086868435`, sobre el commit `5a9bc71d65eb77ca78bf6f8dac8a47aceba6beaf`, terminó con:
+- SCC Container: SUCCESS.
+- SCC Governance: SUCCESS (754 passed, 48 subtests passed).
+- OPC Agents: SUCCESS.
+- CAYU App: FAILURE (98 passed, 1 failed).
+
+La E2E multiproceso falló con HTTP 503. El detalle de diagnóstico fue:
+`SCC dispatch API is unavailable; submission state must be reconciled`.
+Ese texto proviene de la rama de error de transporte de `SCCDispatchClient` (URLError/TimeoutError/OSError), no de un rechazo HTTP de autorización. Por tanto, la instrumentación previa ya descartó que el fallo observado sea un HTTP 4xx/5xx devuelto directamente por el endpoint SCC en esa llamada.
+
+### Causa técnica probable identificada
+
+El proceso SCC de la E2E se levantaba con `wsgiref.simple_server.make_server`, cuyo servidor predeterminado atiende las solicitudes de forma síncrona y no concurrente. El despacho SCC realiza una llamada HTTP síncrona hacia CAYU. Durante esa petición, CAYU ejecuta transiciones del ciclo de vida y vuelve a llamar a SCC para reclamar/registrar la sumisión del worker. Si SCC mantiene ocupado su único hilo atendiendo el despacho original, no puede atender el callback que CAYU necesita para terminarlo. Esto explica el bloqueo/timeout observado.
+
+La explicación es consistente con el flujo y la excepción capturada, pero debe considerarse hipótesis técnica hasta que la E2E posterior la confirme.
+
+### Corrección aplicada
+
+- `cayu-app/e2e_support/process.py`: el servidor SCC de pruebas usa ahora una clase `ThreadingWSGIServer` basada en `ThreadingMixIn` y `WSGIServer`, con `daemon_threads=True`. Esto permite atender en paralelo el callback del worker mientras la petición de despacho original espera la respuesta CAYU.
+- `cayu-app/tests/test_opportunity_e2e_support.py`: el test del entrypoint SCC comprueba que se selecciona el servidor concurrente y que los threads son daemon.
+- No se modificaron permisos, credenciales, identidad workload, estados de despacho, autorización ni contratos de producción.
+
+Commits:
+- `9d13759fcede48774856055ad34c20b0e3bc2947`: servidor SCC concurrente en el harness E2E.
+- `b74710f62d92e9de354c6fc8fefd72a5ed546493`: regresión de configuración del servidor.
+
+### Estado
+
+El workflow #2878 / run ID `52087109542` fue creado para el HEAD `b74710f62d92e9de354c6fc8fefd72a5ed546493` y está en cola al registrar esta sección. La corrección no se considera validada hasta que CAYU App complete la prueba multiproceso y la corrida demuestre worker, recibo durable, artefacto, readback y reconciliación. La E2E integral continúa **NO APROBADA**.
