@@ -172,15 +172,16 @@ Los valores son ilustrativos; no deben persistirse como cronograma del proyecto 
 | Capacidad | Estado |
 |---|---|
 | Design Standard con artefactos y Snapshot | Existe como base reutilizable |
-| Project Director y lifecycle governance | Existen como capacidades; verificar conexión efectiva |
-| Contrato documental CMP | Definido en este documento |
-| Artefacto CMP registrado en catálogo | No verificado |
-| Esquema estructurado WBS/dependencias/baseline | No verificado |
-| Lectura/escritura persistente y reopen SQLite | No verificado |
-| Seguimiento de actuals/forecast y variaciones | No verificado |
-| Aprobación SCC de baseline y change control | No verificado como flujo integral CMP |
-| Despacho CAYU correlacionado con WBS y baseline | No verificado |
-| Dashboard de cronograma alimentado por evidencia real | No verificado |
+| Project Director y lifecycle governance | Existen; ProjectMonitoringService integra lecturas del plan y cronograma |
+| ProjectScheduleStore SQLite | Implementado: revisiones DRAFT/PUBLISHED, pertenencia, timezone y lectura |
+| Protección append-only de revisión publicada | Implementada mediante triggers SQLite |
+| Proyección de fechas planificadas en supervisión | Implementada por ProjectMonitoringService |
+| Digest canónico del cronograma e inclusión obligatoria en Snapshot | No verificado |
+| Aprobación SCC de baseline y change control integral | No verificado |
+| Actuals autenticados, evidencia de inicio/fin y avance ganado | No implementado/verificado; actuals permanecen null |
+| Trazabilidad WBS ↔ requisito ↔ prueba ↔ evidencia ↔ aceptación | No verificada como flujo integral |
+| Despacho CAYU correlacionado con WBS y baseline aprobado | No verificado |
+| Dashboard Gantt con evidencia real y pronóstico | No verificado como capacidad integral |
 
 **No se afirma que exista un cronograma operativo ni se asignan fechas ficticias.** El paso de implementación es inspeccionar las capacidades existentes, cerrar las brechas mínimas y cargar un CMP real cuando el alcance, recursos y estimaciones del proyecto estén sustentados.
 
