@@ -615,7 +615,17 @@ class DesignStandardStore:
             raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("verification evidence is required")
-        _required(verified_by, "verified_by")
+        verifier = _required(verified_by, "verified_by")
+        qcid = evidence.get("qcid")
+        if not isinstance(qcid, dict):
+            raise ValidationError("verification requires an exact independent QCID record")
+        qcid_fields = ("assessment_id", "artifact_digest", "verifier_id")
+        if any(not isinstance(qcid.get(field), str) or not qcid[field].strip()
+               for field in qcid_fields):
+            raise ValidationError("verification QCID reference is incomplete")
+        qcid_verifier = qcid["verifier_id"].strip()
+        if qcid_verifier == verifier:
+            raise ConflictError("Design verifier must differ from the independent QCID verifier")
         governance = ExecutionGovernanceStore(self.database)
         authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
         intent = governance.get_intent(_required(intent_id, "intent_id"))
@@ -639,6 +649,23 @@ class DesignStandardStore:
             if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
             if snapshot["status"] not in {"AUTHORIZED", "EXECUTING"}:
                 raise ConflictError("Snapshot is not in an executable state")
+            project_row = conn.execute(
+                "SELECT project_id FROM design_snapshots WHERE snapshot_id=?",
+                (snapshot_id,),
+            ).fetchone()
+            if project_row is None:
+                raise NotFoundError("design snapshot not found")
+            expected_artifact_ref = f"cayu-evidence:{intent_id}"
+            if qcid.get("artifact_ref") != expected_artifact_ref:
+                raise ConflictError("QCID assessment does not reference this CAYU dispatch intent")
+            from .quality_director import QualityDirectorStore
+            QualityDirectorStore(self.database).require_independent_pass(
+                assessment_id=qcid["assessment_id"],
+                project_id=project_row["project_id"],
+                artifact_ref=expected_artifact_ref,
+                artifact_digest=qcid["artifact_digest"],
+                verifier_id=qcid_verifier,
+            )
             verification_id = new_id("design_verification")
             conn.execute("INSERT INTO design_verifications VALUES(?,?,?,?,?,?,?,?)",
                          (verification_id, snapshot_id, snapshot_digest, authorization_id, intent_id,
@@ -682,6 +709,15 @@ class DesignStandardStore:
                 )
             if snapshot["status"] != "VERIFIED":
                 raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
+            latest_verification = conn.execute(
+                """SELECT verified_by FROM design_verifications
+                   WHERE snapshot_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1""",
+                (snapshot_id,),
+            ).fetchone()
+            if latest_verification is None:
+                raise ConflictError("Snapshot has no persisted execution verification")
+            if latest_verification["verified_by"] == accepted_by:
+                raise ConflictError("Acceptance principal must differ from the execution verifier")
             acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
                          (acceptance_id, snapshot_id, snapshot_digest, result, evidence_json,
