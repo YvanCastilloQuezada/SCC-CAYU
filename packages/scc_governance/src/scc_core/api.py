@@ -887,6 +887,176 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 token_warning_threshold=_int_query(query, "token_warning_threshold", 100000),
             ), "200 OK"
 
+
+    # Route evaluation and governance decisions (SQLite-backed SCC records).
+    if method == "POST" and path == "/v1/route-decisions":
+        from .route_evaluation import RouteEvaluationStore
+        store = RouteEvaluationStore(service.store.database)
+        decision = store.record_route_decision(
+            project_id=str(body.get("project_id", "")),
+            route=str(body.get("route", "")),
+            justification=str(body.get("justification", "")),
+            evidence_ref=body.get("evidence_ref"),
+        )
+        return {"decision_id": decision.decision_id, "route": decision.route}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/route-decisions/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .route_evaluation import RouteEvaluationStore
+            decision = RouteEvaluationStore(service.store.database).latest_route_decision(parts[2])
+            if decision is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "decision_id": decision.decision_id, "project_id": decision.project_id,
+                "route": decision.route, "justification": decision.justification,
+                "evidence_ref": decision.evidence_ref, "created_at": decision.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/discovery-reports":
+        from .route_evaluation import RouteEvaluationStore
+        report = RouteEvaluationStore(service.store.database).record_discovery(
+            project_id=str(body.get("project_id", "")),
+            problem=str(body.get("problem", "")), users=str(body.get("users", "")),
+            market=str(body.get("market", "")), sources=str(body.get("sources", "")),
+            alternatives=str(body.get("alternatives", "")),
+        )
+        return {"report_id": report.report_id}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/discovery-reports/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .route_evaluation import RouteEvaluationStore
+            report = RouteEvaluationStore(service.store.database).latest_discovery(parts[2])
+            if report is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "report_id": report.report_id, "project_id": report.project_id,
+                "problem": report.problem, "users": report.users, "market": report.market,
+                "sources": report.sources, "alternatives": report.alternatives,
+                "created_at": report.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/prefactibility-reports":
+        from .route_evaluation import RouteEvaluationStore
+        report = RouteEvaluationStore(service.store.database).record_prefactibility(
+            project_id=str(body.get("project_id", "")),
+            commercial=str(body.get("commercial", "")), technical=str(body.get("technical", "")),
+            financial=str(body.get("financial", "")), legal=str(body.get("legal", "")),
+            operational=str(body.get("operational", "")), verdict=str(body.get("verdict", "")),
+        )
+        return {"report_id": report.report_id, "verdict": report.verdict}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/prefactibility-reports/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .route_evaluation import RouteEvaluationStore
+            report = RouteEvaluationStore(service.store.database).latest_prefactibility(parts[2])
+            if report is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "report_id": report.report_id, "project_id": report.project_id,
+                "commercial": report.commercial, "technical": report.technical,
+                "financial": report.financial, "legal": report.legal,
+                "operational": report.operational, "verdict": report.verdict,
+                "created_at": report.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/feasibility-reports":
+        from .route_evaluation import RouteEvaluationStore
+        report = RouteEvaluationStore(service.store.database).record_feasibility(
+            project_id=str(body.get("project_id", "")),
+            scenarios=str(body.get("scenarios", "")), costs=str(body.get("costs", "")),
+            resources=str(body.get("resources", "")), risks=str(body.get("risks", "")),
+            sensitivity=str(body.get("sensitivity", "")), verdict=str(body.get("verdict", "")),
+        )
+        return {"report_id": report.report_id, "verdict": report.verdict}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/feasibility-reports/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .route_evaluation import RouteEvaluationStore
+            report = RouteEvaluationStore(service.store.database).latest_feasibility(parts[2])
+            if report is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "report_id": report.report_id, "project_id": report.project_id,
+                "scenarios": report.scenarios, "costs": report.costs,
+                "resources": report.resources, "risks": report.risks,
+                "sensitivity": report.sensitivity, "verdict": report.verdict,
+                "created_at": report.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/qcid-verdicts":
+        from .governance_decisions import GovernanceDecisionsStore
+        verdict = GovernanceDecisionsStore(service.store.database).record_qcid_verdict(
+            project_id=str(body.get("project_id", "")),
+            quality_score=body.get("quality_score", 0),
+            compliance_score=body.get("compliance_score", 0),
+            evidence_score=body.get("evidence_score", 0),
+            verdict=str(body.get("verdict", "")), issues=str(body.get("issues", "")),
+        )
+        return {"verdict_id": verdict.verdict_id, "verdict": verdict.verdict}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/qcid-verdicts/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .governance_decisions import GovernanceDecisionsStore
+            verdict = GovernanceDecisionsStore(service.store.database).latest_qcid_verdict(parts[2])
+            if verdict is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "verdict_id": verdict.verdict_id, "project_id": verdict.project_id,
+                "quality_score": verdict.quality_score, "compliance_score": verdict.compliance_score,
+                "evidence_score": verdict.evidence_score, "verdict": verdict.verdict,
+                "issues": verdict.issues, "created_at": verdict.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/human-decisions":
+        from .governance_decisions import GovernanceDecisionsStore
+        decision = GovernanceDecisionsStore(service.store.database).record_human_decision(
+            project_id=str(body.get("project_id", "")),
+            decision=str(body.get("decision", "")), rationale=str(body.get("rationale", "")),
+            signed_by=str(body.get("signed_by", "")),
+        )
+        return {"decision_id": decision.decision_id, "decision": decision.decision}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/human-decisions/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .governance_decisions import GovernanceDecisionsStore
+            decision = GovernanceDecisionsStore(service.store.database).latest_human_decision(parts[2])
+            if decision is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "decision_id": decision.decision_id, "project_id": decision.project_id,
+                "decision": decision.decision, "rationale": decision.rationale,
+                "signed_by": decision.signed_by, "signed_at": decision.signed_at,
+                "created_at": decision.created_at,
+            }, "200 OK"
+
+    if method == "POST" and path == "/v1/replanifications":
+        from .governance_decisions import GovernanceDecisionsStore
+        replan = GovernanceDecisionsStore(service.store.database).record_replanification(
+            project_id=str(body.get("project_id", "")),
+            previous_decision_id=body.get("previous_decision_id"),
+            reason=str(body.get("reason", "")), new_route=str(body.get("new_route", "")),
+        )
+        return {"replanification_id": replan.replanification_id, "new_route": replan.new_route}, "201 Created"
+
+    if method == "GET" and path.startswith("/v1/replanifications/"):
+        parts = path.strip("/").split("/")
+        if len(parts) == 3:
+            from .governance_decisions import GovernanceDecisionsStore
+            replan = GovernanceDecisionsStore(service.store.database).latest_replanification(parts[2])
+            if replan is None:
+                return {"error": "not_found"}, "404 Not Found"
+            return {
+                "replanification_id": replan.replanification_id, "project_id": replan.project_id,
+                "previous_decision_id": replan.previous_decision_id, "reason": replan.reason,
+                "new_route": replan.new_route, "created_at": replan.created_at,
+            }, "200 OK"
+
     if method == "GET" and path == "/health":
         return {"status": "ok", "service": "scc"}, "200 OK"
 
