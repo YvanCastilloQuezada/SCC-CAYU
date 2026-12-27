@@ -1440,3 +1440,34 @@ Estado de validación:
 - Run `52041225404` (commit `7ad8221c6b1bb4da1691b9af6796d1b7a5f3d12b`): los cuatro jobs finalizaron SUCCESS.
 - Run `52041259847` (commit `857c193475f44ef6f0f70e21df37173484c126e5`): tres jobs ya finalizaron SUCCESS y `cayu-app` estaba en limpieza final al último chequeo; el run posterior `52041269578` confirma la misma revisión documental con los cuatro jobs SUCCESS.
 - La selección de extras del lockfile queda validada por `uv lock --check`; mantener SQLite como único backend configurado, sin instalar ni habilitar PostgreSQL.
+
+
+---
+
+## 17. Refinamiento del harness determinista — workflow real, provider scripted
+
+La inspección del contrato upstream CAYU 0.28.0 confirma que `ScriptedModelProvider` soporta `response_factory`, lotes secuenciales y salida estructurada mediante `scripted_structured_output()`. El evento `ModelStreamEvent.completed` admite payload de uso; por tanto, el harness CI no necesita dos servidores HTTP simulados de modelos.
+
+### Diseño corregido
+
+- Mantener el workflow productivo real `OpportunityEvaluationWorkflow`; no reemplazarlo por un fake.
+- En el proceso worker de prueba, construir `build_app(provider=ScriptedModelProvider(...))` con seis respuestas estructuradas: tres opiniones independientes, Red Team, integrador y reviewer.
+- Las respuestas deben ajustarse exactamente a los seis JSON schemas del workflow y cada finalización debe incluir contadores de uso válidos. `measured_model_usage()` debe leer esos seis registros desde el session store SQLite real.
+- Ejecutar `run_opportunity_worker()` en un proceso independiente, inyectando `runtime_preflight` solo desde el harness de prueba. El preflight productivo predeterminado permanece intacto y no se crea una variable de entorno de bypass.
+- El proceso CAYU HTTP y el worker abren sus propios stores SQLite contra el mismo archivo temporal CAYU; ArtifactStore usa el `LocalArtifactStore` real en un directorio temporal dedicado.
+- SCC mantiene su propio SQLite temporal, workload token/JTI real, dispatch intent, fencing, reconciliación y presupuesto.
+- La inferencia GPU y los endpoints reales de los dos proveedores quedan como una prueba operativa local separada; el harness scripted valida el circuito de ejecución, persistencia, identidad y evidencia sin depender de GPU ni credenciales comerciales.
+
+### Razón del cambio
+
+Dos servidores OpenAI-compatible requerían simular adicionalmente protocolo, usage y selección de modelo. El provider scripted es una capacidad pública de test de CAYU 0.28.0, conserva el runtime y workflow reales y permite que la prueba sea determinista. La E2E no debe afirmar validación de calidad de inferencia ni de GPU; solo valida el circuito operativo y el contrato de seis contribuciones con respuestas controladas.
+
+### Condiciones antes de implementar
+
+1. Confirmar cómo el registro de agentes asigna el provider inyectado a los seis roles y que las seis sesiones conservan uso durable.
+2. Definir los seis outputs válidos, con reviewer aprobado y dossier no-GO/PIVOT permitido para evitar forzar una decisión positiva.
+3. Probar primero un test de caracterización del provider/scripted usage en un proceso, sin tocar los entrypoints de producción.
+4. Integrar ese proveedor en el subprocess worker, no en el servidor SCC ni como un proveedor global de producción.
+5. Mantener ArtifactStore SQLite-backed/local real, HTTP CAYU real y reconciliación SCC real.
+
+Estado: diseño refinado por inspección de API pública upstream y código del workflow. Aún no implementado ni ejecutado como E2E.
