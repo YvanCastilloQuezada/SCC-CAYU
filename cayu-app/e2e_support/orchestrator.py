@@ -161,3 +161,127 @@ class ThreeProcessHarness:
 
     def __exit__(self, exc_type, exc, traceback) -> None:
         self.close()
+
+
+def wait_for_json_condition(
+    method: str,
+    url: str,
+    *,
+    bearer_token: str,
+    predicate,
+    timeout: float = 60.0,
+    interval: float = 0.2,
+) -> dict[str, Any]:
+    """Poll a real machine endpoint until its JSON projection satisfies a condition."""
+    deadline = time.monotonic() + timeout
+    last_status: int | None = None
+    last_payload: dict[str, Any] = {}
+    last_error: BaseException | None = None
+    while time.monotonic() < deadline:
+        try:
+            last_status, last_payload = http_json(
+                method, url, bearer_token=bearer_token, timeout=2.0
+            )
+            if last_status == 200 and predicate(last_payload):
+                return last_payload
+            if last_status not in (200, 404, 409, 503):
+                raise E2EProcessError(
+                    f"Unexpected HTTP {last_status} while polling {url}: {last_payload}"
+                )
+        except (OSError, urllib.error.URLError) as exc:
+            last_error = exc
+        time.sleep(interval)
+    raise E2EProcessError(
+        f"Timed out waiting for {url}; last_status={last_status}, "
+        f"last_payload={last_payload}, last_error={last_error}"
+    )
+
+
+def wait_for_cayu_terminal_task(
+    base_url: str,
+    task_id: str,
+    *,
+    bearer_token: str,
+    timeout: float = 120.0,
+) -> dict[str, Any]:
+    """Wait for native CAYU task completion, not merely HTTP submission."""
+    result = wait_for_json_condition(
+        "GET",
+        f"{base_url.rstrip('/')}/app/internal/scc/opportunity-evaluations/{task_id}",
+        bearer_token=bearer_token,
+        predicate=lambda value: value.get("status") in {"completed", "failed", "cancelled"},
+        timeout=timeout,
+    )
+    if result.get("status") != "completed":
+        raise E2EProcessError(
+            f"CAYU task did not complete successfully: {result.get('status')}"
+        )
+    if not isinstance(result.get("result"), dict):
+        raise E2EProcessError("Completed CAYU task has no durable result object")
+    return result
+
+
+def read_verified_cayu_artifact(
+    base_url: str,
+    task: dict[str, Any],
+    *,
+    bearer_token: str,
+    expected_snapshot_id: str,
+    expected_snapshot_digest: str,
+) -> tuple[dict[str, Any], bytes]:
+    """Read artifact bytes over CAYU HTTP and independently verify receipt binding."""
+    import base64
+    import hashlib
+
+    result = task.get("result")
+    receipt = result.get("receipt") if isinstance(result, dict) else None
+    if not isinstance(receipt, dict):
+        raise E2EProcessError("CAYU task result has no publication receipt")
+    artifact_id = receipt.get("artifact_id")
+    if not isinstance(artifact_id, str) or not artifact_id:
+        raise E2EProcessError("CAYU receipt has no artifact_id")
+    task_id = task.get("id")
+    if not isinstance(task_id, str) or not task_id:
+        raise E2EProcessError("CAYU task projection has no task ID")
+
+    status, projection = http_json(
+        "GET",
+        f"{base_url.rstrip('/')}/app/internal/scc/opportunity-evaluations/"
+        f"{task_id}/artifacts/{artifact_id}",
+        bearer_token=bearer_token,
+        timeout=10.0,
+    )
+    if status != 200:
+        raise E2EProcessError(f"CAYU artifact readback returned HTTP {status}")
+    encoded = projection.get("content_base64")
+    if not isinstance(encoded, str):
+        raise E2EProcessError("CAYU artifact readback omitted content_base64")
+    try:
+        content = base64.b64decode(encoded, validate=True)
+    except (ValueError, TypeError) as exc:
+        raise E2EProcessError("CAYU artifact readback contains invalid base64") from exc
+
+    digest = hashlib.sha256(content).hexdigest()
+    expected = {
+        "runtime_execution_id": task_id,
+        "artifact_id": artifact_id,
+        "snapshot_id": expected_snapshot_id,
+        "snapshot_digest": expected_snapshot_digest,
+        "content_digest_sha256": digest,
+        "size_bytes": len(content),
+    }
+    for field, value in expected.items():
+        if projection.get(field) != value:
+            raise E2EProcessError(f"CAYU artifact readback mismatch: {field}")
+    if receipt.get("content_digest_sha256") != digest:
+        raise E2EProcessError("CAYU receipt content digest does not match HTTP readback")
+    if (
+        receipt.get("task_id") != task_id
+        or receipt.get("runtime_execution_id") != task_id
+        or receipt.get("snapshot_id") != expected_snapshot_id
+        or receipt.get("snapshot_digest_sha256") != expected_snapshot_digest
+        or receipt.get("delivery_status") != "PUBLISHED"
+        or projection.get("receipt") != receipt
+    ):
+        raise E2EProcessError("CAYU receipt identity is not bound to the exact task and Snapshot")
+    return projection, content
