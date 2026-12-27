@@ -678,6 +678,19 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
         # receipt. SCC must not pre-claim the same intent here.
         payload = dict(body)
         payload["dispatch_intent_ref"] = intent_id
+        # Persist the exact authorization correlation and immutable Snapshot
+        # from SCC's own stores. The HTTP caller cannot substitute these records.
+        payload["authorization_id"] = authorization.authorization_id
+        payload["authorization_request_digest"] = authorization.request_digest
+        if intent.snapshot_id:
+            from .project_context_snapshot_store import ProjectContextSnapshotStore
+            payload["project_context_snapshot"] = ProjectContextSnapshotStore(
+                service.store.database
+            ).get(
+                snapshot_id=intent.snapshot_id,
+                project_id=intent.project_id,
+                principal_id=authorization.principal_id,
+            )
         operation_request = OperationRequest(
             operation_id=new_id("op"),
             idempotency_key=intent.idempotency_key,
