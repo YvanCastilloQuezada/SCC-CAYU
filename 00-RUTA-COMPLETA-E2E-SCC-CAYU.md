@@ -1499,3 +1499,32 @@ Existe una limitación concreta: el factory de proyecto estándar no acepta argu
 5. Ejecutar CI y registrar logs/resultados. No marcar la E2E como PASS hasta completar todos los puntos.
 
 **Estado:** API pública de servidor y entrypoint nativo del worker identificados en fuente upstream CAYU 0.28.0. Esto es caracterización de API, no prueba ejecutada. E2E completa: NOT RUN. Producción: no habilitada.
+
+
+## 22. Contrato exacto del servidor CAYU 0.28.0 — 2026-12-26
+
+Se contrastó el código fuente del tag upstream `cayu-dev/cayu:v0.28.0`, no la documentación de `main`, para cerrar la incertidumbre sobre el servidor embebido.
+
+### API verificada en el tag
+
+- `cayu.server.create_server(app, *, config: ServerConfig, ...)` crea el servidor FastAPI y compone el lifecycle de CAYU.
+- `ServerConfig.local_development()` es el perfil deliberado de desarrollo local; no debe usarse como configuración de producción.
+- El servidor de proyecto no queda completo al llamar solo a `create_server()`: el CLI `cayu serve` carga cada target de `[tool.cayu.serve].routers`, lo invoca como `build(app, development=...)` (y pasa `auth=` solo si la función lo declara), valida que devuelva `fastapi.APIRouter` y lo incorpora mediante `include_router`.
+- La ruta del proyecto ya declara `integrations.http:build_router`; su firma exacta es `build_router(app, *, development, auth=None)`. El endpoint de despacho y las rutas de readback viven en ese router.
+- Por tanto, un host de prueba que use `create_server()` debe montar también el router de proyecto con el mismo `app`. No debe sustituirlo por una implementación HTTP de prueba ni reintroducir el servidor histórico.
+- El cierre del servidor debe ejecutarse a través del lifespan ASGI de CAYU; cerrar el proceso sin completar ese lifecycle no prueba el cierre correcto de stores y recursos.
+
+### Consecuencia para el harness
+
+La composición del proceso HTTP de prueba debe seguir el mismo contrato del CLI:
+1. Construir un único `CayuApp` por proceso mediante `app:build_app`.
+2. Crear el FastAPI de CAYU con `create_server(app, config=ServerConfig.local_development())` únicamente en loopback y dentro de la prueba aislada.
+3. Cargar `integrations.http:build_router` y montar su APIRouter en ese servidor, como hace `cayu serve`.
+4. Ejecutar el servidor ASGI con Uvicorn y permitir que su lifespan gestione startup/shutdown.
+5. En otro proceso, construir otra instancia de la misma aplicación apuntando a los mismos archivos SQLite y ArtifactStore y ejecutar el entrypoint worker nativo. El proveedor determinista y el bypass de preflight GPU quedan limitados al entorno de test; el task store, worker loop, autorización, workflow, ArtifactStore y transporte HTTP permanecen reales.
+
+### Evidencia y límites
+
+- Fuente upstream inspeccionada: tag `v0.28.0`, `src/cayu/server/__init__.py` (blob `fc71a3005e01976cefcdc76aff14cdbcff512412`) y `src/cayu/cli/serve.py` (blob `555baa89df7bb6a3cab4e6eba7ac3762add546d2`).
+- Fuente del proyecto inspeccionada en la rama de integración: `cayu-app/integrations/http/__init__.py`, blob `f7c7577dcff8efd7c9b280a5425f7983f8b8236f`; `cayu-app/app.py`, blob `bb77ee8bfb36549ca28428ecf5ac7b3e78ec03f5`.
+- Esta verificación cierra el contrato de montaje del servidor, pero no implementa ni ejecuta el harness. La E2E multiproceso continúa NO EJECUTADA y no se modifica el estado de aceptación.
