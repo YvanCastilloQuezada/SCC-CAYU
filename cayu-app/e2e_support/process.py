@@ -55,7 +55,7 @@ async def run_native_worker() -> None:
 async def run_native_specification_worker() -> None:
     """Run the native specification worker in its own OS process."""
     import os
-    from operations.specification_worker import run_specification_worker
+    from operations.specification_worker import _run_specification_worker
 
     app = _build_app()
     stop = asyncio.Event()
@@ -78,7 +78,7 @@ async def run_native_specification_worker() -> None:
         marker.write_text("ready\n", encoding="utf-8")
 
     try:
-        await run_specification_worker(app, stop, runtime_preflight=preflight)
+        await _run_specification_worker(app, stop, runtime_preflight=preflight)
     finally:
         close = getattr(app, "close", None)
         if callable(close):
