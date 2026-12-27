@@ -2808,3 +2808,13 @@ Commits: `92aadb8b`, `dc194c8a`, `2d1de725`, `849c35a7`, `0c20432e`. La evidenci
 El workflow disparado por el HEAD `002f5cf5` no llegó a ejecutar las pruebas de CAYU: la recopilación se interrumpió al importar `e2e_support/runtime.py`. El log identificó un `SyntaxError` en el registro de agentes: el bloque `AgentSpec` contenía secuencias literales `\\n` en lugar de saltos de línea reales. Los jobs de SCC Governance, OPC Agents y SCC container sí finalizaron correctamente; CAYU App falló durante la colección.
 
 Se reparó el bloque de registro y se ordenaron los imports en `cayu-app/e2e_support/runtime.py`. La corrección quedó en el commit `bde04a92a8647ab5523bf78864a2065003bb3246`. El workflow nuevo `52190861773` aparece en estado queued al registrar esta nota. Por tanto, el arreglo está comprometido, pero aún no tiene evidencia de CI aprobada. Mantener PR Draft; no habilitar ejecución productiva ni declarar aceptado el E2E.
+
+
+## 24.65 — Diagnóstico de CI y corrección del fixture multi-especialista (2026-12-27)
+
+El workflow `52190892587` superó OPC Agents, SCC Governance y SCC container, pero falló CAYU App: 104 pruebas pasaron y 6 fallaron. Los fallos se agruparon en dos causas concretas:
+
+1. Cuatro pruebas preexistentes del proveedor de opportunity usan requests de prueba sin atributo `options`. El proveedor E2E accedía directamente a `request.options`, rompiendo compatibilidad del fixture anterior.
+2. Las dos pruebas nuevas de especificación generaban IDs `E2E-BA-001` y `E2E-SA-001`, que no satisfacen el patrón contractual `^[A-Z][A-Z0-9]*-[0-9]{3,}$` porque incluyen dos separadores. El formato correcto del fixture es `E2EBA-001` y `E2ESA-001`.
+
+Se corrigió el acceso a options con `getattr(request, "options", {})`, preservando el fallback para requests legacy; y se ajustaron los IDs de requisito en proveedor y prueba para respetar el schema real. Commits: `2e34ec60` y `5b5b6886`. El CI de este nuevo HEAD debe ejecutarse y pasar antes de declarar estable el proveedor. No se modificó el contrato de producción ni se relajó el esquema.
