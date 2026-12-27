@@ -120,8 +120,8 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
                 },
             ]
             encoded = "".join(
-                f"data: {json.dumps(chunk)}\\n\\n" for chunk in chunks
-            ) + "data: [DONE]\\n\\n"
+                f"data: {json.dumps(chunk)}\n\n" for chunk in chunks
+            ) + "data: [DONE]\n\n"
             response = encoded.encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
@@ -161,8 +161,8 @@ def test_cayu_run_performs_live_ik_llama_chat_completion_over_http(monkeypatch):
         thread.join(timeout=5)
 
     assert completed.returncode == 0, (
-        f"CAYU entry point failed (exit={completed.returncode}).\\n"
-        f"stdout:\\n{completed.stdout}\\nstderr:\\n{completed.stderr}"
+        f"CAYU entry point failed (exit={completed.returncode}).\n"
+        f"stdout:\n{completed.stdout}\nstderr:\n{completed.stderr}"
     )
     assert "IK_LLAMA_CI_INFERENCE_OK" in completed.stdout
     assert len(requests) == 1
