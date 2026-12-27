@@ -888,6 +888,26 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             ), "200 OK"
 
 
+    # Governance writes require a verified principal; body-supplied signer identity is never trusted.
+    governance_write_permissions = {
+        "/v1/route-decisions": "governance:manage",
+        "/v1/discovery-reports": "governance:manage",
+        "/v1/prefactibility-reports": "governance:manage",
+        "/v1/feasibility-reports": "governance:manage",
+        "/v1/qcid-verdicts": "qcid:review",
+        "/v1/human-decisions": "governance:decide",
+        "/v1/replanifications": "governance:manage",
+    }
+    if method == "POST" and path in governance_write_permissions:
+        if principal_resolver is None:
+            raise AuthorizationError("verified governance principal is required")
+        governance_principal = principal_resolver(environ)
+        if not isinstance(governance_principal, AuthenticatedPrincipal):
+            raise AuthorizationError("verified governance principal is missing")
+        required_permission = governance_write_permissions[path]
+        if required_permission not in governance_principal.permissions:
+            raise AuthorizationError(f"principal lacks {required_permission} permission")
+
     # Route evaluation and governance decisions (SQLite-backed SCC records).
     if method == "POST" and path == "/v1/route-decisions":
         from .route_evaluation import RouteEvaluationStore
@@ -1017,7 +1037,7 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
         decision = GovernanceDecisionsStore(service.store.database).record_human_decision(
             project_id=str(body.get("project_id", "")),
             decision=str(body.get("decision", "")), rationale=str(body.get("rationale", "")),
-            signed_by=str(body.get("signed_by", "")),
+            signed_by=governance_principal.principal_id,
         )
         return {"decision_id": decision.decision_id, "decision": decision.decision}, "201 Created"
 
