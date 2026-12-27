@@ -624,11 +624,19 @@ def _persisted_resolver_fixture(tmp_path):
     store = SQLiteStore(database)
     project = store.create_project("Resolver project")
     task = store.create_task(project.project_id, "Evaluate opportunity")
+    from scc_core.project_director import ProjectDirectorStore
+    from scc_core.planning import PlannedTask
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Evaluate opportunity")
+    draft = director.create_plan_revision(
+        objective.objective_id, [PlannedTask(task.task_id)]
+    )
+    plan = director.publish_plan_revision(draft.plan_id)
     snapshot = {
         "contract": "scc.project_context_snapshot",
         "version": "1.0",
         "snapshot_id": "pcs-resolver-1",
-        "project": {"project_id": project.project_id, "plan_id": "plan-resolver-1"},
+        "project": {"project_id": project.project_id, "plan_id": plan.plan_id},
         "request": {
             "principal_id": "principal-resolver",
             "task_id": task.task_id,
@@ -644,7 +652,7 @@ def _persisted_resolver_fixture(tmp_path):
     governance = ExecutionGovernanceStore(database)
     authorization = governance.authorize(
         project_id=project.project_id,
-        plan_id="plan-resolver-1",
+        plan_id=plan.plan_id,
         task_id=task.task_id,
         principal_id="principal-resolver",
         decision="ALLOW",
@@ -657,7 +665,7 @@ def _persisted_resolver_fixture(tmp_path):
         authorized_workstream_ids=[],
     )
     payload = {
-        "plan_id": "plan-resolver-1",
+        "plan_id": plan.plan_id,
         "authorization_id": authorization.authorization_id,
         "authorization_request_digest": authorization.request_digest,
         "dispatch_intent_ref": "intent-resolver-1",
