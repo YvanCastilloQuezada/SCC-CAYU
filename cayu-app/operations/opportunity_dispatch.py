@@ -71,21 +71,22 @@ def _task_input(request: Mapping[str, Any], intent_id: str) -> dict[str, Any]:
             ("snapshot_digest", snapshot_digest),
         ):
             existing = context.get(context_field)
-            # Persisted ProjectContextSnapshot records use the explicit
-            # sha256: prefix, while the authorization/dispatch contract
-            # carries the canonical lowercase hex digest. Accept that one
-            # equivalent representation, then normalize task input so every
-            # downstream CAYU component observes the authorized canonical value.
-            equivalent_value = (
-                existing == f"sha256:{expected_value}"
-                if context_field == "snapshot_digest"
-                else False
+            # Preserve the authorized context value verbatim: opportunity_request_digest
+            # hashes the request's context, so rewriting it here would invalidate the
+            # authorized request_digest. Only fill missing fields; validate equality
+            # without mutating what SCC authorized.
+            if existing is None:
+                context[context_field] = expected_value
+                continue
+            equivalent = existing == expected_value or (
+                context_field == "snapshot_digest"
+                and existing == f"sha256:{expected_value}"
             )
-            if existing is not None and existing != expected_value and not equivalent_value:
+            if not equivalent:
                 raise SCCDispatchSubmissionError(
                     f"Route C context conflicts with authorized {context_field}"
                 )
-            context[context_field] = expected_value
+            # keep existing verbatim
         result["context"] = context
         result.update({
             "snapshot_id": snapshot_id,

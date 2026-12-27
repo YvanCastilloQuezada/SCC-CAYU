@@ -175,7 +175,10 @@ def test_dispatch_bridge_normalizes_prefixed_snapshot_digest_in_context():
             app, request=request, scc_dispatch_client=client, worker_id="bridge-prefixed-digest"
         )
         assert task.input["snapshot_digest_sha256"] == digest
-        assert task.input["context"]["snapshot_digest"] == digest
+        # context is hashed by opportunity_request_digest, so it must be
+        # preserved verbatim from the authorized request (prefix included);
+        # only Route C fields normalize to the canonical hex digest.
+        assert task.input["context"]["snapshot_digest"] == f"sha256:{digest}"
         assert task.input["project_context_snapshot"]["snapshot_digest"] == digest
     asyncio.run(exercise())
 

@@ -152,8 +152,11 @@ class SCCAuthorizationAdapter:
                 raise SCCAuthorizationError("Route C requires an exact Snapshot ID")
             if not isinstance(route_c_snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", route_c_snapshot_digest):
                 raise SCCAuthorizationError("Route C Snapshot digest must be lowercase SHA-256")
-            if not isinstance(route_c_workstreams, (list, tuple)) or not route_c_workstreams:
-                raise SCCAuthorizationError("Route C requires a non-empty authorized workstream scope")
+            # An explicitly authorized empty workstream scope is valid: SCC
+            # authorized the dispatch with no workstream. Only a non-list/non-tuple
+            # scope is rejected here; item validation follows below.
+            if not isinstance(route_c_workstreams, (list, tuple)):
+                raise SCCAuthorizationError("Route C authorized workstream scope must be a list or tuple")
             if any(not isinstance(item, str) or not item.strip() for item in route_c_workstreams):
                 raise SCCAuthorizationError("Route C workstream scope contains invalid IDs")
             normalized_workstreams = tuple(sorted(set(item.strip() for item in route_c_workstreams)))

@@ -84,6 +84,19 @@ REVIEWER_SCHEMA = {
 
 
 
+def _usage_digest_sha256(usage: Mapping[str, Any]) -> str:
+    """Canonical SHA-256 of the measured usage payload, matching SCC's verifier."""
+    import hashlib
+    encoded = json.dumps(
+        dict(usage),
+        ensure_ascii=False,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def _json(value: Any) -> str:
     return json.dumps(value, ensure_ascii=False, sort_keys=True, default=str)
 
@@ -395,6 +408,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "artifact_id": artifact_ref["artifact_id"],
             "dossier_digest_sha256": artifact_ref["dossier_digest_sha256"],
             "content_digest_sha256": artifact_ref["content_digest_sha256"],
+            "usage_digest_sha256": _usage_digest_sha256(usage),
             "readback_verified": artifact_ref["readback_verified"],
             "verification_status": "VERIFIED",
             "delivery_status": "PUBLISHED",
@@ -431,5 +445,6 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
             "artifact_readback_verified": artifact_ref["readback_verified"],
             "receipt": receipt,
             "usage": usage,
+            "usage_digest_sha256": _usage_digest_sha256(usage),
             "human_decision_required": True,
         })

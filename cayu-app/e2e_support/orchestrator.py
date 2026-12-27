@@ -588,13 +588,27 @@ def run_scc_governed_opportunity_http_cycle(
         raise E2EProcessError("CAYU terminal task is not bound to the original SCC intent")
 
     reconcile_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/reconcile"
-    reconcile_status, reconciliation = http_json(
-        "POST", reconcile_url, body={},
-        bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=30.0,
-    )
-    if reconcile_status != 200:
+    import time
+    deadline = time.time() + timeout
+    reconcile_status, reconciliation = None, None
+    while time.time() < deadline:
+        reconcile_status, reconciliation = http_json(
+            "POST", reconcile_url, body={},
+            bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=30.0,
+        )
+        if reconcile_status == 200:
+            break
+        # SCC returns 409 while the submission lease is still active; the
+        # production reconciler retries on an interval until it expires.
+        if reconcile_status == 409 and "lease is still active" in str(reconciliation):
+            time.sleep(5.0)
+            continue
         raise E2EProcessError(
             f"SCC reconciliation returned HTTP {reconcile_status}: {reconciliation}"
+        )
+    if reconcile_status != 200:
+        raise E2EProcessError(
+            f"SCC reconciliation did not complete within {timeout}s: {reconciliation}"
         )
 
     final_status, final_intent = http_json(

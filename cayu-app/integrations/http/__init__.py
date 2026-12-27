@@ -214,7 +214,13 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "metadata": dict(task.metadata),
             # These values are projected from CAYU's native task record, never
             # reconstructed from the workflow payload or result.
-            "worker_id": getattr(task, "worker_id", None),
+            # CAYU clears task.worker_id when the Task completes, but SCC
+            # requires a non-empty executor identity for reconciliation. Fall
+            # back to result.executor_id (the worker that executed the Task).
+            "worker_id": (
+                getattr(task, "worker_id", None)
+                or (result.get("executor_id") if isinstance(result, dict) else None)
+            ),
             "claim_generation": getattr(task, "claim_generation", None),
             "lease_expires_at": (
                 task.lease_expires_at.isoformat() if task.lease_expires_at else None
