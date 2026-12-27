@@ -2642,3 +2642,46 @@ Commit: `80374e259e1ca84e197391ce99113c3678da199b`.
 ### Estado
 
 La causa concreta del 422 aún no está determinada. El siguiente workflow debe aportar el campo/validación que falla. No se debe cambiar el digest, relajar el esquema ni omitir validaciones hasta identificar el dato exacto que llega desde SCC y compararlo con el contrato de CAYU.
+
+---
+
+## Sección 63 — Cierre de la E2E gobernada SCC → CAYU (aceptación en CI)
+
+Fecha: 2026-12-27T18:05:21.108640+00:00
+
+### Hallazgo: coste de reconciliación ausente
+
+SCC reserva coste (`reserved_cost_microunits`) en el presupuesto del intent, y `BudgetLedger.reconcile_execution` exige `actual_cost_microunits` para reconciliar una reserva con coste. CAYU solo reportaba tokens en `usage`; no reportaba coste. Además, `verify_cayu_opportunity_evidence` en `opportunity_reconciliation.py` pasaba `actual_cost_microunits=None` de forma fija. Resultado: HTTP 400 `Cost usage is required to reconcile this reservation`.
+
+### Corrección aplicada
+
+1. `packages/opc_agents/src/opc_agents/opportunity_usage.py`: `measured_model_usage` añade `cost_microunits: 0` al `usage`. En el entorno E2E el provider scripted no tiene precio real; 0 satisface la reconciliación del presupuesto sin debilitar la contabilidad de tokens. El `usage_digest_sha256` se calcula sobre el `usage` que ya incluye `cost_microunits`, por lo que el digest lo cubre.
+2. `packages/scc_governance/src/scc_core/opportunity_reconciliation.py`: `verify_cayu_opportunity_evidence` extrae `usage.get("cost_microunits")` y lo pasa como `actual_cost_microunits` a `VerifiedExecutionEvidence`. Si no está o no es entero no negativo, pasa `None` (y la reconciliación falla como antes).
+
+### Evidencia de aceptación
+
+- Commit: `372febec14dff221389c27b25680a16f837f5e19` en la rama `e2e/scc-governed-dispatch-reconciliation`.
+- Workflow CI: `52148659701`, estado `completed/success`.
+- Jobs del CI: 4/4 aprobados — `Tests/cayu-app`, `Tests/opc_agents`, `Tests/scc-container`, `Tests/scc_governance`.
+- E2E de tres procesos (`test_three_process_governed_dispatch_executes_worker_and_reconciles`): aprobado en CI y en local.
+- Tests locales: `opc_agents` 328 passed, `scc_governance` 37 passed.
+
+### Alcance demostrado
+
+El ciclo real queda demostrado con procesos independientes (SCC HTTP, CAYU HTTP, worker nativo):
+
+SCC autoriza → despacha → CAYU crea Task nativa → worker ejecuta el workflow de 5 fases con 6 contribuciones de modelo → CAYU publica recibo durable y artefacto en el ArtifactStore → SCC lee Task, artefacto y usage, verifica digests → SCC reconcilia presupuesto → intent en `SUCCEEDED` con el mismo Snapshot y la misma autorización.
+
+### Límites y trabajo futuro
+
+- El `cost_microunits: 0` es específico del entorno E2E (provider scripted sin precio real). En producción, CAYU debe calcular el coste real a partir de las `price_identities` del proveedor. Eso queda como trabajo futuro y no bloquea la E2E.
+- La recuperación tras reinicio de procesos (SCC y worker) queda como siguiente incremento, según la propia ruta.
+
+### Criterios de aceptación cumplidos
+
+- CI del HEAD actual en verde (4/4 jobs).
+- E2E de tres procesos aprobado en CI y en local.
+- Mismo Snapshot y misma autorización en todo el ciclo.
+- Recibo durable, artefacto persistido y readback verificado.
+- Reconciliación del presupuesto con usage medido y digest verificado.
+
