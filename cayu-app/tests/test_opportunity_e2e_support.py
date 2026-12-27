@@ -202,3 +202,134 @@ def test_three_process_harness_launches_distinct_roles_and_stops_processes(monke
     harness.close()
     assert all(item.terminated for item in (scc, cayu, worker))
     assert harness.processes == []
+
+
+def test_http_terminal_task_wait_and_artifact_readback_verify_snapshot_and_bytes():
+    import base64
+    import hashlib
+    import json
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from e2e_support.orchestrator import (
+        read_verified_cayu_artifact,
+        wait_for_cayu_terminal_task,
+    )
+
+    task_id = "scc-opportunity-intent-e2e"
+    artifact_id = "artifact-e2e-1"
+    snapshot_id = "snapshot-e2e-1"
+    snapshot_digest = "a" * 64
+    artifact_bytes = b'{"status":"READY_FOR_SCC_REVIEW","e2e":true}'
+    content_digest = hashlib.sha256(artifact_bytes).hexdigest()
+    receipt = {
+        "task_id": task_id,
+        "runtime_execution_id": task_id,
+        "artifact_id": artifact_id,
+        "snapshot_id": snapshot_id,
+        "snapshot_digest_sha256": snapshot_digest,
+        "content_digest_sha256": content_digest,
+        "delivery_status": "PUBLISHED",
+    }
+    task = {
+        "id": task_id,
+        "status": "completed",
+        "result": {"receipt": receipt},
+    }
+    artifact_projection = {
+        "runtime_execution_id": task_id,
+        "artifact_id": artifact_id,
+        "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest,
+        "content_digest_sha256": content_digest,
+        "size_bytes": len(artifact_bytes),
+        "content_base64": base64.b64encode(artifact_bytes).decode("ascii"),
+        "receipt": receipt,
+    }
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.endswith(f"/{task_id}"):
+                payload = task
+            elif self.path.endswith(f"/{task_id}/artifacts/{artifact_id}"):
+                payload = artifact_projection
+            else:
+                self.send_response(404)
+                self.end_headers()
+                return
+            encoded = json.dumps(payload).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(encoded)))
+            self.end_headers()
+            self.wfile.write(encoded)
+
+        def log_message(self, *_args):
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        base_url = f"http://127.0.0.1:{server.server_port}"
+        terminal = wait_for_cayu_terminal_task(
+            base_url, task_id, bearer_token="e2e-token", timeout=2
+        )
+        projection, content = read_verified_cayu_artifact(
+            base_url,
+            terminal,
+            bearer_token="e2e-token",
+            expected_snapshot_id=snapshot_id,
+            expected_snapshot_digest=snapshot_digest,
+        )
+        assert projection["artifact_id"] == artifact_id
+        assert content == artifact_bytes
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
+
+
+def test_http_artifact_readback_rejects_snapshot_mismatch(monkeypatch):
+    import hashlib
+    import e2e_support.orchestrator as orchestrator
+
+    content = b"artifact"
+    digest = hashlib.sha256(content).hexdigest()
+    receipt = {
+        "task_id": "task-1",
+        "runtime_execution_id": "task-1",
+        "artifact_id": "artifact-1",
+        "snapshot_id": "snapshot-1",
+        "snapshot_digest_sha256": "a" * 64,
+        "content_digest_sha256": digest,
+        "delivery_status": "PUBLISHED",
+    }
+    task = {"id": "task-1", "result": {"receipt": receipt}}
+    projection = {
+        "runtime_execution_id": "task-1",
+        "artifact_id": "artifact-1",
+        "snapshot_id": "snapshot-1",
+        "snapshot_digest": "b" * 64,
+        "content_digest_sha256": digest,
+        "size_bytes": len(content),
+        "content_base64": "YXJ0aWZhY3Q=",
+        "receipt": receipt,
+    }
+    monkeypatch.setattr(
+        orchestrator,
+        "http_json",
+        lambda *_args, **_kwargs: (200, projection),
+    )
+    try:
+        orchestrator.read_verified_cayu_artifact(
+            "http://127.0.0.1:8000",
+            task,
+            bearer_token="e2e-token",
+            expected_snapshot_id="snapshot-1",
+            expected_snapshot_digest="a" * 64,
+        )
+    except orchestrator.E2EProcessError as exc:
+        assert "snapshot_digest" in str(exc)
+    else:
+        raise AssertionError("Artifact readback with a different Snapshot digest must fail")
