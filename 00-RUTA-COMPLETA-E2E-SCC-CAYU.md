@@ -2195,3 +2195,11 @@ El servicio de ciclo de vida y la autorización C11 aceptan decisiones APPROVED 
 IMPORTANTE: esta implementación habilita la identidad POLICY en el ledger; no activa por sí sola una identidad POLICY en el deployment. La configuración del PrincipalResolver debe provisionar una credencial interna no expuesta al cliente, con permisos limitados por proyecto y entorno. Tampoco se ha demostrado todavía la E2E de Ruta C ni el arranque multiproceso de negocio.
 
 Pruebas añadidas: cobertura de decisión POLICY, versión de política obligatoria, permisos diferenciados y transición persistida. Pendiente de resultado CI para este HEAD.
+
+## 46. Compatibilidad de migración del ledger POLICY — 2026-12-27
+
+Se amplió la prueba de migración del esquema SQLite heredado A/B: después de migrar el ledger que ya contiene una decisión y una transición HUMAN, la prueba crea una decisión POLICY en el mismo archivo SQLite. También vuelve a comprobar la integridad de claves foráneas y que el registro HUMAN previo siga siendo legible. Esta cobertura evita validar POLICY únicamente contra una base recién creada.
+
+El cambio está incorporado en el test `packages/opc_agents/tests/test_governance_gate.py`. No se informa PASS porque todavía no se ha obtenido una corrida de CI para el HEAD actual. La prueba de migración no modifica la base de datos de producción: utiliza el fixture aislado del test.
+
+El estado de la integración operativa sigue siendo parcial: el ledger reconoce identidades POLICY, pero el deployment todavía debe inyectar el resolver interno de política y enlazarlo al flujo de decisión de las etapas. La ruta HTTP pública no debe aceptar credenciales de política ni actor_type desde el payload.
