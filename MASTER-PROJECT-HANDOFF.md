@@ -2563,3 +2563,13 @@ Siguiente trabajo: implementar esa coordinación reutilizando las piezas actuale
 Se incorporó `cayu-app/operations/specification_coordinator.py` y su suite `cayu-app/tests/test_specification_coordinator.py`. La coordinación reutiliza el TaskStore nativo, el enqueue idempotente por asignación, el worker de especificación ya registrado, `assemble_specification_bundle()` y el ArtifactStore del entorno. No introduce almacenamiento ni workers paralelos. El coordinador verifica conjunto de tareas, estado terminal, identidad de asignación y manifest digest, contrato tipado, digest del bundle y readback del artefacto. La publicación no otorga aprobación SCC, Snapshot ni autorización.
 
 La prueba añadida cubre un plan de dos secciones, fallo de una tarea y replay de publicación estable usando dobles herméticos. Todavía falta probar el coordinador contra procesos CAYU reales, worker supervisado y persistencia SQLite/ArtifactStore tras reinicio. No declarar el incremento aceptado hasta que CI pase sobre el HEAD actual y se ejecute esa prueba de proceso.
+
+
+
+## 2026-12-27 — Preflight del worker de especificación
+
+Se corrigió la semántica de readiness del worker de especificación en el harness multiproceso. El marcador ahora se publica desde el hook de preflight, después de comprobar TaskStore y registro de `sdlc.business_analyst`; ya no se interpreta la mera creación del proceso como disponibilidad operativa. Se corrigió también el salto de línea del marcador y se añadió una regresión que bloquea el polling si el preflight falla.
+
+Commits: `303f8957d30a55b57125352c8897bc68a3ffc73e`, `ccc596474c4532404b477533241f774d81512d78`, `f4c7f3156db01365258a8df820638591f15bd208`.
+
+Pendiente: proveedor determinista compatible con `scc.specification.contribution.v1`, ejecución real de tarea entre procesos y readback durable tras reapertura. Esta corrección no equivale a E2E integral ni habilita ejecución productiva. CI pendiente sobre el HEAD actualizado.
