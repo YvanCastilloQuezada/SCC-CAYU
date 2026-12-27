@@ -2256,3 +2256,22 @@ Se añadió `test_governed_dispatch_recovers_when_first_http_response_is_lost`, 
 **Límite de evidencia:** la prueba simula la pérdida de respuesta en el cliente y la respuesta de replay de SCC. No reproduce todavía una caída real del proceso SCC entre commit SQLite y respuesta HTTP, ni prueba el recibo durable CAYU tras reiniciar procesos. Tampoco se ha ejecutado localmente desde esta sesión.
 
 **Estado:** implementación y prueba añadidas a PR #63. CI sobre este HEAD pendiente. La E2E multiproceso integral permanece NO APROBADA hasta ejecutar SCC HTTP + CAYU HTTP + worker nativo con almacenes SQLite persistentes, recuperación tras reinicio, recibo CAYU y readback de artefacto.
+
+
+## 50. Fixture canónico de preparación gobernada para E2E — 2026-12-27
+
+Se añadió `packages/scc_governance/tests/test_scc_governed_e2e_fixture.py` para preparar el expediente de una ejecución de oportunidad exclusivamente mediante las primitivas SCC existentes.
+
+El fixture crea en una SQLite aislada:
+- proyecto, tarea, acceso de propietario, objetivo y plan publicado;
+- fuentes registradas y candidatos de memoria aceptados;
+- baseline aprobado con paquete de prompt, alcance, criterios de aceptación y presupuesto;
+- Snapshot construido por `ProjectContextSnapshotBuilder` y persistido mediante `ProjectContextSnapshotStore`;
+- autorización ALLOW vinculada al Snapshot, digest, principal, motor y límites;
+- DispatchIntent creado desde esa única autorización, con digest semántico de oportunidad.
+
+La prueba verifica la persistencia y la correlación de Snapshot → autorización → intent, incluidos los IDs, digest y scope. No utiliza SQL directo para sembrar registros de negocio ni añade una ruta HTTP paralela.
+
+**Límite:** este test valida la preparación canónica del expediente en SCC; no ejecuta todavía los tres procesos, no crea por HTTP el expediente y no demuestra recuperación tras reinicio ni recibo/artefacto CAYU. Es una pieza preparatoria, no aceptación E2E.
+
+El commit `ed3d3f4d64a8db3d270237a4e2a05188816cc1c8` activó el workflow #2838 sobre el HEAD nuevo. Su resultado debe revisarse antes de aceptar este fixture.
