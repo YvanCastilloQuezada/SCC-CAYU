@@ -190,10 +190,14 @@ The legacy `POST /v1/operations/dispatch` endpoint remains a separate general-pu
   - The request body requires `project_id`, `plan_id`, `scc_task_id`, `request_id`, `authorization_ref`, `request_digest`, `idea` and `context`. For Snapshot-bound intents, it must additionally include the exact `snapshot_id`, `snapshot_digest_sha256` and `authorized_workstream_ids` persisted in the intent and authorization. These three fields are rejected for legacy intents without a Snapshot; partial or mismatched Snapshot scope is rejected.
   - SCC checks the durable intent and authorization scope, ALLOW decision, expiry, revocation state and canonical request digest before making the CAYU call.
   - SCC adds the path-bound `dispatch_intent_ref` and sends the request to the configured CAYU machine route using `CAYU_SCC_DISPATCH_URL` and `CAYU_SCC_DISPATCH_TOKEN`.
-  - A previously submitted intent with a persisted runtime ID returns that same identity; it does not create a replacement task.
-  - A CAYU receipt with a mismatched intent, missing task ID or non-SUBMITTED status is treated as runtime-unavailable and must be reconciled, not blindly retried under a new intent.
+  - SCC persists one idempotent OperationRequest and its link to the existing DispatchIntent before calling CAYU. Exact HTTP replay resolves that same operation/link; conflicting payload reuse is rejected.
+  - SCC does **not** claim, start or record the runtime submission before the CAYU call. CAYU is the sole owner of the fenced submission lifecycle: it claims the existing intent, records the deterministic task identity in SCC, then creates/replays the native task under its durable TaskCreationOperation receipt.
+  - A replay for an intent already in SUBMITTED with a runtime identity is still sent to CAYU. CAYU must verify/replay its exact native creation receipt; SCC must not treat a recorded identity alone as proof that task creation completed.
+  - An ambiguous response is retried only by replaying the same intent-bound request to CAYU. CAYU's deterministic task ID and durable operation receipt must return the exact same task or reject a content conflict. SCC never creates a replacement intent or task ID.
+  - After CAYU responds, SCC reads the durable intent back and requires runtime_name=cayu, the exact returned task ID and an accepted persisted submission state before moving the linked OperationRequest to QUEUED.
+  - If CAYU is still in SUBMISSION_STARTED with a live lease, the retry is deferred/rejected until the lease expires; it must not bypass fencing.
 
-The human/service principal authorizes the dispatch at SCC. CAYU then claims the same intent with a fencing token, creates the deterministic native task and records the returned runtime identity through the machine lifecycle endpoints above.
+The human/service principal authorizes the dispatch at SCC. CAYU alone owns the workload claim, fencing token, deterministic native task creation and runtime-identity recording. SCC owns authorization, intent, OperationRequest correlation, budget reservation and post-response verification.
 
 
 ### CAYU opportunity task and artifact readback transport
