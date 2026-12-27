@@ -1680,3 +1680,19 @@ La prueba nueva verifica los tres roles, los puertos y el cierre de los procesos
 - `4622ec8b08d2be11ab47c118b2e2ac78b41a93b5`: prueba del ciclo de vida.
 
 **Límite explícito:** todavía no se ha agregado el escenario que crea Snapshot/autorización/intent en SCC y recorre POST CAYU → worker → ArtifactStore → readback → reconciliación. El harness ya puede gestionar los procesos, pero falta el escenario de negocio y la configuración completa de workload identity y stores. No declarar E2E aceptada.
+
+
+## 30. Corrección de bloqueo en la reconciliación HTTP (2026-12-27)
+
+La inspección del constructor real de `SCCOpportunityReconciliationAdapter` detectó un defecto que impedía ejecutar el endpoint HTTP de reconciliación cuando el entorno de readback estaba configurado: el constructor exige `snapshot_resolver`, pero el endpoint no lo suministraba. El fallo se habría manifestado como `TypeError` al invocar reconciliación, antes de verificar el Snapshot persistido.
+
+Corrección:
+- `packages/scc_governance/src/scc_core/api.py` importa `PersistedSnapshotResolver`.
+- El endpoint construye el resolver sobre el mismo `service.store.database` SQLite y lo inyecta en el adaptador.
+- Se añadió prueba del endpoint con readback configurado que comprueba que se inyecta el resolver persistido y que apunta a la base SQLite de SCC.
+
+**Commits:**
+- `5a333790839d1d87033ebf971bb73b19d313c967`: corrección del cableado.
+- `0a5f8cadbe9f496b2ad75ebcd8bdc1c5231bf398`: prueba de regresión.
+
+**Estado:** corrección de código y prueba incorporadas; CI de esta revisión pendiente. Esta corrección no constituye una prueba E2E completa ni demuestra por sí sola que la reconciliación de un recibo real concluya correctamente.
