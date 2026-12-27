@@ -112,6 +112,8 @@ def build_route_c_lifecycle_service(
     route_a_contracts: Mapping[int, LifecycleContract] | None = None,
     route_b_contracts: Mapping[int, LifecycleContract] | None = None,
     route_c_contracts: Mapping[int, LifecycleContract] | None = None,
+    lifecycle_policy: LifecycleDecisionPolicy | None = None,
+    policy_credential_resolver: Callable[[str], str] | None = None,
 ) -> "LifecycleGovernanceService":
     """Compose the canonical Route C lifecycle and SCC authorization services.
 
@@ -144,6 +146,8 @@ def build_route_c_lifecycle_service(
         route_c_contracts=route_c_contracts,
         route_c_authorization_service=authorization_service,
         route_c_store=route_c_store,
+        lifecycle_policy=lifecycle_policy,
+        policy_credential_resolver=policy_credential_resolver,
     )
 
 
