@@ -514,18 +514,35 @@ def run_scc_governed_opportunity_http_cycle(
     if (
         intent_before.get("intent_id") != intent_id
         or intent_before.get("authorization_id") != authorization_id
+        or intent_before.get("project_id") != dispatch_payload["project_id"]
+        or intent_before.get("plan_id") != dispatch_payload["plan_id"]
+        or intent_before.get("task_id") != dispatch_payload["scc_task_id"]
+        or intent_before.get("request_digest") != dispatch_payload["request_digest"]
         or intent_before.get("snapshot_id") != expected_snapshot_id
         or intent_before.get("approved_snapshot_digest") != expected_snapshot_digest
+        or intent_before.get("authorized_workstream_ids")
+        != dispatch_payload["authorized_workstream_ids"]
+        or intent_before.get("runtime_execution_id") != task_id
     ):
-        raise E2EProcessError("persisted SCC intent does not match the dispatched Snapshot and task")
+        raise E2EProcessError(
+            "persisted SCC intent does not match the complete dispatch, Snapshot and runtime identity"
+        )
     if (
         authorization.get("authorization_id") != authorization_id
+        or authorization.get("project_id") != dispatch_payload["project_id"]
+        or authorization.get("plan_id") != dispatch_payload["plan_id"]
+        or authorization.get("task_id") != dispatch_payload["scc_task_id"]
+        or authorization.get("request_digest") != dispatch_payload["request_digest"]
         or authorization.get("decision") != "ALLOW"
         or authorization.get("revoked_at") is not None
         or authorization.get("snapshot_id") != expected_snapshot_id
         or authorization.get("snapshot_digest_sha256") != expected_snapshot_digest
+        or authorization.get("authorized_workstream_ids")
+        != dispatch_payload["authorized_workstream_ids"]
     ):
-        raise E2EProcessError("persisted SCC authorization does not match the exact dispatch scope")
+        raise E2EProcessError(
+            "persisted SCC authorization does not match the complete dispatch scope"
+        )
 
     terminal = wait_for_cayu_terminal_task(
         cayu_base_url, task_id, bearer_token=cayu_readback_token, timeout=timeout,
@@ -558,8 +575,14 @@ def run_scc_governed_opportunity_http_cycle(
     if (
         final_intent.get("intent_id") != intent_id
         or final_intent.get("authorization_id") != authorization_id
+        or final_intent.get("project_id") != dispatch_payload["project_id"]
+        or final_intent.get("plan_id") != dispatch_payload["plan_id"]
+        or final_intent.get("task_id") != dispatch_payload["scc_task_id"]
+        or final_intent.get("request_digest") != dispatch_payload["request_digest"]
         or final_intent.get("snapshot_id") != expected_snapshot_id
         or final_intent.get("approved_snapshot_digest") != expected_snapshot_digest
+        or final_intent.get("authorized_workstream_ids")
+        != dispatch_payload["authorized_workstream_ids"]
         or final_intent.get("runtime_execution_id") != task_id
         or final_intent.get("state") != "SUCCEEDED"
     ):
