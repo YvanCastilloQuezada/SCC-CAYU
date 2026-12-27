@@ -40,6 +40,7 @@ def create_deployment_app(
     principal_resolver: Callable[[dict[str, Any]], Any] | None = None,
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
+    governed_dispatch_coordinator: Any | None = None,
 ) -> Callable:
     """Build the SCC API using explicit, fail-closed deployment configuration."""
     database = os.environ.get("SCC_DATABASE_PATH", "").strip()
@@ -70,6 +71,7 @@ def create_deployment_app(
         principal_resolver=principal_resolver,
         route_c_application=route_c_application,
         lifecycle_preparation_adapter=lifecycle_preparation_adapter,
+        governed_dispatch_coordinator=governed_dispatch_coordinator,
     )
 
     def app(environ: dict[str, Any], start_response: Callable):
