@@ -2649,3 +2649,12 @@ Se incorporaron pruebas de persistencia tras reapertura, replay idempotente, rec
 Se conectó el constructor de factibilidad Stage 4 al registro durable de Stage 3. El servicio recupera Blueprint y revisión mediante IDs exactos, verifica la decisión humana y transición persistida de SCC, y sustituye los objetos Stage 3 enviados por el caller por los objetos recuperados. La prueba añadida introduce copias manipuladas del Blueprint y revisión en la entrada y verifica que la factibilidad se construye con el digest real aprobado. La regla nativa mantiene que Stage 3 debe estar explícitamente aceptado; Stage 4 no puede inferir aprobación ni financiar el proyecto.
 
 Pendiente: CI de este nuevo commit; posteriormente, diseñar e implementar el registro durable de Stage 4 y su vínculo con decisión SCC, antes de conectar Stage 5.
+
+
+## Continuidad — Route A Stage 4 durable
+
+Se incorporó `SQLiteFeasibilityStore` en la base SQLite canónica compartida con SCC Governance, Stage 2 y Stage 3. Persiste expediente Stage 4 y revisión; comprueba integridad/digest, identidad exacta y flags de autoridad; protege los registros mediante append-only; y admite replay idéntico sin duplicar evidencia. El binding de revisión a decisión solo se realiza después de verificar una decisión humana SCC aprobada y su transición durable exacta.
+
+La factory Route A conecta el registro Stage 4 automáticamente. Se añadieron pruebas de persistencia/reapertura, integridad, conflicto, revisión exacta, binding inmutable y una prueba integrada que construye Stage 4 desde Stage 3 aprobado, persiste, registra la decisión SCC, avanza, vincula y recupera después de reabrir SQLite.
+
+Estado actual: implementación y pruebas añadidas; falta resultado CI del HEAD que contiene todo el incremento. No avanzar a Stage 5 hasta que esa validación cierre. PR #1 sigue Draft, sin merge ni ejecución productiva.
