@@ -160,7 +160,7 @@ class LifecycleContextAssembler:
             db.row_factory = sqlite3.Row
             if selected == "A":
                 rows = db.execute(
-                    """SELECT phase_id,state,digest_sha256,decided_by,decided_at
+                    """SELECT phase_id,route,state,digest_sha256,decided_by,decided_at
                        FROM route_a_phase_records
                        WHERE project_id=? AND request_id=? ORDER BY CAST(SUBSTR(phase_id,2) AS INTEGER)""",
                     (project, request),
@@ -176,6 +176,8 @@ class LifecycleContextAssembler:
                     state = "PENDING" if row is None else row["state"]
                     if state not in {"PENDING", "ACCEPTED", "REJECTED"}:
                         raise LifecycleContextError("Route A ledger contains an invalid phase state")
+                    if row is not None and row["route"] != "ROUTE_A":
+                        raise LifecycleContextError("Route A ledger record has an invalid route identity")
                     if row is not None and (
                         not isinstance(row["digest_sha256"], str)
                         or len(row["digest_sha256"]) != 64
@@ -253,6 +255,8 @@ class LifecycleContextAssembler:
                             ).encode("utf-8")).hexdigest()
                             if (
                                 review_claimed != review_actual
+                                or review["review_digest_sha256"] != review_actual
+                                or review_content.get("review_id") != review_id
                                 or review_content.get("project_id") != project
                                 or review_content.get("request_id") != request
                                 or review_content.get("stage") != stage
