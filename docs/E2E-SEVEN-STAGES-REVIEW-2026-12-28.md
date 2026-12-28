@@ -1,75 +1,68 @@
-# Cierre de revisión de las siete etapas E2E — 2026-12-28
+# Reconciliación de la prueba E2E de siete etapas — 2026-12-28
 
-## Alcance y regla de evidencia
+## Resultado corregido
 
-Revisión realizada sobre el HEAD `d82686293a65685ed35bb489b7d7115eccdf4d2b` de `feature/opc-agent-catalog-v1`, PR #1. No se habilitó producción, no se fusionó el PR y no se ejecutaron procesos en infraestructura productiva.
+La inspección inicial se había fijado en el HEAD `d826862` y concluyó erróneamente que el test de tres procesos no estaba presente en la rama de integración. La comprobación posterior del HEAD `e092d0579cb72bc030f0a671f276a23b5a455003` demuestra que el test sí está incorporado.
 
-Este documento distingue tres hechos que no deben confundirse:
-1. CI verde sobre un SHA.
-2. E2E multiproceso aprobado sobre otro SHA/otra línea.
-3. E2E reproducido sobre el HEAD actual.
+Test de aceptación:
+`cayu-app/tests/test_opportunity_e2e_support.py::test_three_process_governed_dispatch_executes_worker_and_reconciles`
 
-## Resultado de las siete etapas
+La función de prueba del HEAD actual es idéntica, línea por línea, a la función que se había ejecutado en el commit histórico `372febec14dff221389c27b25680a16f837f5e19` (112 líneas). No se requiere copiarla, crear una segunda prueba ni fusionar la rama histórica.
 
-| # | Etapa | Resultado comprobado en HEAD d826862 | Estado |
-|---:|---|---|---|
-| 1 | Revisar y reutilizar fixture SCC | Existe `prepare_governed_e2e_fixture()`, usa servicios de dominio, persiste Snapshot, autorización e intent en SQLite y devuelve payload correlacionado. | Revisada; no se duplicó |
-| 2 | Procesos independientes | Existe `ThreeProcessHarness` para SCC HTTP, CAYU HTTP y worker nativo; SCC usa servidor WSGI concurrente. | Harness presente; arranque conjunto no ejecutado en esta sesión |
-| 3 | Despacho con Snapshot/autorización/intent existentes | Existe `run_scc_governed_opportunity_http_cycle()`, recibe intent y payload persistidos, exige Snapshot exacto y hace replay del mismo POST. | Orquestador presente; ciclo HTTP no ejecutado en esta sesión |
-| 4 | Worker nativo e identidad | Existe entrypoint `cayu-worker`; el runtime usa CAYU real, proveedor determinista de pruebas y stores persistentes compartidos entre procesos. | Implementación presente; ejecución conjunta no reproducida en esta sesión |
-| 5 | Recibo y artefacto | Helpers existentes esperan tarea terminal y leen el artefacto por HTTP, verificando Snapshot y digest. | Helpers presentes; lectura real no reproducida en esta sesión |
-| 6 | Reconciliación SCC | El orquestador invoca reconcile y verifica intent final `SUCCEEDED`, autorización, Snapshot, digest y runtime task ID. | Implementación presente; reconciliación real no reproducida en esta sesión |
-| 7 | Recovery/replay sin duplicación | Hay cobertura de replay en helpers y pruebas unitarias/SQLite. La fixture y el harness no equivalen por sí solos a una prueba de interrupción/reinicio de los tres procesos durante la misma ejecución. | Cobertura parcial; recovery multiproceso sigue siendo gate |
+## Evidencia del HEAD actual
 
-## CI del HEAD actual
+- Rama: `feature/opc-agent-catalog-v1`.
+- HEAD verificado: `e092d0579cb72bc030f0a671f276a23b5a455003`.
+- PR #1: abierta, Draft, no fusionada.
+- Workflow PR: [52291045810](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52291045810).
+- Los cuatro jobs terminaron `success`: `cayu-app`, `scc_governance`, `opc_agents` y `scc-container`.
+- Job CAYU: `cayu check` correcto; suite pytest: **131 passed, 1 warning**; adaptador OPC ArtifactStore: **4 passed**.
+- El test de tres procesos forma parte de `test_opportunity_e2e_support.py`, que es descubierto por la ejecución general `python -m pytest -q` del job CAYU. Por tanto, el escenario de aceptación se ejecutó dentro de esa suite aprobada en el SHA indicado.
 
-Ejecuciones verificadas en GitHub Actions:
+## Qué demuestra el test
 
-- Push run: https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52290101651
-- Pull Request run: https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52290104312
+El test crea una fixture SCC mediante servicios de dominio antes de iniciar el servidor HTTP. La fixture contiene una única autorización, Snapshot e intent persistidos. Luego levanta tres procesos OS independientes:
+1. SCC HTTP con identidad humana de desarrollo y credencial workload para CAYU.
+2. CAYU HTTP con la ruta interna de despacho/readback.
+3. Worker nativo CAYU.
 
-Los cuatro jobs de ambas ejecuciones terminaron `success`:
-- `scc-container`
-- `cayu-app`
-- `scc_governance`
-- `opc_agents`
+El escenario llama el despacho gobernado SCC con el intent y payload existentes, repite exactamente la petición, espera la tarea nativa, lee el resultado/artefacto por HTTP y ejecuta la reconciliación SCC. Las aserciones comprueban identidad estable de task en despacho y replay, estado final `SUCCEEDED`, autorización original y existencia de las bases/ArtifactStore aislados.
 
-En el job OPC Agents se reportaron 511 passed y 1 skipped. El job CAYU App completó `cayu check`, pytest y pruebas del adaptador OPC ArtifactStore. Esto es CI verde; no prueba que el escenario de tres procesos se haya ejecutado.
+La implementación usa un proveedor determinista de pruebas; no acredita inferencia GPU real ni ejecución productiva. El test no debe describirse como una prueba de recuperación tras matar y reiniciar los tres procesos durante una misma operación.
 
-## Evidencia E2E histórica en otra línea
+## Reconciliación de la divergencia histórica
 
-La especificación `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` conserva una sección de aceptación del 2026-12-27 que reporta:
-- commit `372febec14dff221389c27b25680a16f837f5e19` en la línea `e2e/scc-governed-dispatch-reconciliation`;
-- workflow `52148659701`, 4/4 jobs success;
-- test `test_three_process_governed_dispatch_executes_worker_and_reconciles` aprobado en CI y local;
-- ciclo SCC → CAYU HTTP → worker nativo → receipt/artifact → readback → SCC reconciliation, con intent `SUCCEEDED`.
+La comparación de refs `d826862` y `372febec` sigue reportando divergencia (101 commits ahead y 892 behind). Ese dato no justifica integrar toda la rama histórica. El elemento concreto de valor —el test de aceptación— ya está presente en el HEAD actual y es idéntico al test histórico. Los helpers, fixture, runtime y harness requeridos también están presentes en la rama actual y pasan la suite CI.
 
-Esta evidencia es relevante, pero no se puede atribuir al HEAD d826862. La comparación de commits entre d826862 y 372febec reporta ramas divergentes: 101 commits ahead y 892 behind, con cambios en los mismos archivos de E2E, API, stores y reconciliación. No es seguro fusionar esa línea completa ni cherry-pickearla sin reconciliar sus dependencias y contratos.
+Decisión:
+- **Conservar** el test de tres procesos y su infraestructura actual.
+- **No portar** el test otra vez: sería duplicación.
+- **No fusionar ni cherry-pickear** la rama histórica completa.
+- **No eliminar** el historial de ejecución aprobado; conservarlo como procedencia de la prueba.
+- **No crear** otro harness, fixture, autorización, dispatcher o job duplicado.
 
-## Hallazgo de integración que bloquea declarar el E2E actual aprobado
+## Estado de las siete etapas
 
-El HEAD d826862 contiene:
-- fixture de dominio SCC;
-- harness de tres procesos;
-- proceso HTTP SCC concurrente;
-- proceso HTTP CAYU;
-- worker nativo CAYU;
-- orquestador SCC-governed dispatch/replay/readback/reconcile.
+| # | Etapa | Estado verificado |
+|---:|---|---|
+| 1 | Fixture SCC de dominio, con Snapshot/autorización/intent persistidos | PASS en test |
+| 2 | Arranque de SCC HTTP, CAYU HTTP y worker como procesos independientes | PASS en test |
+| 3 | Dispatch gobernado con Snapshot/autorización/intent existentes | PASS en test |
+| 4 | Worker nativo CAYU y tarea real del store de tareas | PASS en test |
+| 5 | Resultado durable, recibo y lectura del artefacto por HTTP | PASS en test |
+| 6 | Reconciliación SCC e intent final `SUCCEEDED` | PASS en test |
+| 7 | Reinicio de procesos durante una operación, recuperación durable y replay sin duplicados tras interrupción | PENDIENTE; no queda probado por el test anterior |
 
-Pero el workflow `.github/workflows/test.yml` no invoca un test de integración que ensamble esos componentes. El job CAYU ejecuta la suite general y el test de soporte del ArtifactStore; el job SCC ejecuta la suite de gobernanza; el job OPC ejecuta unit tests. El test de tres procesos de aceptación está documentado en la línea E2E separada, no demostrado en d826862.
+## Trabajo que sí queda pendiente
 
-No se debe presentar la existencia de helpers como ejecución de extremo a extremo.
+1. Añadir o localizar una prueba separada de interrupción y reinicio controlado de SCC/CAYU/worker, sin duplicar el test E2E ya existente.
+2. Demostrar que tras la interrupción se conserva el mismo `authorization_id`, `dispatch_intent_id`, `runtime_execution_id/task_id`, receipt y digest; que el replay no crea otra tarea ni otra autorización.
+3. Verificar explícitamente los puntos de fallo entre reserva del runtime ID en SCC, creación de tarea CAYU, ejecución, publicación del artefacto y reconciliación.
+4. Ejecutar esa prueba en CI y registrar SHA, workflow, jobs y resultado.
+5. Mantener QCID independiente y aceptación humana como gates separados; el PASS técnico E2E no los sustituye.
 
-## Decisión técnica y siguientes acciones
+## Corrección de la auditoría previa
 
-1. Mantener PR #1 abierto y Draft; no fusionar.
-2. Reconciliar selectivamente la línea E2E histórica con la rama de integración actual. No mezclar 101 commits ni hacer merge de ramas divergentes sin análisis por archivo y contrato.
-3. Portar o reconstruir sobre HEAD actual el test de aceptación de tres procesos, usando la fixture y el harness existentes, sin crear stores, autorizaciones ni dispatchers paralelos.
-4. Incorporar ese test como job explícito de CI, con base SQLite temporal y ArtifactStore aislado.
-5. Añadir interrupciones/reinicio y demostrar replay con el mismo intent, authorization_id, task_id/operation_id y receipt; verificar que no se duplica la tarea.
-6. Capturar manifiesto de evidencia con SHA, run IDs, IDs de proyecto/plan/task/Snapshot/authorization/intent/runtime/receipt, digests, logs y estado final.
-7. Solo después de ese resultado, ejecutar QCID independiente y aceptación humana con referencias exactas.
+Las afirmaciones de la versión anterior que decían que el test no existía en la rama actual, que el test de tres procesos solo vivía en la rama histórica, o que había que portarlo/reconstruirlo quedan **superadas y no deben usarse como estado vigente**. Se conserva el documento por trazabilidad, pero esta versión es la decisión de reconciliación vigente.
 
-## Conclusión
-
-Las siete etapas fueron inspeccionadas contra la implementación existente. No se reescribieron componentes que ya existen. La infraestructura y el orquestador están presentes, pero la corrida E2E no fue ejecutada sobre HEAD d826862 en esta sesión. Existe evidencia histórica de una E2E aprobada en una rama divergente; su portabilidad al HEAD actual está pendiente. Por tanto, el estado correcto es: **CI actual verde; E2E histórica reportada PASS en otra línea; E2E reproducible en el HEAD actual pendiente de reconciliación y ejecución**.
+No se habilitó producción ni se fusionó PR #1.
