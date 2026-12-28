@@ -109,6 +109,7 @@ def create_app(
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
     lifecycle_route_resolver: Callable[[str, str], dict[str, Any]] | None = None,
+    lifecycle_route_progress_resolver: Callable[[str, str, str], dict[str, Any]] | None = None,
     transversal_event_coordinator: Any | None = None,
     design_standard_store: Any | None = None,
 ) -> Callable:
@@ -421,8 +422,13 @@ def create_app(
                     copilot_memory=lifecycle_copilot_memory,
                 )
                 route_context = None
+                route_progress = None
                 if lifecycle_route_resolver is not None:
                     route_context = lifecycle_route_resolver(body["project_id"], request_id)
+                if route_context is not None and lifecycle_route_progress_resolver is not None:
+                    route_progress = lifecycle_route_progress_resolver(
+                        body["project_id"], request_id, route_context["route_id"],
+                    )
                 assembled = assembler.assemble(
                     principal_id=principal.principal_id,
                     request_id=request_id,
@@ -435,6 +441,7 @@ def create_app(
                     memory_query=body.get("memory_query"),
                     memory_limit=body.get("memory_limit", 20),
                     route_context=route_context,
+                    route_progress=route_progress,
                 )
                 existing = service.store.find_lifecycle_preparation_request(
                     principal_id=principal.principal_id, request_id=request_id,
