@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -183,3 +185,102 @@ class CopilotMemoryStoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_session_can_bind_only_to_digest_verified_selected_request(self):
+        intake = {
+            "project_id": self.project.project_id,
+            "request_id": "request-bound-001",
+            "status": "ROUTE_SELECTED",
+            "lifecycle_route": "A",
+        }
+        encoded = json.dumps(
+            intake, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        )
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        with sqlite3.connect(self.database) as db:
+            db.execute("""
+                CREATE TABLE scc_project_intakes (
+                    intake_id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+                    request_id TEXT NOT NULL, lifecycle_route TEXT NOT NULL,
+                    status TEXT NOT NULL, content_json TEXT NOT NULL,
+                    content_digest_sha256 TEXT NOT NULL, created_at TEXT NOT NULL,
+                    UNIQUE(project_id, request_id)
+                )
+            """)
+            db.execute(
+                """INSERT INTO scc_project_intakes
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                ("intake-1", self.project.project_id, "request-bound-001",
+                 "A", "ROUTE_SELECTED", encoded, digest, "2026-12-28T00:00:00+00:00"),
+            )
+        bound = self.memory.create_session(
+            principal_id="user-a", title="Bound", project_id=self.project.project_id,
+            request_id="request-bound-001",
+        )
+        self.assertEqual(bound.request_id, "request-bound-001")
+        reopened = CopilotMemoryStore(self.database)
+        self.assertEqual(
+            reopened.get_session(session_id=bound.session_id, principal_id="user-a").request_id,
+            "request-bound-001",
+        )
+
+    def test_request_binding_rejects_missing_or_unselected_request(self):
+        with self.assertRaises(ValidationError):
+            self.memory.create_session(
+                principal_id="user-a", title="Invalid", request_id="request-1",
+            )
+        with self.assertRaises(NotFoundError):
+            self.memory.create_session(
+                principal_id="user-a", title="Missing", project_id=self.project.project_id,
+                request_id="missing-request",
+            )
+
+    def test_request_binding_rejects_tampered_intake_digest(self):
+        intake = {
+            "project_id": self.project.project_id,
+            "request_id": "request-tampered",
+            "status": "ROUTE_SELECTED",
+            "lifecycle_route": "B",
+        }
+        encoded = json.dumps(intake, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        with sqlite3.connect(self.database) as db:
+            db.execute("""
+                CREATE TABLE scc_project_intakes (
+                    intake_id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+                    request_id TEXT NOT NULL, lifecycle_route TEXT NOT NULL,
+                    status TEXT NOT NULL, content_json TEXT NOT NULL,
+                    content_digest_sha256 TEXT NOT NULL, created_at TEXT NOT NULL,
+                    UNIQUE(project_id, request_id)
+                )
+            """)
+            db.execute(
+                "INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?,?,?)",
+                ("intake-2", self.project.project_id, "request-tampered",
+                 "B", "ROUTE_SELECTED", encoded, "0" * 64, "2026-12-28T00:00:00+00:00"),
+            )
+        with self.assertRaises(ValidationError):
+            self.memory.create_session(
+                principal_id="user-a", title="Tampered", project_id=self.project.project_id,
+                request_id="request-tampered",
+            )
+
+    def test_legacy_session_schema_gets_additive_request_id_migration(self):
+        legacy_db = Path(self.temp.name) / "legacy.sqlite3"
+        SQLiteStore(legacy_db)
+        with sqlite3.connect(legacy_db) as db:
+            db.execute("DROP TABLE IF EXISTS copilot_sessions")
+            db.execute("""
+                CREATE TABLE copilot_sessions (
+                    session_id TEXT PRIMARY KEY, principal_id TEXT NOT NULL,
+                    project_id TEXT, title TEXT NOT NULL, status TEXT NOT NULL,
+                    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+                )
+            """)
+            db.execute(
+                "INSERT INTO copilot_sessions VALUES(?,?,?,?,?,?,?)",
+                ("legacy-session", "user-a", None, "Legacy", "ACTIVE", "now", "now"),
+            )
+        migrated = CopilotMemoryStore(legacy_db)
+        legacy = migrated.get_session(session_id="legacy-session", principal_id="user-a")
+        self.assertIsNone(legacy.request_id)
