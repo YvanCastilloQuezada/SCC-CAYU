@@ -60,6 +60,8 @@ def _approved(tmp_path, *, source_resolver=None):
             lambda source_type, source_ref, source_version: {
                 "source_type": source_type, "source_ref": source_ref,
                 "source_version": source_version,
+                "author_principal": "human:reviewer-1",
+                "recorded_at": "2026-12-28T00:00:00Z",
             }
         ),
     )
@@ -136,7 +138,8 @@ def test_resolver_rejects_source_digest_mismatch(tmp_path):
         SQLiteStore(tmp_path / "scc.sqlite3"), resources,
         source_resolver=lambda *args: {
             "source_type": args[0], "source_ref": args[1],
-            "source_version": args[2], "source_digest": "b" * 64,
+            "source_version": args[2], "author_principal": "human:reviewer-1",
+            "recorded_at": "2026-12-28T00:00:00Z", "source_digest": "b" * 64,
         },
     )
     with pytest.raises(ValidationError, match="digest mismatch"):
