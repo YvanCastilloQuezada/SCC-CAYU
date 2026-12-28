@@ -2839,3 +2839,10 @@ Este cambio solo conecta el límite de construcción. No crea decisión SCC, no 
 ## 24.68 — Pruebas Stage 2 → Stage 3 (2026-12-28)
 
 Se incorporaron pruebas positivas y negativas para `build_route_a_stage3_blueprint`. La prueba positiva cubre recuperación durable de Stage 2, binding con decisión humana exacta, adaptación de contribución especialista y construcción nativa Stage 3, verificando que no se habilite financiación. La prueba negativa cubre deriva de identidad project/request. Estado: pruebas añadidas; ejecución CI pendiente.
+
+
+## 24.69 — Route A Stage 3: registro durable y recuperación SCC
+
+Se implementó `SQLiteBlueprintStore` para persistir el Blueprint de Stage 3 y su revisión en la misma base SQLite que el gobierno SCC. El registro es append-only; valida integridad y digest; conserva identidad de proyecto/solicitud; evita reuso conflictivo de IDs; y liga la revisión a un único Blueprint. El binding con la decisión SCC es inmutable y solo se puede añadir después de comprobar una decisión humana aprobada y la transición durable exacta.
+
+`LifecycleGovernanceService` expone persistencia de Blueprint/revisión, binding de revisión a decisión y recuperación aprobada de Stage 3. La factory canónica Route A compone automáticamente los registros Stage 2 y Stage 3 sobre la misma base. Se agregaron pruebas de persistencia/reapertura, idempotencia, alteración, conflicto, revisión y binding. `funding_authorized` continúa en `false`. **CI de este incremento: pendiente.** PR #1 sigue Draft, sin merge y sin habilitación productiva.
