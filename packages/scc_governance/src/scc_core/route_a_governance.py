@@ -39,7 +39,7 @@ class RouteAGovernanceService:
 
     def accept_design_phase(self, *, project_id: str, request_id: str,
                             phase_id: str, digest_sha256: str, decided_by: str):
-        """Accept A1..A7 against the exact persisted DesignStandard evidence."""
+        """Accept A1..A10 against exact persisted DesignStandard evidence and independent SCC decision identity."""
         return self._ledger.accept_design_phase(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
             digest_sha256=digest_sha256, decided_by=decided_by,
