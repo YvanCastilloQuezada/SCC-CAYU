@@ -38,6 +38,17 @@ def test_six_handlers_execute_concurrently_and_failure_is_visible(tmp_path):
     q=next(x for x in out if x.agent_role=="QCID")
     assert q.state=="FAILED" and "review failed" in q.error
 
+def test_interrupted_running_delivery_can_be_recovered(tmp_path):
+    from datetime import datetime, timezone, timedelta
+    s=TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    s.publish(make_event())
+    assert s.claim("e1","COPILOT")
+    cutoff=(datetime.now(timezone.utc)+timedelta(seconds=1)).isoformat()
+    assert s.recover_interrupted(older_than=cutoff)==1
+    item=next(x for x in s.list_deliveries("e1") if x.agent_role=="COPILOT")
+    assert item.state=="PENDING"
+    assert item.attempt==1
+
 def test_missing_handler_is_not_success(tmp_path):
     out=TransversalAgentCoordinator(TransversalAgentEventStore(tmp_path/"scc.sqlite3"),{}).publish_and_dispatch(make_event())
     assert len(out)==6 and all(x.state=="FAILED" for x in out)
