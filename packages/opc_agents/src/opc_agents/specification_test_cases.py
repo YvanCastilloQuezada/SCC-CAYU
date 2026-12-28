@@ -1,0 +1,134 @@
+"""Deterministic verification cases derived from approved specification content.
+
+This module plans cases; it does not execute tests or claim requirement coverage.
+Every case remains bound to the exact contribution digest that supplied its
+acceptance criterion and verification method.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import hashlib
+import json
+import re
+from typing import Iterable
+
+
+class SpecificationTestCaseError(ValueError):
+    """Raised when a requirement cannot yield an auditable verification case."""
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_REQUIREMENT_ID = re.compile(r"[A-Z][A-Z0-9]*-[0-9]{3,}")
+
+
+def _required(value: object, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise SpecificationTestCaseError(f"{field} must be non-empty")
+    return value.strip()
+
+
+@dataclass(frozen=True, slots=True)
+class SpecificationTestCase:
+    test_case_id: str
+    project_id: str
+    request_id: str
+    route: str
+    requirement_id: str
+    contribution_digest_sha256: str
+    acceptance_criterion: str
+    verification_method: str
+
+    CONTRACT = "scc.specification.test-case.v1"
+
+    def __post_init__(self) -> None:
+        for field in (
+            "test_case_id", "project_id", "request_id", "requirement_id",
+            "acceptance_criterion", "verification_method",
+        ):
+            object.__setattr__(self, field, _required(getattr(self, field), field))
+        if self.route not in {"A", "B", "C"}:
+            raise SpecificationTestCaseError("route must be A, B or C")
+        if not _REQUIREMENT_ID.fullmatch(self.requirement_id):
+            raise SpecificationTestCaseError("requirement_id is not a stable typed ID")
+        if not isinstance(self.contribution_digest_sha256, str) or not _SHA256.fullmatch(
+            self.contribution_digest_sha256
+        ):
+            raise SpecificationTestCaseError("contribution_digest_sha256 must be lowercase SHA-256")
+
+
+def derive_specification_test_cases(
+    requirements: Iterable[object],
+    *,
+    project_id: str,
+    request_id: str,
+    route: str,
+    contribution_digest_sha256: str,
+) -> tuple[SpecificationTestCase, ...]:
+    """Derive one deterministic case per acceptance criterion; fail closed.
+
+    A requirement with no acceptance criteria or no verification method is a
+    specification gap, not a reason to synthesize a test or silently omit it.
+    """
+    project = _required(project_id, "project_id")
+    request = _required(request_id, "request_id")
+    if route not in {"A", "B", "C"}:
+        raise SpecificationTestCaseError("route must be A, B or C")
+    if not isinstance(contribution_digest_sha256, str) or not _SHA256.fullmatch(
+        contribution_digest_sha256
+    ):
+        raise SpecificationTestCaseError("contribution_digest_sha256 must be lowercase SHA-256")
+
+    cases: list[SpecificationTestCase] = []
+    seen: set[str] = set()
+    for requirement in requirements:
+        if isinstance(requirement, dict):
+            get = requirement.get
+        else:
+            get = lambda name, default=None: getattr(requirement, name, default)
+        requirement_id = _required(get("requirement_id"), "requirement_id")
+        if not _REQUIREMENT_ID.fullmatch(requirement_id):
+            raise SpecificationTestCaseError("requirement_id is not a stable typed ID")
+        method = _required(get("verification_method"), f"{requirement_id}.verification_method")
+        criteria = get("acceptance_criteria")
+        if not isinstance(criteria, (list, tuple)) or not criteria:
+            raise SpecificationTestCaseError(
+                f"{requirement_id} has no acceptance criteria; verification planning blocked"
+            )
+        for index, criterion_value in enumerate(criteria, start=1):
+            criterion = _required(criterion_value, f"{requirement_id}.acceptance_criteria[{index - 1}]")
+            identity = {
+                "project_id": project,
+                "request_id": request,
+                "route": route,
+                "requirement_id": requirement_id,
+                "contribution_digest_sha256": contribution_digest_sha256,
+                "criterion_index": index,
+                "acceptance_criterion": criterion,
+                "verification_method": method,
+            }
+            canonical = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            suffix = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
+            case_id = f"SPEC-{requirement_id}-{index:03d}-{suffix}"
+            if case_id in seen:
+                raise SpecificationTestCaseError("duplicate derived test case identity")
+            seen.add(case_id)
+            cases.append(SpecificationTestCase(
+                test_case_id=case_id,
+                project_id=project,
+                request_id=request,
+                route=route,
+                requirement_id=requirement_id,
+                contribution_digest_sha256=contribution_digest_sha256,
+                acceptance_criterion=criterion,
+                verification_method=method,
+            ))
+    if not cases:
+        raise SpecificationTestCaseError("no verification cases could be derived")
+    return tuple(cases)
+
+
+__all__ = [
+    "SpecificationTestCase",
+    "SpecificationTestCaseError",
+    "derive_specification_test_cases",
+]
