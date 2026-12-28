@@ -489,3 +489,7 @@ Se corrigió la prueba para crear una decisión humana Stage 1 y su transición 
 Se añadió `LifecycleGovernanceService.build_route_a_stage3_blueprint(...)`. El método exige identidad de dossier, revisión y decisión SCC; recupera dossier/revisión desde el registro SQLite canónico mediante `resolve_approved_route_a_stage2`; vuelve a verificar la decisión humana y la transición durable exactas; comprueba project/request contra `BlueprintInput`; sustituye los objetos Stage 2 suministrados externamente por los recuperados y llama al adaptador nativo `adapt_route_a_blueprint`, que conserva `build_product_blueprint` como validador final.
 
 **Límite:** el método no crea una decisión ni una autorización, no persiste ni acepta automáticamente Stage 3 y no demuestra todavía un recorrido E2E. La implementación debe pasar CI y requiere pruebas específicas de integración antes de considerarse validada.
+
+## 17. Pruebas de integración Stage 2 → Stage 3 (2026-12-28)
+
+Se añadieron pruebas en `packages/opc_agents/tests/test_lifecycle_service.py` para el nuevo punto de entrada: (a) construcción del Blueprint Stage 3 usando el dossier/review recuperados de SQLite y vinculados a la decisión humana exacta; (b) rechazo de deriva de identidad project/request antes de invocar el constructor. Estas pruebas están incorporadas en el repositorio; su ejecución en CI sigue pendiente. La prueba positiva verifica el digest de Stage 2 referenciado por el Blueprint y que `funding_authorized` permanezca en `False`.
