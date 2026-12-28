@@ -118,9 +118,14 @@ class SCCDispatchClient:
             "Accept": "application/json",
             "Authorization": f"Bearer {self.bearer_token}",
         }
-        if path.endswith(("/claim", "/claim-submission-recovery",
-                          "/submission-started", "/runtime-submission",
-                          "/v1/design/artifacts")) or path.startswith("/v1/design/artifacts/") or path == "/v1/specification/context":
+        if (
+            path.endswith((
+                "/claim", "/claim-submission-recovery", "/submission-started",
+                "/runtime-submission", "/v1/design/artifacts",
+            ))
+            or path.startswith("/v1/design/artifacts/")
+            or path == "/v1/specification/context"
+        ):
             headers["X-SCC-Workload-Token"] = self._workload_token()
         if data is not None:
             headers["Content-Type"] = "application/json"
