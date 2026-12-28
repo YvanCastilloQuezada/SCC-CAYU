@@ -418,3 +418,30 @@ def test_route_a_composition_rejects_coordinator_receipt_with_wrong_store_or_ide
             raise AssertionError("receipt from another ArtifactStore must be rejected")
 
     asyncio.run(exercise())
+
+
+
+def test_route_a_composition_rejects_untyped_stage2_input():
+    app = _App()
+    receipt = {
+        "contract": "scc.specification.publication-receipt.v1",
+        "project_id": "PRJ-001", "request_id": "REQ-001", "route": "A",
+        "bundle_digest_sha256": "a" * 64, "artifact_id": "art_missing",
+        "artifact_store_id": app.store.id, "content_digest_sha256": "b" * 64,
+        "readback_verified": True, "governance_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False, "snapshot_created": False,
+        "execution_authorized": False,
+    }
+
+    async def exercise():
+        try:
+            await publish_route_a_blueprint_from_specification_receipt(
+                app, specification_receipt=receipt,
+                native_input={"project_id": "PRJ-001", "request_id": "REQ-001"},
+            )
+        except ProductBlueprintArtifactError as exc:
+            assert "native Stage 2 BlueprintInput identity differs" in str(exc)
+        else:
+            raise AssertionError("untyped Stage 2 input must be rejected")
+
+    asyncio.run(exercise())
