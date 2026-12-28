@@ -483,3 +483,9 @@ El único fallo fue `test_route_a_stage2_is_recovered_only_after_exact_human_tra
 Se corrigió la prueba para crear una decisión humana Stage 1 y su transición durable exacta antes de ejecutar Stage 2. Así se conserva la invariante de secuencia empresarial y el test se ajusta al contrato real. Commit de corrección: `fd4d9e50f4bfc9e26c5e103df4cb58994e47ca9e`.
 
 **Validación pendiente:** el commit corregido aún no tiene un workflow asociado visible. No se declara verde hasta que el CI ejecute y pase el test corregido y la suite completa. La PR permanece Draft y sin merge.
+
+## 16. Conexión de recuperación Stage 2 → construcción Stage 3 (2026-12-28)
+
+Se añadió `LifecycleGovernanceService.build_route_a_stage3_blueprint(...)`. El método exige identidad de dossier, revisión y decisión SCC; recupera dossier/revisión desde el registro SQLite canónico mediante `resolve_approved_route_a_stage2`; vuelve a verificar la decisión humana y la transición durable exactas; comprueba project/request contra `BlueprintInput`; sustituye los objetos Stage 2 suministrados externamente por los recuperados y llama al adaptador nativo `adapt_route_a_blueprint`, que conserva `build_product_blueprint` como validador final.
+
+**Límite:** el método no crea una decisión ni una autorización, no persiste ni acepta automáticamente Stage 3 y no demuestra todavía un recorrido E2E. La implementación debe pasar CI y requiere pruebas específicas de integración antes de considerarse validada.
