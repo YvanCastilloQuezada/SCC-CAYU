@@ -3257,3 +3257,15 @@ También se reforzó `ApprovedGovernanceResourceResolver` para comparar autor y 
 
 CI no se declara verde: las pruebas nuevas fueron añadidas, pero no ejecutadas localmente; los runs del HEAD final deben verificarse en GitHub Actions. PR #1 continúa abierta, Draft y sin merge. Producción, Snapshot, autorización y dispatch siguen desactivados.
 
+## Auditoría de propietarios de capacidades y endurecimiento de resolución — 2026-12-28
+
+Se inspeccionaron los contratos existentes de `ModelGatewayConfig`, `AgentDirector`, `SpecialistAssignmentStore` y `ProjectContextSnapshotBuilder`, además de búsquedas dirigidas de stores/registries de perfiles de modelo, políticas y capacidades de herramientas.
+
+Hallazgo: no se identificó en el repositorio SCC-CAYU un `ModelProfileStore`, `PolicyStore`, `ToolRegistry` ni registros equivalentes de versiones y aprobaciones para esos tres tipos. `ModelGatewayConfig` sólo configura el transporte desde variables de entorno; OPC transporta refs como strings; `SpecialistAssignmentStore` conserva policy/tools refs después de una autorización de ejecución, pero no resuelve sus contenidos ni grants. Snapshot resuelve baseline, memoria y prompt package aceptados, no capacidades de ejecución.
+
+Se endureció el contrato del `capability_resolver` inyectado: cada respuesta debe enlazar ref y project_id exactos, versión inmutable, estado APPROVED, approval_ref y content_digest SHA-256. Se añadieron pruebas para referencias de otro proyecto y ausencia de approval_ref.
+
+No se crearon catálogos paralelos ni adaptadores ficticios. Hasta que existan owners y APIs de lectura autoritativas para modelo/policy/tools, el proveedor no puede habilitarse en deployment. La interfaz estricta no sustituye la verificación real del resolver.
+
+CI y ejecución local de las pruebas nuevas siguen sin verificarse; no declarar verde. Mantener lifecycle preparation desconectado, PR abierta/Draft, sin producción, Snapshot, autorización ni dispatch.
+
