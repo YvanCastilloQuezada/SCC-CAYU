@@ -52,3 +52,18 @@ El cuerpo tiene exactamente los campos aceptados por el endpoint existente `POST
 El endpoint existente obtiene `owner_id` de la identidad principal autenticada por SCC; el payload del agente no puede suplantar al autor ni proporcionar una identidad de gobierno. La escritura efectiva sigue requiriendo el permiso `design:manage`. El adaptador no realiza esa llamada ni posee credenciales SCC: entrega una solicitud trazable dentro del artefacto durable para que la capa de integración autenticada la presente al endpoint.
 
 La prueba del coordinador verifica que el bundle publicado contiene ese cuerpo, que el digest coincide y que el estado de verificación sigue siendo `PLANNED_NOT_EXECUTED`.
+
+
+## Idempotencia en la frontera de persistencia SCC
+
+Se endureció el `DesignStandardStore` existente para que el reintento exacto de un artefacto no cree una versión duplicada:
+
+- La identidad de repetición se determina por proyecto, tipo de artefacto y digest del contenido canónico.
+- La operación usa `BEGIN IMMEDIATE` en SQLite para serializar la comprobación y la inserción frente a reintentos concurrentes.
+- Si contenido y referencias de evidencia coinciden, devuelve el `artifact_id` ya persistido.
+- Si el contenido coincide pero cambian las referencias de evidencia, devuelve conflicto; no altera silenciosamente la trazabilidad.
+- Si cambia el contenido (incluido el digest del bundle fuente), crea una nueva versión append-only.
+
+Esto protege la persistencia ante reintentos idénticos, pero **no implementa todavía el consumidor HTTP de CAYU ni ejecuta el POST**. La llamada debe seguir entrando por SCC con un principal autenticado y permiso `design:manage`. La siguiente pieza es conectar ese cliente autenticado ya configurado en el deployment, no añadir credenciales ni identidad al payload de CAYU.
+
+Se añadió una prueba de store para replay idéntico, conflicto de evidencia y nueva versión por contenido modificado. La prueba aún requiere ejecución; no se declara PASS en este commit.
