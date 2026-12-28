@@ -272,3 +272,16 @@ Se añadió reintento acotado y progresivo exclusivamente alrededor de la activa
 Se añadió `test_store_concurrent_startup.py`, que inicia seis inicializaciones concurrentes sobre el mismo archivo temporal SQLite. La validación CI del cambio está pendiente en el HEAD actual.
 
 Esta corrección aborda el arranque concurrente del store; no sustituye pruebas de concurrencia de transacciones, recuperación ni consistencia de datos bajo carga.
+
+
+## 22. Trazabilidad completa de requisitos Route A
+
+Se amplió el contrato nativo `ProductRequirement` para representar los campos que ya existen en `SpecificationRequirement` y que antes se perdían al adaptar Route A:
+
+- `verification_method`: método de verificación propuesto por el especialista;
+- `component_refs`: componentes arquitectónicos relacionados;
+- `depends_on`: IDs de requisitos precedentes.
+
+`adapt_route_a_blueprint()` transfiere ahora estos campos al contrato nativo. `build_product_blueprint()` los conserva en el payload firmado por digest y valida que los requisitos dependan de IDs existentes y que los componentes referidos existan en la arquitectura del blueprint. Las dependencias no se resuelven automáticamente ni se reordenan: solo se preserva y valida la referencia, sin alterar el contenido aprobado por el especialista.
+
+Se añadió aserción de prueba positiva sobre método, componente y dependencias vacías. La validación CI del cambio está pendiente sobre el HEAD actual. Esta ampliación no autoriza financiación ni sustituye revisión SCC.
