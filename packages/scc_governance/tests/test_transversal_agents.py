@@ -138,3 +138,15 @@ def test_exact_replay_of_legacy_envelope_preserves_historical_deliveries(tmp_pat
         )
     # Legacy records retain their original six rows; replay does not rewrite history.
     assert len(store.publish(event)) == 6
+
+@pytest.mark.parametrize(("event_type", "role"), [
+    ("COPILOT_QUERY_REQUESTED", "COPILOT"),
+    ("OPC_AGENT_SELECTION_REQUESTED", "AGENT_SELECTOR"),
+    ("OPC_PROMPT_COMPILATION_REQUESTED", "PROMPT_DIRECTOR"),
+])
+def test_dedicated_agent_events_route_to_exactly_one_owner(tmp_path, event_type, role):
+    store = TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    event = make_event(event_type=event_type)
+    deliveries = store.publish(event)
+    assert [item.agent_role for item in deliveries] == [role]
+    assert store.get_event(event.event_id).recipient_roles == (role,)
