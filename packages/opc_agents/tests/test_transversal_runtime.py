@@ -36,6 +36,7 @@ def test_canonical_runtime_composes_six_real_handlers_on_one_scc_database(tmp_pa
 def test_six_handlers_process_one_persisted_event_through_independent_worker(tmp_path):
     import hashlib
 
+    from scc_core.store import SQLiteStore
     from scc_core.transversal_agent_worker import TransversalAgentWorker
     from scc_core.transversal_agents import TransversalLifecycleEvent
 
@@ -48,9 +49,10 @@ def test_six_handlers_process_one_persisted_event_through_independent_worker(tmp
         with patch.object(ModelGatewayConfig, "build_model", return_value=FakeModel()):
             coordinator = build_transversal_coordinator_for_database(database)
 
+    project = SQLiteStore(database).create_project("Transversal runtime integration")
     event = TransversalLifecycleEvent.build(
         event_id="evt-six-agent-runtime",
-        project_id="project-runtime",
+        project_id=project.project_id,
         request_id="request-runtime",
         route_id="A",
         route_phase_id="A4_FACTIBILIDAD",
@@ -65,7 +67,7 @@ def test_six_handlers_process_one_persisted_event_through_independent_worker(tmp
             "memory_query": "requirements",
             "copilot_message": "Summarize this project's current evidence",
             "project_context": {
-                "project_id": "project-runtime",
+                "project_id": project.project_id,
                 "request_id": "request-runtime",
                 "domain": "software",
                 "software_kind": "web application",
