@@ -458,6 +458,24 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
                 assert stored_task.status is TaskStatus.COMPLETED
                 assert stored_task.result["agent_id"] == entry.agent_id
                 assert stored_task.result["contribution"]["contributor_agent_id"] == entry.agent_id
+
+            # Exact replay must reuse the completed CAYU assignments and the
+            # append-only SCC artifact identity, not create duplicate work.
+            replay_receipt = asyncio.run(
+                execute_specification_engineering(
+                    app,
+                    plan,
+                    timeout_seconds=30,
+                    poll_interval_seconds=0.05,
+                )
+            )
+            assert replay_receipt["scc_design_artifact_persisted"] is True
+            assert replay_receipt["scc_design_artifact_readback_verified"] is True
+            assert replay_receipt["scc_design_artifact_id"] == receipt["scc_design_artifact_id"]
+            assert replay_receipt["scc_design_artifact_content_digest_sha256"] == (
+                receipt["scc_design_artifact_content_digest_sha256"]
+            )
+            assert replay_receipt["bundle_digest_sha256"] == receipt["bundle_digest_sha256"]
         finally:
             asyncio.run(app.aclose())
         assert worker.poll() is None
@@ -471,3 +489,10 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
     assert persisted["review_status"] == "DRAFT"
     assert persisted["content_digest_sha256"] == receipt["scc_design_artifact_content_digest_sha256"]
     assert persisted["evidence_refs"] == receipt["scc_design_artifact_evidence_refs"]
+    with sqlite3.connect(scc_database) as connection:
+        artifact_count = connection.execute(
+            "SELECT COUNT(*) FROM design_artifacts "
+            "WHERE project_id=? AND artifact_type='REQUIREMENTS_SPECIFICATION'",
+            (project_id,),
+        ).fetchone()[0]
+    assert artifact_count == 1
