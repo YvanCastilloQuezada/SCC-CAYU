@@ -223,3 +223,8 @@ La auditoría del 2026-12-28 confirma que el intake acredita la ruta seleccionad
 `LifecycleContextAssembler.resolve_preparation_route()` es específico de la preparación empresarial en etapa 8 y no debe reutilizarse como resolvedor general.
 
 Por tanto, el sobre `COPILOT_QUERY_REQUESTED` no debe recibir una fase actual inferida. El futuro resolvedor debe distinguir `selected_route_id`, `last_approved_lifecycle_contract_stage`, `current_route_phase_id` y `enterprise_stage`; los dos últimos solo se rellenan cuando la evidencia canónica y el mapping exacto los justifican. Hasta completar la correlación de intake, dossier, review, decisión, transición y replanificación, el productor Copilot permanece pendiente.
+### 11.3 Asimetría de evidencia persistida A/B/C
+
+La inspección del 2026-12-28 confirmó que el ledger SCC común es secuencial y append-only, pero las fuentes de evidencia por ruta no son simétricas: A compone stores de dominio separados y bindings específicos; B expone modelos/validadores de dossier/review en `route_b.py` sin que ese módulo demuestre store SQLite ni binding durable; C cuenta con `SQLiteRouteCStore` para dossiers, reviews y bindings inmutables. No se debe resolver fase vigente desde el número de transición solamente.
+
+Antes de publicar `COPILOT_QUERY_REQUESTED`, el adaptador de lectura debe recuperar y verificar dossier, review, binding SCC y digest en la fuente canónica de cada ruta. Si una ruta no dispone de persistencia verificable, el contexto debe declararla como evidencia no resuelta y bloquear cualquier afirmación de fase aceptada. No se crea un store paralelo para compensar una brecha de persistencia.
