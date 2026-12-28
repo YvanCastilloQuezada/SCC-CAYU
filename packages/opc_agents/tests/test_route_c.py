@@ -85,7 +85,7 @@ def test_route_c_requires_new_and_existing_workstreams_and_shared_owners():
     invalid_shared = (
         RouteCWorkstream("new", "NEW", "owner", "scope"),
         RouteCWorkstream("old", "EXISTING", "owner", "scope", existing_asset_id="asset-old"),
-        RouteCWorkstream("shared", "SHARED", "owner", "scope", ("new", "old")),
+        RouteCWorkstream("shared", "SHARED", "owner", "scope", ("new", "old"), existing_asset_id="asset-shared"),
     )
     with pytest.raises(RouteCValidationError, match="provider and consumer"):
         build_route_c_dossier(phase_input(1, workstreams=invalid_shared))
@@ -102,7 +102,7 @@ def test_route_c_rejects_orphan_dependencies_and_partition_drift():
     review = approve(first)
     changed = WORKSTREAMS[:-1] + (
         RouteCWorkstream("different-shared", "SHARED", "owner", "scope", (),
-                         "provider", "consumer"),
+                         "provider", "consumer", "asset-different"),
     )
     with pytest.raises(RouteCValidationError, match="identical"):
         build_route_c_dossier(phase_input(2, first, review, workstreams=changed))
