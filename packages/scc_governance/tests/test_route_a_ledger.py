@@ -160,7 +160,7 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
             phase_id=f"A{phase_index + 1}", digest_sha256=_digest(), decided_by="scc",
         )
 
-    _seed_design_phase(6, project_id="p-concurrent", digest="b" * 64)
+    _seed_design_phase(6, project_id="p-concurrent", request_id="r-concurrent", digest="b" * 64)
 
     def accept_a7():
         return ledger.accept_design_phase(
@@ -178,10 +178,13 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
     )) == 7
 
 
-def _seed_design_phase(phase: int, *, project_id: str = "p1", status: str = "READY",
-                      digest: str | None = None, recorded_by: str = "evidence-author") -> str:
+def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = "r1",
+                      status: str = "READY", digest: str | None = None,
+                      recorded_by: str = "evidence-author") -> str:
+    import json
     import sqlite3
     value = digest or _digest()
+    evidence_json = json.dumps({"request_id": request_id}, sort_keys=True, separators=(",", ":"))
     with sqlite3.connect(REAL_DB) as conn:
         conn.execute(
             """CREATE TABLE IF NOT EXISTS design_phase_evidence (
@@ -193,7 +196,7 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", status: str = "REA
         )
         conn.execute(
             "INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
-            (f"ev-{project_id}-{phase}", project_id, "A", phase, status, "{}", value, recorded_by,
+            (f"ev-{project_id}-{phase}", project_id, "A", phase, status, evidence_json, value, recorded_by,
              "2026-12-27T00:00:00+00:00"),
         )
     return value
