@@ -189,3 +189,45 @@ def test_design_artifact_submission_rejects_payload_outside_opc_contract():
     with pytest.raises(SCCDispatchAPIError, match="fields do not match"):
         asyncio.run(client.record_design_artifact(invalid_payload))
 
+
+
+def test_design_artifact_readback_uses_workload_authenticated_get():
+    import asyncio
+
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+        def read(self):
+            return b'{"artifact_id":"design-artifact-01","content_digest_sha256":"' + b'a' * 64 + b'"}'
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["method"] = request.get_method()
+        captured["headers"] = {
+            key.lower(): value for key, value in request.header_items()
+        }
+        captured["body"] = request.data
+        return Response()
+
+    with patch("opc_agents.scc_dispatch.urlopen", fake_urlopen):
+        result = asyncio.run(client.get_design_artifact("design-artifact-01"))
+
+    assert result["artifact_id"] == "design-artifact-01"
+    assert captured["url"] == "http://127.0.0.1:11802/v1/design/artifacts/design-artifact-01"
+    assert captured["method"] == "GET"
+    assert captured["headers"]["authorization"] == "Bearer service-token"
+    assert captured["headers"]["x-scc-workload-token"].count(".") == 2
+    assert captured["body"] is None
+
+
+def test_design_artifact_readback_rejects_empty_id():
+    import asyncio
+
+    with pytest.raises(SCCDispatchAPIError, match="ID is required"):
+        asyncio.run(make_client().get_design_artifact(" "))
