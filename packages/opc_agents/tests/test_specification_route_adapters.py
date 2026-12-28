@@ -98,3 +98,91 @@ def test_route_a_adapter_rejects_project_or_request_identity_drift():
     )
     with pytest.raises(SpecificationRouteAdapterError, match="identity differ"):
         adapt_route_a_blueprint(_bundle(), native)
+
+
+
+def _route_b_bundle():
+    return _bundle("B", "PRJ-B", "REQ-B")
+
+
+def _route_b_stage_input(stage, previous=None, review=None):
+    from opc_agents.route_b import RouteBEvidence, RouteBInput, STAGE_DEFINITIONS
+    deliverables = {
+        key: f"Documented {key} with scope, owner and measurable outcome"
+        for key in STAGE_DEFINITIONS[stage]["deliverables"]
+    }
+    evidence = tuple(
+        RouteBEvidence(
+            f"E-{stage}-{index}", f"Evidence for {key}",
+            f"artifact://{stage}/{key}", "2026-12-27T10:00:00+00:00",
+            "repository inspection", "VERIFIED",
+        )
+        for index, key in enumerate(STAGE_DEFINITIONS[stage]["deliverables"], 1)
+    )
+    refs = {key: (f"artifact://{stage}/{key}",)
+            for key in STAGE_DEFINITIONS[stage]["deliverables"]}
+    return RouteBInput(
+        stage=stage, project_id="PRJ-B", request_id="REQ-B",
+        product_id="asset-1", product_version="v2.4.1",
+        previous_dossier=previous, previous_review=review,
+        deliverables=deliverables, deliverable_evidence_refs=refs,
+        evidence=evidence, risks=("Operational continuity risk assessed",),
+        dependencies=("Existing repository and deployment inventory",),
+        acceptance_criteria=("Output checked against source evidence",),
+    )
+
+
+def test_route_b_adapter_only_accepts_b4_and_preserves_asset_identity():
+    from opc_agents.route_b import (
+        RouteBDecision, build_route_b_dossier, record_route_b_review,
+    )
+    previous = review = None
+    for stage in (1, 2, 3):
+        data = _route_b_stage_input(stage, previous, review)
+        if stage == 3:
+            from dataclasses import replace
+            from opc_agents.route_b import InterventionStrategy
+            data = replace(data, selected_strategy=InterventionStrategy.MODERNIZE.value)
+        previous = build_route_b_dossier(data)
+        review = record_route_b_review(
+            previous, review_id=f"REV-{stage}", decision=RouteBDecision.ACCEPTED,
+            reviewer_ref="scc:reviewer", reviewed_digest_sha256=previous.digest_sha256,
+        )
+    data = _route_b_stage_input(4, previous, review)
+    dossier = adapt_route_b_dossier(_route_b_bundle(), data)
+    assert dossier.stage == 4
+    assert dossier.product_id == "asset-1"
+    assert "FR-101" in dossier.deliverables["requirements_baseline"]
+    assert "evidence:source" in dossier.deliverable_evidence_refs["requirements_baseline"]
+    assert dossier.funding_authorized is False
+    assert dossier.external_actions_authorized is False
+
+
+def test_route_b_adapter_rejects_non_b4_input():
+    from opc_agents.route_b import RouteBInput
+    data = RouteBInput(
+        stage=1, project_id="PRJ-B", request_id="REQ-B", product_id="asset-1",
+        product_version="v2.4.1", previous_dossier=None, previous_review=None,
+        deliverables={}, deliverable_evidence_refs={},
+    )
+    with pytest.raises(SpecificationRouteAdapterError, match="B4"):
+        adapt_route_b_dossier(_route_b_bundle(), data)
+
+
+def test_route_b_adapter_rejects_bundle_evidence_missing_from_native_register():
+    from opc_agents.route_b import RouteBDecision, build_route_b_dossier, record_route_b_review
+    previous = review = None
+    for stage in (1, 2, 3):
+        data = _route_b_stage_input(stage, previous, review)
+        if stage == 3:
+            from dataclasses import replace
+            from opc_agents.route_b import InterventionStrategy
+            data = replace(data, selected_strategy=InterventionStrategy.MODERNIZE.value)
+        previous = build_route_b_dossier(data)
+        review = record_route_b_review(
+            previous, review_id=f"REV-M-{stage}", decision=RouteBDecision.ACCEPTED,
+            reviewer_ref="scc:reviewer", reviewed_digest_sha256=previous.digest_sha256,
+        )
+    data = _route_b_stage_input(4, previous, review)
+    with pytest.raises(SpecificationRouteAdapterError, match="absent from the native evidence register"):
+        adapt_route_b_dossier(_route_b_bundle(), data)
