@@ -82,8 +82,51 @@ class SpecificationBundleStore:
                 ).fetchone()
 
                 if existing:
-                    # Idempotencia: mismo digest = misma operación, retornar sin error
-                    # El digest SHA-256 ya garantiza integridad del contenido
+                    try:
+                        stored_data = json.loads(existing["payload_json"])
+                    except (TypeError, json.JSONDecodeError) as exc:
+                        raise SpecificationBundleStoreError(
+                            "El payload persistido no es JSON válido"
+                        ) from exc
+
+                    incoming_data = bundle.to_dict()
+
+                    def semantic_content(data: Dict) -> Dict:
+                        return {
+                            "project_id": data.get("project_id"),
+                            "request_id": data.get("request_id"),
+                            "route": data.get("route"),
+                            "plan_digest": data.get("plan_digest"),
+                            "contributions": data.get("contributions"),
+                            "required_sections": sorted(data.get("required_sections", [])),
+                            "missing_sections": sorted(data.get("missing_sections", [])),
+                        }
+
+                    def calculated_digest(data: Dict) -> str:
+                        canonical = json.dumps(
+                            {
+                                "plan_digest": data["plan_digest"],
+                                "contributions": sorted(
+                                    data["contributions"],
+                                    key=lambda item: item.get("section", ""),
+                                ),
+                            },
+                            sort_keys=True,
+                        )
+                        import hashlib
+                        return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+                    stored_digest = calculated_digest(stored_data)
+                    incoming_digest = calculated_digest(incoming_data)
+                    if stored_digest != bundle.bundle_digest or incoming_digest != bundle.bundle_digest:
+                        raise SpecificationBundleStoreError(
+                            "El contenido no corresponde al bundle_digest registrado"
+                        )
+                    if semantic_content(stored_data) != semantic_content(incoming_data):
+                        raise SpecificationBundleStoreError(
+                            "Conflicto: mismo digest con contenido semántico diferente"
+                        )
+
                     conn.execute("COMMIT")
                     return bundle.bundle_digest
 
