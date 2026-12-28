@@ -274,3 +274,10 @@ Tests cover successful finalization from independently persisted decision record
 El finalizador ahora lee el Snapshot por `snapshot_id + project_id`, comprueba Route A y digest, y recupera autorización e intent desde `ExecutionGovernanceStore`. Valida que ambos registros pertenezcan al proyecto, al Snapshot y al digest exactos, y que el intent consuma la autorización indicada. Código: `f8b44c5a1194a6d2ec5ea80f3c1c77b852eaeee4`; pruebas adaptadas: `c230fbabef5b225e3e270adfaed1f9938b450129`.
 
 Pendiente: verificar con evidencia A10/A11 que el `request_id` de la finalización sea propietario del Snapshot/ejecución. Hasta entonces, el vínculo proyecto-Snapshot-dispatch está reforzado, pero el scope proyecto-solicitud no está cerrado. No habilitar caller HTTP ni declarar A12 terminado.
+
+
+### A12: vínculo de solicitud validado mediante A10/A11 — 2026-12-28
+
+El finalizador requiere ahora A10 y A11 aceptadas en el ledger Route A bajo el mismo `project_id + request_id`. Reconstruye el digest canónico A11 y exige que coincida con el registro persistido para el Snapshot y la autorización exactos. A10 también debe existir y estar aceptada bajo esa solicitud; su gate de aceptación comprueba la evidencia contra el Snapshot congelado.
+
+Código: `77a77d3be0dc54a0d2f221cd12e778972f729022`. Pruebas: `f5117f0d0e1e05e82e85e50f63303154fe697746`, `a97e86ea1409ce057c844e836df0c5f582cc6780`. Sigue pendiente el caller autenticado de aplicación y el E2E HTTP multiproceso.
