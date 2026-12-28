@@ -31,10 +31,25 @@ from scc_core.observation_store import ObservationStore
 
 WORKFLOW_SESSION_PREFIX = "scc-opportunity-workflow-"
 WORKER_ID_SUFFIX = "scc-opportunity"
-LEASE_SECONDS = 1800
+def _configured_seconds(name: str, default: int, *, minimum: int) -> int:
+    raw = os.environ.get(name, str(default)).strip()
+    try:
+        value = int(raw)
+    except ValueError:
+        raise RuntimeError(f"{name} must be an integer number of seconds") from None
+    if value < minimum:
+        raise RuntimeError(f"{name} must be at least {minimum} seconds")
+    return value
+
+
+LEASE_SECONDS = _configured_seconds(
+    "SCC_CAYU_OPPORTUNITY_LEASE_SECONDS", 1800, minimum=1
+)
 POLL_INTERVAL_SECONDS = 1.0
 EXECUTION_TIMEOUT_SECONDS = 3600
-ABANDONED_RECOVERY_SECONDS = 120
+ABANDONED_RECOVERY_SECONDS = _configured_seconds(
+    "SCC_CAYU_OPPORTUNITY_ABANDONED_RECOVERY_SECONDS", 120, minimum=0
+)
 ENVIRONMENT_NAME = "local"
 
 _REQUIRED_AGENTS = frozenset({
