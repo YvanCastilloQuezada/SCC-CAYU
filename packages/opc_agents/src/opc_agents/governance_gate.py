@@ -247,6 +247,7 @@ class SQLiteGovernanceStore:
         self, *, credential: str, decision_id: str, idempotency_key: str,
         project_id: str, request_id: str, route: str, stage: int,
         dossier_digest_sha256: str, decision: str, rationale: str,
+        phase_id: str | None = None, sequence_id: str | None = None,
     ) -> DecisionRecord:
         principal = self._resolve(_required(credential, "credential"))
         if principal is None or principal.principal_type != "HUMAN":
@@ -272,6 +273,9 @@ class SQLiteGovernanceStore:
         if decision not in {"APPROVED", "REJECTED", "RETURNED"}:
             raise GovernanceError("unsupported governance decision")
         rationale = _required(rationale, "rationale")
+        identity = historical_identity(route, stage) if phase_id is None and sequence_id is None else validate_identity(
+            route=route, stage=stage, phase_id=phase_id or "", sequence_id=sequence_id or "",
+        )
         created_at = datetime.now(timezone.utc).isoformat()
         body = {
             "decision_id": decision_id, "idempotency_key": idempotency_key,
@@ -279,6 +283,8 @@ class SQLiteGovernanceStore:
             "stage": stage, "dossier_digest_sha256": digest, "decision": decision,
             "rationale": rationale, "actor_id": principal.principal_id,
             "actor_type": "HUMAN", "created_at": created_at,
+            "phase_id": identity.phase_id, "sequence_id": identity.sequence_id,
+            "digest_version": 2,
         }
         record_digest = _digest(body)
         values = (*body.values(), record_digest)
@@ -292,7 +298,7 @@ class SQLiteGovernanceStore:
                 stable_fields = (
                     "decision_id", "idempotency_key", "project_id", "request_id",
                     "route", "stage", "dossier_digest_sha256", "decision",
-                    "rationale", "actor_id", "actor_type",
+                    "rationale", "actor_id", "actor_type", "phase_id", "sequence_id", "digest_version",
                 )
                 same = all(existing[key] == body[key] for key in stable_fields)
                 if not same:
@@ -311,6 +317,7 @@ class SQLiteGovernanceStore:
     def authorize_transition(
         self, *, credential: str, decision_id: str, project_id: str,
         request_id: str, route: str, stage: int, dossier_digest_sha256: str,
+        phase_id: str | None = None, sequence_id: str | None = None,
     ) -> DecisionRecord:
         principal = self._resolve(_required(credential, "credential"))
         if principal is None or principal.principal_type != "HUMAN":
@@ -326,6 +333,9 @@ class SQLiteGovernanceStore:
         if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= route_limit:
             raise GovernanceError("stage is outside the selected lifecycle route")
         dossier_digest_sha256 = _required(dossier_digest_sha256, "dossier_digest_sha256")
+        expected_identity = historical_identity(route, stage) if phase_id is None and sequence_id is None else validate_identity(
+            route=route, stage=stage, phase_id=phase_id or "", sequence_id=sequence_id or "",
+        )
         if len(dossier_digest_sha256) != 64 or any(c not in "0123456789abcdef" for c in dossier_digest_sha256):
             raise GovernanceError("dossier_digest_sha256 must be a lowercase SHA-256 digest")
         if project_id not in principal.project_ids:
@@ -352,6 +362,8 @@ class SQLiteGovernanceStore:
             "actor_type": record.actor_type,
             "created_at": record.created_at,
         }
+        if record.digest_version >= 2:
+            record_body.update(phase_id=record.phase_id, sequence_id=record.sequence_id, digest_version=record.digest_version)
         if _digest(record_body) != record.record_digest_sha256:
             raise GovernanceError("stored governance record digest is invalid")
         expected = (project_id, request_id, route, stage, dossier_digest_sha256)
@@ -359,6 +371,8 @@ class SQLiteGovernanceStore:
                   record.dossier_digest_sha256)
         if actual != expected:
             raise GovernanceError("decision scope or dossier digest mismatch")
+        if (record.phase_id, record.sequence_id) != (expected_identity.phase_id, expected_identity.sequence_id):
+            raise GovernanceError("decision phase identity or sequence mismatch")
         if record.decision != "APPROVED":
             raise GovernanceError("only an APPROVED decision authorizes a transition")
         return record
@@ -394,6 +408,8 @@ class SQLiteGovernanceStore:
                 "actor_type": record.actor_type,
                 "created_at": record.created_at,
             }
+            if record.digest_version >= 2:
+                body.update(phase_id=record.phase_id, sequence_id=record.sequence_id, digest_version=record.digest_version)
             if _digest(body) != record.record_digest_sha256:
                 raise GovernanceError("stored governance record digest is invalid")
             records.append(record)
