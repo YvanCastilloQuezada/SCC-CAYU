@@ -297,7 +297,6 @@ async def run_opportunity_worker(
             concurrency=1,
             lease_seconds=lease_seconds,
             poll_interval_s=POLL_INTERVAL_SECONDS,
-            reclaim_every_s=POLL_INTERVAL_SECONDS,
             max_tasks=max_tasks,
             execution_timeout_s=EXECUTION_TIMEOUT_SECONDS,
             reconcile_abandoned_after_s=(
