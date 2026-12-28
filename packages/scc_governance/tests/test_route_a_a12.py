@@ -415,6 +415,7 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
             (acceptance_id, snapshot_id, snapshot_digest, "ACCEPTED", "{}", "scc-acceptor", "2026-12-28T00:00:00Z"),
         )
         a11_evidence = {
+            "request_id": request_id,
             "snapshot_id": snapshot_id,
             "snapshot_digest": snapshot_digest,
             "authorization_id": "authorization-a12-boundary",
@@ -439,6 +440,7 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
         )
 
     evidence = {
+        "request_id": request_id,
         "snapshot_id": snapshot_id,
         "snapshot_digest": snapshot_digest,
         "acceptance_id": acceptance_id,
