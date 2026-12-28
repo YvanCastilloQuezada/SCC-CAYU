@@ -2756,3 +2756,12 @@ Se añadió `cayu-app/operations/specification_service.py` y se exportó `execut
 El servicio falla de forma cerrada si el recibo no confirma `scc_design_artifact_persisted=true` y un `scc_design_artifact_id`, o si aparece aprobación, Snapshot o autorización de ejecución. Se añadieron pruebas para construcción diferida, inyección, delegación y rechazo de recibos inválidos.
 
 **Alcance exacto:** se creó un punto de entrada contractual accesible desde el composition root; no se afirma todavía que Project Director lo invoque automáticamente. Tampoco se afirma readback independiente del artefacto desde SCC SQLite: el endpoint existente devuelve el identificador de escritura, y la recuperación/digest remoto siguen pendientes. CI del nuevo HEAD debe validar los cambios antes de marcar este incremento como aprobado. EE12 se conserva como baseline y no se reabre.
+
+
+## 2026-12-28 — Project Director: compilación explícita del plan y handoff CAYU
+
+Se amplió el servicio de especificaciones con `compile_and_execute_specification_engineering()`. Recibe el contexto tipado del proyecto, ruta, secciones y referencias confiables; reutiliza el OPC Agent Director existente para compilar el `SpecificationPromptPlan` inmutable y entrega ese mismo objeto al entrypoint de ejecución CAYU → SCC. Se exportó desde `cayu-app/app.py` y se añadió una prueba del orden y de la identidad del plan.
+
+Esto elimina la necesidad de que el caller compile el plan por separado y evita reconstruirlo en la frontera de ejecución. No crea otro Director, agente, worker, cola, store, API ni autoridad.
+
+**No confundir:** el handoff ya es invocable, pero el caller automático del ciclo de vida todavía no está conectado. El readback autenticado del artefacto desde SCC SQLite también sigue pendiente. El CI del nuevo HEAD debe cerrar antes de validar este incremento. EE12 continúa siendo baseline y no se reabre.
