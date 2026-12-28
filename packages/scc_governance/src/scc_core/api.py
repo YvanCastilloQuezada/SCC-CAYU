@@ -348,6 +348,9 @@ def create_app(
                     "/v1/design/verifications": ({"snapshot_id", "snapshot_digest", "authorization_id", "intent_id", "evidence"}, set()),
                     "/v1/design/acceptance": ({"snapshot_id", "snapshot_digest", "result", "evidence"}, set()),
                     "/v1/design/continuity": ({"project_id", "request_id", "continuity_decision", "evidence_refs"}, set()),
+                    "/v1/design/route-a-authorization": ({"project_id", "request_id", "snapshot_id", "plan_id", "task_id", "idea", "policy_version", "max_tokens", "max_cost_microunits", "allowed_actions", "allowed_motor_ids", "authorization_idempotency_key"}, {"expires_in_seconds"}),
+                    "/v1/design/route-a-dispatch": ({"project_id", "request_id", "evidence"}, set()),
+                    "/v1/design/route-a-results": ({"project_id", "request_id", "evidence"}, set()),
                 }
                 schema = design_schemas.get(path)
                 if schema is None:
@@ -428,6 +431,46 @@ def create_app(
                                 "phase_evidence_id": finalized.phase_evidence_id,
                                 "phase_digest_sha256": finalized.phase_digest_sha256,
                             }
+                elif path == "/v1/design/route-a-authorization":
+                    if "design:authorize-execution" not in principal.permissions:
+                        raise AuthorizationError("principal lacks design:authorize-execution permission")
+                    database = getattr(design_standard_store, "database", None)
+                    if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+                        raise RuntimeUnavailableError("A8 authorization requires the canonical persistent SCC database")
+                    from .route_a_a11 import authorize_route_a_execution
+                    result = asdict(authorize_route_a_execution(
+                        database=str(database), project_id=body["project_id"], request_id=body["request_id"],
+                        snapshot_id=body["snapshot_id"], plan_id=body["plan_id"], task_id=body["task_id"],
+                        principal_id=principal.principal_id, idea=body["idea"], policy_version=body["policy_version"],
+                        max_tokens=body["max_tokens"], max_cost_microunits=body["max_cost_microunits"],
+                        allowed_actions=tuple(body["allowed_actions"]), allowed_motor_ids=tuple(body["allowed_motor_ids"]),
+                        authorization_idempotency_key=body["authorization_idempotency_key"],
+                        expires_in_seconds=body.get("expires_in_seconds", 600),
+                    ))
+                elif path == "/v1/design/route-a-dispatch":
+                    if "design:verify" not in principal.permissions:
+                        raise AuthorizationError("principal lacks design:verify permission")
+                    database = getattr(design_standard_store, "database", None)
+                    if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+                        raise RuntimeUnavailableError("A9 dispatch evidence requires the canonical persistent SCC database")
+                    from .route_a_ledger import SQLiteRouteALedger
+                    record = SQLiteRouteALedger(str(database)).accept_dispatch_phase(
+                        project_id=body["project_id"], request_id=body["request_id"],
+                        evidence=body["evidence"], decided_by=principal.principal_id,
+                    )
+                    result = {"phase_id": record.phase_id, "digest_sha256": record.digest_sha256, "state": record.state}
+                elif path == "/v1/design/route-a-results":
+                    if "design:verify" not in principal.permissions:
+                        raise AuthorizationError("principal lacks design:verify permission")
+                    database = getattr(design_standard_store, "database", None)
+                    if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+                        raise RuntimeUnavailableError("A10 results evidence requires the canonical persistent SCC database")
+                    from .route_a_ledger import SQLiteRouteALedger
+                    record = SQLiteRouteALedger(str(database)).accept_results_phase(
+                        project_id=body["project_id"], request_id=body["request_id"],
+                        evidence=body["evidence"], decided_by=principal.principal_id,
+                    )
+                    result = {"phase_id": record.phase_id, "digest_sha256": record.digest_sha256, "state": record.state}
                 elif path == "/v1/design/continuity":
                     if not ({"lifecycle:continue", "lifecycle:replan"} & set(principal.permissions)):
                         raise AuthorizationError("principal lacks lifecycle:continue or lifecycle:replan permission")
