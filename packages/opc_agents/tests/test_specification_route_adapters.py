@@ -4,7 +4,7 @@ from opc_agents.specification_contribution import (
     SpecificationContribution, SpecificationRequirement, assemble_specification_bundle,
 )
 from opc_agents.specification_route_adapters import (
-    SpecificationRouteAdapterError, adapt_route_a_blueprint, adapt_route_b_dossier,
+    SpecificationRouteAdapterError, adapt_route_a_blueprint, adapt_route_b_dossier,\n    adapt_route_c_stage7,
 )
 
 
@@ -194,3 +194,80 @@ def test_route_b_adapter_rejects_bundle_evidence_missing_from_native_register():
     data = _route_b_stage_input(4, previous, review)
     with pytest.raises(SpecificationRouteAdapterError, match="absent from the native evidence register"):
         adapt_route_b_dossier(_route_b_bundle(), data)
+
+
+
+def _route_c_c7_input(*, include_bundle_evidence=True):
+    from opc_agents.route_c import (
+        RouteCStageInput, RouteCWorkstream, STAGE_DEFINITIONS,
+        build_route_c_dossier, record_route_c_review,
+    )
+    workstreams = (
+        RouteCWorkstream("workstream-new", "NEW", "owner:new", "New capability scope"),
+        RouteCWorkstream("workstream-existing", "EXISTING", "owner:existing",
+                         "Existing asset scope", (), "", ""),
+    )
+    previous = review = None
+    for stage in range(1, 7):
+        deliverables = {
+            key: f"Substantive accepted output for {key}, including scope and evidence."
+            for key in STAGE_DEFINITIONS[stage]["deliverables"]
+        }
+        refs = {key: (f"evidence://C{stage}/{key}",)
+                for key in STAGE_DEFINITIONS[stage]["deliverables"]}
+        data = RouteCStageInput(
+            stage=stage, project_id="project-1", request_id="request-1",
+            workstreams=workstreams, deliverables=deliverables, evidence_refs=refs,
+            previous_dossier=previous, previous_review=review,
+            workstream_decisions=(
+                {"workstream-new": "APPROVED", "workstream-existing": "CONDITIONAL"}
+                if stage == 6 else None
+            ),
+        )
+        previous = build_route_c_dossier(data)
+        review = record_route_c_review(
+            previous, review_id=f"REV-C{stage}", decision="ACCEPTED",
+            reviewer_ref="scc:reviewer", reviewed_digest_sha256=previous.digest_sha256,
+        )
+    deliverables = {
+        key: f"Substantive C7 output for {key}, including verified context."
+        for key in STAGE_DEFINITIONS[7]["deliverables"]
+    }
+    refs = {key: (f"evidence://C7/{key}",)
+            for key in STAGE_DEFINITIONS[7]["deliverables"]}
+    if include_bundle_evidence:
+        refs["requirements_traceability"] = ("evidence:source",)
+    return RouteCStageInput(
+        stage=7, project_id="project-1", request_id="request-1",
+        workstreams=workstreams, deliverables=deliverables, evidence_refs=refs,
+        previous_dossier=previous, previous_review=review,
+    )
+
+
+def test_route_c_adapter_applies_bundle_to_c7_and_preserves_workstream_provenance():
+    import json
+    from opc_agents.route_c import verify_route_c_dossier
+    dossier = adapt_route_c_stage7(_bundle("C"), _route_c_c7_input())
+    payload = json.loads(dossier.deliverables["requirements_traceability"])
+    assert dossier.stage == 7
+    assert verify_route_c_dossier(dossier)
+    assert payload["bundle_digest_sha256"] == _bundle("C").digest_sha256
+    assert {item["workstream_id"] for item in payload["requirements"]} == {
+        "workstream-new", "workstream-existing"
+    }
+    assert dossier.workstream_decisions["workstream-new"] == "APPROVED"
+
+
+def test_route_c_adapter_rejects_non_c7_input():
+    from opc_agents.route_c import RouteCStageInput
+    native = RouteCStageInput(
+        stage=6, project_id="project-1", request_id="request-1",
+        workstreams=(), deliverables={}, evidence_refs={},
+    )
+    with pytest.raises(SpecificationRouteAdapterError, match="C7"):
+        adapt_route_c_stage7(_bundle("C"), native)
+
+
+def test_route_c_adapter_rejects_bundle_evidence_missing_from_native_references():
+    with pytest.raises(SpecificationRouteAdapterError, match="absent from the native C evidence"):
+        adapt_route_c_stage7(_bundle("C"), _route_c_c7_input(include_bundle_evidence=False))
