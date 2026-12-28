@@ -201,3 +201,21 @@ The current `ProjectContext` and `ContextOverlay` classes are validation DTOs, n
 
 Accordingly, the source resolver can be implemented now for existing SCC-owned source types only where a stable read API and version/digest contract are verified. For fields with no source owner, the correct state remains unresolved and the provider must fail closed. The next integration work is to expose narrow read-only adapters from existing owning stores and pin the packaged OPC catalog version; no duplicate registry is justified.
 
+## 11. OPC input provider — approved resource mapping (2026-12-28)
+
+Added `packages/opc_agents/src/opc_agents/approved_lifecycle_inputs.py` and tests in `packages/opc_agents/tests/test_approved_lifecycle_inputs.py`.
+
+The provider maps the exact approved Project Profile into the existing `ProjectContext` DTO and the exact approved Preparation Bundle into existing `ContextOverlay` DTOs. It verifies:
+- the project and request IDs come from the assembled SCC context;
+- the bundle is inside its timezone-aware effective interval;
+- each agent ID exists in the installed read-only OPC catalog;
+- each bundle `catalog_version` equals the installed catalog version;
+- a trusted intake resolver returns the existing `AgentIntake` for the exact project/request;
+- a mandatory injected capability resolver resolves model profile, policy and tools to exact references in APPROVED state with SHA-256 content digests.
+
+The provider returns the existing `LifecyclePreparationInputs`; it does not call the lifecycle adapter, persist a preparation, approve a result, authorize, dispatch or create CAYU work.
+
+**Important remaining gate:** no concrete canonical capability resolver for model profile, policy and tools has been identified. The provider therefore requires this dependency explicitly and fails closed when absent or incomplete. Likewise, a deployment must inject an intake resolver backed by the existing trusted intake owner. This is a typed mapping seam, not proof that the deployment can yet produce valid inputs.
+
+Tests are authored but not executed locally in this workflow. CI status must be checked against the final branch HEAD before declaring validation.
+
