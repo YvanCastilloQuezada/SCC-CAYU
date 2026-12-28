@@ -14,6 +14,11 @@ EVENT_RECIPIENT_ROLES = {
     # OPC selection and prompt compilation are already evidenced by the
     # preparation result; Copilot is interactive, not a background consumer.
     "LIFECYCLE_PREPARATION_READY": ("PROJECT_DIRECTOR", "MEMORY_MANAGER", "QCID"),
+    "COPILOT_QUERY_REQUESTED": ("COPILOT",),
+    "OPC_AGENT_SELECTION_REQUESTED": ("AGENT_SELECTOR",),
+    "OPC_PROMPT_COMPILATION_REQUESTED": ("PROMPT_DIRECTOR",),
+    # Historical generic event retained for compatibility only.
+    "PHASE_UPDATED": AGENT_ROLES,
 }
 class TransversalAgentError(ValueError): pass
 
