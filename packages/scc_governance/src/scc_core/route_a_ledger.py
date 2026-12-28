@@ -186,7 +186,7 @@ class SQLiteRouteALedger:
         decided_by: str, snapshot_id: str, snapshot_digest: str,
         authorization_id: str,
     ) -> RouteAPhaseRecord:
-        """Persist and accept A11 only against the exact active SCC authorization."""
+        """Persist and accept A8 only against the exact active SCC authorization."""
         import hashlib
         import json
         from datetime import datetime, timezone
@@ -208,7 +208,7 @@ class SQLiteRouteALedger:
                                separators=(",", ":"), allow_nan=False)
         expected_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         if digest_sha256 != expected_digest:
-            raise RouteALedgerError("A11 digest does not match its canonical authorization evidence")
+            raise RouteALedgerError("A8 digest does not match its canonical authorization evidence")
         with self._connect() as conn:
             conn.execute("BEGIN IMMEDIATE")
             auth = conn.execute(
@@ -217,18 +217,18 @@ class SQLiteRouteALedger:
                 (authorization_id,),
             ).fetchone()
             if auth is None or auth["project_id"] != project_id or auth["decision"] != "ALLOW" or auth["revoked_at"] is not None:
-                raise RouteALedgerError("A11 requires an active ALLOW authorization for this project")
+                raise RouteALedgerError("A8 requires an active ALLOW authorization for this project")
             try:
                 expiry = datetime.fromisoformat(auth["expires_at"].replace("Z", "+00:00"))
             except (TypeError, ValueError):
-                raise RouteALedgerError("A11 authorization expiry is invalid") from None
+                raise RouteALedgerError("A8 authorization expiry is invalid") from None
             if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
-                raise RouteALedgerError("A11 authorization is expired or has no timezone")
+                raise RouteALedgerError("A8 authorization is expired or has no timezone")
             if auth["snapshot_id"] != snapshot_id or auth["snapshot_digest_sha256"] != snapshot_digest:
-                raise RouteALedgerError("A11 authorization does not match the exact Snapshot")
+                raise RouteALedgerError("A8 authorization does not match the exact Snapshot")
             prior = conn.execute(
                 "SELECT evidence_digest,evidence_json,status FROM design_phase_evidence "
-                "WHERE project_id=? AND route='A' AND phase=10",
+                "WHERE project_id=? AND route='A' AND phase=7",
                 (project_id,),
             ).fetchone()
             if prior is not None:
@@ -238,13 +238,13 @@ class SQLiteRouteALedger:
                 conn.execute(
                     "INSERT INTO design_phase_evidence "
                     "(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) "
-                    "VALUES(?,?,'A',10,'READY',?,?,?,?)",
-                    (f"route-a-a11-{authorization_id}", project_id, canonical, expected_digest,
+                    "VALUES(?,?,'A',7,'READY',?,?,?,?)",
+                    (f"route-a-a8-{authorization_id}", project_id, canonical, expected_digest,
                      decided_by, datetime.now(timezone.utc).isoformat()),
                 )
             conn.commit()
         return self._accept_verified(
-            project_id=project_id, request_id=request_id, phase_id="A11",
+            project_id=project_id, request_id=request_id, phase_id="A8",
             digest_sha256=expected_digest, decided_by=decided_by,
         )
 
@@ -260,7 +260,9 @@ class SQLiteRouteALedger:
         """
         index = self._phase_index(phase_id)
         if index > 9:
-            raise RouteALedgerError("accept_design_phase only supports canonical A1..A10")
+            raise RouteALedgerError("accept_design_phase only supports canonical A1..A7, A9 and A10")
+        if index == 7:
+            raise RouteALedgerError("A8 Snapshot and execution authorization must use its dedicated SCC gate")
         if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
             raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
         try:
@@ -458,15 +460,15 @@ class SQLiteRouteALedger:
         return [RouteAPhaseRecord(**dict(row)) for row in rows]
 
     def assert_ready_for_execution(self, *, project_id: str, request_id: str) -> None:
-        """A11 (execution authorization) requires A1..A10 ACCEPTED and A11 ACCEPTED."""
+        """A8 (Snapshot and execution authorization) requires A1..A8 ACCEPTED after A1..A7."""
         accepted = {
             record.phase_id
             for record in self.list_for_request(project_id=project_id, request_id=request_id)
             if record.state == "ACCEPTED"
         }
-        missing = [phase for phase in ROUTE_A_PHASE_IDS[:10] if phase not in accepted]
+        missing = [phase for phase in ROUTE_A_PHASE_IDS[:8] if phase not in accepted]
         if missing:
             raise RouteALedgerError(
-                "Route A execution authorization requires A1..A10 ACCEPTED; missing: "
+                "Route A A8 authorization requires A1..A7 ACCEPTED; missing: "
                 + ", ".join(missing)
             )
