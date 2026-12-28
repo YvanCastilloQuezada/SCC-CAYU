@@ -516,3 +516,13 @@ Se incorporó `SQLiteFeasibilityStore` para persistir el expediente nativo de fa
 `LifecycleGovernanceService` ahora compone el registro Stage 4 con Stage 2 y Stage 3; añade persistencia, persistencia de revisión, binding posterior a una decisión humana aprobada y transición durable exacta, y recuperación aprobada tras reapertura. Se amplió la prueba de integración Stage 4 para cubrir construcción desde Stage 3 recuperado, persistencia de dossier/review, transición SCC, binding y readback tras reabrir SQLite. Se añadió suite específica `test_feasibility_store.py`.
 
 **Estado:** implementación y pruebas incorporadas en la rama; CI del HEAD actual debe cerrar antes de declarar validación. No se ha conectado Stage 5 ni se autoriza financiación, Snapshot, dispatch o producción.
+
+## 21. Punto de entrada operativo de Specification Engineering (2026-12-28)
+
+`cayu-app/app.py` exporta ahora `execute_specification_engineering`, implementado en `cayu-app/operations/specification_service.py`. Recibe el plan tipado producido por el Project Director, obtiene de forma diferida la identidad de workload configurada para SCC mediante `SCCDispatchClient.from_environment()` y llama al coordinador existente `execute_specification_plan()`.
+
+El punto de entrada exige un recibo con `scc_design_artifact_persisted=true` y `scc_design_artifact_id`; también impone que `approval_granted`, `snapshot_created` y `execution_authorized` permanezcan en `false`. Así se cierra la frontera de publicación sin trasladar autoridad de SCC a OPC Agents.
+
+Pruebas nuevas: `cayu-app/tests/test_specification_service.py` cubre construcción diferida del cliente, inyección de cliente, delegación al coordinador y rechazo de recibos que no confirman persistencia o cruzan la frontera de gobierno.
+
+**Estado:** código y pruebas incorporados; CI del HEAD nuevo pendiente. El Project Director aún debe invocar este punto de entrada con el plan generado. El endpoint SCC existente devuelve `artifact_id`, pero no existe todavía un readback autenticado del contenido desde SQLite SCC; por tanto, la persistencia remota se confirma por respuesta de escritura, no por recuperación independiente. No declarar cerrado el recorrido OPC → SCC hasta implementar y probar ese readback.
