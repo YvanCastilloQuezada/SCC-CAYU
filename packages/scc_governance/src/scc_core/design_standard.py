@@ -234,14 +234,27 @@ class DesignStandardStore:
             if "route" not in review_columns:
                 conn.execute("ALTER TABLE design_reviews ADD COLUMN route TEXT NOT NULL DEFAULT 'A'")
     
-    def record_phase(self, *, project_id: str, route: str, phase: int,
-                     status: str, evidence: dict, recorded_by: str) -> str:
+    def record_phase(
+        self,
+        *,
+        project_id: str,
+        route: str,
+        phase: int,
+        status: str,
+        evidence: dict,
+        recorded_by: str,
+        a12_governance_finalization: bool = False,
+    ) -> str:
         route = _required(route, "route").upper()
         if route not in ROUTES: raise ValidationError("route must be A, B, C or Q")
         if not isinstance(phase, int) or isinstance(phase, bool) or not 0 <= phase <= 11:
             raise ValidationError("phase must be an integer from 0 to 11")
         if status not in {"READY", "BLOCKED", "NOT_APPLICABLE"}:
             raise ValidationError("invalid phase status")
+        if route == "A" and phase == 11 and a12_governance_finalization is not True:
+            raise ConflictError(
+                "Route A A12 must be recorded through the evidence-bound A12 governance finalizer"
+            )
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("phase evidence must be a non-empty object")
         required_fields = set(PHASE_REQUIRED_FIELDS.get(phase, set()))
