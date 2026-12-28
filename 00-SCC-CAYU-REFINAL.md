@@ -3212,3 +3212,12 @@ Documentación ampliada:
 Validación: el HEAD e56539772e6ee67c0fa367c3270493d61a3e40cb terminó workflow 52279008987 con 4/4 jobs SUCCESS. Los documentos de esta auditoría se publicaron después; el nuevo HEAD fba7e1009a7c69d269d1002f9d53e685e5a85565 tiene workflow 52279676887 en ejecución. No transferir el PASS del HEAD anterior al nuevo SHA.
 
 Siguiente incremento técnico: correlación read-only de evidencia existente, empezando A1-A5 y especialmente la decisión SCC de A5; después A6-A10; luego resolvedor de progreso A/B/C con replanificación y reapertura. Mantener current_route_phase_id no resuelto si falta evidencia exacta y COPILOT_QUERY_REQUESTED bloqueado.
+
+
+## 24.102 — Corrección fail-closed del coordinador transversal (2026-12-28)
+
+Se retiró la construcción de `TransversalAgentCoordinator(transversal_store, {})`. El servidor ya no acepta silenciosamente un registro vacío: la composición transversal exige exactamente seis handlers callable y rechaza roles ausentes, desconocidos o no ejecutables. Si se conecta la preparación de ciclo de vida sin handlers completos, la aplicación falla al arrancar.
+
+La corrección evita que eventos de preparación se persistan como si existiera coordinación efectiva cuando no hay consumidores. Pruebas nuevas cubren composición vacía, incompleta y estructura completa.
+
+Esto aún no equivale a runtime operativo: falta el composition root que construya los handlers reales de SCC, Copilot y OPC; el Dockerfile SCC no instala OPC; y el worker debe correr como proceso independiente. No se habilita producción ni se afirma E2E.
