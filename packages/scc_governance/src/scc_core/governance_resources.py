@@ -203,3 +203,19 @@ class GovernanceResourceStore:
             "content": content,
             "created_at": row["created_at"],
         }
+
+    def validate_revision(
+        self, *, project_id: str, resource_type: str, resource_id: str,
+        revision: int,
+    ) -> dict[str, Any]:
+        """Read back, verify digest and validate the strict domain schema."""
+        from .governance_resource_schemas import validate_governance_resource
+
+        binding = self.get_revision(
+            project_id=project_id, resource_type=resource_type,
+            resource_id=resource_id, revision=revision,
+        )
+        validate_governance_resource(
+            resource_type, binding["content"], project_id=project_id,
+        )
+        return binding
