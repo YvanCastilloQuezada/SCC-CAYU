@@ -265,6 +265,128 @@ class SQLiteRouteALedger:
             evidence_json=canonical,
         )
 
+    def accept_dispatch_phase(
+        self, *, project_id: str, request_id: str, evidence: dict[str, Any], decided_by: str,
+    ) -> RouteAPhaseRecord:
+        """Accept A9 only from the exact persisted A8 authorization and completed CAYU intent."""
+        required = {
+            "authorization_id", "intent_id", "task_id", "runtime_name",
+            "runtime_execution_id", "request_digest", "executor_id",
+            "fencing_token", "evidence_refs",
+        }
+        if not isinstance(evidence, dict) or not required.issubset(evidence):
+            raise RouteALedgerError("A9 dispatch evidence is incomplete")
+        auth_phase = self.get(project_id=project_id, request_id=request_id, phase_id="A8")
+        if auth_phase is None or auth_phase.state != "ACCEPTED" or not auth_phase.evidence_json:
+            raise RouteALedgerError("A9 requires the accepted A8 authorization and its persisted evidence")
+        auth_evidence = json.loads(auth_phase.evidence_json)
+        from .execution_governance import ExecutionGovernanceStore
+        governance = ExecutionGovernanceStore(self._database)
+        authorization = governance.get_authorization(evidence["authorization_id"])
+        intent = governance.get_intent(evidence["intent_id"])
+        if (
+            auth_evidence.get("authorization_id") != authorization.authorization_id
+            or auth_evidence.get("snapshot_id") != authorization.snapshot_id
+            or auth_evidence.get("snapshot_digest") != authorization.snapshot_digest_sha256
+            or intent.state != "SUCCEEDED"
+            or intent.project_id != project_id
+            or intent.authorization_id != authorization.authorization_id
+            or intent.plan_id != authorization.plan_id
+            or intent.task_id != authorization.task_id
+            or intent.task_id != evidence["task_id"]
+            or intent.runtime_name != "cayu"
+            or intent.runtime_name != evidence["runtime_name"]
+            or intent.runtime_execution_id != evidence["runtime_execution_id"]
+            or intent.request_digest != authorization.request_digest
+            or intent.request_digest != evidence["request_digest"]
+            or intent.fencing_token != evidence["fencing_token"]
+            or intent.submission_worker_id != evidence["executor_id"]
+            or authorization.project_id != project_id
+            or authorization.decision != "ALLOW"
+            or authorization.revoked_at is not None
+        ):
+            raise RouteALedgerError("A9 dispatch evidence does not match the completed CAYU intent and exact A8 authorization")
+        canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":"), allow_nan=False)
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return self._accept_verified(
+            project_id=project_id, request_id=request_id, phase_id="A9",
+            digest_sha256=digest, decided_by=decided_by, evidence_json=canonical,
+        )
+
+    def accept_results_phase(
+        self, *, project_id: str, request_id: str, evidence: dict[str, Any], decided_by: str,
+    ) -> RouteAPhaseRecord:
+        """Accept A10 only from the persisted A9 intent and exact SCC verification/receipt."""
+        required = {
+            "verification_id", "authorization_id", "intent_id", "snapshot_id",
+            "snapshot_digest", "receipt_ref", "evidence_digest", "evidence_refs",
+        }
+        if not isinstance(evidence, dict) or not required.issubset(evidence):
+            raise RouteALedgerError("A10 results/evidence record is incomplete")
+        a9 = self.get(project_id=project_id, request_id=request_id, phase_id="A9")
+        if a9 is None or a9.state != "ACCEPTED" or not a9.evidence_json:
+            raise RouteALedgerError("A10 requires the accepted A9 dispatch/execution evidence")
+        a9_evidence = json.loads(a9.evidence_json)
+        from .design_standard import DesignStandardStore
+        verification = DesignStandardStore(self._database).get_execution_verification(
+            verification_id=evidence["verification_id"]
+        )
+        verified = verification.get("evidence")
+        if (
+            verification.get("authorization_id") != evidence["authorization_id"]
+            or verification.get("intent_id") != evidence["intent_id"]
+            or verification.get("snapshot_id") != evidence["snapshot_id"]
+            or verification.get("snapshot_digest") != evidence["snapshot_digest"]
+            or evidence["authorization_id"] != a9_evidence.get("authorization_id")
+            or evidence["intent_id"] != a9_evidence.get("intent_id")
+            or evidence["snapshot_id"] != json.loads(self.get(
+                project_id=project_id, request_id=request_id, phase_id="A8"
+            ).evidence_json).get("snapshot_id")
+            or evidence["receipt_ref"] != f"cayu-evidence:{evidence['intent_id']}"
+            or not isinstance(verified, dict)
+            or verified.get("receipt_ref") != evidence["receipt_ref"]
+            or verified.get("evidence_digest") != evidence["evidence_digest"]
+            or not isinstance(evidence["evidence_digest"], str)
+            or not re.fullmatch(r"sha256:[0-9a-f]{64}", evidence["evidence_digest"])
+        ):
+            raise RouteALedgerError("A10 evidence does not match the persisted SCC verification, receipt and A9 intent")
+        canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":"), allow_nan=False)
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return self._accept_verified(
+            project_id=project_id, request_id=request_id, phase_id="A10",
+            digest_sha256=digest, decided_by=decided_by, evidence_json=canonical,
+        )
+
+    def accept_continuity_phase(
+        self, *, project_id: str, request_id: str, evidence: dict[str, Any], decided_by: str,
+    ) -> RouteAPhaseRecord:
+        """Persist A12 continuity evidence after the immutable A11 acceptance."""
+        required = {"continuity_decision", "evidence_refs", "previous_phase_digest"}
+        if not isinstance(evidence, dict) or not required.issubset(evidence):
+            raise RouteALedgerError("A12 continuity evidence is incomplete")
+        if evidence["continuity_decision"] not in {"CONTINUE", "REPLAN", "CLOSE"}:
+            raise RouteALedgerError("A12 continuity decision must be CONTINUE, REPLAN or CLOSE")
+        if not isinstance(evidence["evidence_refs"], list) or not evidence["evidence_refs"] or any(
+            not isinstance(ref, str) or not ref.strip() for ref in evidence["evidence_refs"]
+        ):
+            raise RouteALedgerError("A12 continuity evidence references must be non-empty strings")
+        a11 = self.get(project_id=project_id, request_id=request_id, phase_id="A11")
+        if a11 is None or a11.state != "ACCEPTED":
+            raise RouteALedgerError("A12 requires accepted A11 QCID and SCC acceptance")
+        if evidence["previous_phase_digest"] != a11.digest_sha256:
+            raise RouteALedgerError("A12 predecessor digest does not match accepted A11")
+        payload = dict(evidence)
+        payload["request_id"] = request_id
+        canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                               separators=(",", ":"), allow_nan=False)
+        digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+        return self._accept_verified(
+            project_id=project_id, request_id=request_id, phase_id="A12",
+            digest_sha256=digest, decided_by=decided_by, evidence_json=canonical,
+        )
+
     def accept_design_phase(
         self, *, project_id: str, request_id: str, phase_id: str,
         digest_sha256: str, decided_by: str,
