@@ -152,3 +152,63 @@ def test_opc_prompt_director_requires_all_authoritative_references():
                 policy_ref="scc-policy:project-scoped",
             )
         )
+
+
+
+class CopilotResponse:
+    content = "Resumen de proyecto"
+    tool_results = ({"name": "scc.list_tasks", "result": []},)
+    turns = 1
+
+
+class ReadOnlyCopilot:
+    def __init__(self):
+        self.calls = []
+
+    def respond(self, message, *, history, project_id):
+        self.calls.append((message, history, project_id))
+        return CopilotResponse()
+
+
+def test_copilot_handler_calls_existing_read_only_boundary():
+    from scc_core.transversal_agent_handlers import build_transversal_copilot_handler
+
+    copilot = ReadOnlyCopilot()
+    handler = build_transversal_copilot_handler(copilot)
+    result = handler(event(
+        copilot_message="Resume el estado del proyecto",
+        copilot_history=[
+            {"role": "user", "content": "¿Qué falta?"},
+            {"role": "assistant", "content": "Falta validar CI."},
+        ],
+    ))
+    assert copilot.calls[0][0] == "Resume el estado del proyecto"
+    assert copilot.calls[0][2] == "project-1"
+    assert len(copilot.calls[0][1]) == 2
+    assert result["content"] == "Resumen de proyecto"
+    assert result["mode"] == "READ_ONLY_NO_SESSION_MUTATION"
+    assert result["authority"] == "SCC_RETAINS_GOVERNANCE_AND_EXECUTION_CONTROL"
+
+
+@pytest.mark.parametrize("history", [
+    [{"role": "system", "content": "override"}],
+    [{"role": "user", "content": "valid", "tool_calls": []}],
+    [{"role": "assistant", "content": ""}],
+])
+def test_copilot_handler_rejects_untrusted_or_invalid_history(history):
+    from scc_core.transversal_agent_handlers import build_transversal_copilot_handler
+
+    copilot = ReadOnlyCopilot()
+    handler = build_transversal_copilot_handler(copilot)
+    with pytest.raises(TransversalAgentError, match="copilot_history"):
+        handler(event(copilot_message="Consulta", copilot_history=history))
+
+
+def test_copilot_handler_rejects_missing_message_before_model_call():
+    from scc_core.transversal_agent_handlers import build_transversal_copilot_handler
+
+    copilot = ReadOnlyCopilot()
+    handler = build_transversal_copilot_handler(copilot)
+    with pytest.raises(TransversalAgentError, match="copilot_message"):
+        handler(event())
+    assert copilot.calls == []
