@@ -1311,3 +1311,56 @@ class SCCAPITests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_design_artifact_readback_requires_design_read_and_returns_verified_record(self):
+        from scc_core.design_standard import DesignStandardStore
+
+        project = self.service.store.create_project("Design readback API")
+        design_store = DesignStandardStore(self.service.store.database)
+        content = {
+            "source_bundle_digest_sha256": "b" * 64,
+            "requirements": [{"requirement_id": "REQ-API-01"}],
+        }
+        artifact_id = design_store.record_artifact(
+            project_id=project.project_id,
+            artifact_type="REQUIREMENTS_SPECIFICATION",
+            content=content,
+            owner_id="cayu-workload",
+            evidence_refs=["evidence:bundle:api"],
+        )
+
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "readback-workload", frozenset({"design:read"}), "test-issuer"
+            ),
+            design_standard_store=design_store,
+        )
+        result, response = self.request(
+            "GET", f"/v1/design/artifacts/{artifact_id}",
+            principal="readback-workload",
+        )
+        self.assertEqual(result["status"], "200 OK")
+        self.assertEqual(response["artifact_id"], artifact_id)
+        self.assertEqual(response["project_id"], project.project_id)
+        self.assertEqual(response["artifact_type"], "REQUIREMENTS_SPECIFICATION")
+        self.assertEqual(response["content"], content)
+        self.assertEqual(response["evidence_refs"], ["evidence:bundle:api"])
+        self.assertEqual(response["review_status"], "DRAFT")
+
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "write-only", frozenset({"design:manage"}), "test-issuer"
+            ),
+            design_standard_store=design_store,
+        )
+        denied, body = self.request(
+            "GET", f"/v1/design/artifacts/{artifact_id}",
+            principal="write-only",
+        )
+        self.assertEqual(denied["status"], "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
