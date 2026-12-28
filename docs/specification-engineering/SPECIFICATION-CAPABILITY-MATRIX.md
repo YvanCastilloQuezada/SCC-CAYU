@@ -223,3 +223,21 @@ El adaptador valida ruta e identidad proyecto/solicitud antes de traducir. Recha
 Se añadieron tests de rechazo para ruta incorrecta, entrada nativa ausente e identidad de proyecto/solicitud divergente. Estos tests aún requieren ejecución CI para ser considerados aprobados.
 
 **Estado:** adaptador A implementado inicialmente; falta una prueba positiva con expedientes de preinversión y revisión SCC válidos. Adaptadores B y C pendientes.
+
+
+## 19. Adaptador nativo de Route B — B4 requirements baseline
+
+Se incorporó `adapt_route_b_dossier()` como adaptador deliberadamente acotado a B4. El bundle común no contiene el baseline AS-IS ni los entregables específicos de B1–B3 y B5–B7; por tanto, no se permite usarlo para fabricar expedientes completos de esas etapas.
+
+El adaptador:
+- exige bundle de ruta B e input nativo `RouteBInput` de etapa 4;
+- exige identidad coincidente de proyecto, solicitud y activo existente (`product_id`);
+- conserva los requisitos en formato estructurado dentro del entregable `requirements_baseline`, sin convertir las prioridades ni eliminar criterios, métodos, dependencias o referencias;
+- exige que todas las referencias de evidencia del bundle ya existan en el registro nativo de evidencia B4;
+- añade esas referencias al registro de evidencia del entregable y llama al constructor real `build_route_b_dossier()`.
+
+No crea evidencia, no declara una fuente VERIFIED, no modifica el historial de etapas ni autoriza cambios externos. B1–B3 y B5–B7 permanecen fuera del alcance del adaptador.
+
+Se añadieron pruebas para la ruta positiva B1→B4 con revisiones aceptadas, rechazo de etapas distintas de B4 y rechazo de referencias de evidencia ausentes. Estas pruebas quedan pendientes de ejecución CI en el nuevo HEAD.
+
+**Estado:** adaptador B4 implementado inicialmente; no equivale a integración completa de Route B. La prueba positiva depende de un predecessor B3 aceptado y de evidencia de origen ya registrada.
