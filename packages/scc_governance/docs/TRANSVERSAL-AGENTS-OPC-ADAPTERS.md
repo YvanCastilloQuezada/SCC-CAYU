@@ -127,3 +127,8 @@ El sobre transversal persiste `recipient_roles`, y ese campo participa en el dig
 - Los eventos OPC de selección/compilación y las consultas Copilot no se generan automáticamente por la preparación; requieren productores explícitos y sus propios payloads contractuales.
 
 La selección de destinatarios no equivale a composición de handlers: las tres entregas siguen PENDING hasta que un worker independiente tenga adaptadores propietarios registrados. No se ha activado ejecución automática.
+
+
+## Contrato normativo consolidado
+
+La matriz completa de los seis roles, entradas, salidas versionadas, event types, destinatarios, autoridad, idempotencia y pruebas está centralizada en [`docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`](../../../docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md). No mantener contratos paralelos ni cambiar payloads sin actualizar ese documento y sus pruebas.
