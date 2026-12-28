@@ -209,8 +209,15 @@ def test_route_a_stage2_is_recovered_only_after_exact_human_transition(tmp_path,
     from opc_agents.preinvestment_store import SQLitePreinvestmentStore
 
     database = tmp_path / "canonical-scc.sqlite3"
+    stage2_principals = {
+        "owner": Principal(
+            "human:owner", "HUMAN",
+            frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            frozenset({"PRJ-2"}),
+        ),
+    }
     governance = SQLiteGovernanceStore(
-        database, lambda credential: principals.get(credential),
+        database, lambda credential: stage2_principals.get(credential),
     )
     registry = SQLitePreinvestmentStore(database)
     lifecycle = LifecycleGovernanceService(governance, route_a_store=registry)
