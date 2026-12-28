@@ -3111,3 +3111,11 @@ Se añade lectura `get_turn` limitada al principal propietario para inspeccionar
 Contrato actualizado en `docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`, sección 11.1. La inspección no constituye recuperación automática. Los turnos RUNNING permanecen bloqueados para replay hasta que exista una política explícita y auditable que resuelva la incertidumbre de ejecución externa.
 
 Commits de implementación: `602e806dc592e5d30924e765e35452f5664c436c`, `4568a95c75f70943449df490e3a32cb780fdc5d7`, `0e18a12b7d4d6a58cba3226164eea5ed355f4593`. Validación CI del nuevo HEAD pendiente.
+
+## 24.91 — Auditoría de fuente autoritativa de progreso A/B/C para Copilot (2026-12-28)
+
+Se inspeccionaron `governance_gate.py`, `lifecycle_service.py`, `project_intake.py`, `lifecycle_context.py` y los contratos de mapping/persistencia. Hallazgo: existe `lifecycle_transitions` append-only con transiciones aprobadas, pero no hay evidencia suficiente para convertir su `stage` directamente en `RoutePhaseId`. El intake acredita ruta y catálogo, no fase actual. `LifecycleGovernanceService` compone contratos históricos A1–A10, B1–B7 y C1–C12; por tanto, el ledger con cardinalidad 1–12 no prueba cobertura canónica completa de A1–A12. El resolvedor existente `resolve_preparation_route()` solo sirve para la etapa empresarial 8.
+
+Se documentó el límite en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`, sección 11, y en `docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`, sección 11.2. No se implementó un resolvedor que invente la fase vigente. El productor `COPILOT_QUERY_REQUESTED` continúa bloqueado hasta definir y verificar la fuente de progreso de A/B/C, incluyendo dossier, review, decisión, transición, digests y replanificación.
+
+Commits: `a863bb42d146af6be48af356f333f5a8727bb6b7`, `ad2d59e421cf5954eba3d8caaf79f8095497e463`. CI del nuevo HEAD pendiente.
