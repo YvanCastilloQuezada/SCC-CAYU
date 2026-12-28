@@ -455,3 +455,20 @@ El contrato Stage 3 necesita ambos objetos completos para construir BlueprintInp
 ### Pruebas y validación
 
 Se añade el rechazo de entrada Stage 2 no tipada en cayu-app/tests/test_product_blueprint_artifacts.py. El CI del HEAD posterior a este cambio debe confirmar el incremento. No se declara completada la integración Stage 2 → Stage 3 hasta implementar y probar persistencia, recuperación y readback autoritativos.
+
+
+## 31. Registro durable y recuperación de Stage 2 Route A — 2026-12-28
+
+Se incorporó `SQLitePreinvestmentStore` en `packages/opc_agents/src/opc_agents/preinvestment_store.py`. El registro persiste el contenido tipado completo de `PreinvestmentDossier` y `PreinvestmentReview` en el mismo archivo SQLite canónico que utiliza `SQLiteGovernanceStore`; rechaza `:memory:` y no crea otra base de datos.
+
+El registro implementa:
+- Persistencia append-only de dossier, revisión y vínculo a decisión SCC.
+- Verificación del contrato y digest al escribir y al recuperar.
+- Vínculo exacto review → dossier_id → project_id/request_id/dossier_digest.
+- Idempotencia de replay exacto y rechazo de reutilización de identidad con contenido distinto.
+- Rechazo de búsquedas ambiguas por project/request cuando existen varias versiones.
+- Binding inmutable entre review_id y decision_id/digest de la decisión humana.
+
+Se conectó `LifecycleGovernanceService` mediante `build_route_a_lifecycle_service()`, `persist_route_a_stage2()`, `bind_route_a_stage2_review_to_decision()` y `resolve_approved_route_a_stage2()`. La recuperación exige la revisión APPROVED, la decisión humana autenticada, el digest exacto y la transición persistida. No se acepta un digest aislado como sustituto del contenido ni una aprobación declarada por el contrato.
+
+Se añadieron pruebas de reapertura SQLite, integridad, rechazo de contenido/revisión discordante y recuperación condicionada al binding exacto de SCC. **Estado:** código y pruebas incorporados; CI del HEAD resultante pendiente. La integración Stage 2 → Stage 3 no se declara terminada hasta que CI pase y el propietario real del workflow consuma el expediente recuperado para construir el `BlueprintInput` tipado.
