@@ -154,3 +154,16 @@ El validador rechaza enlaces cruzados de proyecto/solicitud/ruta, requisitos des
 Pruebas unitarias añadidas en `packages/opc_agents/tests/test_specification_verification.py` cubren digest estable, cobertura PASS, no cobertura FAIL/BLOCKED, digests inválidos, identidad cruzada, requisito desconocido y duplicados.
 
 **Límite explícito:** esto implementa el contrato de enlace y su validación pura. Todavía no demuestra que el runner de pruebas genere esos enlaces, que se lean artefactos reales desde ArtifactStore ni que se persistan en el expediente gobernado. Por eso la capacidad permanece PARCIAL y no se declara trazabilidad E2E completa.
+
+
+### Endurecimiento del criterio de cobertura — 2026-12-28
+
+La revisión del primer contrato detectó un riesgo semántico: un registro con resultado `PASS` y campos de identidad/digest no vacíos no demuestra por sí solo que la ejecución haya sido verificada ni que el artefacto se haya recuperado correctamente. Se endureció `SpecificationVerificationLink` para exigir además:
+
+- `execution_identity_verified=true`;
+- `terminal_status=SUCCEEDED`;
+- `artifact_readback_verified=true`.
+
+La propiedad `satisfies_requirement` solo devuelve verdadero cuando concurren los cuatro criterios: resultado PASS, identidad verificada, ejecución terminal SUCCEEDED y readback de artefacto verificado. Los tests cubren también identidad no verificada, ejecución FAILED/CANCELLED, readback falso, flags no booleanos y estados no terminales.
+
+Estos flags son afirmaciones del adaptador que construya el enlace, no evidencia autónoma. El adaptador futuro debe derivarlos exclusivamente de la verificación SCC y del readback efectivo de ArtifactStore; no debe aceptar valores declarados libremente por el agente. La integración de ese adaptador y la persistencia gobernada siguen pendientes. CI del HEAD endurecido aún debe ejecutarse.
