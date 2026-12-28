@@ -3293,4 +3293,10 @@ Se amplió la inspección y se corrigió el diagnóstico de ausencia absoluta de
 La sección 14 de `docs/D3-D-FIELD-PROVENANCE-MATRIX.md` documenta los owners y las brechas. No se creó un registro duplicado ni se conectó el catálogo CAYU como autorización. La preparación sigue bloqueada: el prompt validation policy debe tener dueño y evaluación verificable, o el contrato de bundle debe cambiar mediante decisión/versionado explícitos. No basta con conservar una referencia sin consumirla.
 
 No se ejecutaron pruebas locales ni se observó CI para estos cambios.
+## Contrato pendiente de Prompt Validation Policy — 2026-12-28
 
+Se precisó el gate D3-D en `docs/D3-D-FIELD-PROVENANCE-MATRIX.md`, sección 15. La referencia obligatoria `prompt_validation_policy_ref` aún no es consumida por el proveedor de inputs ni por OPC; `AgentDirector` ejecuta controles estructurales fijos, que no equivalen a una política versionada.
+
+El contrato de integración exige resolver revisión/digest/aprobación exactos en SCC; evaluar cada manifest con un evaluador determinista y versionado del propietario de la política; registrar resultados y digests; y bloquear readiness ante cualquier omisión, incompatibilidad o error. PASS de evaluación no equivale a aprobación SCC ni autorización de ejecución.
+
+No se reutilizará el evaluador de competencia de agentes/modelos: su dominio es diferente. Tampoco se ejecutará contenido arbitrario de políticas desde JSON. No se añadió un evaluador inventado ni un campo de metadatos que aparente consumo. La omisión actual del provider queda como defecto explícito que debe corregirse al integrar el contrato real. Preparación productiva sigue bloqueada.
