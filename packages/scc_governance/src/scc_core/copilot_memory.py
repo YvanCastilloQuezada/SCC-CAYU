@@ -344,13 +344,39 @@ class CopilotMemoryStore:
             conn.execute("BEGIN IMMEDIATE")
             turn = conn.execute("SELECT t.state FROM copilot_turns t JOIN copilot_sessions s ON s.session_id=t.session_id WHERE t.session_id=? AND t.idempotency_key=? AND s.principal_id=?", (session_id, idempotency_key, owner)).fetchone()
             if turn is None: raise NotFoundError("Copilot turn not found")
-            if turn["state"] == "COMPLETED": conn.commit(); return
+            if turn["state"] == "COMPLETED":
+                existing = conn.execute(
+                    "SELECT response_content FROM copilot_turns WHERE session_id=? AND idempotency_key=?",
+                    (session_id, idempotency_key),
+                ).fetchone()["response_content"]
+                if existing != response_content:
+                    raise ConflictError("completed Copilot turn cannot be completed with different content")
+                conn.commit()
+                return
             sequence = conn.execute("SELECT COALESCE(MAX(sequence),0)+1 AS next FROM copilot_messages WHERE session_id=?", (session_id,)).fetchone()["next"]
             now = utc_now()
             conn.execute("INSERT INTO copilot_messages VALUES(?,?,?,?,?,?,?)", (new_id("cpm"), session_id, sequence, "assistant", response_content, None, now))
             conn.execute("UPDATE copilot_turns SET state='COMPLETED',response_content=?,updated_at=? WHERE session_id=? AND idempotency_key=? AND state='RUNNING'", (response_content, now, session_id, idempotency_key))
             conn.execute("UPDATE copilot_sessions SET updated_at=? WHERE session_id=?", (now, session_id))
             conn.commit()
+
+    def get_turn(self, *, session_id: str, principal_id: str, idempotency_key: str) -> dict[str, Any]:
+        """Read one durable turn for its owning principal; never reclaims execution."""
+        owner = self._principal(principal_id)
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
+            raise ValidationError("idempotency_key must contain 1..128 characters")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT t.idempotency_key,t.user_message,t.state,t.response_content,
+                          t.created_at,t.updated_at
+                   FROM copilot_turns t
+                   JOIN copilot_sessions s ON s.session_id=t.session_id
+                   WHERE t.session_id=? AND t.idempotency_key=? AND s.principal_id=?""",
+                (session_id, idempotency_key.strip(), owner),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("Copilot turn not found")
+        return dict(row)
 
     @staticmethod
     def _message(row: sqlite3.Row) -> StoredCopilotMessage:
