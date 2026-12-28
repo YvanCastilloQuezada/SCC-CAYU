@@ -55,14 +55,18 @@ def service(tmp_path, principals):
     return LifecycleGovernanceService(
         store,
         route_a_contracts={
-            **{stage: contract for stage in range(1, 11)},
+            **{stage: contract for stage in range(1, 11) if stage != 8},
+            8: LifecycleContract(
+                lambda _dossier: False, lambda _review, _dossier: False,
+                frozenset(), gate_kind="SCC_SNAPSHOT_EXECUTION_AUTHORIZATION",
+            ),
             11: LifecycleContract(
                 lambda _dossier: False, lambda _review, _dossier: False,
-                frozenset(), gate_kind="SCC_EXECUTION_AUTHORIZATION",
+                frozenset(), gate_kind="INDEPENDENT_QCID_ACCEPTANCE",
             ),
             12: LifecycleContract(
                 lambda _dossier: False, lambda _review, _dossier: False,
-                frozenset(), gate_kind="INDEPENDENT_VERIFICATION_ACCEPTANCE",
+                frozenset(), gate_kind="REPLANNING_CONTINUITY",
             ),
         },
         route_b_contracts={1: contract, **{
@@ -682,11 +686,12 @@ def test_route_a_stage4_builder_uses_only_recovered_approved_stage3(tmp_path):
     assert recovered_dossier.funding_authorized is False
 
 
-def test_route_a_contract_catalog_has_twelve_slots_and_dedicated_a11_a12_gates(service):
+def test_route_a_contract_catalog_has_twelve_slots_and_dedicated_a8_a11_a12_gates(service):
     lifecycle, _store = service
     assert tuple(sorted(lifecycle.route_a_contracts)) == tuple(range(1, 13))
-    assert lifecycle.route_a_contracts[11].gate_kind == "SCC_EXECUTION_AUTHORIZATION"
-    assert lifecycle.route_a_contracts[12].gate_kind == "INDEPENDENT_VERIFICATION_ACCEPTANCE"
+    assert lifecycle.route_a_contracts[8].gate_kind == "SCC_SNAPSHOT_EXECUTION_AUTHORIZATION"
+    assert lifecycle.route_a_contracts[11].gate_kind == "INDEPENDENT_QCID_ACCEPTANCE"
+    assert lifecycle.route_a_contracts[12].gate_kind == "REPLANNING_CONTINUITY"
 
 
 @pytest.mark.parametrize(
