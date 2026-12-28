@@ -290,8 +290,9 @@ def create_app(
                     raise ValidationError("workload design artifact requires non-empty evidence references")
                 typed_fields = {
                     "REQUIREMENTS_SPECIFICATION": {
-                        "requirements", "scope", "success_metrics", "out_of_scope",
-                        "acceptance_criteria", "prioritization", "traceability",
+                        "contract", "project_id", "request_id", "route",
+                        "source_bundle_digest_sha256", "analysis", "contributions",
+                        "planned_verification_cases", "verification_status",
                     },
                     "UX_UI_DESIGN": {
                         "ux", "ui", "accessibility", "usability_validation",
