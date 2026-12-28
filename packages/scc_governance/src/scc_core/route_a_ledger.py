@@ -335,6 +335,12 @@ class SQLiteRouteALedger:
                     "rationale", "actor_id", "actor_type", "created_at",
                 )
             }
+            if decision.get("digest_version", 1) >= 2:
+                decision_body.update(
+                    phase_id=decision["phase_id"],
+                    sequence_id=decision["sequence_id"],
+                    digest_version=decision["digest_version"],
+                )
             decision_digest = hashlib.sha256(json.dumps(
                 decision_body, ensure_ascii=False, sort_keys=True,
                 separators=(",", ":"), allow_nan=False,
@@ -365,6 +371,12 @@ class SQLiteRouteALedger:
                     "actor_id", "created_at",
                 )
             }
+            if transition.get("digest_version", 1) >= 2:
+                transition_body.update(
+                    phase_id=transition["phase_id"],
+                    sequence_id=transition["sequence_id"],
+                    digest_version=transition["digest_version"],
+                )
             transition_digest = hashlib.sha256(json.dumps(
                 transition_body, ensure_ascii=False, sort_keys=True,
                 separators=(",", ":"), allow_nan=False,
