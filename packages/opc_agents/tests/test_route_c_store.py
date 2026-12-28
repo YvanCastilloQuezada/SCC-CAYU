@@ -24,7 +24,7 @@ def make_dossier():
         request_id="REQ-STORE",
         workstreams=(
             RouteCWorkstream("new-api", "NEW", "owner:new", "New API scope"),
-            RouteCWorkstream("legacy-core", "EXISTING", "owner:legacy", "Existing core scope"),
+            RouteCWorkstream("legacy-core", "EXISTING", "owner:legacy", "Existing core scope", existing_asset_id="asset-legacy-core"),
         ),
         deliverables=deliverables,
         evidence_refs=evidence,
