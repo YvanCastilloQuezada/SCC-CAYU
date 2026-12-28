@@ -143,6 +143,8 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         )
         assert task.id == "scc-opportunity-intent-1"
         assert task.type == OPPORTUNITY_EVALUATION_TASK
+        assert app.created[0][0].restartable is True
+        assert app.created[0][0].max_restarts == 2
         assert task.input["dispatch_intent_ref"] == "intent-1"
         assert task.input["authorization_id"] == "auth-1"
         assert task.input["authorization_request_digest"] == "c" * 64
