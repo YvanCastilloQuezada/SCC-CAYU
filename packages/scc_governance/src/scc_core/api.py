@@ -236,10 +236,11 @@ def create_app(
                         accepted_by=principal.principal_id,
                     )
                     result = {"acceptance_id": acceptance_id}
-                    if body["result"] == "ACCEPTED":
+                    database = getattr(design_standard_store, "database", None)
+                    if body["result"] == "ACCEPTED" and isinstance(database, (str, Path)) and str(database) != ":memory:":
                         from .route_a_a12 import finalize_route_a_acceptance
                         finalized = finalize_route_a_acceptance(
-                            database=design_standard_store.database,
+                            database=str(database),
                             snapshot_id=body["snapshot_id"],
                             snapshot_digest=body["snapshot_digest"],
                             acceptance_id=acceptance_id,
