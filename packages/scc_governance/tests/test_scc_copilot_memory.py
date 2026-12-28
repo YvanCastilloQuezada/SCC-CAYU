@@ -183,11 +183,7 @@ class CopilotMemoryStoreTests(unittest.TestCase):
             )
 
 
-if __name__ == "__main__":
-    unittest.main()
 
-
-    def test_session_can_bind_only_to_digest_verified_selected_request(self):
         intake = {
             "project_id": self.project.project_id,
             "request_id": "request-bound-001",
@@ -284,3 +280,7 @@ if __name__ == "__main__":
         migrated = CopilotMemoryStore(legacy_db)
         legacy = migrated.get_session(session_id="legacy-session", principal_id="user-a")
         self.assertIsNone(legacy.request_id)
+
+
+if __name__ == "__main__":
+    unittest.main()
