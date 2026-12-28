@@ -33,6 +33,7 @@ from operations.specification_service import (
     compile_and_execute_specification_engineering,
     compile_and_execute_specification_engineering_from_scc,
     execute_specification_engineering,
+    publish_a7_specification_artifacts_from_scc,
 )
 from policies.context import build_tool_result_projection_policy
 
