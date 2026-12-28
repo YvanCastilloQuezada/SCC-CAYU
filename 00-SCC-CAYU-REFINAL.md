@@ -3135,3 +3135,11 @@ Se cerró el primer déficit de persistencia de Ruta B identificado en la audito
 Pruebas añadidas en `packages/opc_agents/tests/test_route_b.py`: reopen SQLite, inmutabilidad, revisión vinculada, binding exacto y flujo B1 completo hasta el resolvedor. CI del nuevo HEAD pendiente.
 
 **Límite:** transiciones B históricas sin dossier/review persistido permanecen sin verificar; no se elevan retroactivamente. El resolvedor global de RoutePhaseId A/B/C, replanificación/retrabajo y la exposición del contexto al servidor/Copilot siguen pendientes. No se habilitó productor Copilot ni worker.
+
+## 24.94 — Lectura inequívoca y endurecimiento de Route B (2026-12-28)
+
+Se amplió `SQLiteRouteBStore` con lectura por scope exacto y enumeración de reviews verificadas. `get_dossier_by_scope()` falla ante varias versiones del mismo proyecto/solicitud/stage; no usa el último timestamp como sustituto de fase vigente. `resolve_approved_route_b_stage()` valida el binding a través de `authorize_transition()` de SCC, exige digest de aprobación coincidente y transición persistida exacta. Se verificó en prueba el uso por principal humano con permiso de transición sin requerir rol de auditoría.
+
+Se añadieron pruebas de ambigüedad por versiones, lectura de reviews y principal de transición. Documentación actualizada en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md` sección 14.2 y `docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md` sección 11.4.
+
+**CI:** el run `52274423211` no valida el HEAD actual porque corresponde a un commit anterior a estos cambios. No se declara verde. El resolvedor global A/B/C y la exposición Copilot siguen pendientes.
