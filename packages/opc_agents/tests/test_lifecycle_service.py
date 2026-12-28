@@ -437,3 +437,19 @@ def test_route_a_stage2_recovery_rejects_wrong_decision_binding(tmp_path, princi
             credential="owner", dossier_id=persisted["dossier_id"],
             review_id=persisted["review_id"], decision_id="DEC-NOT-BOUND",
         )
+
+
+def test_route_a_lifecycle_factory_wires_stage2_and_stage3_to_one_sqlite_database(tmp_path, principals):
+    from opc_agents.lifecycle_service import build_route_a_lifecycle_service
+    from opc_agents.blueprint_store import SQLiteBlueprintStore
+    from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+
+    database = tmp_path / "canonical-scc.sqlite3"
+    governance = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    lifecycle = build_route_a_lifecycle_service(governance_store=governance)
+    assert isinstance(lifecycle.route_a_store, SQLitePreinvestmentStore)
+    assert isinstance(lifecycle.route_a_blueprint_store, SQLiteBlueprintStore)
+    assert lifecycle.route_a_store.database == lifecycle.route_a_blueprint_store.database
+    assert lifecycle.route_a_blueprint_store.database == str(database)
