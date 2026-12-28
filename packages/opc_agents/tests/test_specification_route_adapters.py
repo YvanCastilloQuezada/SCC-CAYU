@@ -297,7 +297,7 @@ def test_route_a_adapter_builds_blueprint_with_approved_native_preinvestment_cha
     )
     dossier, review = approved_stage2()
     native = BlueprintInput(
-        project_id="project-1", request_id="request-1",
+        project_id="PRJ-001", request_id="REQ-001",
         product_name="Validated product",
         problem_statement="A documented user problem with measurable impact.",
         value_proposition="A bounded product capability with measurable benefit.",
@@ -316,7 +316,7 @@ def test_route_a_adapter_builds_blueprint_with_approved_native_preinvestment_cha
             dossier.committee_recommendation, dossier.digest_sha256,
         ),
     )
-    blueprint = adapt_route_a_blueprint(_bundle("A"), native)
+    blueprint = adapt_route_a_blueprint(_bundle("A", "PRJ-001", "REQ-001"), native)
     assert blueprint.stage == 3
     assert verify_product_blueprint(blueprint)
     assert blueprint.requirements[0]["requirement_id"] == "FR-101"
