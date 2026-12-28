@@ -11,7 +11,7 @@ from typing import Any, Callable
 from .project_director import ProjectDirectorStore
 from .project_memory import ProjectMemoryStore
 from .quality_director import QualityDirectorStore
-from .transversal_agents import TransversalAgentError, TransversalLifecycleEvent
+from .transversal_agents import (\n    TransversalAgentCoordinator, TransversalAgentError,\n    TransversalAgentEventStore, TransversalLifecycleEvent,\n)
 
 
 def _plain(value: Any) -> Any:
@@ -95,3 +95,21 @@ def build_transversal_read_handlers(
         "MEMORY_MANAGER": memory_manager_handler,
         "QCID": qcid_handler,
     }
+
+
+def build_transversal_coordinator(database: str):
+    """Compose the durable coordinator with the three available owner adapters.
+
+    COPILOT, AGENT_SELECTOR and PROMPT_DIRECTOR remain unregistered and therefore
+    visibly FAILED until their owning APIs provide explicit integration contracts.
+    """
+    director = ProjectDirectorStore(database)
+    memory = ProjectMemoryStore(database)
+    qcid = QualityDirectorStore(database)
+    event_store = TransversalAgentEventStore(database)
+    handlers = build_transversal_read_handlers(
+        project_director=director,
+        project_memory=memory,
+        quality_director=qcid,
+    )
+    return TransversalAgentCoordinator(event_store, handlers)
