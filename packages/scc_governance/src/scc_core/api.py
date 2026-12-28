@@ -268,8 +268,26 @@ def create_app(
                     raise ValidationError(
                         f"workload design artifact fields invalid; missing={sorted(missing)}, unsupported={sorted(unsupported)}"
                     )
-                if body["artifact_type"] != "REQUIREMENTS_SPECIFICATION":
-                    raise AuthorizationError("workload contributors may submit only REQUIREMENTS_SPECIFICATION")
+                workload_artifact_types = {
+                    "REQUIREMENTS_SPECIFICATION",
+                    "UX_UI_DESIGN",
+                    "ARCHITECTURE_DESIGN",
+                    "ADR_REGISTER",
+                }
+                if body["artifact_type"] not in workload_artifact_types:
+                    raise AuthorizationError(
+                        "workload contributor artifact type is outside the specification allowlist"
+                    )
+                content = body["content"]
+                source_digest = content.get("source_bundle_digest_sha256")
+                if (
+                    not isinstance(source_digest, str)
+                    or len(source_digest) != 64
+                    or any(char not in "0123456789abcdef" for char in source_digest)
+                ):
+                    raise ValidationError(
+                        "workload design artifact requires a lowercase source bundle SHA-256"
+                    )
                 result = {
                     "artifact_id": design_standard_store.record_artifact(
                         project_id=body["project_id"],
