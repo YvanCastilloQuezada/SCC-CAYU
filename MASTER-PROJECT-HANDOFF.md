@@ -2731,3 +2731,12 @@ Documento de detalle: `docs/OPC_DESIGN_PACKAGE_BRIDGE.md`. Se añadieron pruebas
 Se endureció el `DesignStandardStore` existente para evitar versiones duplicadas cuando SCC recibe el mismo artefacto exacto tras un reintento. La operación usa `BEGIN IMMEDIATE`; digest y referencias iguales reutilizan `artifact_id`, referencias distintas generan conflicto y contenido distinto crea una nueva versión append-only. Se añadió prueba automatizada para esos tres casos.
 
 No se declara terminada la publicación OPC→SCC: falta el consumidor autenticado que lea el bundle CAYU, valide digest y envíe el payload al endpoint SCC existente. No se añadió identidad al payload ni se creó almacenamiento paralelo. Pruebas del incremento pendientes de ejecución. PR #1 sigue abierta en Draft y sin merge.
+
+
+## OPC Agents → SCC Design Package: handoff autenticado — 2026-12-28
+
+Se añadió `SCCDispatchClient.record_design_artifact()` sobre el cliente de transporte existente. La llamada a `POST /v1/design/artifacts` adjunta el token HMAC de workload de un solo uso en `X-SCC-Workload-Token`; SCC resuelve la identidad y aplica `design:manage` del lado servidor. El payload no transporta `owner_id`.
+
+`execute_specification_plan()` permite inyectar ese cliente y, después del readback verificado del bundle en CAYU ArtifactStore, envía el payload `scc_design_artifact_request` y exige `artifact_id`. El recibo diferencia publicación CAYU y persistencia SCC. Sin cliente inyectado, no se realiza llamada SCC.
+
+**Pendiente de integración de deployment:** inyectar `SCCDispatchClient.from_environment()` desde el punto real de composición/ejecución de OPC y configurar un principal workload SCC con permiso `design:manage`. Luego ejecutar pruebas focalizadas y un readback del artefacto en SCC SQLite. La prueba añadida cubre el handoff con cliente simulado; no demuestra HTTP real ni permisos de deployment. No declarar integración E2E completada.
