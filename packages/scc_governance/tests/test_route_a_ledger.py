@@ -152,7 +152,7 @@ def test_route_a_rejects_missing_phase_identity(field, value):
     }
     args[field] = value
     with pytest.raises(RouteALedgerError, match=f"{field} must be a non-empty string"):
-        ledger.accept(**args)
+        ledger._accept_verified(**args)
 
 
 
