@@ -35,6 +35,7 @@ class LifecycleContract:
     verify_review: Callable[[Any, Any], bool]
     accepted_decisions: frozenset[str]
     digest_field: str = "digest_sha256"
+    gate_kind: str = "DOSSIER_REVIEW"
 
 
 def build_route_a_lifecycle_service(
@@ -112,6 +113,18 @@ def _route_a_contracts() -> dict[int, LifecycleContract]:
             )
             for stage in range(5, 11)
         },
+        # A11/A12 are canonical phases with dedicated SCC gates, not generic
+        # delivery dossiers. They occupy explicit contract slots so the Route A
+        # contract catalog has twelve entries, while advance() cannot bypass
+        # their Snapshot authorization and independent QCID acceptance APIs.
+        11: LifecycleContract(
+            lambda _dossier: False, lambda _review, _dossier: False,
+            frozenset(), gate_kind="SCC_EXECUTION_AUTHORIZATION",
+        ),
+        12: LifecycleContract(
+            lambda _dossier: False, lambda _review, _dossier: False,
+            frozenset(), gate_kind="INDEPENDENT_VERIFICATION_ACCEPTANCE",
+        ),
     }
 
 
@@ -184,8 +197,9 @@ def build_route_c_lifecycle_service(
 class LifecycleGovernanceService:
     """Validate a historical lifecycle-contract dossier/review and persist its SCC transition.
 
-    Route A canonical business phases are A1-A12. The ten Route A entries below
-    are legacy verifier-contract slots, not a ten-phase business lifecycle.
+    Route A exposes twelve canonical contract slots. A1-A10 use dossier/review
+    verifiers; A11/A12 are explicit dedicated-gate slots and cannot be advanced
+    through the generic dossier/review operation.
 
     The governance credential is resolved by the injected store's trusted
     PrincipalResolver. Review objects are integrity contracts, not authentication.
@@ -284,8 +298,12 @@ class LifecycleGovernanceService:
             if (Path(route_c_database).expanduser().resolve()
                     != Path(governance_database).expanduser().resolve()):
                 raise ValueError("Route C registry must use the canonical SCC database")
-        if set(self.route_a_contracts) != set(range(1, 11)):
-            raise ValueError("Route A historical verifier contracts must define slots 1 through 10; canonical Route A phases are A1 through A12")
+        if set(self.route_a_contracts) != set(range(1, 13)):
+            raise ValueError("Route A must define twelve canonical contract slots A1 through A12")
+        if self.route_a_contracts[11].gate_kind != "SCC_EXECUTION_AUTHORIZATION":
+            raise ValueError("Route A A11 must use the dedicated SCC execution-authorization gate")
+        if self.route_a_contracts[12].gate_kind != "INDEPENDENT_VERIFICATION_ACCEPTANCE":
+            raise ValueError("Route A A12 must use the dedicated independent verification/acceptance gate")
         if set(self.route_b_contracts) != set(range(1, 8)):
             raise ValueError("Route B must define contracts for stages 1 through 7")
         if self.route_c_contracts is not None and set(self.route_c_contracts) != set(range(1, 13)):
@@ -972,6 +990,11 @@ class LifecycleGovernanceService:
         contract = contracts[normalized_route].get(stage)
         if contract is None:
             raise LifecycleServiceError("stage is outside the selected lifecycle route")
+        if normalized_route == "A" and contract.gate_kind != "DOSSIER_REVIEW":
+            gate = "A11 SCC Snapshot authorization" if stage == 11 else "A12 independent verification and acceptance"
+            raise LifecycleServiceError(
+                f"Route A {gate} must use its dedicated SCC governance gate; generic advance() is prohibited"
+            )
 
         if not contract.verify_dossier(dossier):
             raise LifecycleServiceError("stage dossier failed its contract verifier")
