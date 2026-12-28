@@ -46,7 +46,9 @@ async def publish_product_blueprint(
         separators=(",", ":"), allow_nan=False,
     ).encode("utf-8")
     content_digest = hashlib.sha256(content).hexdigest()
-    artifact_id = f"art_blueprint_{blueprint.digest_sha256}"
+    artifact_id = "art_" + hashlib.sha256(
+        f"{blueprint.project_id}:{blueprint.request_id}:{blueprint.digest_sha256}".encode("utf-8")
+    ).hexdigest()[:32]
     metadata_values = {
         "contract": blueprint.contract,
         "project_id": blueprint.project_id,
