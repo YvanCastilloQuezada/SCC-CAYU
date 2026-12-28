@@ -526,3 +526,10 @@ El punto de entrada exige un recibo con `scc_design_artifact_persisted=true` y `
 Pruebas nuevas: `cayu-app/tests/test_specification_service.py` cubre construcción diferida del cliente, inyección de cliente, delegación al coordinador y rechazo de recibos que no confirman persistencia o cruzan la frontera de gobierno.
 
 **Estado:** código y pruebas incorporados; CI del HEAD nuevo pendiente. El Project Director aún debe invocar este punto de entrada con el plan generado. El endpoint SCC existente devuelve `artifact_id`, pero no existe todavía un readback autenticado del contenido desde SQLite SCC; por tanto, la persistencia remota se confirma por respuesta de escritura, no por recuperación independiente. No declarar cerrado el recorrido OPC → SCC hasta implementar y probar ese readback.
+
+
+## 22. Project Director → Specification Engineering: compilación y handoff
+
+`compile_and_execute_specification_engineering()` en `cayu-app/operations/specification_service.py` reutiliza el `AgentDirector` y `compile_specification_prompt_plan()` existentes para generar el plan inmutable a partir de contexto, ruta, secciones y referencias confiables; después pasa el mismo plan a `execute_specification_engineering()`. El composition root exporta la función. Una prueba verifica que no se sustituya ni reconstruya el plan entre compilación y ejecución.
+
+**Estado:** interfaz de handoff implementada; caller automático desde el ciclo de vida aún no identificado/conectado. Readback remoto autenticado SCC SQLite pendiente. CI del HEAD nuevo pendiente; no se declara aceptación E2E.
