@@ -263,7 +263,7 @@ async def run_opportunity_worker(
         app, authorization_adapter=adapter, environment_name=ENVIRONMENT_NAME
     )
     _worker_log("worker_polling_started", worker_id=worker_id,
-                concurrency=1, lease_seconds=lease_seconds,
+                concurrency=1, lease_seconds=LEASE_SECONDS,
                 poll_interval_seconds=POLL_INTERVAL_SECONDS)
     try:
         completed = await run_task_worker(
