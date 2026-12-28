@@ -52,6 +52,17 @@ def adapt_route_a_blueprint(
     ):
         raise SpecificationRouteAdapterError("bundle and native Route A project/request identity differ")
 
+    source_requirements = tuple(
+        item
+        for contribution in bundle.contributions
+        for item in contribution.requirements
+    )
+    if any(item.requirement_type.upper() not in {"FUNCTIONAL", "NON_FUNCTIONAL", "FR", "NFR"}
+           for item in source_requirements):
+        raise SpecificationRouteAdapterError("Route A requirement_type must be FUNCTIONAL or NON_FUNCTIONAL")
+    if any(item.priority.upper() not in _PRIORITY_MAP for item in source_requirements):
+        raise SpecificationRouteAdapterError("Route A requirement priority cannot be mapped without loss")
+
     requirements = tuple(
         ProductRequirement(
             requirement_id=item.requirement_id,
@@ -65,8 +76,7 @@ def adapt_route_a_blueprint(
             ),
             evidence_refs=item.source_refs,
         )
-        for contribution in bundle.contributions
-        for item in contribution.requirements
+        for item in source_requirements
     )
     evidence_refs = tuple(sorted({
         *native_input.evidence_refs,
