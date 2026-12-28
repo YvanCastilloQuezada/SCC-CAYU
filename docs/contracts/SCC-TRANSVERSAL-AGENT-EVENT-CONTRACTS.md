@@ -192,3 +192,19 @@ Reglas implementadas en `CopilotMemoryStore` y `POST /v1/copilot/sessions`:
 - La creación no acepta `route_id`, `route_phase_id`, etapa empresarial ni lifecycle ID del cliente. Esos valores deben resolverse desde el intake SCC al publicar el evento.
 
 **Límite actual:** esta asociación no publica todavía `COPILOT_QUERY_REQUESTED`. Tampoco resuelve aún la fase/etapa empresarial ni genera la clave idempotente del turno. El productor de eventos sigue pendiente; no declarar integración transversal de Copilot completa.
+
+
+## 11. Idempotencia durable de turnos Copilot
+
+`POST /v1/copilot/sessions/{session_id}/turn` admite el campo opcional `idempotency_key` (1–128 caracteres). Cuando se proporciona, SCC reclama el turno dentro de una transacción SQLite mediante `copilot_turns`, asociada a la sesión y al contenido exacto de la consulta.
+
+- La primera petición crea un turno `RUNNING` y persiste el mensaje de usuario de forma atómica.
+- Repetir la misma clave y el mismo contenido después de `COMPLETED` devuelve la respuesta persistida sin invocar de nuevo el modelo.
+- Reutilizar la clave con contenido diferente se rechaza.
+- Repetir mientras el turno permanece `RUNNING` se rechaza para impedir una segunda inferencia concurrente.
+- La respuesta y el mensaje del asistente se completan en una transacción y quedan disponibles para replay.
+- Los clientes antiguos pueden seguir omitiendo la clave; en ese caso se conserva el comportamiento anterior, sin garantía de replay idempotente.
+
+**Límite operativo:** un turno que queda `RUNNING` por caída del proceso no se reejecuta automáticamente. Requiere una política de recuperación explícita antes de habilitar workers; reintentar a ciegas podría duplicar una inferencia que sí llegó a ejecutarse. Esta tabla es estado de turnos de Copilot, no un segundo event store ni un broker.
+
+**Integración transversal pendiente:** el evento `COPILOT_QUERY_REQUESTED` no se publica todavía. Falta resolver la fase y etapa empresarial vigentes con evidencia persistida y decidir la semántica asíncrona de respuesta antes de activar el handler COPILOT; no se debe ejecutar el modelo una segunda vez para el mismo turno.
