@@ -241,3 +241,23 @@ No crea evidencia, no declara una fuente VERIFIED, no modifica el historial de e
 Se añadieron pruebas para la ruta positiva B1→B4 con revisiones aceptadas, rechazo de etapas distintas de B4 y rechazo de referencias de evidencia ausentes. Estas pruebas quedan pendientes de ejecución CI en el nuevo HEAD.
 
 **Estado:** adaptador B4 implementado inicialmente; no equivale a integración completa de Route B. La prueba positiva depende de un predecessor B3 aceptado y de evidencia de origen ya registrada.
+
+
+
+## 20. Adaptador nativo de Route C — C7 requirements traceability
+
+Se incorporó `adapt_route_c_stage7()`, limitado a C7 (integrated requirements architecture). No intenta construir C1–C6 ni C8–C12 desde el bundle común: esas etapas exigen entregables, decisiones y referencias que no están contenidos en las contribuciones de especialistas.
+
+El adaptador:
+- exige bundle de ruta C e input nativo `RouteCStageInput` de etapa 7;
+- comprueba la identidad de proyecto y solicitud;
+- verifica que cada workstream del bundle exista en la partición nativa y conserve el mismo tipo NEW/EXISTING/SHARED;
+- exige que las referencias de evidencia del bundle ya estén incluidas en las referencias nativas C7;
+- incorpora requisitos, criterios de aceptación, métodos, prioridades, dependencias, componentes, referencias y digests de contribución en `requirements_traceability`;
+- conserva decisiones de workstream y el encadenamiento del predecessor C6 mediante el constructor nativo `build_route_c_dossier()`.
+
+**Límite de identidad:** el contrato nativo `RouteCWorkstream` no dispone de un campo dedicado para el ID de activo. El adaptador conserva `existing_asset_id` del bundle como procedencia de cada requisito, pero no afirma haberlo contrastado con un registro nativo de activos. Esa verificación requiere ampliar el contrato nativo con una referencia de activo explícita o aportar un registro autoritativo; no se inventa esa equivalencia.
+
+El adaptador no decide ni cambia workstreams, no genera decisiones SCC, no crea Snapshot, no concede autorización ni ejecuta dispatch. C1–C6 deben existir y C6 debe estar aceptado para que el constructor nativo permita C7.
+
+Se añadieron pruebas de integración positiva sobre una cadena C1–C6 aceptada, rechazo de etapa distinta de C7 y rechazo de evidencia ausente. El estado final depende de CI sobre el HEAD que contiene esta implementación.
