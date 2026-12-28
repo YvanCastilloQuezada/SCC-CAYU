@@ -256,3 +256,25 @@ Los artefactos actuales `Dockerfile`, `compose.yaml` y `deploy/entrypoint.sh` de
 La rama contiene un builder de integración nativa IPC y tests de contrato con un socket simulado, pero no contiene el gateway Unix socket productivo del lado CAYU. No se debe declarar el transporte IPC como operativo hasta que el gateway real exista y pase pruebas de contrato/seguridad. La integración HTTP existente tampoco constituye un deployment SCC.
 
 La configuración `.env.example` solo documenta credenciales del operador CAYU; no define credenciales SCC, identidad humana/workload ni policy contextual. No añadir secretos de ejemplo reutilizables ni inventar resolvers en el composition root.
+
+
+## Design Package — contribución de Specification Engineering
+
+El transporte autenticado de CAYU utiliza los endpoints existentes:
+
+- `POST /v1/design/artifacts`
+  - Requiere el bearer de servicio SCC y un token HMAC de workload en `X-SCC-Workload-Token`.
+  - SCC resuelve el principal mediante `workload_principal_resolver` y verifica su binding activo en Motor Registry.
+  - Exige `design:submit`.
+  - Para workload solo acepta `REQUIREMENTS_SPECIFICATION` y los campos exactos `project_id`, `artifact_type`, `content`, `evidence_refs`.
+  - SCC fuerza `review_status=DRAFT` y deriva `owner_id` del principal autenticado. No acepta identidad, revisor, decisión o estado de revisión declarados por CAYU.
+
+- `GET /v1/design/artifacts/{artifact_id}`
+  - Requiere bearer de servicio y workload HMAC cuando se usa el cliente OPC/CAYU.
+  - Exige `design:read` y binding activo en Motor Registry.
+  - Recupera el registro del SQLite canónico mediante `DesignStandardStore.get_artifact()`, que vuelve a calcular el digest del contenido persistido.
+  - El acceso humano de lectura sigue disponible mediante el principal humano confiable cuando no se presenta token de workload.
+
+La identidad workload con `design:submit`/`design:read` no obtiene `design:manage`, `design:review`, `design:authorize-execution`, `design:verify` ni `design:accept`. Las operaciones humanas siguen usando `principal_resolver`; no se acepta un token de worker como sustituto de una persona que aprueba.
+
+El recibo CAYU debe compararse con el readback SCC: artifact ID, project ID, artifact type, content digest, evidence refs y estado DRAFT. La publicación y el readback no aprueban el producto, no crean Snapshot y no autorizan ejecución.
