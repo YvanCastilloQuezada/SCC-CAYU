@@ -6,8 +6,8 @@ Las quince capacidades transversales y de plataforma están declaradas **impleme
 
 # 00 — RUTA COMPLETA E2E SCC-CAYU
 
-**Estado:** capacidades de plataforma implementadas e integradas; CI del HEAD de PR #63 aprobado (workflow #2845, 4/4); E2E integral multiproceso todavía NO aprobada.
-**Fecha de corte:** 2026-12-27.
+**Estado:** la E2E gobernada de tres procesos y la recuperación por reinicio completo/replay están aprobadas en CI en el commit `c66a416826cfef9e3848a43f633181b93cc07caf`. La recuperación tras interrupción durante ejecución activa y la E2E empresarial completa siguen pendientes.
+**Fecha de corte:** 2026-12-28.
 **Rama de integración vigente:** `feature/opc-agent-catalog-v1`.
 **PR de integración vigente:** https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1 (abierto, Draft; no fusionado a `main`).
 **Regla de continuidad:** el PR #56 fue absorbido en la consolidación del PR #1; no reabrir PRs pequeños. PR #63 es una rama de validación E2E basada en `feature/opc-agent-catalog-v1`; permanece abierta y no fusionada. No sustituye la línea canónica PR #1.
