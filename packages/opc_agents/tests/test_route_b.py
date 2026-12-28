@@ -387,6 +387,12 @@ def test_route_b_lifecycle_persists_and_binds_exact_human_scc_decision(tmp_path)
     binding = lifecycle.route_b_store.get_review_decision_binding(review.review_id)
     assert binding["decision_id"] == "DEC-B1"
     assert binding["decision_record_digest_sha256"] == transition["approval_record_digest_sha256"]
+    resolved = lifecycle.resolve_approved_route_b_stage(
+        credential="human-owner", review_id=review.review_id,
+    )
+    assert resolved["dossier"] == dossier
+    assert resolved["review"] == review
+    assert resolved["transition"]["transition_digest_sha256"] == transition["transition_digest_sha256"]
 
 
 def test_route_b_lifecycle_fails_closed_without_canonical_store(tmp_path):
