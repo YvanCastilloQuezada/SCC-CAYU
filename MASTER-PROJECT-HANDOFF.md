@@ -3281,3 +3281,16 @@ Decisión: reutilizar el Model Registry para inventario y evidencia de capacidad
 
 Documentación corregida en `docs/D3-D-FIELD-PROVENANCE-MATRIX.md`, sección 13. No se modificó ni activó el runtime.
 
+## Reconciliación adicional de referencias policy/tools/prompt validation — 2026-12-28
+
+Se amplió la inspección y se corrigió el diagnóstico de ausencia absoluta de propietarios:
+
+- **Modelos:** SCC Model Registry existe como inventario y evidencia de capacidades, pero no entrega perfil inmutable aprobado por proyecto. No crear otro.
+- **Tools:** CAYU ya tiene `CapabilityCatalog`/`CapabilitySelector` en `cayu-app/capabilities/catalog.py`. Es un planificador in-memory, scoped a un `AuthorizationScope` que debe haber sido verificado previamente. No autentica SCC, no ejecuta, no concede permisos y aún no está integrado al admission/dispatch autenticado.
+- **Policy:** `OpportunityEvaluationPolicy` es una política SCC real, fail-closed y limitada a `opportunity.evaluate`; no constituye un registro genérico de políticas para preparación OPC.
+- **Prompt validation:** el schema de preparation bundle exige `prompt_validation_policy_ref`, pero `LifecyclePreparationInputs`, `LifecyclePreparationEvidence` y `AgentDirector.compile_prompt()` no lo consumen. No existe un evaluator versionado identificado; los checks actuales son estructurales y fijos.
+
+La sección 14 de `docs/D3-D-FIELD-PROVENANCE-MATRIX.md` documenta los owners y las brechas. No se creó un registro duplicado ni se conectó el catálogo CAYU como autorización. La preparación sigue bloqueada: el prompt validation policy debe tener dueño y evaluación verificable, o el contrato de bundle debe cambiar mediante decisión/versionado explícitos. No basta con conservar una referencia sin consumirla.
+
+No se ejecutaron pruebas locales ni se observó CI para estos cambios.
+
