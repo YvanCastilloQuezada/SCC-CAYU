@@ -1309,9 +1309,6 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(kwargs["snapshot_resolver"].database, self.service.store.database)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
     def test_design_artifact_readback_requires_design_read_and_returns_verified_record(self):
         from scc_core.design_standard import DesignStandardStore
@@ -1458,3 +1455,6 @@ if __name__ == "__main__":
             "POST", "/v1/design/acceptance", body, principal="viewer",
         )
         self.assertEqual(missing_permission["status"], "403 Forbidden")
+
+if __name__ == "__main__":
+    unittest.main()
