@@ -528,6 +528,110 @@ class LifecycleGovernanceService:
                 f"Route A Stage 4 native feasibility construction failed: {exc}"
             ) from exc
 
+
+    def persist_route_a_stage4_feasibility(self, *, dossier_id: str, dossier: Any) -> str:
+        """Persist verified Stage 4 feasibility evidence before SCC review."""
+        if self.route_a_feasibility_store is None:
+            raise LifecycleServiceError("Route A Stage 4 durable registry is not configured; fail closed")
+        if getattr(dossier, "stage", None) != 4 or not verify_feasibility_dossier(dossier):
+            raise LifecycleServiceError("only a verified Route A Stage 4 dossier can be persisted")
+        try:
+            return self.route_a_feasibility_store.put_dossier(dossier_id, dossier)
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 4 persistence failed: {exc}") from exc
+
+    def persist_route_a_stage4_review(self, *, dossier_id: str, review: Any) -> str:
+        """Persist a Stage 4 review against its exact stored dossier."""
+        if self.route_a_feasibility_store is None:
+            raise LifecycleServiceError("Route A Stage 4 durable registry is not configured; fail closed")
+        try:
+            return self.route_a_feasibility_store.put_review(dossier_id, review)
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 4 review persistence failed: {exc}") from exc
+
+    def bind_route_a_stage4_review_to_decision(
+        self, *, credential: str, review_id: str, decision_id: str,
+    ) -> None:
+        """Bind Stage 4 review to its exact durable human SCC decision and transition."""
+        if self.route_a_feasibility_store is None:
+            raise LifecycleServiceError("Route A Stage 4 durable registry is not configured; fail closed")
+        try:
+            dossier = self.route_a_feasibility_store.get_dossier_for_review(review_id)
+            review = self.route_a_feasibility_store.get_review(review_id)
+            if not verify_feasibility_review(review, dossier):
+                raise LifecycleServiceError("Stage 4 review does not match its stored dossier")
+            if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("Stage 4 binding requires an accepted review")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=dossier.project_id, request_id=dossier.request_id,
+                route="A", stage=4, dossier_digest_sha256=dossier.digest_sha256,
+            )
+            if approval.decision not in {"APPROVED", "ACCEPTED"} or approval.actor_type != "HUMAN":
+                raise LifecycleServiceError("Stage 4 binding requires an approved human SCC decision")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=dossier.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A" and item.get("stage") == 4
+                and item.get("request_id") == dossier.request_id
+                and item.get("dossier_digest_sha256") == dossier.digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("Stage 4 binding requires the exact persisted lifecycle transition")
+            self.route_a_feasibility_store.bind_review_decision(
+                review_id=review.review_id, decision_id=approval.decision_id,
+                decision_record_digest_sha256=approval.record_digest_sha256,
+                created_at=approval.created_at,
+            )
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 4 review/decision binding failed: {exc}") from exc
+
+    def resolve_approved_route_a_stage4(
+        self, *, credential: str, dossier_id: str, review_id: str, decision_id: str,
+    ) -> tuple[Any, Any]:
+        """Recover Stage 4 only when exact dossier, review and human SCC transition agree."""
+        if self.route_a_feasibility_store is None:
+            raise LifecycleServiceError("Route A Stage 4 durable registry is not configured; fail closed")
+        try:
+            dossier = self.route_a_feasibility_store.get_dossier(dossier_id)
+            review = self.route_a_feasibility_store.get_review(review_id)
+            if self.route_a_feasibility_store.get_dossier_for_review(review_id) != dossier:
+                raise LifecycleServiceError("Stage 4 review is bound to a different dossier")
+            if not verify_feasibility_review(review, dossier):
+                raise LifecycleServiceError("Stage 4 review integrity verification failed")
+            if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("Stage 4 review is not accepted")
+            binding = self.route_a_feasibility_store.get_review_decision_binding(review_id)
+            if binding.get("decision_id") != decision_id:
+                raise LifecycleServiceError("Stage 4 review is not bound to the supplied SCC decision")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=dossier.project_id, request_id=dossier.request_id,
+                route="A", stage=4, dossier_digest_sha256=dossier.digest_sha256,
+            )
+            if approval.actor_type != "HUMAN" or approval.decision not in {"APPROVED", "ACCEPTED"}:
+                raise LifecycleServiceError("Stage 4 recovery requires the exact approved human SCC decision")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=dossier.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A" and item.get("stage") == 4
+                and item.get("request_id") == dossier.request_id
+                and item.get("dossier_digest_sha256") == dossier.digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("approved Stage 4 transition is not durably recorded")
+            if binding.get("decision_record_digest_sha256") != approval.record_digest_sha256:
+                raise LifecycleServiceError("Stage 4 binding digest differs from SCC decision")
+            return dossier, review
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"approved Stage 4 recovery failed: {exc}") from exc
+
     def authorize_route_c_stage_11(self, **authorization_inputs: Any) -> RouteCAuthorizationResult:
         """Prepare the SCC authorization and intent needed to build final C11.
 
