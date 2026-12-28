@@ -1527,7 +1527,15 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                     depends_on=tuple(dependencies),
                     priority=int(item.get("priority", 50)),
                 ))
-            return director.create_plan_revision(parts[2], planned), "201 Created"
+            request_id = body.get("request_id")
+            if request_id is not None and (
+                not isinstance(request_id, str) or not request_id.strip()
+                or len(request_id) > 128
+            ):
+                raise ValidationError("request_id must contain 1..128 characters when supplied")
+            return director.create_plan_revision(
+                parts[2], planned, request_id=request_id,
+            ), "201 Created"
 
     if method == "GET" and path.startswith("/v1/plan-revisions/"):
         parts = path.strip("/").split("/")
