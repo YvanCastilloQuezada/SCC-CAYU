@@ -3063,3 +3063,10 @@ Commits de esta actualización: cbd5640192f6c00c3d298531af2f880406ebf02e, 57407b
 CI #3757 (HEAD da7ab81): SCC Governance, OPC Agents y SCC Container SUCCESS; CAYU App seguía en pytest al último chequeo. CI #3758/#3759 corresponden a ed7804a y estaban en ejecución/cola. No declarar verde el HEAD actual hasta que todos los jobs terminen SUCCESS.
 
 La aceptación es durable antes de ejecutar el finalizador. Si el cierre A12 falla, la aceptación no se revierte; un reintento idéntico debe reutilizar el mismo acceptance ID y completar A12 de forma idempotente. Esta recuperación debe verificarse con SQLite real antes de afirmar cierre E2E. Ejecución productiva permanece deshabilitada y PR #1 permanece abierta, Draft y sin merge.
+
+
+### Prueba SQLite real de recuperación de aceptación A12 — 28-12-2026
+
+Se añadió test_route_a_http_acceptance_reuses_real_sqlite_decision_after_finalizer_interruption en test_scc_api.py. La prueba utiliza DesignStandardStore real y el archivo SQLite de la suite: inserta Snapshot VERIFIED y verificación persistida, ejecuta la aceptación HTTP, simula una interrupción inmediatamente después del commit durable y recrea la instancia de DesignStandardStore/app para el reintento. Comprueba que el readback conserva la aceptación, que el segundo POST reutiliza el mismo acceptance_id y que la tabla design_acceptance conserva exactamente una fila.
+
+Alcance exacto: esta prueba demuestra recuperación/idempotencia de la decisión HTTP durable después de una interrupción entre aceptación y finalización A12. El finalizador se sustituye por un doble en la prueba; por tanto, no demuestra todavía la recuperación del registro A12 real ni el E2E multiproceso. El siguiente incremento debe ejecutar el finalizador real con registros de autorización, intent, QCID y A10/A11 válidos y simular la interrupción entre evidencia de fase A12 y ledger A12.
