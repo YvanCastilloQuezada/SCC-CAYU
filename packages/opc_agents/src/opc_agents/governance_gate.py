@@ -298,9 +298,11 @@ class SQLiteGovernanceStore:
                 stable_fields = (
                     "decision_id", "idempotency_key", "project_id", "request_id",
                     "route", "stage", "dossier_digest_sha256", "decision",
-                    "rationale", "actor_id", "actor_type", "phase_id", "sequence_id", "digest_version",
+                    "rationale", "actor_id", "actor_type", "phase_id", "sequence_id",
                 )
                 same = all(existing[key] == body[key] for key in stable_fields)
+                if int(existing["digest_version"]) >= 2:
+                    same = same and existing["digest_version"] == body["digest_version"]
                 if not same:
                     raise GovernanceError("idempotency key was already used for a different decision")
                 return DecisionRecord(**dict(existing))
@@ -464,7 +466,7 @@ class SQLiteGovernanceStore:
                 stable_fields = (
                     "transition_id", "idempotency_key", "decision_id", "project_id",
                     "request_id", "route", "stage", "dossier_digest_sha256",
-                    "approval_record_digest_sha256", "actor_id", "phase_id", "sequence_id", "digest_version",
+                    "approval_record_digest_sha256", "actor_id", "phase_id", "sequence_id",
                 )
                 existing_item = dict(existing)
                 existing_body = {key: existing_item[key] for key in (
@@ -480,7 +482,10 @@ class SQLiteGovernanceStore:
                     )
                 if _digest(existing_body) != existing_item["transition_digest_sha256"]:
                     raise GovernanceError("stored lifecycle transition digest is invalid")
-                if not all(existing[key] == body[key] for key in stable_fields):
+                same = all(existing[key] == body[key] for key in stable_fields)
+                if existing_item.get("digest_version", 1) >= 2:
+                    same = same and existing_item["digest_version"] == body["digest_version"]
+                if not same:
                     raise GovernanceError("transition idempotency key was reused with different content")
                 db.execute("COMMIT")
                 return existing_item
