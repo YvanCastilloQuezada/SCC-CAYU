@@ -1,0 +1,178 @@
+# SCC-CAYU — Contratos de eventos y agentes transversales
+
+**Versión:** 1.0.0  
+**Fecha:** 2026-12-28  
+**Estado:** Contrato técnico versionado; implementación parcial, sin dispatch productivo.  
+**Autoridad:** SCC.  
+**Motor operativo:** CAYU 0.28.0.
+
+## 1. Propósito y alcance
+
+Este documento fija los contratos de entrada, salida, destinatarios, idempotencia y autoridad para los seis roles transversales: Copilot, Project Director, Memory Manager, Agent Selector, Prompt Director y QCID.
+
+No crea seis motores ni seis colas. Los seis roles se ejecutan mediante el coordinador transversal y el event store SQLite existente. Cada entrega es una invocación acotada de un adaptador propietario. La existencia del contrato no demuestra que el handler esté compuesto ni que el evento se esté produciendo en el runtime.
+
+## 2. Separación de dimensiones de ciclo de vida
+
+Un evento debe conservar separadas estas dimensiones:
+
+- `route_id`: ruta empresarial A, B o C.
+- `route_phase_id`: fase específica de la ruta.
+- `enterprise_stage`: etapa empresarial 1..12.
+- `lifecycle_stage_id`: uno de los nueve identificadores generales.
+- `event_type`: tipo de evento de integración, no una fase.
+
+La correspondencia semántica obligatoria está en [SCC-12-STAGE-LIFECYCLE-MAPPING.md](SCC-12-STAGE-LIFECYCLE-MAPPING.md). Los contratos específicos de ruta se mantienen en `packages/opc_agents/src/opc_agents/project_intake.py`, `route_b.py` y `route_c.py`; su correspondencia se explica en [ROUTE-A-PHASE-CONTRACT-MAPPING.md](../ROUTE-A-PHASE-CONTRACT-MAPPING.md). No se deduce equivalencia por ordinal.
+
+## 3. Sobre común del evento
+
+Contrato de código: `TransversalLifecycleEvent`.
+
+| Campo | Tipo | Regla |
+|---|---|---|
+| event_id | string | Identidad estable del evento. |
+| project_id, request_id | string | Alcance empresarial obligatorio. |
+| route_id | A/B/C | Ruta seleccionada; no es capability route. |
+| route_phase_id | string | Fase route-specific existente. |
+| enterprise_stage | integer | 1..12, independiente de lifecycle_stage_id. |
+| lifecycle_stage_id | string | Debe pertenecer al catálogo de nueve lifecycle IDs. |
+| event_type | string | Debe tener regla de destinatarios. |
+| correlation_id | string | Correlación de la operación origen. |
+| idempotency_key | string | Única; misma clave con contenido distinto produce conflicto. |
+| actor_id | string | Principal que originó la operación. |
+| context_digest_sha256 | SHA-256 | Digest del contexto ensamblado. |
+| snapshot_digest_sha256 | SHA-256 opcional | Solo si el evento pertenece a un Snapshot existente. |
+| authorization_id | string opcional | Solo si existe autorización real; nunca se inventa en preparación. |
+| artifact_refs/evidence_refs | lista de referencias | Referencias, no copias de artefactos. |
+| payload | objeto JSON finito | Datos de entrada específicos del tipo de evento. |
+| recipient_roles | lista de roles | Roles explícitos, únicos y pertenecientes a AGENT_ROLES. |
+| created_at | ISO-8601 | Metadato temporal, excluido del digest semántico. |
+
+El digest semántico incluye destinatarios y payload. Por tanto, reutilizar una idempotency_key cambiando el contenido o los destinatarios se rechaza. Los eventos históricos sin recipient_roles mantienen sus filas históricas; la compatibilidad no reescribe entregas ya persistidas.
+
+## 4. Matriz de eventos y destinatarios
+
+| event_type | Destinatario | Propósito | Estado de productor |
+|---|---|---|---|
+| LIFECYCLE_PREPARATION_READY | PROJECT_DIRECTOR, MEMORY_MANAGER, QCID | Analizar estado de proyecto, memoria pertinente y gate de preparación después de persistir evidencia OPC. | Implementado en API de preparación. |
+| COPILOT_QUERY_REQUESTED | COPILOT | Responder a una consulta explícita del usuario dentro del proyecto. | Contrato definido; productor dedicado pendiente. |
+| OPC_AGENT_SELECTION_REQUESTED | AGENT_SELECTOR | Recomendar agentes para una tarea con contexto OPC autoritativo. | Contrato definido; productor dedicado pendiente. |
+| OPC_PROMPT_COMPILATION_REQUESTED | PROMPT_DIRECTOR | Compilar un plan de prompts/secciones con referencias de modelo, política y herramientas. | Contrato definido; productor dedicado pendiente. |
+
+El evento histórico genérico `PHASE_UPDATED` conserva fan-out de seis roles exclusivamente para compatibilidad de pruebas/datos existentes. No debe usarse como productor nuevo. Todo nuevo event_type debe registrarse en EVENT_RECIPIENT_ROLES y documentarse aquí.
+
+## 5. Contratos por agente
+
+### 5.1 Project Director
+
+**ID de salida:** `scc.transversal.project_director.read.v1`  
+**Entrada:** sobre común; usa `project_id`, `route_id` y `enterprise_stage`.  
+**Operación propietaria:** `ProjectDirectorStore.list_objectives(project_id, limit=100, offset=0)`.  
+**Salida:** `project_id`, `route_id`, `enterprise_stage`, `objectives[]`, `count`, `mode=READ_ONLY`.  
+**Límite:** lectura de objetivos existentes. No crea, actualiza ni prioriza objetivos automáticamente.
+
+### 5.2 Memory Manager
+
+**ID de salida:** `scc.transversal.memory_manager.read.v1`  
+**Entrada:** sobre común; `payload.memory_query` opcional, texto de hasta 500 caracteres. Si se omite, se delega al store la consulta sin filtro textual.  
+**Operación propietaria:** `ProjectMemoryStore.search_memory(project_id, query, limit=20, offset=0)`.  
+**Salida:** `project_id`, `query`, `items[]`, `count`, `mode=READ_ONLY`.  
+**Límite:** no crea ni modifica memorias, ni eleva una memoria a fuente autoritativa por sí sola.
+
+### 5.3 QCID
+
+**ID de salida:** `scc.transversal.qcid.gate_read.v1`  
+**Entrada:** sobre común; el gate se deriva de `lifecycle_stage_id`.  
+**Operación propietaria:** `QualityDirectorStore.assess_gate(project_id, gate)`.  
+**Salida:** `project_id`, `lifecycle_stage_id`, `assessment`, `mode=READ_ONLY`, `authority=RECOMMENDATION_ONLY_SCC_RETAINS_ACCEPTANCE`.  
+**Límite:** QCID recomienda y evalúa evidencia; SCC conserva la decisión y aceptación. QCID no acepta su propio trabajo ni autoriza ejecución.
+
+### 5.4 Copilot
+
+**ID de salida:** `scc.transversal.copilot.read_only_response.v1`  
+**Entrada requerida:** `payload.copilot_message`, texto no vacío de hasta 12.000 caracteres.  
+**Entrada opcional:** `payload.copilot_history`, lista de hasta 20 objetos con exactamente `role` (user/assistant) y `content` (texto no vacío).  
+**Operación propietaria:** `SCCCopilot.respond(message, history=tuple(...), project_id=event.project_id)`.  
+**Salida:** `project_id`, `request_id`, `content`, `tool_results`, `turns`, `mode=READ_ONLY_NO_SESSION_MUTATION`, `authority=SCC_RETAINS_GOVERNANCE_AND_EXECUTION_CONTROL`.  
+**Límite:** no muta sesiones persistentes, no autoriza ni despacha. El evento requiere una consulta explícita; nunca se dispara por una preparación de fondo.
+
+### 5.5 Agent Selector
+
+**ID de salida:** `scc.transversal.agent_selector.opc_recommendation.v1`  
+**Entrada requerida:** `payload.project_context` objeto OPC y `payload.task_description` texto no vacío.  
+**Entrada opcional:** `payload.requested_agents`, lista de IDs no vacíos.  
+**Alcance:** `project_context.project_id` y `project_context.request_id` deben coincidir exactamente con el sobre. El objeto debe satisfacer el constructor canónico OPC `ProjectContext`.  
+**Operación propietaria:** `AgentDirector.recommend_agents(context, task_description, requested_agents=...)`.  
+**Salida:** `project_id`, `request_id`, `route_id`, `decision`, `mode=RECOMMENDATION_ONLY`, `authority=NO_ASSIGNMENT_NO_AUTHORIZATION_SCC_RETAINS_CONTROL`.  
+**Límite:** recomienda; no asigna workers, no concede permisos y no autoriza.
+
+### 5.6 Prompt Director
+
+**ID de salida:** `scc.transversal.prompt_director.opc_plan.v1`  
+**Entrada requerida:** `payload.project_context` con el mismo control de alcance OPC; `payload.sections` lista no vacía de objetos aceptados por el tipo de sección OPC; referencias no vacías `model_profile_ref`, `policy_ref`, `tools_ref`.  
+**Operación propietaria:** compilador OPC inyectado por composición, con `AgentDirector` canónico.  
+**Salida:** `project_id`, `request_id`, `route_id`, `plan`, `mode=PROMPT_PLAN_ONLY`, `authority=NO_TASK_DISPATCH_NO_AUTHORIZATION_SCC_RETAINS_CONTROL`.  
+**Límite:** compila un plan; no crea tareas, no despacha, no autoriza ni amplía el alcance.
+
+## 6. Contrato específico de preparación
+
+El productor `LIFECYCLE_PREPARATION_READY` solo puede ejecutarse después de:
+
+1. Autenticar el principal y comprobar `lifecycle:prepare`.
+2. Resolver route metadata desde intake SCC persistido y verificar su digest.
+3. Ensamblar contexto autoritativo y ejecutar el adaptador OPC.
+4. Persistir evidencia de preparación y verificar read-back exacto.
+5. Encolar el evento con idempotency_key derivada de preparation_id.
+
+Destinatarios exactos: Project Director, Memory Manager y QCID. Agent Selector y Prompt Director ya participan en la preparación OPC; su resultado debe estar contenido en evidencia OPC, no duplicarse como nuevas ejecuciones sin una solicitud separada. Copilot no participa en procesamiento de fondo. El evento no lleva Snapshot digest ni authorization_id y no equivale a aprobación, autorización ni dispatch.
+
+Payload de preparación actual:
+- preparation_id: string.
+- evidence_digest: SHA-256.
+- readiness: PREPARED_PENDING_SCC_APPROVAL.
+- requires_scc_approval: true.
+
+## 7. Contratos de ruta A, B y C
+
+Los contratos de ruta existentes no se reemplazan por el contrato transversal:
+
+- **Ruta A:** contrato de intake y etapas de producto nuevo en `packages/opc_agents/src/opc_agents/project_intake.py`; mantener sus 12 fases específicas.
+- **Ruta B:** `packages/opc_agents/src/opc_agents/route_b.py`, contrato `scc.route_b.stage.v1` y revisión `scc.route_b.review.v1`; siete etapas para intervención de producto existente.
+- **Ruta C:** `packages/opc_agents/src/opc_agents/route_c.py`, contrato `scc.route_c.integrated_stage.v1` y revisión `scc.route_c.integrated_review.v1`; doce etapas integradas y workstreams NEW/EXISTING/SHARED.
+
+Cada ruta mantiene su propio esquema, entregables, evidencias, revisión y digest. No convertir la cardinalidad de una ruta en otra ni reutilizar el número de fase como enterprise_stage. La equivalencia con las nueve lifecycle stages y doce enterprise stages se rige por el mapping documentado.
+
+## 8. Estados de implementación y brechas
+
+| Capacidad | Contrato | Handler | Productor | Composición runtime |
+|---|---|---|---|---|
+| Project Director | Definido | Implementado, lectura | Preparación | Pendiente |
+| Memory Manager | Definido | Implementado, lectura | Preparación | Pendiente |
+| QCID | Definido | Implementado, recomendación | Preparación | Pendiente |
+| Copilot | Definido | Adaptador implementado | Productor de consulta pendiente | Pendiente |
+| Agent Selector | Definido | Adaptador OPC implementado | Productor dedicado pendiente | Pendiente |
+| Prompt Director | Definido | Adaptador OPC implementado | Productor dedicado pendiente | Pendiente |
+
+El worker transversal existe como primitiva supervisable. No se declara un worker residente ni una composición productiva. No ejecutar handlers hasta que el composition root inyecte dependencias reales y se pruebe el ciclo multiproceso.
+
+## 9. Pruebas contractuales obligatorias
+
+- Validación del sobre y de los tres identificadores de lifecycle independientes.
+- Roles desconocidos, roles duplicados y lista de destinatarios vacía.
+- Selección exacta de destinatarios por event_type.
+- Payload incompleto o inválido para cada uno de los seis handlers.
+- project_context con project_id/request_id cruzados.
+- OPC section inválida y referencias model/policy/tools ausentes.
+- Copilot history con rol inválido, forma extra o límite excedido.
+- Salida de cada handler con contract ID esperado y sin efectos laterales.
+- Idempotencia: mismo evento/replay y conflicto por payload o destinatarios diferentes.
+- Reapertura SQLite y recuperación explícita de RUNNING.
+- Compatibilidad de eventos históricos sin recipient_roles.
+- Aislamiento HTTP/worker y no despacho dentro del request.
+- Ninguna preparación puede crear Snapshot, autorización o dispatch.
+
+## 10. Criterio de aceptación
+
+Un contrato se considera cubierto cuando existe esquema documentado, validación de entrada, salida versionada, autoridad y límites, pruebas, productor y handler identificados. Una capacidad no se considera operativa hasta que además esté compuesta con dependencias reales, ejecutada por worker independiente, observada en CI sobre el mismo SHA y validada en E2E.
+
+Este documento no habilita producción, no crea autorizaciones y no sustituye la aceptación SCC.
