@@ -265,7 +265,7 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
                 "dossier_digest_sha256": value,
                 "approval_record_digest_sha256": decision_digest,
                 "actor_id": "scc", "created_at": "2026-12-27T00:02:00+00:00",
-                "phase_id": "route_a.canonical.a5.v1",
+                "phase_id": "route_a.canonical.a6.v1",
                 "sequence_id": "route_a.canonical.v1", "digest_version": 2,
             }
             transition_digest = hashlib.sha256(json.dumps(
@@ -349,7 +349,7 @@ def test_route_a_a6_rejects_tampered_scc_decision_digest():
     import sqlite3
 
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    for index in range(4):
+    for index in range(5):
         digest = _seed_design_phase(index)
         ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id=f"A{index + 1}",
@@ -363,7 +363,7 @@ def test_route_a_a6_rejects_tampered_scc_decision_digest():
         )
     with pytest.raises(RouteALedgerError, match="decision integrity"):
         ledger.accept_design_phase(
-            project_id="p1", request_id="r1", phase_id="A5",
+            project_id="p1", request_id="r1", phase_id="A6",
             digest_sha256=digest, decided_by="scc",
         )
 
