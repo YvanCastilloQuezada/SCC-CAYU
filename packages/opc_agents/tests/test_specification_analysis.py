@@ -32,12 +32,107 @@ def contribution(requirements, contribution_id="contrib"):
     )
 
 
+def req_b(*, intent_fields=None):
+    return SpecificationRequirement(
+        requirement_id="FR-201",
+        statement="Update the existing API capability.",
+        requirement_type="FUNCTIONAL",
+        priority="P1",
+        source_refs=("evidence:source",),
+        acceptance_criteria=("The API contract is verified.",),
+        verification_method="Automated integration test",
+        component_refs=("component:api",),
+        interface_refs=("interface:auth",),
+        component_dependency_refs=("component:db",),
+        **(intent_fields or {}),
+    )
+
+
+def route_b_bundle(*, intent_fields=None):
+    item = SpecificationContribution(
+        contract=SpecificationContribution.CONTRACT,
+        project_id="project-1",
+        request_id="request-1",
+        route="B",
+        contributor_agent_id="opc.specialist.architecture",
+        contribution_id="contrib-b",
+        scope="Existing API update.",
+        requirements=(req_b(intent_fields=intent_fields),),
+        evidence_refs=("evidence:source",),
+        existing_asset_id="asset:api",
+    )
+    return assemble_specification_bundle((item,))
+
+
+def route_b_baseline():
+    from opc_agents.specification_analysis import SpecificationBaseline
+    return SpecificationBaseline(
+        project_id="project-1",
+        request_id="request-1",
+        route="B",
+        source_type="ROUTE_B_DOSSIER",
+        source_status="ACCEPTED",
+        source_ref="route-b:dossier-1",
+        source_digest_sha256="a" * 64,
+        context_digest_sha256="b" * 64,
+        approval_ref="scc:decision-1",
+        approval_digest_sha256="c" * 64,
+        components=(
+            {
+                "component_ref": "component:api", "version": "1.0.0",
+                "source_ref": "design:api", "source_digest_sha256": "d" * 64,
+                "asset_refs": ("asset:api",), "dependency_refs": ("component:db",),
+                "interface_refs": ("interface:auth",),
+            },
+            {
+                "component_ref": "component:db", "version": "1.0.0",
+                "source_ref": "design:db", "source_digest_sha256": "e" * 64,
+                "asset_refs": (), "dependency_refs": (), "interface_refs": (),
+            },
+            {
+                "component_ref": "component:web", "version": "1.0.0",
+                "source_ref": "design:web", "source_digest_sha256": "f" * 64,
+                "asset_refs": (), "dependency_refs": (), "interface_refs": (),
+            },
+        ),
+        interfaces=(
+            {
+                "interface_ref": "interface:auth",
+                "provider_component_ref": "component:api",
+                "consumer_component_refs": ("component:web",),
+                "contract_format": "JSON_SCHEMA",
+                "source_ref": "design:interface-auth",
+                "source_digest_sha256": "1" * 64,
+            },
+        ),
+        tests=(
+            {
+                "test_ref": "test:auth-contract",
+                "component_refs": ("component:api", "component:web"),
+                "interface_refs": ("interface:auth",),
+                "source_ref": "test-artifact:auth",
+                "source_digest_sha256": "2" * 64,
+                "status": "PASS",
+            },
+        ),
+    )
+
+
 def test_clean_bundle_is_consistent_and_digest_bound():
+    from opc_agents.specification_analysis import SpecificationBaseline
     bundle = assemble_specification_bundle((
         contribution((req("FR-101", "The service returns a valid response."),)),
     ))
-    analysis = analyze_specification_bundle(bundle)
+    baseline = SpecificationBaseline(
+        project_id="project-1", request_id="request-1", route="A",
+        source_type="PROJECT_PROFILE", source_status="APPROVED",
+        source_ref="project-profile:revision-1", source_digest_sha256="3" * 64,
+        context_digest_sha256="4" * 64, approval_ref="scc:project-profile-decision",
+        approval_digest_sha256="5" * 64,
+    )
+    analysis = analyze_specification_bundle(bundle, baseline=baseline, change_intent="FEATURE")
     assert analysis.status == "CONSISTENT"
+    assert analysis.impact_status == "READY_FOR_SCC_REVIEW"
     assert analysis.can_converge is True
     assert analysis.bundle_digest_sha256 == bundle.digest_sha256
 
@@ -134,3 +229,114 @@ def test_resolved_contribution_does_not_emit_assumption_or_unknown_findings():
         "ASSUMPTIONS_REQUIRE_VALIDATION",
         "UNRESOLVED_SPECIFICATION_UNKNOWNS",
     } for finding in analysis.findings)
+
+
+def test_impact_analysis_fails_closed_without_authorized_baseline():
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), change_intent="BUGFIX",
+    )
+    assert analysis.impact_status == "BLOCKED_BASELINE_MISSING"
+    assert analysis.impact_findings[0].code == "BASELINE_MISSING"
+    assert analysis.can_converge is False
+
+
+def test_route_b_impact_maps_existing_components_and_regression_tests():
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), baseline=route_b_baseline(), change_intent="BUGFIX",
+    )
+    assert analysis.impact_status == "REVIEW_REQUIRED"
+    assert analysis.impact_items[0]["component_ref"] == "component:api"
+    assert analysis.impact_items[0]["impact_type"] == "MODIFY"
+    assert analysis.compatibility_findings[0]["status"] == "UNKNOWN"
+    assert analysis.regression_cases[0]["test_ref"] == "test:auth-contract"
+    assert analysis.can_converge is False
+
+
+def test_refactor_is_blocked_when_backward_compatibility_is_unproven():
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), baseline=route_b_baseline(), change_intent="REFACTOR",
+    )
+    assert analysis.impact_status == "BLOCKED"
+    assert any(item.code == "REFACTOR_COMPATIBILITY_UNPROVEN" for item in analysis.impact_findings)
+
+
+def test_hotfix_requires_explicit_rollback_steps():
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), baseline=route_b_baseline(), change_intent="HOTFIX",
+    )
+    assert analysis.impact_status == "BLOCKED"
+    assert any(item.code == "HOTFIX_ROLLBACK_MISSING" for item in analysis.impact_findings)
+
+
+def test_deprecation_requires_explicit_migration_steps():
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), baseline=route_b_baseline(), change_intent="DEPRECATE",
+    )
+    assert analysis.impact_status == "BLOCKED"
+    assert any(item.code == "DEPRECATION_MIGRATION_MISSING" for item in analysis.impact_findings)
+
+
+def test_route_c_baseline_and_bundle_require_all_three_workstreams():
+    from opc_agents.specification_analysis import SpecificationBaseline
+    from opc_agents.specification_contribution import SpecificationContributionError
+    import pytest
+
+    workstreams = (
+        {"workstream_id": "WS-NEW", "kind": "NEW", "owner": "owner:new", "scope": "new scope"},
+        {
+            "workstream_id": "WS-EXISTING", "kind": "EXISTING", "owner": "owner:existing",
+            "scope": "existing scope", "existing_asset_id": "asset:existing",
+        },
+        {
+            "workstream_id": "WS-SHARED", "kind": "SHARED", "owner": "owner:shared",
+            "scope": "shared scope", "existing_asset_id": "asset:shared",
+            "provider_owner": "owner:provider", "consumer_owner": "owner:consumer",
+        },
+    )
+    baseline = SpecificationBaseline(
+        project_id="project-1", request_id="request-1", route="C",
+        source_type="ROUTE_C_DOSSIER", source_status="ACCEPTED",
+        source_ref="route-c:dossier-1", source_digest_sha256="6" * 64,
+        context_digest_sha256="7" * 64, approval_ref="scc:decision-c1",
+        approval_digest_sha256="8" * 64,
+        components=(
+            {
+                "component_ref": "component:existing", "version": "1.0.0",
+                "source_ref": "design:existing", "source_digest_sha256": "9" * 64,
+                "asset_refs": ("asset:existing",), "dependency_refs": (), "interface_refs": (),
+            },
+            {
+                "component_ref": "component:shared", "version": "1.0.0",
+                "source_ref": "design:shared", "source_digest_sha256": "a" * 64,
+                "asset_refs": ("asset:shared",), "dependency_refs": (), "interface_refs": (),
+            },
+        ),
+        workstreams=workstreams,
+    )
+    assert len(baseline.digest_sha256) == 64
+    new = SpecificationContribution(
+        contract=SpecificationContribution.CONTRACT, project_id="project-1",
+        request_id="request-1", route="C", contributor_agent_id="agent:new",
+        contribution_id="c-new", scope="new", requirements=(req("FR-301", "New capability."),),
+        evidence_refs=("evidence:source",), workstream_id="WS-NEW", workstream_kind="NEW",
+    )
+    existing = SpecificationContribution(
+        contract=SpecificationContribution.CONTRACT, project_id="project-1",
+        request_id="request-1", route="C", contributor_agent_id="agent:existing",
+        contribution_id="c-existing", scope="existing", requirements=(req("FR-302", "Existing capability."),),
+        evidence_refs=("evidence:source",), workstream_id="WS-EXISTING",
+        workstream_kind="EXISTING", existing_asset_id="asset:existing",
+    )
+    shared = SpecificationContribution(
+        contract=SpecificationContribution.CONTRACT, project_id="project-1",
+        request_id="request-1", route="C", contributor_agent_id="agent:shared",
+        contribution_id="c-shared", scope="shared", requirements=(req("FR-303", "Shared capability."),),
+        evidence_refs=("evidence:source",), workstream_id="WS-SHARED",
+        workstream_kind="SHARED", existing_asset_id="asset:shared",
+    )
+    full_bundle = assemble_specification_bundle((new, existing, shared))
+    assert analyze_specification_bundle(
+        full_bundle, baseline=baseline, change_intent="FEATURE",
+    ).impact_status == "READY_FOR_SCC_REVIEW"
+    with pytest.raises(SpecificationContributionError, match="NEW, EXISTING and SHARED"):
+        assemble_specification_bundle((new, existing))

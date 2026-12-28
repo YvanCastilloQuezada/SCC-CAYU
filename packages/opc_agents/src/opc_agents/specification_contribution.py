@@ -45,6 +45,10 @@ class SpecificationRequirement:
     verification_method: str
     component_refs: tuple[str, ...] = ()
     depends_on: tuple[str, ...] = ()
+    interface_refs: tuple[str, ...] = ()
+    component_dependency_refs: tuple[str, ...] = ()
+    migration_steps: tuple[str, ...] = ()
+    rollback_steps: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         for field in ("requirement_id", "statement", "requirement_type",
@@ -55,10 +59,13 @@ class SpecificationRequirement:
         object.__setattr__(self, "source_refs", _items(self.source_refs, "source_refs"))
         object.__setattr__(self, "acceptance_criteria",
                            _items(self.acceptance_criteria, "acceptance_criteria"))
-        object.__setattr__(self, "component_refs",
-                           _items(self.component_refs, "component_refs", required=False))
-        object.__setattr__(self, "depends_on",
-                           _items(self.depends_on, "depends_on", required=False))
+        for field in (
+            "component_refs", "depends_on", "interface_refs",
+            "component_dependency_refs", "migration_steps", "rollback_steps",
+        ):
+            object.__setattr__(
+                self, field, _items(getattr(self, field), field, required=False)
+            )
 
 
 @dataclass(frozen=True)
@@ -157,7 +164,6 @@ def verify_specification_bundle(bundle: SpecificationBundle) -> bool:
         not isinstance(item, SpecificationContribution) for item in bundle.contributions
     ):
         return False
-    first = bundle.contributions[0]
     if any(
         (item.project_id, item.request_id, item.route)
         != (bundle.project_id, bundle.request_id, bundle.route)
@@ -232,8 +238,10 @@ def assemble_specification_bundle(
                 if prior_asset != item.existing_asset_id:
                     raise SpecificationContributionError("Route C workstream asset identity drift detected")
         kinds = set(workstreams.values())
-        if not {"NEW", "EXISTING"}.issubset(kinds):
-            raise SpecificationContributionError("Route C bundle requires NEW and EXISTING workstreams")
+        if not {"NEW", "EXISTING", "SHARED"}.issubset(kinds):
+            raise SpecificationContributionError(
+                "Route C bundle requires NEW, EXISTING and SHARED workstreams"
+            )
     payload = {
         "project_id": first.project_id,
         "request_id": first.request_id,
