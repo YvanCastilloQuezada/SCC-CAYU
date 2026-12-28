@@ -2627,3 +2627,7 @@ Se implementó `SQLitePreinvestmentStore` sobre el mismo archivo SQLite de `SQLi
 El código y las pruebas están en la PR #1, rama `feature/opc-agent-catalog-v1`. CI debe validar el HEAD que contiene todos los commits de este incremento; no se atribuye aprobación de un SHA anterior.
 
 **Siguiente paso:** después de CI verde, conectar el propietario real del workflow Route A para recuperar Stage 2 desde el registro canónico y construir el `BlueprintInput` tipado que consume el adaptador Route A. Probar la recuperación tras reinicio y mantener la revisión SCC de Stage 3 separada. PR Draft; sin merge ni ejecución productiva.
+
+## 2026-12-28 — Route A Stage 2 → Stage 3
+
+Se conectó la recuperación durable del expediente Stage 2 con el constructor nativo de Blueprint Stage 3 mediante `LifecycleGovernanceService.build_route_a_stage3_blueprint`. La función no confía en objetos Stage 2 aportados por el caller: recupera dossier/review desde SQLite, valida el binding de decisión humana y transición SCC exactas, y luego inyecta los objetos recuperados en `BlueprintInput` antes de invocar el adaptador nativo. No genera una segunda decisión ni autoriza financiación. Estado: implementación incorporada; CI y pruebas de integración específicas pendientes.
