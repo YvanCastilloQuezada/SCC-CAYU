@@ -200,3 +200,10 @@ The bearer token is service-to-service authentication; it is not proof of an ind
 
 
 > **Status correction — 2026-12-28:** Sections 5, 7, 10 and 11 below describe the earlier design/audit state and are superseded where they claim the SCC decision foundation is absent. Section 12 records the current implementation. The active blockers are deployment identity trust and permission mapping, authenticated API composition, complete profile/bundle domain schema and provenance, and the read-only OPC provider. The historical `/v1/human-decisions` endpoint is not an acceptable substitute for resource-scoped D3-D approval.
+
+
+## 13. Verificación de identidad — precisión del estado (2026-12-28)
+
+El repositorio sí incluye `DevelopmentIdentityProvider`, pero únicamente para `SCC_ENVIRONMENT=development` y con `SCC_DEV_IDP_ENABLED=true`. El servidor puede inyectar ese resolver mediante `create_deployment_app()`; la configuración de ejemplo lo deja desactivado. Este componente permite pruebas locales explícitas, no satisface el trust contract productivo ni acredita un proveedor externo de identidad humana.
+
+La identidad de workload HMAC permanece separada y no equivale a una identidad humana. No se concederán permisos de aprobación a workloads por analogía. La API de decisiones D3-D seguirá cerrada hasta recibir un resolver humano de deployment y un callback de autorización por acción, proyecto y recurso. La composición futura debe usar exclusivamente `build_governance_decision_service()` y el SQLiteStore canónico.
