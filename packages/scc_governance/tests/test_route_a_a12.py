@@ -131,12 +131,40 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
                     raise RuntimeError("simulated process restart after durable write")
             return value
 
+        verification_record = None
+        acceptance_record = None
+
         def verify_execution(self, **kwargs):
-            return self._persist_then_maybe_crash("verify", "verification-recovery")
+            result = self._persist_then_maybe_crash("verify", "verification-recovery")
+            type(self).verification_record = {
+                "snapshot_id": kwargs["snapshot_id"],
+                "snapshot_digest": kwargs["snapshot_digest"],
+                "authorization_id": kwargs["authorization_id"],
+                "intent_id": kwargs["intent_id"],
+                "verified_by": kwargs["verified_by"],
+                "evidence": kwargs["evidence"],
+            }
+            return result
 
         def accept(self, **kwargs):
             assert kwargs["evidence"]["verification_id"] == "verification-recovery"
-            return self._persist_then_maybe_crash("accept", "acceptance-recovery")
+            result = self._persist_then_maybe_crash("accept", "acceptance-recovery")
+            type(self).acceptance_record = {
+                "snapshot_id": kwargs["snapshot_id"],
+                "snapshot_digest": kwargs["snapshot_digest"],
+                "result": kwargs["result"],
+                "accepted_by": kwargs["accepted_by"],
+                "evidence": kwargs["evidence"],
+            }
+            return result
+
+        def get_execution_verification(self, *, verification_id):
+            assert verification_id == "verification-recovery"
+            return type(self).verification_record
+
+        def get_acceptance(self, *, acceptance_id):
+            assert acceptance_id == "acceptance-recovery"
+            return type(self).acceptance_record
 
         def record_phase(self, **kwargs):
             assert kwargs["evidence"]["acceptance_id"] == "acceptance-recovery"
