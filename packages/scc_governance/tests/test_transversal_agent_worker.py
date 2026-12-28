@@ -52,12 +52,15 @@ class TransversalAgentWorkerTests(unittest.TestCase):
             coordinator.enqueue(make_event("e1"))
             self.assertTrue(store.claim("e1", "QCID"))
             worker = TransversalAgentWorker(coordinator, worker_id="worker-recovery")
-            self.assertEqual(worker.run_once().scanned, 0)
+            first_batch = worker.run_once()
+            self.assertEqual(first_batch.scanned, 1)
+            self.assertEqual(first_batch.completed, 5)
+            self.assertEqual(first_batch.pending, 1)
             recovered = worker.recover_interrupted(older_than="2999-01-01T00:00:00+00:00")
             self.assertEqual(recovered, 1)
             batch = worker.run_once()
-            self.assertEqual(batch.completed, 6)
-            self.assertEqual(store.list_deliveries("e1")[5].state, "SUCCEEDED")
+            self.assertEqual(batch.completed, 1)
+            self.assertEqual(store.get_delivery("e1", "QCID").state, "SUCCEEDED")
 
     def test_two_workers_cannot_execute_the_same_delivery_twice(self):
         import threading
