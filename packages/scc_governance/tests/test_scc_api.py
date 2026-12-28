@@ -1499,6 +1499,8 @@ class SCCAPITests(unittest.TestCase):
                         "verification_id": "verification-http-a12",
                         "authorization_id": "authorization-http-a12",
                         "intent_id": "intent-http-a12",
+                        "snapshot_id": "snapshot-http-a12",
+                        "snapshot_digest": "c" * 64,
                     },
                 },
                 principal="trusted-scc-acceptor",
