@@ -2884,3 +2884,25 @@ integración. CI del HEAD exacto pendiente; no declarar aceptación operativa
 hasta completar todos los trabajos.
 
 24.74 Verificación de composición A3: se añadieron pruebas de la fábrica oficial Route A, de la conexión al SQLite canónico, del rechazo de SQLite en memoria y del rechazo de un registro A3 ubicado en otra base. CI del HEAD nuevo pendiente.
+
+
+## 24.75 — Bloqueo de identidad de fase A3 / Blueprint (2026-12-28)
+
+La revisión de la integración A3 encontró que el servicio usa `route="A",
+stage=3` para vincular Prefactibilidad A3 al ledger SCC. El binding histórico
+del Product Blueprint Stage 3 usa la misma identidad numérica. Como el
+contrato empresarial mapea A3 a Prefactibilidad (etapa 4) y Blueprint a
+Definición/Diseño (etapa 7), la pareja route/stage no identifica de forma
+unívoca la fase de negocio.
+
+El CI verde del HEAD anterior no detecta necesariamente esta colisión porque
+las pruebas actuales de A3 y Blueprint no demuestran coexistencia en el mismo
+proyecto/solicitud. En consecuencia, A3 no se declara libre de colisión ni
+aceptado en gobernanza.
+
+La corrección debe extender el ledger SQLite existente con identidad explícita
+de fase, preservar los registros/digests legacy, versionar los nuevos digests,
+separar la secuencia de precedencias por identidad y probar migración,
+reapertura, coexistencia, binding cruzado e idempotencia. No se crea un ledger
+paralelo. A4 Factibilidad empresarial queda bloqueada hasta completar esta
+corrección y su CI exacta. PR #1 sigue abierta, Draft y sin fusionar.
