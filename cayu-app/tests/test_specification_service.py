@@ -9,8 +9,24 @@ from operations import specification_service
 
 
 def test_application_entrypoint_uses_environment_workload_client_and_existing_coordinator(monkeypatch):
+    async def fake_readback(artifact_id):
+        return {
+            "artifact_id": artifact_id,
+            "project_id": "project-01",
+            "artifact_type": "REQUIREMENTS_SPECIFICATION",
+            "content": {"requirements": []},
+            "content_digest_sha256": "a" * 64,
+            "evidence_refs": ["evidence:bundle:01"],
+            "review_status": "DRAFT",
+        }
     client = object()
     captured = {}
+
+    monkeypatch.setattr(
+        specification_service.SCCDispatchClient,
+        "get_design_artifact",
+        lambda self, artifact_id: fake_readback(artifact_id),
+    )
 
     monkeypatch.setattr(
         specification_service.SCCDispatchClient,
@@ -24,6 +40,9 @@ def test_application_entrypoint_uses_environment_workload_client_and_existing_co
             "contract": "scc.specification.publication-receipt.v1",
             "scc_design_artifact_id": "design-artifact-01",
             "scc_design_artifact_persisted": True,
+            "project_id": "project-01",
+            "scc_design_artifact_content_digest_sha256": "a" * 64,
+            "scc_design_artifact_evidence_refs": ["evidence:bundle:01"],
             "approval_granted": False,
             "snapshot_created": False,
             "execution_authorized": False,
@@ -47,7 +66,17 @@ def test_application_entrypoint_uses_environment_workload_client_and_existing_co
 
 
 def test_application_entrypoint_accepts_explicit_client_without_constructing_credentials(monkeypatch):
-    client = object()
+    async def fake_readback(artifact_id):
+        return {
+            "artifact_id": artifact_id,
+            "project_id": "project-01",
+            "artifact_type": "REQUIREMENTS_SPECIFICATION",
+            "content": {"requirements": []},
+            "content_digest_sha256": "a" * 64,
+            "evidence_refs": ["evidence:bundle:01"],
+            "review_status": "DRAFT",
+        }
+    client = SimpleNamespace(get_design_artifact=fake_readback)
     captured = {}
 
     def forbidden_environment_client(cls):
@@ -64,6 +93,9 @@ def test_application_entrypoint_accepts_explicit_client_without_constructing_cre
         return {
             "scc_design_artifact_id": "design-artifact-02",
             "scc_design_artifact_persisted": True,
+            "project_id": "project-01",
+            "scc_design_artifact_content_digest_sha256": "a" * 64,
+            "scc_design_artifact_evidence_refs": ["evidence:bundle:01"],
             "approval_granted": False,
             "snapshot_created": False,
             "execution_authorized": False,
