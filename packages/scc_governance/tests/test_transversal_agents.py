@@ -80,7 +80,7 @@ def test_missing_handler_failure_is_not_retried_until_adapter_is_registered(tmp_
     assert copilot.state=="FAILED" and copilot.attempt==1
 
     coordinator.handlers["COPILOT"]=lambda event: {"event_id":event.event_id}
-    third=coordinator.dispatch_pending("e1")
+    third=coordinator.dispatch_pending("e1", retry_failed=True)
     copilot=next(x for x in third if x.agent_role=="COPILOT")
     assert copilot.state=="SUCCEEDED" and copilot.attempt==2
 
