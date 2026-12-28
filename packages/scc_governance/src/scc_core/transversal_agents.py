@@ -74,7 +74,9 @@ class TransversalLifecycleEvent:
         if snap is not None and (not isinstance(snap,str) or len(snap)!=64 or any(c not in "0123456789abcdef" for c in snap.lower())): raise TransversalAgentError("snapshot digest must be SHA-256")
         auth=v.get("authorization_id")
         if auth is not None: auth=_req(auth,"authorization_id")
-        raw_roles=v.get("recipient_roles", EVENT_RECIPIENT_ROLES.get(data["event_type"], AGENT_ROLES))
+        raw_roles=v.get("recipient_roles", EVENT_RECIPIENT_ROLES.get(data["event_type"]))
+        if raw_roles is None:
+            raise TransversalAgentError("event_type has no recipient contract; register it or provide recipient_roles explicitly")
         if not isinstance(raw_roles,(tuple,list)) or not raw_roles:
             raise TransversalAgentError("recipient_roles must be a non-empty role list")
         roles=tuple(dict.fromkeys(_req(role,"recipient_role").upper() for role in raw_roles))
