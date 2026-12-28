@@ -169,6 +169,7 @@ def finalize_route_a_execution(
             "acceptance_id": acceptance_id,
         },
         recorded_by=accepted_by,
+        a12_governance_finalization=True,
     )
     phase_payload = {
         "project_id": project_id, "request_id": request_id,
