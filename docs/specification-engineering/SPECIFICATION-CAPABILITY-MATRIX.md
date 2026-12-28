@@ -493,3 +493,10 @@ Se añadió `LifecycleGovernanceService.build_route_a_stage3_blueprint(...)`. El
 ## 17. Pruebas de integración Stage 2 → Stage 3 (2026-12-28)
 
 Se añadieron pruebas en `packages/opc_agents/tests/test_lifecycle_service.py` para el nuevo punto de entrada: (a) construcción del Blueprint Stage 3 usando el dossier/review recuperados de SQLite y vinculados a la decisión humana exacta; (b) rechazo de deriva de identidad project/request antes de invocar el constructor. Estas pruebas están incorporadas en el repositorio; su ejecución en CI sigue pendiente. La prueba positiva verifica el digest de Stage 2 referenciado por el Blueprint y que `funding_authorized` permanezca en `False`.
+
+
+## 18. Persistencia durable del Blueprint de Ruta A — Stage 3
+
+Se incorporó `SQLiteBlueprintStore` en `packages/opc_agents/src/opc_agents/blueprint_store.py`. Persiste el Blueprint nativo de Stage 3, su revisión SCC y el vínculo inmutable con la decisión de gobierno, en la misma base SQLite canónica que el ledger SCC. Rechaza bases `:memory:`, objetos con digest inválido, cambios de contenido bajo una identidad ya usada, revisiones que no correspondan al digest exacto y vínculos de decisión contradictorios. La recuperación verifica nuevamente el Blueprint, la revisión y el binding. El Blueprint mantiene `funding_authorized=false`; la revisión no concede financiación ni habilita ejecución.
+
+`LifecycleGovernanceService` incorpora persistencia, vinculación a decisión humana y recuperación aprobada de Stage 3. La factory canónica Route A ahora compone Stage 2 y Stage 3 en el mismo archivo SQLite. Se añadió `test_blueprint_store.py` con pruebas de reapertura, replay idempotente, integridad, conflicto de identidad, revisión exacta y binding inmutable, además de una prueba de composición de la factory. **Validación CI del HEAD posterior a estos cambios: pendiente de cierre.** No se declara Stage 3 aceptado ni Route A completa.
