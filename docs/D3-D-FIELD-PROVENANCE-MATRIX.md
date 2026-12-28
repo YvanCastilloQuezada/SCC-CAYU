@@ -268,3 +268,30 @@ The contract `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md` define
 
 **Decision:** preserve and reuse ModelRegistry as the canonical model inventory and capability-evidence source. Do not treat its mutable row as an approved profile revision. The bundle approval binds a reference string only; until that reference is resolved and digest/version pinned by a governed immutable profile, the model portion of the preparation bundle remains blocked. Policy and tools remain separately unresolved. No synthetic registries or default approvals are added.
 
+## 14. Reconciliation of policy, tools and prompt-validation references (2026-12-28)
+
+Further source inspection narrows the previous broad statement that policy and tool owners were absent.
+
+### Model inventory versus approved model profile
+The SCC Model Registry is the canonical model inventory and capability-evidence source. It is mutable and not project-approval-bound, so it cannot alone satisfy the preparation bundle's approved, immutable `model_profile_ref`. No parallel model registry is to be created.
+
+### CAYU capability catalog
+`cayu-app/capabilities/catalog.py` implements `CapabilityCatalog`, `CapabilityDescriptor`, `AuthorizationScope` and `CapabilitySelector`. It selects descriptors by operation, availability, enabled state, capability ID and operations in an already verified SCC authorization scope. This is a CAYU-owned in-memory planning primitive. Its module explicitly says it does not execute tools, authenticate SCC decisions or grant permissions; persistence/discovery is an adapter concern. The integration contract also records that it is not wired to authenticated SCC admission or dispatch. Therefore it is not yet a durable, project-approved toolset resolver for `tools_ref`.
+
+### SCC policy
+`scc_core.cayu_opportunity_policy.OpportunityEvaluationPolicy` is a real, fail-closed SCC policy for the bounded `opportunity.evaluate` action. It verifies an exact execution authorization through an injected verifier, including project/plan/task/principal, digest, expiry, revocation, action and token ceiling. It is not a general preparation policy registry and cannot resolve arbitrary bundle `policy_ref` values. Governance decision services also require server-owned authorization resolvers, but their existence does not imply a generic policy-version repository.
+
+### Prompt validation policy
+The preparation bundle schema requires `prompt_validation_policy_ref`, but repository search found no `PromptValidationPolicy`, `prompt_validation_policy_ref` consumer, or versioned policy evaluator in OPC. `AgentDirector.compile_prompt()` runs a fixed set of structural checks and returns `PromptTestResult`; it does not accept or resolve a policy reference. `LifecyclePreparationInputs` and `LifecyclePreparationEvidence` currently omit the bundle's prompt-validation policy reference.
+
+**Required disposition:** do not silently ignore this field or claim that the existing structural checks implement a separately approved validation policy. Keep preparation blocked until the project decides and implements a concrete owner/evaluator contract. If the reference is intended only as a future declaration, change the bundle contract/schema explicitly through a versioned decision rather than treating it as consumed.
+
+### Capability resolver status
+The provider's strict `capability_resolver` interface is a fail-closed contract, not an implemented owner adapter. A valid response must be backed by the authoritative owner and return exact project/ref, immutable version, approval reference, status and content digest. Current owners found:
+- model inventory: SCC Model Registry (does not yet provide approved immutable project profile);
+- action-specific policy: SCC OpportunityEvaluationPolicy (not generic preparation policy);
+- capability planning: CAYU CapabilityCatalog (in-memory, not authenticated/persisted approved bundle resolver);
+- prompt validation policy: no implementation found.
+
+No adapters are fabricated and no lifecycle preparation activation is permitted.
+
