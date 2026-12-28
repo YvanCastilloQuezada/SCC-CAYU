@@ -1,8 +1,12 @@
-## Estado de integración vigente — 2026-12-27
+## Estado de integración vigente — 2026-12-28
 
 Las quince capacidades transversales y de plataforma están declaradas **implementadas e integradas** en la línea canónica. La matriz y los límites de aceptación están centralizados en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección “Estado consolidado de capacidades”. No se deben reabrir como diseños pendientes ni duplicar sus motores.
 
-**Distinción obligatoria:** integración de código no equivale a E2E aceptada. La ejecución integral SCC HTTP → CAYU HTTP → worker nativo → ArtifactStore/recibo v2 → readback/reconciliación y recovery continúa como gate de aceptación. No declarar E2E PASS ni producción habilitada hasta ejecutar esa corrida en el mismo SHA y conservar evidencia.
+**Recovery ya demostrado:** la E2E gobernada de tres procesos y el reinicio completo con replay exacto pasaron CI 4/4 en el commit `c66a416826cfef9e3848a43f633181b93cc07caf`. CAYU App aprobó `cayu check`, 131 pruebas y 4 pruebas del adaptador ArtifactStore.
+
+**Siguiente gate en validación:** interrupción abrupta del worker durante una ejecución activa, expiración de lease y reinicio de la misma tarea CAYU. El HEAD actual incorpora la política explícita de reinicio y su prueba multiproceso; no declararla aceptada hasta que CI termine en verde sobre ese mismo SHA.
+
+**Distinción obligatoria:** integración de código no equivale a E2E empresarial aceptada. La Ruta A A1–A12, la convergencia operativa de B/C y la E2E empresarial SCC → CAYU → SCC siguen como gates. Producción permanece deshabilitada.
 
 # MASTER PROJECT HANDOFF — SCC-CAYU
 
