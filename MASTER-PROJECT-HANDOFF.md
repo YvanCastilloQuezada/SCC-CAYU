@@ -3172,3 +3172,12 @@ HEAD de código y pruebas: 3d779901a6c7fe1c32643478a05e9113705717ed. El workflow
 El run 52277997503 detectó un import json de ámbito local que causaba UnboundLocalError en accept_design_phase(), además de un fixture de recuperación A12 sin request_id. Se corrigió el import a nivel de módulo y se actualizó el fixture para conservar el mismo request_id en A11/A12. La ejecución fallida reportó 19 fallos en scc_governance (848 passed, 48 subtests passed); no se declara verde.
 
 Correcciones: 8b3bb15c0a478400e2581edafd7a88f464038d68 y ad71e0fbe852920337069d1e53f60485747a1d57. Run nuevo 52278280304 sobre el segundo SHA: opc_agents SUCCESS; scc_governance, cayu-app y scc-container seguían en ejecución en la última consulta. Cerrar solo con 4/4.
+
+
+### Validación parcial y siguiente incremento — Route A request scope (2026-12-28)
+
+El run 52278457144 dejó un fallo de fixture en la prueba de secuencia A2: se estaba usando un digest incorrecto y el guard de integridad actuaba antes del guard de predecesora. Se corrigió el fixture para usar el digest real.
+
+En el run 52278637108 sobre HEAD c5b3f907eba083464c0d91254a93f428703c81a9, SCC Governance terminó SUCCESS (867 passed, 48 subtests), OPC Agents SUCCESS (489 passed, 1 skipped; 18 pruebas de adaptadores) y SCC Container SUCCESS. CAYU App seguía IN_PROGRESS; no se declara 4/4.
+
+No retroasignar request_id a evidencia histórica. Las filas Route A sin scope exacto deben seguir sin verificar. Próximo incremento: completar el inventario de evidencia A1-A12, construir la lectura verificable A/B/C sobre stores existentes, cubrir replanificación y recuperación y mantener bloqueado el productor de progreso Copilot.
