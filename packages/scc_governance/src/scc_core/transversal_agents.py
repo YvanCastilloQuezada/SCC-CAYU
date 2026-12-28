@@ -183,8 +183,15 @@ class TransversalAgentCoordinator:
             for d in deliveries:
                 if d.state not in {"PENDING","FAILED"}: continue
                 handler=self.handlers.get(d.agent_role)
+                # A missing owner adapter is a configuration failure, not work
+                # that should be retried on every worker poll. Keep the first
+                # failure visible; retry only after an adapter is registered.
+                if handler is None and d.state == "FAILED":
+                    continue
                 if not self.store.claim(event_id,d.agent_role): continue
-                if handler is None: self.store.finish(event_id,d.agent_role,error="No handler registered"); continue
+                if handler is None:
+                    self.store.finish(event_id,d.agent_role,error="No handler registered")
+                    continue
                 futures[pool.submit(handler,event)]=d.agent_role
             for f in as_completed(futures):
                 role=futures[f]
