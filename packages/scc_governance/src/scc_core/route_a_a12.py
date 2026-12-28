@@ -85,7 +85,7 @@ def finalize_route_a_execution(
     if a10_record is None or a10_record.state != "ACCEPTED":
         raise ConflictError("A11 requires the accepted A10 baseline record for this exact project/request")
     if a11_record is None or a11_record.state != "ACCEPTED":
-        raise ConflictError("A11 requires the accepted A11 authorization record for this exact project/request")
+        raise ConflictError("A11 requires the accepted A8 authorization record for this exact project/request")
     a11_evidence = {
         "snapshot_id": snapshot_id,
         "snapshot_digest": snapshot_digest,
@@ -188,7 +188,7 @@ def finalize_route_a_execution(
     }
     phase_digest = _canonical_digest(phase_payload)
     ledger._accept_verified(
-        project_id=project_id, request_id=request_id, phase_id="A8",
+        project_id=project_id, request_id=request_id, phase_id="A11",
         digest_sha256=phase_digest, decided_by=accepted_by,
     )
     return RouteAA11Acceptance(
@@ -262,7 +262,7 @@ def preflight_route_a_acceptance(
         ):
             matches.append((row["project_id"], a11["request_id"]))
     if len(matches) != 1:
-        raise ConflictError("A11 cannot resolve a unique project/request from persisted A11 evidence")
+        raise ConflictError("A8 cannot resolve a unique project/request from persisted A8 evidence")
     project_id, request_id = matches[0]
 
     ledger = SQLiteRouteALedger(database)
@@ -552,8 +552,8 @@ def accept_route_a_execution(
     ):
         raise ConflictError("A11 persisted acceptance readback does not match the exact independent decision")
 
-    # DesignStandard phase indexes are zero-based: phase 10 is canonical A11,
-    # and phase 11 is canonical A11.
+    # DesignStandard phase indexes are zero-based: phase 10 is canonical A11;
+    # phase 11 is reserved for A12 continuity.
     phase_evidence_id = design.record_phase(
         project_id=project_id, route="A", phase=10, status="READY",
         evidence={
@@ -577,7 +577,7 @@ def accept_route_a_execution(
     # verification and SCC acceptance checks above have succeeded. The public
     # ledger.accept() deliberately rejects A11 to prevent digest-only bypass.
     ledger._accept_verified(
-        project_id=project_id, request_id=request_id, phase_id="A8",
+        project_id=project_id, request_id=request_id, phase_id="A11",
         digest_sha256=phase_digest, decided_by=accepted_by,
     )
     return RouteAA11Acceptance(
