@@ -3241,3 +3241,20 @@ Se incorporó `scc-transversal-worker` como servicio Compose opcional bajo el pe
 El perfil requiere gateway de modelo configurado en `.env`; no introduce modelo falso ni fallback. Su activación es explícita y no debe hacerse en producción hasta completar productores de eventos y E2E. En particular, `LIFECYCLE_PREPARATION_READY` solo se produce si se inyecta el adaptador de preparación confiable; `COPILOT_QUERY_REQUESTED` sigue bloqueado por falta de resolvedor autoritativo de fase/etapa. Agent Selector y Prompt Director ya se ejecutan dentro de la preparación OPC y no deben repetirse por eventos redundantes.
 
 La adición no crea otro store: reutiliza `scc_data` y `SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3`.
+
+
+## 24.105 — Impact Analysis, dependencias y regresión — 2026-12-28
+
+Se amplió el análisis de impacto para que la comparación AS-IS/TO-BE sea explícita y no dependa de inferencias del agente. Los componentes afectados incluyen versión, dependencias e interfaces existentes; el TO-BE incluye dependencias propuestas, interfaces, migración y rollback. Los activos existentes de B/C se resuelven contra el baseline aprobado.
+
+Las dependencias TO-BE no resueltas bloquean. Una eliminación de dependencia requiere migración declarada. Cada componente o interfaz existente afectado debe quedar cubierto por evidencia de regresión PASS; una prueba que solo cubra parte de los objetivos no satisface el gate. El nuevo indicador opcional conserva la estabilidad del digest v1 cuando no se utiliza.
+
+**Límite:** la compatibilidad hacia atrás sigue UNKNOWN cuando falta el contrato TO-BE verificable. Falta el adaptador autenticado para construir el baseline desde SCC y falta ejecutar los casos desde un runner confiable. No se declara convergencia ni E2E.
+
+## 24.106 — Identidad semántica de fases: estado y reconciliación — 2026-12-28
+
+La migración `phase_id/sequence_id` ya existe parcialmente en `phase_identity.py` y `governance_gate.py`, con backfill legacy, digests versionados y aislamiento de secuencias. Sus pruebas existentes cubren migración, readback, replay y concurrencia.
+
+La implementación todavía no está aceptada: algunos métodos infieren identidad histórica cuando no se proporcionan los campos explícitos, y la tabla canónica de `phase_identity.py` no coincide con la matriz A1–A12 del expediente 75. El gate de decisión SCC aparece en A6 en el ledger, mientras el expediente 75 lo define en A5. Se debe corregir la matriz y sus consumidores antes de conectar la generación automática A6/A7.
+
+No se crea un segundo ledger ni se reinterpreta un contrato histórico por coincidencia de ordinal. El ledger canónico sigue siendo la única secuencia A1–A12; los contratos históricos aportan evidencia mediante bindings explícitos.
