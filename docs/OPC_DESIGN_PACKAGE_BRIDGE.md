@@ -49,7 +49,7 @@ El cuerpo tiene exactamente los campos aceptados por el endpoint existente `POST
 - `content`
 - `evidence_refs`
 
-El endpoint existente obtiene `owner_id` de la identidad principal autenticada por SCC; el payload del agente no puede suplantar al autor ni proporcionar una identidad de gobierno. La escritura efectiva sigue requiriendo el permiso `design:manage`. El adaptador no realiza esa llamada ni posee credenciales SCC: entrega una solicitud trazable dentro del artefacto durable para que la capa de integración autenticada la presente al endpoint.
+El endpoint existente obtiene `owner_id` del principal de workload verificado por SCC cuando la solicitud incluye `X-SCC-Workload-Token`; el payload del agente no puede suplantar al autor ni proporcionar una identidad de gobierno. Para esta frontera se usa el permiso específico `design:submit`, no `design:manage`. El principal de workload solo puede crear `REQUIREMENTS_SPECIFICATION` en estado `DRAFT`. El permiso humano `design:manage` y las operaciones de revisión, Snapshot, autorización y aceptación permanecen separados.
 
 La prueba del coordinador verifica que el bundle publicado contiene ese cuerpo, que el digest coincide y que el estado de verificación sigue siendo `PLANNED_NOT_EXECUTED`.
 
@@ -64,7 +64,7 @@ Se endureció el `DesignStandardStore` existente para que el reintento exacto de
 - Si el contenido coincide pero cambian las referencias de evidencia, devuelve conflicto; no altera silenciosamente la trazabilidad.
 - Si cambia el contenido (incluido el digest del bundle fuente), crea una nueva versión append-only.
 
-Esto protege la persistencia ante reintentos idénticos, pero **no implementa todavía el consumidor HTTP de CAYU ni ejecuta el POST**. La llamada debe seguir entrando por SCC con un principal autenticado y permiso `design:manage`. La siguiente pieza es conectar ese cliente autenticado ya configurado en el deployment, no añadir credenciales ni identidad al payload de CAYU.
+Esto protege la persistencia ante reintentos idénticos. La conexión HTTP se describe en la sección posterior de consumidor autenticado; la escritura de un artefacto de especificación por CAYU usa `design:submit` y no hereda permisos de revisión o aprobación.
 
 Se añadió una prueba de store para replay idéntico, conflicto de evidencia y nueva versión por contenido modificado. La prueba aún requiere ejecución; no se declara PASS en este commit.
 
@@ -76,3 +76,13 @@ Se añadió a `SCCDispatchClient` el método asíncrono `record_design_artifact(
 `execute_specification_plan()` acepta ahora un `scc_design_client` opcional. Cuando se inyecta, después de publicar y verificar el bundle en el ArtifactStore de CAYU, envía exactamente `scc_design_artifact_request` a SCC y exige un `artifact_id` en la respuesta. El recibo de coordinación distingue explícitamente `scc_design_artifact_persisted` y `scc_design_artifact_id`. Si no se inyecta el cliente, no se intenta escribir en SCC y esos campos indican que no hubo persistencia.
 
 Se añadió una prueba del handoff que comprueba el payload exacto y el identificador devuelto. Esta prueba usa un cliente simulado; **no demuestra conectividad HTTP real, validez de credenciales del deployment ni readback SCC**. La inyección del cliente en el punto de composición/ejecución de la aplicación y la validación con el principal de workload configurado siguen pendientes. Se añadieron además pruebas del transporte de `record_design_artifact()` que inspeccionan URL, método, Bearer, token HMAC, payload exacto y rechazo de `owner_id`/campos extra. Estas pruebas están pendientes de ejecución CI; no prueban un servidor SCC real ni el readback del DesignStandardStore.
+
+
+## Cierre de la frontera de identidad OPC → SCC — 2026-12-28
+
+Se conectó el transporte workload existente a los endpoints Design Package existentes, sin añadir endpoint ni almacén:
+- `POST /v1/design/artifacts`: cuando llega `X-SCC-Workload-Token`, SCC usa `workload_principal_resolver`, comprueba el binding activo en Motor Registry y exige `design:submit`. Solo acepta el contrato exacto de cuatro campos y el tipo `REQUIREMENTS_SPECIFICATION`; fuerza `DRAFT` y deriva `owner_id` del principal verificado.
+- `GET /v1/design/artifacts/{artifact_id}`: acepta workload autenticado con `design:read` y binding activo; conserva también el acceso de lectura mediante principal humano confiable cuando no se presenta token de workload.
+- Las rutas humanas de revisión, baseline, Snapshot, autorización, verificación y aceptación siguen usando `principal_resolver`. El workload no obtiene autoridad humana.
+
+La respuesta de escritura se complementa con readback remoto a través de `SCCDispatchClient.get_design_artifact()`; el servicio compara ID, proyecto, tipo, digest del contenido, referencias de evidencia y estado DRAFT con el recibo del coordinador. Los tests de API verifican permisos separados, binding, payload cerrado y rechazo de elevación a APPROVED. La prueba HTTP multiproceso con el cliente real y SQLite canónica queda como gate de integración siguiente; no se declara validada por pruebas unitarias aisladas.
