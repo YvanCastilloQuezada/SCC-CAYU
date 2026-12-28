@@ -261,3 +261,14 @@ El adaptador:
 El adaptador no decide ni cambia workstreams, no genera decisiones SCC, no crea Snapshot, no concede autorización ni ejecuta dispatch. C1–C6 deben existir y C6 debe estar aceptado para que el constructor nativo permita C7.
 
 Se añadieron pruebas de integración positiva sobre una cadena C1–C6 aceptada, rechazo de etapa distinta de C7, rechazo de evidencia ausente y rechazo de identidad de activo divergente. La identidad nativa se valida también en los fixtures de Route C y Route C Store. CI aprobó los ocho checks del commit `fce0093`; los cambios posteriores deben validarse por separado.
+
+
+## 21. Robustez de inicialización SQLite en procesos concurrentes
+
+La prueba de contenedor de SCC detectó que dos workers Gunicorn podían inicializar simultáneamente el mismo archivo SQLite. Ambos construían `SQLiteStore` y ejecutaban `PRAGMA journal_mode = WAL`; una inicialización podía fallar con `sqlite3.OperationalError: database is locked` antes de que el servicio estuviera disponible.
+
+Se añadió reintento acotado y progresivo exclusivamente alrededor de la activación de WAL cuando el error reporta bloqueo. Otros errores operacionales se propagan inmediatamente; agotados los intentos, el bloqueo también se propaga. No se ignoran errores ni se cambia el modo de journal a un fallback silencioso.
+
+Se añadió `test_store_concurrent_startup.py`, que inicia seis inicializaciones concurrentes sobre el mismo archivo temporal SQLite. La validación CI del cambio está pendiente en el HEAD actual.
+
+Esta corrección aborda el arranque concurrente del store; no sustituye pruebas de concurrencia de transacciones, recuperación ni consistencia de datos bajo carga.
