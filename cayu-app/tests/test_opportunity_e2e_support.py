@@ -503,6 +503,52 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         assert cayu_database.is_file()
         assert (data_root / "artifacts").is_dir()
 
+    # Restart all three OS processes against the same durable SCC/CAYU SQLite
+    # files and ArtifactStore. Re-submit only the exact original request: no
+    # fixture recreation, authorization minting, Snapshot replacement or new
+    # dispatch intent is permitted during recovery.
+    with ThreeProcessHarness(environment=environment) as restarted:
+        environment["SCC_API_BASE_URL"] = f"http://127.0.0.1:{restarted.ports['scc']}"
+        environment["CAYU_SCC_DISPATCH_URL"] = (
+            f"http://127.0.0.1:{restarted.ports['cayu']}/app/internal/scc/opportunity-evaluations"
+        )
+        environment["CAYU_SCC_READBACK_BASE_URL"] = f"http://127.0.0.1:{restarted.ports['cayu']}"
+        restarted.environment.update(environment)
+        restarted_scc_url = restarted.start_scc()
+        restarted_cayu_url = restarted.start_cayu()
+        restarted_worker = restarted.start_worker()
+
+        recovered = run_scc_governed_opportunity_http_cycle(
+            restarted_scc_url,
+            restarted_cayu_url,
+            fixture["intent"].intent_id,
+            fixture["dispatch_payload"],
+            scc_token=service_token,
+            scc_user_token=human_token,
+            cayu_readback_token=cayu_token,
+            expected_snapshot_id=fixture["snapshot"]["snapshot_id"],
+            expected_snapshot_digest=fixture["snapshot"]["snapshot_digest"].removeprefix("sha256:"),
+            timeout=120.0,
+        )
+
+        assert restarted_worker.poll() is None
+        assert recovered["dispatch"]["task_id"] == result["dispatch"]["task_id"]
+        assert recovered["replay"]["task_id"] == result["dispatch"]["task_id"]
+        assert recovered["cayu_task"]["id"] == result["cayu_task"]["id"]
+        assert recovered["authorization"]["authorization_id"] == (
+            result["authorization"]["authorization_id"]
+        )
+        assert recovered["intent_after_reconciliation"]["intent_id"] == (
+            result["intent_after_reconciliation"]["intent_id"]
+        )
+        assert recovered["intent_after_reconciliation"]["state"] == "SUCCEEDED"
+        assert recovered["cayu_task"]["result"]["receipt"] == (
+            result["cayu_task"]["result"]["receipt"]
+        )
+        assert recovered["artifact_projection"]["content_digest_sha256"] == (
+            result["artifact_projection"]["content_digest_sha256"]
+        )
+
 
 
 def test_http_dispatch_helper_requires_same_task_identity_on_exact_replay(monkeypatch):
