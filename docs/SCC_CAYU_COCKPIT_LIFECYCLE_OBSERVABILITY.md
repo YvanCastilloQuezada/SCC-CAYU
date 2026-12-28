@@ -10,29 +10,36 @@ This document extends the existing cockpit workflow model using the Route A, Rou
 - The OPC Agent Director proposes and coordinates agent needs/definitions; SCC approves lifecycle and permissions; CAYU registers and executes authorized agent versions.
 - The cockpit is an observability and controlled interaction surface, not a replacement runtime, memory engine, governance store or agent registry.
 
-The route definitions below are grounded in the existing Route A stage documents and Route B contract. Agent assignments shown as role mappings are recommendations/eligibility, not claims that those agents are already registered or currently running. The live UI must display actual runtime assignments separately.
+The route definitions below use the canonical Route A (A1–A12), Route B (B1–B7) and Route C (C1–C12) contracts. The Cockpit must display canonical phase IDs; historical verifier ordinals are internal compatibility details. Agent assignments shown as role mappings are recommendations/eligibility, not claims that those agents are already registered or currently running. The live UI must display actual runtime assignments separately.
 
 ## 2. Canonical lifecycle routes
 
-### Route A — new product (10 stages)
+### Route A — producto nuevo (12 fases canónicas)
 
-| Stage | Canonical name | Primary purpose | Candidate agent roles (actual assignment is runtime-derived) |
-|---|---|---|---|
-| A1 | Estudios preliminares | Discover problem, context, users, alternatives, hypotheses, constraints, risks and unknowns; build evidence-backed initial dossier. | `sdlc.discovery`, `sdlc.customer_discovery`, `sdlc.market_research`, `opc.research`, relevant domain specialist |
-| A2 | Preinversión | Committee recommendation plus commercial, technical, legal and financial viability opinions; prepare pre-investment dossier. | `opc.strategy`, `sdlc.market_research`, `sdlc.competitor_intel`, `sdlc.business_model`, `sdlc.financial_feasibility`, `sdlc.technical_feasibility`, legal/compliance role when present, `sdlc.red_team`, `sdlc.committee_moderator` |
-| A3 | Anteproyecto de producto | Define problem, value proposition, user segments, scope/exclusions, verifiable requirements, conceptual architecture, primary journeys, constraints and evidence. | `opc.product`, `sdlc.product_manager`, `sdlc.business_analyst`, `sdlc.solution_architect`, `sdlc.ux_research`, domain specialists |
-| A4 | Factibilidad | Evaluate commercial, technical, legal, financial and operational feasibility, alternatives, cost/time and sensitivity; identify critical findings. | `sdlc.technical_feasibility`, `sdlc.financial_feasibility`, `sdlc.red_team`, `opc.risk`, `opc.audit`, relevant legal/commercial/operational/domain specialists |
-| A5 | Plan de negocio | Define market strategy, segments, value, revenue/pricing, cost structure, financial projection, investment/funding strategy, go-to-market and operating model. | `opc.strategy`, `opc.cfo`, `opc.marketing`, `sdlc.business_model`, `sdlc.financial_feasibility`, `opc.sales`, `opc.operations`/COO |
-| A6 | Desarrollo | Implement approved requirements/architecture; deliver source/configuration, integration, QA, security/privacy, documentation and release candidate. | `opc.cto`, `sdlc.product_manager`, `sdlc.solution_architect`, `sdlc.software_engineer`, `sdlc.qa`, `sdlc.security`, `sdlc.documentation`; CAYU + OpenCode/ECC where coding is needed |
-| A7 | Ejecución e implementación | Prepare controlled transition to target environment: deployment plan, infrastructure, configuration, migration, integration/cutover, training, rollback and operational readiness. | `sdlc.devops`, `sdlc.reliability`, `sdlc.security`, `sdlc.documentation`, `opc.operations`, data/domain specialists |
-| A8 | Lanzamiento y comercialización | Prepare market launch, offer, channels, campaigns, sales enablement, onboarding, launch support and metrics. | `opc.marketing`, `opc.sales`, `opc.customer_success`, `sdlc.growth`, `sdlc.metrics`, `opc.legal_compliance` when relevant |
-| A9 | Operación y mantenimiento | Operate and support service: SLO/SLA, monitoring, incidents, customer support, preventive maintenance, backup/recovery, security and continuity. | `opc.coo`, `sdlc.reliability`, `sdlc.maintenance`, `sdlc.metrics`, `opc.customer_success`, `sdlc.security`, `opc.audit` |
-| A10 | Optimización y evolución | Continuous improvement, customer feedback, roadmap, optimization backlog, technical debt, innovation portfolio, investment priorities and retirement/replacement criteria. | `opc.strategy`, `opc.product`, `opc.cto`, `sdlc.maintenance`, `sdlc.metrics`, `opc.cfo`, `opc.risk`, relevant domain specialists |
+La secuencia oficial de Route A es A1–A12. Los identificadores y nombres se toman del contrato de intake (project_intake.py); el Cockpit no debe mantener una lista paralela ni presentar el conjunto histórico de diez contratos como fases de negocio.
 
-A1-A4 contracts and A5-A10 delivery contracts are sequential. Each stage must consume the exact preceding dossier and SCC review digest. Only exact `ACCEPTED` unlocks the next stage; conditional acceptance does not. The model's recommendation is not SCC approval. Stage acceptance does not authorize funding, purchases, contracts, deployment, publication or other external side effects. Human authority remains required for reserved decisions.
+| ID | Fase canónica | Propósito |
+|---|---|---|
+| A1 | Recepción de la necesidad | Registrar mandato, patrocinador, problema, contexto y evidencia inicial. |
+| A2 | Discovery de producto | Investigar usuarios, contexto, alternativas, hipótesis, restricciones, riesgos y necesidades verificables. |
+| A3 | Prefactibilidad | Evaluar preliminarmente la oportunidad y descartar alternativas inviables antes del análisis completo. |
+| A4 | Factibilidad | Evaluar viabilidad comercial, técnica, legal, financiera y operativa; documentar costos, plazos, sensibilidad y riesgos. |
+| A5 | Decisión de inversión SCC | Registrar la decisión SCC sobre la inversión y sus condiciones; no equivale a autorización de ejecución. |
+| A6 | Definición de producto y requisitos | Fijar propuesta de valor, alcance, exclusiones, requisitos verificables y criterios de aceptación. |
+| A7 | Diseño UX/UI y arquitectura | Definir journeys, UX/UI, arquitectura, componentes, interfaces y decisiones de diseño. |
+| A8 | Seguridad, integración y pruebas | Completar threat model, controles de seguridad/privacidad, contratos de integración y estrategia de pruebas. |
+| A9 | Revisión formal de diseño | Obtener revisión formal aprobada, resolver hallazgos bloqueantes y registrar evidencia de revisión. |
+| A10 | Especificación y línea base | Consolidar y congelar el Design Package y la línea base técnica verificable; producir el Snapshot exacto. |
+| A11 | Autorización SCC y ejecución CAYU | Autorizar el Snapshot/digest exacto y despachar el trabajo gobernado a CAYU. |
+| A12 | Verificación, aceptación y operación | Correlacionar resultados, recibos y evidencia; ejecutar QCID, aceptación SCC y continuidad operativa. |
 
-Important source nuance: OPC catalog also contains a separate 10-gate enterprise lifecycle description (opportunity/problem definition, preliminary study/alternatives, prefeasibility, feasibility, product definition, design, build/QA, release, operation/evolution, closure). Do not silently conflate that summary with the detailed Route A stage contracts above. Preserve the detailed Route A names in the project lifecycle UI and treat the OPC list as an organizational/gate crosswalk until SCC formally reconciles them.
+Cada fase se identifica por su ID canónico (A1–A12), no por un ordinal histórico stage. La fase siguiente consume evidencia y decisión SCC de la fase precedente conforme al contrato aplicable. La decisión de inversión A5 no autoriza ejecución; la autorización A11 debe referirse al Snapshot exacto de A10. La ejecución exitosa de CAYU tampoco equivale por sí sola a aceptación A12.
 
+#### Tratamiento de los diez contratos históricos de Route A
+
+LifecycleGovernanceService conserva diez posiciones de contrato para verificadores históricos de dossier/review. Esas posiciones no son una segunda secuencia de fases y no deben exponerse como “Route A: 10 stages” en UI, API de presentación ni documentación de negocio. Sus verificadores y registros se conservan por compatibilidad y trazabilidad; la evidencia de cada contrato debe vincularse explícitamente con una o más fases canónicas A1–A12, sin equivalencia automática por igualdad numérica.
+
+La correspondencia es semántica y basada en evidencia: el contrato histórico de Blueprint no se convierte en A3 Prefactibilidad por tener ordinal 3; sus entregables alimentan principalmente A6 y A7. Del mismo modo, los contratos históricos de implementación, lanzamiento, operación y evolución no sustituyen las puertas canónicas A10, A11 y A12. No se deben reescribir decisiones ni transiciones históricas.
 ### Route B — existing product / recovery (7 stages)
 
 | Stage | Canonical name | Primary purpose | Candidate agent roles (actual assignment is runtime-derived) |
@@ -117,7 +124,7 @@ The central workspace can host:
 - code diff/editor view and changed-file list;
 - tests/build/lint/security results;
 - IA-LAB model comparison and GPU/runtime telemetry;
-- stage dossier, artifact and evidence review.
+- canonical phase dossier, artifact and evidence review.
 
 For coding work, show a unified event timeline with timestamps and source identity:
 1. SCC request, policy evaluation, authorization and scope.
@@ -130,11 +137,11 @@ For coding work, show a unified event timeline with timestamps and source identi
 
 Stream code as generated only if OpenCode or the execution adapter emits reliable file/diff events. Otherwise show the live session output and label filesystem diff as refreshed/polled, not real-time. Never fabricate character-by-character code progress. Secrets, environment values, credentials, private keys and tokens must be redacted before events reach the browser.
 
-CAYU task state, OpenCode session state, SCC authorization state and stage acceptance are separate state machines. A successful worker does not imply stage acceptance. A conversation response does not prove an action executed. Cancellation must call CAYU's native task cancellation path; socket closure is not proof that remote inference stopped.
+CAYU task state, OpenCode session state, SCC authorization state and canonical phase acceptance are separate state machines. A successful worker does not imply stage acceptance. A conversation response does not prove an action executed. Cancellation must call CAYU's native task cancellation path; socket closure is not proof that remote inference stopped.
 
 ## 7. Stage result ledger
 
-Every stage has separate, immutable-attribution result tabs:
+Every canonical phase has separate, immutable-attribution result tabs:
 - **SCC administrative result:** gate checks, policy, risk, authorization/decision, reviewer, conditions, audit and acceptance.
 - **Agent result:** agent IDs/versions, opinions, evidence, assumptions, dissent, memory provenance and outputs.
 - **CAYU result:** workflow/task graph, dispatch, workers, execution, retries, cancellation/recovery, resource usage and outcomes.
@@ -147,19 +154,19 @@ Retain individual subsystem records; the integrated summary links them and must 
 
 Normalize incoming events into an envelope with:
 - `event_id`, `event_type`, `occurred_at`, `received_at`, `source_system`, `source_instance`;
-- `project_id`, `route_id`, `stage_id`, `operation_id`;
+- `project_id`, `route_id`, `phase_id` (A1–A12, B1–B7 or C1–C12), `operation_id`;
 - `principal_id`, `agent_id`, `agent_version`, `task_id`, `worker_id`, `session_id`;
 - `correlation_id`, `causation_id`, `sequence`;
 - `visibility_class`, `payload_ref`, `redaction_status`, `source_timestamp`.
 
-Event classes: governance decision/authorization/revocation; project/stage transition; agent lifecycle/assignment; memory retrieval/write; CAYU task/worker/workflow/session; OpenCode session/tool/file/diff/test; artifact/evidence creation/verification; GPU/runtime telemetry; error/retry/cancellation; stage review/acceptance.
+Event classes: governance decision/authorization/revocation; project/phase transition; agent lifecycle/assignment; memory retrieval/write; CAYU task/worker/workflow/session; OpenCode session/tool/file/diff/test; artifact/evidence creation/verification; GPU/runtime telemetry; error/retry/cancellation; phase review/acceptance.
 
 This is a cockpit adapter contract, not a claim that all providers already emit these events. Preserve original event IDs and timestamps. Mark delayed, polled, missing and stale streams visibly. Deduplicate by source event identity and order by source sequence where available.
 
 ## 9. Required cockpit views
 
 - Project selector with explicit Route A or Route B and project baseline/version.
-- Lifecycle map showing 10 A stages or 7 B stages, current stage, previous decision, next gate, owner and blockers.
+- Lifecycle map showing A1–A12, B1–B7 or C1–C12 according to the selected route, current phase, previous decision, next gate, owner and blockers.
 - Participants view showing proposed vs assigned vs executing agents, CAYU/OpenCode composition and verified worker identity.
 - SCC administration view: company departments, policies, project grants, approvals, financial/project budgets, risks, acceptance and audit.
 - Agent catalog and detail view, including versioned definitions and activation state.
