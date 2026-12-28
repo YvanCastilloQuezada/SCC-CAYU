@@ -749,14 +749,15 @@ class DesignStandardStore:
             snapshot = conn.execute("SELECT digest,status FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("snapshot digest mismatch")
-            if snapshot["status"] != "FROZEN":
-                raise ConflictError("snapshot is not available for authorization")
-            changed = conn.execute(
-                "UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=? AND digest=? AND status='FROZEN'",
-                (snapshot_id, snapshot_digest),
-            ).rowcount
-            if changed != 1:
-                raise ConflictError("Snapshot authorization was concurrently consumed or changed")
+            if snapshot["status"] == "FROZEN":
+                changed = conn.execute(
+                    "UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=? AND digest=? AND status='FROZEN'",
+                    (snapshot_id, snapshot_digest),
+                ).rowcount
+                if changed != 1:
+                    raise ConflictError("Snapshot authorization was concurrently consumed or changed")
+            elif snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
+                raise ConflictError("Snapshot is not available for this exact existing authorization")
             conn.commit()
         return authorization.authorization_id
     def verify_execution(self, *, snapshot_id: str, snapshot_digest: str,
