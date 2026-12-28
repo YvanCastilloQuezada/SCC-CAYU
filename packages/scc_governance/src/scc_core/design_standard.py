@@ -275,7 +275,7 @@ class DesignStandardStore:
         if phase == 10:
             required_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
         if phase == 11:
-            required_fields.update({"continuity_decision", "evidence_refs"})
+            required_fields.update({"continuity_decision", "evidence_refs", "previous_phase_digest"})
         if route == "Q" and 1 <= phase <= 9:
             required_fields.update(Q_PHASE_FIELDS.get(phase, set()))
         missing_fields = sorted(required_fields - set(evidence))
@@ -290,7 +290,7 @@ class DesignStandardStore:
         if phase == 10:
             allowed_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
         if phase == 11:
-            allowed_fields.update({"continuity_decision", "evidence_refs"})
+            allowed_fields.update({"continuity_decision", "evidence_refs", "previous_phase_digest"})
         unsupported_fields = sorted(set(evidence) - allowed_fields)
         if unsupported_fields:
             raise ValidationError(f"phase {phase} evidence contains unsupported fields: {unsupported_fields}")
@@ -346,7 +346,7 @@ class DesignStandardStore:
         with closing(self._connect()) as conn:
             # Phase 10 delegates to the existing authorization store on another
             # connection; do not hold a SQLite write lock across that call.
-            if phase < 10:
+            if phase not in {7, 10}:
                 conn.execute("BEGIN IMMEDIATE")
             prior = conn.execute("SELECT * FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                  (project_id, route, phase)).fetchone()
@@ -369,28 +369,28 @@ class DesignStandardStore:
                     raise ConflictError("phase 8 requires an APPROVED formal review for this project")
                 if route == "Q" and evidence["independent_quality_assessor"] == review["reviewer_id"]:
                     raise ConflictError("Route Q quality assessor must be independent from the formal reviewer")
-            if phase in {10, 11} and status != "READY":
-                raise ConflictError("authorization and acceptance phases must be READY to advance")
-            if phase == 10:
+            if phase in {7, 10, 11} and status != "READY":
+                raise ConflictError("authorization, acceptance and continuity phases must be READY to advance")
+            if phase == 7:
                 required = {"snapshot_id", "snapshot_digest", "authorization_id"}
                 if not required.issubset(evidence):
-                    raise ValidationError("phase 10 requires exact Snapshot ID, digest and existing SCC authorization ID")
+                    raise ValidationError("phase 7 (A8) requires exact Snapshot ID, digest and SCC authorization ID")
                 snapshot = conn.execute(
                     "SELECT project_id,route,digest,status FROM design_snapshots WHERE snapshot_id=?",
                     (evidence["snapshot_id"],),
                 ).fetchone()
                 if snapshot is None:
-                    raise NotFoundError("A11 Snapshot not found")
+                    raise NotFoundError("A8 Snapshot not found")
                 if (snapshot["project_id"] != project_id or snapshot["route"] != route
                         or snapshot["digest"] != evidence["snapshot_digest"]):
-                    raise ConflictError("A11 authorization must bind the exact Snapshot for this project and route")
+                    raise ConflictError("A8 authorization must bind the exact Snapshot for this project and route")
                 self.authorize_execution(snapshot_id=evidence["snapshot_id"],
                                          snapshot_digest=evidence["snapshot_digest"],
                                          authorization_id=evidence["authorization_id"])
-            if phase == 11:
-                required = {"continuity_decision", "evidence_refs"}
+            if phase == 10:
+                required = {"snapshot_id", "snapshot_digest", "acceptance_id"}
                 if not required.issubset(evidence):
-                    raise ValidationError("phase 11 requires a continuity decision and evidence references")
+                    raise ValidationError("phase 10 (A11) requires exact Snapshot and SCC acceptance references")
                 accepted = conn.execute(
                     """SELECT 1
                        FROM design_acceptance a
@@ -403,9 +403,22 @@ class DesignStandardStore:
                      evidence["snapshot_digest"]),
                 ).fetchone()
                 if accepted is None:
-                    raise ConflictError(
-                        "phase 11 requires accepted evidence for the exact Snapshot, project and route"
-                    )
+                    raise ConflictError("A11 requires accepted evidence for the exact Snapshot, project and route")
+            if phase == 11:
+                required = {"continuity_decision", "evidence_refs", "previous_phase_digest"}
+                if not required.issubset(evidence):
+                    raise ValidationError("phase 11 (A12) requires continuity decision, predecessor digest and evidence references")
+                prior_acceptance = conn.execute(
+                    "SELECT evidence_digest,status FROM design_phase_evidence "
+                    "WHERE project_id=? AND route='A' AND phase=10",
+                    (project_id,),
+                ).fetchone()
+                if prior_acceptance is None or prior_acceptance["status"] != "READY":
+                    raise ConflictError("A12 requires the accepted A11 QCID/acceptance evidence")
+                if prior_acceptance["evidence_digest"] != evidence["previous_phase_digest"]:
+                    raise ConflictError("A12 predecessor digest does not match the immutable A11 acceptance evidence")
+                if evidence["continuity_decision"] not in {"CONTINUE", "REPLAN", "CLOSE"}:
+                    raise ValidationError("A12 continuity_decision must be CONTINUE, REPLAN or CLOSE")
             evidence_id = new_id("phase_evidence")
             conn.execute("INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
                          (evidence_id, project_id, route, phase, status, evidence_json,
