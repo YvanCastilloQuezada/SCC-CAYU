@@ -533,3 +533,10 @@ Pruebas nuevas: `cayu-app/tests/test_specification_service.py` cubre construcci�
 `compile_and_execute_specification_engineering()` en `cayu-app/operations/specification_service.py` reutiliza el `AgentDirector` y `compile_specification_prompt_plan()` existentes para generar el plan inmutable a partir de contexto, ruta, secciones y referencias confiables; después pasa el mismo plan a `execute_specification_engineering()`. El composition root exporta la función. Una prueba verifica que no se sustituya ni reconstruya el plan entre compilación y ejecución.
 
 **Estado:** interfaz de handoff implementada; caller automático desde el ciclo de vida aún no identificado/conectado. Readback remoto autenticado SCC SQLite pendiente. CI del HEAD nuevo pendiente; no se declara aceptación E2E.
+
+
+## 23. Readback remoto autenticado del Design Artifact SCC
+
+SCC incorpora `GET /v1/design/artifacts/{artifact_id}`, protegido por `design:read`. `DesignStandardStore.get_artifact()` recupera el registro SQLite y verifica el digest del contenido persistido. El cliente workload añade token efímero también a la lectura. El servicio compara artifact ID, proyecto, tipo, digest canónico, referencias de evidencia y estado DRAFT contra el recibo del coordinador.
+
+**Estado:** código y pruebas de store/transporte/servicio incorporados. Falta validar el HEAD exacto en CI y configurar explícitamente `design:read` para el principal workload de lectura. No se afirma una prueba HTTP integrada contra un deployment SCC real.
