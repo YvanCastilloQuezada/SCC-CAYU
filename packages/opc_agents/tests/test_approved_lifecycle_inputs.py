@@ -75,7 +75,9 @@ def _provider(bundle=None, capability_resolver=None):
         intake_resolver=lambda payload: intake,
         capability_resolver=capability_resolver or (
             lambda kind, ref, project_id: {
-                "ref": ref, "status": "APPROVED", "content_digest": "a" * 64,
+                "ref": ref, "project_id": project_id, "version": "1.0.0",
+                "status": "APPROVED", "approval_ref": f"scc:approval:{kind}:1",
+                "content_digest": "a" * 64,
             }
         ),
         director=AgentDirector(),
@@ -117,6 +119,25 @@ def test_provider_rejects_agent_absent_from_catalog():
 def test_provider_rejects_unresolved_or_unapproved_model_policy_or_tools():
     provider = _provider(capability_resolver=lambda kind, ref, project_id: None)
     with pytest.raises(LifecyclePreparationError, match="cannot be resolved"):
+        provider(_context())
+
+
+def test_provider_rejects_capability_from_another_project():
+    provider = _provider(capability_resolver=lambda kind, ref, project_id: {
+        "ref": ref, "project_id": "other-project", "version": "1.0.0",
+        "status": "APPROVED", "approval_ref": "scc:approval:1",
+        "content_digest": "a" * 64,
+    })
+    with pytest.raises(LifecyclePreparationError, match="scope or identity mismatch"):
+        provider(_context())
+
+
+def test_provider_rejects_capability_without_exact_approval_binding():
+    provider = _provider(capability_resolver=lambda kind, ref, project_id: {
+        "ref": ref, "project_id": project_id, "version": "1.0.0",
+        "status": "APPROVED", "content_digest": "a" * 64,
+    })
+    with pytest.raises(LifecyclePreparationError, match="approval_ref"):
         provider(_context())
 
 
