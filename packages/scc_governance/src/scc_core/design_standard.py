@@ -399,6 +399,7 @@ class DesignStandardStore:
         content_digest = hashlib.sha256(content_json.encode("utf-8")).hexdigest()
         owner = _required(owner_id, "owner_id")
         with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
             # Exact-content retries are idempotent. A changed specification digest
             # creates a new append-only version; an identical retry reuses its ID.
             existing = conn.execute(
@@ -412,6 +413,7 @@ class DesignStandardStore:
                     raise ConflictError(
                         "identical design artifact content was submitted with different evidence references"
                     )
+                conn.commit()
                 return str(existing["artifact_id"])
             row = conn.execute("SELECT COALESCE(MAX(version),0) AS v FROM design_artifacts WHERE project_id=? AND artifact_type=?",
                                (project_id, kind)).fetchone()
@@ -420,6 +422,7 @@ class DesignStandardStore:
             conn.execute("INSERT INTO design_artifacts VALUES(?,?,?,?,?,?,?,?,?,?)",
                          (artifact_id, project_id, kind, version, content_json, content_digest,
                           owner, _json(refs), review_status, utc_now()))
+            conn.commit()
             return artifact_id
 
     def review_artifact(self, *, artifact_id: str, reviewer_id: str,
