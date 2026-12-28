@@ -71,3 +71,24 @@ Después puede pasar el resultado de `build_opc_transversal_handlers()` como `op
 ## Verificación
 
 Las pruebas de unidad cubren el uso de APIs inyectadas, la coincidencia de alcance del proyecto y la obligatoriedad de las referencias autoritativas. No prueban todavía el composition root ni el ciclo de vida de un worker residente.
+
+
+## Worker transversal
+
+TransversalAgentWorker consume el event store SQLite ya existente desde un proceso supervisado independiente del servidor HTTP SCC.
+
+- run_once() procesa un lote acotado de eventos con entregas PENDING.
+- run_forever() implementa polling supervisable y parada cooperativa.
+- Las entregas FAILED no se reintentan en cada poll; requieren dispatch_pending(..., retry_failed=True) después de corregir la causa.
+- recover_interrupted(older_than=...) es explícito: el operador elige un cutoff ISO-8601 con zona horaria para no reclamar trabajo que pueda seguir activo.
+- El worker no atiende solicitudes HTTP, no llama a CAYU, no autoriza y no crea otra cola.
+
+El worker queda como primitiva ejecutable por un supervisor externo. No se instala un daemon ni se conecta todavía al composition root productivo.
+
+### Pendientes
+
+1. Inyección de handlers en el composition root real y apertura del mismo SQLite canónico SCC.
+2. Productor lifecycle después de persistencia/read-back, con mapping ruta/fase/etapa respaldado por contrato.
+3. Política operativa de recuperación y supervisión.
+4. API del Cockpit respaldada por estado real.
+5. Pruebas multiproceso de claim, reinicio y separación HTTP/worker.
