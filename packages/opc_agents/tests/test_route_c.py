@@ -94,7 +94,7 @@ def test_route_c_requires_new_and_existing_workstreams_and_shared_owners():
 def test_route_c_rejects_orphan_dependencies_and_partition_drift():
     invalid = (
         RouteCWorkstream("new", "NEW", "owner", "scope", ("missing",)),
-        RouteCWorkstream("old", "EXISTING", "owner", "scope"),
+        RouteCWorkstream("old", "EXISTING", "owner", "scope", existing_asset_id="asset-old"),
     )
     with pytest.raises(RouteCValidationError, match="unknown dependency"):
         build_route_c_dossier(phase_input(1, workstreams=invalid))
