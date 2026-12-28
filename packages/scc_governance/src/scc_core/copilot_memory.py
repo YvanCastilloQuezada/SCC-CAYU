@@ -305,6 +305,48 @@ class CopilotMemoryStore:
             conn.commit()
             return message
 
+    def begin_turn(self, *, session_id: str, principal_id: str, idempotency_key: str, user_message: str) -> dict[str, Any]:
+        owner = self._principal(principal_id)
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
+            raise ValidationError("idempotency_key must contain 1..128 characters")
+        if not isinstance(user_message, str) or not user_message.strip() or len(user_message) > _MAX_CONTENT_CHARS:
+            raise ValidationError("user_message must contain 1..12000 characters")
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            session = conn.execute("SELECT status FROM copilot_sessions WHERE session_id=? AND principal_id=?", (session_id, owner)).fetchone()
+            if session is None: raise NotFoundError("Copilot session not found")
+            if session["status"] != "ACTIVE": raise ConflictError("Copilot session is archived")
+            key = idempotency_key.strip()
+            existing = conn.execute("SELECT * FROM copilot_turns WHERE session_id=? AND idempotency_key=?", (session_id, key)).fetchone()
+            if existing is not None:
+                if existing["user_message"] != user_message: raise ConflictError("idempotency key reused with different Copilot turn")
+                conn.commit()
+                if existing["state"] == "COMPLETED": return {"state": "COMPLETED", "response_content": existing["response_content"], "replayed": True}
+                raise ConflictError("Copilot turn is already processing; duplicate execution refused")
+            now = utc_now()
+            sequence = conn.execute("SELECT COALESCE(MAX(sequence),0)+1 AS next FROM copilot_messages WHERE session_id=?", (session_id,)).fetchone()["next"]
+            conn.execute("INSERT INTO copilot_messages VALUES(?,?,?,?,?,?,?)", (new_id("cpm"), session_id, sequence, "user", user_message, key, now))
+            conn.execute("INSERT INTO copilot_turns(session_id,idempotency_key,user_message,state,response_content,created_at,updated_at) VALUES(?,?,?,'RUNNING',NULL,?,?)", (session_id, key, user_message, now, now))
+            conn.execute("UPDATE copilot_sessions SET updated_at=? WHERE session_id=?", (now, session_id))
+            conn.commit()
+            return {"state": "RUNNING", "response_content": None, "replayed": False}
+
+    def complete_turn(self, *, session_id: str, principal_id: str, idempotency_key: str, response_content: str) -> None:
+        owner = self._principal(principal_id)
+        if not isinstance(response_content, str) or not response_content.strip() or len(response_content) > _MAX_CONTENT_CHARS:
+            raise ValidationError("response_content must contain 1..12000 characters")
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            turn = conn.execute("SELECT t.state FROM copilot_turns t JOIN copilot_sessions s ON s.session_id=t.session_id WHERE t.session_id=? AND t.idempotency_key=? AND s.principal_id=?", (session_id, idempotency_key, owner)).fetchone()
+            if turn is None: raise NotFoundError("Copilot turn not found")
+            if turn["state"] == "COMPLETED": conn.commit(); return
+            sequence = conn.execute("SELECT COALESCE(MAX(sequence),0)+1 AS next FROM copilot_messages WHERE session_id=?", (session_id,)).fetchone()["next"]
+            now = utc_now()
+            conn.execute("INSERT INTO copilot_messages VALUES(?,?,?,?,?,?,?)", (new_id("cpm"), session_id, sequence, "assistant", response_content, None, now))
+            conn.execute("UPDATE copilot_turns SET state='COMPLETED',response_content=?,updated_at=? WHERE session_id=? AND idempotency_key=? AND state='RUNNING'", (response_content, now, session_id, idempotency_key))
+            conn.execute("UPDATE copilot_sessions SET updated_at=? WHERE session_id=?", (now, session_id))
+            conn.commit()
+
     @staticmethod
     def _message(row: sqlite3.Row) -> StoredCopilotMessage:
         return StoredCopilotMessage(
