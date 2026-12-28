@@ -16,11 +16,9 @@ from scc_core.store import SQLiteStore
 from scc_core.transversal_agent_handlers import (
     build_opc_transversal_handlers,
     build_transversal_copilot_handler,
-)
-from scc_core.transversal_agents import (
-    TransversalAgentCoordinator,
     build_transversal_coordinator as build_scc_transversal_coordinator,
 )
+from scc_core.transversal_agents import TransversalAgentCoordinator
 
 from .agent_director import AgentDirector, ContextOverlay, ProjectContext
 
