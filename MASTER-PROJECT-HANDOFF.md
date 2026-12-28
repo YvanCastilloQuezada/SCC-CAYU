@@ -3131,3 +3131,16 @@ Tras CI verde:
 5. Extender y validar los adaptadores A/B/C respetando sus precondiciones y sin saltar gates.
 
 PR #1 permanece como línea canónica, abierta y Draft. No fusionar ni habilitar producción por la mera incorporación de este código.
+
+
+
+### Corrección de test heredado Specification Engineering — 28-12-2026
+
+El workflow #52255011092 falló durante la colección de OPC Agents porque `test_specification_engineering_e2e.py` todavía importaba `SpecificationBundleStore`, eliminado por duplicar la persistencia canónica. El test también simulaba estados ACCEPTED y recibos en memoria; no probaba la ejecución real de CAYU ni la aceptación SCC. Se eliminó para no mantener una falsa E2E ni una dependencia a un almacén no canónico.
+
+La cobertura actual está distribuida entre:
+- pruebas unitarias de contribuciones, análisis y adaptadores A3/B4/C7;
+- prueba multiproceso real de worker CAYU + SCC HTTP + DesignStandardStore SQLite para publicación DRAFT y readback;
+- pruebas separadas de gates A11/A12 y aceptación SCC.
+
+El nuevo workflow posterior a la eliminación debe terminar 4/4 antes de declarar validado el HEAD. El fallo anterior es un import residual de test; no se debe relajar el API ni restaurar el almacén paralelo para ocultarlo.
