@@ -47,6 +47,7 @@ class SpecificationRequirement:
     depends_on: tuple[str, ...] = ()
     interface_refs: tuple[str, ...] = ()
     component_dependency_refs: tuple[str, ...] = ()
+    component_dependency_set_declared: bool = False
     migration_steps: tuple[str, ...] = ()
     rollback_steps: tuple[str, ...] = ()
 
@@ -66,6 +67,8 @@ class SpecificationRequirement:
             object.__setattr__(
                 self, field, _items(getattr(self, field), field, required=False)
             )
+        if type(self.component_dependency_set_declared) is not bool:
+            raise SpecificationContributionError("component_dependency_set_declared must be boolean")
 
 
 @dataclass(frozen=True)
@@ -137,7 +140,12 @@ class SpecificationContribution:
                                    _required(self.existing_asset_id, "existing_asset_id"))
 
     def canonical_payload(self) -> dict:
-        return asdict(self)
+        payload = asdict(self)
+        # Keep old v1 digests stable: the additive flag is serialized only when true.
+        for requirement in payload["requirements"]:
+            if not requirement.get("component_dependency_set_declared", False):
+                requirement.pop("component_dependency_set_declared", None)
+        return payload
 
     @property
     def digest_sha256(self) -> str:

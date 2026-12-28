@@ -339,26 +339,30 @@ def analyze_specification_bundle(
         baseline_ref = baseline.source_ref
         baseline_digest = baseline.digest_sha256
         components = {item["component_ref"]: item for item in baseline.components}
-        assets = {
-            asset: item for item in baseline.components for asset in item.get("asset_refs", ())
-        }
+        assets = {asset: item for item in baseline.components for asset in item.get("asset_refs", ())}
+        asset_components = {asset: item["component_ref"] for asset, item in assets.items()}
         interfaces = {item["interface_ref"]: item for item in baseline.interfaces}
         workstreams = {item["workstream_id"]: item for item in baseline.workstreams}
+        declared_target_components = {
+            ref for item in bundle.contributions for requirement in item.requirements
+            for ref in requirement.component_refs
+        }
         kinds = {item.workstream_kind for item in bundle.contributions if item.workstream_kind}
         if bundle.route == "C" and kinds != {"NEW", "EXISTING", "SHARED"}:
             impact_blocker(
                 "ROUTE_C_WORKSTREAM_PARTITION_INCOMPLETE",
                 "Route C specification must preserve NEW, EXISTING and SHARED as distinct workstreams.",
             )
-        affected_existing: set[str] = set()
-        unknown_compatibility = False
 
         for contribution in bundle.contributions:
-            if bundle.route == "B" and contribution.existing_asset_id not in assets:
-                impact_blocker(
-                    "EXISTING_ASSET_NOT_IN_BASELINE",
-                    "Route B existing_asset_id does not resolve to an SCC-baselined component.",
-                )
+            existing_asset_component = None
+            if bundle.route == "B":
+                existing_asset_component = asset_components.get(contribution.existing_asset_id)
+                if existing_asset_component is None:
+                    impact_blocker(
+                        "EXISTING_ASSET_NOT_IN_BASELINE",
+                        "Route B existing_asset_id does not resolve to one SCC-baselined component.",
+                    )
             if bundle.route == "C":
                 workstream = workstreams.get(contribution.workstream_id)
                 if (
@@ -375,9 +379,21 @@ def analyze_specification_bundle(
                             "WORKSTREAM_ASSET_MISMATCH",
                             "Existing/shared asset differs from the approved Route C baseline.",
                         )
+                    else:
+                        existing_asset_component = asset_components.get(contribution.existing_asset_id)
+                        if existing_asset_component is None:
+                            impact_blocker(
+                                "WORKSTREAM_ASSET_NOT_IN_BASELINE",
+                                "Existing/shared workstream asset does not resolve to one baseline component.",
+                            )
 
             for requirement in contribution.requirements:
                 requirement_components = set(requirement.component_refs)
+                if existing_asset_component:
+                    requirement_components.add(existing_asset_component)
+                existing_components_for_requirement: set[str] = set()
+                interface_refs = set(getattr(requirement, "interface_refs", ()))
+
                 for component_ref in sorted(requirement_components):
                     component = components.get(component_ref)
                     is_new = bundle.route == "A" or (
@@ -390,42 +406,85 @@ def analyze_specification_bundle(
                             requirement.requirement_id,
                         )
                         continue
-                    impact_type = "ADD" if component is None else "MODIFY"
+
+                    baseline_dependencies = set(component.get("dependency_refs", ())) if component else set()
+                    target_dependencies = set(getattr(requirement, "component_dependency_refs", ()))
+                    dependency_set_declared = bool(
+                        getattr(requirement, "component_dependency_set_declared", False)
+                        or target_dependencies
+                    )
+                    if dependency_set_declared:
+                        unresolved_dependencies = target_dependencies - (set(components) | declared_target_components)
+                        if unresolved_dependencies:
+                            impact_blocker(
+                                "TARGET_DEPENDENCY_NOT_DECLARED",
+                                f"TO-BE dependencies for {component_ref} reference components absent from the baseline and target bundle: {sorted(unresolved_dependencies)}.",
+                                requirement.requirement_id,
+                            )
+
+                    if component is not None:
+                        existing_components_for_requirement.add(component_ref)
+                        interface_refs.update(component.get("interface_refs", ()))
                     impact_items.append({
                         "requirement_id": requirement.requirement_id,
                         "component_ref": component_ref,
-                        "impact_type": impact_type,
+                        "impact_type": "MODIFY" if component else "ADD",
                         "workstream_id": contribution.workstream_id,
                         "workstream_kind": contribution.workstream_kind,
                         "baseline_source_ref": component.get("source_ref", "") if component else "",
                         "baseline_source_digest_sha256": component.get("source_digest_sha256", "") if component else "",
+                        "as_is": None if component is None else {
+                            "version": component["version"],
+                            "dependency_refs": sorted(baseline_dependencies),
+                            "interface_refs": sorted(component.get("interface_refs", ())),
+                        },
+                        "to_be": {
+                            "component_dependency_refs": sorted(target_dependencies) if dependency_set_declared else None,
+                            "interface_refs": sorted(requirement.interface_refs),
+                            "migration_steps": list(requirement.migration_steps),
+                            "rollback_steps": list(requirement.rollback_steps),
+                        },
                         "evidence_refs": list(requirement.source_refs),
                     })
+
                     if component is not None:
-                        affected_existing.add(component_ref)
-                        baseline_dependencies = set(component.get("dependency_refs", ()))
-                        target_dependencies = set(getattr(requirement, "component_dependency_refs", ()))
-                        if target_dependencies:
+                        if dependency_set_declared:
+                            added_dependencies = target_dependencies - baseline_dependencies
+                            removed_dependencies = baseline_dependencies - target_dependencies
                             impact_items.append({
                                 "requirement_id": requirement.requirement_id,
                                 "component_ref": component_ref,
                                 "impact_type": "DEPENDENCY_DELTA",
-                                "added_dependencies": sorted(target_dependencies - baseline_dependencies),
-                                "removed_dependencies": sorted(baseline_dependencies - target_dependencies),
+                                "added_dependencies": sorted(added_dependencies),
+                                "removed_dependencies": sorted(removed_dependencies),
                             })
+                            if removed_dependencies and not requirement.migration_steps:
+                                impact_blocker(
+                                    "DEPENDENCY_REMOVAL_MIGRATION_MISSING",
+                                    f"Removing dependencies from {component_ref} requires explicit migration steps.",
+                                    requirement.requirement_id,
+                                )
                         elif baseline_dependencies:
-                            findings.append(_finding(
+                            impact_findings.append(_finding(
                                 bundle.digest_sha256, "REVIEW", "DEPENDENCY_TARGET_UNSPECIFIED",
                                 (requirement.requirement_id,),
-                                f"TO-BE component dependencies are not declared for {component_ref}.",
+                                f"TO-BE component dependencies are not declared for {component_ref}; AS-IS dependencies cannot be assumed unchanged.",
                             ))
 
-                interface_refs = set(getattr(requirement, "interface_refs", ()))
-                for component_ref in requirement_components & set(components):
-                    interface_refs.update(components[component_ref].get("interface_refs", ()))
                 for interface_ref in sorted(interface_refs):
                     interface = interfaces.get(interface_ref)
                     if interface is None:
+                        is_new_interface = bundle.route == "A" or (
+                            bundle.route == "C" and contribution.workstream_kind == "NEW"
+                        )
+                        if is_new_interface:
+                            impact_items.append({
+                                "requirement_id": requirement.requirement_id,
+                                "interface_ref": interface_ref,
+                                "impact_type": "ADD_INTERFACE",
+                                "evidence_refs": list(requirement.source_refs),
+                            })
+                            continue
                         impact_blocker(
                             "INTERFACE_NOT_IN_BASELINE",
                             f"Interface {interface_ref} is absent from the approved AS-IS baseline.",
@@ -451,11 +510,12 @@ def analyze_specification_bundle(
                         "depends_on_requirement_id": dependency,
                     })
 
+                existing_interface_refs = interface_refs & set(interfaces)
                 matching_tests = [
                     item for item in baseline.tests
                     if (
-                        set(item.get("component_refs", ())) & (requirement_components & affected_existing)
-                        or set(item.get("interface_refs", ())) & interface_refs
+                        set(item.get("component_refs", ())) & existing_components_for_requirement
+                        or set(item.get("interface_refs", ())) & existing_interface_refs
                     )
                 ]
                 for test in matching_tests:
@@ -475,27 +535,26 @@ def analyze_specification_bundle(
                             requirement.requirement_id,
                         )
 
-                existing_affected = bool(requirement_components & affected_existing)
-                requires_regression = intent in {"BUGFIX", "REFACTOR", "HOTFIX", "DEPRECATE"}
-                if existing_affected and requires_regression and not matching_tests:
+                requires_regression = bool(existing_components_for_requirement or existing_interface_refs)
+                if requires_regression and not matching_tests:
                     impact_blocker(
                         "REGRESSION_COVERAGE_MISSING",
-                        "Affected existing component has no passing baseline regression test.",
+                        "Every changed existing component or interface requires at least one passing baseline regression test.",
                         requirement.requirement_id,
                     )
-                if intent == "HOTFIX" and existing_affected and not getattr(requirement, "rollback_steps", ()):
+                if intent == "HOTFIX" and existing_components_for_requirement and not requirement.rollback_steps:
                     impact_blocker(
                         "HOTFIX_ROLLBACK_MISSING",
                         "HOTFIX requires explicit rollback steps for affected existing components.",
                         requirement.requirement_id,
                     )
-                if intent == "DEPRECATE" and interface_refs and not getattr(requirement, "migration_steps", ()):
+                if intent == "DEPRECATE" and existing_interface_refs and not requirement.migration_steps:
                     impact_blocker(
                         "DEPRECATION_MIGRATION_MISSING",
                         "DEPRECATE requires explicit migration steps for affected interfaces.",
                         requirement.requirement_id,
                     )
-                if intent == "REFACTOR" and interface_refs:
+                if intent == "REFACTOR" and existing_interface_refs:
                     impact_blocker(
                         "REFACTOR_COMPATIBILITY_UNPROVEN",
                         "REFACTOR cannot converge without verified target interface contracts.",
@@ -504,7 +563,7 @@ def analyze_specification_bundle(
 
         if any(item.severity == "BLOCKER" for item in impact_findings):
             impact_status = "BLOCKED"
-        elif unknown_compatibility:
+        elif unknown_compatibility or any(item.severity == "REVIEW" for item in impact_findings):
             impact_status = "REVIEW_REQUIRED"
         else:
             impact_status = "READY_FOR_SCC_REVIEW"

@@ -312,6 +312,20 @@ def test_route_c_baseline_and_bundle_require_all_three_workstreams():
             },
         ),
         workstreams=workstreams,
+        tests=(
+            {
+                "test_ref": "test:existing-regression",
+                "component_refs": ("component:existing",), "interface_refs": (),
+                "source_ref": "test-artifact:existing", "source_digest_sha256": "b" * 64,
+                "status": "PASS",
+            },
+            {
+                "test_ref": "test:shared-regression",
+                "component_refs": ("component:shared",), "interface_refs": (),
+                "source_ref": "test-artifact:shared", "source_digest_sha256": "c" * 64,
+                "status": "PASS",
+            },
+        ),
     )
     assert len(baseline.digest_sha256) == 64
     new = SpecificationContribution(
@@ -340,3 +354,80 @@ def test_route_c_baseline_and_bundle_require_all_three_workstreams():
     ).impact_status == "READY_FOR_SCC_REVIEW"
     with pytest.raises(SpecificationContributionError, match="NEW, EXISTING and SHARED"):
         assemble_specification_bundle((new, existing))
+
+
+
+def test_feature_change_to_existing_component_requires_passing_regression():
+    from dataclasses import replace
+
+    baseline = replace(route_b_baseline(), tests=())
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), baseline=baseline, change_intent="FEATURE",
+    )
+    assert analysis.impact_status == "BLOCKED"
+    assert any(item.code == "REGRESSION_COVERAGE_MISSING" for item in analysis.impact_findings)
+
+
+def test_impact_report_exposes_explicit_as_is_and_to_be_component_state():
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), baseline=route_b_baseline(), change_intent="BUGFIX",
+    )
+    change = next(item for item in analysis.impact_items if item.get("impact_type") == "MODIFY")
+    assert change["as_is"] == {
+        "version": "1.0.0",
+        "dependency_refs": ["component:db"],
+        "interface_refs": ["interface:auth"],
+    }
+    assert change["to_be"]["component_dependency_refs"] == ["component:db"]
+
+
+def test_target_dependency_must_resolve_to_baseline_or_target_component():
+    from dataclasses import replace
+
+    original_bundle = route_b_bundle()
+    original = original_bundle.contributions[0]
+    requirement = replace(
+        original.requirements[0], component_dependency_refs=("component:missing",),
+    )
+    contribution_item = replace(original, requirements=(requirement,))
+    bundle = assemble_specification_bundle((contribution_item,))
+    analysis = analyze_specification_bundle(
+        bundle, baseline=route_b_baseline(), change_intent="FEATURE",
+    )
+    assert analysis.impact_status == "BLOCKED"
+    assert any(item.code == "TARGET_DEPENDENCY_NOT_DECLARED" for item in analysis.impact_findings)
+
+
+def test_explicit_dependency_removal_requires_migration_steps():
+    from dataclasses import replace
+
+    original_bundle = route_b_bundle()
+    original = original_bundle.contributions[0]
+    requirement = replace(
+        original.requirements[0], component_dependency_refs=(),
+        component_dependency_set_declared=True, migration_steps=(),
+    )
+    contribution_item = replace(original, requirements=(requirement,))
+    bundle = assemble_specification_bundle((contribution_item,))
+    analysis = analyze_specification_bundle(
+        bundle, baseline=route_b_baseline(), change_intent="REFACTOR",
+    )
+    assert analysis.impact_status == "BLOCKED"
+    assert any(item.code == "DEPENDENCY_REMOVAL_MIGRATION_MISSING" for item in analysis.impact_findings)
+
+    migrated_requirement = replace(requirement, migration_steps=("Migrate consumers before removal.",))
+    migrated_bundle = assemble_specification_bundle((replace(original, requirements=(migrated_requirement,)),))
+    migrated_analysis = analyze_specification_bundle(
+        migrated_bundle, baseline=route_b_baseline(), change_intent="REFACTOR",
+    )
+    assert not any(
+        item.code == "DEPENDENCY_REMOVAL_MIGRATION_MISSING"
+        for item in migrated_analysis.impact_findings
+    )
+
+
+def test_legacy_contribution_digest_omits_default_dependency_declaration_flag():
+    bundle = route_b_bundle()
+    requirement_payload = bundle.contributions[0].canonical_payload()["requirements"][0]
+    assert "component_dependency_set_declared" not in requirement_payload
+    assert verify_specification_bundle(bundle)
