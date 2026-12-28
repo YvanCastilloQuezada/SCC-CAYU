@@ -113,3 +113,65 @@ def test_preparation_bundle_rejects_missing_provenance():
 def test_dispatchable_resource_type_is_not_accepted_by_domain_validator():
     with pytest.raises(ValidationError, match="unsupported"):
         validate_governance_resource("execution_authorization", {}, project_id="p-1")
+
+
+def prompt_policy(project_id="p-1"):
+    return {
+        "schema_version": "1.0.0",
+        "policy_id": "prompt-policy-1",
+        "project_id": project_id,
+        "evaluator_id": "opc.prompt_manifest_validator",
+        "evaluator_version": "1.0.0",
+        "checks": [
+            {"check_id": check_id, "required": True, "parameters": {}}
+            for check_id in (
+                "identity_layer_present", "project_context_present",
+                "specialized_directives_present", "task_and_acceptance_present",
+                "authority_boundary_present", "untrusted_input_boundary_present",
+                "no_permission_escalation", "project_scope_bound",
+                "manifest_digest_valid",
+            )
+        ],
+        "effective_from": "2026-12-28T00:00:00Z",
+        "effective_until": None,
+        "provenance": provenance(),
+    }
+
+
+def test_prompt_validation_policy_accepts_closed_v1_contract():
+    from scc_core.governance_resource_schemas import validate_prompt_validation_policy
+
+    result = validate_prompt_validation_policy(prompt_policy(), project_id="p-1")
+    assert result["evaluator_id"] == "opc.prompt_manifest_validator"
+    assert len(result["checks"]) == 9
+
+
+@pytest.mark.parametrize("mutation,match", [
+    (lambda p: p.update({"unexpected": True}), "unsupported fields"),
+    (lambda p: p.update({"project_id": "p-2"}), "scope mismatch"),
+    (lambda p: p.update({"evaluator_id": "arbitrary.python"}), "unsupported"),
+    (lambda p: p.update({"evaluator_version": "latest"}), "semantic version"),
+    (lambda p: p.update({"effective_from": "2026-12-28T00:00:00"}), "timezone"),
+    (lambda p: p.update({"effective_until": "2026-12-27T00:00:00Z"}), "later than"),
+    (lambda p: p.update({"checks": []}), "non-empty"),
+    (lambda p: p["checks"][0].update({"required": False}), "must be required"),
+    (lambda p: p["checks"][0].update({"parameters": {"expression": "1+1"}}), "must be empty"),
+    (lambda p: p["checks"][0].update({"check_id": "execute_arbitrary_code"}), "unsupported"),
+    (lambda p: p["checks"].append(p["checks"][0]), "must be unique"),
+    (lambda p: p["provenance"].update({"source_digest": "not-a-digest"}), "SHA-256"),
+])
+def test_prompt_validation_policy_rejects_invalid_contract(mutation, match):
+    from scc_core.governance_resource_schemas import validate_prompt_validation_policy
+
+    value = prompt_policy()
+    mutation(value)
+    with pytest.raises(ValidationError, match=match):
+        validate_prompt_validation_policy(value, project_id="p-1")
+
+
+def test_governance_resource_dispatch_accepts_prompt_policy_type():
+    value = prompt_policy()
+    result = validate_governance_resource(
+        "prompt_validation_policy_revision", value, project_id="p-1"
+    )
+    assert result["policy_id"] == "prompt-policy-1"
