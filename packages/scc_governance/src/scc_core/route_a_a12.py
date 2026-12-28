@@ -47,6 +47,10 @@ def accept_route_a_execution(
 
     Each durable step is replayable. Existing records are reused only when their
     immutable identity and evidence match; conflicts fail closed.
+
+    Actor values must be AuthenticatedPrincipal instances produced by the host's
+    trusted principal resolver. Constructing these DTOs from request/body strings
+    is not authentication and is not an acceptable application integration.
     """
     required = {
         "database": database, "project_id": project_id, "request_id": request_id,
