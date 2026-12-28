@@ -17,7 +17,8 @@ RUN pip install --no-cache-dir gunicorn==23.0.0 \\
     && pip install --no-cache-dir ./packages/scc_governance \\
     && pip install --no-cache-dir ./packages/opc_agents
 
-ENV SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3
+ENV SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3 \\
+    SCC_TRANSVERSAL_COMPOSITION_FACTORY=opc_agents.transversal_runtime:build_transversal_coordinator
 USER 10002:10002
 EXPOSE 8001
 CMD ["gunicorn", "--bind", "0.0.0.0:8001", "--workers", "2", "--threads", "4", "--timeout", "30", "scc_core.server:create_deployment_app()"]
