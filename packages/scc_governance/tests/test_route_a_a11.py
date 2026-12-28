@@ -175,7 +175,11 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                 )
                 evidence = {"review_id": review_id, "evidence_refs": ["test:A9"]}
             elif index == 9:
-                evidence = {"technical_specification": "baseline spec", "evidence_refs": ["test:A10"]}
+                evidence = {
+                    "technical_specification": "baseline spec",
+                    "evidence_refs": ["test:A10"],
+                    "request_id": request_id,
+                }
                 evidence_json = json.dumps(evidence, ensure_ascii=False, sort_keys=True,
                                            separators=(",", ":"), allow_nan=False)
                 evidence_digest = hashlib.sha256(evidence_json.encode("utf-8")).hexdigest()
