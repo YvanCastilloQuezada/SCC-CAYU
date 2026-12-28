@@ -91,4 +91,104 @@ def adapt_route_a_blueprint(
         ) from exc
 
 
+
+def adapt_route_b_dossier(
+    bundle: SpecificationBundle,
+    native_input: Any,
+) -> Any:
+    """Apply specialist requirements to native Route B B4 and invoke its builder.
+
+    B4 is the only supported Route B stage: the shared bundle does not contain
+    the source-specific inputs required to construct B1-B3 or B5-B7.
+    Evidence references must already be present in the native B4 evidence
+    register. This adapter never creates evidence or grants execution rights.
+    """
+    from dataclasses import replace
+    import json
+
+    from .route_b import (
+        RouteBInput,
+        build_route_b_dossier,
+    )
+
+    if not isinstance(bundle, SpecificationBundle) or bundle.route != "B":
+        raise SpecificationRouteAdapterError(
+            "Route B requires a validated B specification bundle"
+        )
+    if not isinstance(native_input, RouteBInput) or native_input.stage != 4:
+        raise SpecificationRouteAdapterError(
+            "Route B specification adapter only supports B4"
+        )
+    if (bundle.project_id, bundle.request_id) != (
+        native_input.project_id, native_input.request_id
+    ):
+        raise SpecificationRouteAdapterError(
+            "bundle and native Route B project/request identity differ"
+        )
+
+    contributions = tuple(bundle.contributions)
+    asset_ids = {item.existing_asset_id for item in contributions if item.existing_asset_id}
+    if asset_ids != {native_input.product_id}:
+        raise SpecificationRouteAdapterError(
+            "bundle and native Route B existing asset identity differ"
+        )
+
+    source_refs = {
+        ref
+        for contribution in contributions
+        for ref in (
+            *contribution.evidence_refs,
+            *(ref for requirement in contribution.requirements for ref in requirement.source_refs),
+        )
+    }
+    registered_refs = {
+        item.source_ref for item in native_input.evidence
+        if isinstance(item.source_ref, str) and item.source_ref.strip()
+    }
+    missing = source_refs - registered_refs
+    if missing:
+        raise SpecificationRouteAdapterError(
+            "bundle evidence is absent from the native evidence register: "
+            + ", ".join(sorted(missing))
+        )
+
+    serialized = [
+        {
+            "requirement_id": item.requirement_id,
+            "statement": item.statement,
+            "requirement_type": item.requirement_type,
+            "priority": item.priority,
+            "source_refs": list(item.source_refs),
+            "acceptance_criteria": list(item.acceptance_criteria),
+            "verification_method": item.verification_method,
+            "component_refs": list(item.component_refs),
+            "depends_on": list(item.depends_on),
+        }
+        for contribution in contributions
+        for item in contribution.requirements
+    ]
+    deliverables = dict(native_input.deliverables)
+    deliverables["requirements_baseline"] = json.dumps(
+        serialized, ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    )
+    evidence_refs = {
+        key: tuple(value)
+        for key, value in native_input.deliverable_evidence_refs.items()
+    }
+    evidence_refs["requirements_baseline"] = tuple(sorted(
+        set(evidence_refs.get("requirements_baseline", ())) | source_refs
+    ))
+    adapted = replace(
+        native_input,
+        deliverables=deliverables,
+        deliverable_evidence_refs=evidence_refs,
+    )
+    try:
+        return build_route_b_dossier(adapted)
+    except Exception as exc:
+        raise SpecificationRouteAdapterError(
+            f"native Route B B4 validation rejected adapted requirements: {exc}"
+        ) from exc
+
+
 __all__ = ["SpecificationRouteAdapterError", "adapt_route_a_blueprint", "adapt_route_b_dossier"]
