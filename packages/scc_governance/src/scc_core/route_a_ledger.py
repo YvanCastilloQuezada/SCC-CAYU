@@ -284,6 +284,8 @@ class SQLiteRouteALedger:
         if auth_phase is None or auth_phase.state != "ACCEPTED" or not auth_phase.evidence_json:
             raise RouteALedgerError("A9 requires the accepted A8 authorization and its persisted evidence")
         auth_evidence = json.loads(auth_phase.evidence_json)
+        if hashlib.sha256(auth_phase.evidence_json.encode("utf-8")).hexdigest() != auth_phase.digest_sha256:
+            raise RouteALedgerError("A8 persisted authorization evidence digest is invalid")
         from .execution_governance import ExecutionGovernanceStore
         governance = ExecutionGovernanceStore(self._database)
         authorization = governance.get_authorization(evidence["authorization_id"])
@@ -335,6 +337,8 @@ class SQLiteRouteALedger:
         if a9 is None or a9.state != "ACCEPTED" or not a9.evidence_json:
             raise RouteALedgerError("A10 requires the accepted A9 dispatch/execution evidence")
         a9_evidence = json.loads(a9.evidence_json)
+        if hashlib.sha256(a9.evidence_json.encode("utf-8")).hexdigest() != a9.digest_sha256:
+            raise RouteALedgerError("A9 persisted dispatch evidence digest is invalid")
         from .design_standard import DesignStandardStore
         verification = DesignStandardStore(self._database).get_execution_verification(
             verification_id=evidence["verification_id"]
@@ -392,6 +396,8 @@ class SQLiteRouteALedger:
             raise RouteALedgerError("A12 requires accepted A11 QCID and SCC acceptance")
         if evidence["previous_phase_digest"] != a11.digest_sha256:
             raise RouteALedgerError("A12 predecessor digest does not match accepted A11")
+        if a11.evidence_json and hashlib.sha256(a11.evidence_json.encode("utf-8")).hexdigest() != a11.digest_sha256:
+            raise RouteALedgerError("A11 persisted acceptance evidence digest is invalid")
         payload = dict(evidence)
         payload["request_id"] = request_id
         canonical = json.dumps(payload, ensure_ascii=False, sort_keys=True,
