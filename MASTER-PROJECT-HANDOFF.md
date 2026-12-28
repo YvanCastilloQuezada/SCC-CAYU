@@ -2616,3 +2616,14 @@ Se corrigió el bloque de registro de agentes y se ordenaron los imports. Commit
 El workflow `52190892587` terminó con CAYU App fallido (104 passed, 6 failed), mientras OPC Agents, SCC Governance y SCC container pasaron. El log mostró cuatro regresiones del fixture anterior por acceso directo a `request.options` cuando los requests sintéticos legacy no exponen ese atributo. También mostró dos fallos de schema porque los IDs `E2E-BA-001` y `E2E-SA-001` no cumplen el patrón contractual de identificador.
 
 Se cambió el acceso a metadata a `getattr(request, "options", {})` y se corrigieron los IDs a `E2EBA-001` y `E2ESA-001`. Commits: `2e34ec60`, `5b5b6886`. El siguiente CI todavía debe validar estos cambios. La generación multi-especialista y la validación estructural permanecen parciales hasta que pasen las pruebas; la trazabilidad automática requisito → prueba → evidencia y el E2E integral siguen pendientes.
+
+
+## 2026-12-28 — Registro durable Stage 2 Route A incorporado; CI pendiente
+
+Se implementó `SQLitePreinvestmentStore` sobre el mismo archivo SQLite de `SQLiteGovernanceStore`. Persiste y recupera el contenido tipado completo de `PreinvestmentDossier` y `PreinvestmentReview`, con append-only, verificación de digest, identidad exacta de proyecto/solicitud, replay idempotente y binding inmutable de revisión a decisión humana SCC.
+
+`LifecycleGovernanceService` ahora ofrece persistencia del dossier/review, binding con la transición SCC y recuperación de ambos objetos solo después de verificar la decisión humana APPROVED, su digest, el alcance Route A Stage 2 y la transición durable. Se añadieron pruebas de reapertura SQLite, integridad y rechazo de binding/identidad discordantes.
+
+El código y las pruebas están en la PR #1, rama `feature/opc-agent-catalog-v1`. CI debe validar el HEAD que contiene todos los commits de este incremento; no se atribuye aprobación de un SHA anterior.
+
+**Siguiente paso:** después de CI verde, conectar el propietario real del workflow Route A para recuperar Stage 2 desde el registro canónico y construir el `BlueprintInput` tipado que consume el adaptador Route A. Probar la recuperación tras reinicio y mantener la revisión SCC de Stage 3 separada. PR Draft; sin merge ni ejecución productiva.
