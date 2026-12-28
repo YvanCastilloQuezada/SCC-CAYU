@@ -3212,3 +3212,12 @@ El servidor SCC puede cargar el factory mediante `SCC_TRANSVERSAL_COMPOSITION_FA
 Prueba nueva de composición: `packages/opc_agents/tests/test_transversal_runtime.py`. Pruebas SCC nuevas: `packages/scc_governance/tests/test_transversal_worker_runtime.py`; además se amplió el contrato del Prompt Director.
 
 **Pendiente de aceptación:** CI del nuevo HEAD; despliegue de un worker separado con configuración real del proveedor; prueba integrada publish→persist→consume→result→restart/recovery; y prueba concurrente contra el servidor HTTP real para asegurar que el worker no introduce callbacks síncronos que bloqueen SCC. No afirmar E2E ni habilitar producción hasta disponer de esa evidencia.
+
+
+## Servicio Compose aislado para worker transversal — 2026-12-28
+
+Se añadió `scc-transversal-worker` a `compose.yaml`, bajo el perfil opt-in `transversal-worker`. No arranca con el despliegue normal. Usa la misma imagen SCC, el mismo volumen `scc_data` y exactamente `/var/lib/scc/scc.sqlite3` que la API; depende de la healthcheck SCC y ejecuta el entrypoint `scc-transversal-worker` en proceso separado.
+
+La identidad del worker se fija como `scc-transversal-worker-01`; el factory canónico es `opc_agents.transversal_runtime:build_transversal_coordinator`. El perfil requiere que el archivo `.env` contenga `SCC_MODEL_BASE_URL`, `SCC_MODEL_NAME` y las credenciales/proveedor que requiera el gateway. Si no existe proveedor o el modelo no está disponible, el proceso debe fallar al iniciar. No se añadió fallback simulado.
+
+**Activación deliberada:** `docker compose --profile transversal-worker up -d scc scc-transversal-worker`. No activar todavía en entorno productivo: el productor de preparación real no está inyectado en la composición normal de `create_deployment_app()`, y la publicación Copilot requiere resolver fase/etapa autoritativas. El worker no inventa eventos; permanece sin trabajo hasta que SCC publique uno. No hay ejecución CAYU, autorización ni dispatch en este perfil.
