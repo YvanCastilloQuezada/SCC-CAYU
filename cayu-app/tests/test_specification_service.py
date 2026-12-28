@@ -471,3 +471,132 @@ def test_scc_a6_handoff_rejects_a_different_task_even_with_recomputed_envelope_d
                 scc_design_client=client,
             )
         )
+
+
+def test_a7_publication_persists_three_typed_drafts_with_exact_scc_context():
+    envelope = _valid_a6_scc_envelope()
+    envelope["route_phase_id"] = "A7"
+    envelope["route_phase_name"] = "DISENO_UX_UI_ARQUITECTURA"
+    progress = envelope["route_progress"]
+    progress_body = dict(progress)
+    progress_body.pop("progress_digest")
+    progress_body["next_phase_id"] = "A7"
+    progress_body["accepted_count"] = 6
+    progress_body["phases"][5]["state"] = "ACCEPTED"
+    progress_body["phases"][5]["digest_sha256"] = "6" * 64
+    progress_body["phases"][6]["state"] = "PENDING"
+    progress["next_phase_id"] = "A7"
+    progress["accepted_count"] = 6
+    progress["phases"][5]["state"] = "ACCEPTED"
+    progress["phases"][5]["digest_sha256"] = "6" * 64
+    progress["phases"][6]["state"] = "PENDING"
+    progress["progress_digest"] = _digest(progress_body)
+    envelope_body = dict(envelope)
+    envelope_body.pop("context_digest")
+    envelope["context_digest"] = _digest(envelope_body)
+
+    persisted = {}
+    client = SimpleNamespace()
+
+    async def read_context(**kwargs):
+        assert kwargs["target_phase_id"] == "A7"
+        return envelope
+
+    async def submit(payload):
+        artifact_id = "artifact-" + payload["artifact_type"].lower()
+        persisted[artifact_id] = payload
+        return {"artifact_id": artifact_id}
+
+    async def readback(artifact_id):
+        payload = persisted[artifact_id]
+        content_json = json.dumps(
+            payload["content"], ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+        return {
+            "artifact_id": artifact_id,
+            "project_id": payload["project_id"],
+            "artifact_type": payload["artifact_type"],
+            "content": payload["content"],
+            "content_digest_sha256": hashlib.sha256(content_json.encode("utf-8")).hexdigest(),
+            "evidence_refs": payload["evidence_refs"],
+            "review_status": "DRAFT",
+        }
+
+    client.get_specification_context = read_context
+    client.record_design_artifact = submit
+    client.get_design_artifact = readback
+
+    receipt = asyncio.run(
+        specification_service.publish_a7_specification_artifacts_from_scc(
+            project_id="project-a6",
+            request_id="request-a6",
+            objective_id="objective-a6",
+            plan_id="plan-a6",
+            task_id="task-a6",
+            artifact_proposals={
+                "UX_UI_DESIGN": {
+                    "ux": "Task journeys", "ui": "Component system",
+                    "accessibility": "WCAG 2.2 AA",
+                    "usability_validation": "Moderated test plan",
+                    "design_system_refs": ["design-system:v1"],
+                },
+                "ARCHITECTURE_DESIGN": {
+                    "architecture": "Modular service architecture",
+                    "architecture_quality_attributes": {
+                        "availability": "99.9%", "latency_p95": "200ms",
+                    },
+                },
+                "ADR_REGISTER": {"adr_refs": ["ADR-001", "ADR-002"]},
+            },
+            evidence_refs=["evidence:a7:design"],
+            scc_design_client=client,
+        )
+    )
+
+    assert [item["artifact_type"] for item in receipt["artifacts"]] == [
+        "UX_UI_DESIGN", "ARCHITECTURE_DESIGN", "ADR_REGISTER",
+    ]
+    assert all(item["review_status"] == "DRAFT" for item in receipt["artifacts"])
+    assert receipt["approval_granted"] is False
+    assert receipt["snapshot_created"] is False
+    assert receipt["execution_authorized"] is False
+    assert all(
+        payload["content"]["route_phase_id"] == "A7"
+        and payload["content"]["request_id"] == "request-a6"
+        for payload in persisted.values()
+    )
+
+
+def test_a7_publication_rejects_incomplete_typed_proposal_before_scc_call():
+    client = SimpleNamespace(
+        get_specification_context=lambda **kwargs: _async_return({})
+    )
+    with pytest.raises(
+        specification_service.SpecificationCoordinationError,
+        match="ADR_REGISTER proposal is missing typed fields",
+    ):
+        asyncio.run(
+            specification_service.publish_a7_specification_artifacts_from_scc(
+                project_id="project-a6",
+                request_id="request-a6",
+                objective_id="objective-a6",
+                plan_id="plan-a6",
+                task_id="task-a6",
+                artifact_proposals={
+                    "UX_UI_DESIGN": {
+                        "ux": "Task journeys", "ui": "Component system",
+                        "accessibility": "WCAG 2.2 AA",
+                        "usability_validation": "Moderated test plan",
+                        "design_system_refs": ["design-system:v1"],
+                    },
+                    "ARCHITECTURE_DESIGN": {
+                        "architecture": "Modular architecture",
+                        "architecture_quality_attributes": {"availability": "99.9%"},
+                    },
+                    "ADR_REGISTER": {},
+                },
+                evidence_refs=["evidence:a7:design"],
+                scc_design_client=client,
+            )
+        )
