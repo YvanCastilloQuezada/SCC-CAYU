@@ -19,9 +19,8 @@ from .models import new_id, utc_now
 DESIGN_PHASES = (
     "INTAKE", "DISCOVERY", "PREFEASIBILITY", "FEASIBILITY",
     "INVESTMENT_DECISION", "PRODUCT_DEFINITION", "UX_UI_ARCHITECTURE",
-    "SECURITY_INTEGRATION_TESTS", "FORMAL_DESIGN_REVIEW",
-    "TECHNICAL_SPECIFICATION_BASELINE", "SCC_AUTHORIZATION_CAYU_EXECUTION",
-    "VERIFICATION_ACCEPTANCE_OPERATION",
+    "SNAPSHOT_AUTHORIZATION", "DISPATCH_EXECUTION", "RESULTS_EVIDENCE",
+    "QCID_ACCEPTANCE", "REPLANNING_CONTINUITY",
 )
 DESIGN_ARTIFACTS = (
     "PRODUCT_BRIEF", "REQUIREMENTS_SPECIFICATION", "UX_UI_DESIGN",
@@ -38,24 +37,17 @@ ROUTES = {"A", "B", "C", "Q"}
 ROUTE_PHASES = {route: DESIGN_PHASES for route in ROUTES}
 PHASE_REQUIRED_FIELDS = {
     0: {"mandate", "sponsor", "problem_statement", "evidence_refs"},
-    1: {"research_findings", "user_segments", "alternatives", "research_sources",
-        "sample_size", "confidence", "limitations", "evidence_refs"},
-    2: {"options", "constraints", "preliminary_cost", "preliminary_risk",
-        "cost_range", "benefit_hypothesis", "option_comparison", "evidence_refs"},
-    3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment",
-        "total_cost_of_ownership", "dependencies", "sensitivity_analysis", "delivery_capacity", "evidence_refs"},
-    4: {"decision_ref", "decision", "rationale", "decision_criteria",
-        "rejected_options", "conditions", "decision_owner", "evidence_refs"},
-    5: {"requirements", "scope", "success_metrics", "out_of_scope",
-        "acceptance_criteria", "prioritization", "traceability", "evidence_refs"},
-    6: {"ux", "ui", "architecture", "adr_refs", "accessibility",
-        "usability_validation", "architecture_quality_attributes", "design_system_refs", "evidence_refs"},
-    7: {"threat_model", "integration_contracts", "test_strategy",
-        "data_classification", "security_controls", "privacy_assessment",
-        "failure_modes", "observability", "evidence_refs"},
-    8: {"review_id", "evidence_refs"},
-    9: {"technical_specification", "implementation_plan", "baseline_acceptance_criteria",
-        "release_strategy", "rollback_strategy", "resource_baseline", "change_control", "evidence_refs"},
+    1: {"research_findings", "user_segments", "alternatives", "research_sources", "sample_size", "confidence", "limitations", "evidence_refs"},
+    2: {"options", "constraints", "preliminary_cost", "preliminary_risk", "cost_range", "benefit_hypothesis", "option_comparison", "evidence_refs"},
+    3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment", "total_cost_of_ownership", "dependencies", "sensitivity_analysis", "delivery_capacity", "evidence_refs"},
+    4: {"decision_ref", "decision", "rationale", "decision_criteria", "rejected_options", "conditions", "decision_owner", "evidence_refs"},
+    5: {"requirements", "scope", "success_metrics", "out_of_scope", "acceptance_criteria", "prioritization", "traceability", "evidence_refs"},
+    6: {"ux", "ui", "architecture", "adr_refs", "accessibility", "usability_validation", "architecture_quality_attributes", "design_system_refs", "evidence_refs"},
+    7: {"snapshot_id", "snapshot_digest", "authorization_id"},
+    8: {"authorization_id", "intent_id", "task_id", "runtime_name", "runtime_execution_id", "request_digest", "executor_id", "fencing_token", "evidence_refs"},
+    9: {"verification_id", "authorization_id", "intent_id", "snapshot_id", "snapshot_digest", "receipt_ref", "evidence_digest", "evidence_refs"},
+    10: {"snapshot_id", "snapshot_digest", "acceptance_id"},
+    11: {"continuity_decision", "evidence_refs", "previous_phase_digest"},
 }
 ROUTE_INTAKE_FIELDS = {"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams", "Q": "quality_signal"}
 PHASE_ENUMS = {
@@ -558,7 +550,7 @@ class DesignStandardStore:
                 (project_id, route),
             ).fetchall()
             phase_map = {row["phase"]: row["status"] for row in phases}
-            missing = [phase for phase in range(8) if phase_map.get(phase) != "READY"]
+            missing = [phase for phase in range(7) if phase_map.get(phase) != "READY"]
             if missing:
                 raise ConflictError(f"formal review requires phases 0-7 READY for route {route}: {missing}")
             artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest,owner_id FROM design_artifacts WHERE project_id=?",
@@ -609,7 +601,7 @@ class DesignStandardStore:
                     "evidence": json.loads(r["evidence_json"]), "recorded_by": r["recorded_by"],
                 } for r in phases
             }
-            missing_phases = [p for p in range(10) if phase_map.get(p) != "READY"]
+            missing_phases = [p for p in range(7) if phase_map.get(p) != "READY"]
             if missing_phases: raise ConflictError(f"baseline blocked; phases not READY: {missing_phases}")
             artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest FROM design_artifacts WHERE project_id=?",
                                      (project_id,)).fetchall()
