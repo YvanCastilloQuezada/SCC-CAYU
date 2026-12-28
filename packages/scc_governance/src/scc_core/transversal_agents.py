@@ -125,6 +125,29 @@ class TransversalAgentEventStore:
             c.execute("BEGIN IMMEDIATE")
             cur=c.execute("UPDATE transversal_agent_deliveries SET state='RUNNING',attempt=attempt+1,updated_at=? WHERE event_id=? AND agent_role=? AND state IN ('PENDING','FAILED')",(datetime.now(timezone.utc).isoformat(),event_id,role))
             c.commit(); return cur.rowcount==1
+    def recover_interrupted(self, *, older_than: str) -> int:
+        """Requeue deliveries left RUNNING before an operator-supplied UTC cutoff.
+
+        Recovery is explicit: callers must choose a cutoff long enough to avoid
+        reclaiming work that may still be executing in another process.
+        """
+        cutoff=_req(older_than,"older_than")
+        try:
+            parsed=datetime.fromisoformat(cutoff.replace("Z","+00:00"))
+            if parsed.tzinfo is None: raise ValueError
+        except ValueError as exc:
+            raise TransversalAgentError("older_than must be an offset-aware ISO-8601 timestamp") from exc
+        with self._db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            cur=c.execute(
+                """UPDATE transversal_agent_deliveries
+                   SET state='PENDING',error='Recovered after interrupted RUNNING delivery',updated_at=?
+                   WHERE state='RUNNING' AND updated_at < ?""",
+                (datetime.now(timezone.utc).isoformat(),parsed.astimezone(timezone.utc).isoformat()),
+            )
+            c.commit()
+            return cur.rowcount
+
     def finish(self,event_id,role,output=None,error=None):
         value=dict(output or {})
         if not isinstance(value,dict): raise TransversalAgentError("agent output must be an object")
