@@ -643,16 +643,16 @@ def test_route_a_stage4_builder_uses_only_recovered_approved_stage3(tmp_path):
         dossier_id="DOSSIER-STAGE4-INPUT", review=stage4_review,
     )
     stage4_decision = lifecycle.governance_store.record_decision(
-        credential="owner", decision_id="DEC-STAGE4-INPUT",
-        idempotency_key="decision-stage4-input",
+        credential="owner", decision_id="DEC-STAGE4-APPROVAL",
+        idempotency_key="decision-stage4-approval",
         project_id=feasibility.project_id, request_id=feasibility.request_id,
         route="A", stage=4, dossier_digest_sha256=feasibility.digest_sha256,
         decision="APPROVED", rationale="Human SCC approved exact Stage 4 feasibility.",
     )
     lifecycle.advance(
         credential="owner", route="A", dossier=feasibility, review=stage4_review,
-        decision_id=stage4_decision.decision_id, transition_id="TR-STAGE4-INPUT",
-        idempotency_key="transition-stage4-input",
+        decision_id=stage4_decision.decision_id, transition_id="TR-STAGE4-APPROVAL",
+        idempotency_key="transition-stage4-approval",
     )
     lifecycle.bind_route_a_stage4_review_to_decision(
         credential="owner", review_id=stage4_review.review_id,
