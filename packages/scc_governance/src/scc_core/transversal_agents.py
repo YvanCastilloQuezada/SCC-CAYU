@@ -41,6 +41,7 @@ class TransversalLifecycleEvent:
     evidence_refs: tuple[str, ...]
     payload: dict[str, Any]
     created_at: str
+    recipient_roles: tuple[str, ...] = AGENT_ROLES
 
     @classmethod
     def build(cls, **v: Any):
@@ -68,10 +69,17 @@ class TransversalLifecycleEvent:
         if snap is not None and (not isinstance(snap,str) or len(snap)!=64 or any(c not in "0123456789abcdef" for c in snap.lower())): raise TransversalAgentError("snapshot digest must be SHA-256")
         auth=v.get("authorization_id")
         if auth is not None: auth=_req(auth,"authorization_id")
+        raw_roles=v.get("recipient_roles", EVENT_RECIPIENT_ROLES.get(data["event_type"], AGENT_ROLES))
+        if not isinstance(raw_roles,(tuple,list)) or not raw_roles:
+            raise TransversalAgentError("recipient_roles must be a non-empty role list")
+        roles=tuple(dict.fromkeys(_req(role,"recipient_role").upper() for role in raw_roles))
+        if any(role not in AGENT_ROLES for role in roles):
+            raise TransversalAgentError("recipient_roles contains an unknown role")
         return cls(**data,route_id=route,enterprise_stage=stage,lifecycle_stage_id=lifecycle,
                    snapshot_digest_sha256=snap.lower() if snap else None,authorization_id=auth,
                    artifact_refs=refs["artifact_refs"],evidence_refs=refs["evidence_refs"],
-                   payload=payload,created_at=_req(v.get("created_at") or datetime.now(timezone.utc).isoformat(),"created_at"))
+                   payload=payload,created_at=_req(v.get("created_at") or datetime.now(timezone.utc).isoformat(),"created_at"),
+                   recipient_roles=roles)
 
 @dataclass(frozen=True, slots=True)
 class AgentDelivery:
@@ -145,6 +153,7 @@ class TransversalAgentEventStore:
         data=json.loads(row["envelope_json"])
         data["artifact_refs"]=tuple(data["artifact_refs"])
         data["evidence_refs"]=tuple(data["evidence_refs"])
+        data["recipient_roles"]=tuple(data.get("recipient_roles", AGENT_ROLES))
         return TransversalLifecycleEvent(**data)
 
     def list_deliveries(self,event_id):
