@@ -243,3 +243,8 @@ Se endureció `accept_route_a_execution()`: dejó de aceptar `verified_by` y `ac
 Esta mejora cierra la aceptación de strings directos en el contrato Python, pero **no completa el wiring de aplicación**: no se ha localizado un caller de producción que recupere dos identidades autenticadas y componga el coordinador. Tampoco convierte `AuthenticatedPrincipal` en un mecanismo de autenticación por sí mismo. No se añadió endpoint, proveedor de identidad ni permiso nuevo. CI queda pendiente para el HEAD resultante.
 
 Commits de código y pruebas: `2e344af1bcbc8152991ed51d3ed306a444772fd9`, `6dc757a4fc20522c7bc2244df5801817add23c88`, `868f8c4480d15751f0358f088c312762e276f342`, `febe75665a3efbe9a14b8ee679b63adc7a5cd659`.
+
+
+### Corrección de parametrización de pruebas Route A — 2026-12-28
+
+CI del commit `63f65fa7da542a76e8107061b03e7e3b49fd85ad` encontró un error de colección preexistente en `test_route_a_ledger.py`: `@pytest.mark.parametrize("bad_digest", ...)` estaba asociado a la prueba de separación de actores, que no recibe ese argumento, en lugar de la prueba de digest canónico. Se movió el decorador a `test_route_a_rejects_noncanonical_phase_digest`; no se alteró lógica de producción ni el criterio de independencia. Corrección: `fc5f1e7b467160b5e48ebe11bf8d89453b48c9e7`. CI para este HEAD quedó encolado (run 3693) al verificarlo; resultado pendiente.
