@@ -295,3 +295,31 @@ The provider's strict `capability_resolver` interface is a fail-closed contract,
 
 No adapters are fabricated and no lifecycle preparation activation is permitted.
 
+## 15. Prompt-validation policy — implementation contract and gate (2026-12-28)
+
+The source audit confirms that `prompt_validation_policy_ref` is mandatory in the v1 preparation bundle but is not consumed by the current provider, lifecycle adapter, `GovernedAgentPreparation` or `AgentDirector.compile_prompt()`. Existing `PromptTestResult` checks are fixed structural checks; they are not an evaluator for a separately approved policy.
+
+### Required separation of responsibilities
+
+1. **Resolve policy:** SCC's approved-resource resolver must resolve the exact project-scoped resource revision, content digest, approval and revocation/effective state. The bundle reference alone is not proof of approval.
+2. **Evaluate policy:** a policy-owned evaluator must evaluate the exact generated prompt manifest(s) and their bound project/request/agent/catalog/overlay/context digests. It must return a typed result; an LLM-produced self-assessment cannot be the sole pass authority.
+3. **Record evidence:** preparation evidence must bind the exact policy resource ID, revision, digest, approval reference, evaluator identity/version, evaluated manifest IDs/digests and per-check results. Any change in policy or manifest creates a different preparation evidence digest.
+4. **Gate readiness:** preparation may be marked ready for SCC review only when both existing structural checks and all required policy checks pass. Missing evaluator, unsupported policy version, incomplete result, mismatch or evaluator error must fail closed.
+5. **Preserve authority:** evaluator PASS means only that the declared prompt checks passed. It does not approve the prompt, agent, profile, bundle, tools, execution or dispatch. SCC retains the human/governance decision.
+
+### Required evaluator contract before code integration
+
+A future adapter must expose a narrow typed operation equivalent to:
+
+- input: exact policy content and binding; immutable prompt manifest content/digest; project/request/agent identity; catalog, overlay and context digests;
+- output: policy reference/revision/digest; evaluator ID/version; manifest ID/digest; deterministic check identifiers and boolean outcomes; structured findings; canonical result digest;
+- invariants: reject cross-project or cross-request scope, unknown checks, missing mandatory checks, duplicate check IDs, stale policy, changed manifest digest, untrusted policy content, and partial/ambiguous results.
+
+The adapter must be supplied by the owner of the policy implementation and invoked by the preparation composition root. Do not put arbitrary policy code from a JSON resource through `eval`, dynamic imports or shell execution. A declarative policy schema with a closed set of versioned checks is preferable; each check must have a deterministic implementation and explicit version.
+
+### Current decision
+
+No policy owner/evaluator was found in the inspected repository. The existing competence evaluation runner is for agent/model competence fixtures and is not a prompt-policy evaluator; reusing it would conflate distinct contracts. No generic policy engine or second registry is justified by current evidence.
+
+**Implementation remains blocked.** Do not add a guessed evaluator, do not silently drop `prompt_validation_policy_ref`, and do not mark preparation ready from the existing structural checks alone. The next implementation must begin only after the policy's owner, supported schema/check vocabulary and deterministic evaluator contract are accepted. The provider omission is recorded as a defect to fix together with that integration, not by adding a metadata-only field.
+
