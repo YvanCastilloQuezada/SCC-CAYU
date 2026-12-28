@@ -276,6 +276,10 @@ class SQLiteRouteALedger:
         }
         if not isinstance(evidence, dict) or not required.issubset(evidence):
             raise RouteALedgerError("A9 dispatch evidence is incomplete")
+        if not isinstance(evidence["evidence_refs"], list) or not evidence["evidence_refs"] or any(
+            not isinstance(ref, str) or not ref.strip() for ref in evidence["evidence_refs"]
+        ):
+            raise RouteALedgerError("A9 evidence_refs must contain non-empty evidence references")
         auth_phase = self.get(project_id=project_id, request_id=request_id, phase_id="A8")
         if auth_phase is None or auth_phase.state != "ACCEPTED" or not auth_phase.evidence_json:
             raise RouteALedgerError("A9 requires the accepted A8 authorization and its persisted evidence")
@@ -323,6 +327,7 @@ class SQLiteRouteALedger:
         required = {
             "verification_id", "authorization_id", "intent_id", "snapshot_id",
             "snapshot_digest", "receipt_ref", "evidence_digest", "evidence_refs",
+            "task_id", "runtime_execution_id", "request_digest",
         }
         if not isinstance(evidence, dict) or not required.issubset(evidence):
             raise RouteALedgerError("A10 results/evidence record is incomplete")
@@ -347,6 +352,12 @@ class SQLiteRouteALedger:
             or evidence["snapshot_id"] != json.loads(self.get(
                 project_id=project_id, request_id=request_id, phase_id="A8"
             ).evidence_json).get("snapshot_id")
+            or evidence["snapshot_digest"] != json.loads(self.get(
+                project_id=project_id, request_id=request_id, phase_id="A8"
+            ).evidence_json).get("snapshot_digest")
+            or evidence["task_id"] != a9_evidence.get("task_id")
+            or evidence["runtime_execution_id"] != a9_evidence.get("runtime_execution_id")
+            or evidence["request_digest"] != a9_evidence.get("request_digest")
             or evidence["receipt_ref"] != f"cayu-evidence:{evidence['intent_id']}"
             or not isinstance(verified, dict)
             or verified.get("receipt_ref") != evidence["receipt_ref"]
