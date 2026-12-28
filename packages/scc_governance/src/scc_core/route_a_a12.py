@@ -1,4 +1,4 @@
-"""Route A A11: durable execution verification and independent SCC acceptance."""
+"""Route A A11: durable execution verification and independent QCID/SCC acceptance; A12 records continuity."""
 from __future__ import annotations
 
 import hashlib
