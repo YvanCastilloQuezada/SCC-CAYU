@@ -2980,3 +2980,12 @@ La inspección de código confirma que el ledger Route A contiene A1–A12 y que
 `RouteAGovernanceService` ya envuelve las puertas de ledger. No se encontró su ruta HTTP en `api.py`; no agregar otra puerta. El faltante es el productor de evidencia/caller de aplicación: obtener ProjectContext y referencias de fuentes SCC autorizadas, compilar con Agent Director, ejecutar la tarea CAYU existente, publicar el artefacto DRAFT y persistir evidencia de fase validada sin que el agente se autoapruebe.
 
 `DesignStandardStore.record_phase()` valida/persiste; no es productor ni orquestador. Hasta localizar el owner real del ciclo de solicitud/proyecto y su contrato de contexto, no introducir llamadas artificiales en `build_app()` o `LifecycleGovernanceService.advance()`. No aprobar, crear Snapshot, autorizar ni despachar.
+
+ 
+## 24.83 — Separación de funciones en aceptación Route A (2026-12-28)
+
+Se rectifica el criterio de actor del gate `SQLiteRouteALedger.accept_design_phase()`. La igualdad entre `recorded_by` y `decided_by` propuesta en una nota intermedia era contraria al principio de revisión independiente. El criterio implementado es ahora `recorded_by != decided_by`: quien registra la evidencia no puede ser quien acepta la fase en nombre de SCC.
+
+El gate conserva las comprobaciones de evidencia READY, digest exacto, proyecto, ruta y ordinal canónico, además de las validaciones particulares A8–A10. Se incorporó una prueba negativa que rechaza la misma identidad para ambos roles. El servicio `RouteAGovernanceService` documenta correctamente cobertura A1–A10.
+
+**Límite:** comparar identificadores no autentica a la persona decisora. La futura composición HTTP debe resolver el principal confiable y derivar `decided_by` del principal, no del body. No se añadió endpoint, permiso ni aprobación automática. La prueba queda pendiente de CI del HEAD final.
