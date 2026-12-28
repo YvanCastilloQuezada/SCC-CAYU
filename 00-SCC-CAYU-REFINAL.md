@@ -3016,3 +3016,16 @@ Se retiraron `SpecificationBundleStore` y su test aislado. Esa implementación c
 Se añadió una prueba de integración que compone un plan inmutable, ejecuta dos especialistas mediante el worker nativo separado, publica el artefacto en un proceso SCC HTTP independiente con workload HMAC, y exige readback desde SQLite SCC con digest, referencias, propietario y estado DRAFT coincidentes.
 
 **Estado:** código, pruebas y documentación incorporados en PR #1; CI del HEAD resultante pendiente. Hasta que el job CAYU App y el workflow completo terminen SUCCESS, no declarar validada la frontera HTTP. Esta prueba no conecta todavía al caller empresarial propietario de A6/A7; el contexto del proyecto y las secciones deben seguir procediendo de una fuente SCC confiable. No se aprueba, crea Snapshot, autoriza, despacha ni habilita producción.
+
+
+
+## 24.85 — Corrección de test heredado y estado CI — 2026-12-28
+
+El workflow #52255011092 detectó una referencia residual después de retirar el almacén paralelo: `packages/opc_agents/tests/test_specification_engineering_e2e.py` todavía importaba `SpecificationBundleStore` y los adaptadores heredados `route_a_adapter/route_b_adapter/route_c_adapter`. Ese test simulaba aceptaciones y recibos en memoria; no ejecutaba SCC, CAYU ni el DesignStandardStore canónico. No era una E2E empresarial real y no debía conservarse como evidencia.
+
+Se eliminó el test heredado. La cobertura vigente queda separada:
+- Pruebas de adaptadores nativos A3/B4/C7 y análisis estructural en `packages/opc_agents/tests`.
+- Prueba real de publicación/readback OPC → SCC HTTP/SQLite en `cayu-app/tests/test_specification_contribution_worker.py`.
+- Aceptación y autorización siguen fuera de este flujo de contribución.
+
+El fallo CI #52255011092 fue de colección de tests por import residual, no de la API workload ni del E2E nuevo. Se requiere workflow nuevo sobre el HEAD posterior a la eliminación. No declarar verde hasta completar los cuatro jobs.
