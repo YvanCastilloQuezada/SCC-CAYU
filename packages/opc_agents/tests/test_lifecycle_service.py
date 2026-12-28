@@ -544,11 +544,14 @@ def test_route_a_stage4_builder_uses_only_recovered_approved_stage3(tmp_path):
     from test_specification_route_adapters import _bundle
     from test_product_blueprint import sample_input as blueprint_sample_input
     from opc_agents.blueprint_store import SQLiteBlueprintStore
+    from opc_agents.feasibility_store import SQLiteFeasibilityStore
     from opc_agents.product_blueprint import (
         ArchitectureComponent, GateStatus, ReviewDecision, ViabilityAssessment,
         record_blueprint_review,
     )
-    from opc_agents.feasibility import build_feasibility_dossier
+    from opc_agents.feasibility import (
+        build_feasibility_dossier, FeasibilityReviewDecision, record_feasibility_review,
+    )
     from test_feasibility import sample_input as feasibility_sample_input
 
     stage2_lifecycle, persisted_stage2, stage2_decision, dossier = (
@@ -559,6 +562,7 @@ def test_route_a_stage4_builder_uses_only_recovered_approved_stage3(tmp_path):
         stage2_lifecycle.governance_store,
         route_a_store=stage2_lifecycle.route_a_store,
         route_a_blueprint_store=SQLiteBlueprintStore(database),
+        route_a_feasibility_store=SQLiteFeasibilityStore(database),
     )
     base = blueprint_sample_input()
     native = replace(
@@ -624,3 +628,45 @@ def test_route_a_stage4_builder_uses_only_recovered_approved_stage3(tmp_path):
     assert feasibility.project_id == blueprint.project_id
     assert feasibility.request_id == blueprint.request_id
     assert feasibility.funding_authorized is False
+
+    lifecycle.persist_route_a_stage4_feasibility(
+        dossier_id="DOSSIER-STAGE4-INPUT", dossier=feasibility,
+    )
+    stage4_review = record_feasibility_review(
+        feasibility, review_id="REV-STAGE4-INPUT",
+        decision=FeasibilityReviewDecision.ACCEPTED,
+        reviewer_ref="human:owner",
+        reviewed_digest_sha256=feasibility.digest_sha256,
+    )
+    lifecycle.persist_route_a_stage4_review(
+        dossier_id="DOSSIER-STAGE4-INPUT", review=stage4_review,
+    )
+    stage4_decision = lifecycle.governance_store.record_decision(
+        credential="owner", decision_id="DEC-STAGE4-INPUT",
+        idempotency_key="decision-stage4-input",
+        project_id=feasibility.project_id, request_id=feasibility.request_id,
+        route="A", stage=4, dossier_digest_sha256=feasibility.digest_sha256,
+        decision="APPROVED", rationale="Human SCC approved exact Stage 4 feasibility.",
+    )
+    lifecycle.advance(
+        credential="owner", route="A", dossier=feasibility, review=stage4_review,
+        decision_id=stage4_decision.decision_id, transition_id="TR-STAGE4-INPUT",
+        idempotency_key="transition-stage4-input",
+    )
+    lifecycle.bind_route_a_stage4_review_to_decision(
+        credential="owner", review_id=stage4_review.review_id,
+        decision_id=stage4_decision.decision_id,
+    )
+    reopened = LifecycleGovernanceService(
+        lifecycle.governance_store,
+        route_a_store=lifecycle.route_a_store,
+        route_a_blueprint_store=SQLiteBlueprintStore(database),
+        route_a_feasibility_store=SQLiteFeasibilityStore(database),
+    )
+    recovered_dossier, recovered_review = reopened.resolve_approved_route_a_stage4(
+        credential="owner", dossier_id="DOSSIER-STAGE4-INPUT",
+        review_id=stage4_review.review_id, decision_id=stage4_decision.decision_id,
+    )
+    assert recovered_dossier == feasibility
+    assert recovered_review == stage4_review
+    assert recovered_dossier.funding_authorized is False
