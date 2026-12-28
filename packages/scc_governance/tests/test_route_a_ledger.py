@@ -424,9 +424,11 @@ def test_a9_and_a10_require_exact_persisted_execution_and_results_evidence(tmp_p
         "request_id": request_id,
     }
     auth_json = json.dumps(auth_evidence, sort_keys=True, separators=(",", ":"))
+    import hashlib
+    auth_digest = hashlib.sha256(auth_json.encode("utf-8")).hexdigest()
     ledger._accept_verified(
         project_id=project_id, request_id=request_id, phase_id="A8",
-        digest_sha256="c" * 64, decided_by="scc", evidence_json=auth_json,
+        digest_sha256=auth_digest, decided_by="scc", evidence_json=auth_json,
     )
     authorization = SimpleNamespace(
         authorization_id="authorization-a8", project_id=project_id,
