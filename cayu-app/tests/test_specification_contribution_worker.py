@@ -308,3 +308,164 @@ def test_specification_worker_executes_task_in_independent_process_and_reopens_s
             assert architect_after_reopen.result["agent_id"] == "sdlc.solution_architect"
         finally:
             asyncio.run(reopened.aclose())
+
+
+def test_project_director_specification_is_published_and_read_back_from_real_scc_process(
+    tmp_path, monkeypatch,
+):
+    import json
+    import os
+    import sqlite3
+
+    from e2e_support.orchestrator import ThreeProcessHarness
+    from e2e_support.runtime import build_app as build_e2e_app
+    from operations.specification_service import compile_and_execute_specification_engineering
+    from scc_core.design_standard import DesignStandardStore
+    from scc_core.motor_registry import MotorRegistry
+    from scc_core.store import SQLiteStore
+
+    scc_database = tmp_path / "scc-specification.sqlite3"
+    cayu_database = tmp_path / "cayu-specification.sqlite3"
+    data_root = tmp_path / "specification-scc-e2e-data"
+    ready_file = tmp_path / "specification-scc-e2e-worker.ready"
+
+    project_id = "PROJECT-SPEC-E2E"
+    request_id = "REQUEST-SPEC-E2E"
+    workload_secret = "specification-e2e-workload-secret-with-32-bytes"
+    bearer_token = "specification-e2e-scc-bearer-token-with-32-bytes"
+    workload_issuer = "scc-workloads"
+    workload_principal = "cayu-specification"
+    motor_id = "cayu-028"
+    key_id = "cayu-specification-key"
+    audience = "scc-workload-api"
+
+    # Seed the canonical SCC project table; the design artifact has a real FK
+    # to this project and is persisted by the deployment's DesignStandardStore.
+    SQLiteStore(scc_database)
+    with sqlite3.connect(scc_database) as connection:
+        connection.execute(
+            "INSERT INTO projects(project_id,name,description,status,created_at) "
+            "VALUES(?,?,?,?,?)",
+            (
+                project_id,
+                "Specification Engineering E2E",
+                "Canonical SCC project fixture",
+                "ACTIVE",
+                "2026-12-28T00:00:00Z",
+            ),
+        )
+
+    MotorRegistry(scc_database).bootstrap_motor_binding(
+        motor_id,
+        "cayu-0.28.0",
+        workload_issuer,
+        workload_principal,
+        created_by="operator:specification-e2e",
+    )
+    key_config = {
+        key_id: {
+            "secret": workload_secret,
+            "issuer": workload_issuer,
+            "principal_id": workload_principal,
+            "motor_id": motor_id,
+            "permissions": ["design:submit", "design:read"],
+        }
+    }
+    environment = os.environ.copy()
+    environment.update({
+        "CAYU_DATABASE_URL": f"sqlite:///{cayu_database}",
+        "SCC_CAYU_E2E_DATA_DIR": str(data_root),
+        "SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE": str(ready_file),
+        "SCC_DATABASE_PATH": str(scc_database),
+        "SCC_API_BEARER_TOKEN": bearer_token,
+        "SCC_WORKLOAD_TOKEN_KEYS": json.dumps(key_config),
+        "SCC_WORKLOAD_TOKEN_AUDIENCE": audience,
+    })
+    monkeypatch.setenv("CAYU_DATABASE_URL", f"sqlite:///{cayu_database}")
+    monkeypatch.setenv("SCC_CAYU_E2E_DATA_DIR", str(data_root))
+    monkeypatch.setenv("SCC_API_BEARER_TOKEN", bearer_token)
+    monkeypatch.setenv("SCC_API_ALLOW_INTERNAL_HTTP", "true")
+    monkeypatch.setenv("SCC_API_TIMEOUT_SECONDS", "5")
+    monkeypatch.setenv("SCC_WORKLOAD_KEY_ID", key_id)
+    monkeypatch.setenv("SCC_WORKLOAD_HMAC_SECRET", workload_secret)
+    monkeypatch.setenv("SCC_WORKLOAD_ISSUER", workload_issuer)
+    monkeypatch.setenv("SCC_WORKLOAD_PRINCIPAL_ID", workload_principal)
+    monkeypatch.setenv("SCC_WORKLOAD_MOTOR_ID", motor_id)
+    monkeypatch.setenv("SCC_WORKLOAD_TOKEN_AUDIENCE", audience)
+
+    sections = (
+        SpecificationSectionRequest(
+            section_id="functional",
+            title="Functional requirements",
+            description="Define functional requirements with traceable evidence.",
+            agent_id="sdlc.business_analyst",
+            deliverables=("typed functional requirements", "evidence register"),
+            acceptance_criteria=("each requirement has evidence and a testable criterion",),
+            source_refs=("evidence:intake-001",),
+        ),
+        SpecificationSectionRequest(
+            section_id="solution-architecture",
+            title="Solution architecture",
+            description="Define component boundaries and verifiable technical interfaces.",
+            agent_id="sdlc.solution_architect",
+            deliverables=("component architecture", "interface requirements"),
+            acceptance_criteria=("each interface has a verifiable contract",),
+            source_refs=("evidence:intake-001",),
+        ),
+    )
+    context = _context()
+    assert context.project_id == project_id
+    assert context.request_id == request_id
+
+    with ThreeProcessHarness(environment=environment) as harness:
+        scc_url = harness.start_scc()
+        monkeypatch.setenv("SCC_API_BASE_URL", scc_url)
+        worker = harness.start_specification_worker()
+        app = build_e2e_app()
+        try:
+            receipt = asyncio.run(
+                compile_and_execute_specification_engineering(
+                    app,
+                    context=context,
+                    route="A",
+                    sections=sections,
+                    model_profile_ref="model-profile:scc-e2e",
+                    policy_ref="scc-policy:specification-e2e",
+                    tools_ref="cayu-tools:specification-e2e",
+                    timeout_seconds=30,
+                    poll_interval_seconds=0.05,
+                )
+            )
+            assert receipt["scc_design_artifact_persisted"] is True
+            assert receipt["scc_design_artifact_readback_verified"] is True
+            assert receipt["contribution_count"] == 2
+            assert receipt["requirement_count"] == 2
+            assert receipt["governance_status"] == "PENDING_SCC_REVIEW"
+            assert receipt["approval_granted"] is False
+            assert receipt["snapshot_created"] is False
+            assert receipt["execution_authorized"] is False
+            for entry in compile_specification_prompt_plan(
+                context,
+                "A",
+                sections,
+                model_profile_ref="model-profile:scc-e2e",
+                policy_ref="scc-policy:specification-e2e",
+                tools_ref="cayu-tools:specification-e2e",
+            ).entries:
+                stored_task = asyncio.run(app.task_store.load_task(entry.assignment.task_id))
+                assert stored_task.status is TaskStatus.COMPLETED
+                assert stored_task.result["agent_id"] == entry.agent_id
+                assert stored_task.result["contribution"]["contributor_agent_id"] == entry.agent_id
+        finally:
+            asyncio.run(app.aclose())
+        assert worker.poll() is None
+
+    persisted = DesignStandardStore(scc_database).get_artifact(
+        artifact_id=receipt["scc_design_artifact_id"]
+    )
+    assert persisted["project_id"] == project_id
+    assert persisted["artifact_type"] == "REQUIREMENTS_SPECIFICATION"
+    assert persisted["owner_id"] == workload_principal
+    assert persisted["review_status"] == "DRAFT"
+    assert persisted["content_digest_sha256"] == receipt["scc_design_artifact_content_digest_sha256"]
+    assert persisted["evidence_refs"] == receipt["scc_design_artifact_evidence_refs"]
