@@ -208,3 +208,11 @@ Reglas implementadas en `CopilotMemoryStore` y `POST /v1/copilot/sessions`:
 **Límite operativo:** un turno que queda `RUNNING` por caída del proceso no se reejecuta automáticamente. Requiere una política de recuperación explícita antes de habilitar workers; reintentar a ciegas podría duplicar una inferencia que sí llegó a ejecutarse. Esta tabla es estado de turnos de Copilot, no un segundo event store ni un broker.
 
 **Integración transversal pendiente:** el evento `COPILOT_QUERY_REQUESTED` no se publica todavía. Falta resolver la fase y etapa empresarial vigentes con evidencia persistida y decidir la semántica asíncrona de respuesta antes de activar el handler COPILOT; no se debe ejecutar el modelo una segunda vez para el mismo turno.
+
+### 11.1 Inspección de turnos y cierre inmutable
+
+Se incorpora `CopilotMemoryStore.get_turn(session_id, principal_id, idempotency_key)` como lectura de estado durable limitada al propietario de la sesión. Devuelve clave, consulta, estado, respuesta y marcas temporales; no reclama, reintenta ni modifica el turno. Un turno `RUNNING` puede inspeccionarse sin habilitar una segunda inferencia. Si la clave no pertenece a una sesión del principal, se responde como no encontrado.
+
+`complete_turn` ahora exige que una repetición de cierre sobre un turno `COMPLETED` aporte exactamente la misma respuesta persistida. Un contenido distinto produce conflicto en lugar de tratarse como éxito silencioso. Esto protege la inmutabilidad del resultado idempotente.
+
+**No equivale a recuperación automática:** el estado `RUNNING` continúa sin mecanismo de takeover. La inspección permite diagnóstico; no prueba que el proveedor de inferencia no haya completado la solicitud. Una futura operación de resolución debe ser explícita, auditada y separada del camino de replay HTTP.
