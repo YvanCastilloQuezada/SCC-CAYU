@@ -54,9 +54,17 @@ def service(tmp_path, principals):
     )
     return LifecycleGovernanceService(
         store,
-        route_a_contracts={1: contract, **{
-            stage: contract for stage in range(2, 11)
-        }},
+        route_a_contracts={
+            **{stage: contract for stage in range(1, 11)},
+            11: LifecycleContract(
+                lambda _dossier: False, lambda _review, _dossier: False,
+                frozenset(), gate_kind="SCC_EXECUTION_AUTHORIZATION",
+            ),
+            12: LifecycleContract(
+                lambda _dossier: False, lambda _review, _dossier: False,
+                frozenset(), gate_kind="INDEPENDENT_VERIFICATION_ACCEPTANCE",
+            ),
+        },
         route_b_contracts={1: contract, **{
             stage: contract for stage in range(2, 8)
         }},
@@ -672,3 +680,31 @@ def test_route_a_stage4_builder_uses_only_recovered_approved_stage3(tmp_path):
     assert recovered_dossier == feasibility
     assert recovered_review == stage4_review
     assert recovered_dossier.funding_authorized is False
+
+
+def test_route_a_contract_catalog_has_twelve_slots_and_dedicated_a11_a12_gates(service):
+    lifecycle, _store = service
+    assert tuple(sorted(lifecycle.route_a_contracts)) == tuple(range(1, 13))
+    assert lifecycle.route_a_contracts[11].gate_kind == "SCC_EXECUTION_AUTHORIZATION"
+    assert lifecycle.route_a_contracts[12].gate_kind == "INDEPENDENT_VERIFICATION_ACCEPTANCE"
+
+
+@pytest.mark.parametrize(
+    ("stage", "gate_name"),
+    [
+        (11, "A11 SCC Snapshot authorization"),
+        (12, "A12 independent verification and acceptance"),
+    ],
+)
+def test_route_a_dedicated_gates_cannot_be_bypassed_through_generic_advance(
+    service, stage, gate_name,
+):
+    lifecycle, _store = service
+    with pytest.raises(LifecycleServiceError, match=gate_name):
+        lifecycle.advance(
+            credential="owner", route="A",
+            dossier=Dossier(stage=stage), review=Review(),
+            decision_id="DEC-DEDICATED-GATE",
+            transition_id=f"TR-A{stage}",
+            idempotency_key=f"transition-a{stage}",
+        )
