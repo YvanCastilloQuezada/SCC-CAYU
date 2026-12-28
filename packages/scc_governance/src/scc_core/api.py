@@ -652,7 +652,7 @@ def _copilot_route(copilot_sessions, principal_id: str, method: str, path: str,
                    query: dict[str, list[str]], body: dict[str, Any]):
     """Principal-scoped Copilot transport; identity comes only from trusted middleware."""
     if method == "POST" and path == "/v1/copilot/sessions":
-        if set(body) - {"title", "project_id"}:
+        if set(body) - {"title", "project_id", "request_id"}:
             raise ValidationError("unsupported Copilot session fields")
         title = body.get("title")
         if not isinstance(title, str):
@@ -663,8 +663,15 @@ def _copilot_route(copilot_sessions, principal_id: str, method: str, path: str,
             or len(project_id) > 128
         ):
             raise ValidationError("project_id must be a non-empty string")
+        request_id = body.get("request_id")
+        if request_id is not None and (
+            not isinstance(request_id, str) or not request_id.strip()
+            or len(request_id) > 128
+        ):
+            raise ValidationError("request_id must be a non-empty string")
         return copilot_sessions.create_session(
-            principal_id=principal_id, title=title, project_id=project_id
+            principal_id=principal_id, title=title, project_id=project_id,
+            request_id=request_id,
         ), "201 Created"
 
     if method == "GET" and path == "/v1/copilot/sessions":
