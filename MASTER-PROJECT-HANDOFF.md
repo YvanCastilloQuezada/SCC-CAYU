@@ -3405,7 +3405,7 @@ Brecha exacta:
 - El endpoint `POST /v1/design/phases` exige principal de `principal_resolver` y permiso `design:manage`; no acepta el token de workload del worker por el camino actual.
 - A6 exige evidencia `PRODUCT_DEFINITION`: requirements, scope, success_metrics, out_of_scope, acceptance_criteria, prioritization, traceability y evidence_refs.
 - A7 exige evidencia `UX_UI_ARCHITECTURE`: ux, ui, architecture, adr_refs, accessibility, usability_validation, architecture_quality_attributes, design_system_refs y evidence_refs.
-- El servicio CAYU de Specification Engineering ya compila y publica DRAFT, pero no se ha encontrado caller de aplicación que recupere el contexto autoritativo y conecte las contribuciones con los registros A6/A7.
+- El servicio CAYU de Specification Engineering ya compila y publica DRAFT, pero no se ha encontrado caller de aplicación que recupere el contexto autoritativo y conecte las contribuciones con los registros A6/A7. La inspección adicional de `packages/scc_governance/src/scc_core/server.py:create_deployment_app()` confirma que el composition root desplegable solo inyecta `lifecycle_preparation_adapter` (restringido a `PREPARACION_ENCARGO`, etapa empresarial 8) y `route_c_application`; no compone Specification Engineering ni un productor A6/A7. `create_app()` tampoco expone un adapter de especificaciones. Por tanto, no reutilizar el adapter de preparación de etapa 8 como sustituto.
 
 No ampliar `design:submit`, no permitir que un workload marque fases READY, no crear otro endpoint, store ni lifecycle, y no invocar `ProjectDirectorEngines` como ejecutor. Esos cambios cruzarían la separación entre propuesta técnica y decisión SCC.
 
