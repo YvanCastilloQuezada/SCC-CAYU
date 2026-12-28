@@ -207,6 +207,7 @@ def test_route_a_stage2_is_recovered_only_after_exact_human_transition(tmp_path,
         ReviewDecision, build_preinvestment_dossier, record_preinvestment_review,
     )
     from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+    from opc_agents.feasibility_store import SQLiteFeasibilityStore
 
     database = tmp_path / "canonical-scc.sqlite3"
     stage2_principals = {
@@ -451,8 +452,10 @@ def test_route_a_lifecycle_factory_wires_stage2_and_stage3_to_one_sqlite_databas
     lifecycle = build_route_a_lifecycle_service(governance_store=governance)
     assert isinstance(lifecycle.route_a_store, SQLitePreinvestmentStore)
     assert isinstance(lifecycle.route_a_blueprint_store, SQLiteBlueprintStore)
+    assert isinstance(lifecycle.route_a_feasibility_store, SQLiteFeasibilityStore)
     assert lifecycle.route_a_store.database == lifecycle.route_a_blueprint_store.database
-    assert lifecycle.route_a_blueprint_store.database == str(database)
+    assert lifecycle.route_a_blueprint_store.database == lifecycle.route_a_feasibility_store.database
+    assert lifecycle.route_a_feasibility_store.database == str(database)
 
 
 def test_route_a_stage3_review_recovers_only_after_exact_human_transition(tmp_path):
