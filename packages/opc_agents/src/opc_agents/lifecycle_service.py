@@ -918,6 +918,14 @@ class LifecycleGovernanceService:
 
         route_b_dossier_id = route_b_review_id = None
         if normalized_route == "B":
+            # Validate the exact human decision before persisting domain records.
+            # commit_transition repeats this check under its own transaction.
+            self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=project_id, request_id=request_id,
+                route=normalized_route, stage=stage,
+                dossier_digest_sha256=digest,
+            )
             if self.route_b_store is None:
                 raise LifecycleServiceError("Route B durable registry is not configured; fail closed")
             if not hasattr(dossier, "digest_sha256") or not hasattr(review, "review_id"):
