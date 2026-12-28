@@ -157,7 +157,10 @@ def build_route_c_lifecycle_service(
 
 
 class LifecycleGovernanceService:
-    """Validate a historical lifecycle-contract dossier/review and persist its SCC transition.\n\n    Route A canonical business phases are A1-A12. The ten Route A entries below\n    are legacy verifier-contract slots, not a ten-phase business lifecycle.
+    """Validate a historical lifecycle-contract dossier/review and persist its SCC transition.
+
+    Route A canonical business phases are A1-A12. The ten Route A entries below
+    are legacy verifier-contract slots, not a ten-phase business lifecycle.
 
     The governance credential is resolved by the injected store's trusted
     PrincipalResolver. Review objects are integrity contracts, not authentication.
