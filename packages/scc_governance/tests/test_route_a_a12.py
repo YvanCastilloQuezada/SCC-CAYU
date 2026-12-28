@@ -596,7 +596,7 @@ def test_http_acceptance_scope_rejects_tampered_or_ambiguous_a8(tmp_path, monkey
             "CREATE TABLE design_snapshots (snapshot_id TEXT PRIMARY KEY, project_id TEXT, route TEXT, digest TEXT)"
         )
         conn.execute(
-            "CREATE TABLE design_phase_evidence (project_id TEXT, route TEXT, phase INTEGER, status TEXT, evidence_json TEXT, evidence_digest TEXT)"
+            "CREATE TABLE route_a_phase_records (project_id TEXT, request_id TEXT, phase_id TEXT, state TEXT, digest_sha256 TEXT, evidence_json TEXT)"
         )
         conn.execute(
             "INSERT INTO design_snapshots VALUES (?, ?, ?, ?)",
