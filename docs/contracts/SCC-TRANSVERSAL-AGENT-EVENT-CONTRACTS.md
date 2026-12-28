@@ -228,3 +228,11 @@ Por tanto, el sobre `COPILOT_QUERY_REQUESTED` no debe recibir una fase actual in
 La inspección del 2026-12-28 confirmó que el ledger SCC común es secuencial y append-only, pero las fuentes de evidencia por ruta no son simétricas: A compone stores de dominio separados y bindings específicos; B expone modelos/validadores de dossier/review en `route_b.py` sin que ese módulo demuestre store SQLite ni binding durable; C cuenta con `SQLiteRouteCStore` para dossiers, reviews y bindings inmutables. No se debe resolver fase vigente desde el número de transición solamente.
 
 Antes de publicar `COPILOT_QUERY_REQUESTED`, el adaptador de lectura debe recuperar y verificar dossier, review, binding SCC y digest en la fuente canónica de cada ruta. Si una ruta no dispone de persistencia verificable, el contexto debe declararla como evidencia no resuelta y bloquear cualquier afirmación de fase aceptada. No se crea un store paralelo para compensar una brecha de persistencia.
+
+### 11.4 Evidencia Route B durable y lectura inequívoca
+
+Ruta B dispone ahora de `SQLiteRouteBStore` en la base canónica SCC. Dossier y review son inmutables, sus digests se verifican al escribir y leer, y la review se enlaza al dossier persistido. `route_b_review_decision_bindings` asocia la review con `decision_id` y `approval_record_digest_sha256`; el resolvedor verifica la decisión mediante autorización SCC exacta y exige la transición persistida con el mismo proyecto, solicitud, ruta B, stage y digest.
+
+La lectura por `(project_id, request_id, stage)` falla si encuentra cero o múltiples versiones. No selecciona el registro más reciente como fase actual. Las reviews enumeradas se revalidan contra el dossier seleccionado.
+
+Esto cierra la persistencia nueva de B, pero no resuelve todavía `current_route_phase_id`: siguen pendientes la correlación durable equivalente para todas las fases A, la resolución de Route C junto con su replanificación, y la regla común de avance/reapertura. No publicar `COPILOT_QUERY_REQUESTED` todavía.
