@@ -45,6 +45,7 @@ class AssembledLifecycleContext:
     route_id: str | None = None
     route_phase_id: str | None = None
     enterprise_stage: int | None = None
+    route_progress: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -135,6 +136,178 @@ class LifecycleContextAssembler:
             raise LifecycleContextError("persisted project intake identity does not match requested scope")
         return {"route_id": route, "route_phase_id": phase, "enterprise_stage": 8}
 
+    @staticmethod
+    def resolve_route_progress(
+        database: str | Path, *, project_id: str, request_id: str, route: str,
+    ) -> dict[str, Any]:
+        """Resolve accepted phase progress from the existing canonical route ledgers.
+
+        Reads are read-only. A/B/C stores remain authoritative; this method does
+        not create records, infer acceptance from dossier existence, or mutate gates.
+        B/C stages count as accepted only when their exact review is digest-valid
+        and bound to a persisted SCC decision.
+        """
+        project = LifecycleContextAssembler._required(project_id, "project_id")
+        request = LifecycleContextAssembler._required(request_id, "request_id")
+        selected = LifecycleContextAssembler._required(route, "route").upper()
+        if selected not in {"A", "B", "C"}:
+            raise LifecycleContextError("route progress supports only A, B or C")
+        db_path = Path(database).expanduser().resolve()
+        if not db_path.is_file():
+            raise LifecycleContextError("canonical SCC database is unavailable")
+        try:
+            db = sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True, timeout=10)
+            db.row_factory = sqlite3.Row
+            if selected == "A":
+                rows = db.execute(
+                    """SELECT phase_id,state,digest_sha256,decided_by,decided_at
+                       FROM route_a_phase_records
+                       WHERE project_id=? AND request_id=? ORDER BY CAST(SUBSTR(phase_id,2) AS INTEGER)""",
+                    (project, request),
+                ).fetchall()
+                phase_ids = [f"A{i}" for i in range(1, 13)]
+                records = {row["phase_id"]: row for row in rows}
+                if set(records) - set(phase_ids):
+                    raise LifecycleContextError("Route A ledger contains an unknown canonical phase")
+                phases = []
+                blocked = False
+                for phase_id in phase_ids:
+                    row = records.get(phase_id)
+                    state = "PENDING" if row is None else row["state"]
+                    if state not in {"PENDING", "ACCEPTED", "REJECTED"}:
+                        raise LifecycleContextError("Route A ledger contains an invalid phase state")
+                    if row is not None and (
+                        not isinstance(row["digest_sha256"], str)
+                        or len(row["digest_sha256"]) != 64
+                        or any(ch not in "0123456789abcdef" for ch in row["digest_sha256"])
+                    ):
+                        raise LifecycleContextError(f"{phase_id} ledger digest is invalid")
+                    if blocked and state == "ACCEPTED":
+                        raise LifecycleContextError("Route A ledger contains acceptance beyond an unaccepted predecessor")
+                    if state != "ACCEPTED":
+                        blocked = True
+                    phases.append({
+                        "phase_id": phase_id, "state": state,
+                        "digest_sha256": None if row is None else row["digest_sha256"],
+                        "decided_by": None if row is None else row["decided_by"],
+                        "decided_at": None if row is None else row["decided_at"],
+                    })
+            else:
+                prefix = "route_b" if selected == "B" else "route_c"
+                max_stage = 7 if selected == "B" else 12
+                phases = []
+                blocked = False
+                for stage in range(1, max_stage + 1):
+                    dossiers = db.execute(
+                        f"""SELECT dossier_id,digest_sha256,content_json
+                            FROM {prefix}_dossiers
+                            WHERE project_id=? AND request_id=? AND stage=?""",
+                        (project, request, stage),
+                    ).fetchall()
+                    if len(dossiers) > 1:
+                        raise LifecycleContextError(
+                            f"Route {selected} stage {stage} has multiple dossier versions; explicit version selection is required"
+                        )
+                    state = "PENDING"
+                    dossier_digest = None
+                    review_id = None
+                    decision_id = None
+                    if dossiers:
+                        dossier = dossiers[0]
+                        try:
+                            content = json.loads(dossier["content_json"])
+                        except (TypeError, ValueError, json.JSONDecodeError):
+                            raise LifecycleContextError(f"Route {selected}{stage} dossier is malformed") from None
+                        claimed = content.pop("digest_sha256", None)
+                        actual = hashlib.sha256(json.dumps(
+                            content, ensure_ascii=False, sort_keys=True,
+                            separators=(",", ":"), allow_nan=False,
+                        ).encode("utf-8")).hexdigest()
+                        if (
+                            claimed != actual or dossier["digest_sha256"] != actual
+                            or content.get("project_id") != project
+                            or content.get("request_id") != request
+                            or content.get("stage") != stage
+                        ):
+                            raise LifecycleContextError(f"Route {selected}{stage} dossier identity or digest is invalid")
+                        dossier_digest = actual
+                        review_rows = db.execute(
+                            f"""SELECT review_id,content_json,dossier_digest_sha256
+                                FROM {prefix}_reviews WHERE dossier_id=?""",
+                            (dossier["dossier_id"],),
+                        ).fetchall()
+                        if len(review_rows) > 1:
+                            raise LifecycleContextError(
+                                f"Route {selected}{stage} has multiple reviews; explicit review selection is required"
+                            )
+                        if review_rows:
+                            review = review_rows[0]
+                            try:
+                                review_content = json.loads(review["content_json"])
+                            except (TypeError, ValueError, json.JSONDecodeError):
+                                raise LifecycleContextError(f"Route {selected}{stage} review is malformed") from None
+                            review_claimed = review_content.pop("digest_sha256", None)
+                            review_actual = hashlib.sha256(json.dumps(
+                                review_content, ensure_ascii=False, sort_keys=True,
+                                separators=(",", ":"), allow_nan=False,
+                            ).encode("utf-8")).hexdigest()
+                            if (
+                                review_claimed != review_actual
+                                or review_content.get("project_id") != project
+                                or review_content.get("request_id") != request
+                                or review_content.get("stage") != stage
+                                or review_content.get("dossier_digest_sha256") != actual
+                                or review["dossier_digest_sha256"] != actual
+                            ):
+                                raise LifecycleContextError(f"Route {selected}{stage} review integrity or scope is invalid")
+                            review_id = review["review_id"]
+                            binding = db.execute(
+                                f"""SELECT decision_id,decision_record_digest_sha256
+                                    FROM {prefix}_review_decision_bindings WHERE review_id=?""",
+                                (review_id,),
+                            ).fetchone()
+                            if review_content.get("decision") == "ACCEPTED" and binding is not None:
+                                if (
+                                    not isinstance(binding["decision_record_digest_sha256"], str)
+                                    or len(binding["decision_record_digest_sha256"]) != 64
+                                    or any(ch not in "0123456789abcdef" for ch in binding["decision_record_digest_sha256"])
+                                ):
+                                    raise LifecycleContextError(f"Route {selected}{stage} SCC decision binding digest is invalid")
+                                state = "ACCEPTED"
+                                decision_id = binding["decision_id"]
+                            else:
+                                state = "PENDING_SCC_ACCEPTANCE"
+                    if blocked and state == "ACCEPTED":
+                        raise LifecycleContextError(
+                            f"Route {selected} contains acceptance beyond an unaccepted predecessor"
+                        )
+                    if state != "ACCEPTED":
+                        blocked = True
+                    phases.append({
+                        "phase_id": f"{selected}{stage}", "state": state,
+                        "digest_sha256": dossier_digest,
+                        "review_id": review_id, "decision_id": decision_id,
+                    })
+            db.close()
+        except sqlite3.OperationalError as exc:
+            raise LifecycleContextError(
+                f"canonical Route {selected} ledger is unavailable or incomplete: {exc}"
+            ) from exc
+        accepted = sum(item["state"] == "ACCEPTED" for item in phases)
+        next_phase = phases[accepted]["phase_id"] if accepted < len(phases) else None
+        payload = {
+            "schema_version": 1, "project_id": project, "request_id": request,
+            "route_id": selected, "phase_count": len(phases),
+            "accepted_count": accepted, "next_phase_id": next_phase,
+            "status": "COMPLETE" if accepted == len(phases) else (
+                "BLOCKED" if any(item["state"] in {"REJECTED", "PENDING_SCC_ACCEPTANCE"} for item in phases)
+                else "IN_PROGRESS"
+            ),
+            "phases": phases,
+        }
+        payload["progress_digest"] = LifecycleContextAssembler._digest(payload)
+        return payload
+
     def assemble(
         self,
         *,
@@ -149,6 +322,7 @@ class LifecycleContextAssembler:
         memory_query: str | None = None,
         memory_limit: int = 20,
         route_context: dict[str, Any] | None = None,
+        route_progress: dict[str, Any] | None = None,
     ) -> AssembledLifecycleContext:
         # principal_id is a trusted identity supplied by the API/authentication
         # boundary. It is not inferred from Copilot content.
@@ -188,6 +362,22 @@ class LifecycleContextAssembler:
                 or enterprise_stage != 8
             ):
                 raise LifecycleContextError("route_context does not match the canonical stage-8 preparation mapping")
+        if route_progress is not None:
+            if not isinstance(route_progress, dict):
+                raise LifecycleContextError("route_progress must be a mapping")
+            claimed_progress_digest = route_progress.get("progress_digest")
+            progress_payload = dict(route_progress)
+            progress_payload.pop("progress_digest", None)
+            if (
+                not isinstance(claimed_progress_digest, str)
+                or claimed_progress_digest != self._digest(progress_payload)
+                or progress_payload.get("project_id") != project_key
+                or progress_payload.get("request_id") != request
+                or progress_payload.get("route_id") != route_id
+            ):
+                raise LifecycleContextError("route_progress digest or project/request/route scope is invalid")
+            if not isinstance(progress_payload.get("phases"), list):
+                raise LifecycleContextError("route_progress phases must be an array")
         if isinstance(memory_limit, bool) or not isinstance(memory_limit, int) or not 1 <= memory_limit <= 100:
             raise LifecycleContextError("memory_limit must be between 1 and 100")
         if memory_query is not None and (
@@ -301,6 +491,7 @@ class LifecycleContextAssembler:
             "route_id": route_id,
             "route_phase_id": route_phase_id,
             "enterprise_stage": enterprise_stage,
+            "route_progress": route_progress,
             "project": project_data,
             "objective": objective_data,
             "plan_revision": plan_data,
@@ -327,4 +518,5 @@ class LifecycleContextAssembler:
             route_id=route_id,
             route_phase_id=route_phase_id,
             enterprise_stage=enterprise_stage,
+            route_progress=route_progress,
         )
