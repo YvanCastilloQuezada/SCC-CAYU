@@ -17,9 +17,14 @@ def test_idempotency_rejects_changed_payload(tmp_path):
 
 def test_six_handlers_execute_concurrently_and_failure_is_visible(tmp_path):
     s=TransversalAgentEventStore(tmp_path/"scc.sqlite3"); barrier=threading.Barrier(6)
-    def ok(e): barrier.wait(timeout=3); return {"event_id":e.event_id}
-    handlers={r:ok for r in AGENT_ROLES}
-    handlers["QCID"]=lambda e: (_ for _ in ()).throw(RuntimeError("review failed"))
+    def handler_for(role):
+        def run(e):
+            barrier.wait(timeout=3)
+            if role == "QCID":
+                raise RuntimeError("review failed")
+            return {"event_id": e.event_id}
+        return run
+    handlers={r:handler_for(r) for r in AGENT_ROLES}
     out=TransversalAgentCoordinator(s,handlers).publish_and_dispatch(make_event())
     assert sum(x.state=="SUCCEEDED" for x in out)==5
     q=next(x for x in out if x.agent_role=="QCID")
