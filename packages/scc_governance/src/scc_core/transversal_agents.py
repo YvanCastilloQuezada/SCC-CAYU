@@ -117,6 +117,16 @@ class TransversalAgentEventStore:
                 c.executemany("INSERT INTO transversal_agent_deliveries(event_id,agent_role,state,updated_at) VALUES(?,?,'PENDING',?)",[(event.event_id,r,now) for r in AGENT_ROLES])
             c.commit()
         return self.list_deliveries(event.event_id)
+    def get_event(self,event_id: str) -> TransversalLifecycleEvent:
+        event_key=_req(event_id,"event_id")
+        with self._db() as c:
+            row=c.execute("SELECT envelope_json FROM transversal_agent_events WHERE event_id=?",(event_key,)).fetchone()
+        if row is None: raise TransversalAgentError("event not found")
+        data=json.loads(row["envelope_json"])
+        data["artifact_refs"]=tuple(data["artifact_refs"])
+        data["evidence_refs"]=tuple(data["evidence_refs"])
+        return TransversalLifecycleEvent(**data)
+
     def list_deliveries(self,event_id):
         with self._db() as c: rows=c.execute("SELECT * FROM transversal_agent_deliveries WHERE event_id=? ORDER BY agent_role",(event_id,)).fetchall()
         return tuple(AgentDelivery(r["event_id"],r["agent_role"],r["state"],r["attempt"],json.loads(r["output_json"]),r["error"]) for r in rows)
@@ -161,18 +171,28 @@ class TransversalAgentCoordinator:
     def __init__(self,store:TransversalAgentEventStore,handlers:Mapping[str,Callable]):
         if set(handlers)-set(AGENT_ROLES): raise TransversalAgentError("unknown agent role")
         self.store,self.handlers=store,dict(handlers)
-    def publish_and_dispatch(self,event,max_workers=6):
+    def enqueue(self,event):
+        """Persist the event and six PENDING deliveries; never execute handlers inline."""
+        return self.store.publish(event)
+
+    def dispatch_pending(self,event_id: str,max_workers=6):
+        """Run pending deliveries from a worker context, outside the lifecycle HTTP request."""
         if isinstance(max_workers,bool) or not isinstance(max_workers,int) or not 1<=max_workers<=6: raise TransversalAgentError("max_workers must be 1..6")
-        deliveries=self.store.publish(event); futures={}
+        event=self.store.get_event(event_id); deliveries=self.store.list_deliveries(event_id); futures={}
         with ThreadPoolExecutor(max_workers=max_workers,thread_name_prefix="scc-agent") as pool:
             for d in deliveries:
                 if d.state not in {"PENDING","FAILED"}: continue
                 handler=self.handlers.get(d.agent_role)
-                if not self.store.claim(event.event_id,d.agent_role): continue
-                if handler is None: self.store.finish(event.event_id,d.agent_role,error="No handler registered"); continue
+                if not self.store.claim(event_id,d.agent_role): continue
+                if handler is None: self.store.finish(event_id,d.agent_role,error="No handler registered"); continue
                 futures[pool.submit(handler,event)]=d.agent_role
             for f in as_completed(futures):
                 role=futures[f]
-                try: self.store.finish(event.event_id,role,output=f.result())
-                except Exception as exc: self.store.finish(event.event_id,role,error=f"{type(exc).__name__}: {exc}")
-        return self.store.list_deliveries(event.event_id)
+                try: self.store.finish(event_id,role,output=f.result())
+                except Exception as exc: self.store.finish(event_id,role,error=f"{type(exc).__name__}: {exc}")
+        return self.store.list_deliveries(event_id)
+
+    def publish_and_dispatch(self,event,max_workers=6):
+        """Compatibility helper for isolated tests; production callers should enqueue then dispatch in a worker."""
+        self.enqueue(event)
+        return self.dispatch_pending(event.event_id,max_workers=max_workers)
