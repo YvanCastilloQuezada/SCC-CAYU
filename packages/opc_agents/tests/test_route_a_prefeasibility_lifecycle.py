@@ -61,6 +61,23 @@ def _service(tmp_path):
 
 
 def _approve_and_transition(governance, dossier):
+    # The SCC lifecycle ledger enforces all prior Route A transitions. Seed
+    # A1/A2 with exact human approvals before testing A3; do not bypass order.
+    for stage in (1, 2):
+        prior = governance.record_decision(
+            credential="owner", decision_id=f"DEC-A3-PRIOR-{stage}",
+            idempotency_key=f"IDEM-DEC-A3-PRIOR-{stage}",
+            project_id=dossier.project_id, request_id=dossier.request_id,
+            route="A", stage=stage, dossier_digest_sha256=str(stage) * 64,
+            decision="APPROVED", rationale=f"Human SCC approval of prior A{stage}.",
+        )
+        governance.commit_transition(
+            credential="owner", transition_id=f"TR-A3-PRIOR-{stage}",
+            idempotency_key=f"IDEM-TR-A3-PRIOR-{stage}",
+            decision_id=prior.decision_id, project_id=dossier.project_id,
+            request_id=dossier.request_id, route="A", stage=stage,
+            dossier_digest_sha256=str(stage) * 64,
+        )
     decision = governance.record_decision(
         credential="owner", decision_id="DEC-A3-LIFECYCLE",
         idempotency_key="IDEM-DEC-A3-LIFECYCLE",
