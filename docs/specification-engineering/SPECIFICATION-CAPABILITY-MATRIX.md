@@ -428,3 +428,30 @@ Se agregan pruebas de composición desde recibo y rechazo de recibo que apunta a
 ### Límite pendiente
 
 La composición ya tiene un punto de entrada de alto nivel, pero `app.py` todavía registra el tipo de tarea de contribución sin construir un servicio de ciclo de vida Route A ni invocar el coordinador. El siguiente trabajo es integrar la composición con el propietario real del workflow y la persistencia autoritativa de Stage 2; no añadir una llamada improvisada al composition root general de CAYU.
+
+
+## 30. Entrada tipada y límite de persistencia Stage 2 para composición Route A — 2026-12-28
+
+### Endurecimiento de la composición
+
+publish_route_a_blueprint_from_specification_receipt() exige ahora una instancia real de BlueprintInput, no un mapping o un objeto genérico que solo exponga project_id y request_id. La identidad sigue comparándose con el recibo del coordinador. Esto evita que un objeto superficial atraviese la frontera de composición y difiera la detección del error a una fase posterior.
+
+Se añade una prueba negativa que entrega un mapping con IDs coincidentes y exige su rechazo.
+
+### Hallazgo de persistencia Stage 2
+
+La inspección de LifecycleGovernanceService.advance() confirma que el gate Route A Stage 2 verifica el expediente y su revisión, y persiste la transición gobernada en SCC SQLite mediante commit_transition(). Sin embargo, en este camino no se observa una operación que persista y recupere el contenido tipado completo de PreinvestmentDossier y PreinvestmentReview desde el almacén canónico.
+
+El contrato Stage 3 necesita ambos objetos completos para construir BlueprintInput; los digests de transición por sí solos no permiten reconstruir sus campos ni sus evidencias. Por ello no se conectará Stage 3 a partir únicamente de un digest o de un estado de transición.
+
+### Decisión técnica
+
+- No se crea un almacén SQLite paralelo dentro de OPC ni de CAYU.
+- No se serializan expedientes Stage 2 en el ArtifactStore de CAYU como sustituto de la persistencia autoritativa SCC.
+- La siguiente implementación debe localizar o extender el registro canónico de expedientes/evidencias de SCC, con persistencia append-only, digest, readback y vínculo al mismo project_id, request_id y digest exacto.
+- El adaptador de Route A debe recuperar el expediente y revisión desde ese registro y construir el BlueprintInput tipado solo tras verificar el gate Stage 2.
+- La revisión SCC de Stage 3 continúa siendo una decisión separada. La publicación del blueprint no constituye aprobación.
+
+### Pruebas y validación
+
+Se añade el rechazo de entrada Stage 2 no tipada en cayu-app/tests/test_product_blueprint_artifacts.py. El CI del HEAD posterior a este cambio debe confirmar el incremento. No se declara completada la integración Stage 2 → Stage 3 hasta implementar y probar persistencia, recuperación y readback autoritativos.
