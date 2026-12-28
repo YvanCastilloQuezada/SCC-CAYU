@@ -30,6 +30,7 @@ def build_approved_lifecycle_input_provider(
     resolver: ApprovedGovernanceResourceResolver,
     profile_resource_id: str,
     bundle_resource_id: str,
+    prompt_validation_policy_resource_id: str,
     intake_resolver: Callable[[dict[str, Any]], AgentIntake],
     capability_resolver: Callable[[str, str, str], dict[str, Any] | None],
     director: AgentDirector | None = None,
@@ -45,6 +46,7 @@ def build_approved_lifecycle_input_provider(
     for name, value in (
         ("profile_resource_id", profile_resource_id),
         ("bundle_resource_id", bundle_resource_id),
+        ("prompt_validation_policy_resource_id", prompt_validation_policy_resource_id),
     ):
         if not isinstance(value, str) or not value.strip():
             raise ValueError(f"{name} must be configured")
@@ -80,6 +82,11 @@ def build_approved_lifecycle_input_provider(
             project_id=project_id,
             resource_type="preparation_bundle_revision",
             resource_id=bundle_resource_id,
+        )
+        prompt_validation_policy = resolver.resolve(
+            project_id=project_id,
+            resource_type="prompt_validation_policy_revision",
+            resource_id=prompt_validation_policy_resource_id,
         )
         profile_content = profile["content"]
         bundle_content = bundle["content"]
@@ -173,6 +180,7 @@ def build_approved_lifecycle_input_provider(
             model_profile_ref=capability_refs["model_profile"]["ref"],
             policy_ref=capability_refs["policy"]["ref"],
             tools_ref=capability_refs["tools"]["ref"],
+            approved_prompt_policy=prompt_validation_policy,
             requested_agents=tuple(overlays),
         )
 
