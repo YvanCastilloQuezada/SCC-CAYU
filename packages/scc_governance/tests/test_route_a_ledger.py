@@ -58,24 +58,20 @@ def test_route_a_a1_to_a10_require_persisted_design_evidence_and_a11_has_dedicat
     assert all(record.state == "ACCEPTED" for record in records)
 
 
-def test_route_a_execution_requires_a1_to_a10_accepted():
+def test_route_a_a8_authorization_requires_a1_to_a7_accepted():
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    for phase in ROUTE_A_PHASE_IDS[:7]:
+    for phase in ROUTE_A_PHASE_IDS[:6]:
         digest = _seed_design_phase(int(phase[1:]) - 1)
         ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id=phase,
             digest_sha256=digest, decided_by="scc",
         )
-    for phase in ROUTE_A_PHASE_IDS[7:9]:
-        ledger._accept_verified(
-            project_id="p1", request_id="r1", phase_id=phase,
-            digest_sha256=_digest(), decided_by="scc",
-        )
-    with pytest.raises(RouteALedgerError, match="missing: A10"):
+    with pytest.raises(RouteALedgerError, match="missing: A7"):
         ledger.assert_ready_for_execution(project_id="p1", request_id="r1")
-    ledger._accept_verified(
-        project_id="p1", request_id="r1", phase_id="A10",
-        digest_sha256=_digest(), decided_by="scc",
+    digest = _seed_design_phase(6)
+    ledger.accept_design_phase(
+        project_id="p1", request_id="r1", phase_id="A7",
+        digest_sha256=digest, decided_by="scc",
     )
     ledger.assert_ready_for_execution(project_id="p1", request_id="r1")
 
