@@ -3348,3 +3348,19 @@ Corrección aplicada:
 - La prueba de digest alterado espera el rechazo temprano del binding exacto de aprobación (proyecto/tipo/recurso/revisión/digest), que es el control fail-closed correcto.
 
 Commits: `b1a966abba16a0bebe93b36ee6495ac7521a12a5` y `94b833c25a6f1382a779f21805c7582d3d8b2581`. Estos cambios aún requieren CI posterior sobre el HEAD actualizado. No declarar aceptación ni activar runtime/producción hasta comprobar el nuevo resultado.
+
+
+## Integración real SCC–OPC de Prompt Validation Policy — 2026-12-28
+
+Se incorporó `packages/opc_agents/tests/test_prompt_validation_scc_integration.py`. A diferencia de los tests previos del provider, esta suite no sustituye el método `resolve`: crea una base SQLite file-backed, registra la revisión `prompt_validation_policy_revision`, registra la decisión mediante `GovernanceDecisionService`, resuelve con `ApprovedGovernanceResourceResolver` real y entrega el binding resultante al `PromptManifestValidator` real.
+
+Cobertura añadida:
+- aprobación SCC vigente ligada al proyecto, recurso, revisión y digest exactos; OPC evalúa el manifest;
+- revocación registrada en el ledger SCC invalida la resolución;
+- revisión nueva sustituye la revisión aprobada anterior y bloquea su consumo;
+- aprobación expirada no se resuelve como live approval;
+- evaluación de varios manifests: el resultado global falla si uno de ellos falla.
+
+Documentación de alcance y aceptación: `docs/contracts/SCC-OPC-PROMPT-POLICY-INTEGRATION-TESTS.md`.
+
+**Límite de la evidencia:** la nueva suite está authored y publicada; su ejecución todavía debe confirmarse en CI. No acredita el E2E SCC → CAYU → SCC, identidad productiva, transporte HTTP concurrente, Snapshot, autorización de ejecución, dispatch, receipts ni QCID. No se activó ningún worker ni se fusionó PR #1.
