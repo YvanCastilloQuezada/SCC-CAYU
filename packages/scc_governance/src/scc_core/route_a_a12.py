@@ -8,7 +8,8 @@ from dataclasses import dataclass
 from typing import Any
 
 from .design_standard import DesignStandardStore
-from .errors import ConflictError, ValidationError
+from .errors import AuthorizationError, ConflictError, ValidationError
+from .identity import AuthenticatedPrincipal
 from .route_a_ledger import SQLiteRouteALedger
 
 
@@ -39,8 +40,8 @@ def accept_route_a_execution(
     authorization_id: str,
     intent_id: str,
     verification_evidence: dict[str, Any],
-    verified_by: str,
-    accepted_by: str,
+    verifier_principal: AuthenticatedPrincipal,
+    acceptor_principal: AuthenticatedPrincipal,
 ) -> RouteAA12Acceptance:
     """Verify and accept an already completed dispatch; never dispatch or authorize.
 
@@ -51,7 +52,6 @@ def accept_route_a_execution(
         "database": database, "project_id": project_id, "request_id": request_id,
         "snapshot_id": snapshot_id, "snapshot_digest": snapshot_digest,
         "authorization_id": authorization_id, "intent_id": intent_id,
-        "verified_by": verified_by, "accepted_by": accepted_by,
     }
     for name, value in required.items():
         if not isinstance(value, str) or not value.strip():
@@ -60,8 +60,18 @@ def accept_route_a_execution(
         raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
     if not isinstance(verification_evidence, dict) or not verification_evidence:
         raise ValidationError("verification_evidence is required")
+    if not isinstance(verifier_principal, AuthenticatedPrincipal):
+        raise AuthorizationError("A12 requires a trusted authenticated execution-verifier principal")
+    if not isinstance(acceptor_principal, AuthenticatedPrincipal):
+        raise AuthorizationError("A12 requires a trusted authenticated SCC-acceptor principal")
+    if "design:verify" not in verifier_principal.permissions:
+        raise AuthorizationError("A12 verifier principal lacks design:verify permission")
+    if "design:accept" not in acceptor_principal.permissions:
+        raise AuthorizationError("A12 acceptor principal lacks design:accept permission")
+    verified_by = verifier_principal.principal_id
+    accepted_by = acceptor_principal.principal_id
     # Reject role collapse before validating supporting QCID payload.
-    if verified_by.strip() == accepted_by.strip():
+    if verified_by == accepted_by:
         raise ConflictError("A12 acceptance principal must differ from the execution verifier")
 
     qcid = verification_evidence.get("qcid")
