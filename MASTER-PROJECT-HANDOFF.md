@@ -2717,3 +2717,10 @@ PR #1 permanece Draft, abierta y sin merge.
 Se cerró una brecha concreta en `packages/opc_agents/src/opc_agents/specification_analysis.py`: el contrato `SpecificationContribution` ya transportaba `assumptions` y `unknowns`, pero el análisis de bundle no los examinaba. Ahora se emiten hallazgos deterministas `ASSUMPTIONS_REQUIRE_VALIDATION` y `UNRESOLVED_SPECIFICATION_UNKNOWNS` con severidad REVIEW y referencias a los requisitos de la contribución. Por ello, el bundle queda `REVIEW_REQUIRED` en vez de presentarse como `CONSISTENT` cuando mantiene supuestos/incógnitas explícitos.
 
 Pruebas nuevas en `packages/opc_agents/tests/test_specification_analysis.py`: hallazgos de ambos campos y ausencia de falsos hallazgos en contribuciones limpias. No se cambió el contrato de entrada, el almacenamiento, la coordinación CAYU ni la autoridad SCC. No se bloquea automáticamente: exige revisión y clarificación. Commits: `8655b411a5bdfad652f8e1ad678f43f19fb651f4`, `40a12e74500258ae0c76bfd89dbcbabbb7f5142b`. CI del HEAD exacto pendiente. La E2E general ya aprobada se conserva como baseline; este incremento requiere validar sus pruebas unitarias y la regresión del paquete OPC Agents, no reabrir la E2E general sin motivo.
+
+
+## Incremento — entrega de especificación OPC al Design Package SCC
+
+El coordinador de especificaciones CAYU incorpora ahora en el bundle durable un cuerpo de solicitud compatible con el endpoint SCC existente `POST /v1/design/artifacts`, destinado al artefacto `REQUIREMENTS_SPECIFICATION`. El adaptador valida digest, identidad, análisis y cobertura exacta de criterios; no escribe directamente en SCC ni suplanta la identidad autenticada. La revisión y la autoridad siguen siendo SCC. Los casos se declaran planificados, nunca ejecutados. La fase 5 no se autocompleta con datos inferidos.
+
+Documento de detalle: `docs/OPC_DESIGN_PACKAGE_BRIDGE.md`. Se añadieron pruebas del adaptador y del bundle del coordinador; aún requieren ejecución/CI en el HEAD exacto.
