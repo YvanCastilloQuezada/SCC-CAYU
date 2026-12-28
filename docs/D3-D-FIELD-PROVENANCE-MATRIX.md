@@ -137,3 +137,20 @@ The following remain disabled until evidence exists:
 - Snapshot, execution authorization and dispatch as a consequence of this preparation.
 
 The resource store and decision service are persistence foundations only. This matrix does not claim domain schemas, identity trust, approval API, provider, host integration or E2E are implemented.
+
+## 8. Implementation increment — strict validators (2026-12-28)
+
+Added `scc_core.governance_resource_schemas` with strict v1.0.0 validators for project profiles and preparation bundles. The validators reject missing/extra keys, invalid types, duplicate collection entries, cross-project scope, unsupported criticality, missing per-field provenance, malformed source digests, incomplete overlays and duplicate agent bindings. They validate domain structure only; they do not approve, resolve external references, authenticate the author, or grant capabilities.
+
+`GovernanceResourceStore.validate_revision()` now performs immutable revision readback/digest verification and then applies the matching domain validator. The generic `create_revision()` remains backward-compatible and may store drafts or historical generic JSON; this is intentional because persistence is not approval and old revisions must remain readable. Only the validated read path is suitable for a future provider.
+
+Tests added in `tests/test_governance_resource_schemas.py` cover valid v1 payloads and negative cases for missing provenance, cross-project scope, extra fields, duplicate agents, incomplete overlays and unsupported resource types.
+
+### Remaining gates after this increment
+
+- Tests have been authored but have not yet been executed by CI on this commit.
+- The validators do not yet resolve source references against canonical repositories or verify their source digests against those repositories.
+- The provider does not yet consume `validate_revision()`; it remains uncomposed.
+- Exact approval resolution, issuer trust, permission mapping and authenticated approval API remain separate gates.
+- No production preparation, Snapshot, authorization or dispatch is enabled.
+
