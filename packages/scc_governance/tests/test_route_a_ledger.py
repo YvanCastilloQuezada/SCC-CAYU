@@ -120,13 +120,13 @@ def test_route_a_phase_replay_is_idempotent_but_changed_decision_is_rejected():
 
 
 @pytest.mark.parametrize("bad_digest", ["A" * 64, "g" * 64, "a" * 63, "a" * 65, ""])
-def test_route_a_design_phase_rejects_decision_actor_mismatch():
+def test_route_a_design_phase_requires_independent_evidence_and_decision_actors():
     ledger = SQLiteRouteALedger(str(REAL_DB))
     digest = _seed_design_phase(0, recorded_by="evidence-author")
-    with pytest.raises(RouteALedgerError, match="decision actor does not match"):
+    with pytest.raises(RouteALedgerError, match="must be independent"):
         ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id="A1",
-            digest_sha256=digest, decided_by="different-reviewer",
+            digest_sha256=digest, decided_by="evidence-author",
         )
 
 
