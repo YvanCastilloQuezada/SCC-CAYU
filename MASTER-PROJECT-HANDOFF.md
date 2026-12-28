@@ -3101,3 +3101,33 @@ La alineación de `scc-governance` como dependencia editable se propagó tambié
 Los runs #3790 (`52250959168`) y #3791 (`52250966476`) finalizaron SUCCESS sobre HEAD `bf9447114b0d93177de5cf001a6055d570dd02c4`. Los cuatro jobs de ambos runs terminaron SUCCESS: `scc_governance`, `cayu-app`, `opc_agents` y `scc-container`. Esto valida la corrección del fixture de SQLite/A12 y la resolución de dependencias/lockfiles para ese HEAD.
 
 PR #1 permanece OPEN, Draft, no merged y mergeable. Este resultado no demuestra todavía recuperación integral de `finalize_route_a_execution()`: la prueba real SQLite de frontera verifica persistencia/idempotencia de evidencia y ledger, pero el test histórico de reinicio del finalizador aún usa `CrashAfterWriteStore` en memoria. El siguiente trabajo debe reemplazar o complementar ese doble con stores SQLite reales y crear registros canónicos válidos de autorización, intent, prueba durable de ejecución, verificación QCID y aceptación independiente. No se debe fabricar éxito de ejecución ni debilitar gates para construir el fixture. No habilitar producción.
+
+
+## Continuidad Specification Engineering — 2026-12-28 — frontera OPC → SCC
+
+Se corrigió una incompatibilidad de autorización detectada al revisar el recorrido real. `SCCDispatchClient` ya adjuntaba el token HMAC de workload en `POST/GET /v1/design/artifacts`, pero la API resolvía ambas operaciones únicamente con el principal humano y el permiso `design:manage`. El deployment SCC solo compone automáticamente el resolver de workload. Por ello el transporte no tenía un camino de autorización compatible con la identidad técnica de CAYU.
+
+### Cambios incorporados
+
+- `packages/scc_governance/src/scc_core/api.py`: el POST workload de Design Package utiliza `workload_principal_resolver`, valida el binding activo en Motor Registry y exige `design:submit`. Solo acepta `REQUIREMENTS_SPECIFICATION`, fuerza DRAFT y obtiene owner_id del principal verificado.
+- El GET de artefacto admite `design:read` workload y binding activo; conserva lectura mediante principal humano cuando no se presenta token workload.
+- `packages/scc_governance/tests/test_scc_api.py`: pruebas de escritura/readback, scopes separados, binding, payload cerrado, rechazo de elevación de estado y rechazo de aceptación por workload.
+- `cayu-app/tests/test_specification_contribution_worker.py`: nueva prueba con dos especialistas, worker CAYU separado, SCC HTTP separado, workload HMAC, DesignStandardStore/SQLite real y readback verificado.
+- Documentación actualizada: contrato de workload identity, bridge OPC Design Package, API HTTP SCC y documento rector.
+
+### Eliminación de desvío arquitectónico
+
+Se retiró `SpecificationBundleStore` y su test independiente. Creaban persistencia paralela y no ejercitaban el coordinador real. No deben reintroducirse. El bundle operativo permanece en ArtifactStore CAYU; la copia de revisión en SCC permanece en DesignStandardStore/SQLite canónica.
+
+### Estado de validación y siguiente paso
+
+La nueva prueba HTTP multiproceso y los cambios de API están incorporados, pero requieren CI verde sobre el HEAD exacto. No atribuirles los resultados de workflows anteriores.
+
+Tras CI verde:
+1. Confirmar que el E2E de especificación publica y recupera el mismo artefacto desde SCC SQLite con digest y referencias exactas.
+2. Probar replay idéntico sin duplicar tareas ni artefactos.
+3. Localizar el propietario real de la transición A6/A7 y conectar el Project Director con contexto SCC autorizado. No introducir llamadas artificiales en `build_app()` ni en `LifecycleGovernanceService.advance()`.
+4. Completar la trazabilidad requisito → tarea → caso de verificación → ejecución → evidencia → revisión SCC.
+5. Extender y validar los adaptadores A/B/C respetando sus precondiciones y sin saltar gates.
+
+PR #1 permanece como línea canónica, abierta y Draft. No fusionar ni habilitar producción por la mera incorporación de este código.
