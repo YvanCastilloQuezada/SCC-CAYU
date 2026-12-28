@@ -73,7 +73,7 @@ def manifest():
         "agent_id": "urban-planner", "catalog_version": "1.0.0",
         "context_version": "1.0.0", "overlay_version": "1.0.0",
         "model_profile_ref": "model-ref", "layers": layers,
-        "prompt_text": "\\n\\n".join(f"[{k.upper()}]\\n{v}" for k, v in layers.items()),
+        "prompt_text": "\n\n".join(f"[{k.upper()}]\n{v}" for k, v in layers.items()),
     }
     return Manifest(
         manifest_id="pm-1", project_id="project-1", request_id="request-1",
@@ -94,7 +94,10 @@ def approved_policy():
         "revision": 1,
         "content_digest": digest(content),
         "content": content,
-        "approval": {"decision_id": "decision-1", "decision": "APPROVE",\n                      "project_id": "project-1", "resource_type": "prompt_validation_policy_revision",\n                      "resource_id": "prompt-policy-1", "revision": 1,\n                      "content_digest": digest(content), "expires_at": None},
+        "approval": {"decision_id": "decision-1", "decision": "APPROVE",
+                      "project_id": "project-1", "resource_type": "prompt_validation_policy_revision",
+                      "resource_id": "prompt-policy-1", "revision": 1,
+                      "content_digest": digest(content), "expires_at": None},
     }
 
 
