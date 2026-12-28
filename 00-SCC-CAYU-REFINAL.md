@@ -3084,3 +3084,14 @@ Se añadieron pruebas para asociación válida y readback, solicitud inexistente
 **Límite:** todavía no se publica `COPILOT_QUERY_REQUESTED`. Falta resolver la fase específica y la etapa empresarial desde el intake, asociar el turno con una identidad idempotente durable y encolar el evento después de persistir el mensaje. No se permite que el cliente proporcione ruta/fase/etapa ni se ejecuta el handler durante la petición HTTP. No se declara Copilot transversal completo ni E2E.
 
 **Validación:** cambios publicados en la rama del PR #1; CI del nuevo HEAD pendiente. PR permanece Draft y producción deshabilitada.
+
+
+## 24.88 — Idempotencia durable de turnos Copilot (2026-12-28)
+
+Se corrigió primero la ubicación de las pruebas de asociación de solicitud: estaban fuera de la clase de tests y después de `unittest.main()`, por lo que no se recogían. Las pruebas ahora están dentro de `CopilotMemoryStoreTests`. Se implementó `copilot_turns` en SQLite para reclamar atómicamente cada turno con clave idempotente, persistir el mensaje de usuario y registrar el estado `RUNNING`/`COMPLETED` junto con la respuesta. El endpoint admite `idempotency_key`; replay completado devuelve la respuesta persistida sin segunda llamada al modelo, y colisiones de contenido o turnos aún procesándose se rechazan.
+
+Pruebas añadidas: replay sin segunda inferencia, reutilización de clave con contenido distinto y rechazo de ejecución duplicada mientras el turno está `RUNNING`. Se restauró además la prueba de asociación válida de solicitud verificada, que no había quedado en el archivo tras la corrección de estructura.
+
+**Límites:** clientes antiguos que no envíen clave mantienen el comportamiento legado; un turno abandonado en `RUNNING` queda bloqueado hasta política explícita de recuperación. No se publica todavía `COPILOT_QUERY_REQUESTED`: falta evidencia autoritativa de fase/etapa vigente y cerrar el contrato asíncrono para evitar que el worker ejecute una segunda inferencia. No se habilita worker ni producción.
+
+**Validación:** código y pruebas publicados en `feature/opc-agent-catalog-v1`; CI del nuevo HEAD pendiente. PR #1 permanece abierto y Draft.
