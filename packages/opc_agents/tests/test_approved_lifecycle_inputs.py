@@ -58,8 +58,16 @@ def _provider(bundle=None, capability_resolver=None):
         assert project_id == PROJECT
         if resource_type == "project_profile_revision":
             return {"content": _profile()}
-        assert resource_type == "preparation_bundle_revision"
-        return {"content": bundle or _bundle()}
+        if resource_type == "preparation_bundle_revision":
+            return {"content": bundle or _bundle()}
+        assert resource_type == "prompt_validation_policy_revision"
+        return {
+            "project_id": PROJECT, "resource_type": resource_type,
+            "resource_id": resource_id, "revision": 2,
+            "content_digest": "c" * 64, "content": {"policy_id": "policy-1"},
+            "approval": {"decision_id": "decision-policy-1", "decision": "APPROVE"},
+            "resolution": "APPROVED_CURRENT_REVISION_READ_ONLY",
+        }
 
     resolver.resolve = resolve
     intake = AgentIntake(
@@ -72,6 +80,7 @@ def _provider(bundle=None, capability_resolver=None):
     return build_approved_lifecycle_input_provider(
         resolver=resolver, profile_resource_id="profile-1",
         bundle_resource_id="bundle-1",
+        prompt_validation_policy_resource_id="prompt-policy-1",
         intake_resolver=lambda payload: intake,
         capability_resolver=capability_resolver or (
             lambda kind, ref, project_id: {
@@ -100,6 +109,8 @@ def test_provider_builds_typed_inputs_from_approved_resources():
     assert inputs.model_profile_ref == "model:approved:v1"
     assert inputs.policy_ref == "policy:approved:v1"
     assert inputs.tools_ref == "tools:approved:v1"
+    assert inputs.approved_prompt_policy["resource_id"] == "prompt-policy-1"
+    assert inputs.approved_prompt_policy["approval"]["decision_id"] == "decision-policy-1"
 
 
 def test_provider_rejects_catalog_version_mismatch():
