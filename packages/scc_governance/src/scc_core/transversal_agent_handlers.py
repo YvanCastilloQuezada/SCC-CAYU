@@ -139,9 +139,11 @@ def build_transversal_copilot_handler(copilot: Any) -> Callable[[TransversalLife
                 message, history=tuple(history), project_id=event.project_id,
             )
         except Exception as exc:
+            # Provider errors may contain prompts, credentials or retrieved data.
+            # Preserve the failure class without copying provider text into durable delivery records.
             raise TransversalAgentError(
-                f"SCC Copilot response failed: {type(exc).__name__}: {exc}"
-            ) from exc
+                f"SCC Copilot response failed: {type(exc).__name__}"
+            ) from None
         return {
             "contract": "scc.transversal.copilot.read_only_response.v1",
             "project_id": event.project_id,
@@ -212,8 +214,8 @@ def build_opc_transversal_handlers(
             )
         except Exception as exc:
             raise TransversalAgentError(
-                f"OPC Agent Director recommendation failed: {type(exc).__name__}: {exc}"
-            ) from exc
+                f"OPC Agent Director recommendation failed: {type(exc).__name__}"
+            ) from None
         return {
             "contract": "scc.transversal.agent_selector.opc_recommendation.v1",
             "project_id": event.project_id,
@@ -256,8 +258,8 @@ def build_opc_transversal_handlers(
             )
         except Exception as exc:
             raise TransversalAgentError(
-                f"OPC specification prompt compilation failed: {type(exc).__name__}: {exc}"
-            ) from exc
+                f"OPC specification prompt compilation failed: {type(exc).__name__}"
+            ) from None
         return {
             "contract": "scc.transversal.prompt_director.opc_plan.v1",
             "project_id": event.project_id,
