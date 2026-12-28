@@ -10,6 +10,11 @@ from .lifecycle_stages import require_lifecycle_stage_id
 from .errors import ValidationError
 
 AGENT_ROLES = ("COPILOT", "PROJECT_DIRECTOR", "MEMORY_MANAGER", "AGENT_SELECTOR", "PROMPT_DIRECTOR", "QCID")
+EVENT_RECIPIENT_ROLES = {
+    # OPC selection and prompt compilation are already evidenced by the
+    # preparation result; Copilot is interactive, not a background consumer.
+    "LIFECYCLE_PREPARATION_READY": ("PROJECT_DIRECTOR", "MEMORY_MANAGER", "QCID"),
+}
 class TransversalAgentError(ValueError): pass
 
 def _req(v: Any, name: str) -> str:
@@ -114,7 +119,7 @@ class TransversalAgentEventStore:
             if not old:
                 c.execute("INSERT INTO transversal_agent_events VALUES(?,?,?,?,?,?,?,?,?,?)",
                   (event.event_id,event.idempotency_key,event.project_id,event.route_id,event.enterprise_stage,event.lifecycle_stage_id,event.correlation_id,raw,digest,event.created_at))
-                c.executemany("INSERT INTO transversal_agent_deliveries(event_id,agent_role,state,updated_at) VALUES(?,?,'PENDING',?)",[(event.event_id,r,now) for r in AGENT_ROLES])
+                c.executemany("INSERT INTO transversal_agent_deliveries(event_id,agent_role,state,updated_at) VALUES(?,?,'PENDING',?)",[(event.event_id,r,now) for r in event.recipient_roles])
             c.commit()
         return self.list_deliveries(event.event_id)
     def get_event(self,event_id: str) -> TransversalLifecycleEvent:
@@ -183,7 +188,7 @@ class TransversalAgentCoordinator:
         if set(handlers)-set(AGENT_ROLES): raise TransversalAgentError("unknown agent role")
         self.store,self.handlers=store,dict(handlers)
     def enqueue(self,event):
-        """Persist the event and six PENDING deliveries; never execute handlers inline."""
+        """Persist the event and its contract-selected PENDING deliveries; never execute inline."""
         return self.store.publish(event)
 
     def dispatch_pending(self,event_id: str,max_workers=6, *, retry_failed: bool = False):
