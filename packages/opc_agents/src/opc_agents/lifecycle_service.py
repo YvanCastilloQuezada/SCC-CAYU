@@ -245,7 +245,7 @@ class LifecycleGovernanceService:
                     != Path(governance_database).expanduser().resolve()):
                 raise ValueError("Route C registry must use the canonical SCC database")
         if set(self.route_a_contracts) != set(range(1, 11)):
-            raise ValueError("Route A must define contracts for stages 1 through 10")
+            raise ValueError("Route A historical verifier contracts must define slots 1 through 10; canonical Route A phases are A1 through A12")
         if set(self.route_b_contracts) != set(range(1, 8)):
             raise ValueError("Route B must define contracts for stages 1 through 7")
         if self.route_c_contracts is not None and set(self.route_c_contracts) != set(range(1, 13)):
