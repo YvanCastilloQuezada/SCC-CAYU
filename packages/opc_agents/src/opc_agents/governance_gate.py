@@ -310,8 +310,8 @@ class SQLiteGovernanceStore:
                 INSERT INTO governance_decisions (
                     decision_id,idempotency_key,project_id,request_id,route,stage,
                     dossier_digest_sha256,decision,rationale,actor_id,actor_type,
-                    created_at,record_digest_sha256
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    created_at,phase_id,sequence_id,digest_version,record_digest_sha256
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, values)
             db.execute("COMMIT")
         return DecisionRecord(**body, record_digest_sha256=record_digest)
@@ -511,10 +511,10 @@ class SQLiteGovernanceStore:
             prior_rows = db.execute(
                 """
                 SELECT stage FROM lifecycle_transitions
-                WHERE project_id=? AND request_id=? AND route=?
+                WHERE project_id=? AND request_id=? AND route=? AND sequence_id=?
                 ORDER BY stage
                 """,
-                (project_id, request_id, route),
+                (project_id, request_id, route, identity.sequence_id),
             ).fetchall()
             prior_stages = [int(row["stage"]) for row in prior_rows]
             if stage == 1:
