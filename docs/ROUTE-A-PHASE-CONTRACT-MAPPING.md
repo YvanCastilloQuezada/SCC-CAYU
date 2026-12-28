@@ -203,3 +203,10 @@ La inspección de `route_a_ledger.py`, `route_a_governance.py` y `design_standar
 La nota anterior «Endurecimiento canónico A1–A7» es histórica y su alcance quedó ampliado por la implementación A1–A10. No debe leerse como límite actual de `accept_design_phase()`.
 
 **Conclusión de integración:** A6/A7 ya tienen persistencia, contrato de evidencia y gate SCC. Falta el productor/caller de aplicación que obtenga contexto autoritativo del proyecto, compile la especificación con Agent Director, ejecute la contribución nativa existente, publique el artefacto DRAFT y convierta su evidencia validada en `design_phase_evidence` para aceptación independiente. No se conectará una invocación automática hasta encontrar el owner que posee ese contexto y request lifecycle. La API tampoco expondrá aprobación automática ni se añadirá un endpoint duplicado.
+
+ 
+## Rectificación de separación de funciones — 2026-12-28
+
+La afirmación anterior de que el decisor debía coincidir con `recorded_by` era incorrecta. El principio documentado de independencia entre productor de evidencia y decisor SCC prevalece. El gate A1–A10 ahora exige `recorded_by != decided_by` y rechaza la misma identidad para ambos roles. El digest, proyecto, ruta, fase y estado READY siguen verificándose exactamente.
+
+Esta comparación no autentica al decisor: la API/host debe obtener `decided_by` exclusivamente de un `AuthenticatedPrincipal` resuelto por un proveedor confiable, nunca del body. La fachada `RouteAGovernanceService` todavía no está compuesta en `create_app()`; por tanto, el gate permanece interno y no es una aprobación HTTP habilitada.
