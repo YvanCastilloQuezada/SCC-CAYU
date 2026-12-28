@@ -87,3 +87,28 @@ def test_missing_handler_failure_is_not_retried_until_adapter_is_registered(tmp_
 @pytest.mark.parametrize("changes", [{"route_id":"D"},{"enterprise_stage":13},{"lifecycle_stage_id":"A11"}])
 def test_invalid_event_dimensions_are_rejected(changes):
     with pytest.raises(TransversalAgentError): make_event(**changes)
+
+def test_lifecycle_preparation_event_targets_only_its_declared_consumers(tmp_path):
+    store = TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    event = make_event(
+        event_type="LIFECYCLE_PREPARATION_READY",
+        lifecycle_stage_id="PREPARACION_ENCARGO",
+        enterprise_stage=8,
+        route_phase_id="ESPECIFICACION_LINEA_BASE",
+    )
+    deliveries = store.publish(event)
+    assert {item.agent_role for item in deliveries} == {
+        "PROJECT_DIRECTOR", "MEMORY_MANAGER", "QCID",
+    }
+    restored = store.get_event(event.event_id)
+    assert restored.recipient_roles == ("PROJECT_DIRECTOR", "MEMORY_MANAGER", "QCID")
+
+
+def test_recipient_roles_are_validated_and_part_of_idempotent_event_content(tmp_path):
+    store = TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    event = make_event(recipient_roles=("QCID", "PROJECT_DIRECTOR"))
+    assert {item.agent_role for item in store.publish(event)} == {"QCID", "PROJECT_DIRECTOR"}
+    with pytest.raises(TransversalAgentError, match="different event"):
+        store.publish(make_event(recipient_roles=("QCID",)))
+    with pytest.raises(TransversalAgentError, match="unknown role"):
+        make_event(recipient_roles=("NOT_AN_AGENT",))
