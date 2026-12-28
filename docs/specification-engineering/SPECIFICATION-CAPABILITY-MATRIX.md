@@ -394,3 +394,37 @@ La función anterior `adapt_and_publish_route_a_blueprint()` aceptaba un objeto 
 ### Integración pendiente
 
 La nueva función es una operación explícita y probada por contrato, pero todavía debe ser llamada desde el composition root/orquestador real de Route A. Ese wiring debe obtener el recibo del coordinador y el `BlueprintInput` desde fuentes autoritativas de etapa 2; no debe construir datos sustitutivos ni saltar el gate SCC.
+
+
+## 29. Composición Route A desde el recibo del coordinador — 2026-12-28
+
+Se incorpora `publish_route_a_blueprint_from_specification_receipt()` en `cayu-app/operations/product_blueprint_artifacts.py`.
+
+### Qué hace
+
+- Recibe el recibo tipado como mapping emitido por `execute_specification_plan()`.
+- Exige el contrato `scc.specification.publication-receipt.v1`, Route A, readback verificado y estado `PENDING_SCC_REVIEW`.
+- Comprueba que el ArtifactStore referido por el recibo es el mismo ArtifactStore del entorno CAYU.
+- Comprueba identidad de proyecto/solicitud contra el `BlueprintInput` nativo.
+- Resuelve el bundle por `artifact_id` y valida tanto el digest del bundle como el digest de contenido declarados en el recibo.
+- Reconstruye el bundle tipado y publica el blueprint con el vínculo al digest exacto.
+
+### Por qué
+
+La operación durable anterior resolvía el bundle, pero el llamador debía extraer y pasar por separado el ID y los digests. Esta composición reduce el riesgo de mezclar campos de recibos distintos y hace que la frontera de entrada sea el recibo de publicación real del coordinador.
+
+### Controles que no se alteran
+
+- El expediente y la revisión SCC de etapa 2 siguen siendo obligatorios dentro de `BlueprintInput`.
+- El wrapper no crea ni simula una aprobación de etapa 2.
+- El resultado no autoaprueba etapa 3, no crea Snapshot ni autoriza ejecución.
+- El recibo se valida contra el ArtifactStore real del entorno; no se admite un almacén distinto.
+- No se incorpora almacenamiento paralelo: el bundle y el blueprint permanecen en el ArtifactStore CAYU existente.
+
+### Pruebas
+
+Se agregan pruebas de composición desde recibo y rechazo de recibo que apunta a otro ArtifactStore. El CI del HEAD correspondiente es la evidencia de validación automatizada.
+
+### Límite pendiente
+
+La composición ya tiene un punto de entrada de alto nivel, pero `app.py` todavía registra el tipo de tarea de contribución sin construir un servicio de ciclo de vida Route A ni invocar el coordinador. El siguiente trabajo es integrar la composición con el propietario real del workflow y la persistencia autoritativa de Stage 2; no añadir una llamada improvisada al composition root general de CAYU.
