@@ -272,3 +272,17 @@ def test_route_c_adapter_rejects_non_c7_input():
 def test_route_c_adapter_rejects_bundle_evidence_missing_from_native_references():
     with pytest.raises(SpecificationRouteAdapterError, match="absent from the native C evidence"):
         adapt_route_c_stage7(_bundle("C"), _route_c_c7_input(include_bundle_evidence=False))
+
+
+
+def test_route_c_adapter_rejects_existing_asset_identity_drift():
+    from dataclasses import replace
+    from opc_agents.route_c import RouteCWorkstream
+    native = _route_c_c7_input()
+    changed = tuple(
+        replace(item, existing_asset_id="asset-different")
+        if item.workstream_id == "workstream-existing" else item
+        for item in native.workstreams
+    )
+    with pytest.raises(SpecificationRouteAdapterError, match="existing asset identity differs"):
+        adapt_route_c_stage7(_bundle("C"), replace(native, workstreams=changed))
