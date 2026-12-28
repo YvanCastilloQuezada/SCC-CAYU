@@ -203,6 +203,20 @@ def finalize_route_a_acceptance(
     cross-checked by finalize_route_a_execution().
     """
     design = DesignStandardStore(database)
+    # This finalizer is specific to Route A; other route acceptance remains
+    # governed by its own existing lifecycle contract.
+    from contextlib import closing
+    import sqlite3
+    with closing(sqlite3.connect(database)) as conn:
+        conn.row_factory = sqlite3.Row
+        snapshot_row = conn.execute(
+            "SELECT project_id,route,digest FROM design_snapshots WHERE snapshot_id=?",
+            (snapshot_id,),
+        ).fetchone()
+    if snapshot_row is None or snapshot_row["digest"] != snapshot_digest:
+        raise ConflictError("accepted Snapshot does not exist with the exact persisted digest")
+    if snapshot_row["route"] != "A":
+        return None
     acceptance = design.get_acceptance(acceptance_id=acceptance_id)
     if (
         acceptance["snapshot_id"] != snapshot_id
@@ -218,8 +232,6 @@ def finalize_route_a_acceptance(
 
     # A11 is the authoritative bridge from Snapshot/authorization to the
     # original Route A request. Resolve it from canonical phase evidence.
-    from contextlib import closing
-    import sqlite3
     matches = []
     with closing(sqlite3.connect(database)) as conn:
         conn.row_factory = sqlite3.Row
