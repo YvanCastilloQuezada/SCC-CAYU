@@ -36,7 +36,6 @@ def _bundle(route="A", project_id="project-1", request_id="request-1"):
         workstream_kind="NEW" if route == "C" else "",
     )
     if route == "C":
-        # Route C bundle assembly requires NEW and EXISTING partitions.
         existing_req = SpecificationRequirement(
             requirement_id="NFR-101",
             statement="The existing integration shall remain compatible.",
@@ -60,7 +59,30 @@ def _bundle(route="A", project_id="project-1", request_id="request-1"):
             workstream_kind="EXISTING",
             existing_asset_id="asset-1",
         )
-        return assemble_specification_bundle((contribution, existing))
+        shared_req = SpecificationRequirement(
+            requirement_id="NFR-102",
+            statement="The shared interface shall preserve provider-consumer ownership.",
+            requirement_type="NON_FUNCTIONAL",
+            priority="P1",
+            source_refs=("evidence:source",),
+            acceptance_criteria=("Both owners verify the shared contract.",),
+            verification_method="Automated contract test",
+        )
+        shared = SpecificationContribution(
+            contract=SpecificationContribution.CONTRACT,
+            project_id=project_id,
+            request_id=request_id,
+            route="C",
+            contributor_agent_id="opc.specialist.integration",
+            contribution_id="contribution-3",
+            scope="Shared interface requirements.",
+            requirements=(shared_req,),
+            evidence_refs=("evidence:source",),
+            workstream_id="workstream-shared",
+            workstream_kind="SHARED",
+            existing_asset_id="asset-shared",
+        )
+        return assemble_specification_bundle((contribution, existing, shared))
     return assemble_specification_bundle((contribution,))
 
 
@@ -77,8 +99,6 @@ def test_route_a_adapter_requires_native_blueprint_input():
 def test_route_a_adapter_rejects_project_or_request_identity_drift():
     from opc_agents.product_blueprint import BlueprintInput
 
-    # A typed but incomplete placeholder is not accepted as a valid route input;
-    # identity mismatch is checked before native dossier construction.
     native = BlueprintInput(
         project_id="project-elsewhere",
         request_id="request-1",
@@ -207,8 +227,14 @@ def _route_c_c7_input(*, include_bundle_evidence=True):
     )
     workstreams = (
         RouteCWorkstream("workstream-new", "NEW", "owner:new", "New capability scope"),
-        RouteCWorkstream("workstream-existing", "EXISTING", "owner:existing",
-                         "Existing asset scope", (), "", "", "asset-1"),
+        RouteCWorkstream(
+            "workstream-existing", "EXISTING", "owner:existing",
+            "Existing asset scope", (), "", "", "asset-1",
+        ),
+        RouteCWorkstream(
+            "workstream-shared", "SHARED", "owner:shared",
+            "Shared interface scope", (), "owner:provider", "owner:consumer", "asset-shared",
+        ),
     )
     previous = review = None
     for stage in range(1, 7):
@@ -223,7 +249,11 @@ def _route_c_c7_input(*, include_bundle_evidence=True):
             workstreams=workstreams, deliverables=deliverables, evidence_refs=refs,
             previous_dossier=previous, previous_review=review,
             workstream_decisions=(
-                {"workstream-new": "APPROVED", "workstream-existing": "CONDITIONAL"}
+                {
+                    "workstream-new": "APPROVED",
+                    "workstream-existing": "CONDITIONAL",
+                    "workstream-shared": "CONDITIONAL",
+                }
                 if stage == 6 else None
             ),
         )
@@ -256,7 +286,7 @@ def test_route_c_adapter_applies_bundle_to_c7_and_preserves_workstream_provenanc
     assert verify_route_c_dossier(dossier)
     assert payload["bundle_digest_sha256"] == _bundle("C").digest_sha256
     assert {item["workstream_id"] for item in payload["requirements"]} == {
-        "workstream-new", "workstream-existing"
+        "workstream-new", "workstream-existing", "workstream-shared"
     }
     assert dossier.workstream_decisions["workstream-new"] == "APPROVED"
 
@@ -279,7 +309,6 @@ def test_route_c_adapter_rejects_bundle_evidence_missing_from_native_references(
 
 def test_route_c_adapter_rejects_existing_asset_identity_drift():
     from dataclasses import replace
-    from opc_agents.route_c import RouteCWorkstream
     native = _route_c_c7_input()
     changed = tuple(
         replace(item, existing_asset_id="asset-different")

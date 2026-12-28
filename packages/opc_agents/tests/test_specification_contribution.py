@@ -58,7 +58,7 @@ def test_route_b_requires_existing_asset_identity():
     assert dossier.route == "B"
 
 
-def test_route_c_requires_new_and_existing_workstreams():
+def test_route_c_requires_new_existing_and_shared_workstreams():
     new = contribution(route="C", contribution_id="new",
                        requirements=(requirement("FR-001"),),
                        workstream_id="WS-NEW", workstream_kind="NEW")
@@ -66,8 +66,14 @@ def test_route_c_requires_new_and_existing_workstreams():
                             requirements=(requirement("FR-002"),),
                             workstream_id="WS-EXISTING", workstream_kind="EXISTING",
                             existing_asset_id="asset:1")
-    bundle = assemble_specification_bundle((new, existing))
+    shared = contribution(route="C", contribution_id="shared",
+                          requirements=(requirement("FR-003"),),
+                          workstream_id="WS-SHARED", workstream_kind="SHARED",
+                          existing_asset_id="asset:shared")
+    bundle = assemble_specification_bundle((new, existing, shared))
     assert bundle.route == "C"
+    with pytest.raises(SpecificationContributionError, match="NEW, EXISTING and SHARED"):
+        assemble_specification_bundle((new, existing))
 
 
 def test_route_c_rejects_workstream_kind_drift():

@@ -21,8 +21,12 @@ from opc_agents.specification_contribution import (
 from opc_agents.specification_test_cases import derive_specification_test_cases
 
 
-class SpecificationCoordinatorError(RuntimeError):
+class SpecificationCoordinationError(RuntimeError):
     """Raised when the specification workflow cannot complete safely."""
+
+
+# Backwards-compatible spelling retained for callers introduced in the current increment.
+SpecificationCoordinatorError = SpecificationCoordinationError
 
 
 def _typed_contribution(raw: dict[str, Any]) -> SpecificationContribution:
@@ -47,7 +51,7 @@ def _bundle_payload(
         bundle, baseline=baseline, change_intent=change_intent,
     )
     if analysis.status == "BLOCKED":
-        raise SpecificationCoordinatorError(
+        raise SpecificationCoordinationError(
             "Specification bundle has blocking consistency findings."
         )
     return {
@@ -89,19 +93,19 @@ def execute_specification_plan(
 ) -> dict[str, Any]:
     """Execute specialist contributions, converge, persist and publish one DRAFT."""
     if not plan.entries:
-        raise SpecificationCoordinatorError("Specification plan has no specialist entries.")
+        raise SpecificationCoordinationError("Specification plan has no specialist entries.")
     contributions: list[SpecificationContribution] = []
     task_receipts: list[dict[str, Any]] = []
     for entry in plan.entries:
         receipt = contribution_executor.execute(entry)
         if not isinstance(receipt, dict) or receipt.get("status") != "SUCCEEDED":
-            raise SpecificationCoordinatorError(
+            raise SpecificationCoordinationError(
                 f"Specialist contribution failed for {entry.agent_id}."
             )
         task_receipts.append(receipt)
         raw = receipt.get("contribution")
         if not isinstance(raw, dict):
-            raise SpecificationCoordinatorError(
+            raise SpecificationCoordinationError(
                 f"Specialist {entry.agent_id} returned no structured contribution."
             )
         contribution = _typed_contribution(raw)
@@ -111,7 +115,7 @@ def execute_specification_plan(
             or contribution.route != plan.route
             or contribution.contributor_agent_id != entry.agent_id
         ):
-            raise SpecificationCoordinatorError(
+            raise SpecificationCoordinationError(
                 f"Specialist contribution identity mismatch for {entry.agent_id}."
             )
         contributions.append(contribution)
@@ -122,7 +126,7 @@ def execute_specification_plan(
     )
     artifact = artifact_store.put(payload)
     if not artifact or not artifact.get("artifact_ref") or not artifact.get("digest_sha256"):
-        raise SpecificationCoordinatorError("ArtifactStore did not return a durable artifact receipt.")
+        raise SpecificationCoordinationError("ArtifactStore did not return a durable artifact receipt.")
     published = scc_design_client.submit_requirements_specification(
         project_id=bundle.project_id,
         request_id=bundle.request_id,
@@ -133,16 +137,16 @@ def execute_specification_plan(
         status="DRAFT",
     )
     if not isinstance(published, dict) or not published.get("design_package_id"):
-        raise SpecificationCoordinatorError("SCC did not return a Design Package identity.")
+        raise SpecificationCoordinationError("SCC did not return a Design Package identity.")
     readback = scc_design_client.get_design_package(published["design_package_id"])
     if not isinstance(readback, dict):
-        raise SpecificationCoordinatorError("SCC Design Package readback failed.")
+        raise SpecificationCoordinationError("SCC Design Package readback failed.")
     if (
         readback.get("status") != "DRAFT"
         or readback.get("artifact_digest_sha256") != artifact["digest_sha256"]
         or readback.get("bundle_digest_sha256") != bundle.digest_sha256
     ):
-        raise SpecificationCoordinatorError("SCC Design Package readback differs from the submitted artifact.")
+        raise SpecificationCoordinationError("SCC Design Package readback differs from the submitted artifact.")
     return {
         "status": "SUCCEEDED",
         "project_id": bundle.project_id,
@@ -166,6 +170,7 @@ def execute_specification_plan(
 
 
 __all__ = [
+    "SpecificationCoordinationError",
     "SpecificationCoordinatorError",
     "execute_specification_plan",
 ]
