@@ -391,6 +391,19 @@ def create_app(
                         evidence=body["evidence"], verified_by=principal.principal_id)}
                 elif path == "/v1/design/acceptance":
                     if "design:accept" not in principal.permissions: raise AuthorizationError("principal lacks design:accept permission")
+                    database = getattr(design_standard_store, "database", None)
+                    persistent_database = (
+                        isinstance(database, (str, Path)) and str(database) != ":memory:"
+                    )
+                    if body["result"] == "ACCEPTED" and persistent_database:
+                        from .route_a_a12 import preflight_route_a_acceptance, finalize_route_a_acceptance
+                        preflight_route_a_acceptance(
+                            database=str(database),
+                            snapshot_id=body["snapshot_id"],
+                            snapshot_digest=body["snapshot_digest"],
+                            evidence=body["evidence"],
+                            acceptor_principal=principal,
+                        )
                     acceptance_id = design_standard_store.accept(
                         snapshot_id=body["snapshot_id"],
                         snapshot_digest=body["snapshot_digest"],
@@ -399,9 +412,7 @@ def create_app(
                         accepted_by=principal.principal_id,
                     )
                     result = {"acceptance_id": acceptance_id}
-                    database = getattr(design_standard_store, "database", None)
-                    if body["result"] == "ACCEPTED" and isinstance(database, (str, Path)) and str(database) != ":memory:":
-                        from .route_a_a12 import finalize_route_a_acceptance
+                    if body["result"] == "ACCEPTED" and persistent_database:
                         finalized = finalize_route_a_acceptance(
                             database=str(database),
                             snapshot_id=body["snapshot_id"],
