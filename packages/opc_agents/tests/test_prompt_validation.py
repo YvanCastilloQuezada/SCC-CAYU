@@ -94,7 +94,7 @@ def approved_policy():
         "revision": 1,
         "content_digest": digest(content),
         "content": content,
-        "approval": {"decision_id": "decision-1", "decision": "APPROVE"},
+        "approval": {"decision_id": "decision-1", "decision": "APPROVE",\n                      "project_id": "project-1", "resource_type": "prompt_validation_policy_revision",\n                      "resource_id": "prompt-policy-1", "revision": 1,\n                      "content_digest": digest(content), "expires_at": None},
     }
 
 
