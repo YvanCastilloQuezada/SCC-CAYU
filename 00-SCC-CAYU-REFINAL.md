@@ -2882,3 +2882,5 @@ A3 es ordinal 3 de Route A y etapa empresarial 4 (prefactibilidad). No se
 renumera la factibilidad histórica Stage 4. Se añadieron tres pruebas de
 integración. CI del HEAD exacto pendiente; no declarar aceptación operativa
 hasta completar todos los trabajos.
+
+24.74 Verificación de composición A3: se añadieron pruebas de la fábrica oficial Route A, de la conexión al SQLite canónico, del rechazo de SQLite en memoria y del rechazo de un registro A3 ubicado en otra base. CI del HEAD nuevo pendiente.
