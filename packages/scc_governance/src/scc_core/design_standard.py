@@ -792,6 +792,63 @@ class DesignStandardStore:
             conn.commit()
             return verification_id
 
+    def get_execution_verification(self, *, verification_id: str) -> dict[str, Any]:
+        """Read back one immutable execution verification from canonical SQLite."""
+        verification_id = _required(verification_id, "verification_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT verification_id,snapshot_id,snapshot_digest,authorization_id,
+                          intent_id,evidence_json,verified_by,created_at
+                   FROM design_verifications WHERE verification_id=?""",
+                (verification_id,),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design execution verification not found")
+        try:
+            evidence = json.loads(row["evidence_json"])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ConflictError("persisted execution verification evidence is invalid") from exc
+        if not isinstance(evidence, dict):
+            raise ConflictError("persisted execution verification evidence has invalid shape")
+        return {
+            "verification_id": row["verification_id"],
+            "snapshot_id": row["snapshot_id"],
+            "snapshot_digest": row["snapshot_digest"],
+            "authorization_id": row["authorization_id"],
+            "intent_id": row["intent_id"],
+            "evidence": evidence,
+            "verified_by": row["verified_by"],
+            "created_at": row["created_at"],
+        }
+
+    def get_acceptance(self, *, acceptance_id: str) -> dict[str, Any]:
+        """Read back one immutable acceptance decision from canonical SQLite."""
+        acceptance_id = _required(acceptance_id, "acceptance_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT acceptance_id,snapshot_id,snapshot_digest,result,
+                          evidence_json,accepted_by,created_at
+                   FROM design_acceptance WHERE acceptance_id=?""",
+                (acceptance_id,),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design acceptance record not found")
+        try:
+            evidence = json.loads(row["evidence_json"])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ConflictError("persisted acceptance evidence is invalid") from exc
+        if not isinstance(evidence, dict):
+            raise ConflictError("persisted acceptance evidence has invalid shape")
+        return {
+            "acceptance_id": row["acceptance_id"],
+            "snapshot_id": row["snapshot_id"],
+            "snapshot_digest": row["snapshot_digest"],
+            "result": row["result"],
+            "evidence": evidence,
+            "accepted_by": row["accepted_by"],
+            "created_at": row["created_at"],
+        }
+
     def accept(self, *, snapshot_id: str, snapshot_digest: str, result: str,
                evidence: dict, accepted_by: str) -> str:
         if result not in {"ACCEPTED", "REJECTED"}: raise ValidationError("invalid acceptance result")
