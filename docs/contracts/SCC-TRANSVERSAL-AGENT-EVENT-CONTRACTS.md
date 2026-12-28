@@ -176,3 +176,19 @@ El worker transversal existe como primitiva supervisable. No se declara un worke
 Un contrato se considera cubierto cuando existe esquema documentado, validación de entrada, salida versionada, autoridad y límites, pruebas, productor y handler identificados. Una capacidad no se considera operativa hasta que además esté compuesta con dependencias reales, ejecutada por worker independiente, observada en CI sobre el mismo SHA y validada en E2E.
 
 Este documento no habilita producción, no crea autorizaciones y no sustituye la aceptación SCC.
+
+
+## 10. Asociación autoritativa de sesiones Copilot a solicitudes
+
+La sesión Copilot puede asociarse opcionalmente a una solicitud SCC mediante `request_id`, además de `project_id`.
+
+Reglas implementadas en `CopilotMemoryStore` y `POST /v1/copilot/sessions`:
+
+- `request_id` solo se admite si también existe `project_id`.
+- SCC comprueba que exista exactamente un intake persistido para el par proyecto/solicitud.
+- El intake debe conservar estado `ROUTE_SELECTED`, ruta A/B/C y digest SHA-256 íntegro; el contenido debe repetir exactamente el mismo proyecto, solicitud, estado y ruta.
+- La asociación se persiste en `copilot_sessions.request_id`; no se acepta que un turno posterior sustituya el scope.
+- La columna se incorpora mediante migración SQLite aditiva. Las sesiones históricas conservan `request_id = NULL` y siguen siendo utilizables como sesiones Copilot no vinculadas.
+- La creación no acepta `route_id`, `route_phase_id`, etapa empresarial ni lifecycle ID del cliente. Esos valores deben resolverse desde el intake SCC al publicar el evento.
+
+**Límite actual:** esta asociación no publica todavía `COPILOT_QUERY_REQUESTED`. Tampoco resuelve aún la fase/etapa empresarial ni genera la clave idempotente del turno. El productor de eventos sigue pendiente; no declarar integración transversal de Copilot completa.
