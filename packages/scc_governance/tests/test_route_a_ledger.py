@@ -119,7 +119,6 @@ def test_route_a_phase_replay_is_idempotent_but_changed_decision_is_rejected():
 
 
 
-@pytest.mark.parametrize("bad_digest", ["A" * 64, "g" * 64, "a" * 63, "a" * 65, ""])
 def test_route_a_design_phase_requires_independent_evidence_and_decision_actors():
     ledger = SQLiteRouteALedger(str(REAL_DB))
     digest = _seed_design_phase(0, recorded_by="evidence-author")
@@ -130,6 +129,7 @@ def test_route_a_design_phase_requires_independent_evidence_and_decision_actors(
         )
 
 
+@pytest.mark.parametrize("bad_digest", ["A" * 64, "g" * 64, "a" * 63, "a" * 65, ""])
 def test_route_a_rejects_noncanonical_phase_digest(bad_digest):
     ledger = SQLiteRouteALedger(str(REAL_DB))
     _seed_design_phase(0)
