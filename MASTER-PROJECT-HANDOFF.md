@@ -3144,3 +3144,24 @@ La cobertura actual está distribuida entre:
 - pruebas separadas de gates A11/A12 y aceptación SCC.
 
 El nuevo workflow posterior a la eliminación debe terminar 4/4 antes de declarar validado el HEAD. El fallo anterior es un import residual de test; no se debe relajar el API ni restaurar el almacén paralelo para ocultarlo.
+
+
+## Incremento vigente — vinculación request-scoped de evidencia Route A (2026-12-28)
+
+Se detectó que route_a_phase_records distingue project_id/request_id/phase_id, mientras design_phase_evidence está indexada por project_id/route/phase. La aceptación podía presentar evidencia del mismo proyecto pero de otro request. Se endureció sin introducir persistencia nueva:
+
+- Route A exige request_id en el payload de cada evidencia DesignStandard.
+- El ledger compara el request del payload con el request canónico.
+- El ledger recalcula SHA-256 del JSON recuperado antes de aceptar.
+- A12 incluye request_id al persistir la evidencia final.
+- Pruebas negativas cubren replay entre solicitudes y manipulación de contenido.
+
+HEAD de código y pruebas: 3d779901a6c7fe1c32643478a05e9113705717ed. El workflow 52277997503 estaba en cola al documentar el incremento; se debe comprobar el nuevo CI después de los commits documentales. No se declara aceptación CI hasta completar los cuatro jobs.
+
+### Siguiente secuencia
+
+1. Cerrar CI del incremento request-scoped y corregir únicamente fallos reproducibles.
+2. Completar la matriz de evidencia A1–A12 y su relación no ordinal con los contratos históricos.
+3. Implementar el resolvedor read-only A/B/C usando los stores y bindings existentes, sin crear tabla de progreso ni inferir fase por el último número de transición.
+4. Cubrir evidencia ausente, ambigüedad de versiones, replanificación, reapertura SQLite y aislamiento entre requests.
+5. Mantener bloqueada la publicación del contexto de progreso a Copilot hasta que la fuente autoritativa pueda demostrar la fase.
