@@ -2710,3 +2710,10 @@ identidad de fase, y añadir pruebas de migración/reapertura, coexistencia A3 y
 Blueprint, rechazo de binding cruzado e idempotencia. No crear un segundo
 ledger ni iniciar A4 Factibilidad empresarial antes de cerrar este bloqueo.
 PR #1 permanece Draft, abierta y sin merge.
+
+
+## 2026-12-28 — Incremento de calidad del análisis de especificaciones
+
+Se cerró una brecha concreta en `packages/opc_agents/src/opc_agents/specification_analysis.py`: el contrato `SpecificationContribution` ya transportaba `assumptions` y `unknowns`, pero el análisis de bundle no los examinaba. Ahora se emiten hallazgos deterministas `ASSUMPTIONS_REQUIRE_VALIDATION` y `UNRESOLVED_SPECIFICATION_UNKNOWNS` con severidad REVIEW y referencias a los requisitos de la contribución. Por ello, el bundle queda `REVIEW_REQUIRED` en vez de presentarse como `CONSISTENT` cuando mantiene supuestos/incógnitas explícitos.
+
+Pruebas nuevas en `packages/opc_agents/tests/test_specification_analysis.py`: hallazgos de ambos campos y ausencia de falsos hallazgos en contribuciones limpias. No se cambió el contrato de entrada, el almacenamiento, la coordinación CAYU ni la autoridad SCC. No se bloquea automáticamente: exige revisión y clarificación. Commits: `8655b411a5bdfad652f8e1ad678f43f19fb651f4`, `40a12e74500258ae0c76bfd89dbcbabbb7f5142b`. CI del HEAD exacto pendiente. La E2E general ya aprobada se conserva como baseline; este incremento requiere validar sus pruebas unitarias y la regresión del paquete OPC Agents, no reabrir la E2E general sin motivo.
