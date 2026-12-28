@@ -167,3 +167,20 @@ La revisión del primer contrato detectó un riesgo semántico: un registro con 
 La propiedad `satisfies_requirement` solo devuelve verdadero cuando concurren los cuatro criterios: resultado PASS, identidad verificada, ejecución terminal SUCCEEDED y readback de artefacto verificado. Los tests cubren también identidad no verificada, ejecución FAILED/CANCELLED, readback falso, flags no booleanos y estados no terminales.
 
 Estos flags son afirmaciones del adaptador que construya el enlace, no evidencia autónoma. El adaptador futuro debe derivarlos exclusivamente de la verificación SCC y del readback efectivo de ArtifactStore; no debe aceptar valores declarados libremente por el agente. La integración de ese adaptador y la persistencia gobernada siguen pendientes. CI del HEAD endurecido aún debe ejecutarse.
+
+
+## 15. Derivación determinista de casos de verificación — 2026-12-28
+
+Se añadió `packages/opc_agents/src/opc_agents/specification_test_cases.py` con el contrato `scc.specification.test-case.v1` y la función `derive_specification_test_cases`.
+
+El generador produce un caso por cada criterio de aceptación y conserva:
+- proyecto, solicitud y ruta;
+- ID del requisito;
+- digest exacto de la contribución;
+- criterio de aceptación;
+- método de verificación;
+- ID determinista derivado del contenido y su posición.
+
+Un cambio en el digest de la contribución cambia la identidad del caso, evitando reutilizar silenciosamente un caso de una versión anterior. La derivación falla de forma cerrada si falta el criterio de aceptación, el método de verificación, la identidad de requisito, la ruta o el digest. No inventa criterios ni métodos.
+
+**Límite:** esto genera un plan tipado de casos; no ejecuta pruebas ni genera enlaces de cobertura. La ejecución nativa, la evidencia SCC y el readback real siguen siendo el siguiente incremento. CI debe confirmar la implementación en el HEAD actual.
