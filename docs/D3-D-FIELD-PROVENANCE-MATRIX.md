@@ -219,3 +219,28 @@ The provider returns the existing `LifecyclePreparationInputs`; it does not call
 
 Tests are authored but not executed locally in this workflow. CI status must be checked against the final branch HEAD before declaring validation.
 
+## 12. Capability-owner audit — model, policy and tool references (2026-12-28)
+
+A targeted repository search and source inspection found no canonical `ModelProfileStore`, `PolicyStore`, `ToolRegistry`, `model_profiles`, `policy_versions` or `tool_capabilities` implementation in the inspected SCC-CAYU code.
+
+What exists:
+- `scc_core.model_gateway_config.ModelGatewayConfig` reads `SCC_MODEL_BASE_URL`, `SCC_MODEL_NAME`, timeout, token limit and optional API key from environment. It builds an OpenAI-compatible transport and can check provider availability. This is deployment transport configuration, not a project-scoped immutable model profile and not an approval record.
+- OPC `AgentDirector.compile_prompt()` and `AgentAssignment` carry non-empty `model_profile_ref`, `policy_ref` and `tools_ref` strings. They do not resolve those references or prove grants.
+- `SpecialistAssignmentStore` persists policy/tools references alongside an already existing live execution authorization, but does not resolve policy versions or tool capabilities. It is downstream assignment evidence, not a capability registry.
+- `ProjectContextSnapshotBuilder` resolves accepted project memory, baseline, prompt package and their source digests. It does not resolve model profiles, policies or tool grants.
+
+No new registry was created. The correct conclusion is that the capability owners are absent from the inspected repository path; a synthetic in-repo resolver would only disguise that gap.
+
+### Hardened OPC capability resolver contract
+
+The existing injected `capability_resolver(kind, ref, project_id)` now must return:
+- exact `ref` and exact `project_id`;
+- non-empty immutable `version`;
+- `status == APPROVED`;
+- non-empty `approval_ref`;
+- lowercase SHA-256 `content_digest`.
+
+The provider rejects missing, cross-project, unapproved or incompletely bound capability results. These are interface checks only; trust still depends on the injected resolver being backed by the actual authoritative owner and verifying the approval record and content digest.
+
+Tests added for cross-project capability scope and missing approval binding. No local execution or successful CI run is claimed. Model/policy/tool resolution remains a deployment blocker until real owners and read APIs are supplied.
+
