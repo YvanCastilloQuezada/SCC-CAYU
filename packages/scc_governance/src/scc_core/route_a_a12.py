@@ -119,6 +119,32 @@ def accept_route_a_execution(
         result="ACCEPTED", evidence=acceptance_evidence, accepted_by=accepted_by,
     )
 
+    # Read back both immutable decisions from the canonical SQLite store.
+    # A returned ID alone is not sufficient evidence that the exact actor and
+    # evidence payload survived persistence or an idempotent replay.
+    persisted_verification = design.get_execution_verification(
+        verification_id=verification_id
+    )
+    if (
+        persisted_verification["snapshot_id"] != snapshot_id
+        or persisted_verification["snapshot_digest"] != snapshot_digest
+        or persisted_verification["authorization_id"] != authorization_id
+        or persisted_verification["intent_id"] != intent_id
+        or persisted_verification["verified_by"] != verified_by
+        or persisted_verification["evidence"] != verification_evidence
+    ):
+        raise ConflictError("A12 persisted verification readback does not match the exact execution evidence")
+
+    persisted_acceptance = design.get_acceptance(acceptance_id=acceptance_id)
+    if (
+        persisted_acceptance["snapshot_id"] != snapshot_id
+        or persisted_acceptance["snapshot_digest"] != snapshot_digest
+        or persisted_acceptance["result"] != "ACCEPTED"
+        or persisted_acceptance["accepted_by"] != accepted_by
+        or persisted_acceptance["evidence"] != acceptance_evidence
+    ):
+        raise ConflictError("A12 persisted acceptance readback does not match the exact independent decision")
+
     # DesignStandard phase indexes are zero-based: phase 10 is canonical A11,
     # and phase 11 is canonical A12.
     phase_evidence_id = design.record_phase(
