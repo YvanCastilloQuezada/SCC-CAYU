@@ -26,6 +26,17 @@ Este incremento es de integración y preparación. No habilita ejecución produc
 
 Las tres referencias obligatorias deben ser proporcionadas por el origen gobernado. El adaptador no inventa perfiles de modelo, políticas ni herramientas.
 
+### Copilot
+
+- Entrada: `copilot_message` y, opcionalmente, un historial acotado a 20 mensajes `user/assistant`.
+- Implementación: llama al `SCCCopilot.respond()` existente con el `project_id` del evento fijado por SCC.
+- Salida: respuesta y resultados de herramientas de lectura, persistidos por la entrega transversal.
+- No crea ni modifica sesiones persistentes de Copilot; el historial se transporta en el evento.
+- Rechaza roles `system`, `tool` y campos de historial no permitidos.
+- Autoridad: `READ_ONLY_NO_SESSION_MUTATION`; SCC Copilot conserva sus límites de herramientas y no llama a CAYU.
+
+El composition root puede inyectar el handler como `copilot_handler` al construir el coordinador. No se crea un modelo: debe inyectarse una instancia de SCCCopilot configurada con el proveedor aprobado.
+
 ## Límite de dependencias
 
 `scc-governance` mantiene `dependencies = []`. Por eso `build_opc_transversal_handlers()` recibe por inyección el Agent Director, las fábricas de tipos OPC y el compilador OPC. No importa OPC al cargar el paquete SCC ni implementa un segundo catálogo o compilador.
@@ -44,7 +55,7 @@ Después puede pasar el resultado de `build_opc_transversal_handlers()` como `op
 - Los seis roles transversales conservan entregas durables separadas.
 - Project Director, Memory Manager y QCID siguen usando sus stores propietarios SCC en modo de solo lectura.
 - Agent Selector y Prompt Director solo se registran cuando el composition root inyecta explícitamente las APIs OPC.
-- COPILOT continúa sin handler; no se simula éxito.
+- COPILOT se registra únicamente cuando se inyecta una instancia SCCCopilot válida; si no se inyecta, permanece sin handler y no se simula éxito.
 - QCID recomienda; SCC conserva la aceptación.
 - Ningún handler realiza llamadas HTTP a CAYU ni ejecuta trabajo dentro del request HTTP de lifecycle.
 
