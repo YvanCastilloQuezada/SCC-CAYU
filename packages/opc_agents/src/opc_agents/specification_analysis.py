@@ -3,6 +3,10 @@
 Impact analysis consumes an SCC-authorized, request-scoped baseline. It does not
 invent AS-IS components, interfaces, dependencies or tests. Missing baseline data
 is reported as a blocker; unknown compatibility is never represented as compatible.
+
+Every affected existing component and interface requires its own passing baseline
+regression coverage. Dependency removals require an explicit migration declaration;
+an empty TO-BE dependency set is meaningful only when explicitly declared.
 """
 from __future__ import annotations
 
