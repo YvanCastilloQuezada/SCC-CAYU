@@ -3119,3 +3119,11 @@ Se inspeccionaron `governance_gate.py`, `lifecycle_service.py`, `project_intake.
 Se documentó el límite en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`, sección 11, y en `docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`, sección 11.2. No se implementó un resolvedor que invente la fase vigente. El productor `COPILOT_QUERY_REQUESTED` continúa bloqueado hasta definir y verificar la fuente de progreso de A/B/C, incluyendo dossier, review, decisión, transición, digests y replanificación.
 
 Commits: `a863bb42d146af6be48af356f333f5a8727bb6b7`, `ad2d59e421cf5954eba3d8caaf79f8095497e463`. CI del nuevo HEAD pendiente.
+
+## 24.92 — Auditoría de persistencia de evidencia por ruta A/B/C (2026-12-28)
+
+Segunda inspección estática: `lifecycle_transitions` valida decisiones y secuencia de contratos históricos; Ruta A dispone de stores de dominio separados y bindings específicos para fases inspeccionadas; Ruta B tiene modelos/validadores de dossier y review en `route_b.py`, pero no se confirmó allí un store SQLite ni binding persistido review→decisión; Ruta C dispone de `SQLiteRouteCStore` con dossiers, reviews y bindings inmutables. No se debe implementar un resolvedor uniforme que presuponga persistencia simétrica.
+
+Se documentó la evidencia y la secuencia corregida en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`, sección 12. Se mantiene la decisión de no crear una tabla paralela. Antes del runtime resolver hay que inventariar los adaptadores B y stores A en la composición del servidor, unificar la interfaz de lectura verificada y ampliar el ledger común solo si se demuestra que las referencias no se pueden resolver de forma compatible.
+
+El resolvedor Copilot sigue bloqueado: no existe aún demostración de `current_route_phase_id` para A/B/C. No se ejecutaron pruebas runtime para este incremento.
