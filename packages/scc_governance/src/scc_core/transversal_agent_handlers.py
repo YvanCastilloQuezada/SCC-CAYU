@@ -41,8 +41,13 @@ def build_transversal_read_handlers(
         ("project_memory", project_memory),
         ("quality_director", quality_director),
     ):
-        if not callable(getattr(store, "__class__", None)):
-            raise TransversalAgentError(f"{name} store is invalid")
+        required = {
+            "project_director": "list_objectives",
+            "project_memory": "search_memory",
+            "quality_director": "assess_gate",
+        }[name]
+        if not callable(getattr(store, required, None)):
+            raise TransversalAgentError(f"{name} store must implement {required}()")
 
     def project_director_handler(event: TransversalLifecycleEvent) -> dict[str, Any]:
         objectives = project_director.list_objectives(event.project_id, limit=100, offset=0)
