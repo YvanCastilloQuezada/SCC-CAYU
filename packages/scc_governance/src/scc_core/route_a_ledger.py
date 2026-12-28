@@ -2,7 +2,7 @@
 
 This ledger is deliberately separate from:
   - the twelve Route A contract slots A1..A12 (LifecycleGovernanceService;
-    A1..A10 dossier/review, A11/A12 dedicated SCC gates),
+    A1..A7 dossier/review, A8 authorization, A9 dispatch, A10 results, A11 QCID/acceptance, A12 continuity),
   - the human decision ledger (SQLiteGovernanceStore.record_decision/authorize_transition).
 
 The canonical phases and the historical contracts are different identities:
