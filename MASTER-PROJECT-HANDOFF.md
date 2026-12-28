@@ -2658,3 +2658,9 @@ Se incorporó `SQLiteFeasibilityStore` en la base SQLite canónica compartida co
 La factory Route A conecta el registro Stage 4 automáticamente. Se añadieron pruebas de persistencia/reapertura, integridad, conflicto, revisión exacta, binding inmutable y una prueba integrada que construye Stage 4 desde Stage 3 aprobado, persiste, registra la decisión SCC, avanza, vincula y recupera después de reabrir SQLite.
 
 Estado actual: implementación y pruebas añadidas; falta resultado CI del HEAD que contiene todo el incremento. No avanzar a Stage 5 hasta que esa validación cierre. PR #1 sigue Draft, sin merge ni ejecución productiva.
+
+## 2026-12-28 — CI verde del inventario y límite de prefactibilidad
+
+El workflow de PR `52223688211`, sobre el HEAD exacto `9068877f674d31efe2b9582845049b6f7419d0aa`, terminó SUCCESS con 4/4 jobs: SCC Container, SCC Governance, OPC Agents y CAYU App. Queda validado el incremento de inventario/documentación y el estado del código existente. No significa que la prefactibilidad empresarial tenga ya un contrato o store propio: esa brecha sigue pendiente. El workflow de push `52223682514` permanecía en ejecución en el último sondeo.
+
+La siguiente tarea es diseñar el contrato de Route A A3 / etapa empresarial 4 con trazabilidad explícita hacia las evidencias previas, criterios de descarte/avance y decisión humana SCC. No se deben reutilizar ni renumerar los Stage 1–4 históricos. Solo después se implementará la persistencia faltante en SQLite compartido y sus pruebas de reapertura, replay y rechazo de deriva. PR #1 continúa Draft, sin merge ni ejecución productiva.
