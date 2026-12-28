@@ -197,3 +197,18 @@ Cada caso conserva requisito, criterio de aceptación, método de verificación,
 Esta decisión mantiene bundle y plan de verificación en una publicación atómica, con el mismo readback y digest de contenido. No crea un almacén ni una tarea adicional para almacenar planes.
 
 **Límite:** los casos quedan derivados y publicados, no ejecutados. Un texto de método de verificación no identifica automáticamente un ejecutor confiable. La ejecución requiere un catálogo explícito de ejecutores admitidos y una correspondencia validada entre método, tipo de prueba, entorno y autoridad de ejecución. Hasta entonces no se generan enlaces PASS ni cobertura de requisitos.
+
+
+## 17. Análisis estructural de consistencia y gate de convergencia — 2026-12-28
+
+Se añadió `packages/opc_agents/src/opc_agents/specification_analysis.py`. El analizador trabaja sobre un `SpecificationBundle` validado y produce un informe determinista vinculado al digest exacto del bundle.
+
+Controles implementados:
+- detección de ciclos en dependencias entre requisitos, clasificados como BLOCKER;
+- detección de declaraciones normalizadas idénticas bajo IDs distintos, clasificadas como REVIEW;
+- identificadores de hallazgo y digest reproducibles;
+- estados CONSISTENT, REVIEW_REQUIRED y BLOCKED.
+
+El coordinador incorpora el informe al mismo artefacto que el bundle y el plan de verificación. La publicación se bloquea ante ciclos de dependencia. Los posibles duplicados no se eliminan automáticamente ni se resuelven por el modelo: requieren revisión independiente. El test del coordinador comprueba que el recibo contiene el estado y digest del análisis.
+
+**Límite:** esto es análisis estructural determinista, no análisis semántico completo de contradicciones. No declara que dos requisitos sean compatibles solo porque no tengan un ciclo o texto duplicado. La revisión semántica y la convergencia aprobada siguen requiriendo revisión especializada y decisión SCC. Los adaptadores nativos A/B/C siguen pendientes.
