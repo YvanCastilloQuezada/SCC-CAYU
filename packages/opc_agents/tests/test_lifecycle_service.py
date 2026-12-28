@@ -209,6 +209,7 @@ def test_route_a_stage2_is_recovered_only_after_exact_human_transition(tmp_path,
     from opc_agents.preinvestment_store import SQLitePreinvestmentStore
     from opc_agents.feasibility_store import SQLiteFeasibilityStore
     from opc_agents.feasibility_store import SQLiteFeasibilityStore
+    from opc_agents.feasibility_store import SQLiteFeasibilityStore
 
     database = tmp_path / "canonical-scc.sqlite3"
     stage2_principals = {
