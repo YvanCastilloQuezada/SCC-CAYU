@@ -581,3 +581,27 @@ La integración de recuperación debe respetar una restricción explícita de CA
 **Criterio para reabrir:** CAYU debe ofrecer un contrato de creación/operación versionado que permita declarar restartability sin perder la semántica de operación exacta, o un mecanismo equivalente de recuperación que conserve el mismo task ID, journal, receipt, generación de claim y digest. La conformidad debe probarse primero contra el TaskStore nativo de CAYU 0.28.x; después se integra en el worker SCC-CAYU y se demuestra en E2E de tres procesos.
 
 Hasta entonces, la matriz mantiene recuperación activa como brecha PARCIAL/PENDIENTE; no se cuenta como capacidad cubierta por la mera existencia de `restart_abandoned=True` en el worker.
+
+
+## 26. Estado de Impact Analysis, Compatibility y Regression — 2026-12-28
+
+| Capacidad | Estado | Evidencia / límite |
+|---|---|---|
+| Análisis estructural del bundle | Implementado | IDs, dependencias, ciclos, duplicados y digest determinista. |
+| Baseline AS-IS tipado y request-scoped | Parcial | El contrato valida proyecto, solicitud, ruta, aprobación y digests; falta el adaptador de lectura autenticada desde los stores SCC. |
+| AS-IS vs. TO-BE de componentes | Implementado | El informe expone versión, dependencias e interfaces existentes frente a las propuestas. |
+| Resolución de componentes y activos B/C | Implementado | El activo existente se vincula con un componente único del baseline. |
+| Delta de dependencias | Parcial | Se detectan altas, bajas y referencias no resueltas; las bajas exigen migración. La política de migración de datos y rollback por tecnología sigue pendiente. |
+| Compatibilidad hacia atrás de interfaces | Pendiente | Sin contrato TO-BE verificable, el resultado permanece UNKNOWN y bloquea convergencia. |
+| Derivación de regresión | Parcial | Se recuperan casos de baseline y se exige al menos uno en PASS para cada componente/interfaz existente afectado. Todavía no se ejecutan esos casos desde un runner confiable. |
+| Migración y rollback | Parcial | Se exigen pasos para eliminar dependencias, rollback para HOTFIX y migración para DEPRECATE; falta el plan ejecutable y verificable de migración/rollback. |
+| Trazabilidad requisito → tarea → prueba → evidencia | Parcial | Existen contratos de plan y enlace; falta generar los enlaces desde ejecuciones reales y persistirlos en el expediente SCC. |
+
+Reglas de convergencia:
+
+1. Baseline ausente, no autorizado o de otra solicitud: BLOCKED.
+2. Dependencia TO-BE no resuelta: BLOCKED.
+3. Componente/interfaz existente sin regresión PASS: BLOCKED.
+4. Dependencias existentes sin conjunto TO-BE declarado: REVIEW_REQUIRED.
+5. Compatibilidad de interfaz UNKNOWN: REVIEW_REQUIRED; nunca se interpreta como compatible.
+6. Los cinco patrones GitHub continúan absorbidos en OPC Agents, Project Director/CAYU, validación de entornos y QCID. No se añaden plataformas, motores, almacenes ni coordinadores paralelos.
