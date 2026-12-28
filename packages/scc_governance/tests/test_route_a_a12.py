@@ -397,7 +397,8 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
     project_id = "project-a12-boundary"
     request_id = "request-a12-boundary"
     snapshot_id = "snapshot-a12-boundary"
-    snapshot_digest = "c" * 64
+    snapshot_manifest = {}
+    snapshot_digest = route_a_a12._canonical_digest(snapshot_manifest)
     acceptance_id = "acceptance-a12-boundary"
 
     with sqlite3.connect(database) as conn:
@@ -406,15 +407,24 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
             (project_id, "A12 boundary recovery", "SQLite recovery fixture", "ACTIVE", "2026-12-28T00:00:00Z"),
         )
         conn.execute(
+            "INSERT INTO design_snapshots(snapshot_id,project_id,route,revision,digest,manifest_json,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (snapshot_id, project_id, "A", 1, snapshot_digest, json.dumps(snapshot_manifest), "ACCEPTED", "scc-snapshot-owner", "2026-12-28T00:00:00Z"),
+        )
+        conn.execute(
+            "INSERT INTO design_acceptance(acceptance_id,snapshot_id,snapshot_digest,result,evidence_json,accepted_by,created_at) VALUES(?,?,?,?,?,?,?)",
+            (acceptance_id, snapshot_id, snapshot_digest, "ACCEPTED", "{}", "scc-acceptor", "2026-12-28T00:00:00Z"),
+        )
+        a11_evidence = {
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
+            "authorization_id": "authorization-a12-boundary",
+        }
+        conn.execute(
             "INSERT INTO design_phase_evidence(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
             (
                 "a11-evidence-boundary", project_id, "A", 10, "READY",
-                json.dumps({
-                    "snapshot_id": snapshot_id,
-                    "snapshot_digest": snapshot_digest,
-                    "authorization_id": "authorization-a12-boundary",
-                }, sort_keys=True, separators=(",", ":")),
-                "a" * 64, "scc-a11-decider", "2026-12-28T00:00:00Z",
+                json.dumps(a11_evidence, sort_keys=True, separators=(",", ":")),
+                route_a_a12._canonical_digest(a11_evidence), "scc-a11-decider", "2026-12-28T00:00:00Z",
             ),
         )
 
