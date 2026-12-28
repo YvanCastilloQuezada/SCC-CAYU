@@ -30,10 +30,10 @@ ROUTE_A_PHASE_CONTRACTS: dict[str, tuple[str, ...]] = {
     "A1": (),  # reception: no historical contract; intake record is the evidence
     "A2": ("A1",),  # discovery: historical A1 preliminary study
     "A3": ("A2",),  # prefactibility: historical A2 preinvestment
-    "A4": ("A4",),  # feasibility: historical A4 feasibility
-    "A5": (),  # investment decision: SCC decision, not a contract
-    "A6": ("A3",),  # definition: historical A3 product blueprint
-    "A7": ("A3",),  # UX/UI/architecture: historical A3 blueprint
+    "A4": ("A2",),  # prefactibility: historical preinvestment evidence
+    "A5": ("A4",),  # feasibility: historical feasibility dossier
+    "A6": (),  # investment decision: explicit SCC decision
+    "A7": ("A3",),  # definition/planning: historical product blueprint
     "A8": (),  # security/integration/tests: DesignStandard evidence
     "A9": (),  # formal design review: DesignStandard review
     "A10": (),  # baseline: DesignStandard freeze_baseline
@@ -301,10 +301,10 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(
                 f"{phase_id} evidence recorder and SCC decision actor must be independent"
             )
-        if index == 4:
+        if index == 5:
             decision_ref = evidence.get("decision_ref")
             if not isinstance(decision_ref, str) or not decision_ref.strip():
-                raise RouteALedgerError("A5 requires a persisted SCC investment decision_ref")
+                raise RouteALedgerError("A6 requires a persisted SCC investment decision_ref")
             try:
                 with self._connect() as conn:
                     decision_row = conn.execute(
@@ -314,8 +314,8 @@ class SQLiteRouteALedger:
                     transition_rows = conn.execute(
                         """SELECT * FROM lifecycle_transitions
                            WHERE decision_id=? AND project_id=? AND request_id=?
-                             AND route='A' AND stage=5
-                             AND phase_id='route_a.canonical.a5.v1'
+                             AND route='A' AND stage=6
+                             AND phase_id='route_a.canonical.a6.v1'
                              AND sequence_id='route_a.canonical.v1'
                              AND digest_version>=2
                              AND dossier_digest_sha256=?""",
@@ -324,12 +324,12 @@ class SQLiteRouteALedger:
             except sqlite3.OperationalError as exc:
                 if "no such table" in str(exc):
                     raise RouteALedgerError(
-                        "A5 requires the canonical SCC governance decision and lifecycle transition ledgers"
+                        "A6 requires the canonical SCC governance decision and lifecycle transition ledgers"
                     ) from None
                 raise
             if decision_row is None or len(transition_rows) != 1:
                 raise RouteALedgerError(
-                    "A5 decision_ref must resolve to one exact persisted SCC decision and transition"
+                    "A6 decision_ref must resolve to one exact persisted SCC decision and transition"
                 )
             decision = dict(decision_row)
             decision_body = {
@@ -356,15 +356,15 @@ class SQLiteRouteALedger:
                 or decision["project_id"] != project_id
                 or decision["request_id"] != request_id
                 or decision["route"] != "A"
-                or decision["stage"] != 5
-                or decision["phase_id"] != "route_a.canonical.a5.v1"
+                or decision["stage"] != 6
+                or decision["phase_id"] != "route_a.canonical.a6.v1"
                 or decision["sequence_id"] != "route_a.canonical.v1"
                 or decision["digest_version"] < 2
                 or decision["dossier_digest_sha256"] != actual_evidence_digest
                 or decision["actor_id"] != decided_by
             ):
                 raise RouteALedgerError(
-                    "A5 SCC investment decision integrity, human authority or scope is invalid"
+                    "A6 SCC investment decision integrity, human authority or scope is invalid"
                 )
             transition = dict(transition_rows[0])
             transition_body = {
@@ -387,14 +387,14 @@ class SQLiteRouteALedger:
             ).encode("utf-8")).hexdigest()
             if (
                 transition_digest != transition["transition_digest_sha256"]
-                or transition["phase_id"] != "route_a.canonical.a5.v1"
+                or transition["phase_id"] != "route_a.canonical.a6.v1"
                 or transition["sequence_id"] != "route_a.canonical.v1"
                 or transition["digest_version"] < 2
                 or transition["approval_record_digest_sha256"] != decision["record_digest_sha256"]
                 or transition["actor_id"] != decision["actor_id"]
             ):
                 raise RouteALedgerError(
-                    "A5 SCC lifecycle transition integrity does not match the investment decision"
+                    "A6 SCC lifecycle transition integrity does not match the investment decision"
                 )
         if index == 7:
             required = {"threat_model", "integration_contracts", "test_strategy",
