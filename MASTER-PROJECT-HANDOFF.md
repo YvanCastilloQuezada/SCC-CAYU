@@ -2983,3 +2983,8 @@ La revisión adicional precisó un límite importante. El coordinador Python `ac
 Se añadieron pruebas HTTP que comprueban ambos bindings de identidad, rechazan identidad añadida al body, rechazan falta de principal y rechazan permisos insuficientes. Esto demuestra el control de identidad de las operaciones API individuales bajo un resolver confiable; no demuestra que el coordinador A12 esté compuesto como endpoint ni que la secuencia completa se ejecute automáticamente desde la transición Route A. No se debe invocar el coordinador con strings proporcionados por un caller no confiable.
 
 **Estado:** prueba añadida en `packages/scc_governance/tests/test_scc_api.py`; ejecución CI del HEAD que contiene la prueba pendiente. No se añade endpoint ni se habilita aprobación productiva.
+
+
+### Corrección estructural de pruebas API A12 — 2026-12-28
+
+Durante la revisión posterior se detectó que el guard `if __name__ == "__main__": unittest.main()` había quedado antes de los nuevos métodos de prueba en `test_scc_api.py`. Se movió al final del archivo para que los métodos permanezcan dentro de `SCCAPITests` y el módulo conserve una estructura Python válida. Commit: `133a1a15cd60bcb91ed6ad5e891d77f360a36118`. La corrección está versionada; falta CI sobre el HEAD resultante.
