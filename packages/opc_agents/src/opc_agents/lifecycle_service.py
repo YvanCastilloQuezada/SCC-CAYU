@@ -116,17 +116,18 @@ def _route_a_contracts() -> dict[int, LifecycleContract]:
             )
             for stage in range(5, 11)
         },
-        # A11/A12 are canonical phases with dedicated SCC gates, not generic
-        # delivery dossiers. They occupy explicit contract slots so the Route A
-        # contract catalog has twelve entries, while advance() cannot bypass
-        # their Snapshot authorization and independent QCID acceptance APIs.
+        # A8, A11 and A12 are dedicated governance gates, never generic dossiers.
+        8: LifecycleContract(
+            lambda _dossier: False, lambda _review, _dossier: False,
+            frozenset(), gate_kind="SCC_SNAPSHOT_EXECUTION_AUTHORIZATION",
+        ),
         11: LifecycleContract(
             lambda _dossier: False, lambda _review, _dossier: False,
-            frozenset(), gate_kind="SCC_EXECUTION_AUTHORIZATION",
+            frozenset(), gate_kind="INDEPENDENT_QCID_ACCEPTANCE",
         ),
         12: LifecycleContract(
             lambda _dossier: False, lambda _review, _dossier: False,
-            frozenset(), gate_kind="INDEPENDENT_VERIFICATION_ACCEPTANCE",
+            frozenset(), gate_kind="REPLANNING_CONTINUITY",
         ),
     }
 
@@ -303,10 +304,12 @@ class LifecycleGovernanceService:
                 raise ValueError("Route C registry must use the canonical SCC database")
         if set(self.route_a_contracts) != set(range(1, 13)):
             raise ValueError("Route A must define twelve canonical contract slots A1 through A12")
-        if self.route_a_contracts[11].gate_kind != "SCC_EXECUTION_AUTHORIZATION":
-            raise ValueError("Route A A11 must use the dedicated SCC execution-authorization gate")
-        if self.route_a_contracts[12].gate_kind != "INDEPENDENT_VERIFICATION_ACCEPTANCE":
-            raise ValueError("Route A A12 must use the dedicated independent verification/acceptance gate")
+        if self.route_a_contracts[8].gate_kind != "SCC_SNAPSHOT_EXECUTION_AUTHORIZATION":
+            raise ValueError("Route A A8 must use the dedicated SCC Snapshot/execution-authorization gate")
+        if self.route_a_contracts[11].gate_kind != "INDEPENDENT_QCID_ACCEPTANCE":
+            raise ValueError("Route A A11 must use the dedicated independent QCID/acceptance gate")
+        if self.route_a_contracts[12].gate_kind != "REPLANNING_CONTINUITY":
+            raise ValueError("Route A A12 must use the dedicated re-planning/continuity gate")
         if set(self.route_b_contracts) != set(range(1, 8)):
             raise ValueError("Route B must define contracts for stages 1 through 7")
         if self.route_c_contracts is not None and set(self.route_c_contracts) != set(range(1, 13)):
@@ -994,7 +997,7 @@ class LifecycleGovernanceService:
         if contract is None:
             raise LifecycleServiceError("stage is outside the selected lifecycle route")
         if normalized_route == "A" and contract.gate_kind != "DOSSIER_REVIEW":
-            gate = "A11 SCC Snapshot authorization" if stage == 11 else "A12 independent verification and acceptance"
+            gate = {8: "A8 SCC Snapshot authorization", 11: "A11 independent QCID verification and acceptance", 12: "A12 re-planning and continuity"}.get(stage, f"A{stage} dedicated governance gate")
             raise LifecycleServiceError(
                 f"Route A {gate} must use its dedicated SCC governance gate; generic advance() is prohibited"
             )
