@@ -24,10 +24,17 @@ async def publish_product_blueprint(
     blueprint: ProductBlueprint,
     *,
     environment_name: str = "local",
+    specification_bundle_digest_sha256: str | None = None,
 ) -> dict[str, Any]:
     """Publish one immutable blueprint to the existing CAYU environment ArtifactStore."""
     if not verify_product_blueprint(blueprint):
         raise ProductBlueprintArtifactError("blueprint digest is invalid")
+    if specification_bundle_digest_sha256 is not None and (
+        not isinstance(specification_bundle_digest_sha256, str)
+        or len(specification_bundle_digest_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in specification_bundle_digest_sha256)
+    ):
+        raise ProductBlueprintArtifactError("specification bundle digest must be a lowercase SHA-256")
     try:
         environment = app.get_environment(environment_name).environment
         artifact_store = environment.artifact_store
@@ -56,6 +63,8 @@ async def publish_product_blueprint(
         "blueprint_digest_sha256": blueprint.digest_sha256,
         "content_digest_sha256": content_digest,
     }
+    if specification_bundle_digest_sha256 is not None:
+        metadata_values["specification_bundle_digest_sha256"] = specification_bundle_digest_sha256
     try:
         metadata = await artifact_store.put_bytes(
             content,
@@ -85,6 +94,10 @@ async def publish_product_blueprint(
             or stored.get("request_id") != blueprint.request_id
             or stored.get("blueprint_digest_sha256") != blueprint.digest_sha256
             or stored.get("content_digest_sha256") != content_digest
+            or (
+                specification_bundle_digest_sha256 is not None
+                and stored.get("specification_bundle_digest_sha256") != specification_bundle_digest_sha256
+            )
         ):
             raise ProductBlueprintArtifactError("blueprint readback identity metadata differs")
     except ProductBlueprintArtifactError:
@@ -102,8 +115,43 @@ async def publish_product_blueprint(
         "artifact_id": artifact_id,
         "artifact_store_id": artifact_store.id,
         "content_digest_sha256": content_digest,
+        "specification_bundle_digest_sha256": specification_bundle_digest_sha256,
         "readback_verified": True,
         "approval_granted": False,
         "snapshot_created": False,
         "execution_authorized": False,
     }
+
+
+
+async def adapt_and_publish_route_a_blueprint(
+    app: Any,
+    bundle: Any,
+    native_input: Any,
+    *,
+    environment_name: str = "local",
+) -> dict[str, Any]:
+    """Adapt a validated Route A bundle, then publish its native blueprint durably.
+
+    The caller must provide the actual native BlueprintInput, including the
+    approved Stage 2 dossier/review and viability evidence. This operation does
+    not synthesize missing context, perform SCC Stage 3 review, create a
+    Snapshot, or authorize execution.
+    """
+    from opc_agents.specification_route_adapters import (
+        SpecificationRouteAdapterError,
+        adapt_route_a_blueprint,
+    )
+
+    try:
+        blueprint = adapt_route_a_blueprint(bundle, native_input)
+    except SpecificationRouteAdapterError as exc:
+        raise ProductBlueprintArtifactError(
+            f"Route A specification adaptation failed: {exc}"
+        ) from exc
+    return await publish_product_blueprint(
+        app,
+        blueprint,
+        environment_name=environment_name,
+        specification_bundle_digest_sha256=bundle.digest_sha256,
+    )
