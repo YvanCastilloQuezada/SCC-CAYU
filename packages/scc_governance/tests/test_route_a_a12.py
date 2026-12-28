@@ -320,7 +320,37 @@ def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_pat
             assert kwargs["recorded_by"] == "scc-acceptor"
             return "phase-evidence-finalize"
 
-    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedDecisions)
+    class Snapshot:
+        route = "A"
+        digest = "c" * 64
+
+    class PersistedDecisionsWithSnapshot(PersistedDecisions):
+        def get_snapshot(self, *, snapshot_id, project_id):
+            assert snapshot_id == "snapshot-finalize"
+            assert project_id == "project-finalize"
+            return Snapshot()
+
+    class ExecutionRecords:
+        def __init__(self, database):
+            self.database = database
+
+        def get_authorization(self, authorization_id):
+            from types import SimpleNamespace
+            return SimpleNamespace(
+                project_id="project-finalize", snapshot_id="snapshot-finalize",
+                snapshot_digest_sha256="c" * 64,
+            )
+
+        def get_intent(self, intent_id):
+            from types import SimpleNamespace
+            return SimpleNamespace(
+                project_id="project-finalize", snapshot_id="snapshot-finalize",
+                approved_snapshot_digest="c" * 64,
+                authorization_id="authorization-finalize",
+            )
+
+    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedDecisionsWithSnapshot)
+    monkeypatch.setattr(route_a_a12, "ExecutionGovernanceStore", ExecutionRecords)
     result = route_a_a12.finalize_route_a_execution(
         database=database,
         project_id="project-finalize",
@@ -365,7 +395,33 @@ def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, 
                 "evidence": {},
             }
 
-    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedDecisions)
+    class Snapshot:
+        route = "A"
+        digest = "c" * 64
+
+    class PersistedDecisionsWithSnapshot(PersistedDecisions):
+        def get_snapshot(self, *, snapshot_id, project_id):
+            return Snapshot()
+
+    class ExecutionRecords:
+        def __init__(self, database):
+            self.database = database
+
+        def get_authorization(self, authorization_id):
+            from types import SimpleNamespace
+            return SimpleNamespace(
+                project_id="p", snapshot_id="s", snapshot_digest_sha256="c" * 64,
+            )
+
+        def get_intent(self, intent_id):
+            from types import SimpleNamespace
+            return SimpleNamespace(
+                project_id="p", snapshot_id="s", approved_snapshot_digest="c" * 64,
+                authorization_id="auth",
+            )
+
+    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedDecisionsWithSnapshot)
+    monkeypatch.setattr(route_a_a12, "ExecutionGovernanceStore", ExecutionRecords)
     with pytest.raises(ConflictError, match="authenticated SCC acceptor"):
         route_a_a12.finalize_route_a_execution(
             database=str(tmp_path / "scc.sqlite3"), project_id="p", request_id="r",
