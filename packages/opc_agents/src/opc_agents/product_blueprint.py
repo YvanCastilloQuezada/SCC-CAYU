@@ -299,11 +299,6 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
             raise BlueprintValidationError(
                 f"{rid} depends on unknown requirements: {sorted(unknown_dependencies)}"
             )
-        unknown_components = set(requirement["component_refs"]) - component_ids if "component_ids" in locals() else set()
-        if unknown_components:
-            raise BlueprintValidationError(
-                f"{rid} references unknown architecture components: {sorted(unknown_components)}"
-            )
 
     components: list[dict[str, Any]] = []
     for index, comp in enumerate(architecture_in):
@@ -317,6 +312,12 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
             "requirement_ids": _strings(comp.requirement_ids, f"{comp.component_id}.requirement_ids"),
         })
     component_ids = _unique_ids(components, "component_id", "architecture component")
+    for requirement in requirements:
+        unknown_components = set(requirement["component_refs"]) - component_ids
+        if unknown_components:
+            raise BlueprintValidationError(
+                f"{requirement['requirement_id']} references unknown architecture components: {sorted(unknown_components)}"
+            )
     dependency_map = {item["component_id"]: set(item["dependencies"]) for item in components}
     for component in components:
         cid = component["component_id"]
