@@ -1,7 +1,8 @@
 """Persistent ledger for the twelve canonical Route A phases (A1..A12).
 
 This ledger is deliberately separate from:
-  - the historical lifecycle contracts A1..A10 (LifecycleGovernanceService),
+  - the twelve Route A contract slots A1..A12 (LifecycleGovernanceService;
+    A1..A10 dossier/review, A11/A12 dedicated SCC gates),
   - the human decision ledger (SQLiteGovernanceStore.record_decision/authorize_transition).
 
 The canonical phases and the historical contracts are different identities:
