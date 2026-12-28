@@ -19,14 +19,8 @@ def test_application_entrypoint_uses_environment_workload_client_and_existing_co
             "evidence_refs": ["evidence:bundle:01"],
             "review_status": "DRAFT",
         }
-    client = object()
+    client = SimpleNamespace(get_design_artifact=fake_readback)
     captured = {}
-
-    monkeypatch.setattr(
-        specification_service.SCCDispatchClient,
-        "get_design_artifact",
-        lambda self, artifact_id: fake_readback(artifact_id),
-    )
 
     monkeypatch.setattr(
         specification_service.SCCDispatchClient,
