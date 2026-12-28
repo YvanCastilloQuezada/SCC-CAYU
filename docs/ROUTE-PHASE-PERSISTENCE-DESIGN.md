@@ -236,3 +236,30 @@ Para el contexto de Copilot se deben mantener separados, si se exponen, estos da
 5. Hasta que exista esa evidencia, Copilot puede recibir la ruta seleccionada y el progreso histórico etiquetado, pero no se le debe atribuir una fase actual. El productor `COPILOT_QUERY_REQUESTED` permanece bloqueado para evitar contexto inventado.
 
 Esta auditoría es estática sobre los archivos de la rama; no afirma que se haya ejecutado una prueba E2E ni que la persistencia canónica de progreso esté implementada.
+
+## 12. Segunda auditoría: asimetría de persistencia de evidencia A/B/C (2026-12-28)
+
+Se inspeccionaron `lifecycle_service.py`, `governance_gate.py`, `route_b.py`, `route_c.py` y `route_c_store.py` en la rama `feature/opc-agent-catalog-v1`.
+
+### 12.1 Evidencia confirmada
+
+- **Ledger SCC común:** `SQLiteGovernanceStore` conserva decisiones humanas y transiciones aprobadas en `governance_decisions` y `lifecycle_transitions`. `commit_transition()` exige la decisión exacta, valida scope/digest y comprueba el prefijo secuencial de etapas dentro de `BEGIN IMMEDIATE`. El cambio de ruta exige replanificación gobernada.
+- **Ruta A:** `LifecycleGovernanceService` recibe stores separados para los expedientes A2, A3, A4 y otros dominios; existen operaciones específicas de binding review→decisión y resolución de evidencia aprobada para varias fases. Aun así, los diez slots de contrato histórico no son equivalentes uno-a-uno a las doce `RoutePhaseId` canónicas.
+- **Ruta B:** `route_b.py` define modelos, validación de dossier/review, referencias al dossier previo y decisiones `ACCEPTED`/`REJECTED`. En el módulo inspeccionado no se encontró un store SQLite equivalente al de C ni un binding persistido review→decisión SCC. Esta observación se limita a los archivos inspeccionados; no se afirma que no exista otro adaptador en el repositorio.
+- **Ruta C:** `SQLiteRouteCStore` persiste `route_c_dossiers`, `route_c_reviews` y `route_c_review_decision_bindings`; permite recuperar dossier por review, verificar el review contra el dossier y obtener el binding. `LifecycleGovernanceService.bind_route_c_review_to_decision()` contrasta además la decisión humana aprobada y la transición exacta.
+
+### 12.2 Consecuencia
+
+El ledger común sí puede determinar el último contrato histórico aprobado y el prefijo de etapas registrado. No puede, sin consultar los almacenes de dominio y validar sus bindings, declarar por sí solo que la fase canónica está cerrada. La asimetría de persistencia entre rutas impide un resolvedor uniforme que asuma que todas las rutas tienen el mismo tipo de evidencia durable.
+
+### 12.3 Secuencia de implementación corregida
+
+1. No crear `route_phase_events` ni una tabla mutable `current_phase`; la sección 3 ya declara supersedida la propuesta de tabla independiente.
+2. Inventariar los stores/adaptadores reales de B y todos los stores de A que se componen en el servidor; comprobar que usan el mismo archivo SQLite canónico que SCC.
+3. Definir una interfaz de lectura común (sin duplicar cuerpos) que devuelva referencias verificadas de dossier, review, binding y digest por `project_id/request_id/route/contract_stage`.
+4. Añadir al ledger existente la referencia inequívoca a la identidad canónica de fase y a la evidencia de dominio solo si la auditoría demuestra que no se puede resolver sin ambigüedad por joins compatibles. Toda ampliación debe ser aditiva, migrable y mantener intactas las filas históricas.
+5. Mantener separadas las decisiones `RETURNED`/`REJECTED`, las revisiones `CHANGES_REQUESTED`/`REJECTED` y las aceptaciones. No contar una fase como cerrada por tener únicamente dossier o transición sin review/binding íntegro.
+6. Resolver el estado de replanificación/retrabajo desde eventos y decisiones persistidas; nunca deducirlo del mayor número de stage.
+7. Solo después publicar un servicio read-only de progreso y conectarlo al contexto Copilot. Mientras tanto, exponer únicamente hechos verificados y marcar `current_route_phase_id` como no resuelta.
+
+Esta auditoría es estática. No se modificó código runtime ni se declara validación de pruebas para el nuevo diseño.
