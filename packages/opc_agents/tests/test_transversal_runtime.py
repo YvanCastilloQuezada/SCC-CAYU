@@ -96,8 +96,8 @@ def test_six_handlers_process_one_persisted_event_through_independent_worker(tmp
     batch = worker.run_once()
 
     assert batch.scanned == 1
-    assert batch.completed == 6
     deliveries = coordinator.store.list_deliveries(event.event_id)
+    assert batch.completed == 6, [(item.agent_role, item.state, item.error) for item in deliveries]
     assert {item.agent_role for item in deliveries} == set(AGENT_ROLES)
     assert all(item.state == "SUCCEEDED" for item in deliveries)
     assert all(item.output for item in deliveries)
