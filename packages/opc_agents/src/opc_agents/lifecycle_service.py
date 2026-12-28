@@ -36,6 +36,26 @@ class LifecycleContract:
     digest_field: str = "digest_sha256"
 
 
+def build_route_a_lifecycle_service(
+    *,
+    governance_store: SQLiteGovernanceStore,
+    route_a_contracts: Mapping[int, LifecycleContract] | None = None,
+    route_b_contracts: Mapping[int, LifecycleContract] | None = None,
+) -> "LifecycleGovernanceService":
+    """Compose Route A lifecycle and Stage 2 dossier persistence on one SCC SQLite DB."""
+    from .preinvestment_store import SQLitePreinvestmentStore
+
+    database = getattr(governance_store, "database", None)
+    if not isinstance(database, str) or database == ":memory:":
+        raise ValueError("Route A Stage 2 persistence requires the canonical file-backed SCC database")
+    return LifecycleGovernanceService(
+        governance_store,
+        route_a_contracts=route_a_contracts,
+        route_b_contracts=route_b_contracts,
+        route_a_store=SQLitePreinvestmentStore(database),
+    )
+
+
 def _route_a_contracts() -> dict[int, LifecycleContract]:
     return {
         1: LifecycleContract(
@@ -146,6 +166,7 @@ class LifecycleGovernanceService:
         route_c_contracts: Mapping[int, LifecycleContract] | None = None,
         route_c_authorization_service: RouteCExecutionAuthorizationService | None = None,
         route_c_store: Any | None = None,
+        route_a_store: Any | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -159,6 +180,17 @@ class LifecycleGovernanceService:
             raise TypeError("route_c_authorization_service must be RouteCExecutionAuthorizationService")
         self.route_c_authorization_service = route_c_authorization_service
         self.route_c_store = route_c_store
+        self.route_a_store = route_a_store
+        if route_a_store is not None:
+            from pathlib import Path
+            route_a_database = getattr(route_a_store, "database", None)
+            governance_database = getattr(governance_store, "database", None)
+            if not isinstance(route_a_database, str) or not isinstance(governance_database, str):
+                raise ValueError("Route A registry and lifecycle store must expose database paths")
+            if route_a_database == ":memory:" or governance_database == ":memory:":
+                raise ValueError("Route A registry must use the canonical file-backed SCC database")
+            if Path(route_a_database).expanduser().resolve() != Path(governance_database).expanduser().resolve():
+                raise ValueError("Route A registry must use the canonical SCC database")
         if route_c_store is not None:
             from pathlib import Path
             route_c_database = getattr(route_c_store, "database", None)
@@ -176,6 +208,112 @@ class LifecycleGovernanceService:
             raise ValueError("Route B must define contracts for stages 1 through 7")
         if self.route_c_contracts is not None and set(self.route_c_contracts) != set(range(1, 13)):
             raise ValueError("Route C must define explicit contracts for stages 1 through 12")
+
+    def persist_route_a_stage2(self, *, dossier_id: str, dossier: Any, review: Any) -> dict[str, str]:
+        """Persist the complete typed Stage 2 dossier/review before the SCC transition."""
+        if self.route_a_store is None:
+            raise LifecycleServiceError("Route A durable registry is not configured; fail closed")
+        if getattr(dossier, "stage", None) != 2:
+            raise LifecycleServiceError("only a Route A Stage 2 dossier can be persisted here")
+        try:
+            stored_dossier_id = self.route_a_store.put_dossier(dossier_id, dossier)
+            stored_review_id = self.route_a_store.put_review(stored_dossier_id, review)
+            return {
+                "dossier_id": stored_dossier_id,
+                "review_id": stored_review_id,
+                "project_id": dossier.project_id,
+                "request_id": dossier.request_id,
+                "dossier_digest_sha256": dossier.digest_sha256,
+                "review_digest_sha256": review.digest_sha256,
+            }
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 2 persistence failed: {exc}") from exc
+
+    def bind_route_a_stage2_review_to_decision(
+        self, *, credential: str, review_id: str, decision_id: str,
+    ) -> None:
+        """Bind the stored Stage 2 review to its exact authenticated SCC transition."""
+        if self.route_a_store is None:
+            raise LifecycleServiceError("Route A durable registry is not configured; fail closed")
+        try:
+            review = self.route_a_store.get_review(review_id)
+            dossier = self.route_a_store.get_dossier_for_review(review_id)
+            if dossier.digest_sha256 != review.dossier_digest_sha256:
+                raise LifecycleServiceError("Stage 2 review does not match the resolved dossier")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=review.project_id, request_id=review.request_id,
+                route="A", stage=2, dossier_digest_sha256=review.dossier_digest_sha256,
+            )
+            if approval.decision != "APPROVED" or approval.actor_type != "HUMAN":
+                raise LifecycleServiceError("Stage 2 binding requires an approved human decision")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=review.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A"
+                and item.get("stage") == 2
+                and item.get("request_id") == review.request_id
+                and item.get("dossier_digest_sha256") == review.dossier_digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("Stage 2 binding requires the exact persisted lifecycle transition")
+            if review.decision != "APPROVED":
+                raise LifecycleServiceError("Stage 3 requires an exact APPROVED Stage 2 review")
+            self.route_a_store.bind_review_decision(
+                review_id=review.review_id, decision_id=approval.decision_id,
+                decision_record_digest_sha256=approval.record_digest_sha256,
+                created_at=approval.created_at,
+            )
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 2 review/decision binding failed: {exc}") from exc
+
+    def resolve_approved_route_a_stage2(
+        self, *, credential: str, dossier_id: str, review_id: str, decision_id: str,
+    ) -> tuple[Any, Any]:
+        """Recover full Stage 2 objects only when the exact human SCC transition is bound."""
+        if self.route_a_store is None:
+            raise LifecycleServiceError("Route A durable registry is not configured; fail closed")
+        try:
+            dossier = self.route_a_store.get_dossier(dossier_id)
+            review = self.route_a_store.get_review(review_id)
+            if (
+                review.project_id != dossier.project_id
+                or review.request_id != dossier.request_id
+                or review.dossier_digest_sha256 != dossier.digest_sha256
+                or self.route_a_store.get_dossier_for_review(review_id) != dossier
+            ):
+                raise LifecycleServiceError("persisted Stage 2 dossier/review identity differs")
+            if review.decision != "APPROVED":
+                raise LifecycleServiceError("Stage 3 requires an exact APPROVED Stage 2 review")
+            binding = self.route_a_store.get_review_decision_binding(review_id)
+            if binding.get("decision_id") != decision_id:
+                raise LifecycleServiceError("Stage 2 review is not bound to the supplied SCC decision")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=dossier.project_id, request_id=dossier.request_id,
+                route="A", stage=2, dossier_digest_sha256=dossier.digest_sha256,
+            )
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=dossier.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A"
+                and item.get("stage") == 2
+                and item.get("request_id") == dossier.request_id
+                and item.get("dossier_digest_sha256") == dossier.digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("approved Stage 2 transition is not durably recorded")
+            if binding.get("decision_record_digest_sha256") != approval.record_digest_sha256:
+                raise LifecycleServiceError("Stage 2 review binding digest differs from SCC decision")
+            return dossier, review
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"approved Stage 2 recovery failed: {exc}") from exc
 
     def authorize_route_c_stage_11(self, **authorization_inputs: Any) -> RouteCAuthorizationResult:
         """Prepare the SCC authorization and intent needed to build final C11.
