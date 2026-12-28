@@ -6,13 +6,22 @@ from e2e_support.runtime import _CrossProcessScriptedProvider, _structured_resul
 
 
 def _request(text: str):
+    # ModelRequest fixtures must carry the same structured metadata that the
+    # real CAYU provider boundary supplies. Opportunity tests use a generic
+    # object schema because the deterministic provider selects their legacy
+    # fixtures by request content; specification requests exercise the exact
+    # contribution schema in their dedicated integration tests.
     return SimpleNamespace(
         messages=[
             SimpleNamespace(
                 role=SimpleNamespace(value="user"),
                 content=[SimpleNamespace(text=text)],
             )
-        ]
+        ],
+        options={
+            "structured_output": {"schema": {"type": "object"}},
+            "agent_metadata": {"scc_agent_id": "sdlc.e2e_test"},
+        },
     )
 
 
