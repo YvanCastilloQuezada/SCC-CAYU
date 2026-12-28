@@ -2950,3 +2950,24 @@ Se añadieron dos pruebas del método `SCCDispatchClient.record_design_artifact(
 La inspección del árbol canónico confirma que CAYU registra el task type de contribución y el worker especialista. Sin embargo, `execute_specification_plan()` no tiene una llamada localizada desde el composition root, router o servicio de aplicación. El coordinador existe como callable, no como flujo invocable integrado. Por tanto, la inyección opcional de `SCCDispatchClient.from_environment()` aún no puede declararse conectada. No se añadirá una ruta improvisada ni se reutilizará el endpoint de oportunidades: se debe definir el punto de entrada correcto del workflow OPC, con entrada ligada al proyecto/solicitud y al plan compilado, y conectarlo al coordinador existente.
 
 **Estado:** transporte implementado y prueba contractual añadida; ejecución de pruebas pendiente; composition/invocación runtime pendiente; HTTP real, principal `design:manage` y readback SCC no demostrados. Sin aprobación, Snapshot ni autorización automática. PR #1 permanece Draft, abierta y sin merge.
+
+
+## 24.81 — Reconciliación D3-D y conexión de Specification Engineering — 2026-12-28
+
+Esta sección actualiza los estados históricos anteriores y debe leerse junto con `MASTER-PROJECT-HANDOFF.md`.
+
+### D3-D: estado real
+
+- La base SCC ya incluye `GovernanceDecisionService`, `GovernanceResourceStore`, `build_governance_decision_service()` y resolución de aprobación exacta por recurso/revisión/digest. Comparten el SQLiteStore canónico; no crear sustitutos.
+- También existe `DevelopmentIdentityProvider`, pero está restringido a `SCC_ENVIRONMENT=development` y `SCC_DEV_IDP_ENABLED=true`; el ejemplo lo mantiene desactivado y no concede permisos de aprobación. No es identidad humana productiva.
+- `WorkloadTokenVerifier` autentica servicios, no personas. No se asignará autoridad de aprobación humana a identidades de workload.
+- La API aún no compone la factory de decisiones ni expone una ruta HTTP autenticada D3-D. El deployment debe suministrar resolver humano confiable y callback de autorización por acción/proyecto/recurso. No inventar issuer, claims, roles o permisos.
+- Perfil de proyecto, bundle de preparación, procedencia completa y proveedor OPC read-only siguen pendientes. Ninguna decisión aprobatoria, preparación productiva o ejecución se activa.
+
+### Specification Engineering A6/A7
+
+El servicio compilador, Agent Director, task type y worker nativo ya existen. No se localizó un caller de aplicación propietario de la transición empresarial A6/A7 que invoque el servicio con contexto SCC autorizado. No introducir evento artificial en `build_app()`, ni lógica de ejecución en `LifecycleGovernanceService.advance()`. La integración debe usar el propietario real de transición y su contrato de entrada; la contribución resultante continúa DRAFT y pendiente de revisión SCC.
+
+### Gate y evidencia
+
+No se declara integración HTTP de aprobación ni invocación A6/A7 completadas. No se aprueba, crea Snapshot, autoriza, despacha ni ejecuta por efecto de estos cambios. La siguiente implementación solo procede cuando existan los contratos upstream descritos; debe reutilizar los componentes ya existentes y añadir pruebas negativas y positivas en el mismo SHA.
