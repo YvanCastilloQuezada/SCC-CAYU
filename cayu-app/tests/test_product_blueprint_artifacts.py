@@ -309,3 +309,111 @@ def test_route_a_blueprint_durable_bundle_resolver_rejects_digest_mismatch():
         assert not app.store.records
 
     asyncio.run(exercise())
+
+
+
+def test_route_a_composition_consumes_coordinator_publication_receipt():
+    import hashlib
+    import json
+
+    from opc_agents.specification_contribution import (
+        SpecificationContribution, SpecificationRequirement,
+        assemble_specification_bundle,
+    )
+
+    requirement = SpecificationRequirement(
+        requirement_id="FRRECEIPT-001",
+        statement="Create the validated workspace",
+        requirement_type="FUNCTIONAL",
+        priority="P1",
+        source_refs=("evidence:receipt",),
+        acceptance_criteria=("Workspace is retrievable",),
+        verification_method="Automated integration test",
+        component_refs=("core",),
+        depends_on=(),
+    )
+    contribution = SpecificationContribution(
+        contract="scc.specification.contribution.v1",
+        project_id="PRJ-001", request_id="REQ-001", route="A",
+        contributor_agent_id="sdlc.business_analyst",
+        contribution_id="contribution:receipt-route-a",
+        scope="Validated workspace",
+        requirements=(requirement,),
+        evidence_refs=("evidence:receipt",), dependencies=(),
+    )
+    bundle = assemble_specification_bundle((contribution,))
+    payload = {
+        "contract": "scc.specification.bundle.v1",
+        "project_id": bundle.project_id, "request_id": bundle.request_id,
+        "route": "A",
+        "contributions": [item.canonical_payload() for item in bundle.contributions],
+        "requirement_ids": list(bundle.requirement_ids),
+        "bundle_digest_sha256": bundle.digest_sha256,
+        "governance_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False, "snapshot_created": False,
+        "execution_authorized": False,
+    }
+    content = json.dumps(payload, ensure_ascii=False, sort_keys=True,
+                         separators=(",", ":"), allow_nan=False).encode("utf-8")
+    content_digest = hashlib.sha256(content).hexdigest()
+    artifact_id = "art_specification_receipt_test"
+    app = _App()
+
+    async def exercise():
+        await app.store.put_bytes(
+            content, artifact_id=artifact_id, filename="specification-bundle.json",
+            content_type="application/json", scope=None, environment_name="local",
+            agent_name="scc-specification-coordinator",
+            metadata={
+                "contract": payload["contract"], "project_id": bundle.project_id,
+                "request_id": bundle.request_id, "route": "A",
+                "bundle_digest_sha256": bundle.digest_sha256,
+                "content_digest_sha256": content_digest,
+            },
+        )
+        coordinator_receipt = {
+            "contract": "scc.specification.publication-receipt.v1",
+            "project_id": bundle.project_id, "request_id": bundle.request_id,
+            "route": "A", "bundle_digest_sha256": bundle.digest_sha256,
+            "artifact_id": artifact_id, "artifact_store_id": app.store.id,
+            "content_digest_sha256": content_digest, "readback_verified": True,
+            "governance_status": "PENDING_SCC_REVIEW",
+            "approval_granted": False, "snapshot_created": False,
+            "execution_authorized": False,
+        }
+        receipt = await publish_route_a_blueprint_from_specification_receipt(
+            app, specification_receipt=coordinator_receipt,
+            native_input=_blueprint_input(),
+        )
+        assert receipt["readback_verified"] is True
+        assert receipt["specification_bundle_digest_sha256"] == bundle.digest_sha256
+        assert receipt["approval_granted"] is False
+        assert receipt["snapshot_created"] is False
+        assert receipt["execution_authorized"] is False
+
+    asyncio.run(exercise())
+
+
+def test_route_a_composition_rejects_coordinator_receipt_with_wrong_store_or_identity():
+    app = _App()
+    receipt = {
+        "contract": "scc.specification.publication-receipt.v1",
+        "project_id": "PRJ-001", "request_id": "REQ-001", "route": "A",
+        "bundle_digest_sha256": "a" * 64, "artifact_id": "art_missing",
+        "artifact_store_id": "another-store", "content_digest_sha256": "b" * 64,
+        "readback_verified": True, "governance_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False, "snapshot_created": False,
+        "execution_authorized": False,
+    }
+
+    async def exercise():
+        try:
+            await publish_route_a_blueprint_from_specification_receipt(
+                app, specification_receipt=receipt, native_input=_blueprint_input(),
+            )
+        except ProductBlueprintArtifactError as exc:
+            assert "different ArtifactStore" in str(exc)
+        else:
+            raise AssertionError("receipt from another ArtifactStore must be rejected")
+
+    asyncio.run(exercise())
