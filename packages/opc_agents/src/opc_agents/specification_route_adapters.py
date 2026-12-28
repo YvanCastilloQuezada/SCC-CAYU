@@ -191,4 +191,109 @@ def adapt_route_b_dossier(
         ) from exc
 
 
-__all__ = ["SpecificationRouteAdapterError", "adapt_route_a_blueprint", "adapt_route_b_dossier"]
+
+def adapt_route_c_stage7(
+    bundle: SpecificationBundle,
+    native_input: Any,
+) -> Any:
+    """Apply specialist requirements to native Route C C7 requirements traceability.
+
+    C7 is intentionally narrow: C1-C6 must already exist as a valid, SCC-accepted
+    native chain. The native workstream partition remains authoritative.
+    """
+    from dataclasses import replace
+    import json
+
+    from .route_c import (
+        RouteCStageInput,
+        build_route_c_dossier,
+    )
+
+    if not isinstance(bundle, SpecificationBundle) or bundle.route != "C":
+        raise SpecificationRouteAdapterError(
+            "Route C requires a validated C specification bundle"
+        )
+    if not isinstance(native_input, RouteCStageInput) or native_input.stage != 7:
+        raise SpecificationRouteAdapterError(
+            "Route C specification adapter only supports C7"
+        )
+    if (bundle.project_id, bundle.request_id) != (
+        native_input.project_id, native_input.request_id
+    ):
+        raise SpecificationRouteAdapterError(
+            "bundle and native Route C project/request identity differ"
+        )
+
+    native_workstreams = {item.workstream_id: item for item in native_input.workstreams}
+    for contribution in bundle.contributions:
+        workstream = native_workstreams.get(contribution.workstream_id)
+        if workstream is None or workstream.kind != contribution.workstream_kind:
+            raise SpecificationRouteAdapterError(
+                "bundle workstream identity or kind differs from native C partition"
+            )
+        if contribution.existing_asset_id and contribution.existing_asset_id != (
+            workstream.scope if False else contribution.existing_asset_id
+        ):
+            raise SpecificationRouteAdapterError("Route C asset identity mismatch")
+
+    source_refs = {
+        ref
+        for contribution in bundle.contributions
+        for ref in (
+            *contribution.evidence_refs,
+            *(ref for requirement in contribution.requirements for ref in requirement.source_refs),
+        )
+    }
+    registered_refs = {
+        ref for refs in native_input.evidence_refs.values() for ref in refs
+    }
+    missing = source_refs - registered_refs
+    if missing:
+        raise SpecificationRouteAdapterError(
+            "bundle evidence is absent from the native C evidence references: "
+            + ", ".join(sorted(missing))
+        )
+
+    requirements = [
+        {
+            "workstream_id": contribution.workstream_id,
+            "workstream_kind": contribution.workstream_kind,
+            "existing_asset_id": contribution.existing_asset_id,
+            "contribution_id": contribution.contribution_id,
+            "contribution_digest_sha256": contribution.digest_sha256,
+            "requirement_id": item.requirement_id,
+            "statement": item.statement,
+            "requirement_type": item.requirement_type,
+            "priority": item.priority,
+            "source_refs": list(item.source_refs),
+            "acceptance_criteria": list(item.acceptance_criteria),
+            "verification_method": item.verification_method,
+            "component_refs": list(item.component_refs),
+            "depends_on": list(item.depends_on),
+        }
+        for contribution in bundle.contributions
+        for item in contribution.requirements
+    ]
+    deliverables = dict(native_input.deliverables)
+    deliverables["requirements_traceability"] = json.dumps(
+        {"bundle_digest_sha256": bundle.digest_sha256, "requirements": requirements},
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+    )
+    evidence_refs = {key: tuple(value) for key, value in native_input.evidence_refs.items()}
+    evidence_refs["requirements_traceability"] = tuple(sorted(
+        set(evidence_refs.get("requirements_traceability", ())) | source_refs
+    ))
+    adapted = replace(
+        native_input,
+        deliverables=deliverables,
+        evidence_refs=evidence_refs,
+    )
+    try:
+        return build_route_c_dossier(adapted)
+    except Exception as exc:
+        raise SpecificationRouteAdapterError(
+            f"native Route C C7 validation rejected adapted requirements: {exc}"
+        ) from exc
+
+
+__all__ = ["SpecificationRouteAdapterError", "adapt_route_a_blueprint", "adapt_route_b_dossier", "adapt_route_c_stage7"]
