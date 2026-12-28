@@ -190,6 +190,150 @@ def finalize_route_a_execution(
 
 
 
+
+def preflight_route_a_acceptance(
+    *,
+    database: str,
+    snapshot_id: str,
+    snapshot_digest: str,
+    evidence: dict[str, Any],
+    acceptor_principal: AuthenticatedPrincipal,
+) -> bool:
+    """Validate every Route A acceptance prerequisite before persisting ACCEPTED.
+
+    Returns False for a valid non-Route-A Snapshot. It performs no writes.
+    The post-write finalizer remains mandatory for durable A12 closure.
+    """
+    if not isinstance(acceptor_principal, AuthenticatedPrincipal):
+        raise AuthorizationError("A12 preflight requires a trusted authenticated SCC-acceptor principal")
+    if "design:accept" not in acceptor_principal.permissions:
+        raise AuthorizationError("A12 acceptor principal lacks design:accept permission")
+    if not isinstance(evidence, dict):
+        raise ValidationError("acceptance evidence must be an object")
+
+    from contextlib import closing
+    import sqlite3
+
+    with closing(sqlite3.connect(database)) as conn:
+        conn.row_factory = sqlite3.Row
+        snapshot_row = conn.execute(
+            "SELECT project_id,route,digest FROM design_snapshots WHERE snapshot_id=?",
+            (snapshot_id,),
+        ).fetchone()
+    if snapshot_row is None or snapshot_row["digest"] != snapshot_digest:
+        raise ConflictError("acceptance Snapshot does not exist with the exact persisted digest")
+    if snapshot_row["route"] != "A":
+        return False
+
+    required = {"authorization_id", "intent_id", "verification_id", "snapshot_id", "snapshot_digest"}
+    if not required.issubset(evidence):
+        raise ValidationError("Route A acceptance evidence lacks exact execution references")
+    if evidence["snapshot_id"] != snapshot_id or evidence["snapshot_digest"] != snapshot_digest:
+        raise ConflictError("Route A acceptance evidence does not bind the exact Snapshot")
+
+    matches = []
+    with closing(sqlite3.connect(database)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT project_id,evidence_json,evidence_digest,status FROM design_phase_evidence "
+            "WHERE route='A' AND phase=10"
+        ).fetchall()
+    for row in rows:
+        try:
+            a11 = json.loads(row["evidence_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if (
+            row["status"] == "READY"
+            and row["evidence_digest"] == _canonical_digest(a11)
+            and a11.get("snapshot_id") == snapshot_id
+            and a11.get("snapshot_digest") == snapshot_digest
+            and a11.get("authorization_id") == evidence["authorization_id"]
+            and isinstance(a11.get("request_id"), str)
+            and a11["request_id"].strip()
+        ):
+            matches.append((row["project_id"], a11["request_id"]))
+    if len(matches) != 1:
+        raise ConflictError("A12 cannot resolve a unique project/request from persisted A11 evidence")
+    project_id, request_id = matches[0]
+
+    ledger = SQLiteRouteALedger(database)
+    a10_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A10")
+    a11_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A11")
+    if a10_record is None or a10_record.state != "ACCEPTED":
+        raise ConflictError("A12 requires the accepted A10 baseline record for this exact project/request")
+    if a11_record is None or a11_record.state != "ACCEPTED":
+        raise ConflictError("A12 requires the accepted A11 authorization record for this exact project/request")
+    expected_a11 = {
+        "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest,
+        "authorization_id": evidence["authorization_id"],
+        "request_id": request_id,
+    }
+    if a11_record.digest_sha256 != _canonical_digest(expected_a11):
+        raise ConflictError("A12 A11 ledger does not bind this exact request, Snapshot and authorization")
+
+    execution = ExecutionGovernanceStore(database)
+    authorization = execution.get_authorization(evidence["authorization_id"])
+    intent = execution.get_intent(evidence["intent_id"])
+    if (
+        authorization.project_id != project_id
+        or intent.project_id != project_id
+        or authorization.snapshot_id != snapshot_id
+        or authorization.snapshot_digest_sha256 != snapshot_digest
+        or intent.snapshot_id != snapshot_id
+        or intent.approved_snapshot_digest != snapshot_digest
+        or intent.authorization_id != evidence["authorization_id"]
+    ):
+        raise ConflictError("A12 authorization and dispatch intent do not belong to the exact project Snapshot")
+
+    verification = DesignStandardStore(database).get_execution_verification(
+        verification_id=evidence["verification_id"]
+    )
+    if (
+        verification["snapshot_id"] != snapshot_id
+        or verification["snapshot_digest"] != snapshot_digest
+        or verification["authorization_id"] != evidence["authorization_id"]
+        or verification["intent_id"] != evidence["intent_id"]
+    ):
+        raise ConflictError("A12 persisted verification does not match the exact execution scope")
+    verified_by = verification["verified_by"]
+    accepted_by = acceptor_principal.principal_id
+    if verified_by == accepted_by:
+        raise ConflictError("A12 acceptance principal must differ from the persisted execution verifier")
+
+    verification_evidence = verification["evidence"]
+    qcid = verification_evidence.get("qcid") if isinstance(verification_evidence, dict) else None
+    if not isinstance(qcid, dict):
+        raise ConflictError("A12 persisted verification has no independent QCID evidence")
+    for field in ("assessment_id", "artifact_digest", "verifier_id"):
+        if not isinstance(qcid.get(field), str) or not qcid[field].strip():
+            raise ConflictError(f"A12 persisted QCID {field} is missing")
+    if not re.fullmatch(r"[0-9a-f]{64}", qcid["artifact_digest"]):
+        raise ConflictError("A12 persisted QCID digest is invalid")
+    if qcid.get("artifact_ref") != f"cayu-evidence:{evidence['intent_id']}":
+        raise ConflictError("A12 persisted QCID does not identify the exact dispatch intent")
+    if qcid["verifier_id"].strip() == verified_by:
+        raise ConflictError("A12 design verifier must differ from the independent QCID verifier")
+
+    expected_acceptance_evidence = {
+        "verification_id": evidence["verification_id"],
+        "authorization_id": evidence["authorization_id"],
+        "intent_id": evidence["intent_id"],
+        "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest,
+        "qcid_assessment_id": qcid["assessment_id"],
+        "qcid_artifact_digest": qcid["artifact_digest"],
+        "qcid_verifier_id": qcid["verifier_id"].strip(),
+        "qcid_artifact_ref": qcid["artifact_ref"],
+        "verification_evidence_digest": _canonical_digest(verification_evidence),
+        "verified_by": verified_by,
+    }
+    if evidence != expected_acceptance_evidence:
+        raise ConflictError("Route A acceptance evidence does not bind the exact persisted verification and QCID")
+    return True
+
+
 def finalize_route_a_acceptance(
     *,
     database: str,
