@@ -2906,3 +2906,14 @@ separar la secuencia de precedencias por identidad y probar migración,
 reapertura, coexistencia, binding cruzado e idempotencia. No se crea un ledger
 paralelo. A4 Factibilidad empresarial queda bloqueada hasta completar esta
 corrección y su CI exacta. PR #1 sigue abierta, Draft y sin fusionar.
+
+
+## 24.76 — Calidad de especificación: supuestos y desconocidos explícitos (2026-12-28)
+
+Se amplió `analyze_specification_bundle` para consumir dos campos ya presentes en el contrato de contribución especialista: `assumptions` y `unknowns`. Antes de este cambio, el análisis estructural detectaba duplicados potenciales y ciclos de dependencias, pero podía devolver `CONSISTENT` aunque las contribuciones declarasen supuestos no validados o incógnitas pendientes.
+
+Ahora cada contribución que declare supuestos genera `ASSUMPTIONS_REQUIRE_VALIDATION`; cada contribución con incógnitas genera `UNRESOLVED_SPECIFICATION_UNKNOWNS`. Ambos hallazgos son `REVIEW`, mantienen IDs de requisitos asociados y llevan el estado global a `REVIEW_REQUIRED`, sin convertir automáticamente una incertidumbre en bloqueo ni inventar respuestas. Los mensajes registran cantidad e identidad de contribución, no copian datos potencialmente sensibles.
+
+Se añadieron pruebas para ambos hallazgos, sus severidades y el caso limpio sin esos campos. Se conserva el contrato de bundle, el digest determinista y la frontera de autoridad: el análisis no resuelve supuestos, no decide SCC y no autoriza ejecución. Este incremento mejora el filtro previo a convergencia; no reemplaza revisión especialista ni SCC.
+
+**Estado:** commits `8655b411a5bdfad652f8e1ad678f43f19fb651f4` (análisis) y `40a12e74500258ae0c76bfd89dbcbabbb7f5142b` (pruebas). La validación CI del HEAD exacto de la rama queda pendiente de ejecución/resultado. PR #1 permanece Draft, abierta y sin merge.
