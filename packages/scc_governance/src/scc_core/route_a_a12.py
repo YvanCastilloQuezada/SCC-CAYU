@@ -125,7 +125,10 @@ def accept_route_a_execution(
         "acceptance_id": acceptance_id, "phase_evidence_id": phase_evidence_id,
     }
     phase_digest = _canonical_digest(phase_payload)
-    ledger.accept(
+    # Only this coordinator may persist A12 after the exact execution, QCID,
+    # verification and SCC acceptance checks above have succeeded. The public
+    # ledger.accept() deliberately rejects A12 to prevent digest-only bypass.
+    ledger._accept_verified(
         project_id=project_id, request_id=request_id, phase_id="A12",
         digest_sha256=phase_digest, decided_by=accepted_by,
     )
