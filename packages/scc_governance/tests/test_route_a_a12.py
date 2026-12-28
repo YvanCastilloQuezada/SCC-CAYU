@@ -53,7 +53,20 @@ class FakeDesignStandardStore:
 def test_a12_coordinator_is_replayable_and_does_not_reauthorize_or_dispatch(tmp_path, monkeypatch):
     database = str(tmp_path / "scc.sqlite3")
     ledger = SQLiteRouteALedger(database)
-    for phase_id in ROUTE_A_PHASE_IDS[:10]:
+    for phase_id in ROUTE_A_PHASE_IDS[:7]:
+        ledger._accept_verified(
+            project_id="project-1", request_id="request-1", phase_id=phase_id,
+            digest_sha256="a" * 64, decided_by="scc",
+        )
+    auth_evidence = {
+        "snapshot_id": "snapshot-1", "snapshot_digest": "c" * 64,
+        "authorization_id": "authorization-1", "request_id": "request-1",
+    }
+    ledger._accept_verified(
+        project_id="project-1", request_id="request-1", phase_id="A8",
+        digest_sha256=route_a_a12._canonical_digest(auth_evidence), decided_by="scc",
+    )
+    for phase_id in ("A9", "A10"):
         ledger._accept_verified(
             project_id="project-1", request_id="request-1", phase_id=phase_id,
             digest_sha256="a" * 64, decided_by="scc",
@@ -111,7 +124,7 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
 ):
     database = str(tmp_path / "scc-recovery.sqlite3")
     ledger = SQLiteRouteALedger(database)
-    for phase_id in ROUTE_A_PHASE_IDS[:11]:
+    for phase_id in ROUTE_A_PHASE_IDS[:10]:
         ledger._accept_verified(
             project_id="project-recovery", request_id="request-recovery",
             phase_id=phase_id, digest_sha256="a" * 64, decided_by="scc",
@@ -513,7 +526,7 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
 def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, monkeypatch):
     database = str(tmp_path / "scc.sqlite3")
     ledger = SQLiteRouteALedger(database)
-    for phase_id in ROUTE_A_PHASE_IDS[:10]:
+    for phase_id in ROUTE_A_PHASE_IDS[:7]:
         ledger._accept_verified(
             project_id="p", request_id="r", phase_id=phase_id,
             digest_sha256="a" * 64, decided_by="scc",
@@ -526,6 +539,11 @@ def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, 
         project_id="p", request_id="r", phase_id="A8",
         digest_sha256=route_a_a12._canonical_digest(a11_evidence), decided_by="scc",
     )
+    for phase_id in ("A9", "A10"):
+        ledger._accept_verified(
+            project_id="p", request_id="r", phase_id=phase_id,
+            digest_sha256="a" * 64, decided_by="scc",
+        )
 
     class PersistedDecisions:
         def __init__(self, database):
