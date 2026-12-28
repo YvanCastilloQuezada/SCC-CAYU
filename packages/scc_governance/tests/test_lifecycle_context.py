@@ -235,6 +235,7 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         dossier_digest = LifecycleContextAssembler._digest(dossier_body)
         dossier = {**dossier_body, "digest_sha256": dossier_digest}
         review_body = {
+            "review_id": "b-review-1",
             "project_id": self.project.project_id, "request_id": "request-001",
             "stage": 1, "dossier_digest_sha256": dossier_digest,
             "decision": "ACCEPTED",
@@ -314,6 +315,62 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         self.assertEqual(context.to_dict()["route_progress"]["progress_digest"], progress["progress_digest"])
         without_progress = self.assemble(route_context=route_context)
         self.assertNotEqual(context.context_digest, without_progress.context_digest)
+
+    def test_resolves_route_c_progress_only_after_bound_scc_acceptance(self):
+        database = Path(self.temp.name) / "scc.sqlite3"
+        dossier_body = {
+            "project_id": self.project.project_id, "request_id": "request-001",
+            "stage": 1, "status": "READY_FOR_SCC_REVIEW",
+        }
+        dossier_digest = LifecycleContextAssembler._digest(dossier_body)
+        dossier = {**dossier_body, "digest_sha256": dossier_digest}
+        review_body = {
+            "review_id": "c-review-1",
+            "project_id": self.project.project_id, "request_id": "request-001",
+            "stage": 1, "dossier_digest_sha256": dossier_digest,
+            "decision": "ACCEPTED",
+        }
+        review_digest = LifecycleContextAssembler._digest(review_body)
+        review = {**review_body, "digest_sha256": review_digest}
+        with sqlite3.connect(database) as db:
+            db.executescript("""
+                CREATE TABLE route_c_dossiers (
+                    dossier_id TEXT PRIMARY KEY, project_id TEXT, request_id TEXT,
+                    stage INTEGER, digest_sha256 TEXT, content_json TEXT, created_at TEXT
+                );
+                CREATE TABLE route_c_reviews (
+                    review_id TEXT PRIMARY KEY, dossier_id TEXT, project_id TEXT,
+                    request_id TEXT, stage INTEGER, dossier_digest_sha256 TEXT,
+                    review_digest_sha256 TEXT, content_json TEXT, created_at TEXT
+                );
+                CREATE TABLE route_c_review_decision_bindings (
+                    review_id TEXT PRIMARY KEY, decision_id TEXT UNIQUE,
+                    decision_record_digest_sha256 TEXT, created_at TEXT
+                );
+            """)
+            db.execute(
+                "INSERT INTO route_c_dossiers VALUES(?,?,?,?,?,?,?)",
+                ("c-dossier-1", self.project.project_id, "request-001", 1,
+                 dossier_digest, json.dumps(dossier, sort_keys=True, separators=(",", ":")), "2026-12-28T00:00:00+00:00"),
+            )
+            db.execute(
+                "INSERT INTO route_c_reviews VALUES(?,?,?,?,?,?,?,?,?)",
+                ("c-review-1", "c-dossier-1", self.project.project_id, "request-001", 1,
+                 dossier_digest, review_digest,
+                 json.dumps(review, sort_keys=True, separators=(",", ":")), "2026-12-28T00:01:00+00:00"),
+            )
+            db.execute(
+                "INSERT INTO route_c_review_decision_bindings VALUES(?,?,?,?)",
+                ("c-review-1", "decision-c-1", "b" * 64, "2026-12-28T00:02:00+00:00"),
+            )
+        progress = self.assembler.resolve_route_progress(
+            database, project_id=self.project.project_id,
+            request_id="request-001", route="C",
+        )
+        self.assertEqual(progress["phase_count"], 12)
+        self.assertEqual(progress["accepted_count"], 1)
+        self.assertEqual(progress["next_phase_id"], "C2")
+        self.assertEqual(progress["phases"][0]["decision_id"], "decision-c-1")
 
     def test_rejects_route_progress_from_another_request(self):
         progress = {
