@@ -3095,3 +3095,10 @@ Pruebas añadidas: replay sin segunda inferencia, reutilización de clave con co
 **Límites:** clientes antiguos que no envíen clave mantienen el comportamiento legado; un turno abandonado en `RUNNING` queda bloqueado hasta política explícita de recuperación. No se publica todavía `COPILOT_QUERY_REQUESTED`: falta evidencia autoritativa de fase/etapa vigente y cerrar el contrato asíncrono para evitar que el worker ejecute una segunda inferencia. No se habilita worker ni producción.
 
 **Validación:** código y pruebas publicados en `feature/opc-agent-catalog-v1`; CI del nuevo HEAD pendiente. PR #1 permanece abierto y Draft.
+
+
+## 24.89 — Corrección de fallos detectados por CI en turnos Copilot (2026-12-28)
+
+La ejecución CI `52272265221` detectó siete fallos en `scc_governance` (856 tests passed, 48 subtests passed). La causa directa fue un typo `return responsee` en `SCCCopilotSessionService.respond`, que producía `NameError` y respuestas HTTP 500. Se corrigió a `return response`. También se detectó que la prueba de solicitud inexistente se ejecutaba sobre una base sin tabla `scc_project_intakes`; la consulta ahora convierte específicamente el caso SQLite `no such table` en `NotFoundError` de solicitud no encontrada, sin ocultar otros errores operativos.
+
+Commit correctivo: `1b5b16de2541a0c7f252409447cd606d5b22a3d0`. Esta corrección se basa en logs reales de CI, no en ejecución local. La validación del nuevo HEAD queda pendiente de una nueva ejecución CI. No se declara verde hasta que terminen los cuatro jobs.
