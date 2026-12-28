@@ -197,3 +197,6 @@ The bearer token is service-to-service authentication; it is not proof of an ind
 - Complete deployment identity and permission mapping before exposing approval.
 - Complete the read-only OPC provider and negative acceptance tests before activation.
 - Preserve the separate execution-authorization and single-authorization boundary.
+
+
+> **Status correction — 2026-12-28:** Sections 5, 7, 10 and 11 below describe the earlier design/audit state and are superseded where they claim the SCC decision foundation is absent. Section 12 records the current implementation. The active blockers are deployment identity trust and permission mapping, authenticated API composition, complete profile/bundle domain schema and provenance, and the read-only OPC provider. The historical `/v1/human-decisions` endpoint is not an acceptable substitute for resource-scoped D3-D approval.
