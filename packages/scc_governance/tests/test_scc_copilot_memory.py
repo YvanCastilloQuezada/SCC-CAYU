@@ -348,5 +348,43 @@ class CopilotMemoryStoreTests(unittest.TestCase):
             )
 
 
+    def test_turn_inspection_is_principal_scoped_and_does_not_reclaim_running_turn(self):
+        self.memory.begin_turn(
+            session_id=self.session.session_id, principal_id="user-a",
+            idempotency_key="inspect-001", user_message="Consulta en curso",
+        )
+        turn = self.memory.get_turn(
+            session_id=self.session.session_id, principal_id="user-a",
+            idempotency_key="inspect-001",
+        )
+        self.assertEqual(turn["state"], "RUNNING")
+        self.assertIsNone(turn["response_content"])
+        with self.assertRaises(NotFoundError):
+            self.memory.get_turn(
+                session_id=self.session.session_id, principal_id="user-b",
+                idempotency_key="inspect-001",
+            )
+        with self.assertRaises(ConflictError):
+            self.memory.begin_turn(
+                session_id=self.session.session_id, principal_id="user-a",
+                idempotency_key="inspect-001", user_message="Consulta en curso",
+            )
+
+    def test_completed_turn_cannot_be_completed_with_different_response(self):
+        self.memory.begin_turn(
+            session_id=self.session.session_id, principal_id="user-a",
+            idempotency_key="complete-001", user_message="Consulta",
+        )
+        self.memory.complete_turn(
+            session_id=self.session.session_id, principal_id="user-a",
+            idempotency_key="complete-001", response_content="Respuesta original",
+        )
+        with self.assertRaises(ConflictError):
+            self.memory.complete_turn(
+                session_id=self.session.session_id, principal_id="user-a",
+                idempotency_key="complete-001", response_content="Respuesta diferente",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
