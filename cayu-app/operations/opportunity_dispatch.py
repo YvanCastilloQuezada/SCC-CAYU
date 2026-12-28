@@ -15,7 +15,10 @@ from cayu.tasks import (
 
 from opc_agents.opportunity_digest import opportunity_request_digest
 
-from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
+from operations.opportunity_tasks import (
+    OPPORTUNITY_EVALUATION_TASK,
+    OPPORTUNITY_TASK_MAX_RESTARTS,
+)
 
 
 class SCCDispatchSubmissionError(RuntimeError):
