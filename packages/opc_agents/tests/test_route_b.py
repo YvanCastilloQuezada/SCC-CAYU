@@ -363,7 +363,12 @@ def test_route_b_lifecycle_persists_and_binds_exact_human_scc_decision(tmp_path)
             "human:owner", "HUMAN",
             frozenset({"scc.governance.approve", "scc.governance.transition"}),
             frozenset({"PRJ-B"}),
-        )
+        ),
+        "transition-only": Principal(
+            "human:auditor", "HUMAN",
+            frozenset({"scc.governance.transition"}),
+            frozenset({"PRJ-B"}),
+        ),
     }
     database = tmp_path / "canonical-scc.sqlite3"
     governance = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
@@ -388,7 +393,7 @@ def test_route_b_lifecycle_persists_and_binds_exact_human_scc_decision(tmp_path)
     assert binding["decision_id"] == "DEC-B1"
     assert binding["decision_record_digest_sha256"] == transition["approval_record_digest_sha256"]
     resolved = lifecycle.resolve_approved_route_b_stage(
-        credential="human-owner", review_id=review.review_id,
+        credential="transition-only", review_id=review.review_id,
     )
     assert resolved["dossier"] == dossier
     assert resolved["review"] == review
