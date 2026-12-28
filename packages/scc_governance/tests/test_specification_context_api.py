@@ -60,17 +60,36 @@ def _request(app, body, *, workload_token=True, permissions=None, motor_id=None)
 
 
 def _seed_route_a(database, project_id, request_id):
-    from opc_agents.project_intake import build_project_intake
-    from opc_agents.project_intake_store import SQLiteProjectIntakeStore
-
-    intake = build_project_intake({
+    phase_names = [
+        "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
+        "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+        "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+        "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
+        "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
+        "VERIFICACION_ACEPTACION_OPERACION",
+    ]
+    intake = {
         "project_id": project_id,
         "request_id": request_id,
         "project_kind": "NEW",
         "description": "A new governed software product.",
-    })
-    SQLiteProjectIntakeStore(database).put("intake-" + request_id, intake)
+        "lifecycle_route": "A",
+        "status": "ROUTE_SELECTED",
+        "lifecycle_phases": phase_names,
+    }
+    encoded = json.dumps(intake, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    import hashlib
+    digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
     with sqlite3.connect(database) as db:
+        db.execute("""CREATE TABLE scc_project_intakes (
+            project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+            lifecycle_route TEXT NOT NULL, status TEXT NOT NULL,
+            content_json TEXT NOT NULL, content_digest_sha256 TEXT NOT NULL
+        )""")
+        db.execute(
+            "INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?)",
+            (project_id, request_id, "A", "ROUTE_SELECTED", encoded, digest),
+        )
         db.execute("""CREATE TABLE route_a_phase_records (
             project_id TEXT NOT NULL, request_id TEXT NOT NULL, phase_id TEXT NOT NULL,
             route TEXT NOT NULL, state TEXT NOT NULL, digest_sha256 TEXT NOT NULL,
