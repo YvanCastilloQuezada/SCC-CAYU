@@ -2971,3 +2971,12 @@ El servicio compilador, Agent Director, task type y worker nativo ya existen. No
 ### Gate y evidencia
 
 No se declara integración HTTP de aprobación ni invocación A6/A7 completadas. No se aprueba, crea Snapshot, autoriza, despacha ni ejecuta por efecto de estos cambios. La siguiente implementación solo procede cuando existan los contratos upstream descritos; debe reutilizar los componentes ya existentes y añadir pruebas negativas y positivas en el mismo SHA.
+
+
+## 24.82 — Precisión del gate Route A A6/A7 y brecha del productor — 2026-12-28
+
+La inspección de código confirma que el ledger Route A contiene A1–A12 y que `accept_design_phase()` acepta A1–A10 mediante evidencia `DesignStandardStore` READY, digest exacto y binding `recorded_by == decided_by`. A6 corresponde al índice 5 (`PRODUCT_DEFINITION`) y A7 al índice 6 (`UX_UI_ARCHITECTURE`). A11 usa el gate de autorización/Snapshot exacto; A12 mantiene aceptación separada.
+
+`RouteAGovernanceService` ya envuelve las puertas de ledger. No se encontró su ruta HTTP en `api.py`; no agregar otra puerta. El faltante es el productor de evidencia/caller de aplicación: obtener ProjectContext y referencias de fuentes SCC autorizadas, compilar con Agent Director, ejecutar la tarea CAYU existente, publicar el artefacto DRAFT y persistir evidencia de fase validada sin que el agente se autoapruebe.
+
+`DesignStandardStore.record_phase()` valida/persiste; no es productor ni orquestador. Hasta localizar el owner real del ciclo de solicitud/proyecto y su contrato de contexto, no introducir llamadas artificiales en `build_app()` o `LifecycleGovernanceService.advance()`. No aprobar, crear Snapshot, autorizar ni despachar.
