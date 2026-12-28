@@ -2724,3 +2724,10 @@ Pruebas nuevas en `packages/opc_agents/tests/test_specification_analysis.py`: ha
 El coordinador de especificaciones CAYU incorpora ahora en el bundle durable un cuerpo de solicitud compatible con el endpoint SCC existente `POST /v1/design/artifacts`, destinado al artefacto `REQUIREMENTS_SPECIFICATION`. El adaptador valida digest, identidad, análisis y cobertura exacta de criterios; no escribe directamente en SCC ni suplanta la identidad autenticada. La revisión y la autoridad siguen siendo SCC. Los casos se declaran planificados, nunca ejecutados. La fase 5 no se autocompleta con datos inferidos.
 
 Documento de detalle: `docs/OPC_DESIGN_PACKAGE_BRIDGE.md`. Se añadieron pruebas del adaptador y del bundle del coordinador; aún requieren ejecución/CI en el HEAD exacto.
+
+
+## Incremento 2026-12-28 — idempotencia OPC / Design Package
+
+Se endureció el `DesignStandardStore` existente para evitar versiones duplicadas cuando SCC recibe el mismo artefacto exacto tras un reintento. La operación usa `BEGIN IMMEDIATE`; digest y referencias iguales reutilizan `artifact_id`, referencias distintas generan conflicto y contenido distinto crea una nueva versión append-only. Se añadió prueba automatizada para esos tres casos.
+
+No se declara terminada la publicación OPC→SCC: falta el consumidor autenticado que lea el bundle CAYU, valide digest y envíe el payload al endpoint SCC existente. No se añadió identidad al payload ni se creó almacenamiento paralelo. Pruebas del incremento pendientes de ejecución. PR #1 sigue abierta en Draft y sin merge.
