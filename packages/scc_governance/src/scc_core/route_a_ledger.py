@@ -233,7 +233,7 @@ class SQLiteRouteALedger:
             ).fetchone()
             if prior is not None:
                 if prior["status"] != "READY" or prior["evidence_digest"] != expected_digest or prior["evidence_json"] != canonical:
-                    raise RouteALedgerError("A11 already has different immutable authorization evidence")
+                    raise RouteALedgerError("A8 already has different immutable authorization evidence")
             else:
                 conn.execute(
                     "INSERT INTO design_phase_evidence "
@@ -460,13 +460,13 @@ class SQLiteRouteALedger:
         return [RouteAPhaseRecord(**dict(row)) for row in rows]
 
     def assert_ready_for_execution(self, *, project_id: str, request_id: str) -> None:
-        """A8 (Snapshot and execution authorization) requires A1..A8 ACCEPTED after A1..A7."""
+        """A8 (Snapshot and execution authorization) requires A1..A7 ACCEPTED."""
         accepted = {
             record.phase_id
             for record in self.list_for_request(project_id=project_id, request_id=request_id)
             if record.state == "ACCEPTED"
         }
-        missing = [phase for phase in ROUTE_A_PHASE_IDS[:8] if phase not in accepted]
+        missing = [phase for phase in ROUTE_A_PHASE_IDS[:7] if phase not in accepted]
         if missing:
             raise RouteALedgerError(
                 "Route A A8 authorization requires A1..A7 ACCEPTED; missing: "
