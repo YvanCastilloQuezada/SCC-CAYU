@@ -253,6 +253,7 @@ class LifecycleContextAssembler:
                                 review_content, ensure_ascii=False, sort_keys=True,
                                 separators=(",", ":"), allow_nan=False,
                             ).encode("utf-8")).hexdigest()
+                            review_id = review["review_id"]
                             if (
                                 review_claimed != review_actual
                                 or review["review_digest_sha256"] != review_actual
@@ -264,7 +265,6 @@ class LifecycleContextAssembler:
                                 or review["dossier_digest_sha256"] != actual
                             ):
                                 raise LifecycleContextError(f"Route {selected}{stage} review integrity or scope is invalid")
-                            review_id = review["review_id"]
                             binding = db.execute(
                                 f"""SELECT decision_id,decision_record_digest_sha256
                                     FROM {prefix}_review_decision_bindings WHERE review_id=?""",
