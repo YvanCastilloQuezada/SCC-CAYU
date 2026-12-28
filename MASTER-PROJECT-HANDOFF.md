@@ -3077,3 +3077,13 @@ Alcance exacto: esta prueba demuestra recuperación/idempotencia de la decisión
 Se añadió `test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen` en `packages/scc_governance/tests/test_route_a_a12.py`. La prueba utiliza `DesignStandardStore` y `SQLiteRouteALedger` reales sobre el mismo archivo SQLite. Con A11 presente, registra evidencia de fase A12, recrea el store y repite el registro; después inserta A12 en el ledger, recrea el ledger y repite la inserción. Verifica igualdad de IDs/registros y exactamente una fila de evidencia A12 y una fila de ledger A12.
 
 Alcance: verifica idempotencia durable de ambos lados de la frontera y la recuperación de cada operación después de reabrir SQLite. No simula todavía la ejecución completa de `finalize_route_a_execution()` con todos los registros reales de autorización, intent, QCID y verificación; tampoco es una prueba E2E multiproceso. Se mantiene esa distinción para no inflar la evidencia.
+
+
+### Corrección de fallos CI detectados en PR #1 — 28-12-2026
+
+La revisión de los logs de los runs 3774/3775 identificó dos causas concretas:
+
+1. La nueva prueba SQLite A12 inicializaba `DesignStandardStore` y `SQLiteRouteALedger`, pero omitía inicializar primero `projects`, tabla propietaria de `SQLiteStore` y requerida por claves foráneas. Se corrigió inicializando `SQLiteStore(database)` antes de los stores dependientes. No se añadió un esquema paralelo.
+2. `packages/opc_agents/pyproject.toml` declaraba `scc-governance` como path no editable mientras `cayu-app` lo declaraba editable. `uv lock --check` detectó dos URLs distintas para el mismo paquete. Se unificó el source como editable y se alinearon `packages/opc_agents/uv.lock` y la dependencia transitiva de `scc-opc-agents` en `cayu-app/uv.lock`.
+
+Los runs que reportaron los errores son anteriores a las correcciones y no deben considerarse válidos para evaluar el HEAD nuevo. Se requiere CI nuevo y verde sobre el HEAD actual antes de declarar resuelto el problema.
