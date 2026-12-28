@@ -141,10 +141,18 @@ def build_approved_lifecycle_input_provider(
         for kind in ("model_profile", "policy", "tools"):
             ref = bundle_content[f"{kind}_ref"]
             resolved = capability_resolver(kind, ref, project_id)
-            if not isinstance(resolved, dict) or resolved.get("ref") != ref:
+            if not isinstance(resolved, dict):
                 raise LifecyclePreparationError(f"approved {kind} reference cannot be resolved")
+            if resolved.get("ref") != ref or resolved.get("project_id") != project_id:
+                raise LifecyclePreparationError(f"approved {kind} reference scope or identity mismatch")
             if resolved.get("status") != "APPROVED":
                 raise LifecyclePreparationError(f"approved {kind} reference is not in APPROVED state")
+            for required in ("version", "approval_ref"):
+                value = resolved.get(required)
+                if not isinstance(value, str) or not value.strip():
+                    raise LifecyclePreparationError(
+                        f"approved {kind} reference lacks exact {required} binding"
+                    )
             digest = resolved.get("content_digest")
             if not isinstance(digest, str) or len(digest) != 64 or any(
                 char not in "0123456789abcdef" for char in digest
