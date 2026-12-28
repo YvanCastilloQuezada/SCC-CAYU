@@ -19,7 +19,7 @@ from scc_core.transversal_agent_handlers import (
 )
 from scc_core.transversal_agents import (
     TransversalAgentCoordinator,
-    build_transversal_coordinator,
+    build_transversal_coordinator as build_scc_transversal_coordinator,
 )
 
 from .agent_director import AgentDirector, ContextOverlay, ProjectContext
@@ -111,7 +111,7 @@ def build_transversal_coordinator_for_database(
     )
     copilot_handler = build_transversal_copilot_handler(copilot)
 
-    coordinator = build_transversal_coordinator(
+    coordinator = build_scc_transversal_coordinator(
         str(database_path),
         opc_handlers=opc_handlers,
         copilot_handler=copilot_handler,
