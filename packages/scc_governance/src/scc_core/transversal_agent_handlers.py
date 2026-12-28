@@ -248,12 +248,16 @@ def build_opc_transversal_handlers(
             if not isinstance(value, str) or not value.strip():
                 raise TransversalAgentError(f"payload.{name} must be a non-empty reference")
             refs[name] = value.strip()
+        task_description = event.payload.get("task_description")
+        if not isinstance(task_description, str) or not task_description.strip():
+            raise TransversalAgentError("payload.task_description must be non-empty text")
         try:
             plan = compile_prompt_plan(
                 context, event.route_id, tuple(sections),
                 model_profile_ref=refs["model_profile_ref"],
                 policy_ref=refs["policy_ref"],
                 tools_ref=refs["tools_ref"],
+                task_description=task_description.strip(),
                 director=agent_director,
             )
         except Exception as exc:
