@@ -442,8 +442,175 @@ async def compile_and_execute_specification_engineering_from_scc(
     return result
 
 
+async def publish_a7_specification_artifacts_from_scc(
+    *,
+    project_id: str,
+    request_id: str,
+    objective_id: str,
+    plan_id: str,
+    task_id: str,
+    artifact_proposals: dict[str, dict[str, Any]],
+    evidence_refs: list[str],
+    scc_design_client: Any | None = None,
+    copilot_session_id: str | None = None,
+    memory_limit: int = 20,
+) -> dict[str, Any]:
+    """Publish caller-produced A7 UX/UI, architecture and ADR proposals as DRAFT.
+
+    This is a typed publication boundary, not an artifact generator or SCC approval.
+    The caller must supply the actual specialist outputs and their evidence references.
+    """
+    expected_fields = {
+        "UX_UI_DESIGN": {
+            "ux", "ui", "accessibility", "usability_validation", "design_system_refs",
+        },
+        "ARCHITECTURE_DESIGN": {
+            "architecture", "architecture_quality_attributes",
+        },
+        "ADR_REGISTER": {"adr_refs"},
+    }
+    if not isinstance(artifact_proposals, dict) or set(artifact_proposals) != set(expected_fields):
+        raise SpecificationCoordinationError(
+            "A7 requires exactly UX_UI_DESIGN, ARCHITECTURE_DESIGN and ADR_REGISTER proposals"
+        )
+    if (
+        not isinstance(evidence_refs, list)
+        or not evidence_refs
+        or not all(isinstance(ref, str) and ref.strip() for ref in evidence_refs)
+    ):
+        raise SpecificationCoordinationError("A7 publication requires non-empty evidence references")
+    normalized_refs = sorted(set(ref.strip() for ref in evidence_refs))
+    normalized: dict[str, dict[str, Any]] = {}
+    for artifact_type, required in expected_fields.items():
+        content = artifact_proposals.get(artifact_type)
+        if not isinstance(content, dict) or required - set(content):
+            raise SpecificationCoordinationError(
+                f"{artifact_type} proposal is missing typed fields: "
+                f"{sorted(required - set(content) if isinstance(content, dict) else required)}"
+            )
+        if not all(content.get(field) not in (None, "", [], {}) for field in required):
+            raise SpecificationCoordinationError(
+                f"{artifact_type} proposal contains empty required fields"
+            )
+        normalized[artifact_type] = dict(content)
+
+    client = (
+        scc_design_client
+        if scc_design_client is not None
+        else SCCDispatchClient.from_environment()
+    )
+    context_reader = getattr(client, "get_specification_context", None)
+    submit = getattr(client, "record_design_artifact", None)
+    readback = getattr(client, "get_design_artifact", None)
+    if not all(callable(method) for method in (context_reader, submit, readback)):
+        raise SpecificationCoordinationError(
+            "SCC client must support context read, typed artifact submission and readback"
+        )
+    try:
+        envelope = await context_reader(
+            project_id=project_id,
+            request_id=request_id,
+            objective_id=objective_id,
+            plan_id=plan_id,
+            task_id=task_id,
+            target_phase_id="A7",
+            copilot_session_id=copilot_session_id,
+            memory_query="A7 UX UI architecture accessibility ADR design system quality attributes",
+            memory_limit=memory_limit,
+        )
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"SCC A7 context resolution failed: {type(exc).__name__}"
+        ) from exc
+    context = _project_context_from_scc_envelope(
+        envelope,
+        project_id=project_id,
+        request_id=request_id,
+        objective_id=objective_id,
+        plan_id=plan_id,
+        task_id=task_id,
+        target_phase_id="A7",
+    )
+    bundle_body = {
+        "contract": "cayu.specification.a7-bundle.v1",
+        "project_id": project_id,
+        "request_id": request_id,
+        "context_digest_sha256": context.lifecycle_context_digest,
+        "artifact_proposals": normalized,
+        "evidence_refs": normalized_refs,
+    }
+    bundle_digest = _canonical_digest(bundle_body)
+    published: list[dict[str, Any]] = []
+    for artifact_type in ("UX_UI_DESIGN", "ARCHITECTURE_DESIGN", "ADR_REGISTER"):
+        content = {
+            **normalized[artifact_type],
+            "source_bundle_digest_sha256": bundle_digest,
+            "scc_context_digest_sha256": context.lifecycle_context_digest,
+            "request_id": request_id,
+            "route_id": "A",
+            "route_phase_id": "A7",
+        }
+        try:
+            response = await submit({
+                "project_id": project_id,
+                "artifact_type": artifact_type,
+                "content": content,
+                "evidence_refs": normalized_refs,
+            })
+            artifact_id = response.get("artifact_id") if isinstance(response, dict) else None
+            if not isinstance(artifact_id, str) or not artifact_id.strip():
+                raise SpecificationCoordinationError(
+                    f"SCC omitted artifact_id for {artifact_type}"
+                )
+            persisted = await readback(artifact_id)
+        except SpecificationCoordinationError:
+            raise
+        except Exception as exc:
+            raise SpecificationCoordinationError(
+                f"SCC A7 {artifact_type} publication/readback failed: {type(exc).__name__}"
+            ) from exc
+        if (
+            not isinstance(persisted, dict)
+            or persisted.get("artifact_id") != artifact_id
+            or persisted.get("project_id") != project_id
+            or persisted.get("artifact_type") != artifact_type
+            or persisted.get("content") != content
+            or persisted.get("evidence_refs") != normalized_refs
+            or persisted.get("review_status") != "DRAFT"
+        ):
+            raise SpecificationCoordinationError(
+                f"SCC A7 {artifact_type} readback differs from the submitted DRAFT"
+            )
+        persisted_digest = persisted.get("content_digest_sha256")
+        expected_digest = _canonical_digest(content)
+        if persisted_digest != expected_digest:
+            raise SpecificationCoordinationError(
+                f"SCC A7 {artifact_type} content digest verification failed"
+            )
+        published.append({
+            "artifact_id": artifact_id,
+            "artifact_type": artifact_type,
+            "content_digest_sha256": persisted_digest,
+            "review_status": "DRAFT",
+        })
+    return {
+        "contract": "scc.specification.a7-publication-receipt.v1",
+        "project_id": project_id,
+        "request_id": request_id,
+        "route_id": "A",
+        "route_phase_id": "A7",
+        "scc_context_digest_sha256": context.lifecycle_context_digest,
+        "source_bundle_digest_sha256": bundle_digest,
+        "artifacts": published,
+        "approval_granted": False,
+        "snapshot_created": False,
+        "execution_authorized": False,
+    }
+
+
 __all__ = [
     "compile_and_execute_specification_engineering",
     "compile_and_execute_specification_engineering_from_scc",
     "execute_specification_engineering",
+    "publish_a7_specification_artifacts_from_scc",
 ]
