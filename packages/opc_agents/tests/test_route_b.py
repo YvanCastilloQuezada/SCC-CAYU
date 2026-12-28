@@ -313,8 +313,9 @@ def test_route_b_store_persists_immutable_dossier_and_review_across_reopen(tmp_p
     assert reopened.get_review(review.review_id) == review
     assert reopened.get_dossier_for_review(review.review_id) == dossier
     assert reopened.put_dossier("dossier-b1", dossier) == "dossier-b1"
+    changed = build_route_b_dossier(stage_input(1, product_version="v2.4.2"))
     with pytest.raises(RouteBStoreError, match="different content"):
-        reopened.put_dossier("dossier-b1", replace(dossier, product_version="tampered"))
+        reopened.put_dossier("dossier-b1", changed)
 
 
 def test_route_b_store_requires_exact_review_and_immutable_decision_binding(tmp_path):
@@ -422,8 +423,8 @@ def test_route_b_lifecycle_fails_closed_without_canonical_store(tmp_path):
     )
     with pytest.raises(LifecycleServiceError, match="registry is not configured"):
         service.advance(
-            credential="unused", route="B", dossier=dossier, review=review,
-            decision_id="DEC-B", transition_id="TR-B",
+            credential="owner", route="B", dossier=dossier, review=review,
+            decision_id="DEC-B-MISSING-STORE", transition_id="TR-B",
             idempotency_key="TR-B-IDEM",
         )
 
