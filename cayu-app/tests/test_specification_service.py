@@ -267,7 +267,8 @@ def _valid_a6_scc_envelope():
         },
         "plan_revision": {
             "plan_id": plan_id, "objective_id": objective_id,
-            "project_id": project_id, "revision": 1, "status": "PUBLISHED",
+            "project_id": project_id, "request_id": request_id,
+            "revision": 1, "status": "PUBLISHED",
             "created_at": "2026-12-28T00:00:00+00:00",
             "published_at": "2026-12-28T00:00:00+00:00",
             "ordered_task_ids": [task_id], "waves": [[task_id]],
