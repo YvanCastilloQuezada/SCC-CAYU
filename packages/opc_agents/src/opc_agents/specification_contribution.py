@@ -149,6 +149,49 @@ class SpecificationBundle:
     digest_sha256: str
 
 
+def verify_specification_bundle(bundle: SpecificationBundle) -> bool:
+    """Verify bundle metadata and recompute its canonical content digest."""
+    if not isinstance(bundle, SpecificationBundle):
+        return False
+    if not bundle.contributions or any(
+        not isinstance(item, SpecificationContribution) for item in bundle.contributions
+    ):
+        return False
+    first = bundle.contributions[0]
+    if any(
+        (item.project_id, item.request_id, item.route)
+        != (bundle.project_id, bundle.request_id, bundle.route)
+        for item in bundle.contributions
+    ):
+        return False
+    if bundle.route not in {"A", "B", "C"}:
+        return False
+    requirement_ids = tuple(sorted(
+        requirement.requirement_id
+        for contribution in bundle.contributions
+        for requirement in contribution.requirements
+    ))
+    if len(requirement_ids) != len(set(requirement_ids)):
+        return False
+    if bundle.requirement_ids != requirement_ids:
+        return False
+    payload = {
+        "project_id": bundle.project_id,
+        "request_id": bundle.request_id,
+        "route": bundle.route,
+        "contributions": [
+            item.canonical_payload()
+            for item in sorted(bundle.contributions, key=lambda item: item.contribution_id)
+        ],
+    }
+    raw = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    )
+    expected = hashlib.sha256(raw.encode("utf-8")).hexdigest()
+    return isinstance(bundle.digest_sha256, str) and bundle.digest_sha256 == expected
+
+
 def assemble_specification_bundle(
     contributions: Iterable[SpecificationContribution],
 ) -> SpecificationBundle:
