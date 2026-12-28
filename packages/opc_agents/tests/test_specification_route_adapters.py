@@ -328,3 +328,18 @@ def test_route_a_adapter_builds_blueprint_with_approved_native_preinvestment_cha
     assert blueprint.requirements[0]["component_refs"] == ["core"]
     assert blueprint.requirements[0]["depends_on"] == []
     assert blueprint.funding_authorized is False
+
+
+def test_route_adapters_reject_bundle_content_tampering_before_translation():
+    from dataclasses import replace
+    original = _bundle("A")
+    changed_requirement = replace(
+        original.contributions[0].requirements[0],
+        statement="Tampered specialist requirement.",
+    )
+    changed_contribution = replace(
+        original.contributions[0], requirements=(changed_requirement,)
+    )
+    tampered = replace(original, contributions=(changed_contribution,))
+    with pytest.raises(SpecificationRouteAdapterError, match="intact"):
+        adapt_route_a_blueprint(tampered, None)
