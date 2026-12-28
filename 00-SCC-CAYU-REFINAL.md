@@ -3174,3 +3174,12 @@ Cambios incorporados:
 No se creó tabla ni almacén adicional. La restricción existente de una evidencia por proyecto/ruta/fase se conserva; no se declara soporte de múltiples versiones simultáneas en esa clave.
 
 Código y pruebas publicados en 3d779901a6c7fe1c32643478a05e9113705717ed. Workflow 52277997503 en cola al registrar este incremento; pendiente de resultado sobre ese SHA. No se declara CI aprobado ni E2E. El resolvedor global de progreso A/B/C sigue bloqueado hasta completar la interfaz de lectura verificable y sus pruebas.
+
+
+## 24.99 — Corrección de fallos CI del binding request-scoped Route A (2026-12-28)
+
+El primer CI del incremento request-scoped detectó un error de alcance de importación en SQLiteRouteALedger.accept_design_phase(): un import json local provocaba UnboundLocalError al calcular el digest canónico. Se trasladó json al ámbito del módulo. También se corrigió el fixture de recuperación A12, que aún no incluía request_id en la evidencia de fase A12 ni en el A11 simulado.
+
+El run 52277997503 registró 19 fallos en scc_governance (848 passed, 48 subtests passed), todos asociados a esos dos puntos. No se declara éxito del incremento por esa ejecución.
+
+Correcciones publicadas en 8b3bb15c0a478400e2581edafd7a88f464038d68 y ad71e0fbe852920337069d1e53f60485747a1d57. Nuevo run PR 52278280304 sobre el HEAD ad71e0fbe852920337069d1e53f60485747a1d57: en curso; opc_agents SUCCESS, los otros tres jobs todavía ejecutándose. Pendiente cierre 4/4.
