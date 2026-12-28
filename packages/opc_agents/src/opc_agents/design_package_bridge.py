@@ -26,6 +26,15 @@ class DesignPackageArtifactPayload:
     content: dict
     evidence_refs: tuple[str, ...]
 
+    def api_body(self, project_id: str) -> dict:
+        """Return the exact body accepted by SCC's authenticated artifact endpoint."""
+        return {
+            "project_id": project_id,
+            "artifact_type": self.artifact_type,
+            "content": self.content,
+            "evidence_refs": list(self.evidence_refs),
+        }
+
 
 def build_requirements_artifact_payload(
     bundle: SpecificationBundle,
