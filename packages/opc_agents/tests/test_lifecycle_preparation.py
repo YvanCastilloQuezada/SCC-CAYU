@@ -47,7 +47,7 @@ def approved_prompt_policy(project_id):
         "project_id": project_id, "resource_type": "prompt_validation_policy_revision",
         "resource_id": "prompt-policy-test", "revision": 1,
         "content_digest": digest(content), "content": content,
-        "approval": {"decision_id": "decision-prompt-policy", "decision": "APPROVE"},
+        "approval": {"decision_id": "decision-prompt-policy", "decision": "APPROVE",\n                    "project_id": project_id,\n                    "resource_type": "prompt_validation_policy_revision",\n                    "resource_id": "prompt-policy-test", "revision": 1,\n                    "content_digest": digest(content), "expires_at": None},
     }
 
 
