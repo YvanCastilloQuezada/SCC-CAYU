@@ -346,7 +346,7 @@ class DesignStandardStore:
                     return prior["evidence_id"]
                 raise ConflictError("phase evidence is immutable; create a governed new project revision")
 
-            if phase > 0:
+            if phase > 0 and not (route == "A" and phase == 11 and a12_governance_finalization is True):
                 predecessor = conn.execute("SELECT status FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                            (project_id, route, phase-1)).fetchone()
                 if predecessor is None or predecessor["status"] != "READY":
