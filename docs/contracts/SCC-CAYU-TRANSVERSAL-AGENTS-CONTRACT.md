@@ -33,9 +33,20 @@ SCC registra un sobre inmutable y seis entregas independientes en SQLite. Los ha
 
 Este contrato no crea Snapshot, autorización, tarea CAYU, asignación ejecutable, decisión SCC ni aceptación. Las referencias de autorización/Snapshot no son credenciales. Toda ejecución sigue los contratos existentes de identidad, autorización y dispatch. QCID produce evidencia independiente; SCC conserva la decisión de aceptación.
 
+## Encolado y despacho fuera de la petición HTTP
+
+La integración separa dos operaciones:
+
+1. `TransversalAgentCoordinator.enqueue(event)` persiste el evento y sus seis entregas PENDING. No invoca handlers ni espera su ejecución. Es la operación permitida en el límite del ciclo de vida.
+2. `TransversalAgentCoordinator.dispatch_pending(event_id)` recupera el sobre persistido y procesa entregas desde un worker o contexto de fondo. No debe ejecutarse en el mismo hilo HTTP que espera callbacks SCC↔CAYU.
+
+Se conserva `publish_and_dispatch` para compatibilidad y pruebas aisladas; no es el camino de producción. La separación evita reproducir el bloqueo mutuo del servidor WSGI monohilo. La cola es durable, pero este cambio no instala ni arranca por sí mismo un worker residente, scheduler o servicio de reintentos; esa composición de despliegue sigue pendiente.
+
+El evento se recupera con `get_event(event_id)`. El claim es atómico: solo transiciona una entrega PENDING/FAILED a RUNNING cuando la actualización afecta exactamente una fila. Esto evita que dos workers reclamen simultáneamente la misma entrega.
+
 ## Integración pendiente y criterio de cierre
 
-La implementación inicial aporta evento tipado, persistencia, fan-out concurrente, idempotencia y fallos explícitos. La conexión de adaptadores a los stores propietarios existentes y la observabilidad de estado real en el Cockpit aún deben integrarse. El Cockpit ya muestra el catálogo transversal y las tres rutas canónicas como vista de diseño; no consume todavía el estado persistido del coordinador. No se declarará completa hasta demostrar A1–A12, B1–B7 y C1–C12, reinicio/recuperación y correlación con Snapshot, autorización, receipts CAYU, QCID y aceptación SCC.
+La implementación inicial aporta evento tipado, persistencia, encolado no bloqueante, despacho diferido desde worker, fan-out concurrente, idempotencia, recuperación explícita y fallos visibles. La conexión de adaptadores a los stores propietarios existentes y la observabilidad de estado real en el Cockpit aún deben integrarse. El Cockpit ya muestra el catálogo transversal y las tres rutas canónicas como vista de diseño; no consume todavía el estado persistido del coordinador. No se declarará completa hasta demostrar A1–A12, B1–B7 y C1–C12, reinicio/recuperación y correlación con Snapshot, autorización, receipts CAYU, QCID y aceptación SCC.
 
 ## Fuentes de verdad que deben reutilizarse
 
