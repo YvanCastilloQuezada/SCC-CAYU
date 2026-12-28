@@ -61,10 +61,10 @@ def test_route_a_a1_to_a10_require_persisted_design_evidence_and_a11_has_dedicat
 def test_route_a_execution_requires_a1_to_a10_accepted():
     ledger = SQLiteRouteALedger(str(REAL_DB))
     for phase in ROUTE_A_PHASE_IDS[:7]:
-        _seed_design_phase(int(phase[1:]) - 1)
+        digest = _seed_design_phase(int(phase[1:]) - 1)
         ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id=phase,
-            digest_sha256=_digest(), decided_by="scc",
+            digest_sha256=digest, decided_by="scc",
         )
     for phase in ROUTE_A_PHASE_IDS[7:9]:
         ledger._accept_verified(
@@ -228,6 +228,23 @@ def test_route_a_a1_to_a7_acceptance_requires_exact_persisted_design_evidence(ph
     )
     assert accepted.phase_id == phase_id
     assert accepted.digest_sha256 == digest
+
+
+def test_route_a_phase_evidence_digest_is_recomputed_from_persisted_content():
+    import sqlite3
+
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    digest = _seed_design_phase(0)
+    with sqlite3.connect(REAL_DB) as conn:
+        conn.execute(
+            "UPDATE design_phase_evidence SET evidence_json=? WHERE project_id=? AND route='A' AND phase=0",
+            ('{"request_id":"r1","tampered":true}', "p1"),
+        )
+    with pytest.raises(RouteALedgerError, match="digest does not match persisted DesignStandard evidence content"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A1",
+            digest_sha256=digest, decided_by="scc",
+        )
 
 
 def test_route_a_phase_evidence_cannot_be_replayed_across_requests():
