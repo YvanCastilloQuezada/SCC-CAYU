@@ -4,7 +4,8 @@ from opc_agents.specification_contribution import (
     SpecificationContribution, SpecificationRequirement, assemble_specification_bundle,
 )
 from opc_agents.specification_route_adapters import (
-    SpecificationRouteAdapterError, adapt_route_a_blueprint, adapt_route_b_dossier,\n    adapt_route_c_stage7,
+    SpecificationRouteAdapterError, adapt_route_a_blueprint, adapt_route_b_dossier,
+    adapt_route_c_stage7,
 )
 
 
