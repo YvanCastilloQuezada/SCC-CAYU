@@ -236,3 +236,11 @@ Ruta B dispone ahora de `SQLiteRouteBStore` en la base canónica SCC. Dossier y 
 La lectura por `(project_id, request_id, stage)` falla si encuentra cero o múltiples versiones. No selecciona el registro más reciente como fase actual. Las reviews enumeradas se revalidan contra el dossier seleccionado.
 
 Esto cierra la persistencia nueva de B, pero no resuelve todavía `current_route_phase_id`: siguen pendientes la correlación durable equivalente para todas las fases A, la resolución de Route C junto con su replanificación, y la regla común de avance/reapertura. No publicar `COPILOT_QUERY_REQUESTED` todavía.
+
+### 11.5 Brecha de persistencia Route A y límite de `advance()`
+
+La auditoría de `build_route_a_lifecycle_service()` y `LifecycleGovernanceService.advance()` encontró stores canónicos para A2, A3 y A4 (preinvestment, blueprint, prefeasibility y feasibility, con contratos distintos); no encontró en esa composición un store de evidencia de entrega para A5-A10 ni métodos específicos de persistencia/binding/recuperación para esos slots históricos. A1 tampoco queda cubierto por el mero `ProjectIntakeStore`: intake no equivale a dossier/review aceptados.
+
+`advance()` persiste dossier/review y binding dentro del branch B; no implementa persistencia genérica A o C. Route C tiene su propio store y flujo explícito, no debe confundirse con ausencia de persistencia C.
+
+El siguiente incremento debe terminar el inventario A1-A12 y confirmar reutilización de stores existentes antes de diseñar código. No crear tablas o stores paralelos por conveniencia. El resolvedor transversal debe reportar evidencia no resuelta cuando falte cualquier vínculo exacto entre dossier, review, decisión humana, digest y transición. `COPILOT_QUERY_REQUESTED` continúa bloqueado.
