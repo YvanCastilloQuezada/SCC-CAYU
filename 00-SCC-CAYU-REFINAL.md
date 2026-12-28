@@ -3127,3 +3127,11 @@ Segunda inspección estática: `lifecycle_transitions` valida decisiones y secue
 Se documentó la evidencia y la secuencia corregida en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md`, sección 12. Se mantiene la decisión de no crear una tabla paralela. Antes del runtime resolver hay que inventariar los adaptadores B y stores A en la composición del servidor, unificar la interfaz de lectura verificada y ampliar el ledger común solo si se demuestra que las referencias no se pueden resolver de forma compatible.
 
 El resolvedor Copilot sigue bloqueado: no existe aún demostración de `current_route_phase_id` para A/B/C. No se ejecutaron pruebas runtime para este incremento.
+
+## 24.93 — Persistencia durable y binding SCC de Route B (2026-12-28)
+
+Se cerró el primer déficit de persistencia de Ruta B identificado en la auditoría 24.92. Nuevo `packages/opc_agents/src/opc_agents/route_b_store.py`: SQLiteRouteBStore sobre la base SCC canónica, con dossiers/reviews/bindings append-only, verificación de digest en escritura y lectura, y relación exacta review→decision SCC. `LifecycleGovernanceService.advance()` para B persiste evidencia y enlaza el digest de aprobación de la transición; `resolve_approved_route_b_stage()` recupera solo evidencia con decisión humana APPROVED y transición exacta. Se añadió `build_route_b_lifecycle_service()` y las fábricas de A/C componen el store B en la misma base.
+
+Pruebas añadidas en `packages/opc_agents/tests/test_route_b.py`: reopen SQLite, inmutabilidad, revisión vinculada, binding exacto y flujo B1 completo hasta el resolvedor. CI del nuevo HEAD pendiente.
+
+**Límite:** transiciones B históricas sin dossier/review persistido permanecen sin verificar; no se elevan retroactivamente. El resolvedor global de RoutePhaseId A/B/C, replanificación/retrabajo y la exposición del contexto al servidor/Copilot siguen pendientes. No se habilitó productor Copilot ni worker.
