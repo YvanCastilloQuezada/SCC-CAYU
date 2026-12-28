@@ -112,3 +112,34 @@ def test_recipient_roles_are_validated_and_part_of_idempotent_event_content(tmp_
         store.publish(make_event(recipient_roles=("QCID",)))
     with pytest.raises(TransversalAgentError, match="unknown role"):
         make_event(recipient_roles=("NOT_AN_AGENT",))
+
+def test_exact_replay_of_legacy_envelope_preserves_historical_deliveries(tmp_path):
+    import json
+    store = TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    event = make_event(
+        event_type="LIFECYCLE_PREPARATION_READY",
+        lifecycle_stage_id="PREPARACION_ENCARGO",
+        enterprise_stage=8,
+        route_phase_id="ESPECIFICACION_LINEA_BASE",
+    )
+    store.publish(event)
+    with store._db() as db:
+        row = db.execute(
+            "SELECT envelope_json FROM transversal_agent_events WHERE event_id=?",
+            (event.event_id,),
+        ).fetchone()
+        envelope = json.loads(row["envelope_json"])
+        envelope.pop("recipient_roles")
+        legacy_json = json.dumps(
+            envelope, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        )
+        legacy_digest = hashlib.sha256(json.dumps(
+            {key: value for key, value in envelope.items() if key != "created_at"},
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        ).encode()).hexdigest()
+        db.execute(
+            "UPDATE transversal_agent_events SET envelope_json=?, envelope_digest=? WHERE event_id=?",
+            (legacy_json, legacy_digest, event.event_id),
+        )
+    # Legacy records retain their original six rows; replay does not rewrite history.
+    assert len(store.publish(event)) == 6
