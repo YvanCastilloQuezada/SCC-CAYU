@@ -15,6 +15,7 @@ from .delivery_lifecycle import (
 )
 from .feasibility import verify_feasibility_dossier, verify_feasibility_review
 from .governance_gate import GovernanceError, SQLiteGovernanceStore
+from .phase_identity import historical_identity
 from .preinvestment import verify_preinvestment_dossier, verify_preinvestment_review
 from .preliminary_study import verify_preliminary_study, verify_preliminary_study_review
 from .product_blueprint import verify_product_blueprint, verify_blueprint_review
@@ -1046,6 +1047,8 @@ class LifecycleGovernanceService:
                 route=normalized_route,
                 stage=stage,
                 dossier_digest_sha256=digest,
+                phase_id=historical_identity(normalized_route, stage).phase_id,
+                sequence_id=historical_identity(normalized_route, stage).sequence_id,
             )
             if normalized_route == "B":
                 self.route_b_store.bind_review_decision(
