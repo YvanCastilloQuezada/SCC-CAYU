@@ -101,6 +101,60 @@ def build_transversal_read_handlers(
 
 
 
+
+def build_transversal_copilot_handler(copilot: Any) -> Callable[[TransversalLifecycleEvent], dict[str, Any]]:
+    """Adapt SCC Copilot's existing read-only respond() boundary to lifecycle events.
+
+    The event store persists the result. This adapter does not create or mutate
+    principal-owned Copilot sessions and cannot grant execution authority.
+    """
+    if not callable(getattr(copilot, "respond", None)):
+        raise TransversalAgentError("copilot must implement respond()")
+
+    def handle(event: TransversalLifecycleEvent) -> dict[str, Any]:
+        from .copilot import CopilotMessage
+
+        message = event.payload.get("copilot_message")
+        if not isinstance(message, str) or not message.strip() or len(message) > 12000:
+            raise TransversalAgentError(
+                "payload.copilot_message must contain 1..12000 characters"
+            )
+        raw_history = event.payload.get("copilot_history", [])
+        if not isinstance(raw_history, list) or len(raw_history) > 20:
+            raise TransversalAgentError("payload.copilot_history must be an array of at most 20 messages")
+        history = []
+        for index, item in enumerate(raw_history):
+            if not isinstance(item, dict) or set(item) - {"role", "content"}:
+                raise TransversalAgentError(
+                    f"payload.copilot_history[{index}] must contain only role and content"
+                )
+            role, text = item.get("role"), item.get("content")
+            if role not in {"user", "assistant"} or not isinstance(text, str) or not text.strip():
+                raise TransversalAgentError(
+                    f"payload.copilot_history[{index}] has an invalid role or content"
+                )
+            history.append(CopilotMessage(role, text))
+        try:
+            response = copilot.respond(
+                message, history=tuple(history), project_id=event.project_id,
+            )
+        except Exception as exc:
+            raise TransversalAgentError(
+                f"SCC Copilot response failed: {type(exc).__name__}: {exc}"
+            ) from exc
+        return {
+            "contract": "scc.transversal.copilot.read_only_response.v1",
+            "project_id": event.project_id,
+            "request_id": event.request_id,
+            "content": getattr(response, "content", ""),
+            "tool_results": _plain(getattr(response, "tool_results", ())),
+            "turns": getattr(response, "turns", 0),
+            "mode": "READ_ONLY_NO_SESSION_MUTATION",
+            "authority": "SCC_RETAINS_GOVERNANCE_AND_EXECUTION_CONTROL",
+        }
+
+    return handle
+
 def build_opc_transversal_handlers(
     *,
     agent_director: Any,
