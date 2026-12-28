@@ -314,7 +314,11 @@ class SQLiteRouteALedger:
                     transition_rows = conn.execute(
                         """SELECT * FROM lifecycle_transitions
                            WHERE decision_id=? AND project_id=? AND request_id=?
-                             AND route='A' AND stage=5 AND dossier_digest_sha256=?""",
+                             AND route='A' AND stage=5
+                             AND phase_id='route_a.canonical.a5.v1'
+                             AND sequence_id='route_a.canonical.v1'
+                             AND digest_version>=2
+                             AND dossier_digest_sha256=?""",
                         (decision_ref, project_id, request_id, actual_evidence_digest),
                     ).fetchall()
             except sqlite3.OperationalError as exc:
