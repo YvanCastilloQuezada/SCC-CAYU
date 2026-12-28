@@ -63,6 +63,9 @@ def test_bridge_builds_existing_requirements_artifact_payload(route):
     )
     assert payload.artifact_type == "REQUIREMENTS_SPECIFICATION"
     assert payload.evidence_refs == ("discovery:source-1",)
+    assert set(payload.api_body(bundle.project_id)) == {
+        "project_id", "artifact_type", "content", "evidence_refs"
+    }
     assert payload.content["source_bundle_digest_sha256"] == bundle.digest_sha256
     assert payload.content["verification_status"] == "PLANNED_NOT_EXECUTED"
     assert len(payload.content["planned_verification_cases"]) == 2
