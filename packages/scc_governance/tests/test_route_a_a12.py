@@ -725,3 +725,84 @@ def test_http_acceptance_scope_rejects_tampered_or_ambiguous_a11(tmp_path, monke
                 "scc-acceptor", frozenset({"design:accept"}), "trusted-test-issuer"
             ),
         )
+
+
+def test_a12_continuity_requires_a11_acceptance_and_is_replayable(tmp_path):
+    import json
+    from scc_core.design_standard import DesignStandardStore
+    from scc_core.store import SQLiteStore
+
+    database = str(tmp_path / "a12-continuity.sqlite3")
+    core = SQLiteStore(database)
+    project = core.create_project("A12 continuity fixture")
+    design = DesignStandardStore(database)
+    ledger = SQLiteRouteALedger(database)
+    request_id = "request-a12-continuity"
+
+    for phase_id in ROUTE_A_PHASE_IDS[:10]:
+        ledger._accept_verified(
+            project_id=project.project_id,
+            request_id=request_id,
+            phase_id=phase_id,
+            digest_sha256="a" * 64,
+            decided_by="scc",
+        )
+    acceptance_evidence = {
+        "request_id": request_id,
+        "snapshot_id": "snapshot-a11",
+        "snapshot_digest": "b" * 64,
+        "acceptance_id": "acceptance-a11",
+    }
+    evidence_json = json.dumps(
+        acceptance_evidence, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    )
+    evidence_digest = route_a_a12._canonical_digest(acceptance_evidence)
+    import sqlite3
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "INSERT INTO design_phase_evidence "
+            "(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) "
+            "VALUES(?,?, 'A', 10, 'READY', ?, ?, 'acceptor', '2026-12-28T00:00:00+00:00')",
+            ("a11-evidence", project.project_id, evidence_json, evidence_digest),
+        )
+    ledger._accept_verified(
+        project_id=project.project_id, request_id=request_id, phase_id="A11",
+        digest_sha256=evidence_digest, decided_by="acceptor",
+    )
+
+    principal = AuthenticatedPrincipal(
+        "continuity-owner", frozenset({"lifecycle:continue"}), "trusted-test-issuer"
+    )
+    args = dict(
+        database=database,
+        project_id=project.project_id,
+        request_id=request_id,
+        continuity_decision="REPLAN",
+        evidence_refs=["qcid:accepted", "execution:receipt"],
+        actor_principal=principal,
+    )
+    first = route_a_a12.finalize_route_a_continuity(**args)
+    replay = route_a_a12.finalize_route_a_continuity(**args)
+    assert replay == first
+    record = ledger.get(
+        project_id=project.project_id, request_id=request_id, phase_id="A12"
+    )
+    assert record is not None and record.state == "ACCEPTED"
+    assert record.digest_sha256 == first.phase_digest_sha256
+
+
+def test_a12_continuity_rejects_missing_a11_acceptance(tmp_path):
+    principal = AuthenticatedPrincipal(
+        "continuity-owner", frozenset({"lifecycle:continue"}), "trusted-test-issuer"
+    )
+    with pytest.raises(ConflictError, match="requires the accepted A11"):
+        route_a_a12.finalize_route_a_continuity(
+            database=str(tmp_path / "a12-no-a11.sqlite3"),
+            project_id="project-without-a11",
+            request_id="request-without-a11",
+            continuity_decision="CONTINUE",
+            evidence_refs=["evidence:reference"],
+            actor_principal=principal,
+        )
+
