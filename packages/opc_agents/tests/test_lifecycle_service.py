@@ -697,8 +697,9 @@ def test_route_a_contract_catalog_has_twelve_slots_and_dedicated_a8_a11_a12_gate
 @pytest.mark.parametrize(
     ("stage", "gate_name"),
     [
-        (11, "A11 SCC Snapshot authorization"),
-        (12, "A12 independent verification and acceptance"),
+        (8, "A8 SCC Snapshot authorization"),
+        (11, "A11 independent QCID verification and acceptance"),
+        (12, "A12 re-planning and continuity"),
     ],
 )
 def test_route_a_dedicated_gates_cannot_be_bypassed_through_generic_advance(
