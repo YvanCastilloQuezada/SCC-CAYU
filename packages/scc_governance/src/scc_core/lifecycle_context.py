@@ -299,7 +299,7 @@ class LifecycleContextAssembler:
                                     )
                                 }
                                 if (
-                                    self._digest(decision_body) != decision["record_digest_sha256"]
+                                    LifecycleContextAssembler._digest(decision_body) != decision["record_digest_sha256"]
                                     or decision["record_digest_sha256"] != binding["decision_record_digest_sha256"]
                                     or decision["decision"] != "APPROVED"
                                     or decision["actor_type"] != "HUMAN"
@@ -322,7 +322,7 @@ class LifecycleContextAssembler:
                                     )
                                 }
                                 if (
-                                    self._digest(transition_body) != transition["transition_digest_sha256"]
+                                    LifecycleContextAssembler._digest(transition_body) != transition["transition_digest_sha256"]
                                     or transition["approval_record_digest_sha256"] != decision["record_digest_sha256"]
                                     or transition["decision_id"] != decision_id
                                     or transition["project_id"] != project
