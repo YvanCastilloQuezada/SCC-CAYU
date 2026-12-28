@@ -164,6 +164,7 @@ async def adapt_and_publish_route_a_blueprint_from_artifact(
     bundle_artifact_id: str,
     expected_bundle_digest_sha256: str,
     native_input: Any,
+    expected_content_digest_sha256: str | None = None,
     environment_name: str = "local",
 ) -> dict[str, Any]:
     """Resolve and verify the exact durable Route A bundle before blueprint adaptation.
@@ -180,6 +181,12 @@ async def adapt_and_publish_route_a_blueprint_from_artifact(
 
     if not isinstance(bundle_artifact_id, str) or not bundle_artifact_id.strip():
         raise ProductBlueprintArtifactError("durable specification bundle artifact_id is required")
+    if expected_content_digest_sha256 is not None and (
+        not isinstance(expected_content_digest_sha256, str)
+        or len(expected_content_digest_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in expected_content_digest_sha256)
+    ):
+        raise ProductBlueprintArtifactError("expected bundle content digest must be a lowercase SHA-256")
     if (
         not isinstance(expected_bundle_digest_sha256, str)
         or len(expected_bundle_digest_sha256) != 64
@@ -216,6 +223,7 @@ async def adapt_and_publish_route_a_blueprint_from_artifact(
         or metadata.get("route") != "A"
         or payload.get("route") != "A"
         or metadata.get("content_digest_sha256") != content_digest
+        or (expected_content_digest_sha256 is not None and content_digest != expected_content_digest_sha256)
         or metadata.get("bundle_digest_sha256") != expected_bundle_digest_sha256
         or payload.get("bundle_digest_sha256") != expected_bundle_digest_sha256
         or payload.get("governance_status") != "PENDING_SCC_REVIEW"
@@ -329,6 +337,7 @@ async def publish_route_a_blueprint_from_specification_receipt(
         app,
         bundle_artifact_id=specification_receipt["artifact_id"],
         expected_bundle_digest_sha256=specification_receipt["bundle_digest_sha256"],
+        expected_content_digest_sha256=specification_receipt["content_digest_sha256"],
         native_input=native_input,
         environment_name=environment_name,
     )
