@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import asyncio
+from types import SimpleNamespace
+
+from lifecycle_fixtures import approved_stage2
+from opc_agents.product_blueprint import (
+    ArchitectureComponent, BlueprintInput, ProductRequirement, ProductUser,
+    ViabilityAssessment, GateStatus, build_product_blueprint,
+)
+from operations.product_blueprint_artifacts import (
+    ProductBlueprintArtifactError, publish_product_blueprint,
+)
+
+
+class _ArtifactStore:
+    id = "blueprint-artifact-store-test"
+
+    def __init__(self):
+        self.records = {}
+
+    async def put_bytes(self, content, *, artifact_id, filename, content_type,
+                        scope, environment_name, agent_name, metadata):
+        previous = self.records.get(artifact_id)
+        if previous is not None and previous[0] != content:
+            raise ValueError("immutable artifact identity conflict")
+        self.records[artifact_id] = (content, dict(metadata))
+        return SimpleNamespace(id=artifact_id, size_bytes=len(content))
+
+    async def read_bytes(self, artifact_id, *, max_bytes):
+        content, metadata = self.records[artifact_id]
+        return SimpleNamespace(
+            truncated=len(content) > max_bytes,
+            content=content,
+            metadata=SimpleNamespace(id=artifact_id, metadata=metadata),
+        )
+
+
+class _App:
+    def __init__(self):
+        self.store = _ArtifactStore()
+
+    def get_environment(self, _name):
+        return SimpleNamespace(
+            environment=SimpleNamespace(artifact_store=self.store)
+        )
+
+
+def _blueprint():
+    dossier, review = approved_stage2()
+    return build_product_blueprint(BlueprintInput(
+        project_id="PRJ-001", request_id="REQ-001",
+        product_name="Validated product",
+        problem_statement="A documented problem with measurable impact.",
+        value_proposition="A bounded capability with measurable benefit.",
+        target_users=(ProductUser("Operators", "Fragmented workflow", "Consistent workflow"),),
+        in_scope=("Core workflow",), out_of_scope=("External integrations",),
+        requirements=(ProductRequirement(
+            "REQ-F-001", "Create workspace", "MUST", "Core workflow",
+            ("A workspace is created",), verification_method="Automated test",
+            component_refs=("core",), depends_on=(),
+        ),),
+        architecture=(ArchitectureComponent("core", "Core capability"),),
+        key_user_journeys=("Complete the core workflow",),
+        constraints=("Existing delivery environment",),
+        assumptions=("Users have authenticated access",),
+        risks=("Adoption risk is tracked",), open_questions=(),
+        preinvestment_dossier=dossier, preinvestment_review=review,
+        viability=ViabilityAssessment(
+            GateStatus.VALIDATED, GateStatus.VALIDATED,
+            GateStatus.VALIDATED, GateStatus.VALIDATED,
+            dossier.committee_recommendation, dossier.digest_sha256,
+        ),
+    ))
+
+
+def test_route_a_blueprint_is_persisted_and_verified_after_artifactstore_readback():
+    async def exercise():
+        app = _App()
+        blueprint = _blueprint()
+        first = await publish_product_blueprint(app, blueprint)
+        second = await publish_product_blueprint(app, blueprint)
+        assert first == second
+        assert first["readback_verified"] is True
+        assert first["approval_granted"] is False
+        assert first["snapshot_created"] is False
+        assert first["execution_authorized"] is False
+        assert len(app.store.records) == 1
+        return first
+
+    receipt = asyncio.run(exercise())
+    assert receipt["contract"] == "scc.product-blueprint.publication-receipt.v1"
+
+
+def test_route_a_blueprint_publication_rejects_invalid_digest_before_write():
+    from dataclasses import replace
+
+    async def exercise():
+        app = _App()
+        invalid = replace(_blueprint(), product_name="Tampered")
+        try:
+            await publish_product_blueprint(app, invalid)
+        except ProductBlueprintArtifactError as exc:
+            assert "digest is invalid" in str(exc)
+        else:
+            raise AssertionError("tampered blueprint must not be published")
+        assert not app.store.records
+
+    asyncio.run(exercise())
