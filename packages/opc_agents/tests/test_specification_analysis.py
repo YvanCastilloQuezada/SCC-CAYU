@@ -1,6 +1,7 @@
 from opc_agents.specification_analysis import analyze_specification_bundle
 from opc_agents.specification_contribution import (
     SpecificationContribution, SpecificationRequirement, assemble_specification_bundle,
+    verify_specification_bundle,
 )
 
 
@@ -75,3 +76,28 @@ def test_analysis_digest_and_finding_ids_are_deterministic():
     assert [item.finding_id for item in first.findings] == [
         item.finding_id for item in second.findings
     ]
+
+
+def test_bundle_digest_verification_rejects_tampered_content_and_metadata():
+    from dataclasses import replace
+    import pytest
+    from opc_agents.specification_analysis import SpecificationAnalysisError
+
+    bundle = assemble_specification_bundle((
+        contribution((req("FR-101", "The service returns a valid response."),)),
+    ))
+    assert verify_specification_bundle(bundle)
+
+    changed_requirement = req("FR-101", "The service returns a different response.")
+    changed_contribution = replace(
+        bundle.contributions[0], requirements=(changed_requirement,)
+    )
+    tampered = replace(bundle, contributions=(changed_contribution,))
+    assert not verify_specification_bundle(tampered)
+    with pytest.raises(SpecificationAnalysisError, match="canonical digest"):
+        analyze_specification_bundle(tampered)
+
+    bad_metadata = replace(bundle, requirement_ids=("FR-999",))
+    assert not verify_specification_bundle(bad_metadata)
+    with pytest.raises(SpecificationAnalysisError, match="canonical digest"):
+        analyze_specification_bundle(bad_metadata)
