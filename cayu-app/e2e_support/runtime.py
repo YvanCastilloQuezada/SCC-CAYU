@@ -8,7 +8,6 @@ from __future__ import annotations
 
 import json
 import os
-import time
 from pathlib import Path
 from typing import Any
 
@@ -182,18 +181,6 @@ class _CrossProcessScriptedProvider(ScriptedModelProvider):
 
     @staticmethod
     def _respond(request: ModelRequest):
-        block_value = os.environ.get("SCC_CAYU_E2E_PROVIDER_BLOCK_FILE", "").strip()
-        if block_value:
-            marker_value = os.environ.get(
-                "SCC_CAYU_E2E_PROVIDER_BLOCKED_FILE", ""
-            ).strip()
-            if marker_value:
-                marker = Path(marker_value).expanduser().resolve()
-                marker.parent.mkdir(parents=True, exist_ok=True)
-                marker.write_text("provider-blocked\\n", encoding="utf-8")
-            block_file = Path(block_value).expanduser().resolve()
-            while block_file.exists():
-                time.sleep(0.05)
         output = _structured_result(request)
         return (
             ModelStreamEvent.tool_call(
