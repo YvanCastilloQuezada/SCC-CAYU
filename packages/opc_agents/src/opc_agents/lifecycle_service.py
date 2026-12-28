@@ -63,6 +63,28 @@ def build_route_a_lifecycle_service(
     )
 
 
+
+def build_route_b_lifecycle_service(
+    *, governance_store: SQLiteGovernanceStore,
+    route_a_contracts: Mapping[int, LifecycleContract] | None = None,
+    route_b_contracts: Mapping[int, LifecycleContract] | None = None,
+    route_c_contracts: Mapping[int, LifecycleContract] | None = None,
+) -> "LifecycleGovernanceService":
+    """Compose Route B's immutable dossier/review registry on SCC's canonical database."""
+    from .route_b_store import SQLiteRouteBStore
+
+    database = getattr(governance_store, "database", None)
+    if not isinstance(database, str) or database == ":memory:":
+        raise ValueError("Route B persistence requires the canonical file-backed SCC database")
+    return LifecycleGovernanceService(
+        governance_store,
+        route_a_contracts=route_a_contracts,
+        route_b_contracts=route_b_contracts,
+        route_c_contracts=route_c_contracts,
+        route_b_store=SQLiteRouteBStore(database),
+    )
+
+
 def _route_a_contracts() -> dict[int, LifecycleContract]:
     return {
         1: LifecycleContract(
