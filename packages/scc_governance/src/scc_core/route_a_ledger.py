@@ -285,6 +285,8 @@ class SQLiteRouteALedger:
                 or intent.fencing_token != evidence["fencing_token"]
                 or intent.submission_worker_id != evidence["executor_id"]
                 or authorization.project_id != project_id
+                or authorization.snapshot_id != auth_payload.get("snapshot_id")
+                or authorization.snapshot_digest_sha256 != auth_payload.get("snapshot_digest")
                 or authorization.decision != "ALLOW"
                 or authorization.revoked_at is not None
             ):
@@ -325,6 +327,8 @@ class SQLiteRouteALedger:
                 or not isinstance(verified_evidence, dict)
                 or verified_evidence.get("receipt_ref") != evidence["receipt_ref"]
                 or verified_evidence.get("evidence_digest") != evidence["evidence_digest"]
+                or not isinstance(evidence["evidence_digest"], str)
+                or not re.fullmatch(r"sha256:[0-9a-f]{64}", evidence["evidence_digest"])
             ):
                 raise RouteALedgerError("A10 evidence does not match the persisted SCC execution verification and receipt")
             a9 = self.get(project_id=project_id, request_id=request_id, phase_id="A9")
