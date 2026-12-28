@@ -3526,3 +3526,11 @@ Antes de habilitar aceptación canónica A1–A10 o conectar A6/A7:
 También se confirmó que `design_phase_evidence` tiene restricción `UNIQUE(project_id, route, phase)`; el request_id vive en el JSON y se valida al aceptar. No se debe eliminar esa unicidad ni alterar la clave hasta definir formalmente si el modelo soporta solicitudes históricas múltiples por proyecto y cómo se versiona la evidencia. Mantener el comportamiento actual fail-closed.
 
 **Estado:** no se añadió endpoint ni caller de Specification Engineering. La brecha está en la identidad del contrato de gobierno y en el modelo de evidencia, no en la ausencia de otro coordinador. Esta inspección no ejecutó pruebas ni altera datos del usuario.
+
+## Contrato de migración de identidad de fases — 2026-12-28
+
+Se creó `docs/contracts/SCC-GOVERNANCE-PHASE-IDENTITY-MIGRATION.md` (commit `88ecf44f5b153f9a11357d7f8c18aa11e29a9697`). Especifica el contrato de migración del ledger existente: `phase_id` semántico versionado, `sequence_id` para aislar precedencias, `stage` conservado como coordenada legacy, digests históricos intactos y verificación version-aware para nuevos registros.
+
+La especificación incluye cambios requeridos en `SQLiteGovernanceStore`, `LifecycleGovernanceService`, adaptadores históricos y `SQLiteRouteALedger.accept_design_phase()`; define 12 pruebas de migración, coexistencia canónica/histórica, autorización, replay, concurrencia y recuperación.
+
+**Estado exacto:** el contrato técnico está documentado; la migración de código y sus pruebas aún no se han implementado ni ejecutado. A6/A7 siguen bloqueadas hasta que la identidad canónica A5/A6 sea verificable sin alias de ordinal.
