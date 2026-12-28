@@ -52,6 +52,7 @@ class RouteAPhaseRecord:
     digest_sha256: str
     decided_by: str
     decided_at: str
+    evidence_json: str | None = None
 
 
 class RouteALedgerError(RuntimeError):
@@ -83,10 +84,14 @@ class SQLiteRouteALedger:
                     digest_sha256 TEXT NOT NULL,
                     decided_by TEXT NOT NULL,
                     decided_at TEXT NOT NULL,
+                    evidence_json TEXT,
                     PRIMARY KEY (project_id, request_id, phase_id)
                 )
                 """
             )
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(route_a_phase_records)")}
+            if "evidence_json" not in columns:
+                conn.execute("ALTER TABLE route_a_phase_records ADD COLUMN evidence_json TEXT")
             conn.commit()
 
     def _phase_index(self, phase_id: str) -> int:
@@ -112,7 +117,7 @@ class SQLiteRouteALedger:
 
     def accept(
         self, *, project_id: str, request_id: str, phase_id: str,
-        digest_sha256: str, decided_by: str,
+        digest_sha256: str, decided_by: str, evidence_json: str | None = None,
     ) -> RouteAPhaseRecord:
         phase_index = self._phase_index(phase_id)
         if phase_index <= 11:
@@ -137,6 +142,15 @@ class SQLiteRouteALedger:
                 raise RouteALedgerError(f"{name} must be a non-empty string")
         if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
             raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
+        if evidence_json is not None:
+            try:
+                parsed_evidence = json.loads(evidence_json)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                raise RouteALedgerError("phase evidence_json must be valid JSON") from None
+            canonical_evidence = json.dumps(parsed_evidence, ensure_ascii=False, sort_keys=True,
+                                            separators=(",", ":"), allow_nan=False)
+            if canonical_evidence != evidence_json:
+                raise RouteALedgerError("phase evidence_json must use canonical JSON encoding")
         previous = ROUTE_A_PHASE_IDS[phase_index - 1] if phase_index else None
         with self._connect() as conn:
             # Serialize predecessor validation and immutable insertion.
@@ -158,16 +172,17 @@ class SQLiteRouteALedger:
             if prior is not None:
                 if (prior["state"] == "ACCEPTED"
                         and prior["digest_sha256"] == digest_sha256
-                        and prior["decided_by"] == decided_by):
+                        and prior["decided_by"] == decided_by
+                        and (evidence_json is None or prior["evidence_json"] == evidence_json)):
                     conn.commit()
                     return RouteAPhaseRecord(**dict(prior))
                 raise RouteALedgerError(f"Route A phase {phase_id} already has an immutable decision")
             decided_at = datetime.now(timezone.utc).isoformat()
             conn.execute(
                 "INSERT INTO route_a_phase_records "
-                "(project_id, request_id, phase_id, route, state, digest_sha256, decided_by, decided_at) "
-                "VALUES (?, ?, ?, 'ROUTE_A', 'ACCEPTED', ?, ?, ?)",
-                (project_id, request_id, phase_id, digest_sha256, decided_by, decided_at),
+                "(project_id, request_id, phase_id, route, state, digest_sha256, decided_by, decided_at, evidence_json) "
+                "VALUES (?, ?, ?, 'ROUTE_A', 'ACCEPTED', ?, ?, ?, ?)",
+                (project_id, request_id, phase_id, digest_sha256, decided_by, decided_at, evidence_json),
             )
             conn.commit()
         return RouteAPhaseRecord(
@@ -179,6 +194,7 @@ class SQLiteRouteALedger:
             digest_sha256=digest_sha256,
             decided_by=decided_by,
             decided_at=decided_at,
+            evidence_json=evidence_json,
         )
 
     def accept_authorization_phase(
@@ -246,6 +262,7 @@ class SQLiteRouteALedger:
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id="A8",
             digest_sha256=expected_digest, decided_by=decided_by,
+            evidence_json=canonical,
         )
 
     def accept_design_phase(
