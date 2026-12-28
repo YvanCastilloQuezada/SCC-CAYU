@@ -241,7 +241,9 @@ def _project_context_from_scc_envelope(
         or not isinstance(claimed_progress_digest, str)
         or _canonical_digest(progress_payload) != claimed_progress_digest
     ):
-        raise SpecificationCoordinationError("SCC route progress identity, phase eligibility or digest is invalid")
+        raise SpecificationCoordinationError(
+            "SCC route progress identity, phase eligibility or digest is invalid"
+        )
 
     lifecycle = envelope.get("lifecycle_context")
     if not isinstance(lifecycle, dict):
@@ -280,7 +282,9 @@ def _project_context_from_scc_envelope(
         or plan.get("status") != "PUBLISHED"
         or not isinstance(memory, list)
     ):
-        raise SpecificationCoordinationError("SCC Project Director records do not share one published project scope")
+        raise SpecificationCoordinationError(
+            "SCC Project Director records do not share one published project scope"
+        )
 
     objective_values = tuple(dict.fromkeys(
         value for value in (objective.get("title"), objective.get("description"))
