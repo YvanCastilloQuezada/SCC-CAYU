@@ -1,0 +1,151 @@
+"""Durable, concurrent fan-out for SCC's six lifecycle-wide agents."""
+from __future__ import annotations
+import hashlib, json, sqlite3
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Callable, Mapping
+from .lifecycle_stages import require_lifecycle_stage_id
+from .errors import ValidationError
+
+AGENT_ROLES = ("COPILOT", "PROJECT_DIRECTOR", "MEMORY_MANAGER", "AGENT_SELECTOR", "PROMPT_DIRECTOR", "QCID")
+class TransversalAgentError(ValueError): pass
+
+def _req(v: Any, name: str) -> str:
+    if not isinstance(v, str) or not v.strip(): raise TransversalAgentError(f"{name} must be non-empty")
+    return v.strip()
+
+@dataclass(frozen=True, slots=True)
+class TransversalLifecycleEvent:
+    event_id: str
+    project_id: str
+    request_id: str
+    route_id: str
+    route_phase_id: str
+    enterprise_stage: int
+    lifecycle_stage_id: str
+    event_type: str
+    correlation_id: str
+    idempotency_key: str
+    actor_id: str
+    context_digest_sha256: str
+    snapshot_digest_sha256: str | None
+    authorization_id: str | None
+    artifact_refs: tuple[str, ...]
+    evidence_refs: tuple[str, ...]
+    payload: dict[str, Any]
+    created_at: str
+
+    @classmethod
+    def build(cls, **v: Any):
+        names=("event_id","project_id","request_id","route_phase_id","event_type","correlation_id","idempotency_key","actor_id","context_digest_sha256")
+        data={n:_req(v.get(n),n) for n in names}
+        route=_req(v.get("route_id"),"route_id").upper()
+        if route not in {"A","B","C"}: raise TransversalAgentError("route_id must be A, B or C")
+        stage=v.get("enterprise_stage")
+        if isinstance(stage,bool) or not isinstance(stage,int) or not 1<=stage<=12: raise TransversalAgentError("enterprise_stage must be 1..12")
+        lifecycle=_req(v.get("lifecycle_stage_id"),"lifecycle_stage_id")
+        try: require_lifecycle_stage_id(lifecycle)
+        except ValidationError as exc: raise TransversalAgentError(str(exc)) from exc
+        digest=data["context_digest_sha256"].lower()
+        if len(digest)!=64 or any(c not in "0123456789abcdef" for c in digest): raise TransversalAgentError("context digest must be SHA-256")
+        refs={}
+        for key in ("artifact_refs","evidence_refs"):
+            raw=v.get(key,())
+            if not isinstance(raw,(tuple,list)) or any(not isinstance(x,str) or not x.strip() for x in raw): raise TransversalAgentError(f"{key} must contain non-empty references")
+            refs[key]=tuple(dict.fromkeys(x.strip() for x in raw))
+        payload=v.get("payload",{})
+        try: encoded=json.dumps(payload,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)
+        except (TypeError,ValueError) as exc: raise TransversalAgentError("payload must be finite JSON") from exc
+        if not isinstance(payload,dict): raise TransversalAgentError("payload must be an object")
+        snap=v.get("snapshot_digest_sha256")
+        if snap is not None and (not isinstance(snap,str) or len(snap)!=64 or any(c not in "0123456789abcdef" for c in snap.lower())): raise TransversalAgentError("snapshot digest must be SHA-256")
+        auth=v.get("authorization_id")
+        if auth is not None: auth=_req(auth,"authorization_id")
+        return cls(**data,route_id=route,enterprise_stage=stage,lifecycle_stage_id=lifecycle,
+                   snapshot_digest_sha256=snap.lower() if snap else None,authorization_id=auth,
+                   artifact_refs=refs["artifact_refs"],evidence_refs=refs["evidence_refs"],
+                   payload=payload,created_at=_req(v.get("created_at") or datetime.now(timezone.utc).isoformat(),"created_at"))
+
+@dataclass(frozen=True, slots=True)
+class AgentDelivery:
+    event_id: str
+    agent_role: str
+    state: str
+    attempt: int
+    output: dict[str,Any]
+    error: str | None
+
+class TransversalAgentEventStore:
+    def __init__(self,database: str | Path):
+        self.database=str(database)
+        if self.database!=":memory:": Path(self.database).expanduser().parent.mkdir(parents=True,exist_ok=True)
+        with self._db() as c:
+            c.executescript("""
+            CREATE TABLE IF NOT EXISTS transversal_agent_events(
+              event_id TEXT PRIMARY KEY,idempotency_key TEXT NOT NULL UNIQUE,project_id TEXT NOT NULL,
+              route_id TEXT NOT NULL,enterprise_stage INTEGER NOT NULL,lifecycle_stage_id TEXT NOT NULL,
+              correlation_id TEXT NOT NULL,envelope_json TEXT NOT NULL,envelope_digest TEXT NOT NULL,created_at TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS transversal_agent_deliveries(
+              event_id TEXT NOT NULL REFERENCES transversal_agent_events(event_id),agent_role TEXT NOT NULL,
+              state TEXT NOT NULL CHECK(state IN ('PENDING','RUNNING','SUCCEEDED','FAILED')),
+              attempt INTEGER NOT NULL DEFAULT 0,output_json TEXT NOT NULL DEFAULT '{}',error TEXT,
+              updated_at TEXT NOT NULL,PRIMARY KEY(event_id,agent_role));
+            CREATE INDEX IF NOT EXISTS idx_transversal_delivery_state ON transversal_agent_deliveries(state,event_id);
+            """)
+    def _db(self):
+        c=sqlite3.connect(self.database,timeout=10,isolation_level=None); c.row_factory=sqlite3.Row
+        c.execute("PRAGMA foreign_keys=ON"); c.execute("PRAGMA busy_timeout=10000")
+        if self.database!=":memory:": c.execute("PRAGMA journal_mode=WAL"); c.execute("PRAGMA synchronous=FULL")
+        return c
+    def publish(self,event):
+        obj=asdict(event); obj["artifact_refs"]=list(event.artifact_refs); obj["evidence_refs"]=list(event.evidence_refs)
+        raw=json.dumps(obj,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)
+        digest=hashlib.sha256(raw.encode()).hexdigest(); now=datetime.now(timezone.utc).isoformat()
+        with self._db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            old=c.execute("SELECT envelope_digest FROM transversal_agent_events WHERE idempotency_key=?",(event.idempotency_key,)).fetchone()
+            if old and old["envelope_digest"]!=digest: c.rollback(); raise TransversalAgentError("idempotency key reused with different event content")
+            if not old:
+                c.execute("INSERT INTO transversal_agent_events VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  (event.event_id,event.idempotency_key,event.project_id,event.route_id,event.enterprise_stage,event.lifecycle_stage_id,event.correlation_id,raw,digest,event.created_at))
+                c.executemany("INSERT INTO transversal_agent_deliveries(event_id,agent_role,state,updated_at) VALUES(?,?,'PENDING',?)",[(event.event_id,r,now) for r in AGENT_ROLES])
+            c.commit()
+        return self.list_deliveries(event.event_id)
+    def list_deliveries(self,event_id):
+        with self._db() as c: rows=c.execute("SELECT * FROM transversal_agent_deliveries WHERE event_id=? ORDER BY agent_role",(event_id,)).fetchall()
+        return tuple(AgentDelivery(r["event_id"],r["agent_role"],r["state"],r["attempt"],json.loads(r["output_json"]),r["error"]) for r in rows)
+    def claim(self,event_id,role):
+        with self._db() as c:
+            c.execute("BEGIN IMMEDIATE")
+            cur=c.execute("UPDATE transversal_agent_deliveries SET state='RUNNING',attempt=attempt+1,updated_at=? WHERE event_id=? AND agent_role=? AND state IN ('PENDING','FAILED')",(datetime.now(timezone.utc).isoformat(),event_id,role))
+            c.commit(); return cur.rowcount==1
+    def finish(self,event_id,role,output=None,error=None):
+        value=dict(output or {})
+        if not isinstance(value,dict): raise TransversalAgentError("agent output must be an object")
+        raw=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)
+        with self._db() as c:
+            cur=c.execute("UPDATE transversal_agent_deliveries SET state=?,output_json=?,error=?,updated_at=? WHERE event_id=? AND agent_role=? AND state='RUNNING'",
+              ("FAILED" if error else "SUCCEEDED",raw,str(error)[:2000] if error else None,datetime.now(timezone.utc).isoformat(),event_id,role))
+            if cur.rowcount!=1: raise TransversalAgentError("delivery is not RUNNING")
+
+class TransversalAgentCoordinator:
+    def __init__(self,store:TransversalAgentEventStore,handlers:Mapping[str,Callable]):
+        if set(handlers)-set(AGENT_ROLES): raise TransversalAgentError("unknown agent role")
+        self.store,self.handlers=store,dict(handlers)
+    def publish_and_dispatch(self,event,max_workers=6):
+        if isinstance(max_workers,bool) or not isinstance(max_workers,int) or not 1<=max_workers<=6: raise TransversalAgentError("max_workers must be 1..6")
+        deliveries=self.store.publish(event); futures={}
+        with ThreadPoolExecutor(max_workers=max_workers,thread_name_prefix="scc-agent") as pool:
+            for d in deliveries:
+                if d.state not in {"PENDING","FAILED"}: continue
+                handler=self.handlers.get(d.agent_role)
+                if not self.store.claim(event.event_id,d.agent_role): continue
+                if handler is None: self.store.finish(event.event_id,d.agent_role,error="No handler registered"); continue
+                futures[pool.submit(handler,event)]=d.agent_role
+            for f in as_completed(futures):
+                role=futures[f]
+                try: self.store.finish(event.event_id,role,output=f.result())
+                except Exception as exc: self.store.finish(event.event_id,role,error=f"{type(exc).__name__}: {exc}")
+        return self.store.list_deliveries(event.event_id)
