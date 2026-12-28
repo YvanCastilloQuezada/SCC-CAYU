@@ -1,0 +1,47 @@
+# SCC-CAYU — contrato de seis agentes transversales
+
+Contract ID: scc.cayu.transversal_agents  
+Version: 1.0.0  
+Estado: primera implementación de evento durable y fan-out concurrente.
+
+## Propósito
+
+Los seis agentes acompañan las fases aplicables de las rutas A, B y C. No son etapas adicionales ni gates secuenciales. SCC publica un evento de ciclo de vida y cada agente lo recibe como suscriptor independiente.
+
+## Responsabilidades y límites
+
+| Agente | Función transversal | Límite |
+|---|---|---|
+| Copilot | Interacción, continuidad, síntesis y coordinación | No autoriza ni despacha por sí mismo |
+| Project Director | Objetivos, alcance, plan, dependencias y continuidad | No sustituye decisiones SCC ni altera planes publicados |
+| Memory Manager | Recuperación, procedencia, relaciones y propuestas de memoria | No convierte texto no verificado en hecho ni reemplaza ProjectMemoryStore |
+| Agent Selector | Recomienda especialistas por fase, capacidades, política y contexto | No crea asignaciones ejecutables ni elude autorización |
+| Prompt Director | Resuelve manifiestos/versiones de prompt, herramientas y política | No ejecuta especialistas ni cambia manifiestos aprobados silenciosamente |
+| QCID | Inspección independiente, hallazgos, mitigación y mejora | No ejecuta el trabajo inspeccionado ni autoriza o acepta entregables |
+
+## Sobre del evento
+
+Incluye event_id, project_id, request_id, ruta A/B/C, fase propia de la ruta, etapa empresarial 1–12, lifecycle_stage_id de nueve valores, event_type, correlation_id, idempotency_key, actor autenticado, digest del contexto, referencias opcionales de Snapshot/autorización, referencias de artefactos/evidencias, payload JSON y timestamp.
+
+La fase de ruta, etapa empresarial e identificador general son dimensiones diferentes. Se preserva la distinción del contrato SCC-12-STAGE-LIFECYCLE-MAPPING.
+
+## Persistencia y concurrencia
+
+SCC registra un sobre inmutable y seis entregas independientes en SQLite. Los handlers se ejecutan concurrentemente. Cada entrega registra intento, estado, salida o error. La clave de idempotencia queda ligada al digest completo del evento; reutilizarla con contenido distinto se rechaza. La ausencia de handler se registra como FAILED, nunca como éxito.
+
+## Autoridad
+
+Este contrato no crea Snapshot, autorización, tarea CAYU, asignación ejecutable, decisión SCC ni aceptación. Las referencias de autorización/Snapshot no son credenciales. Toda ejecución sigue los contratos existentes de identidad, autorización y dispatch. QCID produce evidencia independiente; SCC conserva la decisión de aceptación.
+
+## Integración pendiente y criterio de cierre
+
+La implementación inicial aporta evento tipado, persistencia, fan-out concurrente, idempotencia y fallos explícitos. La conexión de adaptadores a los stores propietarios existentes y la observabilidad del Cockpit aún deben integrarse. No se declarará completa hasta demostrar A1–A12, B1–B7 y C1–C12, reinicio/recuperación y correlación con Snapshot, autorización, receipts CAYU, QCID y aceptación SCC.
+
+## Fuentes de verdad que deben reutilizarse
+
+- Copilot: scc_core/copilot.py y copilot_memory.py.
+- Project Director: project_director.py, contratos, engines, managers y records.
+- Memory Manager: project_memory.py y módulos de procedencia, contradicción y revisión.
+- Agent Selector: catálogo OPC y specialist_assignments.py; este último solo registra asignaciones autorizadas.
+- Prompt Director: manifiestos versionados y specification_prompt_plan.py.
+- QCID: quality_director.py y su evidencia append-only.
