@@ -2818,3 +2818,14 @@ El workflow `52190892587` superó OPC Agents, SCC Governance y SCC container, pe
 2. Las dos pruebas nuevas de especificación generaban IDs `E2E-BA-001` y `E2E-SA-001`, que no satisfacen el patrón contractual `^[A-Z][A-Z0-9]*-[0-9]{3,}$` porque incluyen dos separadores. El formato correcto del fixture es `E2EBA-001` y `E2ESA-001`.
 
 Se corrigió el acceso a options con `getattr(request, "options", {})`, preservando el fallback para requests legacy; y se ajustaron los IDs de requisito en proveedor y prueba para respetar el schema real. Commits: `2e34ec60` y `5b5b6886`. El CI de este nuevo HEAD debe ejecutarse y pasar antes de declarar estable el proveedor. No se modificó el contrato de producción ni se relajó el esquema.
+
+
+## 24.66 — Persistencia autoritativa y recuperación tipada de Stage 2 Route A (2026-12-28)
+
+La auditoría de 24.65 identificó que SCC persistía la transición y el digest de Stage 2, pero no recuperaba el contenido completo de `PreinvestmentDossier` y `PreinvestmentReview`. Se implementó `SQLitePreinvestmentStore` en `packages/opc_agents/src/opc_agents/preinvestment_store.py`, usando el mismo archivo SQLite canónico que `SQLiteGovernanceStore`. No se crea otra base ni se delega la autoridad a CAYU ArtifactStore.
+
+El registro conserva el contenido tipado completo, aplica append-only, valida los contratos y digests en escritura/readback, vincula la revisión al dossier exacto y permite binding inmutable al registro de decisión humana SCC. `LifecycleGovernanceService` incorpora las operaciones de persistencia, binding y recuperación de Stage 2; la recuperación vuelve a comprobar identidad, digest, decisión APPROVED, autorización del principal humano y transición persistida.
+
+Pruebas incorporadas: persistencia y reapertura SQLite, rechazo de contenido alterado, rechazo de revisión discordante, binding inmutable y recuperación tras reabrir el registro únicamente con la decisión SCC exacta.
+
+**Estado de validación:** implementación incorporada; CI del HEAD posterior pendiente. No se conecta todavía Stage 3 desde un expediente fabricado ni se declara completa la integración Route A. El siguiente paso, después de CI verde, es conectar el propietario real del workflow Route A para resolver el expediente Stage 2 desde este registro y construir el `BlueprintInput` nativo; luego probar reinicio/reapertura y revisión SCC independiente de Stage 3.
