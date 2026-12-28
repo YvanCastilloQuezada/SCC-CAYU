@@ -275,6 +275,7 @@ def _project_context_from_scc_envelope(
         or objective.get("objective_id") != objective_id
         or plan.get("project_id") != project_id
         or plan.get("plan_id") != plan_id
+        or plan.get("request_id") != request_id
         or plan.get("objective_id") != objective_id
         or task.get("project_id") != project_id
         or task.get("task_id") != task_id
