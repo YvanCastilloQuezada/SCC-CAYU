@@ -168,3 +168,45 @@ def test_a12_cannot_be_accepted_through_the_generic_ledger_entrypoint(tmp_path):
             digest_sha256="b" * 64, decided_by="scc-acceptor",
         )
     assert ledger.get(project_id="project-1", request_id="request-1", phase_id="A12") is None
+
+def test_a12_rejects_untrusted_or_underprivileged_actor_values(tmp_path):
+    base = dict(
+        database=str(tmp_path / "scc.sqlite3"),
+        project_id="p", request_id="r", snapshot_id="s",
+        snapshot_digest="a" * 64, authorization_id="auth", intent_id="intent",
+        verification_evidence={
+            "qcid": {
+                "assessment_id": "q",
+                "artifact_ref": "cayu-evidence:intent",
+                "artifact_digest": "b" * 64,
+                "verifier_id": "qcid-reviewer",
+            }
+        },
+    )
+    with pytest.raises(AuthorizationError, match="trusted authenticated execution-verifier"):
+        route_a_a12.accept_route_a_execution(
+            **base, verifier_principal="execution-verifier",
+            acceptor_principal=AuthenticatedPrincipal(
+                "scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+            ),
+        )
+    with pytest.raises(AuthorizationError, match="lacks design:verify"):
+        route_a_a12.accept_route_a_execution(
+            **base,
+            verifier_principal=AuthenticatedPrincipal(
+                "execution-verifier", frozenset(), "test-issuer"
+            ),
+            acceptor_principal=AuthenticatedPrincipal(
+                "scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+            ),
+        )
+    with pytest.raises(AuthorizationError, match="lacks design:accept"):
+        route_a_a12.accept_route_a_execution(
+            **base,
+            verifier_principal=AuthenticatedPrincipal(
+                "execution-verifier", frozenset({"design:verify"}), "test-issuer"
+            ),
+            acceptor_principal=AuthenticatedPrincipal(
+                "scc-acceptor", frozenset(), "test-issuer"
+            ),
+        )
