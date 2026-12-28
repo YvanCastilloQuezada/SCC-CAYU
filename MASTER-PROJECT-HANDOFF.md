@@ -4,13 +4,15 @@ Las quince capacidades transversales y de plataforma están declaradas **impleme
 
 **Recovery ya demostrado:** la E2E gobernada de tres procesos y el reinicio completo con replay exacto pasaron CI 4/4 en el commit `c66a416826cfef9e3848a43f633181b93cc07caf`. CAYU App aprobó `cayu check`, 131 pruebas y 4 pruebas del adaptador ArtifactStore.
 
-**Siguiente gate en validación:** interrupción abrupta del worker durante una ejecución activa, expiración de lease y reinicio de la misma tarea CAYU. El HEAD actual incorpora la política explícita de reinicio y su prueba multiproceso; no declararla aceptada hasta que CI termine en verde sobre ese mismo SHA.
+**Límite contractual de CAYU 0.28.0:** la recuperación de un worker perdido exige una tarea reiniciable, pero el contrato nativo `TaskCreationOperation` rechaza expresamente `restartable=True`. El intento de combinar ambas capacidades fue retirado; no se modificó la creación gobernada ni se introdujo una vía paralela. La recuperación activa sigue pendiente de una extensión upstream compatible con el recibo exacto de creación.
+
+**Siguiente gate:** registrar y resolver ese gap en el contrato CAYU 0.28.0; después diseñar una prueba de conformidad aislada en CAYU y solo entonces reintroducir la E2E de pérdida activa. No usar SQL directo, no mutar la tarea después de crearla y no crear una segunda identidad.
 
 **Distinción obligatoria:** integración de código no equivale a E2E empresarial aceptada. La Ruta A A1–A12, la convergencia operativa de B/C y la E2E empresarial SCC → CAYU → SCC siguen como gates. Producción permanece deshabilitada.
 
 # MASTER PROJECT HANDOFF — SCC-CAYU
 
-Fecha de actualización: 2026-12-27  
+Fecha de actualización: 2026-12-28  
 Línea canónica de integración: `feature/opc-agent-catalog-v1`  
 PR de integración: [#1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1)  
 Estado: PR #1 abierto, Draft y sin fusionar a `main`. Consultar el HEAD vigente directamente en [PR #1](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/1); los SHA históricos se conservan junto a su evidencia y no deben tratarse como HEAD actual.
