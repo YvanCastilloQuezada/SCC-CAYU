@@ -3,7 +3,8 @@ from __future__ import annotations
 import pytest
 
 from scc_core import route_a_a12
-from scc_core.errors import ConflictError, ValidationError
+from scc_core.errors import AuthorizationError, ConflictError, ValidationError
+from scc_core.identity import AuthenticatedPrincipal
 from scc_core.route_a_ledger import ROUTE_A_PHASE_IDS, RouteALedgerError, SQLiteRouteALedger
 
 
@@ -51,8 +52,13 @@ def test_a12_coordinator_is_replayable_and_does_not_reauthorize_or_dispatch(tmp_
         database=database, project_id="project-1", request_id="request-1",
         snapshot_id="snapshot-1", snapshot_digest="c" * 64,
         authorization_id="authorization-1", intent_id="intent-1",
-        verification_evidence=evidence, verified_by="execution-verifier",
-        accepted_by="scc-acceptor",
+        verification_evidence=evidence,
+        verifier_principal=AuthenticatedPrincipal(
+            "execution-verifier", frozenset({"design:verify"}), "test-issuer"
+        ),
+        acceptor_principal=AuthenticatedPrincipal(
+            "scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+        ),
     )
     first = route_a_a12.accept_route_a_execution(**args)
     replay = route_a_a12.accept_route_a_execution(**args)
@@ -71,7 +77,12 @@ def test_a12_requires_distinct_verifier_and_acceptor(tmp_path):
             project_id="p", request_id="r", snapshot_id="s",
             snapshot_digest="a" * 64, authorization_id="auth", intent_id="intent",
             verification_evidence={"qcid": {"assessment_id": "q", "artifact_digest": "b" * 64}},
-            verified_by="same", accepted_by="same",
+            verifier_principal=AuthenticatedPrincipal(
+                "same", frozenset({"design:verify", "design:accept"}), "test-issuer"
+            ),
+            acceptor_principal=AuthenticatedPrincipal(
+                "same", frozenset({"design:verify", "design:accept"}), "test-issuer"
+            ),
         )
 
 
@@ -125,7 +136,12 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
                 "verifier_id": "qcid-verifier",
             }
         },
-        verified_by="execution-verifier", accepted_by="scc-acceptor",
+        verifier_principal=AuthenticatedPrincipal(
+            "execution-verifier", frozenset({"design:verify"}), "test-issuer"
+        ),
+        acceptor_principal=AuthenticatedPrincipal(
+            "scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+        ),
     )
 
     with pytest.raises(RuntimeError, match="simulated process restart"):
