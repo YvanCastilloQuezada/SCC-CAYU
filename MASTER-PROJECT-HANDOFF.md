@@ -2959,3 +2959,18 @@ Implementación:
 - `69f870a1363db77ef38391ef59017408bcd4b7be`: docstring de servicio corregido a A1–A10.
 
 La API HTTP Route A sigue sin estar compuesta. No se ha añadido endpoint ni permiso, y no se habilita aprobación productiva.
+
+
+## Endurecimiento del cierre A12 contra aceptación genérica — 2026-12-28
+
+La revisión del coordinador `route_a_a12.py` y del ledger encontró que la API pública `SQLiteRouteALedger.accept()` rechazaba A1–A11, pero permitía A12 mediante un digest suministrado por el caller. Esto abría un camino alternativo que no exigía ejecutar `accept_route_a_execution()` ni completar sus verificaciones de ejecución, reconciliación, QCID y aceptación SCC.
+
+Corrección incorporada:
+- `SQLiteRouteALedger.accept()` rechaza ahora A1–A12 y exige la puerta especializada correspondiente.
+- `accept_route_a_execution()` conserva la secuencia válida: `verify_execution()`, aceptación exacta en `DesignStandardStore`, persistencia de evidencia A12 READY y, finalmente, inserción del registro A12 mediante el método interno del ledger.
+- Se añadió una prueba negativa que intenta aceptar A12 directamente con un digest arbitrario y verifica que no se crea registro terminal.
+- Se mantiene el mismo SQLite canónico, ledger, store QCID y coordinador. No se añade endpoint, store, worker ni autoridad.
+
+**Límite:** el método interno `_accept_verified()` sigue siendo una primitiva de persistencia para los gates especializados; no es una API de aplicación. La protección debe mantenerse en los callers y en la futura composición autenticada. La comparación de identificadores no sustituye autenticación del principal SCC.
+
+Commits de código y prueba: `a991ed519538154db340cee0502ee72baf71a72a`, `fa80b746747effc061ca9e6c292190b5514a6904`, `0710eb4468bb3ffc90a333a4bf04149ea4a53c00` y precisión de la aserción `29541b53637efd2d8643dc9047c5a8330d7be23f`. CI del HEAD final todavía no observado; no declarar la prueba ni el pipeline aprobados.
