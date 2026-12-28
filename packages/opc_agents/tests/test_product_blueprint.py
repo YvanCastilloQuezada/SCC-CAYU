@@ -205,5 +205,5 @@ def test_requirement_dependencies_must_resolve_to_existing_ids():
         "REQ-F-001", "Create workspace", "MUST", "Core workflow",
         ("Workspace is created",), depends_on=("REQ-F-999",),
     )
-    with pytest.raises(BlueprintValidationError, match="unknown requirement dependencies"):
+    with pytest.raises(BlueprintValidationError, match="depends on unknown requirements"):
         build_product_blueprint(sample_input(requirements=(req,)))
