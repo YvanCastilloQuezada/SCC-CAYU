@@ -234,6 +234,20 @@ def test_route_a_stage2_is_recovered_only_after_exact_human_transition(tmp_path,
         dossier=dossier,
         review=review,
     )
+    # The governance ledger requires the predecessor stage before Stage 2.
+    stage1_decision = governance.record_decision(
+        credential="owner", decision_id="DEC-STAGE1",
+        idempotency_key="decision-stage1", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="A", stage=1,
+        dossier_digest_sha256="1" * 64, decision="APPROVED",
+        rationale="Stage 1 predecessor approved for the Stage 2 recovery test.",
+    )
+    governance.commit_transition(
+        credential="owner", decision_id=stage1_decision.decision_id,
+        transition_id="TR-STAGE1", idempotency_key="transition-stage1",
+        project_id=dossier.project_id, request_id=dossier.request_id,
+        route="A", stage=1, dossier_digest_sha256="1" * 64,
+    )
     decision = governance.record_decision(
         credential="owner", decision_id="DEC-STAGE2",
         idempotency_key="decision-stage2", project_id=dossier.project_id,
