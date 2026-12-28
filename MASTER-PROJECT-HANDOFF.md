@@ -2942,3 +2942,20 @@ Commits:
 
  
 **Límite de seguridad que permanece:** la comparación de actor vincula la aceptación al autor registrado, pero no autentica por sí sola a ese actor ni prueba separación de funciones. `RouteAGovernanceService` aún no está compuesto en la API HTTP de SCC. La identidad confiable y la autorización de la operación deben imponerse en el host antes de exponer esta puerta; no se debe interpretar el nuevo chequeo como aprobación productiva habilitada.
+
+ 
+### Rectificación de actor Route A — 2026-12-28
+
+La nota anterior de este handoff que propuso igualdad entre `recorded_by` y `decided_by` era incorrecta y queda supersedida. La propia regla de gobernanza exige independencia entre quien registra evidencia de diseño y quien toma la decisión SCC. Igualar ambos actores habría eliminado la separación de funciones.
+
+El gate ahora exige que ambos actores sean distintos:
+- Evidencia persistida `READY`, proyecto/ruta/fase exactos y digest idéntico.
+- `recorded_by != decided_by`; si coinciden, se rechaza la aceptación.
+- La identidad del decisor todavía debe venir de una identidad SCC confiable en la capa de aplicación. El ledger no autentica el string recibido.
+
+Implementación:
+- `6a03d7ce42b15cda02e50cd7fb1106d2fdb6e0a1`: separación obligatoria.
+- `b9b2035c935f9d0d64188517d5b84a92381038e1`: prueba negativa para mismo actor.
+- `69f870a1363db77ef38391ef59017408bcd4b7be`: docstring de servicio corregido a A1–A10.
+
+La API HTTP Route A sigue sin estar compuesta. No se ha añadido endpoint ni permiso, y no se habilita aprobación productiva.
