@@ -120,7 +120,7 @@ class SCCDispatchClient:
         }
         if path.endswith(("/claim", "/claim-submission-recovery",
                           "/submission-started", "/runtime-submission",
-                          "/v1/design/artifacts")):
+                          "/v1/design/artifacts") or path.startswith("/v1/design/artifacts/")):
             headers["X-SCC-Workload-Token"] = self._workload_token()
         if data is not None:
             headers["Content-Type"] = "application/json"
@@ -214,6 +214,14 @@ class SCCDispatchClient:
             },
         )
 
+
+    async def get_design_artifact(self, artifact_id: str) -> dict[str, Any]:
+        """Read back one SCC-persisted design artifact using workload identity."""
+        if not isinstance(artifact_id, str) or not artifact_id.strip():
+            raise SCCDispatchAPIError("SCC design artifact ID is required")
+        return await self._async_request(
+            "GET", f"/v1/design/artifacts/{quote(artifact_id.strip(), safe='')}"
+        )
 
     async def record_design_artifact(self, payload: dict[str, Any]) -> dict[str, Any]:
         """Submit one specialist artifact through SCC's existing authenticated Design API."""
