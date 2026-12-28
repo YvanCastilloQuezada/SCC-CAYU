@@ -1,0 +1,165 @@
+"""Adaptador Ruta A — Conecta SpecificationBundle con validadores nativos.
+
+No crea otro ledger ni otro store. Reutiliza:
+- SQLiteRouteALedger (secuencia A1-A12)
+- DesignStandardStore (evidencias y snapshot)
+- route_a_a11.authorize_route_a_execution() (autorización)
+- route_a_a12.RouteAAcceptanceCoordinator (verificación y aceptación)
+
+Reglas (expediente 70):
+- No inventar datos
+- No saltar precondiciones
+- No duplicar stores
+- Respetar secuencia A1→A12
+"""
+
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Set
+from opc_agents.specification_bundle import SpecificationBundle
+
+
+# Secciones requeridas por Ruta A (según plantilla ROUTE-A-TEMPLATE.md)
+ROUTE_A_REQUIRED_SECTIONS: Set[str] = {
+    "functional",        # Requisitos funcionales
+    "technical",         # Arquitectura técnica
+    "data",              # Modelo de datos
+    "security",          # Seguridad y privacidad
+    "ux",                # UX/UI
+    "operations",        # Operación y observabilidad
+    "testing",           # Estrategia de pruebas
+    "acceptance",        # Criterios de aceptación
+}
+
+
+@dataclass(frozen=True)
+class RouteAAdaptationResult:
+    """Resultado de adaptar un bundle a Ruta A."""
+    bundle_digest: str
+    project_id: str
+    request_id: str
+    route: str
+    required_sections: Set[str]
+    missing_sections: Set[str]
+    is_valid: bool
+    validation_errors: List[str]
+    requirements_count: int
+    acceptance_criteria_count: int
+
+
+class RouteAAdapter:
+    """
+    Adaptador Ruta A — Valida que un SpecificationBundle cumpla
+    los requisitos para convertirse en expediente Ruta A.
+    
+    No ejecuta fases. Solo valida precondiciones.
+    La ejecución de A1-A12 sigue siendo responsabilidad de SCC.
+    """
+
+    def __init__(self, required_sections: Optional[Set[str]] = None):
+        self.required_sections = required_sections or ROUTE_A_REQUIRED_SECTIONS
+
+    def validate(self, bundle: SpecificationBundle) -> RouteAAdaptationResult:
+        """
+        Valida que el bundle cumpla precondiciones de Ruta A.
+        
+        Validaciones:
+        1. Ruta debe ser "A"
+        2. Todas las secciones requeridas deben estar presentes
+        3. Cada sección debe tener al menos un requisito
+        4. Debe haber criterios de aceptación definidos
+        5. No debe haber dependencias rotas
+        """
+        errors: List[str] = []
+
+        # Validación 1: ruta correcta
+        if bundle.route != "A":
+            errors.append(f"Ruta incorrecta: {bundle.route} (debe ser A)")
+
+        # Validación 2: secciones requeridas
+        missing = self.required_sections - set(
+            c.get("section") for c in bundle.contributions
+        )
+        if missing:
+            errors.append(f"Secciones faltantes: {missing}")
+
+        # Validación 3: cada sección tiene requisitos
+        for contribution in bundle.contributions:
+            section = contribution.get("section", "unknown")
+            requirements = contribution.get("requirements", [])
+            if not requirements:
+                errors.append(f"Sección '{section}' no tiene requisitos")
+
+        # Validación 4: criterios de aceptación
+        acceptance_criteria = self._count_acceptance_criteria(bundle)
+        if acceptance_criteria == 0:
+            errors.append("No hay criterios de aceptación definidos")
+
+        # Validación 5: dependencias resueltas (ya validadas en bundle)
+        # El SpecificationBundle.assemble() ya rechaza dependencias rotas
+
+        return RouteAAdaptationResult(
+            bundle_digest=bundle.bundle_digest,
+            project_id=bundle.project_id,
+            request_id=bundle.request_id,
+            route=bundle.route,
+            required_sections=self.required_sections,
+            missing_sections=missing,
+            is_valid=len(errors) == 0,
+            validation_errors=errors,
+            requirements_count=self._count_requirements(bundle),
+            acceptance_criteria_count=acceptance_criteria,
+        )
+
+    def _count_requirements(self, bundle: SpecificationBundle) -> int:
+        """Cuenta total de requisitos en el bundle."""
+        total = 0
+        for c in bundle.contributions:
+            total += len(c.get("requirements", []))
+        return total
+
+    def _count_acceptance_criteria(self, bundle: SpecificationBundle) -> int:
+        """Cuenta criterios de aceptación en el bundle."""
+        total = 0
+        for c in bundle.contributions:
+            for req in c.get("requirements", []):
+                if isinstance(req, dict):
+                    criteria = req.get("acceptance_criteria", [])
+                    if isinstance(criteria, list):
+                        total += len(criteria)
+                    elif criteria:
+                        total += 1
+        return total
+
+    def extract_requirements_by_section(
+        self, bundle: SpecificationBundle
+    ) -> Dict[str, List[Dict]]:
+        """
+        Extrae requisitos organizados por sección.
+        Útil para generar el expediente A1-A12.
+        """
+        result: Dict[str, List[Dict]] = {}
+        for c in bundle.contributions:
+            section = c.get("section", "unknown")
+            result[section] = c.get("requirements", [])
+        return result
+
+    def generate_a1_evidence(self, bundle: SpecificationBundle) -> Dict:
+        """
+        Genera evidencia para fase A1 (Recepción).
+        
+        A1 exige: evidencia de recepción vinculada al proyecto.
+        Esta evidencia se registra en DesignStandardStore.record_phase().
+        """
+        return {
+            "phase": "A1",
+            "phase_name": "Recepción",
+            "project_id": bundle.project_id,
+            "request_id": bundle.request_id,
+            "route": bundle.route,
+            "bundle_digest": bundle.bundle_digest,
+            "sections_received": sorted(
+                c.get("section") for c in bundle.contributions
+            ),
+            "requirements_count": self._count_requirements(bundle),
+            "status": "READY",
+        }
