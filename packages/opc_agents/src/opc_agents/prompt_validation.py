@@ -191,4 +191,14 @@ class PromptManifestValidator:
             "manifest_digest": manifest_digest, "outcomes": [asdict(x) for x in outcomes],
             "passed": all(x.passed for x in outcomes),
         }
-        return PromptValidationResult(**body, result_digest=_digest(body))
+        return PromptValidationResult(
+            schema_version=body["schema_version"],
+            evaluator_id=body["evaluator_id"],
+            evaluator_version=body["evaluator_version"],
+            project_id=body["project_id"], request_id=body["request_id"],
+            agent_id=body["agent_id"], policy_resource_id=body["policy_resource_id"],
+            policy_revision=body["policy_revision"], policy_digest=body["policy_digest"],
+            approval_decision_id=body["approval_decision_id"],
+            manifest_id=body["manifest_id"], manifest_digest=body["manifest_digest"],
+            outcomes=outcomes, passed=body["passed"], result_digest=_digest(body),
+        )
