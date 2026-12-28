@@ -234,7 +234,7 @@ class LifecycleContextAssembler:
                             raise LifecycleContextError(f"Route {selected}{stage} dossier identity or digest is invalid")
                         dossier_digest = actual
                         review_rows = db.execute(
-                            f"""SELECT review_id,content_json,dossier_digest_sha256
+                            f"""SELECT review_id,content_json,dossier_digest_sha256,review_digest_sha256
                                 FROM {prefix}_reviews WHERE dossier_id=?""",
                             (dossier["dossier_id"],),
                         ).fetchall()
