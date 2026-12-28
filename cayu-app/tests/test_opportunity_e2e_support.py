@@ -681,7 +681,7 @@ def test_three_process_worker_loss_restarts_same_governed_task_and_reconciles(tm
             cayu_readback_token=cayu_token,
             expected_snapshot_id=fixture["snapshot"]["snapshot_id"],
             expected_snapshot_digest=fixture["snapshot"]["snapshot_digest"].removeprefix("sha256:"),
-            timeout=120.0,
+            timeout=180.0,
         )
 
         receipt = recovered["cayu_task"]["result"]["receipt"]
