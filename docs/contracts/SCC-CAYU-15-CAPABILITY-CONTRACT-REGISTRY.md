@@ -187,7 +187,7 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 **Operaciones:** authenticate principal, resolve project access, evaluate policy, authorize/revoke, create dispatch intent, claim/fence, reconcile, accept/reject.  
 **Entrada:** principal, project/operation scope, policy version, request digest, limits, snapshot ref, idempotency key.  
 **Salida:** decision/authorization, policy version, scope, limits, expiry, dispatch intent, fencing/claim state, audit evidence.  
-**Invariantes:** human principal != workload executor; authorization precedes dispatch; immutable bounded scope; least privilege; SQLite transactions; append-only decision evidence; no trust in body-supplied identity; reconciliation is separate from dispatch.  
+**Invariantes:** human principal != workload executor; authorization precedes dispatch; immutable bounded scope; least privilege; SQLite transactions; append-only decision evidence; no trust in body-supplied identity; reconciliation is separate from dispatch. Workload `design:submit` may create only `REQUIREMENTS_SPECIFICATION` in DRAFT; `design:read` only reads it back. Neither scope grants review, Snapshot, execution authorization or acceptance.  
 **Eventos:** AuthorizationIssued, AuthorizationRevoked, IntentPrepared, IntentClaimed, SubmissionStarted, RuntimeSubmissionRecorded, ReconciliationCompleted.  
 **Rechazos:** missing/expired/revoked/mismatched auth, project/snapshot/digest mismatch, stale fence, wrong motor binding.  
 **Evidencia:** tests execution governance, workload auth, motor registry, API and reconciliation.  
@@ -223,18 +223,18 @@ Los campos no aplicables pueden omitirse; no pueden sustituirse por valores inve
 
 ### C13 — Snapshot, autorización e identidad HMAC/workload
 
-**Contrato normativo complementario:** `SCC-WORKLOAD-IDENTITY-CONTRACT.md` (v1.0.0). Define token HMAC, claims, variables de entorno, JTI anti-replay, rutas worker, permisos, Motor Registry y conformance tests. No crea un sistema de identidad adicional.
+**Contrato normativo complementario:** `SCC-WORKLOAD-IDENTITY-CONTRACT.md` (v1.0.0). Define token HMAC, claims, variables de entorno, JTI anti-replay, rutas worker, scopes OPC `design:submit`/`design:read` para contribución DRAFT y readback del Design Package, permisos, Motor Registry y conformance tests. Reutiliza el mismo sistema de identidad workload; no crea uno adicional.
 
 **Propietario:** SCC.  
 **Implementación de referencia:** project_context_snapshot, snapshot store, execution_governance, motor_registry, workload_auth, dev_identity.
 
-**Operaciones:** build/verify/persist immutable Snapshot, authorize exact digest, bind motor principal, issue/verify workload token, revoke/expire.  
+**Operaciones:** build/verify/persist immutable Snapshot, authorize exact digest, bind motor principal, issue/verify workload token, submit/read back DRAFT specification artifact with narrow workload scopes, revoke/expire.  
 **Entrada:** project scope, accepted context refs, policy version, request digest, principal, motor, permissions, TTL.  
 **Salida:** snapshot_id/digest, authorization_id, intent_id, verified principal/motor/permissions, token claims/jti.  
 **Invariantes:** authorization binds exact Snapshot/digest and scope; HMAC token authenticated by SCC verifier; jti anti-replay durable; principal-to-motor binding server-side; human initiator distinct from executor; secrets not persisted in task payload/logs.  
 **Eventos:** SnapshotPersisted, AuthorizationIssued, WorkloadTokenVerified, WorkloadTokenRejected, AuthorizationRevoked.  
 **Rechazos:** digest mismatch, expiry, revoked auth, replayed jti, motor mismatch, invalid signature, insufficient permission.  
-**Evidencia:** snapshot, execution governance, workload auth and motor registry tests.  
+**Evidencia:** snapshot, execution governance, workload auth and motor registry tests; OPC design artifact scope tests and real SCC HTTP/SQLite Specification Engineering E2E pending CI on the current HEAD.  
 **Brecha:** development identity provider is not a production identity provider; do not claim production-grade identity based on dev-only configuration.
 
 ### C14 — Native dispatch, receipt v2 and SCC reconciliation
