@@ -284,3 +284,8 @@ The event identity is deterministic from `preparation_id`. Exact preparation rep
 
 
 **Recipient routing update (2026-12-28):** `recipient_roles` is now part of the persisted event envelope and semantic idempotency digest. `LIFECYCLE_PREPARATION_READY` fans out only to Project Director, Memory Manager and QCID. Event types without a routing rule retain the legacy six-role fan-out for compatibility. Exact replay of an older envelope without `recipient_roles` is accepted without rewriting its historical delivery rows; a changed event still conflicts. This compatibility path does not migrate historical six-delivery records retroactively.
+
+
+## Contratos relacionados — 2026-12-28
+
+El contrato de sobre transversal, seis agentes, cuatro event types registrados, destinatarios, payloads, salidas, límites de autoridad y criterios de aceptación está consolidado en [`contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`](contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md). La relación entre doce etapas empresariales, nueve lifecycle IDs y fases A/B/C permanece en [`contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md`](contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md). No se debe interpretar `LIFECYCLE_PREPARATION_READY` como aceptación, autorización ni dispatch.
