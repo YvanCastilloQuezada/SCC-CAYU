@@ -244,3 +244,27 @@ The provider rejects missing, cross-project, unapproved or incompletely bound ca
 
 Tests added for cross-project capability scope and missing approval binding. No local execution or successful CI run is claimed. Model/policy/tool resolution remains a deployment blocker until real owners and read APIs are supplied.
 
+## 13. Correction and reconciliation — existing SCC Model Registry (2026-12-28)
+
+The previous source-owner note saying no model registry was identified was too broad. The repository does contain the SCC-owned Model Registry:
+- `scc_core.model_registry.ModelRegistry`;
+- `scc_core.model_registry_models.RegisteredModel` and `ModelCapability`;
+- `scc_core.model_registry_store.ModelRegistryStore`;
+- `scc_core.model_registry_selection`;
+- `scc_core.model_registry_api`.
+
+It supports register/get/list/resolve, declared/inferred/verified capability metadata and deterministic model selection based on verified capabilities and optional observed TPS/context constraints. The API exposes model listing/detail, registration, capability verification, selection and ranking.
+
+**What it does not currently establish for this D3-D provider:**
+- project-scoped immutable model profile revisions;
+- append-only content-digest history for model records (the store updates an existing model row on conflict);
+- a project approval record bound to a model profile version and digest;
+- a trusted resolver binding a bundle's `model_profile_ref` to that exact approved profile;
+- equivalently verified immutable policy revisions or tool capability grants.
+
+`ModelGatewayConfig` remains separate: it configures endpoint/model transport from environment variables. It must not be treated as a model profile or approval.
+
+The contract `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md` defines interoperability for 15 capabilities and explicitly distinguishes a contract from proven integration. `docs/strategy/CAPABILITY_ECOSYSTEM.md` describes a target capability declaration; it does not implement a general tool registry. SCC Model Registry must not be duplicated by a new model catalog.
+
+**Decision:** preserve and reuse ModelRegistry as the canonical model inventory and capability-evidence source. Do not treat its mutable row as an approved profile revision. The bundle approval binds a reference string only; until that reference is resolved and digest/version pinned by a governed immutable profile, the model portion of the preparation bundle remains blocked. Policy and tools remain separately unresolved. No synthetic registries or default approvals are added.
+
