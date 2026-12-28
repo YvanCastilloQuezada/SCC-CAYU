@@ -245,6 +245,11 @@ class DesignStandardStore:
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("phase evidence must be a non-empty object")
         required_fields = set(PHASE_REQUIRED_FIELDS.get(phase, set()))
+        # Route A's canonical phase ledger is request-scoped. Keep that scope
+        # inside the immutable evidence payload so a project-level DesignStandard
+        # row cannot be replayed to accept a different request for the same project.
+        if route == "A":
+            required_fields.add("request_id")
         if phase == 0:
             required_fields.add(ROUTE_INTAKE_FIELDS[route])
         if phase == 10:
