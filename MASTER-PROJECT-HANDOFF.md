@@ -3094,3 +3094,10 @@ Los runs que reportaron los errores son anteriores a las correcciones y no deben
 Los logs posteriores precisaron una segunda precondición del test de frontera A12: `DesignStandardStore.record_phase(phase=11)` no acepta una referencia de aceptación aislada; exige que `design_acceptance` contenga una decisión ACCEPTED y que el Snapshot exacto esté en estado ACCEPTED, con proyecto, ruta y digest coincidentes. El fixture ahora inicializa `SQLiteStore` y persiste Snapshot/aceptación reales en el mismo SQLite antes de probar la idempotencia. No se relajó el gate de producción.
 
 La alineación de `scc-governance` como dependencia editable se propagó también al metadata de `packages/opc_agents/uv.lock` y a la entrada transitiva de `scc-opc-agents` en `cayu-app/uv.lock`. La primera edición manual del lock de OPC dejó incompleto el metadata `requires-dist`; se corrigió a `editable`. Debe validarse con `uv lock --check` en CI nuevo; no se da por resuelto hasta que los jobs de CAYU App y OPC Agents terminen SUCCESS.
+
+
+### CI verde tras corregir el fixture A12 y los lockfiles — 28-12-2026
+
+Los runs #3790 (`52250959168`) y #3791 (`52250966476`) finalizaron SUCCESS sobre HEAD `bf9447114b0d93177de5cf001a6055d570dd02c4`. Los cuatro jobs de ambos runs terminaron SUCCESS: `scc_governance`, `cayu-app`, `opc_agents` y `scc-container`. Esto valida la corrección del fixture de SQLite/A12 y la resolución de dependencias/lockfiles para ese HEAD.
+
+PR #1 permanece OPEN, Draft, no merged y mergeable. Este resultado no demuestra todavía recuperación integral de `finalize_route_a_execution()`: la prueba real SQLite de frontera verifica persistencia/idempotencia de evidencia y ledger, pero el test histórico de reinicio del finalizador aún usa `CrashAfterWriteStore` en memoria. El siguiente trabajo debe reemplazar o complementar ese doble con stores SQLite reales y crear registros canónicos válidos de autorización, intent, prueba durable de ejecución, verificación QCID y aceptación independiente. No se debe fabricar éxito de ejecución ni debilitar gates para construir el fixture. No habilitar producción.
