@@ -270,7 +270,70 @@ class LifecycleContextAssembler:
                                     FROM {prefix}_review_decision_bindings WHERE review_id=?""",
                                 (review_id,),
                             ).fetchone()
-                            if review_content.get("decision") == "ACCEPTED" and binding is not None:
+                            if (
+                                review_content.get("decision") in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}
+                                and binding is not None
+                            ):
+                                decision_id = binding["decision_id"]
+                                decision_row = db.execute(
+                                    """SELECT * FROM governance_decisions
+                                       WHERE decision_id=?""",
+                                    (decision_id,),
+                                ).fetchone()
+                                transition_row = db.execute(
+                                    """SELECT * FROM lifecycle_transitions
+                                       WHERE decision_id=? AND project_id=? AND request_id=?
+                                         AND route=? AND stage=? AND dossier_digest_sha256=?""",
+                                    (decision_id, project, request, selected, stage, actual),
+                                ).fetchone()
+                                if decision_row is None or transition_row is None:
+                                    raise LifecycleContextError(
+                                        f"Route {selected}{stage} binding has no exact persisted SCC decision and transition"
+                                    )
+                                decision = dict(decision_row)
+                                decision_body = {
+                                    key: decision[key] for key in (
+                                        "decision_id", "idempotency_key", "project_id", "request_id",
+                                        "route", "stage", "dossier_digest_sha256", "decision",
+                                        "rationale", "actor_id", "actor_type", "created_at",
+                                    )
+                                }
+                                if (
+                                    self._digest(decision_body) != decision["record_digest_sha256"]
+                                    or decision["record_digest_sha256"] != binding["decision_record_digest_sha256"]
+                                    or decision["decision"] != "APPROVED"
+                                    or decision["actor_type"] != "HUMAN"
+                                    or decision["project_id"] != project
+                                    or decision["request_id"] != request
+                                    or decision["route"] != selected
+                                    or decision["stage"] != stage
+                                    or decision["dossier_digest_sha256"] != actual
+                                ):
+                                    raise LifecycleContextError(
+                                        f"Route {selected}{stage} SCC decision integrity or scope is invalid"
+                                    )
+                                transition = dict(transition_row)
+                                transition_body = {
+                                    key: transition[key] for key in (
+                                        "transition_id", "idempotency_key", "decision_id",
+                                        "project_id", "request_id", "route", "stage",
+                                        "dossier_digest_sha256", "approval_record_digest_sha256",
+                                        "actor_id", "created_at",
+                                    )
+                                }
+                                if (
+                                    self._digest(transition_body) != transition["transition_digest_sha256"]
+                                    or transition["approval_record_digest_sha256"] != decision["record_digest_sha256"]
+                                    or transition["decision_id"] != decision_id
+                                    or transition["project_id"] != project
+                                    or transition["request_id"] != request
+                                    or transition["route"] != selected
+                                    or transition["stage"] != stage
+                                    or transition["dossier_digest_sha256"] != actual
+                                ):
+                                    raise LifecycleContextError(
+                                        f"Route {selected}{stage} SCC transition integrity or scope is invalid"
+                                    )
                                 if (
                                     not isinstance(binding["decision_record_digest_sha256"], str)
                                     or len(binding["decision_record_digest_sha256"]) != 64
@@ -278,7 +341,6 @@ class LifecycleContextAssembler:
                                 ):
                                     raise LifecycleContextError(f"Route {selected}{stage} SCC decision binding digest is invalid")
                                 state = "ACCEPTED"
-                                decision_id = binding["decision_id"]
                             else:
                                 state = "PENDING_SCC_ACCEPTANCE"
                     if blocked and state == "ACCEPTED":
