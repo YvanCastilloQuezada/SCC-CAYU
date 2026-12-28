@@ -242,22 +242,6 @@ class SQLiteRouteALedger:
                 raise RouteALedgerError("A8 authorization is expired or has no timezone")
             if auth["snapshot_id"] != snapshot_id or auth["snapshot_digest_sha256"] != snapshot_digest:
                 raise RouteALedgerError("A8 authorization does not match the exact Snapshot")
-            prior = conn.execute(
-                "SELECT evidence_digest,evidence_json,status FROM design_phase_evidence "
-                "WHERE project_id=? AND route='A' AND phase=7",
-                (project_id,),
-            ).fetchone()
-            if prior is not None:
-                if prior["status"] != "READY" or prior["evidence_digest"] != expected_digest or prior["evidence_json"] != canonical:
-                    raise RouteALedgerError("A8 already has different immutable authorization evidence")
-            else:
-                conn.execute(
-                    "INSERT INTO design_phase_evidence "
-                    "(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) "
-                    "VALUES(?,?,'A',7,'READY',?,?,?,?)",
-                    (f"route-a-a8-{authorization_id}", project_id, canonical, expected_digest,
-                     decided_by, datetime.now(timezone.utc).isoformat()),
-                )
             conn.commit()
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id="A8",
