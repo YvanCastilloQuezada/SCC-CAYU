@@ -1,8 +1,6 @@
 """Governed lifecycle contracts for canonical routes A, B and C.
 
-Route A exposes twelve phase slots. A1-A10 use dossier/review contracts;
-A8/A11/A12 are dedicated SCC authorization, QCID acceptance and continuity gates
-gates, intentionally excluded from generic dossier/review advancement.
+Route A exposes twelve phase slots. A1-A7 use dossier/review contracts; A8-A12 use dedicated authorization, execution, evidence, acceptance and continuity gates.
 This service does not execute CAYU tasks or authorize external side effects.
 """
 from __future__ import annotations
@@ -116,10 +114,18 @@ def _route_a_contracts() -> dict[int, LifecycleContract]:
             )
             for stage in range(5, 11)
         },
-        # A8, A11 and A12 are dedicated governance gates, never generic dossiers.
+        # A8-A12 are dedicated governance gates, never generic dossiers.
         8: LifecycleContract(
             lambda _dossier: False, lambda _review, _dossier: False,
             frozenset(), gate_kind="SCC_SNAPSHOT_EXECUTION_AUTHORIZATION",
+        ),
+        9: LifecycleContract(
+            lambda _dossier: False, lambda _review, _dossier: False,
+            frozenset(), gate_kind="CAYU_DISPATCH_EXECUTION",
+        ),
+        10: LifecycleContract(
+            lambda _dossier: False, lambda _review, _dossier: False,
+            frozenset(), gate_kind="CAYU_RESULTS_EVIDENCE",
         ),
         11: LifecycleContract(
             lambda _dossier: False, lambda _review, _dossier: False,
@@ -306,6 +312,10 @@ class LifecycleGovernanceService:
             raise ValueError("Route A must define twelve canonical contract slots A1 through A12")
         if self.route_a_contracts[8].gate_kind != "SCC_SNAPSHOT_EXECUTION_AUTHORIZATION":
             raise ValueError("Route A A8 must use the dedicated SCC Snapshot/execution-authorization gate")
+        if self.route_a_contracts[9].gate_kind != "CAYU_DISPATCH_EXECUTION":
+            raise ValueError("Route A A9 must use the dedicated CAYU dispatch/execution gate")
+        if self.route_a_contracts[10].gate_kind != "CAYU_RESULTS_EVIDENCE":
+            raise ValueError("Route A A10 must use the dedicated CAYU results/evidence gate")
         if self.route_a_contracts[11].gate_kind != "INDEPENDENT_QCID_ACCEPTANCE":
             raise ValueError("Route A A11 must use the dedicated independent QCID/acceptance gate")
         if self.route_a_contracts[12].gate_kind != "REPLANNING_CONTINUITY":
@@ -997,7 +1007,7 @@ class LifecycleGovernanceService:
         if contract is None:
             raise LifecycleServiceError("stage is outside the selected lifecycle route")
         if normalized_route == "A" and contract.gate_kind != "DOSSIER_REVIEW":
-            gate = {8: "A8 SCC Snapshot authorization", 11: "A11 independent QCID verification and acceptance", 12: "A12 re-planning and continuity"}.get(stage, f"A{stage} dedicated governance gate")
+            gate = {8: "A8 SCC Snapshot authorization", 9: "A9 CAYU dispatch and execution", 10: "A10 CAYU results and evidence", 11: "A11 independent QCID verification and acceptance", 12: "A12 re-planning and continuity"}.get(stage, f"A{stage} dedicated governance gate")
             raise LifecycleServiceError(
                 f"Route A {gate} must use its dedicated SCC governance gate; generic advance() is prohibited"
             )
