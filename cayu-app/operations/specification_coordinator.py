@@ -125,6 +125,7 @@ async def execute_specification_plan(
     environment_name: str = "local",
     timeout_seconds: float = 3600.0,
     poll_interval_seconds: float = 0.25,
+    scc_design_client: Any | None = None,
 ) -> dict[str, Any]:
     """Enqueue every Director assignment, collect exact results and publish one bundle.
 
@@ -301,6 +302,33 @@ async def execute_specification_plan(
             f"durable specification bundle publication/readback failed: {exc}"
         ) from exc
 
+    design_artifact_id = None
+    if scc_design_client is not None:
+        submit_design_artifact = getattr(
+            scc_design_client, "record_design_artifact", None
+        )
+        if not callable(submit_design_artifact):
+            raise SpecificationCoordinationError(
+                "SCC design client does not implement record_design_artifact"
+            )
+        try:
+            response = await submit_design_artifact(
+                payload["scc_design_artifact_request"]
+            )
+        except Exception as exc:
+            raise SpecificationCoordinationError(
+                f"SCC Design Package publication failed: {type(exc).__name__}"
+            ) from exc
+        if not isinstance(response, Mapping):
+            raise SpecificationCoordinationError(
+                "SCC Design Package response must be an object"
+            )
+        design_artifact_id = response.get("artifact_id")
+        if not isinstance(design_artifact_id, str) or not design_artifact_id.strip():
+            raise SpecificationCoordinationError(
+                "SCC Design Package response omitted artifact_id"
+            )
+
     return {
         "contract": "scc.specification.publication-receipt.v1",
         "project_id": plan.project_id,
@@ -310,6 +338,8 @@ async def execute_specification_plan(
         "bundle_digest_sha256": bundle.digest_sha256,
         "artifact_id": artifact_id,
         "artifact_store_id": artifact_store.id,
+        "scc_design_artifact_id": design_artifact_id,
+        "scc_design_artifact_persisted": design_artifact_id is not None,
         "content_digest_sha256": content_digest,
         "contribution_count": len(contributions),
         "requirement_count": len(bundle.requirement_ids),
