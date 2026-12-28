@@ -234,3 +234,12 @@ La revisión adicional precisó un límite importante. El coordinador Python `ac
 Se añadieron pruebas HTTP que comprueban ambos bindings de identidad, rechazan identidad añadida al body, rechazan falta de principal y rechazan permisos insuficientes. Esto demuestra el control de identidad de las operaciones API individuales bajo un resolver confiable; no demuestra que el coordinador A12 esté compuesto como endpoint ni que la secuencia completa se ejecute automáticamente desde la transición Route A. No se debe invocar el coordinador con strings proporcionados por un caller no confiable.
 
 **Estado:** prueba añadida en `packages/scc_governance/tests/test_scc_api.py`; ejecución CI del HEAD que contiene la prueba pendiente. No se añade endpoint ni se habilita aprobación productiva.
+
+
+### A12 exige principales autenticados — 2026-12-28
+
+Se endureció `accept_route_a_execution()`: dejó de aceptar `verified_by` y `accepted_by` como cadenas arbitrarias. Ahora requiere dos `AuthenticatedPrincipal` distintos, uno con `design:verify` y otro con `design:accept`; los IDs persistidos se derivan de `principal_id`. Se añadieron pruebas para rechazar strings, permisos ausentes y colapso de roles. El docstring aclara que esos DTO deben provenir del `principal_resolver` confiable del host; construirlos desde datos del request no autentica al actor.
+
+Esta mejora cierra la aceptación de strings directos en el contrato Python, pero **no completa el wiring de aplicación**: no se ha localizado un caller de producción que recupere dos identidades autenticadas y componga el coordinador. Tampoco convierte `AuthenticatedPrincipal` en un mecanismo de autenticación por sí mismo. No se añadió endpoint, proveedor de identidad ni permiso nuevo. CI queda pendiente para el HEAD resultante.
+
+Commits de código y pruebas: `2e344af1bcbc8152991ed51d3ed306a444772fd9`, `6dc757a4fc20522c7bc2244df5801817add23c88`, `868f8c4480d15751f0358f088c312762e276f342`, `febe75665a3efbe9a14b8ee679b63adc7a5cd659`.
