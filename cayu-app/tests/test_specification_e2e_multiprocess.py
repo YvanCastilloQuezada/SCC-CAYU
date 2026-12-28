@@ -458,7 +458,9 @@ print(json.dumps(output))
             (output_1["bundle_digest"],),
         ).fetchone()[0]
     assert count == 1, f"Esperaba 1 fila, encontré {count}"
-    assert json.loads(payload).get("project_id") == "proj-conflict"
+    # Process 2 deliberately tampered with the persisted row. Process 3 must
+    # reject the replay and must not overwrite or duplicate that tampered row.
+    assert json.loads(payload) == {"tampered": True}
 
 
 def test_e2e_specification_all_routes_multiprocess(tmp_path):
