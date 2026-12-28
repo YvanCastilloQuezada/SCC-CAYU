@@ -22,6 +22,7 @@ from opc_agents.specification_contribution import (
     assemble_specification_bundle,
 )
 from opc_agents.specification_prompt_plan import SpecificationPromptPlan
+from opc_agents.specification_test_cases import derive_specification_test_cases
 
 from operations.specification_tasks import create_specification_contribution_task
 
@@ -68,6 +69,18 @@ def _typed_contribution(raw: Any) -> SpecificationContribution:
 
 
 def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any]:
+    verification_cases = []
+    for contribution in bundle.contributions:
+        verification_cases.extend(
+            asdict(case)
+            for case in derive_specification_test_cases(
+                contribution.requirements,
+                project_id=contribution.project_id,
+                request_id=contribution.request_id,
+                route=contribution.route,
+                contribution_digest_sha256=contribution.digest_sha256,
+            )
+        )
     return {
         "contract": "scc.specification.bundle.v1",
         "project_id": bundle.project_id,
@@ -79,6 +92,9 @@ def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any
             item.canonical_payload() for item in bundle.contributions
         ],
         "requirement_ids": list(bundle.requirement_ids),
+        "verification_plan_contract": "scc.specification.verification-plan.v1",
+        "verification_cases": verification_cases,
+        "verification_case_count": len(verification_cases),
         "bundle_digest_sha256": bundle.digest_sha256,
         "governance_status": "PENDING_SCC_REVIEW",
         "approval_granted": False,
@@ -282,6 +298,8 @@ async def execute_specification_plan(
         "content_digest_sha256": content_digest,
         "contribution_count": len(contributions),
         "requirement_count": len(bundle.requirement_ids),
+        "verification_case_count": len(payload["verification_cases"]),
+        "verification_plan_contract": payload["verification_plan_contract"],
         "readback_verified": True,
         "governance_status": "PENDING_SCC_REVIEW",
         "approval_granted": False,
