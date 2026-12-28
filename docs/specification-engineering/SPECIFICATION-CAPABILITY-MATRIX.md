@@ -472,3 +472,14 @@ El registro implementa:
 Se conectó `LifecycleGovernanceService` mediante `build_route_a_lifecycle_service()`, `persist_route_a_stage2()`, `bind_route_a_stage2_review_to_decision()` y `resolve_approved_route_a_stage2()`. La recuperación exige la revisión APPROVED, la decisión humana autenticada, el digest exacto y la transición persistida. No se acepta un digest aislado como sustituto del contenido ni una aprobación declarada por el contrato.
 
 Se añadieron pruebas de reapertura SQLite, integridad, rechazo de contenido/revisión discordante y recuperación condicionada al binding exacto de SCC. **Estado:** código y pruebas incorporados; CI del HEAD resultante pendiente. La integración Stage 2 → Stage 3 no se declara terminada hasta que CI pase y el propietario real del workflow consuma el expediente recuperado para construir el `BlueprintInput` tipado.
+
+
+## 32. Diagnóstico CI y corrección del test de recuperación Stage 2 — 2026-12-28
+
+El workflow `52217053226` terminó con 3/4 trabajos SUCCESS. CAYU (incluido `cayu check`, suite pytest y adaptadores ArtifactStore), SCC container (build/liveness/stop) y SCC Governance pasaron. OPC Agents registró 388 passed, 1 skipped y 1 failed.
+
+El único fallo fue `test_route_a_stage2_is_recovered_only_after_exact_human_transition`. La prueba intentaba persistir la transición Route A Stage 2 sin haber registrado la transición predecesora Stage 1. El ledger de gobierno rechazó correctamente la operación: Stage 2 requiere las etapas anteriores aceptadas. No se trata de un fallo de la persistencia SQLite Stage 2 ni se debe relajar el control de orden del lifecycle.
+
+Se corrigió la prueba para crear una decisión humana Stage 1 y su transición durable exacta antes de ejecutar Stage 2. Así se conserva la invariante de secuencia empresarial y el test se ajusta al contrato real. Commit de corrección: `fd4d9e50f4bfc9e26c5e103df4cb58994e47ca9e`.
+
+**Validación pendiente:** el commit corregido aún no tiene un workflow asociado visible. No se declara verde hasta que el CI ejecute y pase el test corregido y la suite completa. La PR permanece Draft y sin merge.
