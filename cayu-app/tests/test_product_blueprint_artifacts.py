@@ -10,6 +10,7 @@ from opc_agents.product_blueprint import (
 )
 from operations.product_blueprint_artifacts import (
     ProductBlueprintArtifactError, publish_product_blueprint,
+    adapt_and_publish_route_a_blueprint,
 )
 
 
@@ -46,9 +47,9 @@ class _App:
         )
 
 
-def _blueprint():
+def _blueprint_input():
     dossier, review = approved_stage2()
-    return build_product_blueprint(BlueprintInput(
+    return BlueprintInput(
         project_id="PRJ-001", request_id="REQ-001",
         product_name="Validated product",
         problem_statement="A documented problem with measurable impact.",
@@ -71,7 +72,11 @@ def _blueprint():
             GateStatus.VALIDATED, GateStatus.VALIDATED,
             dossier.committee_recommendation, dossier.digest_sha256,
         ),
-    ))
+    )
+
+
+def _blueprint():
+    return build_product_blueprint(_blueprint_input())
 
 
 def test_route_a_blueprint_is_persisted_and_verified_after_artifactstore_readback():
@@ -146,3 +151,53 @@ def test_route_a_blueprint_survives_real_artifactstore_sqlite_reopen(tmp_path, m
             await app.aclose()
 
     asyncio.run(reopen_and_read())
+
+
+
+def test_route_a_bundle_is_adapted_and_published_with_bundle_digest_binding():
+    from opc_agents.specification_contribution import (
+        SpecificationContribution,
+        SpecificationRequirement,
+        assemble_specification_bundle,
+    )
+
+    requirement = SpecificationRequirement(
+        requirement_id="FR-BUNDLE-001",
+        statement="Create the validated workspace",
+        requirement_type="FUNCTIONAL",
+        priority="P1",
+        source_refs=("evidence:intake-01",),
+        acceptance_criteria=("A workspace is created and retrievable",),
+        verification_method="Automated integration test",
+        component_refs=("core",),
+        depends_on=(),
+    )
+    contribution = SpecificationContribution(
+        contract="scc.specification.contribution.v1",
+        project_id="PRJ-001",
+        request_id="REQ-001",
+        route="A",
+        contributor_agent_id="sdlc.business_analyst",
+        contribution_id="contribution:route-a-functional",
+        scope="Validated workspace creation",
+        requirements=(requirement,),
+        evidence_refs=("evidence:intake-01",),
+        dependencies=(),
+    )
+    bundle = assemble_specification_bundle((contribution,))
+
+    async def exercise():
+        app = _App()
+        receipt = await adapt_and_publish_route_a_blueprint(
+            app, bundle, _blueprint_input()
+        )
+        assert receipt["readback_verified"] is True
+        assert receipt["specification_bundle_digest_sha256"] == bundle.digest_sha256
+        stored = app.store.records[receipt["artifact_id"]]
+        assert stored[1]["specification_bundle_digest_sha256"] == bundle.digest_sha256
+        return receipt
+
+    receipt = asyncio.run(exercise())
+    assert receipt["approval_granted"] is False
+    assert receipt["snapshot_created"] is False
+    assert receipt["execution_authorized"] is False
