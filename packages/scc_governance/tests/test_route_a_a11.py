@@ -345,6 +345,12 @@ def test_a8_authorization_succeeds_with_a1_to_a7_accepted():
     )
     assert accepted_a8 is not None and accepted_a8.state == "ACCEPTED"
     assert accepted_a8.decided_by == "scc-owner"
+    projection = DesignStandardStore(database).get_snapshot(
+        snapshot_id=ctx["snapshot"]["snapshot_id"],
+        project_id=ctx["project"].project_id,
+    )
+    assert projection.digest == auth.snapshot_digest_sha256
+    assert projection.status == "AUTHORIZED"
 
 
 def test_a8_authorization_rejects_missing_snapshot():
