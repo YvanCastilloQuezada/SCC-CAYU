@@ -520,15 +520,15 @@ def test_http_acceptance_scope_resolves_from_unique_digest_verified_a8(tmp_path,
             "CREATE TABLE design_snapshots (snapshot_id TEXT PRIMARY KEY, project_id TEXT, route TEXT, digest TEXT)"
         )
         conn.execute(
-            "CREATE TABLE design_phase_evidence (project_id TEXT, route TEXT, phase INTEGER, status TEXT, evidence_json TEXT, evidence_digest TEXT)"
+            "CREATE TABLE route_a_phase_records (project_id TEXT, request_id TEXT, phase_id TEXT, state TEXT, digest_sha256 TEXT, evidence_json TEXT)"
         )
         conn.execute(
             "INSERT INTO design_snapshots VALUES (?, ?, ?, ?)",
             ("snapshot-http", "project-http", "A", "c" * 64),
         )
         conn.execute(
-            "INSERT INTO design_phase_evidence VALUES (?, ?, ?, ?, ?, ?)",
-            ("project-http", "A", 7, "READY", json.dumps(a11), a11_digest),
+            "INSERT INTO route_a_phase_records VALUES (?, ?, 'A8', 'ACCEPTED', ?, ?)",
+            ("project-http", "request-http", a11_digest, json.dumps(a11, sort_keys=True, separators=(",", ":"))),
         )
 
     class PersistedAcceptance:
@@ -603,8 +603,8 @@ def test_http_acceptance_scope_rejects_tampered_or_ambiguous_a8(tmp_path, monkey
             ("snapshot-http", "project-http", "A", "c" * 64),
         )
         conn.execute(
-            "INSERT INTO design_phase_evidence VALUES (?, ?, ?, ?, ?, ?)",
-            ("project-http", "A", 7, "READY", json.dumps(a11), "0" * 64),
+            "INSERT INTO route_a_phase_records VALUES (?, ?, 'A8', 'ACCEPTED', ?, ?)",
+            ("project-http", "request-http", "0" * 64, json.dumps(a11, sort_keys=True, separators=(",", ":"))),
         )
 
     class PersistedAcceptance:
