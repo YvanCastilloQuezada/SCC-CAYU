@@ -320,3 +320,36 @@ digest correspond to an approved human SCC decision, nor does it commit the
 enterprise A3 lifecycle transition. The binding API is a persistence primitive;
 the next integration must validate the actual SCC governance record and human
 principal before invoking it. A3 is not yet an accepted operational stage.
+
+
+### 6.5 Route A A3 — SCC governance binding and recovery (2026-12-28)
+
+The A3 registry is now composed by `build_route_a_lifecycle_service` on the
+same canonical file-backed SCC SQLite database as the existing lifecycle
+governance store. The lifecycle service rejects a separately located A3
+database. No additional approval or transition ledger is created.
+
+The service integration adds:
+- persistence entry points for the A3 dossier and review, with domain digest
+  verification delegated to the typed A3 contract and registry;
+- binding only after `SQLiteGovernanceStore.authorize_transition` resolves an
+  actual APPROVED decision from an authenticated HUMAN principal, matching
+  project, request, Route A phase A3 (route ordinal 3) and exact dossier digest;
+- confirmation that the matching immutable SCC lifecycle transition exists
+  and carries the exact approval-record digest before the review binding is
+  persisted;
+- recovery after database reopen, rechecking the dossier, review, immutable
+  binding, SCC decision, human actor type, scope, digest and transition.
+
+**Numbering clarification:** A3 is Route A phase ordinal 3. Its business
+crosswalk is enterprise Stage 4 (prefactibilidad). These are distinct
+coordinates. The governance ledger continues to use the route-phase ordinal
+(`route="A", stage=3`) so that it binds to A3, while the dossier contract
+retains `enterprise_stage=4`. Historical OPC Agents Stage 4 Feasibility is
+unchanged and is not overwritten or relabelled.
+
+Three integration tests now cover successful human-decision binding and
+close/reopen recovery, rejection of an unknown decision ID, and rejection of
+a decision carrying a different dossier digest. The implementation is in
+code; operational acceptance remains conditional on the exact-head CI result.
+A3 review approval still does not authorize funding or dispatch.
