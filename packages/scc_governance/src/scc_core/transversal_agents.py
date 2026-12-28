@@ -114,8 +114,23 @@ class TransversalAgentEventStore:
         digest=hashlib.sha256(canonical_raw.encode()).hexdigest(); now=datetime.now(timezone.utc).isoformat()
         with self._db() as c:
             c.execute("BEGIN IMMEDIATE")
-            old=c.execute("SELECT envelope_digest FROM transversal_agent_events WHERE idempotency_key=?",(event.idempotency_key,)).fetchone()
-            if old and old["envelope_digest"]!=digest: c.rollback(); raise TransversalAgentError("idempotency key reused with different event content")
+            old=c.execute("SELECT envelope_digest,envelope_json FROM transversal_agent_events WHERE idempotency_key=?",(event.idempotency_key,)).fetchone()
+            if old and old["envelope_digest"]!=digest:
+                # Pre-recipient-routing envelopes did not persist recipient_roles.
+                # Accept an exact legacy replay without rewriting historical
+                # deliveries; new events always persist the selected recipients.
+                legacy=json.loads(old["envelope_json"])
+                legacy_digest=None
+                if "recipient_roles" not in legacy:
+                    incoming_legacy=dict(obj)
+                    incoming_legacy.pop("recipient_roles",None)
+                    incoming_legacy.pop("created_at",None)
+                    legacy_digest=hashlib.sha256(json.dumps(
+                        incoming_legacy,ensure_ascii=False,sort_keys=True,
+                        separators=(",",":"),allow_nan=False,
+                    ).encode()).hexdigest()
+                if legacy_digest!=old["envelope_digest"]:
+                    c.rollback(); raise TransversalAgentError("idempotency key reused with different event content")
             if not old:
                 c.execute("INSERT INTO transversal_agent_events VALUES(?,?,?,?,?,?,?,?,?,?)",
                   (event.event_id,event.idempotency_key,event.project_id,event.route_id,event.enterprise_stage,event.lifecycle_stage_id,event.correlation_id,raw,digest,event.created_at))
