@@ -300,6 +300,25 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
                 f"{rid} depends on unknown requirements: {sorted(unknown_dependencies)}"
             )
 
+    visiting_requirements: set[str] = set()
+    visited_requirements: set[str] = set()
+
+    def visit_requirement(requirement_id: str) -> None:
+        if requirement_id in visiting_requirements:
+            raise BlueprintValidationError(
+                f"requirement dependency cycle detected at {requirement_id}"
+            )
+        if requirement_id in visited_requirements:
+            return
+        visiting_requirements.add(requirement_id)
+        for dependency in sorted(requirement_map[requirement_id]):
+            visit_requirement(dependency)
+        visiting_requirements.remove(requirement_id)
+        visited_requirements.add(requirement_id)
+
+    for requirement_id in sorted(requirement_map):
+        visit_requirement(requirement_id)
+
     components: list[dict[str, Any]] = []
     for index, comp in enumerate(architecture_in):
         if not isinstance(comp, ArchitectureComponent):
