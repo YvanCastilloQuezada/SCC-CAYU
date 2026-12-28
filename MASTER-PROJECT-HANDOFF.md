@@ -2923,3 +2923,19 @@ La inspección directa del código corrige el alcance de la auditoría previa: `
 `RouteAGovernanceService` es una fachada de la puerta existente; no se encontró ruta HTTP correspondiente en `api.py`. `DesignStandardStore.record_phase()` persiste y valida evidencia, pero no la produce ni llama al Agent Director. Por ello A6/A7 ya tienen gate y esquema de evidencia, pero no se demostró el caller que conecta el flujo de especificación CAYU con ese gate.
 
 No crear un segundo ledger ni otro endpoint de aceptación. La brecha es el caller de aplicación y el contrato de contexto/procedencia; la contribución CAYU debe seguir en DRAFT y la aceptación SCC debe continuar independiente.
+
+ 
+### Corrección de integridad de actor en el gate Route A — 2026-12-28
+
+La revisión de implementación detectó que `SQLiteRouteALedger.accept_design_phase()` consultaba `recorded_by`, pero no verificaba que coincidiera con `decided_by`. Esto contradecía el contrato documentado y dejaba que una identidad distinta aceptara evidencia de fase ajena.
+
+Corrección aplicada:
+- El gate ahora rechaza la aceptación si `row["recorded_by"] != decided_by`.
+- Se añadió `test_route_a_design_phase_rejects_decision_actor_mismatch`, que siembra evidencia de `evidence-author` y comprueba el rechazo de `different-reviewer`.
+- Se conserva el mismo ledger y el mismo método `accept_design_phase()`; no se crea endpoint, permiso ni autoridad nuevos.
+
+Commits:
+- Código: `778a82473f7d772efdbb6e6b280f17044f7c277b`.
+- Prueba negativa: `ab8ba02e7d48a4ba1614582c95baf6d57bf5f510`.
+
+**Validación pendiente:** al consultar el HEAD `ab8ba02...`, GitHub no devolvió workflows asociados. No se declara el test aprobado ni CI verde hasta disponer del resultado para el HEAD que contiene ambos cambios.
