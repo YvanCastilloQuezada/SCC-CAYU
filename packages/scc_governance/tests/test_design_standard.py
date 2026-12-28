@@ -535,6 +535,28 @@ def test_a12_rejects_accepted_snapshot_from_another_project(tmp_path):
                 "acceptance_id": acceptance_id,
             },
             recorded_by="owner",
+            a12_governance_finalization=True,
+        )
+
+
+def test_route_a_a12_cannot_be_written_through_generic_phase_api(tmp_path):
+    _, project, store = setup(tmp_path)
+    with pytest.raises(
+        ConflictError,
+        match="A12 must be recorded through the evidence-bound A12 governance finalizer",
+    ):
+        store.record_phase(
+            project_id=project.project_id,
+            route="A",
+            phase=11,
+            status="READY",
+            evidence={
+                "request_id": "request-a12",
+                "snapshot_id": "snapshot-a12",
+                "snapshot_digest": "a" * 64,
+                "acceptance_id": "acceptance-a12",
+            },
+            recorded_by="ordinary-workload",
         )
 
 
