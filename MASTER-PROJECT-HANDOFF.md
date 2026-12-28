@@ -3504,3 +3504,25 @@ Se amplió `docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md` con reglas operativas:
 - La activación no se engancha por ordinal a `LifecycleGovernanceService.advance()`, ni se ejecuta CAYU dentro de la transacción SCC.
 
 **Siguiente trabajo de código:** localizar la frontera SCC que confirma la aceptación canónica A5/A6 y comparte la base SQLite autoritativa; diseñar la emisión recuperable desde registros persistidos y deduplicable por digest, sin añadir otro ledger/coordinador. Luego implementar caller de A6 y A7 en la composición existente, con pruebas de replay, scope mismatch, fallo/recovery y readback DRAFT. La reconciliación documental no significa que el caller ya esté implementado.
+
+## Bloqueo de identidad del ledger SCC para fases canónicas — 2026-12-28 (inspección de código)
+
+La inspección de `packages/opc_agents/src/opc_agents/governance_gate.py` confirma que `governance_decisions` y `lifecycle_transitions` identifican una transición únicamente mediante `route + stage` (además de proyecto, solicitud y digest). `commit_transition()` impone predecesores numéricos `1..stage-1` en una única secuencia. No existe `phase_id` versionado en la identidad persistida ni en los digests.
+
+El documento `docs/contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md`, sección 6.6, ya había registrado la colisión para A3: fase canónica A3/PREFACTIBILIDAD frente al contrato histórico Blueprint A3. La misma limitación estructural alcanza cualquier intento de mezclar fases canónicas y contratos históricos en el mismo espacio numérico; por tanto, el requisito no es un endpoint de aceptación aislado.
+
+La implementación actual de `SQLiteRouteALedger.accept_design_phase()` comprueba A5 contra `governance_decisions.route='A', stage=5` y una transición con la misma tupla. Dado que el mapeo de contratos identifica el slot histórico A5 como `business_plan`, esa comprobación no prueba por sí sola la identidad semántica de la decisión canónica A5. La coincidencia numérica no puede tratarse como prueba de fase.
+
+### Decisión técnica y siguiente incremento obligatorio
+
+Antes de habilitar aceptación canónica A1–A10 o conectar A6/A7:
+1. Extender el contrato de decisión/transición existente con `phase_id` explícito y versionado, manteniendo `stage` para compatibilidad histórica.
+2. Migrar las tablas existentes de forma transaccional, preservando íntegros los registros y digests históricos; las filas antiguas deben recibir identidad legacy determinista sin recalcular ni invalidar sus hashes originales.
+3. Incluir `phase_id` en el digest de decisiones/transiciones nuevas y en las verificaciones de integridad de los nuevos registros.
+4. Separar la regla de predecesores por namespace/identidad de fase, sin romper el orden histórico A/B/C ni crear otro ledger.
+5. Actualizar `record_decision`, `authorize_transition`, `commit_transition`, listados, bindings y adaptadores para que exijan identidad explícita donde corresponda.
+6. Probar coexistencia de fase canónica y contrato histórico con el mismo ordinal para el mismo proyecto/solicitud; rechazo de phase mismatch; replay exacto; legacy readback; migración transaccional; cierre/reapertura SQLite y concurrencia.
+
+También se confirmó que `design_phase_evidence` tiene restricción `UNIQUE(project_id, route, phase)`; el request_id vive en el JSON y se valida al aceptar. No se debe eliminar esa unicidad ni alterar la clave hasta definir formalmente si el modelo soporta solicitudes históricas múltiples por proyecto y cómo se versiona la evidencia. Mantener el comportamiento actual fail-closed.
+
+**Estado:** no se añadió endpoint ni caller de Specification Engineering. La brecha está en la identidad del contrato de gobierno y en el modelo de evidencia, no en la ausencia de otro coordinador. Esta inspección no ejecutó pruebas ni altera datos del usuario.
