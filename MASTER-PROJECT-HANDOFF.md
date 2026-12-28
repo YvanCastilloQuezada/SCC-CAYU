@@ -3492,3 +3492,15 @@ Antes de escribir el caller se debe fijar su propietario en el flujo existente, 
 6. El test nuevo debe cubrir el handoff real caller → SCC context → CAYU native worker → SCC artifact DRAFT/readback, además de scope incorrecto, plan no publicado, replay y fallo/recovery. No repetir el E2E multiproceso de bundle ya superado si no cambia su frontera.
 
 No se añadió un segundo coordinator, API paralela, store, ledger ni worker. La siguiente modificación de código debe implementar esta composición en el propietario ya existente una vez identificado el hook concreto de transición de A5/A6, conservando SCC como autoridad y CAYU 0.28.0 como motor único.
+
+## Reconciliación de numeración y activación canónica A5/A6/A7 — 2026-12-28
+
+Se cerró documentalmente una ambigüedad que bloqueaba el caller: los slots históricos de `LifecycleGovernanceService.advance()` no son equivalentes ordinales a las fases canónicas Route A. El slot histórico A5 es `business_plan`, mientras que la decisión canónica A5 es una decisión SCC explícita comprobada por `SQLiteRouteALedger.accept_design_phase(... phase_id="A5")` contra `governance_decisions` y `lifecycle_transitions`. El histórico A3 (`product_blueprint`) aporta insumos a A6/A7; no debe disparar ninguna fase por igualdad numérica.
+
+Se amplió `docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md` con reglas operativas:
+- A6 solo se genera después de A5 canónica ACCEPTED; publica `REQUIREMENTS_SPECIFICATION` DRAFT y no acepta la fase.
+- A7 solo se genera después de aceptación canónica A6; requiere propuestas tipadas reales UX/UI, arquitectura y ADR antes de usar el publisher DRAFT.
+- La idempotencia debe ligar proyecto, request, fase canónica, digest de decisión/aceptación, plan y task; replay de scope diferente se rechaza.
+- La activación no se engancha por ordinal a `LifecycleGovernanceService.advance()`, ni se ejecuta CAYU dentro de la transacción SCC.
+
+**Siguiente trabajo de código:** localizar la frontera SCC que confirma la aceptación canónica A5/A6 y comparte la base SQLite autoritativa; diseñar la emisión recuperable desde registros persistidos y deduplicable por digest, sin añadir otro ledger/coordinador. Luego implementar caller de A6 y A7 en la composición existente, con pruebas de replay, scope mismatch, fallo/recovery y readback DRAFT. La reconciliación documental no significa que el caller ya esté implementado.
