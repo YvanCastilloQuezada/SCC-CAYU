@@ -28,6 +28,29 @@ class LifecycleContextError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class SpecificationContextEnvelope:
+    """Read-only, digest-bound SCC context for one Route A specification phase."""
+
+    contract: str
+    schema_version: int
+    principal_id: str
+    project_id: str
+    request_id: str
+    route_id: str
+    route_phase_id: str
+    route_phase_name: str
+    lifecycle_stage_id: str
+    intake: dict[str, Any]
+    intake_digest_sha256: str
+    route_progress: dict[str, Any]
+    lifecycle_context: dict[str, Any]
+    context_digest: str
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+@dataclass(frozen=True, slots=True)
 class AssembledLifecycleContext:
     schema_version: int
     principal_id: str
@@ -84,14 +107,10 @@ class LifecycleContextAssembler:
         return hashlib.sha256(encoded).hexdigest()
 
     @staticmethod
-    def resolve_preparation_route(
+    def resolve_route_intake(
         database: str | Path, *, project_id: str, request_id: str
     ) -> dict[str, Any]:
-        """Read and digest-verify the immutable OPC project-intake route.
-
-        This is a read-only SCC boundary adapter. It does not import OPC or
-        infer progression from the phase catalog.
-        """
+        """Read the exact immutable project/request intake and verify its digest."""
         project = LifecycleContextAssembler._required(project_id, "project_id")
         request = LifecycleContextAssembler._required(request_id, "request_id")
         db_path = Path(database).expanduser().resolve()
@@ -111,6 +130,8 @@ class LifecycleContextAssembler:
             content = json.loads(row["content_json"])
         except (TypeError, json.JSONDecodeError):
             raise LifecycleContextError("persisted project intake is malformed") from None
+        if not isinstance(content, dict):
+            raise LifecycleContextError("persisted project intake must be an object")
         digest = hashlib.sha256(json.dumps(
             content, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
         ).encode("utf-8")).hexdigest()
@@ -123,17 +144,32 @@ class LifecycleContextAssembler:
             or content.get("lifecycle_route") != route
         ):
             raise LifecycleContextError("project intake has no consistent selected A/B/C route")
+        if content.get("project_id") != project or content.get("request_id") != request:
+            raise LifecycleContextError("persisted project intake identity does not match requested scope")
+        return {
+            "route_id": route,
+            "intake": content,
+            "intake_digest_sha256": digest,
+        }
+
+    @staticmethod
+    def resolve_preparation_route(
+        database: str | Path, *, project_id: str, request_id: str
+    ) -> dict[str, Any]:
+        """Resolve the existing stage-8 route mapping from verified intake."""
+        intake = LifecycleContextAssembler.resolve_route_intake(
+            database, project_id=project_id, request_id=request_id,
+        )
+        route = intake["route_id"]
         phase_by_route = {
             "A": "ESPECIFICACION_LINEA_BASE",
             "B": "ARQUITECTURA_PLAN_OBJETIVO",
             "C": "DESIGN_PACKAGE_BASELINE_INTEGRADA",
         }
         phase = phase_by_route[route]
-        phases = content.get("lifecycle_phases")
+        phases = intake["intake"].get("lifecycle_phases")
         if not isinstance(phases, list) or phase not in phases:
             raise LifecycleContextError("selected route catalog does not contain its stage-8 preparation phase")
-        if content.get("project_id") != project or content.get("request_id") != request:
-            raise LifecycleContextError("persisted project intake identity does not match requested scope")
         return {"route_id": route, "route_phase_id": phase, "enterprise_stage": 8}
 
     @staticmethod
@@ -373,6 +409,106 @@ class LifecycleContextAssembler:
         }
         payload["progress_digest"] = LifecycleContextAssembler._digest(payload)
         return payload
+
+    def assemble_specification_context(
+        self,
+        *,
+        principal_id: str,
+        project_id: str,
+        request_id: str,
+        objective_id: str,
+        plan_id: str,
+        task_id: str,
+        target_phase_id: str,
+        copilot_session_id: str | None = None,
+        memory_query: str | None = None,
+        memory_limit: int = 20,
+    ) -> SpecificationContextEnvelope:
+        """Build the trusted A6/A7 producer context from existing SCC records.
+
+        Only the next Route A phase may be prepared. This is a read-only
+        projection: it does not create phase evidence, approve artifacts,
+        freeze a Snapshot, authorize execution or enqueue CAYU work.
+        """
+        phase_names = {
+            "A6": "DEFINICION_PRODUCTO_REQUISITOS",
+            "A7": "DISENO_UX_UI_ARQUITECTURA",
+        }
+        if target_phase_id not in phase_names:
+            raise LifecycleContextError("specification context currently supports Route A phases A6 and A7 only")
+        intake = self.resolve_route_intake(
+            self.core.database, project_id=project_id, request_id=request_id,
+        )
+        if intake["route_id"] != "A":
+            raise LifecycleContextError("Route A specification context cannot be used for Route B or C")
+        phases = intake["intake"].get("lifecycle_phases")
+        phase_index = int(target_phase_id[1:]) - 1
+        if (
+            not isinstance(phases, list)
+            or len(phases) != 12
+            or phases[phase_index] != phase_names[target_phase_id]
+        ):
+            raise LifecycleContextError("persisted Route A intake does not match the canonical A6/A7 phase catalog")
+
+        progress = self.resolve_route_progress(
+            self.core.database, project_id=project_id,
+            request_id=request_id, route="A",
+        )
+        if progress.get("next_phase_id") != target_phase_id:
+            raise LifecycleContextError(
+                f"{target_phase_id} is not the next SCC-eligible phase; "
+                f"next_phase_id={progress.get('next_phase_id')}"
+            )
+        prior_phases = progress.get("phases", [])[:phase_index]
+        if len(prior_phases) != phase_index or any(
+            not isinstance(item, dict) or item.get("state") != "ACCEPTED"
+            for item in prior_phases
+        ):
+            raise LifecycleContextError("all predecessor Route A phases must be accepted by SCC")
+
+        lifecycle_context = self.assemble(
+            principal_id=principal_id,
+            request_id=request_id,
+            stage_id="DEFINICION",
+            project_id=project_id,
+            objective_id=objective_id,
+            plan_id=plan_id,
+            task_id=task_id,
+            copilot_session_id=copilot_session_id,
+            memory_query=memory_query,
+            memory_limit=memory_limit,
+        ).to_dict()
+        payload = {
+            "contract": "scc.specification.context.v1",
+            "schema_version": 1,
+            "principal_id": principal_id,
+            "project_id": project_id,
+            "request_id": request_id,
+            "route_id": "A",
+            "route_phase_id": target_phase_id,
+            "route_phase_name": phase_names[target_phase_id],
+            "lifecycle_stage_id": "DEFINICION",
+            "intake": intake["intake"],
+            "intake_digest_sha256": intake["intake_digest_sha256"],
+            "route_progress": progress,
+            "lifecycle_context": lifecycle_context,
+        }
+        return SpecificationContextEnvelope(
+            contract=payload["contract"],
+            schema_version=payload["schema_version"],
+            principal_id=principal_id,
+            project_id=project_id,
+            request_id=request_id,
+            route_id="A",
+            route_phase_id=target_phase_id,
+            route_phase_name=phase_names[target_phase_id],
+            lifecycle_stage_id="DEFINICION",
+            intake=intake["intake"],
+            intake_digest_sha256=intake["intake_digest_sha256"],
+            route_progress=progress,
+            lifecycle_context=lifecycle_context,
+            context_digest=self._digest(payload),
+        )
 
     def assemble(
         self,
