@@ -405,3 +405,29 @@ El CI siguiente corresponde al HEAD c5b3f907eba083464c0d91254a93f428703c81a9 (ru
 Por tanto, el incremento de código Route A está verde en las tres suites terminadas, pero todavía no existe 4/4 para el HEAD c5b3f907. No se debe declarar CI completo hasta que cayu-app finalice.
 
 La evidencia histórica A1-A10 que no contenga request_id no se migrará automáticamente ni se elevará a ACCEPTED: debe quedar sin verificar y pasar por una reconstrucción gobernada. No se debe inventar request_id retrospectivamente.
+
+
+### 14.9 Inventario de evidencia canónica Route A A1-A12 y brechas de correlación (2026-12-28)
+
+Se completó la inspección estática solicitada en las páginas 98-99 del expediente 74 sobre el HEAD e56539772e6ee67c0fa367c3270493d61a3e40cb. Esta sección distingue evidencia existente de un vínculo de aceptación que el código realmente verifica.
+
+| Fase canónica | Fuente durable observada | Control que hoy aplica el ledger A | Resultado de auditoría |
+|---|---|---|---|
+| A1 Recepción | ProjectIntakeStore + DesignStandardStore phase 0 | A1 exige evidencia DesignStandard READY, request_id y digest íntegro | Existe persistencia en dos fuentes; el ledger no consulta intake para probar que el mismo intake originó esa evidencia. |
+| A2 Discovery | DesignStandard phase 1; contrato histórico preliminary study | READY, request_id, digest e independencia del actor | Evidencia durable; falta binding explícito en el ledger entre DesignStandard y el dossier/review histórico A1. |
+| A3 Prefactibilidad | DesignStandard phase 2; SQLitePreinvestmentStore y SQLiteRouteAPrefeasibilityStore | READY, request_id, digest e independencia del actor | Stores de dominio existentes; el ledger no comprueba el dossier/review y binding exactos de ambos stores al aceptar A3. |
+| A4 Factibilidad | DesignStandard phase 3; SQLiteFeasibilityStore | READY, request_id, digest e independencia del actor | Store de dominio existente; falta el join de aceptación desde ledger al dossier/review/binding exactos. |
+| A5 Decisión SCC | DesignStandard phase 4 y SQLiteGovernanceStore de decisiones/transiciones | Evidencia READY, request_id, digest e independencia del actor | La evidencia contiene decision_ref/decision/rationale; accept_design_phase no recupera ni coteja la decisión SCC real por ID, scope y digest. Brecha abierta. |
+| A6 Definición | DesignStandard phase 5; ProductBlueprintStore como fuente de requisitos/blueprint | READY, request_id y digest | Existe evidencia y store de blueprint; falta demostrar el binding exacto de blueprint/review al registro canónico A6. |
+| A7 UX/UI/arquitectura | DesignStandard phase 6; ProductBlueprintStore y artefactos de diseño | READY, request_id y digest | Existe evidencia de diseño; falta resolver referencias de artefactos/reviews contra el digest exacto aceptado. |
+| A8 Seguridad/integración/pruebas | DesignStandard phase 7 | Además exige threat model, integration contracts, test strategy, clasificación de datos, controles, privacidad, failure modes y observabilidad no vacíos | Validador específico presente; falta correlación de cada referencia con artefactos verificables, no solo campos presentes. |
+| A9 Revisión formal | DesignStandard phase 8 + design_reviews | Exige review_id persistido, mismo project_id, route A y decisión APPROVED | Binding parcial real; la lectura del review no comprueba request_id ni digest de la revisión contra el digest de evidencia A9. |
+| A10 Baseline | DesignStandard phase 9 + design_snapshots | Recalcula digest del manifest y comprueba phase_evidence["9"] contra digest/evidence A10 | Binding al Snapshot frozen presente; la selección de Snapshot usa última revisión por proyecto/ruta, no un snapshot_id declarado en la evidencia. Requiere comprobar ambigüedad y request exacto en el manifest. |
+| A11 Autorización | ProjectContextSnapshotStore + ExecutionGovernanceStore + route_a_a11 | Verifica A1-A10 aceptadas, Snapshot del mismo proyecto/request, digest y autorización exactos | Gate especializado implementado; no usa advance() genérico. |
+| A12 Verificación/aceptación | DesignStandardStore verification/acceptance + QCID + route_a_a12 | Exige verificación persistida, Snapshot/digest, autorización/intent y aceptación humana separada | Gate especializado implementado; la cobertura integral depende de receipt/readback/workload identity y E2E del mismo HEAD. |
+
+**Conclusión de inventario:** no falta un único store genérico para A5-A10: existe DesignStandardStore para evidencia canónica, delivery_lifecycle.py para contratos de entrega, y stores específicos de dominio para preinversión, blueprint, factibilidad y prefactibilidad. Lo que falta es la correlación verificable y uniforme entre esas fuentes, sus reviews/bindings, la decisión SCC y route_a_phase_records. No crear RouteADeliveryStore ni otra tabla de progreso para resolver una brecha de joins.
+
+**Límite del ledger:** SQLiteRouteALedger.accept_design_phase() verifica evidencia DesignStandard A1-A10 por proyecto/ruta/índice, request_id, digest recalculado y separación de actor. Tiene validaciones adicionales para A8, A9 y A10. No recupera todavía de forma uniforme los stores de dominio para A1-A7 ni prueba el decision_id SCC real de A5. El hecho de que el método acepte A1-A10 no demuestra por sí solo que todos los vínculos contractuales de cada fase estén cerrados.
+
+**Siguiente implementación:** construir un adaptador read-only de correlación sobre stores existentes, comenzando por A1-A4 y A5, con rechazo de cero/múltiples candidatos, request cruzado, digest distinto, review sin binding, decisión no aprobada, replanificación y evidencia histórica incompleta. Después extender A6-A10, y solo entonces usar la misma interfaz para B/C y el resolvedor de progreso. Mantener current_route_phase_id como UNRESOLVED cuando no exista evidencia completa.
