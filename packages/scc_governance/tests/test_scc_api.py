@@ -1513,5 +1513,108 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(calls[0]["acceptor_principal"].principal_id, "trusted-scc-acceptor")
 
 
+    def test_route_a_http_acceptance_reuses_real_sqlite_decision_after_finalizer_interruption(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from scc_core.design_standard import DesignStandardStore
+
+        database = str(Path(self.temp.name) / "scc.sqlite3")
+        design = DesignStandardStore(database)
+        snapshot_id = "snapshot-durable-a12"
+        snapshot_digest = "c" * 64
+        acceptance_evidence = {
+            "verification_id": "verification-durable-a12",
+            "authorization_id": "authorization-durable-a12",
+            "intent_id": "intent-durable-a12",
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
+        }
+        with sqlite3.connect(database) as conn:
+            conn.execute(
+                "INSERT INTO projects(project_id,name,description,status,created_at) VALUES(?,?,?,?,?)",
+                ("project-durable-a12", "A12 recovery test", "test fixture", "ACTIVE", "2026-12-28T00:00:00Z"),
+            )
+            conn.execute(
+                "INSERT INTO design_snapshots(snapshot_id,project_id,route,revision,digest,manifest_json,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+                (snapshot_id, "project-durable-a12", "A", 1, snapshot_digest, "{}", "VERIFIED", "snapshot-owner", "2026-12-28T00:00:00Z"),
+            )
+            conn.execute(
+                "INSERT INTO design_verifications(verification_id,snapshot_id,snapshot_digest,authorization_id,intent_id,evidence_json,verified_by,created_at) VALUES(?,?,?,?,?,?,?,?)",
+                ("verification-durable-a12", snapshot_id, snapshot_digest, "authorization-durable-a12", "intent-durable-a12", "{}", "execution-verifier", "2026-12-28T00:00:00Z"),
+            )
+
+        principal = AuthenticatedPrincipal(
+            "scc-acceptor-durable", frozenset({"design:accept"}), "trusted-test-issuer"
+        )
+        body = {
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
+            "result": "ACCEPTED",
+            "evidence": acceptance_evidence,
+        }
+
+        def build_app_with_fresh_store():
+            return create_app(
+                self.service,
+                "unit-test-token",
+                principal_resolver=lambda _env: principal,
+                design_standard_store=DesignStandardStore(database),
+            )
+
+        self.app = build_app_with_fresh_store()
+        with patch(
+            "scc_core.route_a_a12.finalize_route_a_acceptance",
+            side_effect=RuntimeError("simulated process interruption after durable acceptance"),
+        ):
+            interrupted, interrupted_payload = self.request(
+                "POST", "/v1/design/acceptance", body, principal="trusted-acceptance-request"
+            )
+        self.assertEqual(interrupted["status"], "500 Internal Server Error")
+        self.assertEqual(interrupted_payload["error"], "internal_error")
+
+        # A new store/app instance models a process restart; the decision is
+        # read back from the actual SQLite file, not a test double.
+        persisted = DesignStandardStore(database)
+        with sqlite3.connect(database) as conn:
+            rows = conn.execute(
+                "SELECT acceptance_id,result,accepted_by FROM design_acceptance WHERE snapshot_id=?",
+                (snapshot_id,),
+            ).fetchall()
+        self.assertEqual(len(rows), 1)
+        acceptance_id, result, accepted_by = rows[0]
+        self.assertEqual(result, "ACCEPTED")
+        self.assertEqual(accepted_by, principal.principal_id)
+        self.assertEqual(persisted.get_acceptance(acceptance_id=acceptance_id)["evidence"], acceptance_evidence)
+
+        self.app = build_app_with_fresh_store()
+        recovered_result = SimpleNamespace(
+            verification_id="verification-durable-a12",
+            acceptance_id=acceptance_id,
+            phase_evidence_id="phase-evidence-durable-a12",
+            phase_digest_sha256="d" * 64,
+        )
+        with patch(
+            "scc_core.route_a_a12.finalize_route_a_acceptance",
+            return_value=recovered_result,
+        ) as finalizer:
+            recovered, recovered_payload = self.request(
+                "POST", "/v1/design/acceptance", body, principal="trusted-acceptance-request"
+            )
+        self.assertEqual(recovered["status"], "201 Created")
+        self.assertEqual(recovered_payload["acceptance_id"], acceptance_id)
+        self.assertEqual(
+            recovered_payload["route_a_a12"]["phase_evidence_id"],
+            "phase-evidence-durable-a12",
+        )
+        self.assertEqual(finalizer.call_count, 1)
+        with sqlite3.connect(database) as conn:
+            count = conn.execute(
+                "SELECT COUNT(*) FROM design_acceptance WHERE snapshot_id=?",
+                (snapshot_id,),
+            ).fetchone()[0]
+        self.assertEqual(count, 1)
+
+
+
 if __name__ == "__main__":
     unittest.main()
