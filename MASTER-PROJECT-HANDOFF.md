@@ -2881,3 +2881,29 @@ No añadir todavía endpoints ni permisos por defecto. La API necesita un resolv
 Se añadieron notas de supersesión a `docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md` y `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md` para que las conclusiones pre-PR #26/#34 no se lean como estado actual.
 
 No se habilitó ningún endpoint, permiso, aprobación, Snapshot, preparación productiva ni dispatch.
+
+
+## Estado técnico complementario — 2026-12-28
+
+### Identidad y decisiones D3-D
+
+Se reabrió la inspección desde el HEAD de la rama y se verificó que el repositorio sí contiene `DevelopmentIdentityProvider` y su integración opcional en `create_deployment_app()`. Solo opera en entorno development y permanece desactivado en `.env.example`; no constituye el trust provider humano productivo. `WorkloadTokenVerifier` es identidad de servicio y no puede asumir autoridad humana.
+
+El servicio `GovernanceDecisionService`, `GovernanceResourceStore` y la factory `build_governance_decision_service()` ya existen y comparten el SQLiteStore canónico. No se duplicarán. La API todavía no compone la factory ni expone una ruta autenticada para decisiones de revisión exacta. El bloqueo es real: falta resolver la confianza humana de deployment y el callback de autorización por decisión/proyecto/recurso. No se inventan permisos, issuer ni roles para desbloquearlo.
+
+### Integración A6/A7 de Specification Engineering
+
+La última inspección sigue sin identificar un caller de aplicación que conecte la transición empresarial A6/A7 con `compile_and_execute_specification_engineering()`. El servicio, Agent Director, tarea nativa y worker CAYU ya existen; no se añadirá un evento artificial en `build_app()`, ni se insertará ejecución en `LifecycleGovernanceService.advance()`. El pendiente es localizar y usar el propietario real de la transición y su contrato de entrada con contexto SCC autorizado. Hasta entonces no se fabrican contexto, referencias, aprobaciones ni se dispara ejecución.
+
+### Estado de PR y CI
+
+PR #1 permanece abierta, Draft y sin merge. El HEAD verificado al inicio de esta revisión era `36193b1e834c5ec05b02d7a93c3c09eb96477f80`; no se encontró workflow asociado a ese SHA. No declarar CI verde para ese HEAD ni E2E/producción aceptados.
+
+### Secuencia de cierre pendiente
+
+1. Deployment define y opera el issuer/verifier humano y su mapping allow-list, con scope por proyecto/recurso.
+2. SCC compone la API de decisiones mediante la factory existente y el callback obligatorio; pruebas HTTP negativas/positivas y readback.
+3. Completar esquema de perfil/bundle y procedencia campo por campo; no convertir contenido parcial en autoridad.
+4. Implementar el proveedor OPC de solo lectura contra revisiones aprobadas y verificar digest, expiración, revocación y referencias.
+5. Identificar el owner real de transición A6/A7 y conectar el servicio de especificaciones existente, conservando salida DRAFT.
+6. Ejecutar CI en el SHA final y luego la aceptación E2E independiente; no activar producción antes de esos gates.
