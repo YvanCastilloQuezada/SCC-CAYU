@@ -3196,3 +3196,19 @@ En el run 52278637108 sobre HEAD c5b3f907eba083464c0d91254a93f428703c81a9:
 - CAYU App: seguía IN_PROGRESS en la última consulta.
 
 No se declara 4/4 ni E2E. La evidencia Route A histórica sin request_id no se completa por inferencia; queda sin verificar. El resolvedor global A/B/C y su integración con el contexto Copilot continúan pendientes.
+
+
+## 24.101 — Auditoría de contratos transversales y continuidad Route A (2026-12-28)
+
+HEAD de auditoría: e56539772e6ee67c0fa367c3270493d61a3e40cb. La documentación de contratos cubre los seis agentes (Copilot, Project Director, Memory Manager, QCID, Agent Selector y Prompt Director) y el séptimo elemento de enrutamiento evento→destinatarios. Los seis adaptadores existen en código y el event store persiste destinatarios, digest semántico e idempotencia. Sin embargo, el composition root de server.py crea el coordinador con un mapa de handlers vacío y no inicia TransversalAgentWorker. Los productores dedicados COPILOT_QUERY_REQUESTED, OPC_AGENT_SELECTION_REQUESTED y OPC_PROMPT_COMPILATION_REQUESTED siguen pendientes. Por tanto, los siete contratos están incorporados, pero no plenamente integrados en runtime. No afirmar operación transversal completa ni habilitar handlers ficticios.
+
+Se completó la auditoría de evidencia A1-A12 solicitada en páginas 98-99 del expediente 74. DesignStandardStore cubre evidencia canónica A1-A10; A8-A10 tienen controles específicos y A11/A12 utilizan gates SCC dedicados. Hay stores de dominio para intake, preinversión, prefactibilidad, blueprint y factibilidad; B y C tienen stores durables y bindings propios. La brecha restante es la correlación verificable entre esas fuentes, reviews/bindings, decisiones SCC y el ledger canónico, no la ausencia general de almacenamiento. En particular, A5 todavía no coteja decision_ref con la decisión SCC persistida exacta; A1-A7 no tienen correlación uniforme en accept_design_phase. No crear otro store o ledger.
+
+Documentación ampliada:
+- docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md, sección 12.
+- docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md, sección 14.9.
+- MASTER-PROJECT-HANDOFF.md, auditoría de continuidad.
+
+Validación: el HEAD e56539772e6ee67c0fa367c3270493d61a3e40cb terminó workflow 52279008987 con 4/4 jobs SUCCESS. Los documentos de esta auditoría se publicaron después; el nuevo HEAD fba7e1009a7c69d269d1002f9d53e685e5a85565 tiene workflow 52279676887 en ejecución. No transferir el PASS del HEAD anterior al nuevo SHA.
+
+Siguiente incremento técnico: correlación read-only de evidencia existente, empezando A1-A5 y especialmente la decisión SCC de A5; después A6-A10; luego resolvedor de progreso A/B/C con replanificación y reapertura. Mantener current_route_phase_id no resuelto si falta evidencia exacta y COPILOT_QUERY_REQUESTED bloqueado.
