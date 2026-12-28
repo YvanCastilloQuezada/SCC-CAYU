@@ -47,13 +47,21 @@ Configuration:
 
 ## 4. SCC route authorization
 
-The current API implementation selects the workload resolver for exactly these mutating routes:
+The current API implementation selects the workload resolver for these routes:
 - POST /v1/execution-dispatch-intents/{intent_id}/claim
 - POST /v1/execution-dispatch-intents/{intent_id}/claim-submission-recovery
 - POST /v1/execution-dispatch-intents/{intent_id}/submission-started
 - POST /v1/execution-dispatch-intents/{intent_id}/runtime-submission
+- POST /v1/design/artifacts (restricted OPC contribution path)
+- GET /v1/design/artifacts/{artifact_id} (authenticated readback)
 
-Each requires valid outer SCC bearer, verified AuthenticatedPrincipal, execution:worker, active motor/principal binding and valid intent state/fencing rules.
+Execution lifecycle routes require the outer SCC bearer, verified AuthenticatedPrincipal, `execution:worker`, active motor/principal binding and valid intent state/fencing rules.
+
+The Design Package contribution routes use separate least-privilege scopes:
+- `design:submit`: may create only `REQUIREMENTS_SPECIFICATION` with server-forced `DRAFT` status. The request must contain exactly `project_id`, `artifact_type`, `content` and `evidence_refs`. SCC derives `owner_id` from the verified workload principal. Client-supplied owner, review status, reviewer, decision, Snapshot or authorization fields are rejected.
+- `design:read`: may read one persisted artifact through `DesignStandardStore.get_artifact()`, which independently verifies the stored content digest.
+
+Both routes require the outer SCC bearer, a valid one-use workload HMAC token, an active Motor Registry binding and the exact permission. These scopes do not grant `design:manage`, `design:review`, `design:authorize-execution`, `design:verify` or `design:accept`. Human approval and acceptance continue to require the separate trusted human principal resolver.
 
 SCC derives worker ownership from issuer and principal. Request bodies are exactly: claim/recovery = lease_seconds; submission-started = fencing_token; runtime-submission = fencing_token, runtime_name, runtime_execution_id, status.
 
@@ -92,3 +100,15 @@ Fencing protects ordering and stale ownership; it is not authentication. A retry
 The branch contains the HMAC verifier, Motor Registry and API route enforcement, and the CAYU client emits workload tokens for the four lifecycle mutations. This contract does not claim production credential provisioning, key rotation/revocation operations, protected network ingress, or a successful live cross-process E2E run. Those require separate deployment evidence and acceptance.
 
 No additional identity mechanism is permitted without revising this contract and the C13 registry entry.
+
+## 9. OPC Specification Engineering contribution scope
+
+The CAYU specification coordinator submits its already-published bundle reference to the existing SCC Design Package API. The workload identity is a technical contributor, not a human reviewer.
+
+The exact workload permissions are:
+- `design:submit` for a DRAFT `REQUIREMENTS_SPECIFICATION` only.
+- `design:read` for authenticated readback and digest verification.
+
+The API must reject a workload submission that supplies `owner_id`, `review_status`, an artifact type other than `REQUIREMENTS_SPECIFICATION`, or any field outside the four-field contribution contract. The API must not route workload submissions through the human `design:manage` resolver. The existing human resolver remains authoritative for artifact review, formal review, Snapshot, execution authorization, verification and acceptance.
+
+Conformance tests must prove: successful workload submit/readback against the canonical SCC SQLite file; active Motor Registry binding; rejection of missing scopes; rejection of body-supplied ownership or elevated review status; and rejection of attempts by the same workload principal to invoke human approval/acceptance routes.
