@@ -54,6 +54,11 @@ class ApprovedGovernanceResourceResolver:
             resource_id=resource_id, revision=current["revision"],
         )
         self._verify_provenance(resource_type, binding["content"])
+        latest = self._resources.resolve_current(project_id, resource_type, resource_id)
+        if latest is None or (
+            latest["revision"], latest["content_digest"]
+        ) != (binding["revision"], binding["content_digest"]):
+            raise AuthorizationError("governance resource changed during resolution")
         approval = self._store.resolve_governance_approval(
             project_id=project_id, resource_type=resource_type,
             resource_id=resource_id, revision=binding["revision"],
@@ -84,10 +89,22 @@ class ApprovedGovernanceResourceResolver:
         if resource_type == "project_profile_revision":
             for field, source in content["provenance"].items():
                 self._verify_one(source, f"provenance.{field}")
+            declared_refs = set(content.get("source_refs", []))
+            required_refs = {source["source_ref"] for source in content["provenance"].values()}
+            if declared_refs and not required_refs.issubset(declared_refs):
+                raise ValidationError("project profile source_refs omit provenance sources")
             return
         if resource_type == "preparation_bundle_revision":
             for index, agent in enumerate(content["agents"]):
                 for field, source in agent["source_provenance"].items():
                     self._verify_one(source, f"agents[{index}].source_provenance.{field}")
+                declared_refs = set(agent["source_refs"])
+                required_refs = {
+                    source["source_ref"] for source in agent["source_provenance"].values()
+                }
+                if not required_refs.issubset(declared_refs):
+                    raise ValidationError(
+                        f"agents[{index}].source_refs omit overlay provenance sources"
+                    )
             return
         validate_governance_resource(resource_type, content, project_id=content.get("project_id", ""))
