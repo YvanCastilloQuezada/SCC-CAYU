@@ -1,9 +1,15 @@
 name: Tests
 
 on:
+  # Documentation-only changes do not rerun the full four-job suite.
+  # Any code, tests, configuration or workflow change still triggers CI.
   pull_request:
+    paths-ignore:
+      - '**/*.md'
     branches: [main, feature/opc-agent-catalog-v1, 'integration/**', 'architecture/**', 'feat/**']
   push:
+    paths-ignore:
+      - '**/*.md'
     branches: [main, feature/opc-agent-catalog-v1, feature/cayu-app-e2e, 'integration/**', 'architecture/**', 'feat/**']
 
 jobs:
