@@ -1820,7 +1820,7 @@ class SCCAPITests(unittest.TestCase):
                 principal="trusted-scc-acceptor",
             )
         self.assertEqual(response["status"], "409 Conflict")
-        self.assertEqual(payload["error"], "conflict")
+        self.assertIn("A12 A11 scope mismatch", payload["error"])
         preflight.assert_called_once()
         finalizer.assert_not_called()
         self.assertEqual(calls, [])
