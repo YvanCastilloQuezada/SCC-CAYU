@@ -116,12 +116,7 @@ def test_recipient_roles_are_validated_and_part_of_idempotent_event_content(tmp_
 def test_exact_replay_of_legacy_envelope_preserves_historical_deliveries(tmp_path):
     import json
     store = TransversalAgentEventStore(tmp_path/"scc.sqlite3")
-    event = make_event(
-        event_type="LIFECYCLE_PREPARATION_READY",
-        lifecycle_stage_id="PREPARACION_ENCARGO",
-        enterprise_stage=8,
-        route_phase_id="ESPECIFICACION_LINEA_BASE",
-    )
+    event = make_event(event_type="PHASE_UPDATED")
     store.publish(event)
     with store._db() as db:
         row = db.execute(
