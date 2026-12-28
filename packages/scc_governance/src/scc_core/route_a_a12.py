@@ -321,8 +321,16 @@ def preflight_route_a_acceptance(
         raise ConflictError("A12 persisted QCID digest is invalid")
     if qcid.get("artifact_ref") != f"cayu-evidence:{evidence['intent_id']}":
         raise ConflictError("A12 persisted QCID does not identify the exact dispatch intent")
-    if qcid["verifier_id"].strip() == verified_by:
-        raise ConflictError("A12 design verifier must differ from the independent QCID verifier")
+    if qcid["verifier_id"].strip() in {verified_by, accepted_by}:
+        raise ConflictError("A12 QCID verifier must differ from both the design verifier and SCC acceptor")
+    from .quality_director import QualityDirectorStore
+    QualityDirectorStore(database).require_independent_pass(
+        assessment_id=qcid["assessment_id"],
+        project_id=project_id,
+        artifact_ref=qcid["artifact_ref"],
+        artifact_digest=qcid["artifact_digest"],
+        verifier_id=qcid["verifier_id"].strip(),
+    )
 
     expected_acceptance_evidence = {
         "verification_id": evidence["verification_id"],
