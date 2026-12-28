@@ -169,7 +169,7 @@ def finalize_route_a_execution(
         raise ConflictError("A11 acceptance does not bind the exact persisted verification and QCID evidence")
 
     phase_evidence_id = design.record_phase(
-        project_id=project_id, route="A", phase=10, status="READY",
+        project_id=project_id, route="A", phase=11, status="READY",
         evidence={
             "request_id": request_id,
             "snapshot_id": snapshot_id,
@@ -177,7 +177,7 @@ def finalize_route_a_execution(
             "acceptance_id": acceptance_id,
         },
         recorded_by=accepted_by,
-        a11_governance_finalization=True,
+        a12_governance_finalization=True,
     )
     phase_payload = {
         "project_id": project_id, "request_id": request_id,
@@ -190,6 +190,7 @@ def finalize_route_a_execution(
     ledger._accept_verified(
         project_id=project_id, request_id=request_id, phase_id="A11",
         digest_sha256=phase_digest, decided_by=accepted_by,
+        evidence_json=json.dumps(phase_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False),
     )
     return RouteAA11Acceptance(
         verification_id=verification_id, acceptance_id=acceptance_id,
@@ -555,7 +556,7 @@ def accept_route_a_execution(
     # DesignStandard phase indexes are zero-based: phase 10 is canonical A11;
     # phase 11 is reserved for A12 continuity.
     phase_evidence_id = design.record_phase(
-        project_id=project_id, route="A", phase=10, status="READY",
+        project_id=project_id, route="A", phase=11, status="READY",
         evidence={
             "request_id": request_id,
             "snapshot_id": snapshot_id,
@@ -563,7 +564,7 @@ def accept_route_a_execution(
             "acceptance_id": acceptance_id,
         },
         recorded_by=accepted_by,
-        a11_governance_finalization=True,
+        a12_governance_finalization=True,
     )
 
     phase_payload = {
@@ -580,6 +581,7 @@ def accept_route_a_execution(
     ledger._accept_verified(
         project_id=project_id, request_id=request_id, phase_id="A11",
         digest_sha256=phase_digest, decided_by=accepted_by,
+        evidence_json=json.dumps(phase_payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False),
     )
     return RouteAA11Acceptance(
         verification_id=verification_id, acceptance_id=acceptance_id,
@@ -603,62 +605,28 @@ def finalize_route_a_continuity(
     evidence_refs: list[str],
     actor_principal: AuthenticatedPrincipal,
 ) -> RouteAA12Continuity:
-    """Close A12 from the immutable A11 acceptance; never reauthorize or redispatch."""
+    """Close A12 from immutable A11 acceptance; never reauthorize or redispatch."""
     if not isinstance(actor_principal, AuthenticatedPrincipal):
         raise AuthorizationError("A12 requires a trusted authenticated continuity principal")
     if not ({"lifecycle:continue", "lifecycle:replan"} & set(actor_principal.permissions)):
         raise AuthorizationError("A12 principal lacks lifecycle:continue or lifecycle:replan permission")
-    if continuity_decision not in {"CONTINUE", "REPLAN", "CLOSE"}:
-        raise ValidationError("A12 continuity_decision must be CONTINUE, REPLAN or CLOSE")
-    if not isinstance(evidence_refs, list) or not evidence_refs or any(
-        not isinstance(item, str) or not item.strip() for item in evidence_refs
-    ):
-        raise ValidationError("A12 evidence_refs must be a non-empty list of references")
-    if any(not isinstance(value, str) or not value.strip()
-           for value in (database, project_id, request_id)):
-        raise ValidationError("A12 database, project_id and request_id are required")
-
-    ledger = SQLiteRouteALedger(database)
-    accepted_a11 = ledger.get(
-        project_id=project_id, request_id=request_id, phase_id="A11"
-    )
-    if accepted_a11 is None or accepted_a11.state != "ACCEPTED":
-        raise ConflictError("A12 requires the accepted A11 QCID and SCC acceptance record")
     evidence = {
-        "request_id": request_id,
         "continuity_decision": continuity_decision,
-        "evidence_refs": list(evidence_refs),
-        "previous_phase_digest": accepted_a11.digest_sha256,
+        "evidence_refs": evidence_refs,
     }
-    design = DesignStandardStore(database)
-    phase_evidence_id = design.record_phase(
-        project_id=project_id,
-        route="A",
-        phase=11,
-        status="READY",
-        evidence=evidence,
-        recorded_by=actor_principal.principal_id,
-        a12_governance_finalization=True,
-    )
-    phase_payload = {
-        "project_id": project_id,
-        "request_id": request_id,
-        "phase_id": "A12",
-        "continuity_decision": continuity_decision,
-        "evidence_refs": list(evidence_refs),
-        "previous_phase_digest": accepted_a11.digest_sha256,
-        "phase_evidence_id": phase_evidence_id,
-    }
-    phase_digest = _canonical_digest(phase_payload)
-    ledger._accept_verified(
+    ledger = SQLiteRouteALedger(database)
+    a11 = ledger.get(project_id=project_id, request_id=request_id, phase_id="A11")
+    if a11 is None or a11.state != "ACCEPTED":
+        raise ConflictError("A12 requires the accepted A11 QCID and SCC acceptance record")
+    evidence["previous_phase_digest"] = a11.digest_sha256
+    record = ledger.accept_continuity_phase(
         project_id=project_id,
         request_id=request_id,
-        phase_id="A12",
-        digest_sha256=phase_digest,
+        evidence=evidence,
         decided_by=actor_principal.principal_id,
     )
     return RouteAA12Continuity(
         continuity_decision=continuity_decision,
-        phase_evidence_id=phase_evidence_id,
-        phase_digest_sha256=phase_digest,
+        phase_evidence_id=f"route-a-ledger:{project_id}:{request_id}:A12",
+        phase_digest_sha256=record.digest_sha256,
     )
