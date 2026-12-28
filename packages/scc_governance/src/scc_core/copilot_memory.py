@@ -438,28 +438,34 @@ class SCCCopilotSessionService:
         )
 
     def respond(
-        self, *, session_id: str, principal_id: str, user_message: str
+        self, *, session_id: str, principal_id: str, user_message: str,
+        idempotency_key: str | None = None,
     ):
-        # Session ownership and its persisted project scope are authoritative.
-        session = self._memory.get_session(
-            session_id=session_id, principal_id=principal_id
-        )
-        history = self._memory.get_history(
-            session_id=session_id, principal_id=principal_id
-        )
-        self._memory.append_message(
-            session_id=session_id, principal_id=principal_id,
-            role="user", content=user_message,
-        )
+        # Session ownership and persisted project scope are authoritative.
+        session = self._memory.get_session(session_id=session_id, principal_id=principal_id)
+        if idempotency_key is not None:
+            turn = self._memory.begin_turn(
+                session_id=session_id, principal_id=principal_id,
+                idempotency_key=idempotency_key, user_message=user_message,
+            )
+            if turn["state"] == "COMPLETED":
+                from .copilot import CopilotResponse
+                return CopilotResponse(turn["response_content"], (), 0)
+            history = self._memory.get_history(session_id=session_id, principal_id=principal_id)
+            history = history[:-1]  # exclude this turn's just-persisted user message
+        else:
+            history = self._memory.get_history(session_id=session_id, principal_id=principal_id)
+            self._memory.append_message(session_id=session_id, principal_id=principal_id, role="user", content=user_message)
         if session.project_id is None:
             response = self._copilot.respond(user_message, history=history)
         else:
-            response = self._copilot.respond(
-                user_message, history=history, project_id=session.project_id
-            )
+            response = self._copilot.respond(user_message, history=history, project_id=session.project_id)
         if response.content:
-            self._memory.append_message(
-                session_id=session_id, principal_id=principal_id,
-                role="assistant", content=response.content,
-            )
-        return response
+            if idempotency_key is not None:
+                self._memory.complete_turn(
+                    session_id=session_id, principal_id=principal_id,
+                    idempotency_key=idempotency_key, response_content=response.content,
+                )
+            else:
+                self._memory.append_message(session_id=session_id, principal_id=principal_id, role="assistant", content=response.content)
+        return responsee
