@@ -60,6 +60,7 @@ def build_route_a_lifecycle_service(
         route_a_blueprint_store=SQLiteBlueprintStore(database),
         route_a_feasibility_store=SQLiteFeasibilityStore(database),
         route_a_prefeasibility_store=SQLiteRouteAPrefeasibilityStore(database),
+        route_b_store=SQLiteRouteBStore(database),
     )
 
 
@@ -176,6 +177,7 @@ def build_route_c_lifecycle_service(
         route_c_contracts=route_c_contracts,
         route_c_authorization_service=authorization_service,
         route_c_store=route_c_store,
+        route_b_store=SQLiteRouteBStore(lifecycle_database),
     )
 
 
