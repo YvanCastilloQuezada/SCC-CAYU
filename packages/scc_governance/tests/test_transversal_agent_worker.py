@@ -43,5 +43,49 @@ class TransversalAgentWorkerTests(unittest.TestCase):
             self.assertEqual(worker.run_once().scanned, 0)
             self.assertEqual(calls.count("QCID"), 0)
 
+    def test_worker_recovers_only_explicitly_stale_running_deliveries(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            store = TransversalAgentEventStore(Path(tmp) / "scc.sqlite3")
+            coordinator = TransversalAgentCoordinator(
+                store, {role: (lambda event: {"ok": True}) for role in AGENT_ROLES},
+            )
+            coordinator.enqueue(make_event("e1"))
+            self.assertTrue(store.claim("e1", "QCID"))
+            worker = TransversalAgentWorker(coordinator, worker_id="worker-recovery")
+            self.assertEqual(worker.run_once().scanned, 0)
+            recovered = worker.recover_interrupted(older_than="2999-01-01T00:00:00+00:00")
+            self.assertEqual(recovered, 1)
+            batch = worker.run_once()
+            self.assertEqual(batch.completed, 6)
+            self.assertEqual(store.list_deliveries("e1")[5].state, "SUCCEEDED")
+
+    def test_two_workers_cannot_execute_the_same_delivery_twice(self):
+        import threading
+        import time
+        with tempfile.TemporaryDirectory() as tmp:
+            store = TransversalAgentEventStore(Path(tmp) / "scc.sqlite3")
+            calls = []
+            lock = threading.Lock()
+            def handler(event):
+                time.sleep(0.02)
+                with lock:
+                    calls.append(event.event_id)
+                return {"ok": True}
+            coordinator = TransversalAgentCoordinator(
+                store, {role: handler for role in AGENT_ROLES},
+            )
+            coordinator.enqueue(make_event("e1"))
+            workers = [
+                TransversalAgentWorker(coordinator, worker_id=f"worker-{i}")
+                for i in range(2)
+            ]
+            threads = [threading.Thread(target=worker.run_once) for worker in workers]
+            for thread in threads: thread.start()
+            for thread in threads: thread.join(timeout=5)
+            self.assertTrue(all(not thread.is_alive() for thread in threads))
+            self.assertEqual(len(calls), 6)
+            self.assertEqual(len(set(calls)), 1)
+            self.assertTrue(all(item.state == "SUCCEEDED" for item in store.list_deliveries("e1")))
+
 if __name__ == "__main__":
     unittest.main()
