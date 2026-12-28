@@ -3221,3 +3221,20 @@ Se añadió `scc-transversal-worker` a `compose.yaml`, bajo el perfil opt-in `tr
 La identidad del worker se fija como `scc-transversal-worker-01`; el factory canónico es `opc_agents.transversal_runtime:build_transversal_coordinator`. El perfil requiere que el archivo `.env` contenga `SCC_MODEL_BASE_URL`, `SCC_MODEL_NAME` y las credenciales/proveedor que requiera el gateway. Si no existe proveedor o el modelo no está disponible, el proceso debe fallar al iniciar. No se añadió fallback simulado.
 
 **Activación deliberada:** `docker compose --profile transversal-worker up -d scc scc-transversal-worker`. No activar todavía en entorno productivo: el productor de preparación real no está inyectado en la composición normal de `create_deployment_app()`, y la publicación Copilot requiere resolver fase/etapa autoritativas. El worker no inventa eventos; permanece sin trabajo hasta que SCC publique uno. No hay ejecución CAYU, autorización ni dispatch en este perfil.
+
+## Validación de dominio y resolución de recursos aprobados D3-D — 2026-12-28
+
+En `packages/scc_governance/src/scc_core/governance_resource_schemas.py` se incorporaron validadores estrictos v1.0.0 para `project_profile_revision` y `preparation_bundle_revision`. Rechazan campos faltantes/no admitidos, tipos inválidos, ámbito de proyecto incorrecto, agentes duplicados, overlays incompletos y procedencia incompleta. `GovernanceResourceStore.validate_revision()` lee una revisión inmutable, verifica su digest y ejecuta el validador correspondiente; `create_revision()` conserva compatibilidad para almacenar borradores/históricos, sin convertirlos en recursos aptos para consumo.
+
+Se añadió `ApprovedGovernanceResourceResolver`, que exige el SQLiteStore canónico, el mismo GovernanceResourceStore y un `source_resolver` confiable inyectado. Comprueba revisión vigente, digest, esquema, referencias de procedencia, digest de fuente declarado y aprobación viva para la misma revisión/digest. Relee la revisión actual antes de devolver el resultado para detectar una sustitución concurrente. No aprueba, no escribe, no crea autorización ni despacha CAYU.
+
+Pruebas añadidas:
+- `tests/test_governance_resource_schemas.py`
+- `tests/test_approved_governance_resource_resolver.py`
+
+**No declarar CI verde:** al consultar GitHub Actions para el SHA `1722debae15d8a4707c484f77c9a6f3f76bf06ef`, no había runs asociados. La documentación de este incremento se agregó después; debe verificarse CI para el HEAD final.
+
+**Bloqueador de integración:** todavía no se ha identificado un source resolver de deployment que resuelva las fuentes canónicas reales de todos los campos de perfil y overlays. El resolver permanece como frontera inyectable y no está conectado al `build_lifecycle_preparation_adapter()`. No inventar un proveedor ni derivar autoridad desde HTTP, Copilot o el modelo.
+
+Siguiente trabajo: inventariar los owners y métodos reales de cada fuente de datos; implementar adaptadores de lectura por fuente; validar digest/versiones contra esos owners; luego componer el proveedor OPC con ambos recursos aprobados y las referencias inmutables de catálogo/modelo/política/herramientas. Mantener aprobación HTTP, producción, Snapshot, autorización y dispatch desactivados.
+
