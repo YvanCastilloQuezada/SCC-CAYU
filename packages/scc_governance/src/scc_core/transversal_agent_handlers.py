@@ -273,7 +273,7 @@ def build_opc_transversal_handlers(
         "PROMPT_DIRECTOR": prompt_director_handler,
     }
 
-def build_transversal_coordinator(database: str, *, opc_handlers: dict[str, Callable] | None = None):
+def build_transversal_coordinator(\n    database: str, *, opc_handlers: dict[str, Callable] | None = None,\n    copilot_handler: Callable | None = None,\n):
     """Compose the durable coordinator with the three available owner adapters.
 
     COPILOT, AGENT_SELECTOR and PROMPT_DIRECTOR remain unregistered and therefore
@@ -294,4 +294,8 @@ def build_transversal_coordinator(database: str, *, opc_handlers: dict[str, Call
                 "opc_handlers must provide exactly AGENT_SELECTOR and PROMPT_DIRECTOR"
             )
         handlers.update(opc_handlers)
+    if copilot_handler is not None:
+        if not callable(copilot_handler):
+            raise TransversalAgentError("copilot_handler must be callable")
+        handlers["COPILOT"] = copilot_handler
     return TransversalAgentCoordinator(event_store, handlers)
