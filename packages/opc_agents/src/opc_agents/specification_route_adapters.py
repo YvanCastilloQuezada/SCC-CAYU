@@ -233,6 +233,10 @@ def adapt_route_c_stage7(
             raise SpecificationRouteAdapterError(
                 "bundle workstream identity or kind differs from native C partition"
             )
+        if contribution.existing_asset_id != workstream.existing_asset_id:
+            raise SpecificationRouteAdapterError(
+                "bundle existing asset identity differs from native C workstream"
+            )
 
     source_refs = {
         ref
