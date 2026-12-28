@@ -890,6 +890,60 @@ class LifecycleGovernanceService:
             **authorization_inputs,
         )
 
+    def resolve_approved_route_b_stage(
+        self, *, credential: str, review_id: str,
+    ) -> dict[str, Any]:
+        """Resolve B evidence only when its immutable review binding matches SCC's ledger."""
+        if self.route_b_store is None:
+            raise LifecycleServiceError("Route B durable registry is not configured; fail closed")
+        try:
+            review = self.route_b_store.get_review(review_id)
+            dossier = self.route_b_store.get_dossier_for_review(review_id)
+            if not verify_route_b_dossier(dossier) or not verify_route_b_review(review, dossier):
+                raise LifecycleServiceError("persisted Route B dossier/review integrity failed")
+            if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("Route B review is not an acceptance decision")
+            binding = self.route_b_store.get_review_decision_binding(review_id)
+            decisions = self.governance_store.list_decisions(
+                credential=credential, project_id=review.project_id,
+            )
+            decision = next((item for item in decisions if item.decision_id == binding["decision_id"]), None)
+            if decision is None or decision.decision != "APPROVED" or decision.actor_type != "HUMAN":
+                raise LifecycleServiceError("Route B binding has no exact approved human SCC decision")
+            if decision.record_digest_sha256 != binding["decision_record_digest_sha256"]:
+                raise LifecycleServiceError("Route B binding decision digest does not match SCC ledger")
+            if (
+                decision.project_id != review.project_id
+                or decision.request_id != review.request_id
+                or decision.route != "B"
+                or decision.stage != review.stage
+                or decision.dossier_digest_sha256 != dossier.digest_sha256
+            ):
+                raise LifecycleServiceError("Route B SCC decision scope does not match persisted evidence")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=review.project_id,
+            )
+            transition = next((
+                item for item in transitions
+                if item.get("decision_id") == decision.decision_id
+                and item.get("route") == "B"
+                and item.get("stage") == review.stage
+                and item.get("request_id") == review.request_id
+                and item.get("dossier_digest_sha256") == dossier.digest_sha256
+                and item.get("approval_record_digest_sha256") == decision.record_digest_sha256
+            ), None)
+            if transition is None:
+                raise LifecycleServiceError("Route B evidence has no exact persisted SCC lifecycle transition")
+            return {
+                "route": "B", "stage": review.stage, "dossier": dossier,
+                "review": review, "binding": binding, "decision": decision,
+                "transition": transition,
+            }
+        except (GovernanceError, ValueError, TypeError) as exc:
+            if isinstance(exc, LifecycleServiceError):
+                raise
+            raise LifecycleServiceError(f"Route B approved evidence resolution failed: {exc}") from exc
+
     @staticmethod
     def _field(value: Any, name: str) -> Any:
         try:
