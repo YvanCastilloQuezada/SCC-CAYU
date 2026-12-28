@@ -34,11 +34,11 @@ ROUTE_A_PHASE_CONTRACTS: dict[str, tuple[str, ...]] = {
     "A5": ("A4",),  # feasibility: historical feasibility dossier
     "A6": (),  # investment decision: explicit SCC decision
     "A7": ("A3",),  # definition/planning: historical product blueprint
-    "A8": (),  # security/integration/tests: DesignStandard evidence
-    "A9": (),  # formal design review: DesignStandard review
-    "A10": (),  # baseline: DesignStandard freeze_baseline
-    "A11": (),  # execution authorization: ExecutionGovernanceStore
-    "A12": (),  # verification/acceptance/operation: readback + QCID + SCC acceptance
+    "A8": (),  # Snapshot and SCC authorization: exact Project Context Snapshot and ALLOW decision
+    "A9": (),  # dispatch and execution: exact completed CAYU intent, executor and fencing
+    "A10": (),  # results and evidence: persisted SCC verification and durable receipt
+    "A11": (),  # QCID and acceptance: independent verifier, QCID PASS and separate SCC acceptor
+    "A12": (),  # replanning and continuity: explicit decision and A11 predecessor digest
 }
 
 
