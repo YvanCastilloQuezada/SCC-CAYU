@@ -353,3 +353,5 @@ close/reopen recovery, rejection of an unknown decision ID, and rejection of
 a decision carrying a different dossier digest. The implementation is in
 code; operational acceptance remains conditional on the exact-head CI result.
 A3 review approval still does not authorize funding or dispatch.
+
+**Factory verification (2026-12-28):** added tests that exercise the supported Route A factory, confirm it wires the A3 registry to the canonical SCC database, reject an in-memory governance database, and reject an A3 registry on a separate SQLite file. These close the composition seam that the earlier lifecycle integration tests instantiated manually. Exact-head CI is pending.
