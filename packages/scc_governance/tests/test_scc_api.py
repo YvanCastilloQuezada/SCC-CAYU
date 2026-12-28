@@ -1775,5 +1775,56 @@ class SCCAPITests(unittest.TestCase):
 
 
 
+    def test_route_a_acceptance_preflight_failure_prevents_acceptance_write(self):
+        from unittest.mock import patch
+        from scc_core.errors import ConflictError
+
+        calls = []
+
+        class FileBackedDesignStore:
+            database = str(Path(self.temp.name) / "preflight.sqlite3")
+
+            def accept(self, **kwargs):
+                calls.append(kwargs)
+                raise AssertionError("acceptance write must not run after failed A12 preflight")
+
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "trusted-scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+            ),
+            design_standard_store=FileBackedDesignStore(),
+        )
+        with patch(
+            "scc_core.route_a_a12.preflight_route_a_acceptance",
+            side_effect=ConflictError("A12 A11 scope mismatch"),
+        ) as preflight, patch(
+            "scc_core.route_a_a12.finalize_route_a_acceptance"
+        ) as finalizer:
+            response, payload = self.request(
+                "POST",
+                "/v1/design/acceptance",
+                {
+                    "snapshot_id": "snapshot-preflight",
+                    "snapshot_digest": "c" * 64,
+                    "result": "ACCEPTED",
+                    "evidence": {
+                        "verification_id": "verification-preflight",
+                        "authorization_id": "authorization-preflight",
+                        "intent_id": "intent-preflight",
+                        "snapshot_id": "snapshot-preflight",
+                        "snapshot_digest": "c" * 64,
+                    },
+                },
+                principal="trusted-scc-acceptor",
+            )
+        self.assertEqual(response["status"], "409 Conflict")
+        self.assertEqual(payload["error"], "conflict")
+        preflight.assert_called_once()
+        finalizer.assert_not_called()
+        self.assertEqual(calls, [])
+
+
 if __name__ == "__main__":
     unittest.main()
