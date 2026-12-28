@@ -59,10 +59,9 @@ def build(route="A"):
 def test_bridge_builds_existing_requirements_artifact_payload(route):
     bundle, analysis, cases = build(route)
     payload = build_requirements_artifact_payload(
-        bundle, analysis, cases, owner_id="opc-agent-director"
+        bundle, analysis, cases
     )
     assert payload.artifact_type == "REQUIREMENTS_SPECIFICATION"
-    assert payload.owner_id == "opc-agent-director"
     assert payload.evidence_refs == ("discovery:source-1",)
     assert payload.content["source_bundle_digest_sha256"] == bundle.digest_sha256
     assert payload.content["verification_status"] == "PLANNED_NOT_EXECUTED"
@@ -75,7 +74,6 @@ def test_bridge_rejects_analysis_from_another_bundle():
     with pytest.raises(DesignPackageBridgeError, match="does not match"):
         build_requirements_artifact_payload(
             bundle, analyze_specification_bundle(other_bundle), cases,
-            owner_id="opc-agent-director",
         )
 
 
@@ -83,12 +81,12 @@ def test_bridge_rejects_missing_or_tampered_verification_case():
     bundle, analysis, cases = build()
     with pytest.raises(DesignPackageBridgeError, match="every acceptance criterion"):
         build_requirements_artifact_payload(
-            bundle, analysis, cases[:1], owner_id="opc-agent-director"
+            bundle, analysis, cases[:1]
         )
     changed = replace(cases[0], contribution_digest_sha256="0" * 64)
     with pytest.raises(DesignPackageBridgeError, match="digest mismatch"):
         build_requirements_artifact_payload(
-            bundle, analysis, (changed, cases[1]), owner_id="opc-agent-director"
+            bundle, analysis, (changed, cases[1])
         )
 
 
@@ -117,5 +115,5 @@ def test_bridge_rejects_blocked_bundle():
     )
     with pytest.raises(DesignPackageBridgeError, match="blocked"):
         build_requirements_artifact_payload(
-            bundle, analysis, cases, owner_id="opc-agent-director"
+            bundle, analysis, cases
         )
