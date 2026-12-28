@@ -136,7 +136,7 @@ def build_lifecycle_preparation_adapter(
             tools_ref=inputs.tools_ref,
             requested_agents=inputs.requested_agents,
             approved_prompt_policy=inputs.approved_prompt_policy,
-            require_approved_prompt_policy=require_approved_prompt_policy,
+            require_approved_prompt_policy=True,
             project_definitions=inputs.project_definitions,
             preparation=preparation,
         )
