@@ -323,3 +323,48 @@ No policy owner/evaluator was found in the inspected repository. The existing co
 
 **Implementation remains blocked.** Do not add a guessed evaluator, do not silently drop `prompt_validation_policy_ref`, and do not mark preparation ready from the existing structural checks alone. The next implementation must begin only after the policy's owner, supported schema/check vocabulary and deterministic evaluator contract are accepted. The provider omission is recorded as a defect to fix together with that integration, not by adding a metadata-only field.
 
+
+
+## 16. Auditoría de la frontera de persistencia y aprobación para Prompt Validation Policy — 2026-12-28
+
+Se inspeccionaron directamente los contratos implementados en:
+
+- `scc_core/governance_resources.py`;
+- `scc_core/governance_decision_service.py`;
+- `scc_core/approved_governance_resource_resolver.py`;
+- `scc_core/governance_resource_schemas.py`;
+- `opc_agents/approved_lifecycle_inputs.py`;
+- `opc_agents/lifecycle_preparation.py`.
+
+### Hallazgo de implementación
+
+La infraestructura reutilizable existe, pero su vocabulario está cerrado actualmente a dos tipos de recurso: `project_profile_revision` y `preparation_bundle_revision`. La restricción aparece en más de una frontera y no basta con añadir un validador:
+
+1. `GovernanceResourceStore._RESOURCE_TYPES` y el CHECK SQL de `governance_resource_revisions.resource_type` admiten sólo esos dos tipos.
+2. `GovernanceDecisionService._RESOURCE_TYPES` admite sólo esos dos tipos para decisiones APPROVE/REJECT/REVOKE.
+3. `validate_governance_resource()` no reconoce un recurso de política de validación de prompts.
+4. `ApprovedGovernanceResourceResolver._verify_provenance()` sólo tiene verificación de procedencia específica para perfil y bundle; otros tipos pasan al validador genérico, que actualmente los rechaza.
+5. `LifecyclePreparationInputs` y `LifecyclePreparationEvidence` no transportan la revisión/digest/aprobación de `prompt_validation_policy_ref`; el provider tampoco resuelve esa referencia.
+
+Por tanto, la infraestructura de revisiones/aprobaciones no soporta todavía una tercera clase de recurso. No se debe intentar almacenar la política bajo `policy_ref` ni bajo `preparation_bundle_revision`: esos campos representan contratos distintos y producirían una aprobación ambigua.
+
+### Reutilización obligatoria y cambios coordinados futuros
+
+No se requiere un nuevo store ni un ledger adicional. Si se acepta SCC Governance como owner del recurso de política, la integración debe extender coordinadamente el mismo mecanismo existente:
+
+- añadir un tipo explícito `prompt_validation_policy_revision` a la allowlist y al CHECK SQL, con migración compatible y prueba de apertura de bases existentes;
+- permitir ese tipo en el servicio de decisiones sólo después de definir la acción/policy authorization exacta para aprobarlo;
+- definir un schema cerrado, versionado y con vocabulario finito de checks; rechazar checks desconocidos, duplicados, parámetros no soportados y campos extra;
+- validar procedencia con el mismo source resolver confiable y aprobación exacta revision+digest;
+- incorporar al resultado OPC el binding exacto de la política y la evidencia por manifest/evaluator;
+- probar revocación, expiración, supersession, scope incorrecto, digest cambiado y compatibilidad SQLite.
+
+### Separación de owner y evaluator
+
+SCC Governance puede ser owner del contrato, la persistencia y la aprobación del recurso. Eso no demuestra que exista un evaluador. El evaluador debe ser una implementación determinista, versionada y explícita de los checks permitidos, no un intérprete de código ni una autoevaluación del modelo. Su ubicación de ejecución y responsabilidad de mantenimiento todavía requieren una decisión técnica registrada; no se presume que `AgentDirector`, `PromptTestResult`, el evaluador de competencia o `OpportunityEvaluationPolicy` puedan asumir ese rol.
+
+### Decisión de esta auditoría
+
+No se modificó el código de runtime ni se añadió un tercer tipo sin tener definido el schema/check vocabulary y el evaluator contract. Se confirma un defecto concreto: el bundle v1.0.0 exige `prompt_validation_policy_ref`, pero no existe una ruta implementada para resolverlo como recurso aprobado ni para evaluarlo. La preparación debe permanecer fail-closed y no puede declararse lista para revisión SCC basándose sólo en checks estructurales.
+
+**Siguiente incremento:** definir y aprobar el contrato v1 de `prompt_validation_policy_revision` (campos, checks permitidos, semantics y evaluator ownership); después implementar en un único cambio coordinado la migración/allowlists, validación, decisión, resolución, evaluación, evidence binding y pruebas negativas. No activar lifecycle preparation, worker, Snapshot, autorización ni dispatch productivo.
