@@ -256,8 +256,8 @@ El adaptador:
 - incorpora requisitos, criterios de aceptación, métodos, prioridades, dependencias, componentes, referencias y digests de contribución en `requirements_traceability`;
 - conserva decisiones de workstream y el encadenamiento del predecessor C6 mediante el constructor nativo `build_route_c_dossier()`.
 
-**Límite de identidad:** el contrato nativo `RouteCWorkstream` no dispone de un campo dedicado para el ID de activo. El adaptador conserva `existing_asset_id` del bundle como procedencia de cada requisito, pero no afirma haberlo contrastado con un registro nativo de activos. Esa verificación requiere ampliar el contrato nativo con una referencia de activo explícita o aportar un registro autoritativo; no se inventa esa equivalencia.
+**Identidad de activos:** se amplió `RouteCWorkstream` con `existing_asset_id`. Los workstreams EXISTING y SHARED deben declarar un ID de activo; los NEW no pueden declarar uno. El adaptador compara el ID de cada contribución con el ID del workstream nativo correspondiente y rechaza divergencias. Esta comprobación garantiza consistencia entre bundle y contrato nativo, pero no sustituye la resolución del ID contra un catálogo maestro de activos si ese catálogo aún no está conectado.
 
 El adaptador no decide ni cambia workstreams, no genera decisiones SCC, no crea Snapshot, no concede autorización ni ejecuta dispatch. C1–C6 deben existir y C6 debe estar aceptado para que el constructor nativo permita C7.
 
-Se añadieron pruebas de integración positiva sobre una cadena C1–C6 aceptada, rechazo de etapa distinta de C7 y rechazo de evidencia ausente. El estado final depende de CI sobre el HEAD que contiene esta implementación.
+Se añadieron pruebas de integración positiva sobre una cadena C1–C6 aceptada, rechazo de etapa distinta de C7, rechazo de evidencia ausente y rechazo de identidad de activo divergente. El estado final depende de CI sobre el HEAD que contiene esta implementación.
