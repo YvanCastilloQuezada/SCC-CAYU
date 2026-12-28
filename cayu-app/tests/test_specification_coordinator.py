@@ -157,6 +157,8 @@ def test_multi_agent_plan_is_assembled_and_published_with_verified_readback():
         assert receipt["requirement_count"] == 2
         assert receipt["verification_case_count"] == 2
         assert receipt["verification_plan_contract"] == "scc.specification.verification-plan.v1"
+        assert receipt["consistency_status"] == "CONSISTENT"
+        assert len(receipt["consistency_digest_sha256"]) == 64
         artifact_id = receipt["artifact_id"]
         stored_content, stored_metadata = app.artifacts.records[artifact_id]
         published = __import__("json").loads(stored_content)
