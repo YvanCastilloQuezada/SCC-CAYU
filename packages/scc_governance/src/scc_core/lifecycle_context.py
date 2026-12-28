@@ -459,8 +459,8 @@ class LifecycleContextAssembler:
             or progress.get("next_phase_id") != target_phase_id
         ):
             raise LifecycleContextError(
-                f"{target_phase_id} is not the next SCC-eligible phase; "
-                f"next_phase_id={progress.get('next_phase_id')}"
+                f"{target_phase_id} is not eligible for specification context; "
+                f"status={progress.get('status')}, next_phase_id={progress.get('next_phase_id')}"
             )
         progress_phases = progress.get("phases")
         if (
