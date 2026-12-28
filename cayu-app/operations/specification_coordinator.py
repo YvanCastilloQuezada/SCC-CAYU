@@ -339,6 +339,13 @@ async def execute_specification_plan(
         "artifact_id": artifact_id,
         "artifact_store_id": artifact_store.id,
         "scc_design_artifact_id": design_artifact_id,
+        "scc_design_artifact_content_digest_sha256": hashlib.sha256(json.dumps(
+            payload["scc_design_artifact_request"]["content"],
+            ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")).hexdigest(),
+        "scc_design_artifact_evidence_refs": sorted(set(
+            payload["scc_design_artifact_request"]["evidence_refs"]
+        )),
         "scc_design_artifact_persisted": design_artifact_id is not None,
         "content_digest_sha256": content_digest,
         "contribution_count": len(contributions),
