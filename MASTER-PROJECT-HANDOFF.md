@@ -3316,3 +3316,8 @@ No se modificó runtime ni se ejecutaron pruebas en este incremento. Preparació
 ## Contrato técnico Prompt Validation Policy v1 — 2026-12-28
 
 Se añadió `docs/contracts/PROMPT-VALIDATION-POLICY-V1.md`. El contrato toma como base los nueve controles reales que hoy emite `AgentDirector.compile_prompt()` y establece un vocabulario cerrado, evaluación independiente del resultado estructural del generador, binding exacto de la revisión aprobada en SCC, evidencia determinista y gate fail-closed. Se documentan las pruebas negativas y de migración SQLite requeridas. Estado: propuesta técnica pendiente de aprobación SCC e implementación; no se modificó runtime ni se habilitó preparación productiva.
+
+
+## Prompt Validation Policy v1 — implementación SCC parcial
+
+Se implementó el validador de schema cerrado en SCC, el tipo de recurso `prompt_validation_policy_revision` en el mismo GovernanceResourceStore, la migración transaccional de su CHECK SQLite, la admisión del tipo por GovernanceDecisionService (sin permisos por defecto; sigue requiriendo el authorization_resolver del host) y la verificación de provenance por ApprovedGovernanceResourceResolver. Se añadieron pruebas para validación y persistencia. Estado: código y tests authored; ejecución/CI aún no acreditados. Falta evaluator OPC determinista, binding en LifecyclePreparationInputs/Evidence, gate fail-closed de todos los manifests y pruebas integradas de aprobación/revocación/expiración/supersession. No habilitar preparación ni producción.
