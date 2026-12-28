@@ -124,3 +124,68 @@ def test_lifecycle_request_fails_closed_without_workload_credentials():
 def test_partial_workload_configuration_is_rejected():
     with pytest.raises(ValueError, match="provided together"):
         make_client(workload_motor_id="")
+
+def test_design_artifact_submission_uses_authenticated_workload_transport():
+    import asyncio
+
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"artifact_id":"design-artifact-01","status":"RECORDED"}'
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["method"] = request.get_method()
+        captured["headers"] = {
+            key.lower(): value for key, value in request.header_items()
+        }
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return Response()
+
+    payload = {
+        "project_id": "PROJECT-01",
+        "artifact_type": "REQUIREMENTS_SPECIFICATION",
+        "content": {"source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": ["evidence:intake-01"],
+    }
+
+    with patch("opc_agents.scc_dispatch.urlopen", fake_urlopen):
+        result = asyncio.run(client.record_design_artifact(payload))
+
+    assert result == {"artifact_id": "design-artifact-01", "status": "RECORDED"}
+    assert captured["url"] == "http://127.0.0.1:11802/v1/design/artifacts"
+    assert captured["method"] == "POST"
+    assert captured["headers"]["authorization"] == "Bearer service-token"
+    assert captured["headers"]["x-scc-workload-token"].count(".") == 2
+    assert captured["headers"]["content-type"] == "application/json"
+    assert captured["body"] == payload
+    assert "owner_id" not in captured["body"]
+    assert captured["timeout"] == client.timeout_seconds
+
+
+def test_design_artifact_submission_rejects_payload_outside_opc_contract():
+    import asyncio
+
+    client = make_client()
+    invalid_payload = {
+        "project_id": "PROJECT-01",
+        "artifact_type": "REQUIREMENTS_SPECIFICATION",
+        "content": {"source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": [],
+        "owner_id": "attacker-selected-owner",
+    }
+
+    with pytest.raises(SCCDispatchAPIError, match="fields do not match"):
+        asyncio.run(client.record_design_artifact(invalid_payload))
+
