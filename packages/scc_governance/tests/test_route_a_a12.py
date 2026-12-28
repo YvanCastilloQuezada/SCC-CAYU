@@ -357,7 +357,7 @@ def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_pat
             }
 
         def record_phase(self, **kwargs):
-            assert kwargs["phase"] == 10
+            assert kwargs["phase"] == 11
             assert kwargs["recorded_by"] == "scc-acceptor"
             return "phase-evidence-finalize"
 
