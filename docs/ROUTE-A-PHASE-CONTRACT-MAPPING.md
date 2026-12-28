@@ -267,3 +267,10 @@ This closes the read-after-write integrity gap in the coordinator. It does not y
 Added `finalize_route_a_execution()` as the closeout path after the existing authenticated `POST /v1/design/verifications` and `POST /v1/design/acceptance` operations. It consumes the immutable verification and acceptance IDs, reads both records from the canonical DesignStandard SQLite store, derives the verifier identity only from the persisted verification, and requires the current trusted `design:accept` principal to match the persisted acceptance actor. It validates the exact project/request/Snapshot/authorization/intent scope, the accepted decision, independent actors and QCID lineage, then writes A12 phase evidence and the existing Route A ledger record. It does not create a new endpoint, identity provider, store, queue, authorization, Snapshot or dispatch.
 
 Tests cover successful finalization from independently persisted decision records and rejection when the authenticated finalizer differs from the persisted acceptor. This is a service-level composition contract; a production application caller and cross-process HTTP E2E remain to be demonstrated. The existing all-green CI run #3716 validates the preceding HEAD `8380083`; the new commits require their own CI run.
+
+
+### A12: vinculación canónica del proyecto y dispatch — 2026-12-28
+
+El finalizador ahora lee el Snapshot por `snapshot_id + project_id`, comprueba Route A y digest, y recupera autorización e intent desde `ExecutionGovernanceStore`. Valida que ambos registros pertenezcan al proyecto, al Snapshot y al digest exactos, y que el intent consuma la autorización indicada. Código: `f8b44c5a1194a6d2ec5ea80f3c1c77b852eaeee4`; pruebas adaptadas: `c230fbabef5b225e3e270adfaed1f9938b450129`.
+
+Pendiente: verificar con evidencia A10/A11 que el `request_id` de la finalización sea propietario del Snapshot/ejecución. Hasta entonces, el vínculo proyecto-Snapshot-dispatch está reforzado, pero el scope proyecto-solicitud no está cerrado. No habilitar caller HTTP ni declarar A12 terminado.
