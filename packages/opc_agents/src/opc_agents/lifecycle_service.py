@@ -478,6 +478,42 @@ class LifecycleGovernanceService:
         except (GovernanceError, ValueError, TypeError) as exc:
             raise LifecycleServiceError(f"approved Stage 3 recovery failed: {exc}") from exc
 
+    def build_route_a_stage4_feasibility(
+        self,
+        *,
+        credential: str,
+        blueprint_id: str,
+        review_id: str,
+        decision_id: str,
+        native_input: Any,
+    ) -> Any:
+        """Build Stage 4 only from the exact durable, SCC-approved Stage 3."""
+        from .feasibility import FeasibilityInput, build_feasibility_dossier
+
+        if not isinstance(native_input, FeasibilityInput):
+            raise LifecycleServiceError("Route A Stage 4 requires native FeasibilityInput")
+        blueprint, review = self.resolve_approved_route_a_stage3(
+            credential=credential,
+            blueprint_id=blueprint_id,
+            review_id=review_id,
+            decision_id=decision_id,
+        )
+        if (native_input.project_id, native_input.request_id) != (
+            blueprint.project_id, blueprint.request_id
+        ):
+            raise LifecycleServiceError(
+                "Route A Stage 4 input differs from the recovered Stage 3 project/request"
+            )
+        bound_input = replace(
+            native_input, blueprint=blueprint, stage3_review=review,
+        )
+        try:
+            return build_feasibility_dossier(bound_input)
+        except (TypeError, ValueError) as exc:
+            raise LifecycleServiceError(
+                f"Route A Stage 4 native feasibility construction failed: {exc}"
+            ) from exc
+
     def authorize_route_c_stage_11(self, **authorization_inputs: Any) -> RouteCAuthorizationResult:
         """Prepare the SCC authorization and intent needed to build final C11.
 
