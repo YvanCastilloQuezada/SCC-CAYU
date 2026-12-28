@@ -1,7 +1,8 @@
-"""Recuperación extendida para fases A1-A11 del ledger SQLite.
+"""Low-level SQLite ledger persistence regressions.
 
-Demuestra que SQLiteRouteALedger sobrevive interrupciones entre fases
-y permite reanudar sin duplicar registros.
+These tests exercise the private insertion primitive in subprocesses. They do
+NOT prove canonical Route A evidence gates, authorization, Snapshot binding,
+QCID, or A12 acceptance. Those require dedicated integration tests.
 """
 import json
 import subprocess
@@ -10,7 +11,7 @@ import pytest
 from pathlib import Path
 
 
-def test_ledger_survives_interruption_between_phases(tmp_path):
+def test_internal_ledger_insertion_survives_process_interruption(tmp_path):
     """
     Aceptar fases A1-A5 en proceso 1, interrumpir,
     reanudar A6-A10 en proceso 2.
@@ -103,7 +104,7 @@ for r in records:
         assert f"{phase}:ACCEPTED" in all_phases[i]
 
 
-def test_ledger_idempotent_accept(tmp_path):
+def test_internal_ledger_insertion_is_idempotent(tmp_path):
     """
     Aceptar la misma fase dos veces no duplica el registro.
     """
@@ -176,7 +177,7 @@ print(f"COUNT:{row[0]}")
     assert "COUNT:1" in result.stdout
 
 
-def test_ledger_rejects_phase_without_predecessor(tmp_path):
+def test_internal_ledger_insertion_rejects_missing_predecessor(tmp_path):
     """
     Intentar aceptar A3 sin A2 aceptado debe fallar.
     """
@@ -218,12 +219,10 @@ except RouteALedgerError as e:
     assert "A2" in result.stdout
 
 
-def test_a11_survives_process_restart(tmp_path):
-    """
-    A11 (autorización de ejecución) sobrevive reinicio de proceso.
-    """
-    # Este test requiere setup completo de A1-A10 + snapshot
-    # Por ahora, verificamos que el ledger de A11 es accesible tras reinicio
+def test_internal_ledger_seeded_records_survive_process_restart(tmp_path):
+    """Readback only: seeded internal records are durable; this is NOT an A11 gate test."""
+    # This deliberately seeds the private primitive and does not create an
+    # authorization or Snapshot. It must not be counted as canonical A11 coverage.
     db = tmp_path / "ledger_a11.sqlite3"
     project_id = "proj-a11"
     request_id = "req-a11"
