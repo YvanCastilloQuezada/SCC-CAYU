@@ -368,3 +368,8 @@ SCC Governance puede ser owner del contrato, la persistencia y la aprobación de
 No se modificó el código de runtime ni se añadió un tercer tipo sin tener definido el schema/check vocabulary y el evaluator contract. Se confirma un defecto concreto: el bundle v1.0.0 exige `prompt_validation_policy_ref`, pero no existe una ruta implementada para resolverlo como recurso aprobado ni para evaluarlo. La preparación debe permanecer fail-closed y no puede declararse lista para revisión SCC basándose sólo en checks estructurales.
 
 **Siguiente incremento:** definir y aprobar el contrato v1 de `prompt_validation_policy_revision` (campos, checks permitidos, semantics y evaluator ownership); después implementar en un único cambio coordinado la migración/allowlists, validación, decisión, resolución, evaluación, evidence binding y pruebas negativas. No activar lifecycle preparation, worker, Snapshot, autorización ni dispatch productivo.
+
+
+### Contrato técnico v1 redactado — 2026-12-28
+
+Se creó `docs/contracts/PROMPT-VALIDATION-POLICY-V1.md`. El contrato deriva sus nueve check IDs de las condiciones existentes en `AgentDirector.compile_prompt()` y exige que el evaluator los recalcule sobre el manifest, no que confíe en `PromptTestResult`. Define schema cerrado, binding exacto de aprobación SCC, entrada/salida tipada, digest determinista, gate fail-closed y pruebas negativas. Es una propuesta técnica, no una aprobación de gobierno ni una implementación. No se cambió runtime.
