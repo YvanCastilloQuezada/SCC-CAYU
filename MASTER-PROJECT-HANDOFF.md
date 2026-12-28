@@ -2988,3 +2988,12 @@ Se añadieron pruebas HTTP que comprueban ambos bindings de identidad, rechazan 
 ### Corrección estructural de pruebas API A12 — 2026-12-28
 
 Durante la revisión posterior se detectó que el guard `if __name__ == "__main__": unittest.main()` había quedado antes de los nuevos métodos de prueba en `test_scc_api.py`. Se movió al final del archivo para que los métodos permanezcan dentro de `SCCAPITests` y el módulo conserve una estructura Python válida. Commit: `133a1a15cd60bcb91ed6ad5e891d77f360a36118`. La corrección está versionada; falta CI sobre el HEAD resultante.
+
+
+### A12 exige principales autenticados — 2026-12-28
+
+Se endureció `accept_route_a_execution()`: dejó de aceptar `verified_by` y `accepted_by` como cadenas arbitrarias. Ahora requiere dos `AuthenticatedPrincipal` distintos, uno con `design:verify` y otro con `design:accept`; los IDs persistidos se derivan de `principal_id`. Se añadieron pruebas para rechazar strings, permisos ausentes y colapso de roles. El docstring aclara que esos DTO deben provenir del `principal_resolver` confiable del host; construirlos desde datos del request no autentica al actor.
+
+Esta mejora cierra la aceptación de strings directos en el contrato Python, pero **no completa el wiring de aplicación**: no se ha localizado un caller de producción que recupere dos identidades autenticadas y componga el coordinador. Tampoco convierte `AuthenticatedPrincipal` en un mecanismo de autenticación por sí mismo. No se añadió endpoint, proveedor de identidad ni permiso nuevo. CI queda pendiente para el HEAD resultante.
+
+Commits de código y pruebas: `2e344af1bcbc8152991ed51d3ed306a444772fd9`, `6dc757a4fc20522c7bc2244df5801817add23c88`, `868f8c4480d15751f0358f088c312762e276f342`, `febe75665a3efbe9a14b8ee679b63adc7a5cd659`.
