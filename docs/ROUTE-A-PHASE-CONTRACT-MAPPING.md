@@ -253,3 +253,10 @@ CI del commit `63f65fa7da542a76e8107061b03e7e3b49fd85ad` encontró un error de c
 ### Correcciones CI: retorno de rutas Design y validación del ledger — 2026-12-28
 
 La ejecución #3697 pasó la colección y reportó 5 fallos (801 tests aprobados, 48 subtests): tres pruebas de validación de identidad invocaban `accept()` genérico con A12, pero ese entrypoint ahora bloquea correctamente A1–A12 antes de validar campos; las pruebas se ajustaron para probar validación de campos en `_accept_verified()`, la primitiva interna usada por gates especializados. Los otros dos fallos mostraron que las rutas `/v1/design/*` y QCID procesaban la operación pero luego caían en el router genérico y terminaban como 404. Se añadió retorno WSGI inmediato tras completar esas rutas, preservando autenticación, permisos y validaciones. Commits de código: `4a8bc59d15cd2cfbd949c9d78f0d1276fa133470` (retorno API) y `9899cee25799c5bb6220acf16fb9aed4c3229614` (prueba de validación). No se relajó el bloqueo A1–A12 ni la separación de actores. CI del HEAD posterior pendiente.
+
+
+## A12 durable decision readback — 2026-12-28
+
+A12 now performs an explicit readback of both immutable governance decisions from the canonical SCC SQLite database before writing phase-11 evidence to the Route A ledger. `DesignStandardStore.get_execution_verification()` and `get_acceptance()` return the persisted scope, digest, evidence and actor. `accept_route_a_execution()` compares those values against the exact Snapshot, authorization, dispatch intent, QCID evidence, verifier principal and independent acceptor principal supplied to the coordinator. A missing or mismatched persisted record fails closed; the generic ledger entrypoint remains unable to accept A12.
+
+This closes the read-after-write integrity gap in the coordinator. It does not yet establish an application-level caller that composes two separately authenticated HTTP decisions into A12, nor a live cross-process restart test against the production deployment. Existing restart tests use a controlled store double to simulate a crash after durable writes; they are not a production E2E claim. Production remains disabled.
