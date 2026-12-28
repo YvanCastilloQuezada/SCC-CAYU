@@ -483,10 +483,12 @@ async def publish_a7_specification_artifacts_from_scc(
     normalized: dict[str, dict[str, Any]] = {}
     for artifact_type, required in expected_fields.items():
         content = artifact_proposals.get(artifact_type)
-        if not isinstance(content, dict) or required - set(content):
+        if not isinstance(content, dict) or set(content) != required:
+            missing = required - set(content) if isinstance(content, dict) else required
+            unsupported = set(content) - required if isinstance(content, dict) else set()
             raise SpecificationCoordinationError(
-                f"{artifact_type} proposal is missing typed fields: "
-                f"{sorted(required - set(content) if isinstance(content, dict) else required)}"
+                f"{artifact_type} proposal fields differ from its typed contract; "
+                f"missing={sorted(missing)}, unsupported={sorted(unsupported)}"
             )
         if not all(content.get(field) not in (None, "", [], {}) for field in required):
             raise SpecificationCoordinationError(
