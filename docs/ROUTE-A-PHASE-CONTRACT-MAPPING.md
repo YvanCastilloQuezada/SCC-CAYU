@@ -225,3 +225,12 @@ Corrección incorporada:
 **Límite:** el método interno `_accept_verified()` sigue siendo una primitiva de persistencia para los gates especializados; no es una API de aplicación. La protección debe mantenerse en los callers y en la futura composición autenticada. La comparación de identificadores no sustituye autenticación del principal SCC.
 
 Commits de código y prueba: `a991ed519538154db340cee0502ee72baf71a72a`, `fa80b746747effc061ca9e6c292190b5514a6904`, `0710eb4468bb3ffc90a333a4bf04149ea4a53c00` y precisión de la aserción `29541b53637efd2d8643dc9047c5a8330d7be23f`. CI del HEAD final todavía no observado; no declarar la prueba ni el pipeline aprobados.
+
+
+## A12: identidad confiable en la API existente — 2026-12-28
+
+La revisión adicional precisó un límite importante. El coordinador Python `accept_route_a_execution()` recibe `verified_by` y `accepted_by` como cadenas y, por sí solo, no autentica esos valores. Sin embargo, la API Design Standard existente sí tiene una frontera autenticada para sus operaciones constituyentes: `POST /v1/design/verifications` deriva `verified_by` de `principal_resolver` y exige `design:verify`; `POST /v1/design/acceptance` deriva `accepted_by` del principal resuelto y exige `design:accept`. El body no admite campos de identidad. `DesignStandardStore.accept()` verifica además que el aceptante sea distinto del verificador persistido.
+
+Se añadieron pruebas HTTP que comprueban ambos bindings de identidad, rechazan identidad añadida al body, rechazan falta de principal y rechazan permisos insuficientes. Esto demuestra el control de identidad de las operaciones API individuales bajo un resolver confiable; no demuestra que el coordinador A12 esté compuesto como endpoint ni que la secuencia completa se ejecute automáticamente desde la transición Route A. No se debe invocar el coordinador con strings proporcionados por un caller no confiable.
+
+**Estado:** prueba añadida en `packages/scc_governance/tests/test_scc_api.py`; ejecución CI del HEAD que contiene la prueba pendiente. No se añade endpoint ni se habilita aprobación productiva.
