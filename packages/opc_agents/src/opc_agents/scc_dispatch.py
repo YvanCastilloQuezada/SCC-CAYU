@@ -119,7 +119,8 @@ class SCCDispatchClient:
             "Authorization": f"Bearer {self.bearer_token}",
         }
         if path.endswith(("/claim", "/claim-submission-recovery",
-                          "/submission-started", "/runtime-submission")):
+                          "/submission-started", "/runtime-submission",
+                          "/v1/design/artifacts")):
             headers["X-SCC-Workload-Token"] = self._workload_token()
         if data is not None:
             headers["Content-Type"] = "application/json"
@@ -212,3 +213,23 @@ class SCCDispatchClient:
                 "status": status,
             },
         )
+
+
+    async def record_design_artifact(self, payload: dict[str, Any]) -> dict[str, Any]:
+        """Submit one specialist artifact through SCC's existing authenticated Design API."""
+        if not isinstance(payload, dict):
+            raise SCCDispatchAPIError("SCC design artifact payload must be an object")
+        required = {"project_id", "artifact_type", "content", "evidence_refs"}
+        if set(payload) != required:
+            raise SCCDispatchAPIError("SCC design artifact payload fields do not match the API contract")
+        if payload.get("artifact_type") != "REQUIREMENTS_SPECIFICATION":
+            raise SCCDispatchAPIError("Only REQUIREMENTS_SPECIFICATION is accepted from OPC")
+        content = payload.get("content")
+        if not isinstance(content, dict):
+            raise SCCDispatchAPIError("SCC design artifact content must be an object")
+        source_digest = content.get("source_bundle_digest_sha256")
+        if not isinstance(source_digest, str) or len(source_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in source_digest
+        ):
+            raise SCCDispatchAPIError("SCC design artifact requires a lowercase bundle SHA-256")
+        return await self._async_request("POST", "/v1/design/artifacts", payload)
