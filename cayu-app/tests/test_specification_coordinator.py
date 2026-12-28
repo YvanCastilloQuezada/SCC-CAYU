@@ -163,6 +163,13 @@ def test_multi_agent_plan_is_assembled_and_published_with_verified_readback():
         stored_content, stored_metadata = app.artifacts.records[artifact_id]
         published = __import__("json").loads(stored_content)
         assert published["verification_case_count"] == 2
+        artifact_request = published["scc_design_artifact_request"]
+        assert artifact_request["project_id"] == "PROJECT-COORD-01"
+        assert artifact_request["artifact_type"] == "REQUIREMENTS_SPECIFICATION"
+        assert artifact_request["evidence_refs"] == ["evidence:intake-01"]
+        assert artifact_request["content"]["source_bundle_digest_sha256"] == published["bundle_digest_sha256"]
+        assert artifact_request["content"]["verification_status"] == "PLANNED_NOT_EXECUTED"
+        assert set(artifact_request) == {"project_id", "artifact_type", "content", "evidence_refs"}
         assert {case["requirement_id"] for case in published["verification_cases"]} == {
             "FR-101", "NFR-101"
         }
