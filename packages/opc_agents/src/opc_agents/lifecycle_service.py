@@ -1,7 +1,9 @@
-"""Compatibility orchestration for historical dossier/review contracts across canonical routes A, B and C.
+"""Governed lifecycle contracts for canonical routes A, B and C.
 
-This service composes the existing dossier/review verifiers with the persistent
-Governance Gate. Route C uses twelve explicit, digest-bound integrated phase contracts by default. It does not execute CAYU tasks or authorize external side effects.
+Route A exposes twelve phase slots. A1-A10 use dossier/review contracts;
+A11/A12 are explicit dedicated SCC authorization and independent acceptance
+gates, intentionally excluded from generic dossier/review advancement.
+This service does not execute CAYU tasks or authorize external side effects.
 """
 from __future__ import annotations
 
