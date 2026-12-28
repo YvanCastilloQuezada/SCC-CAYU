@@ -180,3 +180,11 @@ Se añadió una regresión que usa `resolve_worker_project("specification")` y `
 ### Corrección del contrato de entrada del worker — 2026-12-27
 
 La prueba de descubrimiento por el CLI nativo encontró que el entry point público aceptaba argumentos opcionales de test además de `(app, stop)`. CAYU 0.28.0 valida estrictamente dos parámetros posicionales requeridos. Se separó el runner acotable de pruebas (`_run_specification_worker`) del entry point público (`run_specification_worker(app, stop)`), que delega al mismo runner y conserva TaskStore, leases y recuperación. El test de ejecución usa el helper interno; la prueba de descubrimiento carga y valida el entry point público. No se añade otro worker runtime.
+
+### Punto de entrada de aplicación OPC → SCC — 2026-12-28
+
+Se añadió `operations/specification_service.py` y se exportó `execute_specification_engineering` desde el composition root `cayu-app/app.py`. Este punto de entrada recibe el `SpecificationPromptPlan` inmutable preparado por el Project Director, construye de forma diferida `SCCDispatchClient.from_environment()` (o acepta un cliente equivalente inyectado para pruebas) y delega en el coordinador nativo existente. El recorrido exige que el recibo confirme `scc_design_artifact_persisted=true` y un `artifact_id`; además rechaza cualquier resultado que conceda aprobación, cree Snapshot o habilite ejecución.
+
+La construcción de `build_app()` sigue siendo hermética: no necesita credenciales SCC al importar ni al crear una app de pruebas. La integración no crea worker, cola, coordinador, store, endpoint ni autoridad adicionales.
+
+**Límite pendiente:** el composition root ahora expone el punto de entrada contractual, pero el Project Director todavía debe invocarlo cuando entregue el plan. El endpoint actual confirma el `artifact_id` de la escritura SCC; aún falta un readback autenticado de SCC SQLite que recupere el artefacto y verifique su digest y referencias. Las pruebas del nuevo punto de entrada deben pasar CI antes de declarar este handoff validado.
