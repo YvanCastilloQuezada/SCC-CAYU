@@ -73,6 +73,8 @@ def phase_evidence(route, phase, review_id="formal-review-1"):
             "resource_baseline": {"engineers": 2}, "change_control": "formal change board"},
     }
     result = dict(fields[phase])
+    if route == "A":
+        result["request_id"] = "request-design-test"
     result.setdefault("evidence_refs", [f"evidence:phase:{phase}"])
     if phase == 0:
         key = {"A": "new_product_case", "B": "existing_product_assessment",
@@ -487,6 +489,7 @@ def test_a11_rejects_snapshot_from_another_project_or_route(tmp_path):
             evidence={
                 "snapshot_id": snapshot.snapshot_id,
                 "snapshot_digest": snapshot.digest,
+                "request_id": "request-design-test",
                 "authorization_id": "authorization-for-other-project",
             },
             recorded_by="owner",
@@ -528,6 +531,7 @@ def test_a12_rejects_accepted_snapshot_from_another_project(tmp_path):
             evidence={
                 "snapshot_id": snapshot.snapshot_id,
                 "snapshot_digest": snapshot.digest,
+                "request_id": "request-design-test",
                 "acceptance_id": acceptance_id,
             },
             recorded_by="owner",
