@@ -744,6 +744,10 @@ class DesignStandardStore:
                 or execution_proof["runtime_execution_id"] != intent.runtime_execution_id
                 or execution_proof["terminal_status"] != "SUCCEEDED"):
             raise ConflictError("Durable reconciliation proof does not match the exact authorized execution")
+        if evidence.get("receipt_ref") != f"cayu-evidence:{intent_id}":
+            raise ConflictError("A10 receipt_ref must identify the exact CAYU dispatch intent")
+        if evidence.get("evidence_digest") != execution_proof["evidence_digest"]:
+            raise ConflictError("A10 evidence_digest must match the durable SCC reconciliation proof")
         # Validate the authorization and intent before requiring downstream QCID
         # evidence. This preserves deterministic not-found and scope errors for
         # invalid dispatch references without weakening the independent QCID gate.
