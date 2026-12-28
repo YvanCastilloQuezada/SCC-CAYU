@@ -355,3 +355,39 @@ code; operational acceptance remains conditional on the exact-head CI result.
 A3 review approval still does not authorize funding or dispatch.
 
 **Factory verification (2026-12-28):** added tests that exercise the supported Route A factory, confirm it wires the A3 registry to the canonical SCC database, reject an in-memory governance database, and reject an A3 registry on a separate SQLite file. These close the composition seam that the earlier lifecycle integration tests instantiated manually. Exact-head CI is pending.
+
+
+### 6.6 Governance identity collision discovered after A3 integration (2026-12-28)
+
+A post-integration review found that the A3 binding currently calls
+`SQLiteGovernanceStore.authorize_transition(... route="A", stage=3 ...)`,
+and then searches `lifecycle_transitions` for `route="A", stage=3`. The
+historical Route A Stage 3 Blueprint binding uses the same tuple. This means
+the current governance ledger does not distinguish the business phase
+`A3_PREFACTIBILIDAD` from the historical Stage 3 Blueprint contract, despite
+their different enterprise meanings (enterprise Stage 4 versus enterprise
+Stage 7).
+
+The existing ledger's numeric predecessor rule also treats `stage` as a
+single ordered sequence. A3 cannot safely share that numeric slot with the
+historical Blueprint stage. The prior statement that A3's route ordinal alone
+was a sufficient identity is therefore incomplete and must not be used as an
+acceptance claim.
+
+**Required correction before A4 implementation:** introduce an explicit,
+versioned phase identity in the existing governance decision/transition
+contract (for example `phase_id`) while retaining the historical `stage`
+field for backward compatibility. Migration must preserve old record digests
+and rows, assign deterministic legacy identities to existing records, include
+the new identity in new decision/transition digests, enforce predecessor order
+within the correct identity namespace, and retain exact replay/conflict
+semantics. The migration must be transactional, file-backed SQLite tested,
+and verified after close/reopen. Do not create a parallel transition ledger.
+
+A3 binding/recovery and historical Blueprint binding/recovery must then query
+and verify their own exact phase identity. Add regression tests proving both
+can coexist for the same project/request without aliasing, that wrong-phase
+bindings fail, that old records remain readable, and that replay is idempotent.
+Until this correction passes CI on the exact branch head, A3's domain/store
+implementation exists but its governance integration is not accepted as
+collision-free. A4 (enterprise Stage 5 Factibilidad) is blocked on this fix.
