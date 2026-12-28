@@ -25,4 +25,4 @@ pythonpath = ["src"]
 testpaths = ["tests"]
 
 [tool.uv.sources]
-scc-governance = { path = "../scc_governance" }
+scc-governance = { path = "../scc_governance", editable = true }
