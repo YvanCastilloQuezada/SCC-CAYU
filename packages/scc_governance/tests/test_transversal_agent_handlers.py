@@ -119,6 +119,7 @@ def test_opc_selector_and_prompt_handlers_reuse_injected_owner_apis():
         event(
             project_context=opc_context(),
             sections=[{"section_id": "api", "agent_id": "sdlc.business_analyst"}],
+            task_description="Compile API specification prompt",
             model_profile_ref="model-profile:approved-local",
             policy_ref="scc-policy:project-scoped",
             tools_ref="cayu-tools:specification",
