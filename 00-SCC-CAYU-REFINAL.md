@@ -3221,3 +3221,14 @@ Se retiró la construcción de `TransversalAgentCoordinator(transversal_store, {
 La corrección evita que eventos de preparación se persistan como si existiera coordinación efectiva cuando no hay consumidores. Pruebas nuevas cubren composición vacía, incompleta y estructura completa.
 
 Esto aún no equivale a runtime operativo: falta el composition root que construya los handlers reales de SCC, Copilot y OPC; el Dockerfile SCC no instala OPC; y el worker debe correr como proceso independiente. No se habilita producción ni se afirma E2E.
+
+
+## 24.103 — Runtime transversal: composition root y worker independiente (2026-12-28)
+
+Se implementó el composition root canónico `opc_agents.transversal_runtime:build_transversal_coordinator`: registra exactamente los seis handlers con servicios propietarios SCC/OPC. Los stores SCC reutilizan el SQLite canónico. OPC utiliza `AgentDirector` y `ContextOverlay`; Prompt Director llama `AgentDirector.compile_prompt` con tarea, contexto y refs explícitas. Copilot usa `SCCCopilot` y el gateway configurado, cuya disponibilidad/model identity se verifica al componer.
+
+Se añadió `scc-transversal-worker` como entrypoint independiente. El worker carga el factory de composición, comprueba los seis handlers y que el coordinator use la misma ruta SQLite canónica. No recupera automáticamente entregas RUNNING; exige cutoff explícito para evitar reclamar trabajo que aún pudiera estar activo. La imagen SCC instala también OPC y define el factory canónico.
+
+La integración conserva límites de autoridad: handlers de lectura/recomendación, manifiestos y asignaciones pendientes de aprobación, sin autorización ni dispatch a CAYU. El proceso HTTP y el worker son procesos separados.
+
+**Criterios todavía abiertos:** confirmar CI del SHA actual; ejecutar el worker separado con modelo configurado; validar entrega persistida y resultado, recuperación después de reinicio y concurrencia multi-proceso; verificar productores de eventos para Copilot/Agent Selector/Prompt Director. Hasta completar esas pruebas, el runtime está compuesto en código, pero no se declara E2E aceptado ni productivo.
