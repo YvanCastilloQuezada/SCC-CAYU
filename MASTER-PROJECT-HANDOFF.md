@@ -3238,3 +3238,22 @@ Pruebas añadidas:
 
 Siguiente trabajo: inventariar los owners y métodos reales de cada fuente de datos; implementar adaptadores de lectura por fuente; validar digest/versiones contra esos owners; luego componer el proveedor OPC con ambos recursos aprobados y las referencias inmutables de catálogo/modelo/política/herramientas. Mantener aprobación HTTP, producción, Snapshot, autorización y dispatch desactivados.
 
+## Proveedor de entradas OPC desde recursos D3-D aprobados — 2026-12-28
+
+Se añadió `packages/opc_agents/src/opc_agents/approved_lifecycle_inputs.py`. Convierte las revisiones aprobadas de Project Profile y Preparation Bundle en los contratos existentes `ProjectContext`, `ContextOverlay` y `LifecyclePreparationInputs`.
+
+Validaciones del proveedor:
+- ámbito exacto del proyecto y request obtenidos del contexto ensamblado por SCC;
+- vigencia temporal del bundle con timestamps ISO-8601 y zona horaria;
+- existencia de cada agente en el catálogo OPC instalado y coincidencia exacta de `catalog_version`;
+- resolución de intake existente mediante un `intake_resolver` confiable;
+- resolución obligatoria de `model_profile_ref`, `policy_ref` y `tools_ref` mediante un `capability_resolver` inyectado, que debe devolver la misma referencia, estado `APPROVED` y digest SHA-256.
+
+Pruebas añadidas en `packages/opc_agents/tests/test_approved_lifecycle_inputs.py` para mapeo tipado, catálogo incompatible, agente inexistente, referencias no resueltas y mismatch de intake.
+
+**Límite:** todavía no se conectó este proveedor a `build_lifecycle_preparation_adapter()`. No se ha identificado un resolver canónico implementado para perfiles de modelo, políticas y herramientas, ni se ha demostrado el adaptador de intake en el composition root. Por eso no se debe activar lifecycle preparation. El proveedor es una frontera fail-closed que hace explícitas esas dependencias; no reemplaza sus repositorios.
+
+También se reforzó `ApprovedGovernanceResourceResolver` para comparar autor y timestamp de cada procedencia con el registro devuelto por el source resolver, además de tipo/referencia/versión/digest.
+
+CI no se declara verde: las pruebas nuevas fueron añadidas, pero no ejecutadas localmente; los runs del HEAD final deben verificarse en GitHub Actions. PR #1 continúa abierta, Draft y sin merge. Producción, Snapshot, autorización y dispatch siguen desactivados.
+
