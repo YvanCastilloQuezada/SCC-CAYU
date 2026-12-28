@@ -2935,3 +2935,10 @@ Código y pruebas añadidos; su ejecución/CI para el HEAD actual debe confirmar
 Se modificó el `DesignStandardStore` SQLite existente: `record_artifact()` ahora serializa la comprobación e inserción con `BEGIN IMMEDIATE`. Un reintento con el mismo proyecto, tipo y digest de contenido devuelve el mismo `artifact_id` si las referencias de evidencia también coinciden. Si las referencias difieren, se devuelve conflicto. Un contenido nuevo genera una versión append-only. Se añadió una prueba de replay, conflicto de evidencia y nueva versión.
 
 **Límite:** esto solo hace idempotente la persistencia SCC. No conecta todavía el consumidor CAYU→SCC ni demuestra una escritura HTTP real. El endpoint sigue exigiendo un principal autenticado SCC con `design:manage`. La PR #1 continúa Draft; las pruebas de este incremento no se han ejecutado en este entorno.
+
+
+## 24.79 Handoff autenticado OPC → Design Package SCC — 2026-12-28
+
+Se extendió el `SCCDispatchClient` existente con `record_design_artifact()`, que reutiliza el transporte HTTP y emite el token HMAC de workload de un solo uso para el endpoint SCC existente `POST /v1/design/artifacts`. El permiso `design:manage` y el `owner_id` se resuelven en SCC; no se confía en identidad declarada por CAYU.
+
+El coordinador OPC puede recibir un `scc_design_client` inyectado y enviar el payload tras verificar el readback del bundle CAYU. El recibo registra por separado `scc_design_artifact_persisted` y `scc_design_artifact_id`. La inyección del cliente desde el composition root y la prueba HTTP/readback real siguen pendientes. La prueba de coordinador añadida utiliza un cliente simulado y no equivale a aceptación E2E.
