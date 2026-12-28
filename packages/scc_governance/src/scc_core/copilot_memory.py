@@ -99,6 +99,18 @@ class CopilotMemoryStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_copilot_messages_history
                     ON copilot_messages(session_id, sequence);
+                CREATE TABLE IF NOT EXISTS copilot_turns (
+                    session_id TEXT NOT NULL REFERENCES copilot_sessions(session_id),
+                    idempotency_key TEXT NOT NULL,
+                    user_message TEXT NOT NULL,
+                    state TEXT NOT NULL CHECK(state IN ('RUNNING','COMPLETED')),
+                    response_content TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(session_id,idempotency_key),
+                    CHECK((state='RUNNING' AND response_content IS NULL) OR
+                          (state='COMPLETED' AND response_content IS NOT NULL))
+                );
                 CREATE TRIGGER IF NOT EXISTS copilot_messages_no_update
                 BEFORE UPDATE ON copilot_messages BEGIN
                     SELECT RAISE(ABORT, 'Copilot messages are append-only');
