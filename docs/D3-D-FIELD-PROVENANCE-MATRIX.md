@@ -378,3 +378,12 @@ Se creó `docs/contracts/PROMPT-VALIDATION-POLICY-V1.md`. El contrato deriva sus
 ## 17. Implementación parcial del contrato Prompt Validation Policy v1 — 2026-12-28
 
 Se implementó en `governance_resource_schemas.py` el validador cerrado `validate_prompt_validation_policy()` y su dispatch desde `validate_governance_resource()`. Se validan schema version, project scope, evaluator ID/version, timestamps timezone-aware, intervalo, checks permitidos/únicos/obligatorios, parámetros vacíos y provenance. Se amplió `GovernanceResourceStore` con el tipo `prompt_validation_policy_revision` y migración SQLite transaccional que reconstruye únicamente la tabla de revisiones para ampliar su CHECK, preservando filas, secuencia y restricciones de inmutabilidad. `GovernanceDecisionService` acepta ese tipo bajo el authorization_resolver ya inyectado; `ApprovedGovernanceResourceResolver` verifica su provenance exacta con el source_resolver confiable. Se añadieron pruebas de schema y persistencia. No hay ejecución local de pruebas ni CI concluido en este momento. El evaluator OPC y LifecyclePreparationInputs/Evidence aún no consumen esta política; el recurso no habilita readiness por sí solo.
+
+
+## 18. Evaluador OPC y cierre de persistencia de aprobación — 2026-12-28
+
+Se añadió `packages/opc_agents/src/opc_agents/prompt_validation.py` con `PromptManifestValidator` v1.0.0. El evaluador consume una vinculación read-only de `ApprovedGovernanceResourceResolver`, exige recurso `prompt_validation_policy_revision`, revisión/digest, resolución `APPROVED_CURRENT_REVISION_READ_ONLY`, decisión exacta `APPROVE`, vigencia temporal, evaluator ID/versión y cobertura exacta de los nueve checks. Recalcula cada condición y el digest del manifest; no confía en `PromptTestResult`, no aprueba ni despacha.
+
+La inspección del camino de persistencia reveló que ampliar sólo `GovernanceDecisionService` era insuficiente: `SQLiteStore` conservaba su propio CHECK SQL y allowlist de dos tipos. Se amplió el CHECK del ledger `governance_resource_decisions` mediante migración transaccional preservando filas, índice, triggers append-only y referencias de revocación; también se amplió `resolve_governance_approval`. Se añadió prueba de aprobación exacta para el nuevo tipo. El validador de policy ahora exige el conjunto completo de nueve checks, no un subconjunto.
+
+Estado pendiente: el evaluador aún no está conectado a `GovernedAgentPreparation`/`LifecyclePreparationInputs`/`LifecyclePreparationEvidence`; por tanto no cambia readiness. CI de estos commits aún debe concluir.
