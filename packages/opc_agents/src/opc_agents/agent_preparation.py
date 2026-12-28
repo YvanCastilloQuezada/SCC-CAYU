@@ -20,6 +20,7 @@ from .agent_director import (
 )
 from .agent_lifecycle import AgentIntake
 from .agent_need_assessment import AgentNeedAnalyzer, AgentNeedAssessment
+from .prompt_validation import PromptManifestValidator, PromptValidationResult
 
 
 @dataclass(frozen=True)
@@ -29,6 +30,7 @@ class PreparedAgentWork:
     manifests: tuple[PromptManifest, ...]
     assignments: tuple[AgentAssignment, ...]
     prompt_tests: tuple[PromptTestResult, ...]
+    prompt_validation_results: tuple[PromptValidationResult, ...]
     readiness: str
     requires_scc_approval: bool = True
 
@@ -61,6 +63,9 @@ class GovernedAgentPreparation:
         tools_ref: str,
         requested_agents: Iterable[str] = (),
         project_definitions=(),
+        approved_prompt_policy: Mapping[str, object] | None = None,
+        prompt_validator: PromptManifestValidator | None = None,
+        require_approved_prompt_policy: bool = False,
     ) -> PreparedAgentWork:
         if intake.project_id != context.project_id:
             raise AgentPreparationError("intake and project context must share project_id")
@@ -75,17 +80,17 @@ class GovernedAgentPreparation:
 
         if assessment.recommendation in {"REQUEST_CLARIFICATION", "CREATE_SPECIALIST"}:
             return PreparedAgentWork(
-                assessment, decision, (), (), (), assessment.recommendation
+                assessment, decision, (), (), (), (), assessment.recommendation
             )
 
         selected = tuple(decision.selected_agents)
         if not selected:
             return PreparedAgentWork(
-                assessment, decision, (), (), (), "NO_QUALIFIED_CANDIDATE"
+                assessment, decision, (), (), (), (), "NO_QUALIFIED_CANDIDATE"
             )
         if assessment.recommendation == "COMPOSE_TEAM" and len(selected) < 2:
             return PreparedAgentWork(
-                assessment, decision, (), (), (), "TEAM_COVERAGE_INCOMPLETE"
+                assessment, decision, (), (), (), (), "TEAM_COVERAGE_INCOMPLETE"
             )
         missing = set(selected) - set(overlays)
         if missing:
@@ -97,6 +102,7 @@ class GovernedAgentPreparation:
         manifests = []
         assignments = []
         tests = []
+        policy_results = []
         for agent_id in selected:
             overlay = overlays[agent_id]
             try:
@@ -111,13 +117,38 @@ class GovernedAgentPreparation:
             if not result.passed or not self.director.verify_manifest(manifest):
                 return PreparedAgentWork(
                     assessment, decision, tuple(manifests), tuple(assignments),
-                    tuple(tests + [result]), "PROMPT_VALIDATION_FAILED"
+                    tuple(tests + [result]), tuple(policy_results), "PROMPT_VALIDATION_FAILED"
                 )
+            if require_approved_prompt_policy and approved_prompt_policy is None:
+                raise AgentPreparationError("SCC-approved prompt validation policy binding is required")
+            if approved_prompt_policy is not None:
+                validator = prompt_validator or PromptManifestValidator()
+                try:
+                    validation = validator.evaluate(
+                        approved_policy=approved_prompt_policy,
+                        manifest=manifest,
+                        project_id=context.project_id,
+                        request_id=context.request_id,
+                        agent_id=agent_id,
+                    )
+                except (ValueError, TypeError, KeyError) as exc:
+                    raise AgentPreparationError(
+                        f"SCC prompt validation policy evaluation failed: {exc}"
+                    ) from exc
+                policy_results.append(validation)
+                if not validation.passed:
+                    return PreparedAgentWork(
+                        assessment, decision, tuple(manifests + [manifest]),
+                        tuple(assignments + [assignment]), tuple(tests + [result]),
+                        tuple(policy_results), "PROMPT_VALIDATION_FAILED"
+                    )
             manifests.append(manifest)
             assignments.append(assignment)
             tests.append(result)
 
+        if require_approved_prompt_policy and len(policy_results) != len(manifests):
+            raise AgentPreparationError("every prepared manifest requires an SCC policy evaluation")
         return PreparedAgentWork(
             assessment, decision, tuple(manifests), tuple(assignments),
-            tuple(tests), "PREPARED_PENDING_SCC_APPROVAL"
+            tuple(tests), tuple(policy_results), "PREPARED_PENDING_SCC_APPROVAL"
         )
