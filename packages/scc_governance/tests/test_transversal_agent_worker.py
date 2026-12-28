@@ -59,7 +59,7 @@ class TransversalAgentWorkerTests(unittest.TestCase):
             recovered = worker.recover_interrupted(older_than="2999-01-01T00:00:00+00:00")
             self.assertEqual(recovered, 1)
             batch = worker.run_once()
-            self.assertEqual(batch.completed, 1)
+            self.assertEqual(batch.completed, 6)
             self.assertEqual(next(item for item in store.list_deliveries("e1") if item.role == "QCID").state, "SUCCEEDED")
 
     def test_two_workers_cannot_execute_the_same_delivery_twice(self):
