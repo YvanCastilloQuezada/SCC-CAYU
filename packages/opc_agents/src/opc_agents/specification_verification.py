@@ -1,0 +1,137 @@
+"""Fail-closed traceability record for requirement verification evidence.
+
+This contract links an already assembled specification requirement to a CAYU
+task, a named verification case, a concrete runtime execution and a durable
+artifact digest. It does not execute tests, persist records, or approve a
+specification; callers must obtain each identity from its authoritative source.
+"""
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass
+import hashlib
+import json
+import re
+
+
+class SpecificationVerificationError(ValueError):
+    """Raised when a requirement-to-test evidence link is incomplete or invalid."""
+
+
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_REQUIREMENT_ID = re.compile(r"[A-Z][A-Z0-9]*-[0-9]{3,}")
+
+
+def _required(value: str, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise SpecificationVerificationError(f"{field} must be non-empty")
+    return value.strip()
+
+
+@dataclass(frozen=True)
+class SpecificationVerificationLink:
+    verification_id: str
+    project_id: str
+    request_id: str
+    route: str
+    requirement_id: str
+    contribution_digest_sha256: str
+    task_id: str
+    test_case_id: str
+    runtime_execution_id: str
+    artifact_id: str
+    evidence_digest_sha256: str
+    result: str
+
+    CONTRACT = "scc.specification.verification-link.v1"
+
+    def __post_init__(self) -> None:
+        for field in (
+            "verification_id", "project_id", "request_id", "requirement_id",
+            "task_id", "test_case_id", "runtime_execution_id", "artifact_id",
+        ):
+            object.__setattr__(self, field, _required(getattr(self, field), field))
+        if self.route not in {"A", "B", "C"}:
+            raise SpecificationVerificationError("route must be A, B or C")
+        if not _REQUIREMENT_ID.fullmatch(self.requirement_id):
+            raise SpecificationVerificationError("requirement_id is not a stable typed ID")
+        for field in ("contribution_digest_sha256", "evidence_digest_sha256"):
+            value = _required(getattr(self, field), field)
+            if not _SHA256.fullmatch(value):
+                raise SpecificationVerificationError(f"{field} must be a lowercase SHA-256 hex digest")
+        if self.result not in {"PASS", "FAIL", "BLOCKED"}:
+            raise SpecificationVerificationError("result must be PASS, FAIL or BLOCKED")
+
+    @property
+    def satisfies_requirement(self) -> bool:
+        """Only a PASS with a complete immutable identity chain is satisfying."""
+        return self.result == "PASS"
+
+    def canonical_payload(self) -> dict:
+        return asdict(self)
+
+    @property
+    def digest_sha256(self) -> str:
+        raw = json.dumps(
+            {"contract": self.CONTRACT, **self.canonical_payload()},
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        )
+        return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def validate_verification_links(
+    links: tuple[SpecificationVerificationLink, ...] | list[SpecificationVerificationLink],
+    *,
+    project_id: str,
+    request_id: str,
+    route: str,
+    requirement_ids: tuple[str, ...] | list[str],
+) -> dict[str, tuple[SpecificationVerificationLink, ...]]:
+    """Validate a traceability set and return links grouped by requirement.
+
+    The validator rejects cross-project/request/route links, unknown requirement
+    IDs, duplicate verification IDs, and duplicate task/test pairs. It does not
+    infer coverage: a requirement is covered only when at least one link is PASS.
+    """
+    if not isinstance(links, (tuple, list)):
+        raise SpecificationVerificationError("links must be a list or tuple")
+    if route not in {"A", "B", "C"}:
+        raise SpecificationVerificationError("route must be A, B or C")
+    expected_project = _required(project_id, "project_id")
+    expected_request = _required(request_id, "request_id")
+    expected_ids = set(requirement_ids)
+    if not expected_ids:
+        raise SpecificationVerificationError("requirement_ids must not be empty")
+    if any(not isinstance(item, SpecificationVerificationLink) for item in links):
+        raise SpecificationVerificationError("all links must use SpecificationVerificationLink")
+    verification_ids = [item.verification_id for item in links]
+    if len(verification_ids) != len(set(verification_ids)):
+        raise SpecificationVerificationError("verification IDs must be unique")
+    task_test_pairs = [(item.task_id, item.test_case_id) for item in links]
+    if len(task_test_pairs) != len(set(task_test_pairs)):
+        raise SpecificationVerificationError("task/test case pairs must be unique")
+    grouped: dict[str, list[SpecificationVerificationLink]] = {
+        requirement_id: [] for requirement_id in sorted(expected_ids)
+    }
+    for item in links:
+        if (item.project_id, item.request_id, item.route) != (
+            expected_project, expected_request, route
+        ):
+            raise SpecificationVerificationError("verification link project/request/route mismatch")
+        if item.requirement_id not in expected_ids:
+            raise SpecificationVerificationError("verification link references an unknown requirement")
+        grouped[item.requirement_id].append(item)
+    return {key: tuple(value) for key, value in grouped.items()}
+
+
+def covered_requirement_ids(
+    grouped_links: dict[str, tuple[SpecificationVerificationLink, ...]],
+) -> tuple[str, ...]:
+    """Return only requirements with at least one successful verification link."""
+    return tuple(sorted(
+        requirement_id
+        for requirement_id, links in grouped_links.items()
+        if any(link.satisfies_requirement for link in links)
+    ))
