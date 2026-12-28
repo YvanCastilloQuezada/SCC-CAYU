@@ -275,11 +275,14 @@ def build_opc_transversal_handlers(
         "PROMPT_DIRECTOR": prompt_director_handler,
     }
 
-def build_transversal_coordinator(\n    database: str, *, opc_handlers: dict[str, Callable] | None = None,\n    copilot_handler: Callable | None = None,\n):
-    """Compose the durable coordinator with the three available owner adapters.
+def build_transversal_coordinator(
+    database: str, *, opc_handlers: dict[str, Callable] | None = None,
+    copilot_handler: Callable | None = None,
+):
+    """Compose the durable coordinator with SCC read adapters and injected OPC/Copilot owners.
 
-    COPILOT, AGENT_SELECTOR and PROMPT_DIRECTOR remain unregistered and therefore
-    visibly FAILED until their owning APIs provide explicit integration contracts.
+    Roles without an injected owner handler remain explicitly FAILED; they are never
+    reported as successful or executed through a substitute implementation.
     """
     director = ProjectDirectorStore(database)
     memory = ProjectMemoryStore(database)
