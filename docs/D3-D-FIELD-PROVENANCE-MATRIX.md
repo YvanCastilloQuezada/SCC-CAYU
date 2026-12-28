@@ -387,3 +387,12 @@ Se añadió `packages/opc_agents/src/opc_agents/prompt_validation.py` con `Promp
 La inspección del camino de persistencia reveló que ampliar sólo `GovernanceDecisionService` era insuficiente: `SQLiteStore` conservaba su propio CHECK SQL y allowlist de dos tipos. Se amplió el CHECK del ledger `governance_resource_decisions` mediante migración transaccional preservando filas, índice, triggers append-only y referencias de revocación; también se amplió `resolve_governance_approval`. Se añadió prueba de aprobación exacta para el nuevo tipo. El validador de policy ahora exige el conjunto completo de nueve checks, no un subconjunto.
 
 Estado pendiente: el evaluador aún no está conectado a `GovernedAgentPreparation`/`LifecyclePreparationInputs`/`LifecyclePreparationEvidence`; por tanto no cambia readiness. CI de estos commits aún debe concluir.
+
+
+## 19. Integración del evaluador al lifecycle OPC — 2026-12-28
+
+`GovernedAgentPreparation.prepare()` acepta ahora una vinculación aprobada de política SCC y ejecuta `PromptManifestValidator` para cada manifest generado. En el camino de lifecycle confiable, `build_lifecycle_preparation_adapter()` exige esa vinculación; si falta, no produce readiness preparado. `build_approved_lifecycle_input_provider()` resuelve el recurso `prompt_validation_policy_revision` mediante `ApprovedGovernanceResourceResolver`, separado de `policy_ref` de ejecución y de `tools_ref` CAYU.
+
+`PreparedAgentWork` conserva resultados tipados por manifest. `LifecyclePreparationEvidence` incluye el binding de política (resource/revision/digest/decision ID), evaluator ID/versión y digest/pass por manifest dentro del digest de evidencia. Las rutas de bajo nivel de preparación conservan compatibilidad explícita sin aprobación sólo para pruebas/composición no productiva; el adapter de lifecycle autenticado fija el gate como obligatorio.
+
+Se reforzó el evaluador para verificar que la decisión APPROVE coincida exactamente con proyecto, resource type, resource ID, revisión y content digest, y para rechazar expiración. CI anterior mostró fallos reales: outcomes serializados como dicts en vez de objetos tipados y fixtures de provenance incompletos. Se corrigió el primer caso y se actualizaron los fixtures del resolver para reflejar el contrato exacto. La ejecución de CI del HEAD más reciente aún debe confirmarse.
