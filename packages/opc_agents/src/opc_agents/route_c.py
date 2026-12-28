@@ -204,11 +204,14 @@ def _normalize_workstreams(items: Any) -> list[dict[str, Any]]:
             raise RouteCValidationError(f"{wid} {kind} workstream requires existing_asset_id")
         if kind == WorkstreamKind.NEW.value and asset_id:
             raise RouteCValidationError(f"{wid} NEW workstream cannot declare existing_asset_id")
-        normalized.append({
+        normalized_item = {
             "workstream_id": wid, "kind": kind, "owner": owner, "scope": scope,
             "dependencies": dependencies, "provider_owner": provider,
-            "consumer_owner": consumer, "existing_asset_id": asset_id,
-        })
+            "consumer_owner": consumer,
+        }
+        if asset_id:
+            normalized_item["existing_asset_id"] = asset_id
+        normalized.append(normalized_item)
     kinds = {item["kind"] for item in normalized}
     if not {"NEW", "EXISTING"}.issubset(kinds):
         raise RouteCValidationError("Route C requires at least one NEW and one EXISTING workstream")
