@@ -434,3 +434,39 @@ def test_scc_handoff_does_not_mislabel_a7_as_requirements_specification():
                 tools_ref="tools:v1",
             )
         )
+
+
+def test_scc_a6_handoff_rejects_a_different_task_even_with_recomputed_envelope_digests():
+    envelope = _valid_a6_scc_envelope()
+    lifecycle = envelope["lifecycle_context"]
+    lifecycle["current_task"]["task_id"] = "task-from-another-plan"
+    lifecycle_payload = dict(lifecycle)
+    lifecycle_payload.pop("context_digest")
+    lifecycle["context_digest"] = _digest(lifecycle_payload)
+    envelope_payload = dict(envelope)
+    envelope_payload.pop("context_digest")
+    envelope["context_digest"] = _digest(envelope_payload)
+    client = SimpleNamespace(
+        get_specification_context=lambda **kwargs: _async_return(envelope)
+    )
+
+    with pytest.raises(
+        specification_service.SpecificationCoordinationError,
+        match="Project Director records do not share one published project scope",
+    ):
+        asyncio.run(
+            specification_service.compile_and_execute_specification_engineering_from_scc(
+                object(),
+                project_id="project-a6",
+                request_id="request-a6",
+                objective_id="objective-a6",
+                plan_id="plan-a6",
+                task_id="task-a6",
+                target_phase_id="A6",
+                sections=(),
+                model_profile_ref="model-profile:v1",
+                policy_ref="policy:v1",
+                tools_ref="tools:v1",
+                scc_design_client=client,
+            )
+        )
