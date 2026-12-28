@@ -278,6 +278,16 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(f"{phase_id} requires persisted DesignStandard phase evidence")
         if row["status"] != "READY":
             raise RouteALedgerError(f"{phase_id} DesignStandard evidence must be READY")
+        try:
+            evidence = json.loads(row["evidence_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence is malformed") from None
+        if not isinstance(evidence, dict):
+            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence has invalid shape")
+        if evidence.get("request_id") != request_id:
+            raise RouteALedgerError(
+                f"{phase_id} evidence request_id does not match the canonical Route A request"
+            )
         canonical_evidence = json.dumps(
             evidence, ensure_ascii=False, sort_keys=True,
             separators=(",", ":"), allow_nan=False,
@@ -290,16 +300,6 @@ class SQLiteRouteALedger:
         if row["recorded_by"] == decided_by:
             raise RouteALedgerError(
                 f"{phase_id} evidence recorder and SCC decision actor must be independent"
-            )
-        try:
-            evidence = json.loads(row["evidence_json"])
-        except (TypeError, ValueError, json.JSONDecodeError):
-            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence is malformed") from None
-        if not isinstance(evidence, dict):
-            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence has invalid shape")
-        if evidence.get("request_id") != request_id:
-            raise RouteALedgerError(
-                f"{phase_id} evidence request_id does not match the canonical Route A request"
             )
         if index == 7:
             required = {"threat_model", "integration_contracts", "test_strategy",
