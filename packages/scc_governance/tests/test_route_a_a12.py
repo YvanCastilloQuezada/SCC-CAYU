@@ -448,6 +448,7 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
     first_evidence_id = design.record_phase(
         project_id=project_id, route="A", phase=11, status="READY",
         evidence=evidence, recorded_by="scc-acceptor",
+        a12_governance_finalization=True,
     )
 
     # Reopen the SQLite-backed store to model restart after the evidence commit.
@@ -455,6 +456,7 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
     second_evidence_id = reopened_design.record_phase(
         project_id=project_id, route="A", phase=11, status="READY",
         evidence=evidence, recorded_by="scc-acceptor",
+        a12_governance_finalization=True,
     )
     assert second_evidence_id == first_evidence_id
 
