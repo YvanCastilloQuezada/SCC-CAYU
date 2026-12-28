@@ -328,3 +328,13 @@ Pruebas añadidas en `packages/opc_agents/tests/test_route_b.py`: persistencia t
 - La composición de servidor SCC aún no expone el resolvedor general ni el evento Copilot.
 
 El código y las pruebas quedan sujetos a CI del HEAD resultante; no se afirma ejecución local.
+
+## 14.2 Endurecimiento del resolvedor y lectura por scope (2026-12-28)
+
+Se amplió `SQLiteRouteBStore` con `get_dossier_by_scope(project_id, request_id, stage)` y `list_reviews_for_dossier(dossier_id)`. La búsqueda por scope exige exactamente un dossier; si hay varias versiones para el mismo scope/stage, falla y exige selección explícita por digest/ID. No elige silenciosamente el último registro.
+
+`resolve_approved_route_b_stage()` ahora valida la decisión mediante `SQLiteGovernanceStore.authorize_transition()` sobre el binding exacto. Esto evita exigir un rol adicional de auditoría para un principal humano que ya tiene permiso de transición; la autorización sigue comprobando proyecto, solicitud, ruta, stage, digest, estado APPROVED y la integridad del registro.
+
+Se añadieron pruebas de lectura exacta por scope, ambigüedad de versiones, enumeración de reviews y resolución con principal humano que solo posee `scc.governance.transition`.
+
+**CI:** el run `52274423211` corresponde al HEAD anterior `5a38fad22b394b3c48bd2396592b4a18a260baf6`; no valida los cambios posteriores. La ejecución del HEAD actual debe consultarse por SHA exacto.
