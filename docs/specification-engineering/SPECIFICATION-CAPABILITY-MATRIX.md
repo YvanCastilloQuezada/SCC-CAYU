@@ -303,3 +303,14 @@ El análisis estructural rechaza bundles cuyo contenido o metadatos no coinciden
 El digest detecta alteraciones respecto al valor esperado, pero no acredita por sí mismo quién produjo el bundle ni protege frente a un actor capaz de reemplazar simultáneamente contenido y digest. La autenticidad continúa dependiendo de la identidad y los límites de confianza del runtime/SCC.
 
 **Estado:** código y pruebas añadidos al PR #1. La aceptación queda pendiente de CI completo sobre el HEAD resultante.
+
+
+## 25. Readback verificable del blueprint Route A — 2026-12-28
+
+Se añadió `verify_product_blueprint_payload()` para verificar el digest directamente sobre el payload serializado, sin confiar en que el objeto original siga siendo una instancia intacta de `ProductBlueprint`. `blueprint_to_dict()` ahora rechaza serializar un blueprint cuyo digest no verifica.
+
+La prueba construye el blueprint Route A, lo serializa y verifica el payload leído. Después altera individualmente `verification_method`, `component_refs`, `depends_on` y el digest; cada alteración debe invalidar la verificación. Esto demuestra que esos campos están cubiertos por el digest del blueprint y que el payload serializado se puede verificar independientemente.
+
+**Límite:** este control verifica integridad del payload y readback en memoria de la representación serializada. No demuestra todavía persistencia y readback durable a través del ArtifactStore/SQLite para el blueprint Route A ni el encadenamiento E2E de SCC → CAYU → SCC.
+
+**Estado:** implementación y prueba añadidas al PR #1; pendientes de CI sobre el HEAD resultante.
