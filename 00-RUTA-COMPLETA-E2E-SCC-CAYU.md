@@ -2772,3 +2772,20 @@ Esta prueba acredita reinicio completo y replay después de una ejecución ya re
 La inspección del código encontró que el puente crea actualmente `TaskCreate` sin `restartable=True`; CAYU 0.28.0 lo interpreta como no reiniciable por defecto. Aunque el worker tiene habilitada la política de recuperación, esa configuración por sí sola no demuestra que esta tarea concreta pueda reiniciarse. El siguiente incremento debe probar primero el contrato de reinicio de la tarea y su journal de workflow, antes de cambiar la configuración productiva.
 
 PR #1 permanece abierta, Draft y sin fusionar. No se habilita producción.
+
+### 16. Recuperación ante pérdida del worker durante ejecución activa — límite contractual CAYU 0.28.0
+
+El intento de habilitar `restartable=True` en la misma llamada `TaskCreate` usada por `app.create_task_operation` fue rechazado por el contrato upstream de CAYU. `creation_operation_digest()` exige que una operación declarada cree una tarea raíz ordinaria y rechaza explícitamente `restartable=True`, `work_contract`, sesiones y otros modos de creación. El rechazo es deliberado; no debe eludirse modificando SCC ni debilitando la idempotencia de creación.
+
+Se retiró el intento incompatible y se limpiaron:
+- Los campos `restartable/max_restarts` de la creación gobernada.
+- La prueba E2E de pérdida activa del worker que dependía de esa configuración.
+- El gate temporal de bloqueo del proveedor, que quedó sin consumidor.
+- Los overrides de lease/recovery y la cadencia de reclaim añadidos solo para ese escenario.
+
+No se declara aprobada la recuperación activa. El test multiproceso de reinicio completo y replay posterior a `SUCCEEDED` sigue siendo la cobertura válida, respaldada por CI anterior sobre `c66a416`. Los commits posteriores que ensayaron la recuperación activa no constituyen aceptación.
+
+**Dependencia técnica pendiente:** CAYU debe exponer una forma contractual y durable de combinar creación exacta/idempotente con recuperación por pérdida de worker, sin mutar después la tarea ni crear una segunda identidad. La solución debe preservar el recibo de `TaskCreationOperation`, el ID determinista, el journal y el fencing de generaciones. Hasta que exista ese contrato upstream, SCC-CAYU debe mantener la creación ordinaria exacta y no simular restartability.
+
+**Siguiente paso:** abrir/registrar el gap contractual contra CAYU 0.28.0, evaluar una extensión upstream compatible con `TaskCreationOperation` y diseñar una prueba de conformidad aislada en CAYU antes de reintroducir el escenario E2E. No tocar producción, no cambiar el digest de operación y no adoptar una segunda vía de creación.
+
