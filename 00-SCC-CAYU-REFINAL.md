@@ -2853,3 +2853,12 @@ Se implementó `SQLiteBlueprintStore` para persistir el Blueprint de Stage 3 y s
 Se añadió `build_route_a_stage4_feasibility` a `LifecycleGovernanceService`. La entrada de Stage 4 debe ser `FeasibilityInput`; el servicio recupera Stage 3 desde SQLite y vuelve a verificar Blueprint, revisión, binding de decisión humana y transición SCC exacta. Los objetos Stage 3 externos se sustituyen por los recuperados. El constructor nativo de factibilidad mantiene la validación de aceptación explícita y digest. Se añadió una prueba que intenta introducir copias manipuladas del Blueprint y revisión, comprobando que el resultado conserva el digest aprobado.
 
 Este incremento solo construye el dossier de factibilidad; no lo persiste ni lo acepta. No autoriza fondos, Snapshot ni ejecución. **CI pendiente para el HEAD de este incremento.** PR #1 permanece Draft y sin merge.
+
+
+## 24.71 — Route A Stage 4: registro durable y aceptación SCC
+
+Se añadió `SQLiteFeasibilityStore` para conservar el dossier de factibilidad Stage 4, la revisión y su vínculo inmutable con la decisión SCC en la misma base SQLite canónica. La persistencia verifica el digest nativo, stage=4, `human_decision_required=true` y `funding_authorized=false`; la revisión debe corresponder al dossier almacenado. Los registros y bindings son append-only y los replays solo se aceptan si son idénticos.
+
+Se conectó el store a `build_route_a_lifecycle_service` y `LifecycleGovernanceService`. El servicio puede persistir dossier/revisión, comprobar la decisión humana y transición durable exactas antes de crear el binding, y recuperar el expediente aprobado tras reabrir SQLite. La prueba integrada amplía el recorrido Stage 3 → Stage 4 con persistencia, decisión SCC, transición, binding y readback posterior a reapertura. Se añadió `test_feasibility_store.py`.
+
+**Límite y estado:** los cambios están incorporados en la rama; CI del HEAD completo todavía debe terminar. Esto no autoriza financiación, Stage 5, Snapshot, dispatch ni producción. PR #1 permanece Draft y sin merge.
