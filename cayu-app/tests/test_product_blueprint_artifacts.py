@@ -107,3 +107,42 @@ def test_route_a_blueprint_publication_rejects_invalid_digest_before_write():
         assert not app.store.records
 
     asyncio.run(exercise())
+
+
+def test_route_a_blueprint_survives_real_artifactstore_sqlite_reopen(tmp_path, monkeypatch):
+    import json
+
+    from e2e_support.runtime import build_app as build_e2e_app
+    from opc_agents.product_blueprint import verify_product_blueprint_payload
+
+    monkeypatch.setenv("SCC_CAYU_E2E_DATA_DIR", str(tmp_path / "blueprint-e2e-data"))
+    blueprint = _blueprint()
+
+    async def publish():
+        app = build_e2e_app()
+        try:
+            return await publish_product_blueprint(app, blueprint)
+        finally:
+            await app.aclose()
+
+    receipt = asyncio.run(publish())
+    assert receipt["readback_verified"] is True
+
+    async def reopen_and_read():
+        app = build_e2e_app()
+        try:
+            artifact_store = app.get_environment("local").environment.artifact_store
+            readback = await artifact_store.read_bytes(
+                receipt["artifact_id"], max_bytes=1024 * 1024
+            )
+            assert not readback.truncated
+            payload = json.loads(readback.content)
+            assert verify_product_blueprint_payload(payload)
+            assert payload["project_id"] == blueprint.project_id
+            assert payload["request_id"] == blueprint.request_id
+            assert payload["digest_sha256"] == blueprint.digest_sha256
+            assert readback.metadata.metadata["blueprint_digest_sha256"] == blueprint.digest_sha256
+        finally:
+            await app.aclose()
+
+    asyncio.run(reopen_and_read())
