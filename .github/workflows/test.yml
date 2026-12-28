@@ -1,5 +1,11 @@
 name: Tests
 
+# A PR branch push also emits a pull_request event. Keep only one active suite
+# for that PR/ref instead of running the same four jobs twice.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 on:
   # Documentation-only changes do not rerun the full four-job suite.
   # Any code, tests, configuration or workflow change still triggers CI.
