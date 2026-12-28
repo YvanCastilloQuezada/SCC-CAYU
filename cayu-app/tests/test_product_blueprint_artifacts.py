@@ -162,7 +162,7 @@ def test_route_a_bundle_is_adapted_and_published_with_bundle_digest_binding():
     )
 
     requirement = SpecificationRequirement(
-        requirement_id="FR-BUNDLE-001",
+        requirement_id="FRBUNDLE-001",
         statement="Create the validated workspace",
         requirement_type="FUNCTIONAL",
         priority="P1",
