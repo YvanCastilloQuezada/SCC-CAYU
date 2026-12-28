@@ -1364,3 +1364,97 @@ if __name__ == "__main__":
         )
         self.assertEqual(denied["status"], "403 Forbidden")
         self.assertEqual(body["error"], "forbidden")
+
+
+    def test_design_verification_and_acceptance_take_actor_only_from_trusted_principal(self):
+        calls = []
+
+        class FakeDesignStandardStore:
+            def verify_execution(self, **kwargs):
+                calls.append(("verify", kwargs))
+                return "verification-api"
+
+            def accept(self, **kwargs):
+                calls.append(("accept", kwargs))
+                return "acceptance-api"
+
+        design_store = FakeDesignStandardStore()
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda environ: AuthenticatedPrincipal(
+                environ["scc.authenticated_principal"],
+                frozenset({"design:verify", "design:accept"}),
+                "test-issuer",
+            ),
+            design_standard_store=design_store,
+        )
+        verify_body = {
+            "snapshot_id": "snapshot-api",
+            "snapshot_digest": "a" * 64,
+            "authorization_id": "authorization-api",
+            "intent_id": "intent-api",
+            "evidence": {"qcid": {"assessment_id": "qcid-api"}},
+        }
+        verified, verify_result = self.request(
+            "POST", "/v1/design/verifications", verify_body,
+            principal="trusted-verifier",
+        )
+        self.assertEqual(verified["status"], "201 Created")
+        self.assertEqual(verify_result["verification_id"], "verification-api")
+        self.assertEqual(calls[0][1]["verified_by"], "trusted-verifier")
+
+        acceptance_body = {
+            "snapshot_id": "snapshot-api",
+            "snapshot_digest": "a" * 64,
+            "result": "ACCEPTED",
+            "evidence": {"verification_id": "verification-api"},
+        }
+        accepted, accept_result = self.request(
+            "POST", "/v1/design/acceptance", acceptance_body,
+            principal="trusted-scc-acceptor",
+        )
+        self.assertEqual(accepted["status"], "201 Created")
+        self.assertEqual(accept_result["acceptance_id"], "acceptance-api")
+        self.assertEqual(calls[1][1]["accepted_by"], "trusted-scc-acceptor")
+
+        spoofed, spoofed_body = self.request(
+            "POST", "/v1/design/acceptance",
+            {**acceptance_body, "accepted_by": "attacker"},
+            principal="trusted-scc-acceptor",
+        )
+        self.assertEqual(spoofed["status"], "400 Bad Request")
+        self.assertIn("unsupported", spoofed_body["error"])
+        self.assertEqual(len(calls), 2)
+
+    def test_design_acceptance_requires_trusted_principal_and_permission(self):
+        class FakeDesignStandardStore:
+            def accept(self, **_kwargs):
+                raise AssertionError("acceptance must not be invoked")
+
+        body = {
+            "snapshot_id": "snapshot-api",
+            "snapshot_digest": "a" * 64,
+            "result": "ACCEPTED",
+            "evidence": {"verification_id": "verification-api"},
+        }
+        self.app = create_app(
+            self.service, "unit-test-token",
+            design_standard_store=FakeDesignStandardStore(),
+        )
+        missing_identity, _ = self.request(
+            "POST", "/v1/design/acceptance", body, principal="untrusted",
+        )
+        self.assertEqual(missing_identity["status"], "403 Forbidden")
+
+        self.app = create_app(
+            self.service, "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "viewer", frozenset({"design:verify"}), "test-issuer"
+            ),
+            design_standard_store=FakeDesignStandardStore(),
+        )
+        missing_permission, _ = self.request(
+            "POST", "/v1/design/acceptance", body, principal="viewer",
+        )
+        self.assertEqual(missing_permission["status"], "403 Forbidden")
