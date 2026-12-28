@@ -255,3 +255,124 @@ def test_a12_rejects_untrusted_or_underprivileged_actor_values(tmp_path):
                 "scc-acceptor", frozenset(), "test-issuer"
             ),
         )
+
+
+def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_path, monkeypatch):
+    database = str(tmp_path / "scc.sqlite3")
+    ledger = SQLiteRouteALedger(database)
+    for phase_id in ROUTE_A_PHASE_IDS[:11]:
+        ledger._accept_verified(
+            project_id="project-finalize", request_id="request-finalize",
+            phase_id=phase_id, digest_sha256="a" * 64, decided_by="scc",
+        )
+    verification_evidence = {
+        "qcid": {
+            "assessment_id": "qcid-finalize",
+            "artifact_ref": "cayu-evidence:intent-finalize",
+            "artifact_digest": "b" * 64,
+            "verifier_id": "qcid-independent",
+        }
+    }
+    verification_id = "verification-finalize"
+    acceptance_evidence = {
+        "verification_id": verification_id,
+        "authorization_id": "authorization-finalize",
+        "intent_id": "intent-finalize",
+        "snapshot_id": "snapshot-finalize",
+        "snapshot_digest": "c" * 64,
+        "qcid_assessment_id": "qcid-finalize",
+        "qcid_artifact_digest": "b" * 64,
+        "qcid_verifier_id": "qcid-independent",
+        "qcid_artifact_ref": "cayu-evidence:intent-finalize",
+        "verification_evidence_digest": route_a_a12._canonical_digest(verification_evidence),
+        "verified_by": "execution-verifier",
+    }
+
+    class PersistedDecisions:
+        def __init__(self, database):
+            self.database = database
+
+        def get_execution_verification(self, *, verification_id):
+            assert verification_id == "verification-finalize"
+            return {
+                "verification_id": verification_id,
+                "snapshot_id": "snapshot-finalize",
+                "snapshot_digest": "c" * 64,
+                "authorization_id": "authorization-finalize",
+                "intent_id": "intent-finalize",
+                "evidence": verification_evidence,
+                "verified_by": "execution-verifier",
+            }
+
+        def get_acceptance(self, *, acceptance_id):
+            assert acceptance_id == "acceptance-finalize"
+            return {
+                "acceptance_id": acceptance_id,
+                "snapshot_id": "snapshot-finalize",
+                "snapshot_digest": "c" * 64,
+                "result": "ACCEPTED",
+                "evidence": acceptance_evidence,
+                "accepted_by": "scc-acceptor",
+            }
+
+        def record_phase(self, **kwargs):
+            assert kwargs["phase"] == 11
+            assert kwargs["recorded_by"] == "scc-acceptor"
+            return "phase-evidence-finalize"
+
+    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedDecisions)
+    result = route_a_a12.finalize_route_a_execution(
+        database=database,
+        project_id="project-finalize",
+        request_id="request-finalize",
+        snapshot_id="snapshot-finalize",
+        snapshot_digest="c" * 64,
+        authorization_id="authorization-finalize",
+        intent_id="intent-finalize",
+        verification_id=verification_id,
+        acceptance_id="acceptance-finalize",
+        acceptor_principal=AuthenticatedPrincipal(
+            "scc-acceptor", frozenset({"design:accept"}), "trusted-test-issuer"
+        ),
+    )
+    assert result.verification_id == verification_id
+    assert result.acceptance_id == "acceptance-finalize"
+    assert ledger.get(
+        project_id="project-finalize", request_id="request-finalize", phase_id="A12"
+    ).state == "ACCEPTED"
+
+
+def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, monkeypatch):
+    class PersistedDecisions:
+        def __init__(self, database):
+            self.database = database
+
+        def get_execution_verification(self, *, verification_id):
+            return {
+                "snapshot_id": "s", "snapshot_digest": "c" * 64,
+                "authorization_id": "auth", "intent_id": "intent",
+                "verified_by": "verifier",
+                "evidence": {"qcid": {
+                    "assessment_id": "qcid", "artifact_digest": "b" * 64,
+                    "verifier_id": "qcid-reviewer", "artifact_ref": "cayu-evidence:intent"
+                }},
+            }
+
+        def get_acceptance(self, *, acceptance_id):
+            return {
+                "snapshot_id": "s", "snapshot_digest": "c" * 64,
+                "result": "ACCEPTED", "accepted_by": "another-acceptor",
+                "evidence": {},
+            }
+
+    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedDecisions)
+    with pytest.raises(ConflictError, match="authenticated SCC acceptor"):
+        route_a_a12.finalize_route_a_execution(
+            database=str(tmp_path / "scc.sqlite3"), project_id="p", request_id="r",
+            snapshot_id="s", snapshot_digest="c" * 64, authorization_id="auth",
+            intent_id="intent", verification_id="verification",
+            acceptance_id="acceptance",
+            acceptor_principal=AuthenticatedPrincipal(
+                "scc-acceptor", frozenset({"design:accept"}), "trusted-test-issuer"
+            ),
+        )
