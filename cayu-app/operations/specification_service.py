@@ -210,6 +210,7 @@ def _project_context_from_scc_envelope(
         or intake.get("project_id") != project_id
         or intake.get("request_id") != request_id
         or intake.get("lifecycle_route") != "A"
+        or intake.get("status") != "ROUTE_SELECTED"
         or intake.get("lifecycle_phases") != expected_route_a_phases
         or not isinstance(intake_digest, str)
         or _canonical_digest(intake) != intake_digest
@@ -229,9 +230,12 @@ def _project_context_from_scc_envelope(
         or progress.get("request_id") != request_id
         or progress.get("route_id") != "A"
         or progress.get("status") != "IN_PROGRESS"
+        or progress.get("phase_count") != 12
+        or progress.get("accepted_count") != phase_index
         or progress.get("next_phase_id") != target_phase_id
         or not isinstance(progress_phases, list)
         or len(progress_phases) != 12
+        or any(not isinstance(item, dict) for item in progress_phases)
         or any(item.get("state") != "ACCEPTED" for item in progress_phases[:phase_index])
         or progress_phases[phase_index].get("state") != "PENDING"
         or not isinstance(claimed_progress_digest, str)
