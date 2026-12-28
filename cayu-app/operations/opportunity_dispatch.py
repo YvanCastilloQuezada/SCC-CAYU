@@ -15,10 +15,7 @@ from cayu.tasks import (
 
 from opc_agents.opportunity_digest import opportunity_request_digest
 
-from operations.opportunity_tasks import (
-    OPPORTUNITY_EVALUATION_TASK,
-    OPPORTUNITY_TASK_MAX_RESTARTS,
-)
+from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
 
 
 class SCCDispatchSubmissionError(RuntimeError):
@@ -156,8 +153,6 @@ async def _create_or_recover_task(
         title="SCC-governed OPC opportunity evaluation",
         description="Execute only the opportunity evaluation authorized by SCC.",
         input=request_input,
-        restartable=True,
-        max_restarts=OPPORTUNITY_TASK_MAX_RESTARTS,
         metadata={
             "scc_dispatch_intent_id": intent_id,
             "scc_authorization_id": authorization_id,
