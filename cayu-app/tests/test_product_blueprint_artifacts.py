@@ -11,6 +11,7 @@ from opc_agents.product_blueprint import (
 from operations.product_blueprint_artifacts import (
     ProductBlueprintArtifactError, publish_product_blueprint,
     adapt_and_publish_route_a_blueprint,
+    adapt_and_publish_route_a_blueprint_from_artifact,
 )
 
 
