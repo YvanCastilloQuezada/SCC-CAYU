@@ -96,7 +96,7 @@ class LifecycleContextAssembler:
         db_path = Path(database).expanduser().resolve()
         if not db_path.is_file():
             raise LifecycleContextError("canonical project-intake database is unavailable")
-        with closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=10)) as db:
+        with closing(sqlite3.connect(db_path.as_uri() + "?mode=ro", uri=True, timeout=10)) as db:
             db.row_factory = sqlite3.Row
             rows = db.execute(
                 """SELECT lifecycle_route,status,content_json,content_digest_sha256
@@ -178,7 +178,15 @@ class LifecycleContextAssembler:
                 "B": "ARQUITECTURA_PLAN_OBJETIVO",
                 "C": "DESIGN_PACKAGE_BASELINE_INTEGRADA",
             }
-            if route_id not in expected_phases or route_phase_id != expected_phases[route_id] or enterprise_stage != 8:
+            if (
+                not isinstance(route_id, str)
+                or not isinstance(route_phase_id, str)
+                or isinstance(enterprise_stage, bool)
+                or not isinstance(enterprise_stage, int)
+                or route_id not in expected_phases
+                or route_phase_id != expected_phases[route_id]
+                or enterprise_stage != 8
+            ):
                 raise LifecycleContextError("route_context does not match the canonical stage-8 preparation mapping")
         if isinstance(memory_limit, bool) or not isinstance(memory_limit, int) or not 1 <= memory_limit <= 100:
             raise LifecycleContextError("memory_limit must be between 1 and 100")
