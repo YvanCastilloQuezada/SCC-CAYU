@@ -150,3 +150,12 @@ def test_dedicated_agent_events_route_to_exactly_one_owner(tmp_path, event_type,
     deliveries = store.publish(event)
     assert [item.agent_role for item in deliveries] == [role]
     assert store.get_event(event.event_id).recipient_roles == (role,)
+
+def test_unregistered_event_type_requires_explicit_recipients():
+    with pytest.raises(TransversalAgentError, match="no recipient contract"):
+        make_event(event_type="UNREGISTERED_EVENT")
+    explicit = make_event(
+        event_type="UNREGISTERED_EVENT",
+        recipient_roles=("QCID",),
+    )
+    assert explicit.recipient_roles == ("QCID",)
