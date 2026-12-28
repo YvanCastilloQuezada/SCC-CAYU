@@ -301,3 +301,26 @@ Toda evidencia Route A registrada mediante DesignStandard debe incluir request_i
 Esto protege la frontera entre la evidencia DesignStandard, indexada por proyecto/ruta/fase, y el ledger canónico, indexado por proyecto/solicitud/fase. El control no añade una tabla ni permite varias evidencias simultáneas para la misma clave de proyecto/ruta/fase.
 
 Las filas históricas sin request_id no se completan por inferencia ni se aceptan retroactivamente. Permanecen sin verificación hasta que exista una reconstrucción válida y gobernada. El control de scope y digest no cierra la brecha de recuperación de expedientes completos A5-A10 ni demuestra por sí solo el resolvedor global A/B/C.
+
+### Reconciliación operativa A5 → A6 → A7 y activación de Specification Engineering — 2026-12-28
+
+La numeración de los contratos históricos A1–A10 **no es** una clave válida para activar las fases canónicas A1–A12. En particular:
+- El slot histórico A5 verifica el contrato de entrega `business_plan`; no constituye la decisión canónica A5.
+- La decisión canónica A5 es una decisión SCC explícita y queda vinculada a la evidencia persistida de Design Standard mediante `SQLiteRouteALedger.accept_design_phase(..., phase_id="A5")`, que verifica `decision_ref` contra `governance_decisions` y `lifecycle_transitions` de SCC.
+- El contrato histórico A3 (`product_blueprint`) aporta insumos a la definición canónica A6 y al diseño canónico A7; no significa que A3 histórico sea A3 canónico ni que una aceptación histórica por ordinal autorice A6/A7.
+- `LifecycleGovernanceService.advance()` valida contratos históricos y decisiones asociadas a sus slots. No es un disparador correcto de Specification Engineering A6/A7 por simple comparación de `stage`.
+
+#### Reglas de elegibilidad de activación
+
+1. **A6**: solo puede prepararse después de que la fase canónica A5 conste como `ACCEPTED` en `SQLiteRouteALedger`, con `project_id`, `request_id`, digest y decisión SCC exactos. La salida inicial de CAYU es `REQUIREMENTS_SPECIFICATION` en estado DRAFT. La publicación no acepta A6 ni registra su fase como READY/ACCEPTED.
+2. **A7**: solo puede prepararse después de que A6 tenga aceptación canónica persistida, vinculada al digest del artefacto/revisión exactos. El Agent Director y los especialistas deben producir las tres propuestas tipadas `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` y `ADR_REGISTER`; el publisher existente solo publica propuestas verificadas como DRAFT. No se infieren estos artefactos desde una contribución genérica.
+3. La activación se identifica por `project_id + request_id + canonical_phase_id + source_decision_or_acceptance_digest + plan_id + task_id`. Repetir la solicitud con el mismo scope debe recuperar/reutilizar la ejecución y publicación existentes; cualquier digest o identidad distinta debe bloquear el replay.
+4. La recuperación debe consultar los registros persistidos SCC/CAYU y reanudar únicamente el trabajo pendiente. No se añade un ledger de decisiones, un coordinador ni un worker paralelo.
+5. La llamada externa a CAYU no debe ejecutarse dentro de la transacción de decisión SCC. El punto de emisión debe ser recuperable y no puede convertir un fallo del worker en una segunda decisión, ni aprobar artefactos, congelar Snapshot, autorizar o despachar producción.
+6. La aceptación de A6 y A7 sigue siendo una decisión SCC separada. La generación y publicación DRAFT no constituyen aprobación.
+
+#### Consecuencia para la implementación
+
+El caller debe residir en la composición de aplicación SCC/CAYU ya existente y consumir el ledger canónico, la evidencia Design Standard y el contexto workload-authenticated `POST /v1/specification/context`. No debe engancharse a `LifecycleGovernanceService.advance()` mediante un mapeo ordinal. Antes de implementar emisión recuperable se debe identificar el punto de escritura/confirmación de A5/A6 en la capa SCC que comparte la base SQLite canónica; la activación debe ser derivable de esos registros y deduplicable por su digest. La ejecución de CAYU y el readback permanecen fuera de la transacción de decisión.
+
+Esta reconciliación corrige la ambigüedad de activación; no declara implementado el caller ni cerrado el flujo A6/A7.
