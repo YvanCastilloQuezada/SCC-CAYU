@@ -12,10 +12,10 @@ from opc_agents.lifecycle_service import LifecycleGovernanceService
 
 WORKSTREAMS = (
     RouteCWorkstream("new-api", "NEW", "owner:new", "Build new API"),
-    RouteCWorkstream("legacy-core", "EXISTING", "owner:legacy", "Maintain existing core"),
+    RouteCWorkstream("legacy-core", "EXISTING", "owner:legacy", "Maintain existing core", existing_asset_id="asset-legacy-core"),
     RouteCWorkstream(
         "shared-auth", "SHARED", "owner:platform", "Shared authentication",
-        ("new-api", "legacy-core"), "owner:provider", "owner:consumer",
+        ("new-api", "legacy-core"), "owner:provider", "owner:consumer", "asset-shared-auth",
     ),
 )
 
@@ -84,7 +84,7 @@ def test_route_c_requires_new_and_existing_workstreams_and_shared_owners():
         build_route_c_dossier(phase_input(1, workstreams=invalid))
     invalid_shared = (
         RouteCWorkstream("new", "NEW", "owner", "scope"),
-        RouteCWorkstream("old", "EXISTING", "owner", "scope"),
+        RouteCWorkstream("old", "EXISTING", "owner", "scope", existing_asset_id="asset-old"),
         RouteCWorkstream("shared", "SHARED", "owner", "scope", ("new", "old")),
     )
     with pytest.raises(RouteCValidationError, match="provider and consumer"):
