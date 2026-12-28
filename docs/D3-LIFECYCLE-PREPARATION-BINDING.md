@@ -241,3 +241,30 @@ No current SCC project-profile approval path was identified in the inspected API
 A design contract has therefore been added at `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md`. It specifies an immutable, versioned, provenance-bound SCC project profile and a separately governed preparation bundle. It reuses the existing SCC database and authority boundary; it does not introduce a second DB, runtime, selector, prompt director or approval system.
 
 **D3-D remains a design gate, not an implemented provider.** The next code change must reuse or extend the canonical SCC decision/approval mechanism after its exact contract and permissions are verified. No provider is configured and no productive preparation is enabled.
+
+
+
+## D3-E — route identity source discovery and phase-resolution boundary
+
+The source audit for transversal lifecycle-event production found an existing authoritative route-selection record that must be reused:
+
+- `packages/opc_agents/src/opc_agents/project_intake.py` defines the selected `lifecycle_route` (A/B/C), the route's ordered `lifecycle_phases`, and the intake's project/request identity.
+- `packages/opc_agents/src/opc_agents/project_intake_store.py` persists that record in the append-only `scc_project_intakes` table, uniquely scoped by `(project_id, request_id)`. Its `get_by_scope` read verifies the stored content digest through `get`.
+- The store is file-backed and can share the SCC SQLite database, but the SCC deployment composition root does not currently construct or inject this OPC store into `LifecycleContextAssembler`.
+- `LifecycleContextAssembler` currently resolves project, objective, published plan, task, project memory and Copilot history. Its typed result has no project route, route phase, or enterprise-stage field.
+- `create_deployment_app` currently injects only the existing lifecycle preparation adapter; it does not inject a trusted route resolver or transversal event coordinator.
+
+This closes the question of where the selected route is persisted. It does **not** establish the current accepted route phase. The intake's `lifecycle_phases` is a catalog, not progression evidence. The historical `lifecycle_transitions` ledger retains its own route-contract semantics and must not be reinterpreted as the canonical 12-phase Route A progression or as a universal current-phase pointer.
+
+For the preparation endpoint, the requested general lifecycle stage is constrained to `PREPARACION_ENCARGO`, corresponding to enterprise stage 8. The normative mapping associates stage-8 baseline preparation with Route A A10, Route B B4, and Route C C10. This mapping may be used only after the project/request's persisted intake route has been read and digest-verified; it must not be used to claim that a route phase was accepted or advanced.
+
+### Required integration sequence
+
+1. Inject a trusted resolver at the SCC deployment composition boundary. It must read `SQLiteProjectIntakeStore.get_by_scope(project_id, request_id)` from the same canonical database and reject missing, undecided, ambiguous, or mismatched scope.
+2. Resolve the stage-8 preparation phase from the verified selected route using the normative mapping: A → `ESPECIFICACION_LINEA_BASE` (A10), B → `ARQUITECTURA_PLAN_OBJETIVO` (B4), C → `DESIGN_PACKAGE_BASELINE_INTEGRADA` (C10). Preserve the exact route phase identifiers defined by the route contracts; do not substitute enterprise-stage numbers or general lifecycle IDs.
+3. Add the resolved route identity to the trusted assembled context and its digest. Do not accept caller-supplied route or phase values.
+4. Only after lifecycle-preparation evidence is durably recorded and read back, enqueue a transversal event using a stable idempotency key derived from the persisted preparation identity. Exact replay must not enqueue another event.
+5. Keep enqueue separate from dispatch. The HTTP request must never execute transversal handlers; the independently supervised worker consumes the existing event store.
+6. Keep authorization, dispatch, CAYU execution, receipt and acceptance outside this preparation event. Preparation is not authorization and must not create a second authorization.
+
+**Current status:** route selection is persisted and digest-verifiable; the route-to-stage-8 phase mapping is normative; runtime injection, trusted context binding, event production and worker deployment are not yet integrated. This remains a code integration gate, not a productive capability. No new route-phase ledger or second database is authorized by this finding.
