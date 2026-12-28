@@ -645,7 +645,7 @@ def test_legacy_ledger_migration_preserves_v1_digests_and_assigns_historical_ide
             approval_record_digest_sha256 TEXT NOT NULL, actor_id TEXT NOT NULL,
             created_at TEXT NOT NULL, transition_digest_sha256 TEXT NOT NULL)""")
         db.execute(
-            "INSERT INTO governance_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO governance_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (*decision_body.values(), decision_digest),
         )
         db.execute(
