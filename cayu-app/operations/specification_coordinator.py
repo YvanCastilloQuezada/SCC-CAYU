@@ -91,12 +91,7 @@ def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any
     design_artifact = build_requirements_artifact_payload(
         bundle, analysis, tuple(typed_verification_cases)
     )
-    design_artifact_request = {
-        "project_id": bundle.project_id,
-        "artifact_type": design_artifact.artifact_type,
-        "content": design_artifact.content,
-        "evidence_refs": list(design_artifact.evidence_refs),
-    }
+    design_artifact_request = design_artifact.api_body(bundle.project_id)
     return {
         "contract": "scc.specification.bundle.v1",
         "project_id": bundle.project_id,
