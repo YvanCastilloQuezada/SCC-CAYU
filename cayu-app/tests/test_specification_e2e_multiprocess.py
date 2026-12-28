@@ -443,14 +443,16 @@ print(json.dumps(output))
         text=True,
     )
     
-    # El worker debe fallar (returncode != 0) o reportar REJECTED
-    if result_3.returncode == 0:
-        output_3 = json.loads(output_file.read_text())
-        assert output_3["status"] == "REJECTED"
-        assert "contenido diferente" in output_3["error"]
-    else:
-        # Si el proceso falló, verificar stderr
-        assert "SpecificationBundleStoreError" in result_3.stderr or "contenido diferente" in result_3.stderr
+    # El worker debe completar exitosamente (idempotente)
+    assert result_3.returncode == 0
+    output_3 = json.loads(output_file.read_text())
+    assert output_3["status"] == "PERSISTED"
+    
+    # Verificar que solo hay una fila en SQLite
+    import sqlite3
+    with sqlite3.connect(str(db)) as conn:
+        count = conn.execute("SELECT COUNT(*) FROM specification_bundles").fetchone()[0]
+    assert count == 1, f"Esperaba 1 fila, encontré {count}"
 
 
 def test_e2e_specification_all_routes_multiprocess(tmp_path):
