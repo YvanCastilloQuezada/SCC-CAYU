@@ -1456,5 +1456,60 @@ class SCCAPITests(unittest.TestCase):
         )
         self.assertEqual(missing_permission["status"], "403 Forbidden")
 
+
+    def test_route_a_acceptance_invokes_a12_finalizer_with_trusted_principal(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+
+        calls = []
+
+        class FileBackedDesignStore:
+            database = str(Path(self.temp.name) / "scc.sqlite3")
+
+            def accept(self, **kwargs):
+                assert kwargs["accepted_by"] == "trusted-scc-acceptor"
+                return "acceptance-http-a12"
+
+        def finalize(**kwargs):
+            calls.append(kwargs)
+            return SimpleNamespace(
+                verification_id="verification-http-a12",
+                acceptance_id="acceptance-http-a12",
+                phase_evidence_id="phase-evidence-http-a12",
+                phase_digest_sha256="d" * 64,
+            )
+
+        self.app = create_app(
+            self.service,
+            "unit-test-token",
+            principal_resolver=lambda _env: AuthenticatedPrincipal(
+                "trusted-scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+            ),
+            design_standard_store=FileBackedDesignStore(),
+        )
+        with patch("scc_core.route_a_a12.finalize_route_a_acceptance", side_effect=finalize):
+            response, payload = self.request(
+                "POST",
+                "/v1/design/acceptance",
+                {
+                    "snapshot_id": "snapshot-http-a12",
+                    "snapshot_digest": "c" * 64,
+                    "result": "ACCEPTED",
+                    "evidence": {
+                        "verification_id": "verification-http-a12",
+                        "authorization_id": "authorization-http-a12",
+                        "intent_id": "intent-http-a12",
+                    },
+                },
+                principal="trusted-scc-acceptor",
+            )
+        self.assertEqual(response["status"], "201 Created")
+        self.assertEqual(payload["acceptance_id"], "acceptance-http-a12")
+        self.assertEqual(payload["route_a_a12"]["phase_evidence_id"], "phase-evidence-http-a12")
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]["database"], FileBackedDesignStore.database)
+        self.assertEqual(calls[0]["acceptor_principal"].principal_id, "trusted-scc-acceptor")
+
+
 if __name__ == "__main__":
     unittest.main()
