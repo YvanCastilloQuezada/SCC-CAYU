@@ -42,14 +42,10 @@ def _configured_seconds(name: str, default: int, *, minimum: int) -> int:
     return value
 
 
-LEASE_SECONDS = _configured_seconds(
-    "SCC_CAYU_OPPORTUNITY_LEASE_SECONDS", 1800, minimum=1
-)
+LEASE_SECONDS = 1800
 POLL_INTERVAL_SECONDS = 1.0
 EXECUTION_TIMEOUT_SECONDS = 3600
-ABANDONED_RECOVERY_SECONDS = _configured_seconds(
-    "SCC_CAYU_OPPORTUNITY_ABANDONED_RECOVERY_SECONDS", 120, minimum=0
-)
+ABANDONED_RECOVERY_SECONDS = 120
 ENVIRONMENT_NAME = "local"
 
 _REQUIRED_AGENTS = frozenset({
@@ -256,9 +252,19 @@ async def run_opportunity_worker(
 ) -> int:
     """Run the sole native CAYU worker for SCC-governed opportunity tasks."""
     worker_id = f"{WORKER_ID_SUFFIX}-{os.getpid()}"
+    lease_seconds = _configured_seconds(
+        "SCC_CAYU_OPPORTUNITY_LEASE_SECONDS", LEASE_SECONDS, minimum=1
+    )
+    abandoned_recovery_seconds = _configured_seconds(
+        "SCC_CAYU_OPPORTUNITY_ABANDONED_RECOVERY_SECONDS",
+        ABANDONED_RECOVERY_SECONDS,
+        minimum=0,
+    )
     _worker_log("worker_starting", worker_id=worker_id,
                 task_type=OPPORTUNITY_EVALUATION_TASK,
                 cwd=os.getcwd(), recover_abandoned=recover_abandoned,
+                lease_seconds=lease_seconds,
+                abandoned_recovery_seconds=abandoned_recovery_seconds,
                 max_tasks=max_tasks)
     if app.task_store is None:
         _worker_log("worker_start_failed", reason="task_store_unavailable")
@@ -278,7 +284,7 @@ async def run_opportunity_worker(
         app, authorization_adapter=adapter, environment_name=ENVIRONMENT_NAME
     )
     _worker_log("worker_polling_started", worker_id=worker_id,
-                concurrency=1, lease_seconds=LEASE_SECONDS,
+                concurrency=1, lease_seconds=lease_seconds,
                 poll_interval_seconds=POLL_INTERVAL_SECONDS)
     try:
         completed = await run_task_worker(
@@ -289,12 +295,12 @@ async def run_opportunity_worker(
             query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
             stop=stop,
             concurrency=1,
-            lease_seconds=LEASE_SECONDS,
+            lease_seconds=lease_seconds,
             poll_interval_s=POLL_INTERVAL_SECONDS,
             max_tasks=max_tasks,
             execution_timeout_s=EXECUTION_TIMEOUT_SECONDS,
             reconcile_abandoned_after_s=(
-                ABANDONED_RECOVERY_SECONDS if recover_abandoned else None
+                abandoned_recovery_seconds if recover_abandoned else None
             ),
             restart_abandoned=True if recover_abandoned else None,
             max_abandoned_restarts=(
