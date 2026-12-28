@@ -319,7 +319,7 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
 
     from e2e_support.orchestrator import ThreeProcessHarness
     from e2e_support.runtime import build_app as build_e2e_app
-    from operations.specification_service import compile_and_execute_specification_engineering
+    from operations.specification_service import execute_specification_engineering
     from scc_core.design_standard import DesignStandardStore
     from scc_core.motor_registry import MotorRegistry
     from scc_core.store import SQLiteStore
@@ -416,6 +416,14 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
     context = _context()
     assert context.project_id == project_id
     assert context.request_id == request_id
+    plan = compile_specification_prompt_plan(
+        context,
+        "A",
+        sections,
+        model_profile_ref="model-profile:scc-e2e",
+        policy_ref="scc-policy:specification-e2e",
+        tools_ref="cayu-tools:specification-e2e",
+    )
 
     with ThreeProcessHarness(environment=environment) as harness:
         scc_url = harness.start_scc()
@@ -424,14 +432,9 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
         app = build_e2e_app()
         try:
             receipt = asyncio.run(
-                compile_and_execute_specification_engineering(
+                execute_specification_engineering(
                     app,
-                    context=context,
-                    route="A",
-                    sections=sections,
-                    model_profile_ref="model-profile:scc-e2e",
-                    policy_ref="scc-policy:specification-e2e",
-                    tools_ref="cayu-tools:specification-e2e",
+                    plan,
                     timeout_seconds=30,
                     poll_interval_seconds=0.05,
                 )
@@ -444,14 +447,7 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
             assert receipt["approval_granted"] is False
             assert receipt["snapshot_created"] is False
             assert receipt["execution_authorized"] is False
-            for entry in compile_specification_prompt_plan(
-                context,
-                "A",
-                sections,
-                model_profile_ref="model-profile:scc-e2e",
-                policy_ref="scc-policy:specification-e2e",
-                tools_ref="cayu-tools:specification-e2e",
-            ).entries:
+            for entry in plan.entries:
                 stored_task = asyncio.run(app.task_store.load_task(entry.assignment.task_id))
                 assert stored_task.status is TaskStatus.COMPLETED
                 assert stored_task.result["agent_id"] == entry.agent_id
