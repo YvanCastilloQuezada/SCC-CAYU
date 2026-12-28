@@ -652,7 +652,12 @@ class DesignStandardStore:
             manifest = json.loads(row["manifest_json"])
         except (TypeError, ValueError, json.JSONDecodeError):
             raise ValidationError("persisted design Snapshot manifest is malformed") from None
-        if not isinstance(manifest, dict) or _digest(manifest) != row["digest"]:
+        if not isinstance(manifest, dict):
+            raise ConflictError("persisted design Snapshot manifest is not an object")
+        if manifest.get("snapshot_source") == "scc.project_context_snapshot":
+            if manifest.get("snapshot_id") != row["snapshot_id"] or manifest.get("snapshot_digest") != "sha256:" + row["digest"]:
+                raise ConflictError("project context Snapshot projection identity or digest mismatch")
+        elif _digest(manifest) != row["digest"]:
             raise ConflictError("persisted design Snapshot manifest digest verification failed")
         if row["status"] not in {"FROZEN", "AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
             raise ValidationError("persisted design Snapshot status is invalid")
@@ -660,6 +665,65 @@ class DesignStandardStore:
             row["snapshot_id"], row["project_id"], row["route"], row["revision"],
             row["digest"], row["status"], row["created_at"],
         )
+
+    def register_project_context_snapshot(self, *, snapshot: dict[str, Any], created_by: str) -> str:
+        """Register a compact, read-only DesignStandard projection of the canonical SCC Snapshot.
+
+        ProjectContextSnapshotStore remains the source of truth. This projection
+        exists only to preserve the existing DesignStandard verification/acceptance
+        foreign-key contract; it stores the source ID and digest, not a second copy
+        of the Snapshot payload.
+        """
+        from .project_context_snapshot import verify_snapshot_digest
+
+        if not isinstance(snapshot, dict) or not verify_snapshot_digest(snapshot):
+            raise ValidationError("cannot project an invalid Project Context Snapshot")
+        project = snapshot.get("project")
+        if not isinstance(project, dict) or not isinstance(project.get("project_id"), str):
+            raise ValidationError("Project Context Snapshot has no project identity")
+        snapshot_id = snapshot.get("snapshot_id")
+        digest_value = snapshot.get("snapshot_digest")
+        if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+            raise ValidationError("Project Context Snapshot ID is required")
+        if not isinstance(digest_value, str) or not digest_value.startswith("sha256:"):
+            raise ValidationError("Project Context Snapshot digest is invalid")
+        if not isinstance(created_by, str) or not created_by.strip():
+            raise ValidationError("Snapshot projection creator is required")
+        project_id = project["project_id"]
+        digest = digest_value.removeprefix("sha256:")
+        manifest = {
+            "snapshot_source": "scc.project_context_snapshot",
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": digest_value,
+        }
+        manifest_json = json.dumps(manifest, ensure_ascii=False, sort_keys=True,
+                                   separators=(",", ":"), allow_nan=False)
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT project_id,route,digest,manifest_json,status FROM design_snapshots WHERE snapshot_id=?",
+                (snapshot_id,),
+            ).fetchone()
+            if existing is not None:
+                if (
+                    existing["project_id"] != project_id or existing["route"] != "A"
+                    or existing["digest"] != digest or existing["manifest_json"] != manifest_json
+                ):
+                    raise ConflictError("DesignStandard Snapshot projection conflicts with the canonical Project Context Snapshot")
+                conn.commit()
+                return snapshot_id
+            revision = conn.execute(
+                "SELECT COALESCE(MAX(revision),0)+1 FROM design_snapshots WHERE project_id=?",
+                (project_id,),
+            ).fetchone()[0]
+            conn.execute(
+                "INSERT INTO design_snapshots "
+                "(snapshot_id,project_id,route,revision,digest,manifest_json,status,created_by,created_at) "
+                "VALUES(?,?,'A',?,?,?,'FROZEN',?,?)",
+                (snapshot_id, project_id, revision, digest, manifest_json, created_by, utc_now()),
+            )
+            conn.commit()
+        return snapshot_id
 
     def authorize_execution(self, *, snapshot_id: str, snapshot_digest: str,
                             authorization_id: str) -> str:
