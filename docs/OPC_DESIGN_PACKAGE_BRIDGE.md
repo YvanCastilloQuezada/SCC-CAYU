@@ -38,3 +38,17 @@ La fase 5 del Design Standard requiere además alcance consolidado, métricas de
 ## Trazabilidad
 
 `SpecificationBundle.digest_sha256` identifica el conjunto consolidado. El análisis contiene el mismo digest; los casos conservan el digest de su contribución. El artefacto resultante conserva el digest de bundle, análisis, contribuciones, casos y referencias de evidencia. La revisión SCC sigue siendo independiente del autor del artefacto.
+
+## Conexión con el flujo nativo CAYU
+
+El coordinador existente `cayu-app/operations/specification_coordinator.py` ahora construye el cuerpo `scc_design_artifact_request` y lo incorpora **dentro del mismo bundle** que ya publica y verifica en el ArtifactStore CAYU. No se crea un segundo artefacto ni otro almacén.
+
+El cuerpo tiene exactamente los campos aceptados por el endpoint existente `POST /v1/design/artifacts`:
+- `project_id`
+- `artifact_type`
+- `content`
+- `evidence_refs`
+
+El endpoint existente obtiene `owner_id` de la identidad principal autenticada por SCC; el payload del agente no puede suplantar al autor ni proporcionar una identidad de gobierno. La escritura efectiva sigue requiriendo el permiso `design:manage`. El adaptador no realiza esa llamada ni posee credenciales SCC: entrega una solicitud trazable dentro del artefacto durable para que la capa de integración autenticada la presente al endpoint.
+
+La prueba del coordinador verifica que el bundle publicado contiene ese cuerpo, que el digest coincide y que el estado de verificación sigue siendo `PLANNED_NOT_EXECUTED`.
