@@ -115,6 +115,16 @@ def authorize_route_a_execution(
         authorized_workstream_ids=[],
         idempotency_key=authorization_idempotency_key,
     )
+    # Keep ProjectContextSnapshotStore authoritative while registering only
+    # a compact projection for the existing DesignStandard verification FKs.
+    from .design_standard import DesignStandardStore
+    design = DesignStandardStore(database)
+    design.register_project_context_snapshot(snapshot=snapshot, created_by=principal_id)
+    design.authorize_execution(
+        snapshot_id=snapshot["snapshot_id"],
+        snapshot_digest=snapshot_digest_hex,
+        authorization_id=authorization.authorization_id,
+    )
     a11_evidence = {
         "snapshot_id": snapshot["snapshot_id"],
         "snapshot_digest": snapshot_digest_hex,
