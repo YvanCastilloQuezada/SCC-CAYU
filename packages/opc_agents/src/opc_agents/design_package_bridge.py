@@ -24,7 +24,6 @@ _SHA256 = re.compile(r"[0-9a-f]{64}")
 class DesignPackageArtifactPayload:
     artifact_type: str
     content: dict
-    owner_id: str
     evidence_refs: tuple[str, ...]
 
 
@@ -32,10 +31,8 @@ def build_requirements_artifact_payload(
     bundle: SpecificationBundle,
     analysis: SpecificationAnalysis,
     test_cases: tuple[SpecificationTestCase, ...],
-    *,
-    owner_id: str,
 ) -> DesignPackageArtifactPayload:
-    """Build the exact record_artifact payload without writing to SCC storage.
+    """Build a body for the existing authenticated /v1/design/artifacts endpoint.
 
     Review-required analyses remain reviewable; blocker analyses are rejected.
     Test cases are represented as planned verification cases, never as executed
@@ -51,8 +48,6 @@ def build_requirements_artifact_payload(
         raise DesignPackageBridgeError("analysis does not match the exact specification bundle")
     if analysis.status == "BLOCKED":
         raise DesignPackageBridgeError("blocked specification bundle cannot enter the requirements artifact")
-    if not isinstance(owner_id, str) or not owner_id.strip():
-        raise DesignPackageBridgeError("owner_id must be non-empty")
     if not isinstance(test_cases, tuple) or not test_cases:
         raise DesignPackageBridgeError("planned verification cases are required")
 
@@ -111,7 +106,6 @@ def build_requirements_artifact_payload(
     return DesignPackageArtifactPayload(
         artifact_type="REQUIREMENTS_SPECIFICATION",
         content=content,
-        owner_id=owner_id.strip(),
         evidence_refs=evidence_refs,
     )
 
