@@ -3181,3 +3181,12 @@ El run 52278457144 dejó un fallo de fixture en la prueba de secuencia A2: se es
 En el run 52278637108 sobre HEAD c5b3f907eba083464c0d91254a93f428703c81a9, SCC Governance terminó SUCCESS (867 passed, 48 subtests), OPC Agents SUCCESS (489 passed, 1 skipped; 18 pruebas de adaptadores) y SCC Container SUCCESS. CAYU App seguía IN_PROGRESS; no se declara 4/4.
 
 No retroasignar request_id a evidencia histórica. Las filas Route A sin scope exacto deben seguir sin verificar. Próximo incremento: completar el inventario de evidencia A1-A12, construir la lectura verificable A/B/C sobre stores existentes, cubrir replanificación y recuperación y mantener bloqueado el productor de progreso Copilot.
+
+
+## Auditoría de continuidad — seis agentes, eventos y Route A A1-A12 (2026-12-28)
+
+Se verificó el HEAD e56539772e6ee67c0fa367c3270493d61a3e40cb. Los contratos de los seis agentes y del enrutamiento por eventos existen. Los seis adaptadores están implementados en transversal_agent_handlers.py: tres consultan stores SCC, dos adaptan OPC Agent Director/Prompt Plan y uno adapta SCC Copilot. Sin embargo, el composition root de server.py crea el coordinador con {} y no inicia TransversalAgentWorker. Los eventos dedicados Copilot/Agent Selector/Prompt Director aún no tienen productor. Por tanto, los siete contratos no están plenamente integrados en runtime. Estado: composición/activación pendiente; no habilitar ejecución ficticia.
+
+Se completó también la auditoría estática A1-A12 solicitada en páginas 98-99. DesignStandardStore aporta evidencia canónica A1-A10 y el ledger valida request_id/digest; existen stores de dominio específicos A2-A4 y A6-A7, controles reforzados A8-A10 y gates especializados A11/A12. No obstante, el ledger no correlaciona aún de forma uniforme esos stores, sus reviews/bindings y las decisiones SCC. A5 no recupera la decisión SCC real por ID/scope/digest. No crear otro store: implementar adaptador read-only sobre fuentes existentes, empezando A1-A5, luego A6-A10, y extender después a B/C.
+
+El resolvedor global A/B/C sigue pendiente. current_route_phase_id no se debe inferir del último stage del ledger. Mantener COPILOT_QUERY_REQUESTED bloqueado hasta demostrar fase vigente con evidencia completa y replanificación/reapertura.
