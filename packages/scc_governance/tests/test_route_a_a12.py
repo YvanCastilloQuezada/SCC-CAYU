@@ -260,11 +260,21 @@ def test_a12_rejects_untrusted_or_underprivileged_actor_values(tmp_path):
 def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_path, monkeypatch):
     database = str(tmp_path / "scc.sqlite3")
     ledger = SQLiteRouteALedger(database)
-    for phase_id in ROUTE_A_PHASE_IDS[:11]:
+    for phase_id in ROUTE_A_PHASE_IDS[:10]:
         ledger._accept_verified(
             project_id="project-finalize", request_id="request-finalize",
             phase_id=phase_id, digest_sha256="a" * 64, decided_by="scc",
         )
+    a11_evidence = {
+        "snapshot_id": "snapshot-finalize",
+        "snapshot_digest": "c" * 64,
+        "authorization_id": "authorization-finalize",
+        "request_id": "request-finalize",
+    }
+    ledger._accept_verified(
+        project_id="project-finalize", request_id="request-finalize", phase_id="A11",
+        digest_sha256=route_a_a12._canonical_digest(a11_evidence), decided_by="scc",
+    )
     verification_evidence = {
         "qcid": {
             "assessment_id": "qcid-finalize",
