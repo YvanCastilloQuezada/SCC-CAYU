@@ -338,3 +338,7 @@ Se amplió `SQLiteRouteBStore` con `get_dossier_by_scope(project_id, request_id,
 Se añadieron pruebas de lectura exacta por scope, ambigüedad de versiones, enumeración de reviews y resolución con principal humano que solo posee `scc.governance.transition`.
 
 **CI:** el run `52274423211` corresponde al HEAD anterior `5a38fad22b394b3c48bd2396592b4a18a260baf6`; no valida los cambios posteriores. La ejecución del HEAD actual debe consultarse por SHA exacto.
+
+### 14.3 CI feedback and correction (2026-12-28)
+
+El run `52274564087` ejecutó `opc_agents` sobre el merge ref del PR que incorporaba el HEAD `38560e91e5efb68eedb2e0f5417d826ed38fe58b`. Resultado de ese job: 484 passed, 1 skipped, 2 failed. Ambos fallos estaban en las pruebas nuevas de Ruta B, no en validadores preexistentes: (1) la prueba de inmutabilidad alteraba el dossier sin recalcular su digest, por lo que el verificador rechazaba antes de alcanzar el conflicto de ID; se corrigió generando un segundo dossier válido con distinto contenido. (2) la prueba de fail-closed utilizaba credencial y decision_id incorrectos, por lo que fallaba en autorización antes de alcanzar la ausencia de store; se corrigió usando el principal y la decisión exactos. Cambios publicados en `a4cf1632fd3c2a88a860fa17b30be939534131c2`. No hay todavía run asociado a ese SHA, por lo que la corrección no está validada por CI.
