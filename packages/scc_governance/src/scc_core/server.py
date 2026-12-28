@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from .errors import RuntimeUnavailableError, ValidationError
 from .service import SCCService
@@ -40,6 +40,7 @@ def create_deployment_app(
     principal_resolver: Callable[[dict[str, Any]], Any] | None = None,
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
+    transversal_agent_handlers: Mapping[str, Callable] | None = None,
 ) -> Callable:
     """Build the SCC API using explicit, fail-closed deployment configuration."""
     database = os.environ.get("SCC_DATABASE_PATH", "").strip()
@@ -66,12 +67,32 @@ def create_deployment_app(
         principal_resolver = build_development_principal_resolver_from_env()
     from .lifecycle_context import LifecycleContextAssembler
     transversal_coordinator = None
-    if lifecycle_preparation_adapter is not None:
+    if transversal_agent_handlers is not None:
         from .transversal_agents import (
-            TransversalAgentCoordinator, TransversalAgentEventStore,
+            AGENT_ROLES, TransversalAgentCoordinator, TransversalAgentEventStore,
         )
+        if not isinstance(transversal_agent_handlers, Mapping):
+            raise ValidationError("transversal_agent_handlers must be a role-to-handler mapping")
+        supplied_roles = set(transversal_agent_handlers)
+        required_roles = set(AGENT_ROLES)
+        if supplied_roles != required_roles:
+            missing = sorted(required_roles - supplied_roles)
+            unknown = sorted(supplied_roles - required_roles)
+            raise ValidationError(
+                "transversal runtime requires exactly six real handlers; "
+                f"missing={missing}, unknown={unknown}"
+            )
+        if any(not callable(handler) for handler in transversal_agent_handlers.values()):
+            raise ValidationError("every transversal agent handler must be callable")
         transversal_store = TransversalAgentEventStore(database_path)
-        transversal_coordinator = TransversalAgentCoordinator(transversal_store, {})
+        transversal_coordinator = TransversalAgentCoordinator(
+            transversal_store, transversal_agent_handlers,
+        )
+    elif lifecycle_preparation_adapter is not None:
+        raise ValidationError(
+            "lifecycle preparation cannot publish transversal events without the complete "
+            "six-agent runtime composition; inject transversal_agent_handlers"
+        )
     route_resolver = (
         lambda project_id, request_id: LifecycleContextAssembler.resolve_preparation_route(
             database_path, project_id=project_id, request_id=request_id,
