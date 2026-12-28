@@ -345,3 +345,17 @@ Se eliminó esa dependencia cruzada y se incorporó `cayu-app/tests/blueprint_fi
 ### Corrección de identidad de artefacto — 2026-12-28
 
 El CI posterior al aislamiento del fixture encontró un segundo problema real en la prueba de persistencia: el identificador `art_blueprint_<sha256 completo>` no cumplía el patrón de IDs aceptado por el ArtifactStore local de CAYU. Se reemplazó por un identificador determinista `art_<sha256(identity)[:32]>`, derivado de proyecto, solicitud y digest del blueprint, siguiendo el patrón ya utilizado por la publicación de dossiers de oportunidad. Se conserva el digest completo en el payload y metadatos; el ID corto no sustituye la verificación criptográfica. Pendiente confirmar el siguiente CI.
+
+
+
+## 27. Encadenamiento de bundle Route A con blueprint durable — 2026-12-28
+
+Se añadió `adapt_and_publish_route_a_blueprint()` en `cayu-app/operations/product_blueprint_artifacts.py`. La operación recibe el bundle tipado validado y el `BlueprintInput` nativo, ejecuta `adapt_route_a_blueprint()` y publica el resultado mediante el ArtifactStore existente.
+
+La publicación incorpora `specification_bundle_digest_sha256` en los metadatos del artefacto y lo verifica en el readback. El recibo devuelve el mismo digest. Esto vincula de forma verificable el blueprint publicado con la versión exacta del bundle de especialistas, además de conservar los digests propios del blueprint y del contenido serializado.
+
+Se añadió una prueba de integración que construye un bundle Route A con un requisito de especialista, lo adapta al contrato nativo, publica el blueprint y comprueba el vínculo del digest en el recibo y los metadatos recuperados.
+
+**Límite:** el llamador debe proporcionar un `BlueprintInput` real con expediente y revisión SCC de etapa 2 aprobados y viabilidades coincidentes. El adaptador no fabrica estos datos. Esta operación no ejecuta la revisión SCC de etapa 3, no crea Snapshot ni autoriza ejecución. Tampoco se declara todavía integrado el paso completo del coordinador de especificaciones al workflow de etapa 3: esta función establece el contrato de encadenamiento y la persistencia verificable, pero la invocación desde el orquestador de ciclo de vida requiere conectar la fuente nativa de contexto aprobado.
+
+**Estado:** implementación y prueba añadidas al PR #1; CI del nuevo HEAD pendiente.
