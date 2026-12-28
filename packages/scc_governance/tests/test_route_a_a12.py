@@ -135,7 +135,6 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
         acceptance_record = None
 
         def verify_execution(self, **kwargs):
-            result = self._persist_then_maybe_crash("verify", "verification-recovery")
             type(self).verification_record = {
                 "snapshot_id": kwargs["snapshot_id"],
                 "snapshot_digest": kwargs["snapshot_digest"],
@@ -144,11 +143,10 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
                 "verified_by": kwargs["verified_by"],
                 "evidence": kwargs["evidence"],
             }
-            return result
+            return self._persist_then_maybe_crash("verify", "verification-recovery")
 
         def accept(self, **kwargs):
             assert kwargs["evidence"]["verification_id"] == "verification-recovery"
-            result = self._persist_then_maybe_crash("accept", "acceptance-recovery")
             type(self).acceptance_record = {
                 "snapshot_id": kwargs["snapshot_id"],
                 "snapshot_digest": kwargs["snapshot_digest"],
@@ -156,7 +154,7 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
                 "accepted_by": kwargs["accepted_by"],
                 "evidence": kwargs["evidence"],
             }
-            return result
+            return self._persist_then_maybe_crash("accept", "acceptance-recovery")
 
         def get_execution_verification(self, *, verification_id):
             assert verification_id == "verification-recovery"
