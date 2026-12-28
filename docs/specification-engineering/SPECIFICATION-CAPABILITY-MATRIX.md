@@ -330,4 +330,6 @@ La publicación:
 
 Se añadieron pruebas de publicación y readback, replay idempotente del mismo blueprint y rechazo de un blueprint alterado antes de escribir.
 
-**Límite:** estas pruebas validan la integración del helper con el contrato ArtifactStore y su readback inmediato. El test de persistencia real con SQLite y reapertura de proceso debe añadirse o conectarse al harness de tres procesos antes de declarar demostrada la durabilidad Route A en el runtime completo. La publicación no aprueba el blueprint ni crea Snapshot.
+Se añadió además una prueba de integración que usa el ArtifactStore real del runtime E2E, cierra la aplicación, vuelve a abrirla sobre el mismo directorio SQLite y recupera el artefacto para verificar digest, proyecto, solicitud y metadatos. Esta prueba aporta evidencia de persistencia entre reaperturas del runtime de pruebas.
+
+**Límite:** la publicación no aprueba el blueprint ni crea Snapshot. La nueva prueba y el helper deben superar CI sobre el HEAD final; después todavía debe demostrarse su encadenamiento con la decisión SCC, Snapshot, autorización y dispatch.
