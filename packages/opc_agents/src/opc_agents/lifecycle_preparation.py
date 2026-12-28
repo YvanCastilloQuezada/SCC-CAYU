@@ -257,7 +257,7 @@ def prepare_lifecycle_work(
             project_definitions=project_definitions,
             approved_prompt_policy=approved_prompt_policy,
             prompt_validator=PromptManifestValidator(),
-            require_approved_prompt_policy=True,
+            require_approved_prompt_policy=require_approved_prompt_policy,
         )
     except AgentPreparationError as exc:
         raise LifecyclePreparationError(str(exc)) from exc
