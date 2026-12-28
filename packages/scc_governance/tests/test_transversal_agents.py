@@ -1,0 +1,34 @@
+import hashlib, threading
+import pytest
+from scc_core.transversal_agents import AGENT_ROLES, TransversalAgentCoordinator, TransversalAgentError, TransversalAgentEventStore, TransversalLifecycleEvent
+
+def make_event(**overrides):
+    v=dict(event_id="e1",project_id="p1",request_id="r1",route_id="A",route_phase_id="A3_PREFACTIBILIDAD",enterprise_stage=4,lifecycle_stage_id="INVESTIGACION_CLASIFICACION",event_type="PHASE_UPDATED",correlation_id="c1",idempotency_key="i1",actor_id="scc-user",context_digest_sha256=hashlib.sha256(b"context").hexdigest(),payload={"phase":"A3"},artifact_refs=["artifact://1"],evidence_refs=["evidence://1"])
+    v.update(overrides); return TransversalLifecycleEvent.build(**v)
+
+def test_persisted_fanout_is_six_and_idempotent(tmp_path):
+    s=TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    assert len(s.publish(make_event()))==6
+    assert all(x.state=="PENDING" for x in s.publish(make_event()))
+
+def test_idempotency_rejects_changed_payload(tmp_path):
+    s=TransversalAgentEventStore(tmp_path/"scc.sqlite3"); s.publish(make_event())
+    with pytest.raises(TransversalAgentError,match="different event"): s.publish(make_event(payload={"changed":True}))
+
+def test_six_handlers_execute_concurrently_and_failure_is_visible(tmp_path):
+    s=TransversalAgentEventStore(tmp_path/"scc.sqlite3"); barrier=threading.Barrier(6)
+    def ok(e): barrier.wait(timeout=3); return {"event_id":e.event_id}
+    handlers={r:ok for r in AGENT_ROLES}
+    handlers["QCID"]=lambda e: (_ for _ in ()).throw(RuntimeError("review failed"))
+    out=TransversalAgentCoordinator(s,handlers).publish_and_dispatch(make_event())
+    assert sum(x.state=="SUCCEEDED" for x in out)==5
+    q=next(x for x in out if x.agent_role=="QCID")
+    assert q.state=="FAILED" and "review failed" in q.error
+
+def test_missing_handler_is_not_success(tmp_path):
+    out=TransversalAgentCoordinator(TransversalAgentEventStore(tmp_path/"scc.sqlite3"),{}).publish_and_dispatch(make_event())
+    assert len(out)==6 and all(x.state=="FAILED" for x in out)
+
+@pytest.mark.parametrize("changes", [{"route_id":"D"},{"enterprise_stage":13},{"lifecycle_stage_id":"A11"}])
+def test_invalid_event_dimensions_are_rejected(changes):
+    with pytest.raises(TransversalAgentError): make_event(**changes)
