@@ -296,3 +296,59 @@ def test_change_execution_records_are_rejected_outside_b5():
     review = approve(b1)
     with pytest.raises(RouteBValidationError, match="only valid in B5"):
         build_route_b_dossier(stage_input(2, b1, review, changes=(change,)))
+
+
+def test_route_b_store_persists_immutable_dossier_and_review_across_reopen(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    database = tmp_path / "scc.sqlite3"
+    first = SQLiteRouteBStore(database)
+    first.put_dossier("dossier-b1", dossier)
+    first.put_review("dossier-b1", review)
+
+    reopened = SQLiteRouteBStore(database)
+    assert reopened.get_dossier("dossier-b1") == dossier
+    assert reopened.get_review(review.review_id) == review
+    assert reopened.get_dossier_for_review(review.review_id) == dossier
+    assert reopened.put_dossier("dossier-b1", dossier) == "dossier-b1"
+    with pytest.raises(RouteBStoreError, match="different content"):
+        reopened.put_dossier("dossier-b1", replace(dossier, product_version="tampered"))
+
+
+def test_route_b_store_requires_exact_review_and_immutable_decision_binding(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    store.put_dossier("dossier-b1", dossier)
+    store.put_review("dossier-b1", review)
+    binding = {
+        "review_id": review.review_id,
+        "decision_id": "decision-b1",
+        "decision_record_digest_sha256": "a" * 64,
+        "created_at": "2026-12-28T00:00:00+00:00",
+    }
+    store.bind_review_decision(**binding)
+    assert store.get_review_decision_binding(review.review_id) == binding
+    store.bind_review_decision(**binding)
+    with pytest.raises(RouteBStoreError, match="already bound"):
+        store.bind_review_decision(
+            review_id=review.review_id, decision_id="decision-b1-other",
+            decision_record_digest_sha256="b" * 64,
+            created_at="2026-12-28T00:01:00+00:00",
+        )
+
+
+def test_route_b_store_rejects_review_not_bound_to_persisted_dossier(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    store.put_dossier("dossier-b1", dossier)
+    review = approve(dossier)
+    forged = replace(review, decision=RouteBDecision.REJECTED, comments=["Rejected"])
+    with pytest.raises(RouteBStoreError, match="does not match"):
+        store.put_review("dossier-b1", forged)
