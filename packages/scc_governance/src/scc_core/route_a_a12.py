@@ -202,6 +202,10 @@ def finalize_route_a_acceptance(
     intent_id. Those values are recovered from immutable SCC records and then
     cross-checked by finalize_route_a_execution().
     """
+    if not isinstance(acceptor_principal, AuthenticatedPrincipal):
+        raise AuthorizationError("A12 finalization requires a trusted authenticated SCC-acceptor principal")
+    if "design:accept" not in acceptor_principal.permissions:
+        raise AuthorizationError("A12 acceptor principal lacks design:accept permission")
     design = DesignStandardStore(database)
     # This finalizer is specific to Route A; other route acceptance remains
     # governed by its own existing lifecycle contract.
@@ -236,7 +240,7 @@ def finalize_route_a_acceptance(
     with closing(sqlite3.connect(database)) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
-            "SELECT project_id,evidence_json,status FROM design_phase_evidence "
+            "SELECT project_id,evidence_json,evidence_digest,status FROM design_phase_evidence "
             "WHERE route='A' AND phase=10"
         ).fetchall()
     for row in rows:
@@ -246,6 +250,7 @@ def finalize_route_a_acceptance(
             continue
         if (
             row["status"] == "READY"
+            and row["evidence_digest"] == _canonical_digest(a11)
             and a11.get("snapshot_id") == snapshot_id
             and a11.get("snapshot_digest") == snapshot_digest
             and a11.get("authorization_id") == evidence["authorization_id"]
