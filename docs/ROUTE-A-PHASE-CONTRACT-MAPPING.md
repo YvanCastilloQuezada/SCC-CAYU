@@ -30,17 +30,17 @@
 | A11 | QCID/acceptance coordinator in route_a_a12.py (legacy module name retained). | Exact A8 authorization, A10 results record, intent and Snapshot; independent QCID PASS; separate verifier and acceptor; durable acceptance readback. |
 | A12 | finalize_route_a_continuity() in route_a_a12.py. | Requires accepted A11; persists explicit continuity decision, evidence references and A11 predecessor digest; exact replay is idempotent. |
 
-## DesignStandard phase indexes
+## Persistencia e índices históricos
 
-DesignStandard is zero-based while the canonical ledger is one-based:
-- index 7 = A8 authorization evidence;
-- index 8 = A9 dispatch/execution evidence;
-- index 9 = A10 results/evidence;
-- index 10 = A11 QCID/acceptance;
-- index 11 = A12 continuity.
+El ledger canónico de Ruta A es la autoridad de secuencia A1–A12. No se reinterpretan globalmente los índices históricos de DesignStandard ni se modifican las rutas B/C.
 
-Formal design review and frozen technical design baseline are A7 package substeps, not substitutes for A9 execution or A10 runtime evidence.
+- A8: `accept_authorization_phase()` persiste el Snapshot, digest y authorization_id en el registro A8 del ledger y conserva la evidencia vinculada en el registro DesignStandard compatible de fase 7.
+- A9: `accept_dispatch_phase()` persiste el paquete de evidencia en `route_a_phase_records.evidence_json` y valida el intent SCC terminal, el runtime CAYU, la identidad del ejecutor y el fencing token.
+- A10: `accept_results_phase()` persiste evidencia en el mismo ledger y la contrasta con la verificación SCC persistida, el recibo exacto y el digest de reconciliación.
+- A11: el finalizador de QCID/aceptación conserva el registro de verificación y aceptación de DesignStandard por compatibilidad y cierra A11 en el ledger canónico.
+- A12: `accept_continuity_phase()` persiste decisión, referencias y digest predecesor en el mismo ledger. No crea autorización ni tarea.
 
+Los nombres históricos de módulos (`route_a_a11.py`, `route_a_a12.py`) se conservan para no romper importaciones; las fases canónicas son A8, A11 y A12 según las funciones que exponen.
 ## Non-bypass invariants
 
 1. A8 does not authorize unless A1–A7 are accepted for the exact project/request.
