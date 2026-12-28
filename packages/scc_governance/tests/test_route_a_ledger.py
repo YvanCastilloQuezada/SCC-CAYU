@@ -191,7 +191,7 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
     import sqlite3
 
     evidence = {"request_id": request_id}
-    if phase == 4:
+    if phase == 5:
         evidence.update({
             "decision_ref": f"decision:{project_id}:{request_id}",
             "decision": "GO",
@@ -221,7 +221,7 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
             (f"ev-{project_id}-{phase}", project_id, "A", phase, status, evidence_json, value, recorded_by,
              "2026-12-27T00:00:00+00:00"),
         )
-        if phase == 4 and include_scc_decision:
+        if phase == 5 and include_scc_decision:
             conn.executescript("""
                 CREATE TABLE IF NOT EXISTS governance_decisions (
                     decision_id TEXT PRIMARY KEY, idempotency_key TEXT, project_id TEXT,
@@ -242,11 +242,11 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
                 "decision_id": evidence["decision_ref"],
                 "idempotency_key": f"decision-key:{project_id}:{request_id}",
                 "project_id": project_id, "request_id": request_id,
-                "route": "A", "stage": 5, "dossier_digest_sha256": value,
+                "route": "A", "stage": 6, "dossier_digest_sha256": value,
                 "decision": "APPROVED", "rationale": "human SCC investment approval",
                 "actor_id": "scc", "actor_type": "HUMAN",
                 "created_at": "2026-12-27T00:01:00+00:00",
-                "phase_id": "route_a.canonical.a5.v1",
+                "phase_id": "route_a.canonical.a6.v1",
                 "sequence_id": "route_a.canonical.v1", "digest_version": 2,
             }
             decision_digest = hashlib.sha256(json.dumps(
@@ -261,7 +261,7 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
                 "transition_id": f"transition:{project_id}:{request_id}",
                 "idempotency_key": f"transition-key:{project_id}:{request_id}",
                 "decision_id": evidence["decision_ref"], "project_id": project_id,
-                "request_id": request_id, "route": "A", "stage": 5,
+                "request_id": request_id, "route": "A", "stage": 6,
                 "dossier_digest_sha256": value,
                 "approval_record_digest_sha256": decision_digest,
                 "actor_id": "scc", "created_at": "2026-12-27T00:02:00+00:00",
@@ -329,23 +329,23 @@ def test_route_a_phase_evidence_cannot_be_replayed_across_requests():
     ) is None
 
 
-def test_route_a_a5_requires_exact_persisted_human_scc_investment_decision():
+def test_route_a_a6_requires_exact_persisted_human_scc_investment_decision():
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    for index in range(4):
+    for index in range(5):
         digest = _seed_design_phase(index)
         ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id=f"A{index + 1}",
             digest_sha256=digest, decided_by="scc",
         )
-    digest = _seed_design_phase(4, include_scc_decision=False)
+    digest = _seed_design_phase(5, include_scc_decision=False)
     with pytest.raises(RouteALedgerError, match="canonical SCC governance decision"):
         ledger.accept_design_phase(
-            project_id="p1", request_id="r1", phase_id="A5",
+            project_id="p1", request_id="r1", phase_id="A6",
             digest_sha256=digest, decided_by="scc",
         )
 
 
-def test_route_a_a5_rejects_tampered_scc_decision_digest():
+def test_route_a_a6_rejects_tampered_scc_decision_digest():
     import sqlite3
 
     ledger = SQLiteRouteALedger(str(REAL_DB))
@@ -355,7 +355,7 @@ def test_route_a_a5_rejects_tampered_scc_decision_digest():
             project_id="p1", request_id="r1", phase_id=f"A{index + 1}",
             digest_sha256=digest, decided_by="scc",
         )
-    digest = _seed_design_phase(4)
+    digest = _seed_design_phase(5)
     with sqlite3.connect(REAL_DB) as conn:
         conn.execute(
             "UPDATE governance_decisions SET record_digest_sha256=? WHERE decision_id=?",
