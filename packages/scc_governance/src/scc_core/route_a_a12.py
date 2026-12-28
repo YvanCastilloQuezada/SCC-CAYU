@@ -30,6 +30,126 @@ def _canonical_digest(value: dict[str, Any]) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+
+def finalize_route_a_execution(
+    *,
+    database: str,
+    project_id: str,
+    request_id: str,
+    snapshot_id: str,
+    snapshot_digest: str,
+    authorization_id: str,
+    intent_id: str,
+    verification_id: str,
+    acceptance_id: str,
+    acceptor_principal: AuthenticatedPrincipal,
+) -> RouteAA12Acceptance:
+    """Close A12 from two separately authenticated, already persisted decisions.
+
+    The execution verifier is read from the immutable verification record; it is
+    never reconstructed from request data. The current acceptor must be the same
+    principal that created the persisted acceptance. This is the application
+    integration point after POST /v1/design/verifications and
+    POST /v1/design/acceptance have independently succeeded.
+    """
+    required = {
+        "database": database, "project_id": project_id, "request_id": request_id,
+        "snapshot_id": snapshot_id, "snapshot_digest": snapshot_digest,
+        "authorization_id": authorization_id, "intent_id": intent_id,
+        "verification_id": verification_id, "acceptance_id": acceptance_id,
+    }
+    for name, value in required.items():
+        if not isinstance(value, str) or not value.strip():
+            raise ValidationError(f"{name} is required")
+    if not re.fullmatch(r"[0-9a-f]{64}", snapshot_digest):
+        raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
+    if not isinstance(acceptor_principal, AuthenticatedPrincipal):
+        raise AuthorizationError("A12 finalization requires a trusted authenticated SCC-acceptor principal")
+    if "design:accept" not in acceptor_principal.permissions:
+        raise AuthorizationError("A12 acceptor principal lacks design:accept permission")
+
+    design = DesignStandardStore(database)
+    persisted_verification = design.get_execution_verification(
+        verification_id=verification_id
+    )
+    persisted_acceptance = design.get_acceptance(acceptance_id=acceptance_id)
+    accepted_by = acceptor_principal.principal_id
+    if (
+        persisted_verification["snapshot_id"] != snapshot_id
+        or persisted_verification["snapshot_digest"] != snapshot_digest
+        or persisted_verification["authorization_id"] != authorization_id
+        or persisted_verification["intent_id"] != intent_id
+    ):
+        raise ConflictError("A12 verification readback does not match the requested execution scope")
+    if (
+        persisted_acceptance["snapshot_id"] != snapshot_id
+        or persisted_acceptance["snapshot_digest"] != snapshot_digest
+        or persisted_acceptance["result"] != "ACCEPTED"
+        or persisted_acceptance["accepted_by"] != accepted_by
+    ):
+        raise ConflictError("A12 acceptance readback does not match the authenticated SCC acceptor")
+    verified_by = persisted_verification["verified_by"]
+    if verified_by == accepted_by:
+        raise ConflictError("A12 acceptance principal must differ from the persisted execution verifier")
+
+    verification_evidence = persisted_verification["evidence"]
+    qcid = verification_evidence.get("qcid")
+    if not isinstance(qcid, dict):
+        raise ConflictError("A12 persisted verification has no independent QCID evidence")
+    for field in ("assessment_id", "artifact_digest", "verifier_id"):
+        if not isinstance(qcid.get(field), str) or not qcid[field].strip():
+            raise ConflictError(f"A12 persisted QCID {field} is missing")
+    if not re.fullmatch(r"[0-9a-f]{64}", qcid["artifact_digest"]):
+        raise ConflictError("A12 persisted QCID digest is invalid")
+    if qcid.get("artifact_ref") != f"cayu-evidence:{intent_id}":
+        raise ConflictError("A12 persisted QCID does not identify the exact dispatch intent")
+    if qcid["verifier_id"].strip() == verified_by:
+        raise ConflictError("A12 design verifier must differ from the independent QCID verifier")
+
+    expected_acceptance_evidence = {
+        "verification_id": verification_id,
+        "authorization_id": authorization_id,
+        "intent_id": intent_id,
+        "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest,
+        "qcid_assessment_id": qcid["assessment_id"],
+        "qcid_artifact_digest": qcid["artifact_digest"],
+        "qcid_verifier_id": qcid["verifier_id"].strip(),
+        "qcid_artifact_ref": qcid["artifact_ref"],
+        "verification_evidence_digest": _canonical_digest(verification_evidence),
+        "verified_by": verified_by,
+    }
+    if persisted_acceptance["evidence"] != expected_acceptance_evidence:
+        raise ConflictError("A12 acceptance does not bind the exact persisted verification and QCID evidence")
+
+    phase_evidence_id = design.record_phase(
+        project_id=project_id, route="A", phase=11, status="READY",
+        evidence={
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": snapshot_digest,
+            "acceptance_id": acceptance_id,
+        },
+        recorded_by=accepted_by,
+    )
+    phase_payload = {
+        "project_id": project_id, "request_id": request_id,
+        "phase_id": "A12", "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest, "authorization_id": authorization_id,
+        "intent_id": intent_id, "verification_id": verification_id,
+        "acceptance_id": acceptance_id, "phase_evidence_id": phase_evidence_id,
+    }
+    phase_digest = _canonical_digest(phase_payload)
+    ledger = SQLiteRouteALedger(database)
+    ledger._accept_verified(
+        project_id=project_id, request_id=request_id, phase_id="A12",
+        digest_sha256=phase_digest, decided_by=accepted_by,
+    )
+    return RouteAA12Acceptance(
+        verification_id=verification_id, acceptance_id=acceptance_id,
+        phase_evidence_id=phase_evidence_id, phase_digest_sha256=phase_digest,
+    )
+
+
 def accept_route_a_execution(
     *,
     database: str,
