@@ -382,6 +382,108 @@ def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_pat
     ).state == "ACCEPTED"
 
 
+
+def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_path):
+    import json
+    import sqlite3
+    from scc_core.design_standard import DesignStandardStore
+    from scc_core.route_a_ledger import SQLiteRouteALedger
+
+    database = str(tmp_path / "a12-boundary-recovery.sqlite3")
+    design = DesignStandardStore(database)
+    ledger = SQLiteRouteALedger(database)
+    project_id = "project-a12-boundary"
+    request_id = "request-a12-boundary"
+    snapshot_id = "snapshot-a12-boundary"
+    snapshot_digest = "c" * 64
+    acceptance_id = "acceptance-a12-boundary"
+
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "INSERT INTO projects(project_id,name,description,status,created_at) VALUES(?,?,?,?,?)",
+            (project_id, "A12 boundary recovery", "SQLite recovery fixture", "ACTIVE", "2026-12-28T00:00:00Z"),
+        )
+        conn.execute(
+            "INSERT INTO design_phase_evidence(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) VALUES(?,?,?,?,?,?,?,?,?)",
+            (
+                "a11-evidence-boundary", project_id, "A", 10, "READY",
+                json.dumps({
+                    "snapshot_id": snapshot_id,
+                    "snapshot_digest": snapshot_digest,
+                    "authorization_id": "authorization-a12-boundary",
+                }, sort_keys=True, separators=(",", ":")),
+                "a" * 64, "scc-a11-decider", "2026-12-28T00:00:00Z",
+            ),
+        )
+
+    # A12's predecessor chain is represented by the real append-only ledger.
+    for phase_id in ROUTE_A_PHASE_IDS[:11]:
+        ledger._accept_verified(
+            project_id=project_id,
+            request_id=request_id,
+            phase_id=phase_id,
+            digest_sha256=(str(ROUTE_A_PHASE_IDS.index(phase_id) % 10) * 64),
+            decided_by="scc-phase-decider",
+        )
+
+    evidence = {
+        "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest,
+        "acceptance_id": acceptance_id,
+    }
+    first_evidence_id = design.record_phase(
+        project_id=project_id, route="A", phase=11, status="READY",
+        evidence=evidence, recorded_by="scc-acceptor",
+    )
+
+    # Reopen the SQLite-backed store to model restart after the evidence commit.
+    reopened_design = DesignStandardStore(database)
+    second_evidence_id = reopened_design.record_phase(
+        project_id=project_id, route="A", phase=11, status="READY",
+        evidence=evidence, recorded_by="scc-acceptor",
+    )
+    assert second_evidence_id == first_evidence_id
+
+    phase_payload = {
+        "project_id": project_id,
+        "request_id": request_id,
+        "phase_id": "A12",
+        "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest,
+        "authorization_id": "authorization-a12-boundary",
+        "intent_id": "intent-a12-boundary",
+        "verification_id": "verification-a12-boundary",
+        "acceptance_id": acceptance_id,
+        "phase_evidence_id": first_evidence_id,
+    }
+    phase_digest = route_a_a12._canonical_digest(phase_payload)
+    first_record = ledger._accept_verified(
+        project_id=project_id, request_id=request_id, phase_id="A12",
+        digest_sha256=phase_digest, decided_by="scc-acceptor",
+    )
+
+    # Reopen the ledger as well; an identical retry must return the immutable row.
+    reopened_ledger = SQLiteRouteALedger(database)
+    second_record = reopened_ledger._accept_verified(
+        project_id=project_id, request_id=request_id, phase_id="A12",
+        digest_sha256=phase_digest, decided_by="scc-acceptor",
+    )
+    assert first_record == second_record
+    assert second_record.state == "ACCEPTED"
+
+    with sqlite3.connect(database) as conn:
+        evidence_count = conn.execute(
+            "SELECT COUNT(*) FROM design_phase_evidence WHERE project_id=? AND route='A' AND phase=11",
+            (project_id,),
+        ).fetchone()[0]
+        ledger_count = conn.execute(
+            "SELECT COUNT(*) FROM route_a_phase_records WHERE project_id=? AND request_id=? AND phase_id='A12'",
+            (project_id, request_id),
+        ).fetchone()[0]
+    assert evidence_count == 1
+    assert ledger_count == 1
+
+
 def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, monkeypatch):
     database = str(tmp_path / "scc.sqlite3")
     ledger = SQLiteRouteALedger(database)
