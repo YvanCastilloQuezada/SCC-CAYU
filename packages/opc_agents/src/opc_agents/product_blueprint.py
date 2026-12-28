@@ -64,6 +64,9 @@ class ProductRequirement:
     requirement_type: str = "FUNCTIONAL"
     source_user_segments: tuple[str, ...] = ()
     evidence_refs: tuple[str, ...] = ()
+    verification_method: str = ""
+    component_refs: tuple[str, ...] = ()
+    depends_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -268,6 +271,12 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
         if unknown_segments:
             raise BlueprintValidationError(f"{rid} references unknown user segments: {sorted(unknown_segments)}")
         req_evidence = _strings(req.evidence_refs, f"{rid}.evidence_refs")
+        verification_method = (
+            _required(req.verification_method, f"{rid}.verification_method")
+            if req.verification_method else ""
+        )
+        component_refs = _strings(req.component_refs, f"{rid}.component_refs")
+        depends_on = _strings(req.depends_on, f"{rid}.depends_on")
         requirements.append({
             "requirement_id": rid,
             "description": _required(req.description, f"{rid}.description"),
@@ -277,8 +286,24 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
             "acceptance_criteria": criteria,
             "source_user_segments": source_segments,
             "evidence_refs": req_evidence,
+            "verification_method": verification_method,
+            "component_refs": component_refs,
+            "depends_on": depends_on,
         })
     requirement_ids = _unique_ids(requirements, "requirement_id", "requirement_id")
+    requirement_map = {item["requirement_id"]: set(item["depends_on"]) for item in requirements}
+    for requirement in requirements:
+        rid = requirement["requirement_id"]
+        unknown_dependencies = requirement_map[rid] - requirement_ids
+        if unknown_dependencies:
+            raise BlueprintValidationError(
+                f"{rid} depends on unknown requirements: {sorted(unknown_dependencies)}"
+            )
+        unknown_components = set(requirement["component_refs"]) - component_ids if "component_ids" in locals() else set()
+        if unknown_components:
+            raise BlueprintValidationError(
+                f"{rid} references unknown architecture components: {sorted(unknown_components)}"
+            )
 
     components: list[dict[str, Any]] = []
     for index, comp in enumerate(architecture_in):
