@@ -70,6 +70,13 @@ def create_deployment_app(
         principal_resolver=principal_resolver,
         route_c_application=route_c_application,
         lifecycle_preparation_adapter=lifecycle_preparation_adapter,
+        lifecycle_route_resolver=(
+            lambda project_id, request_id: __import__(
+                "scc_core.lifecycle_context", fromlist=["LifecycleContextAssembler"]
+            ).LifecycleContextAssembler.resolve_preparation_route(
+                database_path, project_id=project_id, request_id=request_id,
+            )
+        ) if lifecycle_preparation_adapter is not None else None,
     )
 
     def app(environ: dict[str, Any], start_response: Callable):
