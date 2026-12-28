@@ -155,3 +155,121 @@ async def adapt_and_publish_route_a_blueprint(
         environment_name=environment_name,
         specification_bundle_digest_sha256=bundle.digest_sha256,
     )
+
+
+
+async def adapt_and_publish_route_a_blueprint_from_artifact(
+    app: Any,
+    *,
+    bundle_artifact_id: str,
+    expected_bundle_digest_sha256: str,
+    native_input: Any,
+    environment_name: str = "local",
+) -> dict[str, Any]:
+    """Resolve and verify the exact durable Route A bundle before blueprint adaptation.
+
+    The artifact ID and digest must come from the coordinator publication receipt.
+    The native BlueprintInput remains caller-supplied and must contain the actual
+    SCC-approved Stage 2 dossier, review and matching viability assessment.
+    """
+    from opc_agents.specification_contribution import (
+        SpecificationContribution,
+        SpecificationRequirement,
+        assemble_specification_bundle,
+    )
+
+    if not isinstance(bundle_artifact_id, str) or not bundle_artifact_id.strip():
+        raise ProductBlueprintArtifactError("durable specification bundle artifact_id is required")
+    if (
+        not isinstance(expected_bundle_digest_sha256, str)
+        or len(expected_bundle_digest_sha256) != 64
+        or any(char not in "0123456789abcdef" for char in expected_bundle_digest_sha256)
+    ):
+        raise ProductBlueprintArtifactError("expected bundle digest must be a lowercase SHA-256")
+
+    try:
+        environment = app.get_environment(environment_name).environment
+        artifact_store = environment.artifact_store
+        if artifact_store is None:
+            raise ProductBlueprintArtifactError("CAYU ArtifactStore is unavailable")
+        readback = await artifact_store.read_bytes(bundle_artifact_id, max_bytes=8 * 1024 * 1024)
+        if readback.truncated:
+            raise ProductBlueprintArtifactError("durable specification bundle exceeds the read limit")
+        content = readback.content
+        content_digest = hashlib.sha256(content).hexdigest()
+        payload = json.loads(content)
+        metadata = readback.metadata.metadata
+    except ProductBlueprintArtifactError:
+        raise
+    except Exception as exc:
+        raise ProductBlueprintArtifactError(
+            f"durable specification bundle could not be resolved: {exc}"
+        ) from exc
+
+    if not isinstance(payload, Mapping) or payload.get("contract") != "scc.specification.bundle.v1":
+        raise ProductBlueprintArtifactError("durable artifact is not a supported specification bundle")
+    if (
+        readback.metadata.id != bundle_artifact_id
+        or metadata.get("contract") != payload.get("contract")
+        or metadata.get("project_id") != payload.get("project_id")
+        or metadata.get("request_id") != payload.get("request_id")
+        or metadata.get("route") != "A"
+        or payload.get("route") != "A"
+        or metadata.get("content_digest_sha256") != content_digest
+        or metadata.get("bundle_digest_sha256") != expected_bundle_digest_sha256
+        or payload.get("bundle_digest_sha256") != expected_bundle_digest_sha256
+        or payload.get("governance_status") != "PENDING_SCC_REVIEW"
+        or payload.get("approval_granted") is not False
+        or payload.get("snapshot_created") is not False
+        or payload.get("execution_authorized") is not False
+    ):
+        raise ProductBlueprintArtifactError("durable specification bundle identity, digest or governance state differs")
+
+    try:
+        contributions = []
+        for raw in payload["contributions"]:
+            if not isinstance(raw, Mapping):
+                raise ValueError("contribution must be an object")
+            requirements = tuple(
+                SpecificationRequirement(**dict(item))
+                for item in raw["requirements"]
+            )
+            contributions.append(SpecificationContribution(
+                contract=raw["contract"],
+                project_id=raw["project_id"],
+                request_id=raw["request_id"],
+                route=raw["route"],
+                contributor_agent_id=raw["contributor_agent_id"],
+                contribution_id=raw["contribution_id"],
+                scope=raw["scope"],
+                requirements=requirements,
+                evidence_refs=tuple(raw["evidence_refs"]),
+                dependencies=tuple(raw.get("dependencies", ())),
+                workstream_id=raw.get("workstream_id", ""),
+                workstream_kind=raw.get("workstream_kind", ""),
+                existing_asset_id=raw.get("existing_asset_id", ""),
+                assumptions=tuple(raw.get("assumptions", ())),
+                unknowns=tuple(raw.get("unknowns", ())),
+                version=raw.get("version", "1.0.0"),
+            ))
+        bundle = assemble_specification_bundle(tuple(contributions))
+    except Exception as exc:
+        raise ProductBlueprintArtifactError(
+            f"durable specification bundle violates its typed contract: {exc}"
+        ) from exc
+
+    if (
+        bundle.route != "A"
+        or bundle.project_id != payload.get("project_id")
+        or bundle.request_id != payload.get("request_id")
+        or bundle.digest_sha256 != expected_bundle_digest_sha256
+        or list(bundle.requirement_ids) != payload.get("requirement_ids")
+    ):
+        raise ProductBlueprintArtifactError("reconstructed specification bundle digest or identity differs")
+
+    return await adapt_and_publish_route_a_blueprint(
+        app,
+        bundle,
+        native_input,
+        environment_name=environment_name,
+    )
