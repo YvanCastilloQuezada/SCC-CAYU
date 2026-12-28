@@ -3070,3 +3070,10 @@ La aceptación es durable antes de ejecutar el finalizador. Si el cierre A12 fal
 Se añadió test_route_a_http_acceptance_reuses_real_sqlite_decision_after_finalizer_interruption en test_scc_api.py. La prueba utiliza DesignStandardStore real y el archivo SQLite de la suite: inserta Snapshot VERIFIED y verificación persistida, ejecuta la aceptación HTTP, simula una interrupción inmediatamente después del commit durable y recrea la instancia de DesignStandardStore/app para el reintento. Comprueba que el readback conserva la aceptación, que el segundo POST reutiliza el mismo acceptance_id y que la tabla design_acceptance conserva exactamente una fila.
 
 Alcance exacto: esta prueba demuestra recuperación/idempotencia de la decisión HTTP durable después de una interrupción entre aceptación y finalización A12. El finalizador se sustituye por un doble en la prueba; por tanto, no demuestra todavía la recuperación del registro A12 real ni el E2E multiproceso. El siguiente incremento debe ejecutar el finalizador real con registros de autorización, intent, QCID y A10/A11 válidos y simular la interrupción entre evidencia de fase A12 y ledger A12.
+
+
+### Recuperación de la frontera evidencia A12 / ledger — 28-12-2026
+
+Se añadió `test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen` en `packages/scc_governance/tests/test_route_a_a12.py`. La prueba utiliza `DesignStandardStore` y `SQLiteRouteALedger` reales sobre el mismo archivo SQLite. Con A11 presente, registra evidencia de fase A12, recrea el store y repite el registro; después inserta A12 en el ledger, recrea el ledger y repite la inserción. Verifica igualdad de IDs/registros y exactamente una fila de evidencia A12 y una fila de ledger A12.
+
+Alcance: verifica idempotencia durable de ambos lados de la frontera y la recuperación de cada operación después de reabrir SQLite. No simula todavía la ejecución completa de `finalize_route_a_execution()` con todos los registros reales de autorización, intent, QCID y verificación; tampoco es una prueba E2E multiproceso. Se mantiene esa distinción para no inflar la evidencia.
