@@ -1,4 +1,4 @@
-"""Central SCC lifecycle orchestration across Route A, Route B and explicitly supplied Route C contracts.
+"""Compatibility orchestration for historical dossier/review contracts across canonical routes A, B and C.
 
 This service composes the existing dossier/review verifiers with the persistent
 Governance Gate. Route C uses twelve explicit, digest-bound integrated phase contracts by default. It does not execute CAYU tasks or authorize external side effects.
@@ -157,7 +157,7 @@ def build_route_c_lifecycle_service(
 
 
 class LifecycleGovernanceService:
-    """Validate a stage dossier and review, then persist SCC-authorized transition.
+    """Validate a historical lifecycle-contract dossier/review and persist its SCC transition.\n\n    Route A canonical business phases are A1-A12. The ten Route A entries below\n    are legacy verifier-contract slots, not a ten-phase business lifecycle.
 
     The governance credential is resolved by the injected store's trusted
     PrincipalResolver. Review objects are integrity contracts, not authentication.
