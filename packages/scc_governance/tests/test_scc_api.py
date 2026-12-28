@@ -1644,7 +1644,9 @@ class SCCAPITests(unittest.TestCase):
             ),
             design_standard_store=FileBackedDesignStore(),
         )
-        with patch("scc_core.route_a_a12.finalize_route_a_acceptance", side_effect=finalize):
+        with patch("scc_core.route_a_a12.preflight_route_a_acceptance", return_value=True) as preflight, patch(
+            "scc_core.route_a_a12.finalize_route_a_acceptance", side_effect=finalize
+        ):
             response, payload = self.request(
                 "POST",
                 "/v1/design/acceptance",
@@ -1719,7 +1721,7 @@ class SCCAPITests(unittest.TestCase):
             )
 
         self.app = build_app_with_fresh_store()
-        with patch(
+        with patch("scc_core.route_a_a12.preflight_route_a_acceptance", return_value=True), patch(
             "scc_core.route_a_a12.finalize_route_a_acceptance",
             side_effect=RuntimeError("simulated process interruption after durable acceptance"),
         ):
@@ -1750,7 +1752,7 @@ class SCCAPITests(unittest.TestCase):
             phase_evidence_id="phase-evidence-durable-a12",
             phase_digest_sha256="d" * 64,
         )
-        with patch(
+        with patch("scc_core.route_a_a12.preflight_route_a_acceptance", return_value=True), patch(
             "scc_core.route_a_a12.finalize_route_a_acceptance",
             return_value=recovered_result,
         ) as finalizer:
