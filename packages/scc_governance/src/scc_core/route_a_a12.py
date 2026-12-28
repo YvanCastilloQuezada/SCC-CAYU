@@ -80,10 +80,10 @@ def finalize_route_a_execution(
     ledger = SQLiteRouteALedger(database)
     # A10 and A11 must already be accepted for this exact project/request.
     # A11's immutable digest contains request_id, Snapshot, digest and authorization.
-    a10_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A7")
+    a10_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A10")
     a11_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A8")
     if a10_record is None or a10_record.state != "ACCEPTED":
-        raise ConflictError("A11 requires the accepted A10 baseline record for this exact project/request")
+        raise ConflictError("A11 requires the accepted A10 results/evidence record for this exact project/request")
     if a11_record is None or a11_record.state != "ACCEPTED":
         raise ConflictError("A11 requires the accepted A8 authorization record for this exact project/request")
     a11_evidence = {
@@ -93,7 +93,7 @@ def finalize_route_a_execution(
         "request_id": request_id,
     }
     if a11_record.digest_sha256 != _canonical_digest(a11_evidence):
-        raise ConflictError("A11 A11 record does not bind this exact request, Snapshot and authorization")
+        raise ConflictError("A11 A8 authorization record does not bind this exact request, Snapshot and authorization")
     execution = ExecutionGovernanceStore(database)
     persisted_authorization = execution.get_authorization(authorization_id)
     persisted_intent = execution.get_intent(intent_id)
@@ -177,7 +177,7 @@ def finalize_route_a_execution(
             "acceptance_id": acceptance_id,
         },
         recorded_by=accepted_by,
-        a12_governance_finalization=True,
+        a11_governance_finalization=True,
     )
     phase_payload = {
         "project_id": project_id, "request_id": request_id,
@@ -279,7 +279,7 @@ def preflight_route_a_acceptance(
         "request_id": request_id,
     }
     if a11_record.digest_sha256 != _canonical_digest(expected_a11):
-        raise ConflictError("A11 A11 ledger does not bind this exact request, Snapshot and authorization")
+        raise ConflictError("A11 A8 authorization ledger does not bind this exact request, Snapshot and authorization")
 
     execution = ExecutionGovernanceStore(database)
     authorization = execution.get_authorization(evidence["authorization_id"])
