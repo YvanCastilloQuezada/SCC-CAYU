@@ -454,12 +454,23 @@ class LifecycleContextAssembler:
             self.core.database, project_id=project_id,
             request_id=request_id, route="A",
         )
-        if progress.get("next_phase_id") != target_phase_id:
+        if (
+            progress.get("status") != "IN_PROGRESS"
+            or progress.get("next_phase_id") != target_phase_id
+        ):
             raise LifecycleContextError(
                 f"{target_phase_id} is not the next SCC-eligible phase; "
                 f"next_phase_id={progress.get('next_phase_id')}"
             )
-        prior_phases = progress.get("phases", [])[:phase_index]
+        progress_phases = progress.get("phases")
+        if (
+            not isinstance(progress_phases, list)
+            or len(progress_phases) != 12
+            or not isinstance(progress_phases[phase_index], dict)
+            or progress_phases[phase_index].get("state") != "PENDING"
+        ):
+            raise LifecycleContextError("target Route A phase must be pending and not previously rejected or accepted")
+        prior_phases = progress_phases[:phase_index]
         if len(prior_phases) != phase_index or any(
             not isinstance(item, dict) or item.get("state") != "ACCEPTED"
             for item in prior_phases
