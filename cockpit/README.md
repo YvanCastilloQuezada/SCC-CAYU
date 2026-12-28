@@ -16,13 +16,13 @@ Open http://127.0.0.1:3003.
 - Central workspace: one or two independently selectable panes.
 - Inner right rail: contextual configuration, catalog and parameters.
 - Outer right rail: persistent copilot conversation and request composer.
-- Top navigation: project context, route/stage indicators and system modules.
+- Top navigation: project context, canonical route/phase indicators (A1–A12, B1–B7, C1–C12) and system modules.
 
 ## Included prototype views
 
 Dashboard, Projects, SCC Governance, Agent Catalog, Memory, CAYU Operations, OpenCode + ECC, External Partners, GPU & Models, Stage Results/Artifacts, and Audit.
 
-Route A includes ten lifecycle phases; Route B includes seven. The UI distinguishes project route and stage context. The prototype includes candidate OPC/SDLC agent catalog entries and an extensible partner list.
+Route A includes twelve canonical phases (A1–A12); Route B includes seven (B1–B7); Route C includes twelve (C1–C12). The UI must distinguish canonical phase IDs from historical verifier-contract ordinals. The ten historical Route A verifier contracts are not a business lifecycle and must never be displayed as a ten-phase route. The prototype includes candidate OPC/SDLC agent catalog entries and an extensible partner list.
 
 ## ECC and external partners
 
