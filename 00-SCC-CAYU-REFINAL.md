@@ -3073,3 +3073,14 @@ Los seis contratos están definidos. Los tres handlers SCC de lectura/recomendac
 El evento de preparación no crea Snapshot, autorización ni dispatch. El PR #1 permanece Draft y producción deshabilitada.
 
 **CI:** workflow #52269988397, commit `37afc0d6368d0e4873b8ed78104c88b2a87fa85d`, consultado durante la ejecución: SCC Governance, OPC Agents y CAYU App estaban `in_progress`; SCC Container estaba `queued`. Este registro no afirma PASS. Debe volver a consultarse el resultado final del workflow.
+
+
+## 24.87 — Vinculación de sesiones Copilot con solicitudes SCC (2026-12-28)
+
+Se implementó la primera parte del productor transversal Copilot: asociación opcional y persistente entre sesión, proyecto y solicitud SCC. `CopilotMemoryStore` incorpora `request_id` mediante migración SQLite aditiva; las sesiones previas mantienen `NULL` y conservan compatibilidad. La API permite recibir `request_id` únicamente al crear sesión, y el almacén verifica la existencia única del intake, su ruta A/B/C, estado `ROUTE_SELECTED`, alcance proyecto/solicitud y digest SHA-256 antes de persistir la asociación.
+
+Se añadieron pruebas para asociación válida y readback, solicitud inexistente, digest manipulado, requisito de proyecto y migración de esquema legado. También se agregó cobertura HTTP para el nuevo campo.
+
+**Límite:** todavía no se publica `COPILOT_QUERY_REQUESTED`. Falta resolver la fase específica y la etapa empresarial desde el intake, asociar el turno con una identidad idempotente durable y encolar el evento después de persistir el mensaje. No se permite que el cliente proporcione ruta/fase/etapa ni se ejecuta el handler durante la petición HTTP. No se declara Copilot transversal completo ni E2E.
+
+**Validación:** cambios publicados en la rama del PR #1; CI del nuevo HEAD pendiente. PR permanece Draft y producción deshabilitada.
