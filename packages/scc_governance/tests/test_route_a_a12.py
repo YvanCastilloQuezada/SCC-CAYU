@@ -137,3 +137,18 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
     assert ledger.get(
         project_id="project-recovery", request_id="request-recovery", phase_id="A12"
     ).state == "ACCEPTED"
+
+
+def test_a12_cannot_be_accepted_through_the_generic_ledger_entrypoint(tmp_path):
+    ledger = SQLiteRouteALedger(str(tmp_path / "scc.sqlite3"))
+    for phase_id in ROUTE_A_PHASE_IDS[:11]:
+        ledger._accept_verified(
+            project_id="project-1", request_id="request-1", phase_id=phase_id,
+            digest_sha256="a" * 64, decided_by="scc",
+        )
+    with pytest.raises(Exception, match="A12 must be accepted through its evidence-bound governance gate"):
+        ledger.accept(
+            project_id="project-1", request_id="request-1", phase_id="A12",
+            digest_sha256="b" * 64, decided_by="scc-acceptor",
+        )
+    assert ledger.get(project_id="project-1", request_id="request-1", phase_id="A12") is None
