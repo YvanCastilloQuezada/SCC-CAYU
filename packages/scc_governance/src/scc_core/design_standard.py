@@ -352,15 +352,6 @@ class DesignStandardStore:
                                            (project_id, route, phase-1)).fetchone()
                 if predecessor is None or predecessor["status"] != "READY":
                     raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
-            if phase == 8:
-                review = conn.execute(
-                    "SELECT decision,reviewer_id FROM design_reviews WHERE review_id=? AND project_id=? AND route=?",
-                    (evidence["review_id"], project_id, route),
-                ).fetchone()
-                if review is None or review["decision"] != "APPROVED":
-                    raise ConflictError("phase 8 requires an APPROVED formal review for this project")
-                if route == "Q" and evidence["independent_quality_assessor"] == review["reviewer_id"]:
-                    raise ConflictError("Route Q quality assessor must be independent from the formal reviewer")
             if phase in {7, 10, 11} and status != "READY":
                 raise ConflictError("authorization, acceptance and continuity phases must be READY to advance")
             if phase == 7:
