@@ -558,3 +558,11 @@ Se añadió una prueba de integración que usa SCC HTTP en proceso independiente
 **Estado:** implementación y prueba añadidas; CI del HEAD exacto pendiente. No declarar la conexión HTTP validada hasta que CAYU App y los cuatro jobs terminen SUCCESS. La prueba no equivale todavía a caller automático A6/A7 desde el ciclo empresarial.
 
 **Persistencia canónica:** no usar un segundo `SpecificationBundleStore`. El bundle operacional permanece en ArtifactStore CAYU y el Design Package de revisión en DesignStandardStore/SQLite SCC.
+
+
+
+## 25. Higiene de E2E y persistencia canónica — 2026-12-28
+
+Se retiró el test heredado `test_specification_engineering_e2e.py`: dependía de `SpecificationBundleStore` y simulaba aceptaciones/recibos sin ejecutar SCC ni CAYU. No se contabiliza como E2E válida.
+
+No existe un segundo almacén de bundles. El flujo operativo utiliza ArtifactStore CAYU y DesignStandardStore/SQLite SCC. La nueva prueba multiproceso cubre exclusivamente la publicación autenticada de `REQUIREMENTS_SPECIFICATION` en DRAFT y su readback; no demuestra todavía aprobación, Snapshot, autorización ni aceptación.
