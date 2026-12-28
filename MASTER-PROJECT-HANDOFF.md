@@ -3048,3 +3048,18 @@ El endpoint existente `POST /v1/design/acceptance` invoca ese adaptador únicame
 Commits: `6feb57596da58023b59f17c7cd814cc3c2f254c9` (resolver desde A11), `9d07fcebabd444da23e7e950750f38b4e76d3463` (acotar a Route A), `2a351b3bf845488403d68494d7723e989f5e8dcf` (wiring HTTP), `ba117893f514e2ed139d8d5ddddc19f073228039` (compatibilidad con almacenes no canónicos de pruebas).
 
 **Límites:** CI #3737 corresponde a un HEAD anterior y CAYU App seguía ejecutando pytest al último chequeo. Los commits nuevos aún no tienen resultado CI confirmado. Falta añadir/ejecutar una prueba integrada del endpoint con SQLite real y demostrar recuperación multiproceso. La persistencia de aceptación precede al finalizador; si A12 falla, el endpoint debe devolver error y un reintento debe reutilizar la aceptación inmutable y completar el cierre. Producción sigue deshabilitada.
+
+
+### Actualización A12 — cierre HTTP autenticado y verificación de evidencia (28-12-2026)
+
+Se completa el adaptador de aplicación existente: después de que POST /v1/design/acceptance persiste una decisión ACCEPTED, el endpoint llama a finalize_route_a_acceptance() con el mismo AuthenticatedPrincipal obtenido del principal_resolver. El adaptador no acepta project_id, request_id, authorization_id ni intent_id del cliente: recupera el scope de la evidencia A11 persistida y exige una coincidencia única.
+
+El cierre exige permiso design:accept, valida el digest canónico de A11, comprueba Snapshot y su ruta, y delega en el finalizador existente, que vuelve a comprobar A10/A11, autorización, intent, verificación, aceptación, QCID y separación de actores. Rutas B/C no ejecutan el finalizador A12. No se agrega endpoint, ledger, almacén ni identidad.
+
+Pruebas añadidas: resolución del scope desde A11 y rechazo de digest manipulado; invocación del finalizador desde el endpoint con principal confiable. La prueba HTTP usa un doble para aislar el wiring; no es prueba end-to-end de SQLite real. La prueba histórica test_a12_recovers_after_restart_at_each_durable_boundary simula persistencia mediante un doble en memoria; no demuestra recuperación tras reinicio real de proceso/SQLite. Debe ampliarse con almacenamiento SQLite real.
+
+Commits de esta actualización: cbd5640192f6c00c3d298531af2f880406ebf02e, 57407b8aedb94bf42de1656cc243011a8ba4d7f7, da7ab81f227c7d38c3a04416732a96d3b83dec1d, ed7804ae3054858464959c538c5c81652c5de0d4.
+
+CI #3757 (HEAD da7ab81): SCC Governance, OPC Agents y SCC Container SUCCESS; CAYU App seguía en pytest al último chequeo. CI #3758/#3759 corresponden a ed7804a y estaban en ejecución/cola. No declarar verde el HEAD actual hasta que todos los jobs terminen SUCCESS.
+
+La aceptación es durable antes de ejecutar el finalizador. Si el cierre A12 falla, la aceptación no se revierte; un reintento idéntico debe reutilizar el mismo acceptance ID y completar A12 de forma idempotente. Esta recuperación debe verificarse con SQLite real antes de afirmar cierre E2E. Ejecución productiva permanece deshabilitada y PR #1 permanece abierta, Draft y sin merge.
