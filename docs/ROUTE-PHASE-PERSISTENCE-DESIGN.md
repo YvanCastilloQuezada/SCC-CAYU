@@ -302,3 +302,29 @@ El déficit de B no es solo un problema de lectura: el camino `advance()` no gar
 - no se puede resolver fase actual con huecos, replanificación no documentada o contrato histórico fuera de mapping.
 
 **Estado:** hallazgo estático confirmado en los puntos de composición inspeccionados. No se implementó aún el store B ni se afirma ejecución de pruebas.
+
+## 14. Persistencia durable Route B — primer cierre de brecha (2026-12-28)
+
+Se implementó `packages/opc_agents/src/opc_agents/route_b_store.py` como registro inmutable de dossier/review B en el archivo SQLite canónico SCC. El esquema añade `route_b_dossiers`, `route_b_reviews` y `route_b_review_decision_bindings`; no crea una base separada ni una tabla de progreso.
+
+Controles implementados:
+
+- `put_dossier()` valida `verify_route_b_dossier`, persiste JSON canónico y digest, aplica `BEGIN IMMEDIATE` y rechaza reutilización del mismo ID con contenido diferente.
+- `put_review()` recupera el dossier persistido y exige `verify_route_b_review(review, dossier)` antes de insertar la review.
+- `get_dossier()`, `get_review()` y `get_dossier_for_review()` reconstruyen y vuelven a verificar la integridad al leer.
+- Binding review→decisión es append-only, único por review y decision, y conserva digest del registro de decisión SCC.
+- Triggers SQLite impiden UPDATE/DELETE en dossiers, reviews y bindings.
+- `LifecycleGovernanceService.advance(route='B')` exige un decision SCC humano exacto antes de persistir evidencia; después registra la transición SCC y vincula la review al `approval_record_digest_sha256` devuelto por esa transición. Si el binding posterior falla, el servicio lo comunica como reconciliación requerida; el retry idempotente puede reparar el binding sin duplicar transición.
+- `resolve_approved_route_b_stage()` es read-only y exige dossier/review íntegros, binding, decisión humana APPROVED y transición exacta con mismo proyecto, solicitud, stage y digest.
+- `build_route_b_lifecycle_service()` crea el store en la base canónica. Las fábricas de composición Route A y Route C también inyectan el store B sobre el mismo archivo.
+
+Pruebas añadidas en `packages/opc_agents/tests/test_route_b.py`: persistencia tras reopen, inmutabilidad de dossier, revisión vinculada al dossier, binding inmutable y flujo B1 completo con decisión SCC y resolvedor de evidencia.
+
+### 14.1 Límites que siguen abiertos
+
+- Las transiciones B históricas creadas antes del store no reciben dossier/review retroactivo; permanecen sin evidencia durable verificable.
+- No se ha implementado todavía un resolvedor unificado de RoutePhaseId A/B/C ni el cursor derivado de replanificación/retrabajo.
+- `RouteBStore` asegura persistencia y binding; no convierte `ACCEPTED_WITH_CONDITIONS` en aceptación de predecesora. La cadena B existente sigue requiriendo `ACCEPTED` exacto para construir la fase siguiente.
+- La composición de servidor SCC aún no expone el resolvedor general ni el evento Copilot.
+
+El código y las pruebas quedan sujetos a CI del HEAD resultante; no se afirma ejecución local.
