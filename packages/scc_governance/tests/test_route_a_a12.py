@@ -16,13 +16,32 @@ class FakeDesignStandardStore:
         assert kwargs["snapshot_id"] == "snapshot-1"
         assert kwargs["authorization_id"] == "authorization-1"
         assert kwargs["intent_id"] == "intent-1"
+        self.verification_evidence = kwargs["evidence"]
         return "verification-1"
 
     def accept(self, **kwargs):
         assert kwargs["result"] == "ACCEPTED"
         assert kwargs["evidence"]["verification_id"] == "verification-1"
         assert kwargs["accepted_by"] == "scc-acceptor"
+        self.acceptance_evidence = kwargs["evidence"]
         return "acceptance-1"
+
+    def get_execution_verification(self, *, verification_id):
+        assert verification_id == "verification-1"
+        return {
+            "snapshot_id": "snapshot-1", "snapshot_digest": "c" * 64,
+            "authorization_id": "authorization-1", "intent_id": "intent-1",
+            "verified_by": "execution-verifier",
+            "evidence": self.verification_evidence,
+        }
+
+    def get_acceptance(self, *, acceptance_id):
+        assert acceptance_id == "acceptance-1"
+        return {
+            "snapshot_id": "snapshot-1", "snapshot_digest": "c" * 64,
+            "result": "ACCEPTED", "accepted_by": "scc-acceptor",
+            "evidence": self.acceptance_evidence,
+        }
 
     def record_phase(self, **kwargs):
         assert kwargs["phase"] == 11
