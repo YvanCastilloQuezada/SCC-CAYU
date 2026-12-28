@@ -235,3 +235,30 @@ Until those tests are executed on the exact branch head, this mapping is normati
 ## 9. Change control
 
 This document is a mapping contract, not a new capability ID. It does not add C16 and does not create a second lifecycle implementation. Changes to enterprise stage semantics require a major version when IDs or ordering change; additive clarifications may use a minor version. Changes to route catalogs or nine-stage IDs remain governed by their respective source contracts and code.
+
+## 6.2 Route A prefactibilidad — inventory and implementation boundary (2026-12-28)
+
+The repository inventory distinguishes the following existing artifacts:
+
+| Existing artifact | Historical code stage | Durable persistence found | What it establishes |
+|---|---:|---|---|
+| `preliminary_study.py` | 1 | No dedicated Stage 1 store found in the OPC Agents package inventory | Typed preliminary-study dossier and review; the dossier can recommend advancement to Stage 2. |
+| `preinvestment.py` | 2 | `SQLitePreinvestmentStore` | Typed pre-investment dossier/review, append-only persistence, digest verification and binding to the exact SCC decision. It consumes an accepted Stage 1 preliminary-study dossier. |
+| `product_blueprint.py` / `blueprint_store.py` | 3 | `SQLiteBlueprintStore` | Product blueprint and review persistence/binding. |
+| `feasibility.py` / `feasibility_store.py` | 4 (historical) | `SQLiteFeasibilityStore` | Feasibility dossier/review persistence and binding. This is not automatically enterprise Stage 4. |
+| `project_intake_store.py` | Intake record | `SQLiteProjectIntakeStore` | Immutable intake and route selection only; it does not approve a feasibility gate. |
+
+The current code therefore contains a preliminary-study contract that may supply evidence to enterprise Stage 4 (Prefactibilidad), but the inventory does not establish a dedicated, durable, enterprise-Stage-4 prefactibility decision record. The Stage 2 pre-investment store must not be relabelled as the enterprise Stage 4 store: its contract explicitly consumes the Stage 1 preliminary-study dossier and has a different historical purpose. Likewise, historical Stage 4 feasibility must not be renumbered to enterprise Stage 4.
+
+### Required crosswalk before implementation
+
+1. Treat `Route A A3 PREFACTIBILIDAD` and enterprise Stage 4 as the business-level prefactibility gate.
+2. Treat the historical Stage 1 preliminary-study dossier as an input/evidence source, not as proof of the complete enterprise Stage 4 gate.
+3. Treat historical Stage 2 pre-investment as a distinct existing contract; do not silently equate it with enterprise Stage 4 or Stage 5.
+4. Keep historical Stage 3 Blueprint and Stage 4 Feasibility identifiers and tables unchanged for compatibility.
+5. Before adding persistence, specify the enterprise Stage 4 dossier/review content, exit criteria, decision authority, exact upstream evidence bindings and relationship to the existing preliminary-study and pre-investment records.
+6. The implementation must reuse the canonical SCC SQLite database and existing governance decision/transition mechanisms. Do not create a second lifecycle ledger or a new engine.
+
+### Current status
+
+This is a source-code inventory and a boundary clarification, not an implementation claim. The repository currently has typed preliminary-study and pre-investment contracts, but no verified dedicated durable enterprise Stage 4 prefactibility record in the inspected OPC Agents package. The next code increment is to define and test that missing enterprise gate only after the crosswalk is approved in code-level tests. It must not modify or renumber historical Stage 1–4 records. CI on the exact branch HEAD remains the validation gate.
