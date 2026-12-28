@@ -507,3 +507,12 @@ Se incorporó `SQLiteBlueprintStore` en `packages/opc_agents/src/opc_agents/blue
 Se incorporó `LifecycleGovernanceService.build_route_a_stage4_feasibility`. El método recupera Blueprint y revisión desde el registro SQLite de Stage 3, verifica su vínculo con la decisión humana y transición SCC exactas, y reemplaza los objetos de Stage 3 aportados por el llamador antes de invocar el constructor nativo de factibilidad. La identidad proyecto/solicitud se contrasta antes de construir. El contrato nativo Stage 4 sigue exigiendo aceptación explícita de Stage 3; aceptación condicionada no basta. No se emite una segunda decisión, autorización de financiación ni dispatch.
 
 Se añadió prueba de integración que altera intencionalmente el Blueprint/revisión suministrados al builder Stage 4 y comprueba que se usan los objetos recuperados del registro. **CI del nuevo incremento pendiente.** Stage 4 aún no tiene registro durable propio ni transición SCC de aceptación demostrada en esta iteración.
+
+
+## 20. Route A Stage 4: persistencia y decisión SCC durable
+
+Se incorporó `SQLiteFeasibilityStore` para persistir el expediente nativo de factibilidad Stage 4, su revisión y el binding inmutable con una decisión SCC, en la misma SQLite canónica. Rechaza `:memory:`, valida digest y flags de autoridad (`human_decision_required=true`, `funding_authorized=false`), conserva la asociación dossier/review exacta, permite replay idempotente y rechaza conflictos de identidad o contenido. Las tablas tienen protección append-only.
+
+`LifecycleGovernanceService` ahora compone el registro Stage 4 con Stage 2 y Stage 3; añade persistencia, persistencia de revisión, binding posterior a una decisión humana aprobada y transición durable exacta, y recuperación aprobada tras reapertura. Se amplió la prueba de integración Stage 4 para cubrir construcción desde Stage 3 recuperado, persistencia de dossier/review, transición SCC, binding y readback tras reabrir SQLite. Se añadió suite específica `test_feasibility_store.py`.
+
+**Estado:** implementación y pruebas incorporadas en la rama; CI del HEAD actual debe cerrar antes de declarar validación. No se ha conectado Stage 5 ni se autoriza financiación, Snapshot, dispatch o producción.
