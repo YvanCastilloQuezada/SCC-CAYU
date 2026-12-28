@@ -2845,3 +2845,14 @@ Hallazgos confirmados:
 No añadir código de integración A6/A7 todavía. La brecha ya no es falta de una abstracción de contexto: es completar la composición de los recursos D3-D existentes, el esquema de dominio/procedencia y la confianza de identidad/permisos que habilita su aprobación. Después se podrá construir el proveedor read-only tipado reutilizando `build_lifecycle_preparation_adapter()` y el servicio de especificaciones CAYU existente, sin duplicar stores, decisiones, selectores o runtime.
 
 El alcance de esta revisión es estático/documental. No se creó Snapshot, no se aprobó perfil/bundle, no se encoló tarea CAYU ni se autorizó ejecución. CI del commit anterior `bf89cea` (run 52239248484) mantiene tres jobs SUCCESS y el job CAYU App en pytest; no se declara verde.
+
+
+## Distinción crítica: decisiones humanas históricas vs decisiones de recursos D3-D (2026-12-28)
+
+La inspección de `packages/scc_governance/src/scc_core/api.py` y `governance_decisions.py` confirma una ruta histórica `POST /v1/human-decisions` que recibe `project_id`, `decision`, `rationale` y `signed_by` directamente del cuerpo. El endpoint está bajo la barrera global del bearer token de servicio de `create_app()`, pero no invoca `principal_resolver`, no deriva `signed_by` de una identidad humana verificada y no enlaza la decisión con un resource_id/revision/content_digest. Por tanto, no es una aprobación autenticada de perfil ni de bundle y no debe alimentar D3-D.
+
+La ruta `POST /v1/route-decisions` y los endpoints de discovery/prefactibilidad/factibilidad también persisten datos detrás de la barrera de servicio, pero no constituyen por sí mismos decisiones de aprobación de recursos versionados. No se deben reinterpretar como tales.
+
+La nueva base `GovernanceDecisionService` sí exige `AuthenticatedPrincipal`, resolver canónico de recurso y callback de autorización inyectado, y `SQLiteStore.resolve_governance_approval()` resuelve la aprobación exacta. Sin embargo, el API `create_app()` inspeccionado todavía no compone ni expone ese servicio. El bearer token global autentica al servicio llamante, no a una persona; no convierte el campo `signed_by` en identidad confiable.
+
+**Decisión de integración:** conservar la ruta histórica para su propósito actual y no usarla para perfil/bundle. La futura API de recursos D3-D deberá usar exclusivamente la identidad verificada de `principal_resolver`, permisos separados por tipo de recurso y scope de proyecto, y el servicio de decisiones existente. No modificar ni activar endpoints de aprobación en esta etapa.
