@@ -5,6 +5,7 @@ boundary until a real human/service identity provider is configured.
 """
 from __future__ import annotations
 
+import importlib
 import json
 import os
 from pathlib import Path
@@ -89,10 +90,37 @@ def create_deployment_app(
             transversal_store, transversal_agent_handlers,
         )
     elif lifecycle_preparation_adapter is not None:
-        raise ValidationError(
-            "lifecycle preparation cannot publish transversal events without the complete "
-            "six-agent runtime composition; inject transversal_agent_handlers"
-        )
+        from .transversal_agents import AGENT_ROLES, TransversalAgentCoordinator
+        factory_spec = os.environ.get(
+            "SCC_TRANSVERSAL_COMPOSITION_FACTORY",
+            "opc_agents.transversal_runtime:build_transversal_coordinator",
+        ).strip()
+        if ":" not in factory_spec:
+            raise ValidationError(
+                "SCC_TRANSVERSAL_COMPOSITION_FACTORY must use package.module:factory"
+            )
+        module_name, factory_name = factory_spec.split(":", 1)
+        try:
+            module = importlib.import_module(module_name)
+            factory = getattr(module, factory_name)
+        except (ImportError, AttributeError) as exc:
+            raise ValidationError(
+                "transversal composition factory could not be loaded"
+            ) from exc
+        if not callable(factory):
+            raise ValidationError("transversal composition factory must be callable")
+        transversal_coordinator = factory(str(database_path))
+        if not isinstance(transversal_coordinator, TransversalAgentCoordinator):
+            raise ValidationError(
+                "transversal composition factory must return TransversalAgentCoordinator"
+            )
+        if set(transversal_coordinator.handlers) != set(AGENT_ROLES):
+            raise ValidationError("transversal composition factory must register exactly six handlers")
+        if any(not callable(handler) for handler in transversal_coordinator.handlers.values()):
+            raise ValidationError("transversal composition factory returned a non-callable handler")
+        actual_database = Path(transversal_coordinator.store.database).expanduser().resolve()
+        if actual_database != database_path.resolve():
+            raise ValidationError("transversal coordinator must use the canonical SCC SQLite database")
     route_resolver = (
         lambda project_id, request_id: LifecycleContextAssembler.resolve_preparation_route(
             database_path, project_id=project_id, request_id=request_id,
