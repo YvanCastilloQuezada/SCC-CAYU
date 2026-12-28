@@ -447,6 +447,7 @@ def test_route_a_lifecycle_factory_wires_stage2_and_stage3_to_one_sqlite_databas
     from opc_agents.lifecycle_service import build_route_a_lifecycle_service
     from opc_agents.blueprint_store import SQLiteBlueprintStore
     from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+    from opc_agents.feasibility_store import SQLiteFeasibilityStore
 
     database = tmp_path / "canonical-scc.sqlite3"
     governance = SQLiteGovernanceStore(
