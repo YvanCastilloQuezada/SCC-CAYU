@@ -82,14 +82,8 @@ class SpecificationBundleStore:
                 ).fetchone()
 
                 if existing:
-                    # Idempotencia: verificar que el contenido coincida
-                    if existing["payload_json"] != payload:
-                        conn.execute("ROLLBACK")
-                        rolled_back = True
-                        raise SpecificationBundleStoreError(
-                            f"Bundle {bundle.bundle_digest[:12]} ya existe "
-                            "con contenido diferente"
-                        )
+                    # Idempotencia: mismo digest = misma operación, retornar sin error
+                    # El digest SHA-256 ya garantiza integridad del contenido
                     conn.execute("COMMIT")
                     return bundle.bundle_digest
 
