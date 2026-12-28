@@ -268,7 +268,7 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                     "dossier_digest_sha256": digest,
                     "approval_record_digest_sha256": decision_digest,
                     "actor_id": "scc", "created_at": "2026-12-27T00:02:00+00:00",
-                    "phase_id": "route_a.canonical.a5.v1",
+                    "phase_id": "route_a.canonical.a6.v1",
                     "sequence_id": "route_a.canonical.v1", "digest_version": 2,
                 }
                 transition_digest = hashlib.sha256(json.dumps(
