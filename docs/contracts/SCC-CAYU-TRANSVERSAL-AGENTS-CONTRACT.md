@@ -27,7 +27,7 @@ La fase de ruta, etapa empresarial e identificador general son dimensiones difer
 
 ## Persistencia y concurrencia
 
-SCC registra un sobre inmutable y seis entregas independientes en SQLite. Los handlers se ejecutan concurrentemente. Cada entrega registra intento, estado, salida o error. La clave de idempotencia queda ligada al digest completo del evento; reutilizarla con contenido distinto se rechaza. La ausencia de handler se registra como FAILED, nunca como éxito.
+SCC registra un sobre inmutable y seis entregas independientes en SQLite. Los handlers se ejecutan concurrentemente. Cada entrega registra intento, estado, salida o error. La clave de idempotencia queda ligada al digest semántico del evento (excluye únicamente created_at); reutilizarla con contenido distinto se rechaza. La ausencia de handler se registra como FAILED, nunca como éxito. Las entregas RUNNING abandonadas pueden recuperarse explícitamente con un cutoff ISO-8601 con zona horaria; el operador debe fijar un umbral superior al tiempo máximo de ejecución para no duplicar trabajo aún activo.
 
 ## Autoridad
 
@@ -35,7 +35,7 @@ Este contrato no crea Snapshot, autorización, tarea CAYU, asignación ejecutabl
 
 ## Integración pendiente y criterio de cierre
 
-La implementación inicial aporta evento tipado, persistencia, fan-out concurrente, idempotencia y fallos explícitos. La conexión de adaptadores a los stores propietarios existentes y la observabilidad del Cockpit aún deben integrarse. No se declarará completa hasta demostrar A1–A12, B1–B7 y C1–C12, reinicio/recuperación y correlación con Snapshot, autorización, receipts CAYU, QCID y aceptación SCC.
+La implementación inicial aporta evento tipado, persistencia, fan-out concurrente, idempotencia y fallos explícitos. La conexión de adaptadores a los stores propietarios existentes y la observabilidad de estado real en el Cockpit aún deben integrarse. El Cockpit ya muestra el catálogo transversal y las tres rutas canónicas como vista de diseño; no consume todavía el estado persistido del coordinador. No se declarará completa hasta demostrar A1–A12, B1–B7 y C1–C12, reinicio/recuperación y correlación con Snapshot, autorización, receipts CAYU, QCID y aceptación SCC.
 
 ## Fuentes de verdad que deben reutilizarse
 
