@@ -29,6 +29,18 @@ La fase de ruta, etapa empresarial e identificador general son dimensiones difer
 
 SCC registra un sobre inmutable y seis entregas independientes en SQLite. Los handlers se ejecutan concurrentemente. Cada entrega registra intento, estado, salida o error. La clave de idempotencia queda ligada al digest semántico del evento (excluye únicamente created_at); reutilizarla con contenido distinto se rechaza. La ausencia de handler se registra como FAILED, nunca como éxito. Las entregas RUNNING abandonadas pueden recuperarse explícitamente con un cutoff ISO-8601 con zona horaria; el operador debe fijar un umbral superior al tiempo máximo de ejecución para no duplicar trabajo aún activo.
 
+## Primeros adaptadores conectados a stores propietarios
+
+Se añade `scc_core/transversal_agent_handlers.py` con adaptadores de solo lectura para tres roles:
+
+- **PROJECT_DIRECTOR** consulta objetivos persistidos en `ProjectDirectorStore`, limitados al `project_id` del evento.
+- **MEMORY_MANAGER** consulta memoria vigente mediante `ProjectMemoryStore.search_memory`; acepta una consulta textual opcional en `payload.memory_query`.
+- **QCID** consulta `QualityDirectorStore.assess_gate` usando el `lifecycle_stage_id` del evento. Devuelve una recomendación de calidad; SCC conserva la aceptación.
+
+`build_transversal_coordinator(database)` compone estos tres stores y el event store sobre la misma base SQLite. Los roles COPILOT, AGENT_SELECTOR y PROMPT_DIRECTOR permanecen sin handler: el coordinador los deja en FAILED, no simula éxito.
+
+Estos adaptadores son la primera conexión funcional de lectura, no agentes autónomos completos. No crean objetivos, memorias, evaluaciones QCID, asignaciones ni prompts; tampoco ejecutan CAYU. El worker debe invocar `dispatch_pending` fuera de la petición HTTP.
+
 ## Autoridad
 
 Este contrato no crea Snapshot, autorización, tarea CAYU, asignación ejecutable, decisión SCC ni aceptación. Las referencias de autorización/Snapshot no son credenciales. Toda ejecución sigue los contratos existentes de identidad, autorización y dispatch. QCID produce evidencia independiente; SCC conserva la decisión de aceptación.
@@ -46,7 +58,7 @@ El evento se recupera con `get_event(event_id)`. El claim es atómico: solo tran
 
 ## Integración pendiente y criterio de cierre
 
-La implementación inicial aporta evento tipado, persistencia, encolado no bloqueante, despacho diferido desde worker, fan-out concurrente, idempotencia, recuperación explícita y fallos visibles. La conexión de adaptadores a los stores propietarios existentes y la observabilidad de estado real en el Cockpit aún deben integrarse. El Cockpit ya muestra el catálogo transversal y las tres rutas canónicas como vista de diseño; no consume todavía el estado persistido del coordinador. No se declarará completa hasta demostrar A1–A12, B1–B7 y C1–C12, reinicio/recuperación y correlación con Snapshot, autorización, receipts CAYU, QCID y aceptación SCC.
+La implementación inicial aporta evento tipado, persistencia, encolado no bloqueante, despacho diferido desde worker, fan-out concurrente, idempotencia, recuperación explícita y fallos visibles. La conexión de escritura controlada, los adaptadores de los otros tres roles, el worker residente y la observabilidad de estado real en el Cockpit aún deben integrarse. El Cockpit ya muestra el catálogo transversal y las tres rutas canónicas como vista de diseño; no consume todavía el estado persistido del coordinador. No se declarará completa hasta demostrar A1–A12, B1–B7 y C1–C12, reinicio/recuperación y correlación con Snapshot, autorización, receipts CAYU, QCID y aceptación SCC.
 
 ## Fuentes de verdad que deben reutilizarse
 
