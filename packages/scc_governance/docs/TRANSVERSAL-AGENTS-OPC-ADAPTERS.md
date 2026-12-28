@@ -92,3 +92,27 @@ El worker queda como primitiva ejecutable por un supervisor externo. No se insta
 3. Política operativa de recuperación y supervisión.
 4. API del Cockpit respaldada por estado real.
 5. Pruebas multiproceso de claim, reinicio y separación HTTP/worker.
+
+
+## Productor de preparación lifecycle — outbox durable
+
+La API de preparación puede recibir un `TransversalAgentCoordinator` únicamente junto con un resolver autoritativo de ruta. La composición de despliegue crea el event store transversal sobre el mismo archivo SQLite canónico SCC y lo inyecta en la API; no crea una segunda base de datos.
+
+Después de `record_lifecycle_preparation()` y del read-back exacto mediante `get_lifecycle_preparation()`, la API encola `LIFECYCLE_PREPARATION_READY` con:
+
+- ruta A/B/C y fase route-specific resuelta desde el intake persistido y digest-verificado;
+- enterprise stage 8 y lifecycle ID `PREPARACION_ENCARGO` como dimensiones separadas;
+- identidad del principal autenticado, request/correlation ID y digest del contexto;
+- referencia de evidencia a `preparation_id` y digest de evidencia;
+- sin Snapshot digest ni authorization ID: esta entrega no autoriza ni despacha.
+
+La clave de idempotencia es `lifecycle-preparation:{preparation_id}`; el event ID es determinista. El camino de replay verifica que el contexto y la evidencia coincidan y vuelve a solicitar el enqueue con la misma identidad. Esto cubre la ventana de fallo entre el read-back de preparación y el enqueue: el retry puede completar el enqueue sin volver a ejecutar OPC ni duplicar el evento.
+
+El enqueue solo persiste el evento y las seis entregas PENDING. No ejecuta handlers en HTTP. El event store es compartido con el SCC SQLite canónico. Los handlers no se consideran configurados por el mero hecho de existir el evento; el worker no debe ejecutarlos hasta que el composition root independiente registre sus adaptadores propietarios.
+
+### Estado y límites de aceptación
+
+- Implementado: productor idempotente después del read-back, replay que repara enqueue pendiente, event store en la base canónica y prueba API de las seis entregas PENDING.
+- Implementado: el test de worker consulta el campo de contrato `agent_role` (no un atributo inexistente `role`).
+- Pendiente: composición de handlers reales en el proceso worker independiente, CLI/supervisión y prueba de recuperación multiproceso en host controlado.
+- No se ha habilitado dispatch de handlers, autorización, CAYU ni ejecución productiva.
