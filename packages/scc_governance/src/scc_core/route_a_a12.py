@@ -266,10 +266,10 @@ def preflight_route_a_acceptance(
     project_id, request_id = matches[0]
 
     ledger = SQLiteRouteALedger(database)
-    a10_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A7")
+    a10_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A10")
     a11_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A8")
     if a10_record is None or a10_record.state != "ACCEPTED":
-        raise ConflictError("A11 requires the accepted A10 baseline record for this exact project/request")
+        raise ConflictError("A11 requires the accepted A10 results/evidence record for this exact project/request")
     if a11_record is None or a11_record.state != "ACCEPTED":
         raise ConflictError("A11 requires the accepted A11 authorization record for this exact project/request")
     expected_a11 = {
