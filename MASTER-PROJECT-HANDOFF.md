@@ -2686,3 +2686,27 @@ decision rejection, and wrong-dossier-digest rejection. Exact-head CI is
 pending; do not mark A3 operationally accepted until all workflow jobs pass.
 
 Follow-up verification: added tests for the production Route A lifecycle factory wiring A3 into the canonical SCC SQLite database, and for rejection of in-memory or separate-database compositions. CI for the new exact HEAD is pending.
+
+
+## 2026-12-28 — Bloqueo de identidad de fase detectado después de integrar A3
+
+La verificación posterior a CI identificó una colisión real en el ledger
+existente: el binding de A3 Prefactibilidad usa `route=A, stage=3`, y el
+binding histórico de Stage 3 Blueprint usa exactamente el mismo par. El
+contrato empresarial los ubica en etapas distintas: A3 contribuye a la etapa
+empresarial 4; Blueprint contribuye a definición/diseño (etapa empresarial 7).
+El campo numérico `stage` no puede distinguir ambos contratos.
+
+Por tanto, el resultado CI verde del HEAD anterior valida la compilación y las
+pruebas existentes, pero no demuestra que ambos contratos puedan coexistir en
+el ledger sin alias de identidad. Se corrige la evaluación anterior: A3 tiene
+contrato y persistencia propios, pero su binding de gobernanza queda pendiente
+de una identidad explícita de fase.
+
+**Siguiente incremento obligatorio:** extender de forma versionada el ledger
+SQLite existente con `phase_id`, conservar compatibilidad y digests históricos,
+asignar identidades legacy deterministas, separar el orden de transición por
+identidad de fase, y añadir pruebas de migración/reapertura, coexistencia A3 y
+Blueprint, rechazo de binding cruzado e idempotencia. No crear un segundo
+ledger ni iniciar A4 Factibilidad empresarial antes de cerrar este bloqueo.
+PR #1 permanece Draft, abierta y sin merge.
