@@ -1,5 +1,7 @@
 from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
-from opc_agents.lifecycle_service import LifecycleGovernanceService
+from opc_agents.lifecycle_service import (
+    LifecycleGovernanceService, build_route_a_lifecycle_service,
+)
 from opc_agents.route_a_prefeasibility import (
     PrefeasibilityDimension, PrefeasibilityDimensionStatus,
     PrefeasibilityEvidence, PrefeasibilityEvidenceStatus,
@@ -159,4 +161,51 @@ def test_a3_lifecycle_rejects_decision_for_different_dossier_digest(tmp_path):
         lifecycle.bind_route_a_a3_review_to_decision(
             credential="owner", review_id=review.review_id,
             decision_id=decision.decision_id,
+        )
+
+
+
+def test_route_a_factory_wires_a3_registry_to_canonical_scc_database(tmp_path):
+    principal = Principal(
+        "human:a3-owner", "HUMAN",
+        frozenset({"scc.governance.approve", "scc.governance.transition", "scc.governance.audit"}),
+        frozenset({"PRJ-A3-LIFECYCLE"}),
+    )
+    database = tmp_path / "canonical-scc.sqlite3"
+    governance = SQLiteGovernanceStore(
+        database, lambda credential: principal if credential == "owner" else None,
+    )
+    lifecycle = build_route_a_lifecycle_service(governance_store=governance)
+    assert lifecycle.route_a_prefeasibility_store is not None
+    assert lifecycle.route_a_prefeasibility_store.database == str(database)
+
+
+def test_route_a_factory_rejects_memory_only_governance_database():
+    import pytest
+    with pytest.raises(ValueError, match="file-backed"):
+        build_route_a_lifecycle_service(
+            governance_store=SQLiteGovernanceStore(
+                ":memory:", lambda credential: None,
+            )
+        )
+
+
+def test_route_a_service_rejects_a3_registry_on_different_database(tmp_path):
+    import pytest
+    from opc_agents.lifecycle_service import LifecycleServiceError
+    principal = Principal(
+        "human:a3-owner", "HUMAN",
+        frozenset({"scc.governance.approve", "scc.governance.transition"}),
+        frozenset({"PRJ-A3-LIFECYCLE"}),
+    )
+    governance = SQLiteGovernanceStore(
+        tmp_path / "canonical-scc.sqlite3",
+        lambda credential: principal if credential == "owner" else None,
+    )
+    separate_registry = SQLiteRouteAPrefeasibilityStore(
+        tmp_path / "other.sqlite3",
+    )
+    with pytest.raises(ValueError, match="canonical SCC database"):
+        LifecycleGovernanceService(
+            governance, route_a_prefeasibility_store=separate_registry,
         )
