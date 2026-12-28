@@ -154,3 +154,27 @@ Tests added in `tests/test_governance_resource_schemas.py` cover valid v1 payloa
 - Exact approval resolution, issuer trust, permission mapping and authenticated approval API remain separate gates.
 - No production preparation, Snapshot, authorization or dispatch is enabled.
 
+## 9. Implementation increment — approved resource resolver (2026-12-28)
+
+Added `scc_core.approved_governance_resource_resolver.ApprovedGovernanceResourceResolver`. It requires the canonical `SQLiteStore`, the matching `GovernanceResourceStore` and an explicitly injected trusted source resolver. It does not contain a source registry, identity provider, approver roster or policy defaults.
+
+For a requested resource, it:
+1. resolves the current immutable revision;
+2. optionally rejects a caller-requested revision that is no longer current;
+3. reads the exact revision back, verifies its stored canonical digest and validates its v1 domain schema;
+4. resolves every field/overlay provenance tuple against the injected source resolver and compares type, stable reference, version and declared digest;
+5. checks that declared `source_refs` do not omit provenance source references when that list is supplied;
+6. re-reads the current binding to detect a concurrent superseding revision;
+7. asks the existing `SQLiteStore.resolve_governance_approval()` for a live decision bound to the exact project/type/resource/revision/digest;
+8. returns the resource and approval evidence as a read-only resolution.
+
+A newer revision invalidates a request to resolve an older revision, even if the old revision once had an approval. The resolver does not mutate data, approve resources, create lifecycle evidence, authorize execution or dispatch CAYU.
+
+Tests in `tests/test_approved_governance_resource_resolver.py` cover approved resolution, missing approval, superseded revision, unresolved provenance and mismatched source digest.
+
+### Known integration boundary
+
+No canonical deployment source resolver has yet been identified for all profile fields and preparation-bundle overlay sources. Therefore the resolver is implemented as a strict injectable boundary, not wired into the lifecycle preparation adapter. The next step is to map each source type to its actual owning SCC/OPC repository and provide a deployment-owned resolver; references must not be treated as verified merely because they are syntactically valid.
+
+CI has not yet reported runs for the current commit. No deployment or productive lifecycle preparation is enabled.
+
