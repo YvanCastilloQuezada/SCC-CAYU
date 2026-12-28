@@ -2772,3 +2772,14 @@ Esto elimina la necesidad de que el caller compile el plan por separado y evita 
 Se añadió lectura por ID del artefacto Design Package sobre la SQLite SCC existente. El store verifica el digest del contenido al recuperar; la API expone GET protegido por `design:read`; el cliente OPC/CAYU adjunta workload token fresco. El servicio verifica el ID, proyecto, tipo, digest, referencias y estado DRAFT comparándolos con metadatos generados por el coordinador.
 
 El permiso `design:read` debe otorgarse explícitamente al principal workload correspondiente en el deployment. No se reutiliza `design:manage` para lectura ni se conceden permisos de forma implícita. Las pruebas focalizadas se añadieron; CI del nuevo HEAD y una prueba HTTP integrada siguen pendientes. Esto cierra la implementación de readback en código, no acredita todavía el deployment ni la ejecución E2E.
+
+
+## 2026-12-28 — Corrección del test de integridad del readback SCC
+
+El workflow `52237668724` sobre el HEAD `6522a4cbf7b665bb77aa4c302ad2d8e40c6d25dc` confirmó 799 pruebas SCC Governance correctas y 1 fallo en `test_design_artifact_readback_returns_content_and_verifies_persisted_digest`. El fallo no estaba en `get_artifact()`: la prueba intentaba alterar `design_artifacts` mediante UPDATE mientras el trigger append-only estaba activo, por lo que SQLite rechazó correctamente la operación.
+
+Se corrigió el fixture para simular una alteración externa controlada: retirar el trigger solo durante la modificación de digest, restaurarlo inmediatamente y comprobar que el readback rechaza el digest manipulado. El trigger de producción y la regla append-only no se debilitan. Cambio publicado en `7494db9b902ef7ef1d6413745f7d32c6042bd92b`.
+
+Estado: corrección publicada; no hay todavía un workflow asociado al nuevo HEAD. El run anterior mantiene CAYU App en ejecución en la última consulta; SCC Governance falló por el fixture anterior; OPC Agents y SCC Container pasaron. No atribuir el resultado del run anterior al commit de corrección.
+
+Restricción operativa: el trabajo del proyecto y sus artefactos versionados permanecen en el árbol canónico del repositorio y sus directorios definitivos. No se crean carpetas `TMP`, archivos auxiliares temporales ni entregables fuera de la raíz del proyecto. Los runners administrados de GitHub Actions pueden usar su propio espacio efímero interno; eso no es un directorio ni un artefacto del repositorio.
