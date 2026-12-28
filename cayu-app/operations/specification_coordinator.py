@@ -24,6 +24,7 @@ from opc_agents.specification_contribution import (
 from opc_agents.specification_prompt_plan import SpecificationPromptPlan
 from opc_agents.specification_test_cases import derive_specification_test_cases
 from opc_agents.specification_analysis import analyze_specification_bundle
+from opc_agents.design_package_bridge import build_requirements_artifact_payload
 
 from operations.specification_tasks import create_specification_contribution_task
 
@@ -75,11 +76,10 @@ def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any
         raise SpecificationCoordinationError(
             "specification consistency analysis blocked convergence"
         )
-    verification_cases = []
+    typed_verification_cases = []
     for contribution in bundle.contributions:
-        verification_cases.extend(
-            asdict(case)
-            for case in derive_specification_test_cases(
+        typed_verification_cases.extend(
+            derive_specification_test_cases(
                 contribution.requirements,
                 project_id=contribution.project_id,
                 request_id=contribution.request_id,
@@ -87,6 +87,16 @@ def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any
                 contribution_digest_sha256=contribution.digest_sha256,
             )
         )
+    verification_cases = [asdict(case) for case in typed_verification_cases]
+    design_artifact = build_requirements_artifact_payload(
+        bundle, analysis, tuple(typed_verification_cases)
+    )
+    design_artifact_request = {
+        "project_id": bundle.project_id,
+        "artifact_type": design_artifact.artifact_type,
+        "content": design_artifact.content,
+        "evidence_refs": list(design_artifact.evidence_refs),
+    }
     return {
         "contract": "scc.specification.bundle.v1",
         "project_id": bundle.project_id,
@@ -101,6 +111,7 @@ def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any
         "verification_plan_contract": "scc.specification.verification-plan.v1",
         "verification_cases": verification_cases,
         "verification_case_count": len(verification_cases),
+        "scc_design_artifact_request": design_artifact_request,
         "consistency_analysis": asdict(analysis),
         "consistency_status": analysis.status,
         "consistency_digest_sha256": analysis.digest_sha256,
