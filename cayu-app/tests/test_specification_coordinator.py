@@ -210,3 +210,31 @@ def test_publication_identity_is_stable_for_exact_plan_replay():
         assert first["bundle_digest_sha256"] == second["bundle_digest_sha256"]
         assert len(app.artifacts.records) == 1
     asyncio.run(exercise())
+
+
+def test_verified_bundle_can_be_persisted_through_authenticated_scc_design_client():
+    class _SCCDesignClient:
+        def __init__(self):
+            self.payloads = []
+
+        async def record_design_artifact(self, payload):
+            self.payloads.append(payload)
+            return {"artifact_id": "design_artifact_test_01"}
+
+    async def exercise():
+        app = _App()
+        client = _SCCDesignClient()
+        receipt = await execute_specification_plan(
+            app, _plan(), timeout_seconds=1, scc_design_client=client
+        )
+        assert len(client.payloads) == 1
+        submitted = client.payloads[0]
+        assert submitted["project_id"] == "PROJECT-COORD-01"
+        assert submitted["artifact_type"] == "REQUIREMENTS_SPECIFICATION"
+        assert submitted["content"]["source_bundle_digest_sha256"] == receipt["bundle_digest_sha256"]
+        assert receipt["scc_design_artifact_id"] == "design_artifact_test_01"
+        assert receipt["scc_design_artifact_persisted"] is True
+        assert receipt["approval_granted"] is False
+        assert receipt["execution_authorized"] is False
+
+    asyncio.run(exercise())
