@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import tempfile
 import unittest
+import hashlib
+import json
+import sqlite3
 from pathlib import Path
 
 from scc_core.copilot_memory import CopilotMemoryStore
@@ -136,6 +139,75 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         )
         second = self.assemble()
         self.assertNotEqual(first.context_digest, second.context_digest)
+
+
+    def test_resolves_digest_verified_route_and_stage_eight_phase(self):
+        database = Path(self.temp.name) / "scc.sqlite3"
+        phases = [
+            "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
+            "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+            "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
+            "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
+            "VERIFICACION_ACEPTACION_OPERACION",
+        ]
+        content = {
+            "project_id": self.project.project_id, "request_id": "request-001",
+            "lifecycle_route": "A", "status": "ROUTE_SELECTED", "lifecycle_phases": phases,
+        }
+        encoded = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        with sqlite3.connect(database) as db:
+            db.execute("""CREATE TABLE scc_project_intakes (
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                lifecycle_route TEXT NOT NULL, status TEXT NOT NULL,
+                content_json TEXT NOT NULL, content_digest_sha256 TEXT NOT NULL
+            )""")
+            db.execute("INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?)", (
+                self.project.project_id, "request-001", "A", "ROUTE_SELECTED", encoded, digest,
+            ))
+        route = self.assembler.resolve_preparation_route(
+            database, project_id=self.project.project_id, request_id="request-001",
+        )
+        self.assertEqual(route, {
+            "route_id": "A", "route_phase_id": "ESPECIFICACION_LINEA_BASE",
+            "enterprise_stage": 8,
+        })
+        context = self.assemble(route_context=route)
+        self.assertEqual(context.route_id, "A")
+        self.assertEqual(context.route_phase_id, "ESPECIFICACION_LINEA_BASE")
+        self.assertEqual(context.enterprise_stage, 8)
+        self.assertEqual(context.to_dict()["route_phase_id"], "ESPECIFICACION_LINEA_BASE")
+
+    def test_rejects_tampered_persisted_route_intake(self):
+        database = Path(self.temp.name) / "scc.sqlite3"
+        content = {
+            "project_id": self.project.project_id, "request_id": "request-001",
+            "lifecycle_route": "A", "status": "ROUTE_SELECTED",
+            "lifecycle_phases": ["ESPECIFICACION_LINEA_BASE"],
+        }
+        encoded = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        with sqlite3.connect(database) as db:
+            db.execute("""CREATE TABLE scc_project_intakes (
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                lifecycle_route TEXT NOT NULL, status TEXT NOT NULL,
+                content_json TEXT NOT NULL, content_digest_sha256 TEXT NOT NULL
+            )""")
+            db.execute("INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?)", (
+                self.project.project_id, "request-001", "A", "ROUTE_SELECTED", encoded, "0" * 64,
+            ))
+        with self.assertRaisesRegex(LifecycleContextError, "digest is invalid"):
+            self.assembler.resolve_preparation_route(
+                database, project_id=self.project.project_id, request_id="request-001",
+            )
+
+    def test_route_context_is_part_of_the_assembled_digest(self):
+        without_route = self.assemble()
+        with_route = self.assemble(route_context={
+            "route_id": "B", "route_phase_id": "ARQUITECTURA_PLAN_OBJETIVO",
+            "enterprise_stage": 8,
+        })
+        self.assertNotEqual(without_route.context_digest, with_route.context_digest)
 
 
 if __name__ == "__main__":
