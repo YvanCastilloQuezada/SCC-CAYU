@@ -2805,3 +2805,23 @@ La inspección del HEAD confirma:
 5. `compile_and_execute_specification_engineering()` está disponible en CAYU, pero no se ha identificado un consumidor real de la transición A6/A7 que lo invoque con contexto canónico y evidencia aprobada.
 
 **Decisión:** no añadir un segundo ledger, no ampliar `advance()` con ejecución y no disparar trabajo desde `build_app()`. El siguiente cambio de código debe realizarse en el propietario real de la transición de definición/diseño, con contexto recuperado desde SCC/Project Director y plan compilado por Agent Director; CAYU ejecuta las contribuciones existentes. La salida permanece pendiente de revisión SCC; sin Snapshot, autorización ni dispatch automático.
+
+
+## Verificación adicional de los seams de ejecución de Specification Engineering (2026-12-28)
+
+Se inspeccionaron el composition root CAYU, los contratos de tarea/worker y los seams de integración OPC/SCC. Resultado:
+
+- `cayu-app/app.py` registra `scc.specification.contribute` en el TaskType registry existente. No llama a `compile_and_execute_specification_engineering()` ni inicia trabajo de especificación al construir la aplicación.
+- `cayu-app/operations/workers.py` exporta el worker de especificación junto al worker de oportunidad; el worker de especificación usa el TaskStore, leases y recuperación de CAYU existentes. Su disponibilidad depende de la composición/supervisión externa del worker, no de un segundo runtime.
+- `cayu-app/operations/specification_service.py` ya contiene el flujo completo de compilación con Agent Director, ejecución de las asignaciones y readback autenticado del artefacto SCC. Exige que el caller proporcione `ProjectContext`, route, secciones y refs de perfil/política/herramientas.
+- `packages/opc_agents/src/opc_agents/service.py` contiene seams de comité de oportunidad, no un trigger de especificación A6/A7. No reutilizarlo para iniciar especificaciones: su contrato y finalidad son distintos.
+- `LifecycleGovernanceService.advance()` no tiene callers de aplicación identificados en el repositorio; los únicos usos localizados son su propia composición y pruebas. No es actualmente el dueño operativo de una transición empresarial A6/A7.
+- El endpoint `/v1/lifecycle/preparations` y `build_lifecycle_preparation_adapter()` son exclusivos de `PREPARACION_ENCARGO`. El contrato D3 advierte además que no hay un proveedor de dominio autoritativo configurado para todos los campos de clasificación y overlays; no extender ese endpoint por analogía.
+
+### Decisión técnica inmediata
+
+La infraestructura de ejecución de contribuciones ya existe; no hace falta crear task type, worker, queue, store ni coordinator adicional. La brecha es un caller de dominio que pueda construir de fuentes SCC autorizadas el `ProjectContext` y las `SpecificationSectionRequest` exactas para la fase empresarial correspondiente, y que invoque el servicio existente solo cuando el estado y las condiciones de la fase lo permitan.
+
+No se implementa un trigger artificial en `build_app()`, no se llama desde el selector de ruta ni desde el ledger histórico. Antes de escribir ese caller, debe quedar identificado el contrato de datos de entrada y el evento/servicio propietario de la transición A6/A7. La salida sigue siendo artefacto DRAFT pendiente de revisión SCC; no crea Snapshot, autorización ni dispatch.
+
+**Estado:** seam de ejecución y publicación verificado estáticamente; caller empresarial y proveedor autoritativo de contexto todavía no identificados. No se declara integración automática A6/A7 ni E2E.
