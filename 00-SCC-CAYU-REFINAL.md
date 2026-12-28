@@ -2942,3 +2942,11 @@ Se modificó el `DesignStandardStore` SQLite existente: `record_artifact()` ahor
 Se extendió el `SCCDispatchClient` existente con `record_design_artifact()`, que reutiliza el transporte HTTP y emite el token HMAC de workload de un solo uso para el endpoint SCC existente `POST /v1/design/artifacts`. El permiso `design:manage` y el `owner_id` se resuelven en SCC; no se confía en identidad declarada por CAYU.
 
 El coordinador OPC puede recibir un `scc_design_client` inyectado y enviar el payload tras verificar el readback del bundle CAYU. El recibo registra por separado `scc_design_artifact_persisted` y `scc_design_artifact_id`. La inyección del cliente desde el composition root y la prueba HTTP/readback real siguen pendientes. La prueba de coordinador añadida utiliza un cliente simulado y no equivale a aceptación E2E.
+
+## 24.80 — Transporte OPC autenticado: prueba contractual y brecha de composición — 2026-12-28
+
+Se añadieron dos pruebas del método `SCCDispatchClient.record_design_artifact()` en la suite existente de workload identity. La prueba positiva verifica la ruta exacta `POST /v1/design/artifacts`, Bearer, cabecera HMAC de workload, payload íntegro y ausencia de `owner_id`. La prueba negativa rechaza campos adicionales que no pertenecen al contrato. Commit: `0949714b57d07adef88df07c99c2b7db90c1a3e7`. Las pruebas están pendientes de ejecución CI.
+
+La inspección del árbol canónico confirma que CAYU registra el task type de contribución y el worker especialista. Sin embargo, `execute_specification_plan()` no tiene una llamada localizada desde el composition root, router o servicio de aplicación. El coordinador existe como callable, no como flujo invocable integrado. Por tanto, la inyección opcional de `SCCDispatchClient.from_environment()` aún no puede declararse conectada. No se añadirá una ruta improvisada ni se reutilizará el endpoint de oportunidades: se debe definir el punto de entrada correcto del workflow OPC, con entrada ligada al proyecto/solicitud y al plan compilado, y conectarlo al coordinador existente.
+
+**Estado:** transporte implementado y prueba contractual añadida; ejecución de pruebas pendiente; composition/invocación runtime pendiente; HTTP real, principal `design:manage` y readback SCC no demostrados. Sin aprobación, Snapshot ni autorización automática. PR #1 permanece Draft, abierta y sin merge.
