@@ -458,8 +458,9 @@ def create_app(
                         raise ConflictError(
                             "request_id already exists for a different lifecycle context; use a new request_id"
                         )
+                    transversal_event_id = None
                     if transversal_event_coordinator is not None:
-                        _enqueue_lifecycle_preparation_event(
+                        transversal_event_id = _enqueue_lifecycle_preparation_event(
                             transversal_event_coordinator,
                             principal_id=principal.principal_id,
                             request_id=request_id,
@@ -469,6 +470,7 @@ def create_app(
                     return _respond(start_response, "200 OK", {
                         "preparation_id": prior["preparation_id"],
                         "event_id": existing["event_id"],
+                        "transversal_event_id": transversal_event_id,
                         "context_digest": prior["context_digest"],
                         "route_id": assembled.route_id,
                         "route_phase_id": assembled.route_phase_id,
