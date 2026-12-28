@@ -248,3 +248,23 @@ El siguiente incremento debe terminar el inventario A1-A12 y confirmar reutiliza
 ### 11.6 Catálogo contractual Route A de doce fases
 
 LifecycleGovernanceService ahora requiere slots A1-A12. Los slots A1-A10 mantienen sus validadores dossier/review. A11 y A12 tienen tipos de gate dedicados: autorización SCC del Snapshot exacto y verificación/aceptación independiente con QCID. El advance() genérico falla cerradamente para A11/A12. La cardinalidad de doce queda alineada con Route A sin debilitar la autoridad específica de esas puertas.
+
+## 12. Auditoría de integración real de los seis agentes y siete contratos funcionales (2026-12-28)
+
+La auditoría del HEAD e56539772e6ee67c0fa367c3270493d61a3e40cb confirma que existen contratos documentados para los seis agentes y para el enrutamiento por eventos. También confirma que no deben confundirse contrato, adaptador, productor, composición y ejecución worker.
+
+| Capacidad | Contrato | Adaptador/handler en código | Productor / composición runtime | Estado |
+|---|---|---|---|---|
+| Project Director | Sí | Sí; consulta ProjectDirectorStore | Preparación produce evento; servidor compone coordinador con handlers vacíos | Parcial |
+| Memory Manager | Sí | Sí; consulta ProjectMemoryStore | Preparación produce evento; servidor compone coordinador con handlers vacíos | Parcial |
+| QCID | Sí | Sí; consulta QualityDirectorStore y solo recomienda | Preparación produce evento; servidor compone coordinador con handlers vacíos | Parcial |
+| Copilot | Sí | Sí; build_transversal_copilot_handler | Productor COPILOT_QUERY_REQUESTED pendiente; no inyectado en server | Parcial |
+| Agent Selector | Sí | Sí; build_opc_transversal_handlers | Productor dedicado pendiente; inyección OPC runtime no conectada en server | Parcial |
+| Prompt Director | Sí | Sí; build_opc_transversal_handlers | Productor dedicado pendiente; inyección OPC runtime no conectada en server | Parcial |
+| Enrutamiento evento→destinatarios | Sí | Sí; EVENT_RECIPIENT_ROLES, recipient_roles en digest e idempotencia SQLite | LIFECYCLE_PREPARATION_READY tiene productor; eventos dedicados de Copilot/OPC siguen pendientes | Implementado como contrato y persistencia; no operativo de extremo a extremo |
+
+**Prueba de composición:** server.create_deployment_app() crea TransversalAgentCoordinator(transversal_store, {}). El mapa de handlers está vacío. No instancia build_transversal_coordinator(), no inyecta los tres adaptadores SCC ni los adaptadores OPC/Copilot y no inicia TransversalAgentWorker. Por ello, las entregas seleccionadas no se ejecutan mediante el servidor de despliegue actual. La primitiva worker y las fábricas de handlers existen, pero no forman todavía una composición runtime supervisada.
+
+**Alcance real de las pruebas:** test_transversal_agent_handlers.py prueba los seis adaptadores con dependencias inyectadas; test_transversal_agent_worker.py prueba el worker con handlers de prueba. Esas pruebas demuestran los contratos de los componentes, no la composición productiva real ni la ejecución multiproceso de los seis agentes propietarios.
+
+**Conclusión:** los siete elementos están incorporados documentalmente; los seis handlers tienen adaptadores de código; el enrutamiento selectivo e idempotente está implementado. No es correcto afirmar que los siete están plenamente integrados operativamente. La integración runtime está en fase de composición y activación supervisada, bloqueada por contexto autoritativo completo, productores dedicados y prueba multiproceso. No conectar handlers ficticios ni iniciar el worker dentro del servidor HTTP.
