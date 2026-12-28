@@ -495,6 +495,14 @@ class LifecycleContextAssembler:
             memory_query=memory_query,
             memory_limit=memory_limit,
         ).to_dict()
+        plan_context = lifecycle_context.get("plan_revision")
+        if (
+            not isinstance(plan_context, dict)
+            or plan_context.get("request_id") != request_id
+        ):
+            raise LifecycleContextError(
+                "Project Director plan revision is not bound to the exact project/request intake"
+            )
         payload = {
             "contract": "scc.specification.context.v1",
             "schema_version": 1,
@@ -675,7 +683,8 @@ class LifecycleContextAssembler:
         }
         plan_data = {
             "plan_id": plan.plan_id, "objective_id": plan.objective_id,
-            "project_id": plan.project_id, "revision": plan.revision,
+            "project_id": plan.project_id, "request_id": plan.request_id,
+            "revision": plan.revision,
             "status": plan.status, "created_at": plan.created_at,
             "published_at": plan.published_at,
             "ordered_task_ids": list(plan.ordered_task_ids),
