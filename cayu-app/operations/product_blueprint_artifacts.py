@@ -273,3 +273,70 @@ async def adapt_and_publish_route_a_blueprint_from_artifact(
         native_input,
         environment_name=environment_name,
     )
+
+
+
+async def publish_route_a_blueprint_from_specification_receipt(
+    app: Any,
+    *,
+    specification_receipt: Mapping[str, Any],
+    native_input: Any,
+    environment_name: str = "local",
+) -> dict[str, Any]:
+    """Compose the coordinator receipt with durable resolution and blueprint publication.
+
+    This is the Route A composition seam: it accepts only the coordinator's
+    publication receipt, resolves the referenced durable bundle, and delegates
+    to the verified adapter. It deliberately does not construct Stage 2 input,
+    perform the SCC Stage 3 review, or authorize later lifecycle transitions.
+    """
+    if not isinstance(specification_receipt, Mapping):
+        raise ProductBlueprintArtifactError("specification coordinator receipt is required")
+    required = {
+        "contract", "project_id", "request_id", "route",
+        "bundle_digest_sha256", "artifact_id", "artifact_store_id",
+        "content_digest_sha256", "readback_verified", "governance_status",
+        "approval_granted", "snapshot_created", "execution_authorized",
+    }
+    if not required.issubset(specification_receipt):
+        raise ProductBlueprintArtifactError("specification coordinator receipt is incomplete")
+    if (
+        specification_receipt.get("contract") != "scc.specification.publication-receipt.v1"
+        or specification_receipt.get("route") != "A"
+        or specification_receipt.get("readback_verified") is not True
+        or specification_receipt.get("governance_status") != "PENDING_SCC_REVIEW"
+        or specification_receipt.get("approval_granted") is not False
+        or specification_receipt.get("snapshot_created") is not False
+        or specification_receipt.get("execution_authorized") is not False
+    ):
+        raise ProductBlueprintArtifactError("specification coordinator receipt is not an eligible pending Route A publication")
+
+    if (
+        not isinstance(native_input, object)
+        or getattr(native_input, "project_id", None) != specification_receipt.get("project_id")
+        or getattr(native_input, "request_id", None) != specification_receipt.get("request_id")
+    ):
+        raise ProductBlueprintArtifactError("native Stage 2 BlueprintInput identity differs from the coordinator receipt")
+
+    try:
+        artifact_store = app.get_environment(environment_name).environment.artifact_store
+    except Exception as exc:
+        raise ProductBlueprintArtifactError("CAYU ArtifactStore is unavailable") from exc
+    if artifact_store is None or artifact_store.id != specification_receipt.get("artifact_store_id"):
+        raise ProductBlueprintArtifactError("coordinator receipt refers to a different ArtifactStore")
+
+    receipt = await adapt_and_publish_route_a_blueprint_from_artifact(
+        app,
+        bundle_artifact_id=specification_receipt["artifact_id"],
+        expected_bundle_digest_sha256=specification_receipt["bundle_digest_sha256"],
+        native_input=native_input,
+        environment_name=environment_name,
+    )
+    if (
+        receipt.get("project_id") != specification_receipt.get("project_id")
+        or receipt.get("request_id") != specification_receipt.get("request_id")
+        or receipt.get("specification_bundle_digest_sha256")
+        != specification_receipt.get("bundle_digest_sha256")
+    ):
+        raise ProductBlueprintArtifactError("published blueprint does not bind to the exact coordinator receipt")
+    return receipt
