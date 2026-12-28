@@ -2731,3 +2731,21 @@ La cobertura que falta es recuperación tras interrupción/reinicio de procesos 
 - Conservar las secciones anteriores como historial de decisiones; cuando contradigan este estado, prevalece esta sección 14.
 
 PR #1 permanece abierta, Draft y sin fusionar. No se habilitó ejecución productiva.
+
+## 15. Recovery E2E tras reinicio completo de procesos — 2026-12-28
+
+Se amplió el test de aceptación existente
+`cayu-app/tests/test_opportunity_e2e_support.py::test_three_process_governed_dispatch_executes_worker_and_reconciles`.
+No se creó un segundo escenario ni una segunda fixture.
+
+Después de completar la corrida SCC HTTP → CAYU HTTP → worker nativo, el test cierra los tres procesos y vuelve a iniciarlos con:
+- Los mismos archivos SQLite persistentes de SCC y CAYU.
+- El mismo directorio durable de ArtifactStore.
+- El mismo Snapshot, digest, autorización e intent preparados por la fixture inicial.
+- El mismo payload de dispatch y credenciales de prueba.
+
+La segunda corrida exige recuperar las identidades originales de task, intent y autorización; el intent debe continuar `SUCCEEDED`; el recibo de publicación y el digest del artefacto deben coincidir exactamente con la primera corrida. Cualquier nueva identidad o sustitución de evidencia hace fallar el test.
+
+**Límite de la prueba:** esta primera ampliación valida reinicio completo y replay después de una ejecución ya reconciliada. No simula todavía caída abrupta en mitad de una ejecución activa, expiración de lease con worker interrumpido ni recuperación de un acknowledgement perdido entre commit y respuesta. Esos escenarios no deben declararse cubiertos por este test.
+
+**Estado de aceptación:** pendiente de CI sobre el commit que contiene esta ampliación. No marcar recovery PASS hasta que el test real de tres procesos termine en verde en el mismo SHA.
