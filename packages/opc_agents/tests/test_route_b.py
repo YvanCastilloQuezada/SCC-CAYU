@@ -352,3 +352,54 @@ def test_route_b_store_rejects_review_not_bound_to_persisted_dossier(tmp_path):
     forged = replace(review, decision=RouteBDecision.REJECTED, comments=["Rejected"])
     with pytest.raises(RouteBStoreError, match="does not match"):
         store.put_review("dossier-b1", forged)
+
+
+def test_route_b_lifecycle_persists_and_binds_exact_human_scc_decision(tmp_path):
+    from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
+    from opc_agents.lifecycle_service import build_route_b_lifecycle_service
+
+    principals = {
+        "human-owner": Principal(
+            "human:owner", "HUMAN",
+            frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            frozenset({"PRJ-B"}),
+        )
+    }
+    database = tmp_path / "canonical-scc.sqlite3"
+    governance = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    lifecycle = build_route_b_lifecycle_service(governance_store=governance)
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    governance.record_decision(
+        credential="human-owner", decision_id="DEC-B1",
+        idempotency_key="DEC-B1-IDEM", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="B", stage=1,
+        dossier_digest_sha256=dossier.digest_sha256, decision="APPROVED",
+        rationale="Human SCC approval of the exact Route B dossier.",
+    )
+    transition = lifecycle.advance(
+        credential="human-owner", route="B", dossier=dossier, review=review,
+        decision_id="DEC-B1", transition_id="TR-B1",
+        idempotency_key="TR-B1-IDEM",
+    )
+    assert transition["route"] == "B"
+    assert lifecycle.route_b_store.get_dossier_for_review(review.review_id) == dossier
+    binding = lifecycle.route_b_store.get_review_decision_binding(review.review_id)
+    assert binding["decision_id"] == "DEC-B1"
+    assert binding["decision_record_digest_sha256"] == transition["approval_record_digest_sha256"]
+
+
+def test_route_b_lifecycle_fails_closed_without_canonical_store(tmp_path):
+    from opc_agents.governance_gate import SQLiteGovernanceStore
+    from opc_agents.lifecycle_service import LifecycleGovernanceService, LifecycleServiceError
+
+    governance = SQLiteGovernanceStore(tmp_path / "scc.sqlite3", lambda _: None)
+    service = LifecycleGovernanceService(governance)
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    with pytest.raises(LifecycleServiceError, match="registry is not configured"):
+        service.advance(
+            credential="unused", route="B", dossier=dossier, review=review,
+            decision_id="DEC-B", transition_id="TR-B",
+            idempotency_key="TR-B-IDEM",
+        )
