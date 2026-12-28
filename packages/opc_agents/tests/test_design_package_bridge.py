@@ -94,8 +94,19 @@ def test_bridge_rejects_missing_or_tampered_verification_case():
 
 def test_bridge_rejects_blocked_bundle():
     base = make_contribution()
-    cyclic_requirement = replace(base.requirements[0], depends_on=("FR-101",))
-    cyclic = replace(base, requirements=(cyclic_requirement,))
+    first = base.requirements[0]
+    second = SpecificationRequirement(
+        requirement_id="FR-102",
+        statement="The dependent capability is available.",
+        requirement_type="FUNCTIONAL",
+        priority="P1",
+        source_refs=("discovery:source-1",),
+        acceptance_criteria=("The dependent capability is verified.",),
+        verification_method="Automated integration test",
+        depends_on=("FR-101",),
+    )
+    first = replace(first, depends_on=("FR-102",))
+    cyclic = replace(base, requirements=(first, second))
     bundle = assemble_specification_bundle((cyclic,))
     analysis = analyze_specification_bundle(bundle)
     contribution = bundle.contributions[0]
