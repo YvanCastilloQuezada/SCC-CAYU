@@ -238,6 +238,20 @@ En CAYU:
 - Los campos que no constan en SCC se marcan como `UNSPECIFIED` y se registran en `unknowns`; no se inventan dominio, industria, jurisdicción ni grupos de usuarios.
 - El entrypoint utiliza el Agent Director y coordinador CAYU existentes. No crea worker, cola, motor ni store paralelo.
 
+### A7 — publicación tipada bajo SCC (2026-12-28)
+
+Se amplió el allowlist de contribución workload, sin ampliar su autoridad, para admitir exclusivamente los tipos A7:
+
+- `UX_UI_DESIGN`: UX, UI, accesibilidad, validación de usabilidad y referencias del sistema de diseño.
+- `ARCHITECTURE_DESIGN`: arquitectura y atributos de calidad.
+- `ADR_REGISTER`: referencias de decisiones arquitectónicas.
+
+El endpoint `POST /v1/design/artifacts` valida en servidor el tipo permitido, los campos tipados requeridos, el objeto de contenido, las referencias de evidencia y el digest SHA-256 del bundle. El cliente OPC aplica el mismo allowlist. Los artefactos se persisten mediante `DesignStandardStore.record_artifact()` y se leen de vuelta para verificar identidad, contenido, referencias, estado DRAFT y digest.
+
+CAYU expone `publish_a7_specification_artifacts_from_scc()`. Esta frontera exige los tres artefactos tipados y evidencia no vacía, recupera el contexto A7 desde SCC, verifica su digest y la vinculación exacta proyecto/solicitud/objetivo/plan/tarea, calcula un digest común de bundle y publica los tres artefactos en DRAFT. La operación no crea registro de fase, no marca A7 READY, no acepta la fase y no crea Snapshot ni autorización.
+
+**Límite que permanece:** este incremento implementa el contrato de publicación tipada, no la generación de los tres contenidos. El caller debe entregar resultados reales de los especialistas. La conexión automática del caller al ciclo de vida y la generación mediante Agent Director siguen pendientes; no se debe rellenar contenido con valores de ejemplo para aparentar una E2E.
+
 **Alcance todavía parcial:** la entrada de ejecución está habilitada para A6, cuyo artefacto de salida actual es `REQUIREMENTS_SPECIFICATION`. SCC puede resolver el contexto A7, pero CAYU rechaza deliberadamente ejecutarlo por esta entrada hasta conectar sus artefactos tipados `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` y `ADR_REGISTER`. No se etiqueta A7 como una especificación de requisitos.
 
 **Integración runtime pendiente:** el entrypoint es callable y está exportado desde `cayu-app/app.py`, pero todavía no se ha conectado un caller de ciclo de vida que lo invoque automáticamente al alcanzar A6. Tampoco se ha demostrado la cadena completa de publicación tipada y vinculación a evidencia A6/A7. SCC conserva revisión, decisión y aceptación. La E2E multiproceso sigue pendiente.
