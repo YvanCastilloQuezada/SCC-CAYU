@@ -286,3 +286,40 @@ def test_route_c_adapter_rejects_existing_asset_identity_drift():
     )
     with pytest.raises(SpecificationRouteAdapterError, match="existing asset identity differs"):
         adapt_route_c_stage7(_bundle("C"), replace(native, workstreams=changed))
+
+
+
+def test_route_a_adapter_builds_blueprint_with_approved_native_preinvestment_chain():
+    from lifecycle_fixtures import approved_stage2
+    from opc_agents.product_blueprint import (
+        ArchitectureComponent, BlueprintInput, GateStatus, ProductUser,
+        ViabilityAssessment, verify_product_blueprint,
+    )
+    dossier, review = approved_stage2()
+    native = BlueprintInput(
+        project_id="project-1", request_id="request-1",
+        product_name="Validated product",
+        problem_statement="A documented user problem with measurable impact.",
+        value_proposition="A bounded product capability with measurable benefit.",
+        target_users=(ProductUser("Operators", "Fragmented workflow", "Consistent workflow"),),
+        in_scope=("Core workflow",), out_of_scope=("External integrations",),
+        requirements=(),
+        architecture=(ArchitectureComponent("core", "Core product capability"),),
+        key_user_journeys=("Complete the core workflow",),
+        constraints=("Existing delivery environment",),
+        assumptions=("Users have authenticated access",),
+        risks=("Adoption risk is tracked",), open_questions=(),
+        preinvestment_dossier=dossier, preinvestment_review=review,
+        viability=ViabilityAssessment(
+            GateStatus.VALIDATED, GateStatus.VALIDATED,
+            GateStatus.VALIDATED, GateStatus.VALIDATED,
+            dossier.committee_recommendation, dossier.digest_sha256,
+        ),
+    )
+    blueprint = adapt_route_a_blueprint(_bundle("A"), native)
+    assert blueprint.stage == 3
+    assert verify_product_blueprint(blueprint)
+    assert blueprint.requirements[0]["requirement_id"] == "FR-101"
+    assert blueprint.requirements[0]["priority"] == "MUST"
+    assert "evidence:source" in blueprint.requirements[0]["evidence_refs"]
+    assert blueprint.funding_authorized is False
