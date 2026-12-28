@@ -154,11 +154,21 @@ def create_app(
             elif path.startswith("/v1/design/artifacts/") and method == "GET":
                 if design_standard_store is None:
                     raise RuntimeUnavailableError("Design standard service is not configured for artifact readback")
-                if principal_resolver is None:
-                    raise AuthorizationError("trusted principal resolver is required for design artifact readback")
-                principal = principal_resolver(environ)
-                if not isinstance(principal, AuthenticatedPrincipal):
-                    raise AuthorizationError("verified design artifact reader is missing")
+                workload_token = environ.get("HTTP_X_SCC_WORKLOAD_TOKEN", "")
+                if workload_token:
+                    if workload_principal_resolver is None:
+                        raise AuthorizationError("trusted workload identity resolver is required for design artifact readback")
+                    principal = workload_principal_resolver(environ)
+                    if not isinstance(principal, AuthenticatedPrincipal):
+                        raise AuthorizationError("verified design artifact workload is missing")
+                    from .motor_registry import MotorRegistry
+                    MotorRegistry(service.store.database).assert_principal_binding(principal)
+                else:
+                    if principal_resolver is None:
+                        raise AuthorizationError("trusted principal resolver is required for design artifact readback")
+                    principal = principal_resolver(environ)
+                    if not isinstance(principal, AuthenticatedPrincipal):
+                        raise AuthorizationError("verified design artifact reader is missing")
                 if "design:read" not in principal.permissions:
                     raise AuthorizationError("principal lacks design:read permission")
                 artifact_id = path.removeprefix("/v1/design/artifacts/").strip("/")
@@ -166,6 +176,42 @@ def create_app(
                     raise NotFoundError("Design artifact route not found")
                 result = design_standard_store.get_artifact(artifact_id=artifact_id)
                 status = "200 OK"
+            elif (
+                path == "/v1/design/artifacts"
+                and method == "POST"
+                and bool(environ.get("HTTP_X_SCC_WORKLOAD_TOKEN", ""))
+            ):
+                if design_standard_store is None:
+                    raise RuntimeUnavailableError("Design standard service is not configured for artifact submission")
+                if workload_principal_resolver is None:
+                    raise AuthorizationError("trusted workload identity resolver is required for design artifact submission")
+                principal = workload_principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified design artifact contributor is missing")
+                from .motor_registry import MotorRegistry
+                MotorRegistry(service.store.database).assert_principal_binding(principal)
+                if "design:submit" not in principal.permissions:
+                    raise AuthorizationError("principal lacks design:submit permission")
+                required_fields = {"project_id", "artifact_type", "content", "evidence_refs"}
+                missing = required_fields - set(body)
+                unsupported = set(body) - required_fields
+                if missing or unsupported:
+                    raise ValidationError(
+                        f"workload design artifact fields invalid; missing={sorted(missing)}, unsupported={sorted(unsupported)}"
+                    )
+                if body["artifact_type"] != "REQUIREMENTS_SPECIFICATION":
+                    raise AuthorizationError("workload contributors may submit only REQUIREMENTS_SPECIFICATION")
+                result = {
+                    "artifact_id": design_standard_store.record_artifact(
+                        project_id=body["project_id"],
+                        artifact_type=body["artifact_type"],
+                        content=body["content"],
+                        owner_id=principal.principal_id,
+                        evidence_refs=body["evidence_refs"],
+                        review_status="DRAFT",
+                    )
+                }
+                status = "201 Created"
             elif path.startswith("/v1/design/"):
                 if method != "POST" or design_standard_store is None:
                     raise RuntimeUnavailableError("Design standard service is not configured for POST")
