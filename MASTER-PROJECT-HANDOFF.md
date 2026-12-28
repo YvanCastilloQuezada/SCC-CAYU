@@ -2825,3 +2825,23 @@ La infraestructura de ejecución de contribuciones ya existe; no hace falta crea
 No se implementa un trigger artificial en `build_app()`, no se llama desde el selector de ruta ni desde el ledger histórico. Antes de escribir ese caller, debe quedar identificado el contrato de datos de entrada y el evento/servicio propietario de la transición A6/A7. La salida sigue siendo artefacto DRAFT pendiente de revisión SCC; no crea Snapshot, autorización ni dispatch.
 
 **Estado:** seam de ejecución y publicación verificado estáticamente; caller empresarial y proveedor autoritativo de contexto todavía no identificados. No se declara integración automática A6/A7 ni E2E.
+
+
+## Contrato de contexto SCC para Specification Engineering — inspección de D3-D (2026-12-28)
+
+Se revisó el contrato `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md` junto con `ProjectContextSnapshotBuilder`, `LifecycleContextAssembler`, `ProjectDirectorStore` y `ProjectContext` del Agent Director.
+
+Hallazgos confirmados:
+
+1. El registro base de proyecto solo conserva identidad, nombre, descripción, estado y fecha. Objetivos/planes/tareas del Project Director no equivalen a clasificación OPC aprobada.
+2. El contrato D3-D ya define el perfil de proyecto versionado y el bundle de preparación como recursos distintos, con revisiones inmutables, procedencia, digest y decisión SCC exacta. La implementación sincronizada de PR #26/#34 ya aporta `GovernanceResourceStore` y `GovernanceDecisionService` como fundamentos; no se debe crear otro store ni otro motor de decisiones.
+3. El contrato D3-D especifica que la autorización de perfil y bundle requiere issuer/verifier confiable, permisos de aprobación dedicados y composición SCC autenticada. El proveedor OPC solo puede consumir revisiones APPROVED, vigentes, no revocadas y con digest exacto.
+4. `LifecycleContextAssembler` reúne proyecto, objetivo, plan, tarea, memoria y Copilot; no constituye un perfil OPC aprobado. Su contexto conversacional no puede rellenar domain, software_kind, product_typology, industry, jurisdiction o project_phase.
+5. `ProjectContextSnapshotBuilder` actualmente rechaza cualquier acción distinta de `opportunity.evaluate`; no es una entrada válida para especificaciones.
+6. `ProjectContext` exige clasificación explícita y objetivos. Los valores faltantes deben permanecer como unknowns; no se pueden inferir desde keywords del catálogo ni texto del usuario.
+
+### Decisión
+
+No añadir código de integración A6/A7 todavía. La brecha ya no es falta de una abstracción de contexto: es completar la composición de los recursos D3-D existentes, el esquema de dominio/procedencia y la confianza de identidad/permisos que habilita su aprobación. Después se podrá construir el proveedor read-only tipado reutilizando `build_lifecycle_preparation_adapter()` y el servicio de especificaciones CAYU existente, sin duplicar stores, decisiones, selectores o runtime.
+
+El alcance de esta revisión es estático/documental. No se creó Snapshot, no se aprobó perfil/bundle, no se encoló tarea CAYU ni se autorizó ejecución. CI del commit anterior `bf89cea` (run 52239248484) mantiene tres jobs SUCCESS y el job CAYU App en pytest; no se declara verde.
