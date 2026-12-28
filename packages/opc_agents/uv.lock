@@ -92,6 +92,6 @@ test = [
 [package.metadata]
 requires-dist = [
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
-    { name = "scc-governance", directory = "../scc_governance" },
+    { name = "scc-governance", editable = "../scc_governance" },
 ]
 provides-extras = ["test"]
