@@ -2693,3 +2693,41 @@ La inspección del test `test_scc_cross_process_workload_e2e.py` encontró que s
 Se sustituyó en ambos escenarios el servidor WSGI de prueba por `ThreadingWSGIServer(ThreadingMixIn, WSGIServer)` con `daemon_threads=True`. El cambio elimina el cuello de botella artificial del harness; no corrige por sí solo ningún deadlock de producción ni acredita la E2E completa. La prueba actual sigue cubriendo transporte y lifecycle HTTP de intent, no ejecución completa del worker nativo CAYU.
 
 El siguiente criterio de salida sigue siendo un test que levante SCC y CAYU como procesos independientes, invoque el dispatcher real, permita callbacks concurrentes y compruebe task ID, worker autenticado, receipt durable, readback, reconciliación y recovery sin duplicados.
+
+## 14. Reconciliación de la E2E de tres procesos — 2026-12-28
+
+Esta sección actualiza y sustituye las conclusiones anteriores que afirmaban que el escenario de tres procesos no estaba incorporado o ejecutado en la rama de integración.
+
+### Hallazgo verificado
+
+El test `cayu-app/tests/test_opportunity_e2e_support.py::test_three_process_governed_dispatch_executes_worker_and_reconciles` está presente en el HEAD `e092d0579cb72bc030f0a671f276a23b5a455003`. Su cuerpo de 112 líneas es idéntico al test de aceptación del commit histórico `372febec14dff221389c27b25680a16f837f5e19`.
+
+No se requiere portarlo de nuevo. No se requiere una segunda fixture, harness, autorización, dispatcher ni prueba duplicada.
+
+### Evidencia de CI en la rama de integración
+
+- HEAD probado: `e092d0579cb72bc030f0a671f276a23b5a455003`.
+- PR workflow: [52291045810](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52291045810).
+- Resultado: **4/4 jobs success** (`cayu-app`, `scc_governance`, `opc_agents`, `scc-container`).
+- `cayu-app`: `cayu check` success; pytest **131 passed, 1 warning**; OPC ArtifactStore **4 passed**.
+- La suite pytest del job ejecuta el archivo que contiene el test de tres procesos. El test de aceptación queda por tanto cubierto por la ejecución aprobada de ese SHA.
+
+### Alcance que queda acreditado
+
+La prueba usa fixture SCC de dominio con autorización, Snapshot e intent persistidos; inicia SCC HTTP, CAYU HTTP y worker nativo como procesos independientes; ejecuta dispatch gobernado y replay exacto; espera la tarea nativa; lee artefacto/recibo por HTTP y reconcilia SCC hasta intent `SUCCEEDED`. No crea una segunda autorización ni fabrica gobernanza mediante SQL directo.
+
+El proveedor del escenario es determinista y de pruebas. Este PASS no demuestra inferencia GPU real, costes de proveedor productivos, habilitación de producción, QCID independiente ni aceptación humana.
+
+### Pendiente real, sin duplicar lo ya probado
+
+La cobertura que falta es recuperación tras interrupción/reinicio de procesos durante una operación. La prueba debe detener/reiniciar procesos en puntos críticos y demostrar recuperación del mismo intent, autorización, task/runtime execution ID, receipt y digests, sin tarea duplicada ni segunda autorización.
+
+### Decisión de reconciliación
+
+- Conservar la prueba existente y la infraestructura actual.
+- No fusionar ni cherry-pickear los 101 commits de la rama histórica divergente.
+- No copiar el test: ya es idéntico y está ejecutado en CI sobre la rama actual.
+- Mantener la recuperación tras reinicio como gate independiente.
+- Conservar las secciones anteriores como historial de decisiones; cuando contradigan este estado, prevalece esta sección 14 y el documento `docs/E2E-SEVEN-STAGES-REVIEW-2026-12-28.md`.
+
+PR #1 permanece abierta, Draft y sin fusionar. No se habilitó ejecución productiva.
