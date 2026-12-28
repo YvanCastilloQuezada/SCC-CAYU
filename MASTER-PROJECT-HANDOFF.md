@@ -3337,3 +3337,14 @@ Pendiente: conectar el evaluador a `GovernedAgentPreparation` y transportar el b
 El evaluator OPC ya se conecta a `GovernedAgentPreparation` y produce un resultado por manifest. El provider de lifecycle obtiene la política por `prompt_validation_policy_resource_id` mediante el resolver SCC aprobado, sin confundirla con `policy_ref` de ejecución ni con `tools_ref` de CAYU. El adapter de lifecycle autenticado obliga a que exista el binding aprobado; los resultados tipados y sus digests, junto con el binding de recurso/revisión/digest/decisión y la versión del evaluator, forman parte del digest de evidencia.
 
 Se reforzó el binding de decisión: APPROVE debe referirse exactamente al mismo proyecto, tipo, ID, revisión y digest, y no estar expirado. Los tests CI anteriores revelaron dos defectos concretos: resultados tipados degradados a diccionarios y fixtures de provenance incompletos. Ambos se corrigieron. CI del HEAD actual todavía pendiente.
+
+
+## Corrección de CI — evidencia lifecycle de Prompt Validation Policy — 2026-12-28
+
+La ejecución de Actions sobre el commit `0861130505611802d7f90c9408877cd70621ebfb` superó la recolección de pruebas y reportó en `opc_agents` 502 passed, 1 skipped y 4 failed. Los fallos se redujeron a dos causas: el dataclass `LifecyclePreparationEvidence` no declaraba los campos de binding/evaluación que ya se incorporaban al payload del digest, y una prueba esperaba un mensaje posterior a la primera validación del binding exacto.
+
+Corrección aplicada:
+- `LifecyclePreparationEvidence` declara `prompt_validation_policy`, `prompt_validation_evaluator` y `prompt_validation_results`, para que el contrato tipado represente exactamente los datos que ya forman parte de la evidencia y su digest.
+- La prueba de digest alterado espera el rechazo temprano del binding exacto de aprobación (proyecto/tipo/recurso/revisión/digest), que es el control fail-closed correcto.
+
+Commits: `b1a966abba16a0bebe93b36ee6495ac7521a12a5` y `94b833c25a6f1382a779f21805c7582d3d8b2581`. Estos cambios aún requieren CI posterior sobre el HEAD actualizado. No declarar aceptación ni activar runtime/producción hasta comprobar el nuevo resultado.
