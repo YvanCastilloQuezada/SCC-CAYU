@@ -216,10 +216,29 @@ El commit `4aa5daf5daf641d4e1fa37ccba23fcf8b9bebdf8` pasó el workflow `52317770
 
 El resultado permanece limitado a la publicación y recuperación de `REQUIREMENTS_SPECIFICATION` en estado DRAFT. No demuestra aprobación, Snapshot, autorización, dispatch ni aceptación.
 
-### Brecha A6/A7 confirmada en código
+### Brecha A6/A7 y contrato de contexto SCC — 2026-12-28
 
 - A6 (`PRODUCT_DEFINITION`) requiere `requirements`, `scope`, `success_metrics`, `out_of_scope`, `acceptance_criteria`, `prioritization`, `traceability` y `evidence_refs`.
 - A7 (`UX_UI_ARCHITECTURE`) requiere `ux`, `ui`, `architecture`, `adr_refs`, `accessibility`, `usability_validation`, `architecture_quality_attributes`, `design_system_refs` y `evidence_refs`.
-- La API de workload solo permite enviar `REQUIREMENTS_SPECIFICATION`; la API de fases exige un principal SCC con `design:manage`.
+- La API de contribución de workload sigue limitada a `REQUIREMENTS_SPECIFICATION`; la API de fases conserva los permisos SCC especializados. No se amplía la autoridad de los agentes.
 
-La inspección de `packages/scc_governance/src/scc_core/server.py:create_deployment_app()` confirma que el composition root desplegable inyecta únicamente la preparación de `PREPARACION_ENCARGO` (etapa empresarial 8) y Route C; no compone Specification Engineering ni el productor A6/A7. `create_app()` tampoco recibe un adapter de especificaciones. No reutilizar el adapter de etapa 8 para otra fase. El siguiente trabajo no es añadir otro motor: es localizar el propietario del contexto autoritativo del request y definir una frontera de propuestas A6/A7 que mantenga la decisión y aceptación bajo SCC. Un workload no puede declarar una fase READY ni aprobarla. No ampliar permisos ni añadir rutas API sin contrato, justificación de seguridad y pruebas de identidad/scope.
+Se incorporó el contrato de lectura `scc.specification.context.v1` en el `LifecycleContextAssembler` existente:
+
+1. Lee el intake exacto por `project_id + request_id`, verifica su SHA-256 y conserva la ruta A seleccionada.
+2. Comprueba el progreso persistido de las doce fases A. Solo entrega A6 cuando A1–A5 están aceptadas; solo entrega A7 cuando A1–A6 están aceptadas. Una fase rechazada, bloqueada o ya aceptada no se reabre por este endpoint.
+3. Ensambla objetivo, revisión publicada del plan, tarea, memoria del proyecto y contexto de ciclo de vida desde los propietarios SCC existentes.
+4. Emite un envelope de solo lectura con digest global, digest del intake y digest del progreso. No crea evidencia de fase, no acepta artefactos, no congela Snapshot y no autoriza ejecución.
+
+La API expone `POST /v1/specification/context` mediante identidad HMAC de workload, binding activo de `MotorRegistry` y permiso explícito `specification:context:read`. Ese permiso debe concederse expresamente en la configuración del principal workload; no se añade automáticamente. La lectura utiliza los stores de memoria y Project Director existentes sobre la misma SQLite canónica. No crea un almacén adicional.
+
+En CAYU:
+
+- `SCCDispatchClient.get_specification_context()` consume el endpoint con un token workload nuevo.
+- `compile_and_execute_specification_engineering_from_scc()` verifica los digests, la identidad exacta de proyecto/solicitud/objetivo/plan/tarea y las precondiciones de ruta antes de construir el `ProjectContext`.
+- Los campos que no constan en SCC se marcan como `UNSPECIFIED` y se registran en `unknowns`; no se inventan dominio, industria, jurisdicción ni grupos de usuarios.
+- El entrypoint utiliza el Agent Director y coordinador CAYU existentes. No crea worker, cola, motor ni store paralelo.
+
+**Alcance todavía parcial:** la entrada de ejecución está habilitada para A6, cuyo artefacto de salida actual es `REQUIREMENTS_SPECIFICATION`. SCC puede resolver el contexto A7, pero CAYU rechaza deliberadamente ejecutarlo por esta entrada hasta conectar sus artefactos tipados `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` y `ADR_REGISTER`. No se etiqueta A7 como una especificación de requisitos.
+
+**Integración runtime pendiente:** el entrypoint es callable y está exportado desde `cayu-app/app.py`, pero todavía no se ha conectado un caller de ciclo de vida que lo invoque automáticamente al alcanzar A6. Tampoco se ha demostrado la cadena completa de publicación tipada y vinculación a evidencia A6/A7. SCC conserva revisión, decisión y aceptación. La E2E multiproceso sigue pendiente.
+
