@@ -21,6 +21,9 @@ def link(**overrides):
         "runtime_execution_id": "execution-001",
         "artifact_id": "artifact-001",
         "evidence_digest_sha256": "b" * 64,
+        "execution_identity_verified": True,
+        "terminal_status": "SUCCEEDED",
+        "artifact_readback_verified": True,
         "result": "PASS",
     }
     values.update(overrides)
@@ -117,3 +120,36 @@ def test_missing_verification_does_not_imply_coverage():
         requirement_ids=["FR-001"],
     )
     assert covered_requirement_ids(grouped) == ()
+
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"execution_identity_verified": False},
+        {"terminal_status": "FAILED"},
+        {"terminal_status": "CANCELLED"},
+        {"artifact_readback_verified": False},
+    ],
+)
+def test_pass_without_verified_execution_or_artifact_does_not_cover(overrides):
+    item = link(**overrides)
+    assert item.satisfies_requirement is False
+    grouped = validate_verification_links(
+        [item],
+        project_id="project-001",
+        request_id="request-001",
+        route="A",
+        requirement_ids=["FR-001"],
+    )
+    assert covered_requirement_ids(grouped) == ()
+
+
+def test_verification_link_rejects_non_boolean_verification_flags():
+    with pytest.raises(SpecificationVerificationError, match="must be boolean"):
+        link(artifact_readback_verified="true")
+
+
+def test_verification_link_rejects_non_terminal_execution_status():
+    with pytest.raises(SpecificationVerificationError, match="terminal status"):
+        link(terminal_status="RUNNING")
