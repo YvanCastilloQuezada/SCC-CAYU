@@ -151,6 +151,21 @@ def create_app(
                 )
                 result = asdict(assessment)
                 status = "201 Created"
+            elif path.startswith("/v1/design/artifacts/") and method == "GET":
+                if design_standard_store is None:
+                    raise RuntimeUnavailableError("Design standard service is not configured for artifact readback")
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required for design artifact readback")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified design artifact reader is missing")
+                if "design:read" not in principal.permissions:
+                    raise AuthorizationError("principal lacks design:read permission")
+                artifact_id = path.removeprefix("/v1/design/artifacts/").strip("/")
+                if not artifact_id or "/" in artifact_id:
+                    raise NotFoundError("Design artifact route not found")
+                result = design_standard_store.get_artifact(artifact_id=artifact_id)
+                status = "200 OK"
             elif path.startswith("/v1/design/"):
                 if method != "POST" or design_standard_store is None:
                     raise RuntimeUnavailableError("Design standard service is not configured for POST")
