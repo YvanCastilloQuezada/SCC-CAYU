@@ -188,3 +188,49 @@ def test_serialization_roundtrip():
     assert restored.bundle_digest == bundle.bundle_digest
     assert restored.project_id == bundle.project_id
     assert restored.contributions == bundle.contributions
+
+
+def test_reject_empty_contributions():
+    """Rechaza lista vacía de contribuciones."""
+    with pytest.raises(ValueError, match="Se requieren al menos una contribución"):
+        SpecificationBundle.assemble([], plan_digest="abc123")
+
+
+def test_reject_empty_plan_digest():
+    """Rechaza plan_digest vacío."""
+    contributions = [
+        {
+            "project_id": "proj-1",
+            "request_id": "req-1",
+            "route": "A",
+            "section": "functional",
+            "agent": "agent-1",
+            "requirements": [],
+        },
+    ]
+
+    with pytest.raises(ValueError, match="plan_digest es obligatorio"):
+        SpecificationBundle.assemble(contributions, plan_digest="")
+
+
+def test_reject_empty_contributions():
+    """Rechaza lista vacía de contribuciones."""
+    with pytest.raises(ValueError, match="Se requieren al menos una contribución"):
+        SpecificationBundle.assemble([], plan_digest="abc123")
+
+
+def test_reject_empty_plan_digest():
+    """Rechaza plan_digest vacío."""
+    contributions = [
+        {
+            "project_id": "proj-1",
+            "request_id": "req-1",
+            "route": "A",
+            "section": "functional",
+            "agent": "agent-1",
+            "requirements": [],
+        },
+    ]
+
+    with pytest.raises(ValueError, match="plan_digest es obligatorio"):
+        SpecificationBundle.assemble(contributions, plan_digest="")
