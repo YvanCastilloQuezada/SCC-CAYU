@@ -3143,3 +3143,8 @@ Se amplió `SQLiteRouteBStore` con lectura por scope exacto y enumeración de re
 Se añadieron pruebas de ambigüedad por versiones, lectura de reviews y principal de transición. Documentación actualizada en `docs/ROUTE-PHASE-PERSISTENCE-DESIGN.md` sección 14.2 y `docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md` sección 11.4.
 
 **CI:** el run `52274423211` no valida el HEAD actual porque corresponde a un commit anterior a estos cambios. No se declara verde. El resolvedor global A/B/C y la exposición Copilot siguen pendientes.
+
+
+## 24.95 — Corrección de dos fallos de prueba Route B detectados por CI (2026-12-28)
+
+El job `opc_agents` del run `52274564087` reportó 484 passed, 1 skipped y 2 failed. Los dos fallos estaban en fixtures/assertions añadidos para Route B: el test de conflicto de ID utilizaba un dossier alterado con digest inválido en lugar de otro dossier válido con contenido diferente; el test fail-closed usaba credenciales/decision_id que no correspondían al registro de decisión y fallaba antes de llegar al guard del store ausente. Se corrigieron ambas pruebas en `a4cf1632fd3c2a88a860fa17b30be939534131c2`. El nuevo SHA aún no tiene CI asociado; no se declara resuelto hasta que el job vuelva a pasar.
