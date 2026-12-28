@@ -388,8 +388,10 @@ def test_a12_phase_evidence_and_ledger_are_idempotent_across_sqlite_reopen(tmp_p
     import sqlite3
     from scc_core.design_standard import DesignStandardStore
     from scc_core.route_a_ledger import SQLiteRouteALedger
+    from scc_core.store import SQLiteStore
 
     database = str(tmp_path / "a12-boundary-recovery.sqlite3")
+    SQLiteStore(database)  # Initialize canonical projects table before FK-backed stores.
     design = DesignStandardStore(database)
     ledger = SQLiteRouteALedger(database)
     project_id = "project-a12-boundary"
