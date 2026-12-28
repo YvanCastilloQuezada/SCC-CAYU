@@ -291,7 +291,7 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                 digest_sha256=digest, decided_by="scc",
             )
 
-def test_a11_authorization_requires_a1_to_a10_accepted():
+def test_a8_authorization_requires_a1_to_a7_accepted():
     database = str(REAL_DB)
     ctx = _build_snapshot(database)
     with pytest.raises(RouteALedgerError, match="missing: A1"):
@@ -313,7 +313,7 @@ def test_a11_authorization_requires_a1_to_a10_accepted():
         )
 
 
-def test_a11_authorization_succeeds_with_a1_to_a11_accepted():
+def test_a8_authorization_succeeds_with_a1_to_a7_accepted():
     database = str(REAL_DB)
     ctx = _build_snapshot(database)
     _accept_phases(database, project_id=ctx["project"].project_id, request_id="route-a-a11-request-001", phases=ROUTE_A_PHASE_IDS[:7])
@@ -343,14 +343,14 @@ def test_a11_authorization_succeeds_with_a1_to_a11_accepted():
         project_id=ctx["project"].project_id,
         request_id="route-a-a11-request-001", phase_id="A8",
     )
-    assert accepted_a11 is not None and accepted_a11.state == "ACCEPTED"
-    assert accepted_a11.decided_by == "scc-owner"
+    assert accepted_a8 is not None and accepted_a8.state == "ACCEPTED"
+    assert accepted_a8.decided_by == "scc-owner"
 
 
-def test_a11_authorization_rejects_missing_snapshot():
+def test_a8_authorization_rejects_missing_snapshot():
     database = str(REAL_DB)
     ctx = _build_snapshot(database)
-    _accept_phases(database, project_id=ctx["project"].project_id, request_id="nonexistent-request-xyz", phases=ROUTE_A_PHASE_IDS[:10])
+    _accept_phases(database, project_id=ctx["project"].project_id, request_id="nonexistent-request-xyz", phases=ROUTE_A_PHASE_IDS[:7])
     with pytest.raises(RouteAA11Error, match="No persisted Snapshot"):
         authorize_route_a_execution(
             database=database,
