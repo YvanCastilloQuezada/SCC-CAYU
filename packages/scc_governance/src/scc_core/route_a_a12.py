@@ -244,42 +244,40 @@ def preflight_route_a_acceptance(
     with closing(sqlite3.connect(database)) as conn:
         conn.row_factory = sqlite3.Row
         rows = conn.execute(
-            "SELECT project_id,evidence_json,evidence_digest,status FROM design_phase_evidence "
-            "WHERE route='A' AND phase=7"
+            "SELECT project_id,request_id,digest_sha256,evidence_json FROM route_a_phase_records "
+            "WHERE phase_id='A8' AND state='ACCEPTED'"
         ).fetchall()
     for row in rows:
         try:
-            a11 = json.loads(row["evidence_json"])
+            a8_evidence = json.loads(row["evidence_json"])
         except (TypeError, ValueError, json.JSONDecodeError):
             continue
         if (
-            row["status"] == "READY"
-            and row["evidence_digest"] == _canonical_digest(a11)
-            and a11.get("snapshot_id") == snapshot_id
-            and a11.get("snapshot_digest") == snapshot_digest
-            and a11.get("authorization_id") == evidence["authorization_id"]
-            and isinstance(a11.get("request_id"), str)
-            and a11["request_id"].strip()
+            row["digest_sha256"] == _canonical_digest(a8_evidence)
+            and a8_evidence.get("snapshot_id") == snapshot_id
+            and a8_evidence.get("snapshot_digest") == snapshot_digest
+            and a8_evidence.get("authorization_id") == evidence["authorization_id"]
+            and a8_evidence.get("request_id") == row["request_id"]
         ):
-            matches.append((row["project_id"], a11["request_id"]))
+            matches.append((row["project_id"], row["request_id"]))
     if len(matches) != 1:
-        raise ConflictError("A8 cannot resolve a unique project/request from persisted A8 evidence")
+        raise ConflictError("A11 cannot resolve a unique project/request from persisted A8 ledger evidence")
     project_id, request_id = matches[0]
 
     ledger = SQLiteRouteALedger(database)
     a10_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A10")
-    a11_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A8")
+    a8_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A8")
     if a10_record is None or a10_record.state != "ACCEPTED":
         raise ConflictError("A11 requires the accepted A10 results/evidence record for this exact project/request")
-    if a11_record is None or a11_record.state != "ACCEPTED":
-        raise ConflictError("A11 requires the accepted A11 authorization record for this exact project/request")
-    expected_a11 = {
+    if a8_record is None or a8_record.state != "ACCEPTED":
+        raise ConflictError("A11 requires the accepted A8 authorization record for this exact project/request")
+    expected_a8 = {
         "snapshot_id": snapshot_id,
         "snapshot_digest": snapshot_digest,
         "authorization_id": evidence["authorization_id"],
         "request_id": request_id,
     }
-    if a11_record.digest_sha256 != _canonical_digest(expected_a11):
+    if a8_record.digest_sha256 != _canonical_digest(expected_a8):
         raise ConflictError("A11 A8 authorization ledger does not bind this exact request, Snapshot and authorization")
 
     execution = ExecutionGovernanceStore(database)
