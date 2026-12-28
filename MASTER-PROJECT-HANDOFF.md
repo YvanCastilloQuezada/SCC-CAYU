@@ -3311,3 +3311,8 @@ Hallazgo: el mecanismo canónico de revisiones inmutables, decisiones APPROVE/RE
 No crear otro store. SCC Governance puede ser owner del contrato/persistencia/aprobación; esto no acredita un evaluator. El evaluador determinista y versionado, el vocabulario cerrado de checks y su owner operativo aún deben definirse. No reutilizar AgentDirector, PromptTestResult, competencia de agentes/modelos ni OpportunityEvaluationPolicy como sustitutos. No almacenar la política bajo policy_ref o preparation_bundle_revision.
 
 No se modificó runtime ni se ejecutaron pruebas en este incremento. Preparación sigue fail-closed. Próximo paso: cerrar el contrato v1 de la política y evaluator; luego implementar migración SQLite compatible, allowlists, schema, aprobación/resolución, evaluación por manifest y evidence binding como una unidad verificable. PR #1 continúa Draft y sin merge; no activar producción.
+
+
+## Contrato técnico Prompt Validation Policy v1 — 2026-12-28
+
+Se añadió `docs/contracts/PROMPT-VALIDATION-POLICY-V1.md`. El contrato toma como base los nueve controles reales que hoy emite `AgentDirector.compile_prompt()` y establece un vocabulario cerrado, evaluación independiente del resultado estructural del generador, binding exacto de la revisión aprobada en SCC, evidencia determinista y gate fail-closed. Se documentan las pruebas negativas y de migración SQLite requeridas. Estado: propuesta técnica pendiente de aprobación SCC e implementación; no se modificó runtime ni se habilitó preparación productiva.
