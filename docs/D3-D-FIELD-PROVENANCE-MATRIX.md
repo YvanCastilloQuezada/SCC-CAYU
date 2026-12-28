@@ -1,0 +1,139 @@
+# D3-D — Field authority and provenance matrix
+
+Date: 2026-12-28
+Status: implementation boundary; no productive provider or approval endpoint is enabled.
+
+## Purpose
+
+This matrix connects the existing SCC resource-revision foundation to the already-existing OPC typed contracts. It does not create a second source of truth. It records which existing component owns each field, whether that component currently persists it, and what must be true before a value may be consumed as authoritative input.
+
+## 1. Project profile
+
+Resource binding: `project_profile_revision` in the existing `GovernanceResourceStore`.
+Approval binding: `GovernanceDecisionService` over the exact project, resource type, resource ID, revision and SHA-256 digest.
+The resource revision is immutable; approval is separate and must not be embedded as mutable status in its content.
+
+| Profile field | OPC consumer | Existing canonical source | Authority / provenance rule | Current status |
+|---|---|---|---|---|
+| project_id | ProjectContext.project_id, AgentIntake.project_id | SCC Project / assembled lifecycle context | Exact project scope; never model supplied | Exists |
+| domain | ProjectContext.domain | None identified in SCC Project or Project Director records | Approved profile field with field-level source reference | Missing source |
+| software_kind | ProjectContext.software_kind | None identified | Approved profile field with field-level source reference | Missing source |
+| product_typology | ProjectContext.product_typology | None identified | Approved profile field with field-level source reference | Missing source |
+| industry | ProjectContext.industry | None identified | Approved profile field with field-level source reference | Missing source |
+| jurisdiction | ProjectContext.jurisdiction | None identified | Explicit authoritative source and source digest; never infer from user location | Missing source |
+| project_phase | ProjectContext.project_phase | Route/intake and lifecycle contracts provide process phase, not necessarily domain project phase | Must distinguish domain project phase from Route A/B/C stage | Missing semantic owner |
+| objectives | ProjectContext.objectives | Project Director objective records | Bind exact project/objective IDs and published objective/plan revision; retain source references | Partial |
+| user_groups | ProjectContext.user_groups | None identified | Approved profile assertion with provenance | Missing source |
+| scale | ProjectContext.scale | None identified | Explicit value or explicit unknown | Missing source |
+| criticality | ProjectContext.criticality | None identified | Explicit value; OPC accepts LOW/NORMAL/HIGH/SAFETY_CRITICAL | Missing source |
+| constraints | ProjectContext.constraints | Project Director plan/context may contain task-level constraints | Preserve source and distinguish project-wide from plan/task constraints | Partial |
+| risks | ProjectContext.risks | No canonical profile source identified | Approved profile assertion with provenance | Missing source |
+| assumptions | ProjectContext.assumptions | No canonical profile source identified | Approved profile assertion; never silently promote contextual statements | Missing source |
+| unknowns | ProjectContext.unknowns | Derived during profile authoring/review | Explicitly list unresolved required facts; cannot substitute for required typed values | Required mechanism |
+| authoritative_sources | ProjectContext.authoritative_sources | Per-field source references in profile | Every authoritative claim must point to an immutable source/version/digest | Missing schema |
+
+### Profile validation
+
+A profile revision must be a strict versioned object, not arbitrary JSON. It must:
+- bind `project_id`, `profile_id`, positive schema version and profile revision identity;
+- validate all ProjectContext required strings and enum constraints;
+- contain at least one objective bound to the same project;
+- carry a provenance entry for every authority-bearing field, including source type, stable source reference, source revision/version, source digest when available, author/principal and recorded time;
+- represent unresolved claims in `unknowns` and reject them as substitutes for required OPC fields;
+- reject unknown keys, duplicate list values, non-finite numbers, invalid digests and cross-project references;
+- never infer jurisdiction, industry, domain or classification from project prose, Copilot, model output, catalog keyword matches or device location.
+
+## 2. Preparation bundle
+
+Resource binding: `preparation_bundle_revision` in the same `GovernanceResourceStore`.
+Approval binding: a separate exact-revision decision. Project profile approval does not approve this bundle.
+
+| Bundle field | Existing consumer | Existing canonical source | Authority / provenance rule | Current status |
+|---|---|---|---|---|
+| project_id | LifecyclePreparationInputs scope | SCC Project / assembled lifecycle context | Exact project scope | Exists |
+| agent_id | AgentDefinition / AgentDirector | OPC agent catalog and approved project specialist definition | Must resolve in exact catalog version and project scope | Existing catalog; binding pending |
+| catalog_version | AgentProfile / prompt manifest | OPC registry/catalog version | Exact immutable version | Existing contract |
+| overlay_version | ContextOverlay.overlay_version | No approved SCC bundle source identified | Must bind overlay digest and source references | Missing approval-backed source |
+| priorities | ContextOverlay.priorities | No canonical approved source identified | Approved overlay content, not user document/model generated | Missing |
+| mandatory_requirements | ContextOverlay.mandatory_requirements | No canonical approved source identified | Approved overlay content | Missing |
+| exclusions | ContextOverlay.exclusions | No canonical approved source identified | Approved overlay content | Missing |
+| deliverables | ContextOverlay.deliverables | No canonical approved source identified | Approved overlay content | Missing |
+| acceptance_criteria | ContextOverlay.acceptance_criteria | No canonical approved source identified | Approved overlay content | Missing |
+| source_refs | ContextOverlay.source_refs | Underlying immutable project/policy sources | Must resolve and digest-check | Missing |
+| model_profile_ref | LifecyclePreparationInputs.model_profile_ref | ModelGatewayConfig is environment configuration, not a project-approved profile registry | Resolve an approved named model profile; do not treat environment defaults as project approval | Partial / not authoritative |
+| policy_ref | LifecyclePreparationInputs.policy_ref | No profile/bundle approval-backed policy catalog identified | Resolve exact policy revision/digest | Missing |
+| tools_ref | LifecyclePreparationInputs.tools_ref | CAYU capability/tool catalog | Resolve exact allowed capability set/version; reference is not a grant | Missing approval binding |
+| prompt_validation_policy | GovernedAgentPreparation prompt tests | OPC prompt tests exist | Bind validator/version and required test suite | Partial |
+| effective interval / revocation | SCC governance decision/resource resolution | GovernanceDecisionService can expire/revoke exact resource approval | Use decision expiry/revocation; do not add mutable approval state to bundle | Foundation exists |
+
+### Bundle validation
+
+The bundle must be a strict versioned object with:
+- exact project scope, bundle ID and schema version;
+- one or more agent bindings, each tied to an exact catalog version;
+- complete typed overlays for each selected agent, validated using the existing `ContextOverlay` contract;
+- exact model profile, policy and tool capability references with immutable versions/digests;
+- prompt-validation policy/version;
+- source provenance for every overlay directive and policy/capability reference;
+- no secret values, credentials, raw API keys or bearer tokens;
+- no unknown keys or dangling/cross-project references.
+
+## 3. Existing typed contracts and their limits
+
+- `AgentIntake` already validates requester, request origin, problem, expected outcome, knowledge/integration/data domains, constraints, exclusions and non-empty success metrics. It is request-scoped and must be assembled from authenticated request plus persisted SCC evidence; it is not a project profile.
+- `ProjectContext` already validates required classification strings, objectives, criticality enum, semantic context version, explicit unknowns and digest-bound lifecycle evidence. It does not itself prove field provenance or SCC approval.
+- `ContextOverlay` already validates the selected agent ID, priorities, mandatory requirements, exclusions, deliverables, acceptance criteria, source refs and semantic overlay version. Its docstring explicitly requires trusted project-specific directives; type validity is not approval.
+- `ModelGatewayConfig` reads deployment environment values for base URL, model, optional API key, timeout and token limit. It configures a model transport; it is not a project-level model profile or SCC approval record.
+- `LifecyclePreparationInputs` is a typed composition DTO. Its trusted provider is responsible for authoritative resolution; the DTO does not create authority by being typed.
+
+## 4. Canonical source and provenance decision
+
+No second store is required. Use:
+1. SCC Project and existing Project Director objective/plan records for their current, limited domains.
+2. Existing route/intake store only for selected Route A/B/C identity and route-phase catalog, not domain classification.
+3. Existing OPC catalog for agent definitions and exact catalog versions.
+4. Existing CAYU capability catalog for tool capability identity, without granting use.
+5. Existing environment ModelGatewayConfig only for transport configuration; a separate approved model-profile reference must resolve to a governed profile before preparation.
+6. Existing GovernanceResourceStore for immutable profile and bundle revisions.
+7. Existing GovernanceDecisionService for exact revision approval/rejection/revocation.
+8. Existing lifecycle-preparation evidence store for the immutable result of one preparation attempt.
+
+No current canonical source was identified for project classification fields, approved overlay content, project-scoped model profile, policy revision or approved tool capability set. Those are explicit blockers, not permission to synthesize values.
+
+## 5. Read-only provider contract
+
+The OPC provider may return `LifecyclePreparationInputs` only after it:
+1. resolves exact immutable profile and bundle revisions by project/resource/revision;
+2. recomputes both canonical digests and resolves current non-expired, non-revoked approval for each exact binding;
+3. validates strict domain schemas and every field-level provenance reference;
+4. resolves objective/plan/task membership from canonical SCC context and verifies scope;
+5. builds `AgentIntake` from the authenticated request and persisted request/task evidence;
+6. builds `ProjectContext` only from approved profile fields and binds the exact request ID;
+7. resolves each `ContextOverlay` and its agent/catalog version from the approved bundle;
+8. resolves model/policy/tools references by immutable identifier/version/digest;
+9. rejects any missing, stale, revoked, ambiguous or cross-project reference;
+10. performs no writes, approvals, authorization, dispatch, event enqueue or CAYU side effect.
+
+The provider must be read-only. It must not create resource revisions on demand or approve them.
+
+## 6. Test matrix required before activation
+
+- Strict schema: missing/extra fields, wrong types, empty required values, duplicate list values, malformed digests, oversized content and non-finite numbers.
+- Provenance: missing source, wrong source revision/digest, mismatched field binding, untrusted source class and cross-project source.
+- Governance: no revision, DRAFT, no approval, REJECT, expired approval, REVOKE, superseding revision, changed digest and decision bound to another resource type.
+- Bundle: missing agent, wrong catalog version, missing overlay, incomplete overlay, wrong agent overlay, dangling model/policy/tools refs and revoked referenced artifact.
+- Scope: wrong project/request/objective/plan/task; stale request context; user/Copilot text attempting to override approved fields.
+- Determinism: identical approved revisions and identical canonical request context produce identical typed inputs and context digest.
+- Read-only: provider leaves resource revisions, decisions, lifecycle evidence, authorization and dispatch records unchanged.
+- Integration: API + provider + canonical SQLite readback; no worker or CAYU task creation.
+
+## 7. Activation gates
+
+The following remain disabled until evidence exists:
+- resource approval HTTP command;
+- production principal/issuer and human approver mapping;
+- read-only provider composition;
+- productive lifecycle preparation using these resources;
+- Snapshot, execution authorization and dispatch as a consequence of this preparation.
+
+The resource store and decision service are persistence foundations only. This matrix does not claim domain schemas, identity trust, approval API, provider, host integration or E2E are implemented.
