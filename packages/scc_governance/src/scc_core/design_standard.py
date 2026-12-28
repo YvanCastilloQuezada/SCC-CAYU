@@ -425,6 +425,41 @@ class DesignStandardStore:
             conn.commit()
             return artifact_id
 
+    def get_artifact(self, *, artifact_id: str) -> dict[str, Any]:
+        """Read one persisted artifact and independently verify its canonical digest."""
+        artifact_id = _required(artifact_id, "artifact_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT artifact_id, project_id, artifact_type, version, content_json, "
+                "content_digest, owner_id, evidence_refs_json, review_status, created_at "
+                "FROM design_artifacts WHERE artifact_id=?",
+                (artifact_id,),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design artifact not found")
+        try:
+            content = json.loads(row["content_json"])
+            evidence_refs = json.loads(row["evidence_refs_json"])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ConflictError("design artifact persisted JSON is invalid") from exc
+        actual_digest = hashlib.sha256(row["content_json"].encode("utf-8")).hexdigest()
+        if actual_digest != row["content_digest"]:
+            raise ConflictError("design artifact content digest verification failed")
+        if not isinstance(content, dict) or not isinstance(evidence_refs, list):
+            raise ConflictError("design artifact persisted shape is invalid")
+        return {
+            "artifact_id": row["artifact_id"],
+            "project_id": row["project_id"],
+            "artifact_type": row["artifact_type"],
+            "version": row["version"],
+            "content": content,
+            "content_digest_sha256": actual_digest,
+            "owner_id": row["owner_id"],
+            "evidence_refs": evidence_refs,
+            "review_status": row["review_status"],
+            "created_at": row["created_at"],
+        }
+
     def review_artifact(self, *, artifact_id: str, reviewer_id: str,
                         decision: str, rationale: str) -> str:
         if decision not in {"REVIEWED", "APPROVED", "REJECTED"}:
