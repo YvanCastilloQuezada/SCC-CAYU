@@ -2868,3 +2868,17 @@ Se conectó el store a `build_route_a_lifecycle_service` y `LifecycleGovernanceS
 El workflow de PR `52223688211`, ejecutado sobre el HEAD `9068877f674d31efe2b9582845049b6f7419d0aa`, finalizó SUCCESS con 4/4 jobs: SCC Container, SCC Governance, OPC Agents y CAYU App. Queda validado el incremento anterior, incluida la documentación del inventario de prefactibilidad. No se declara implementada la etapa empresarial 4: el código inspeccionado dispone de estudio preliminar Stage 1, preinversión Stage 2, Blueprint Stage 3 y factibilidad histórica Stage 4, pero no de un registro durable dedicado y demostrado para Route A A3 / prefactibilidad empresarial.
 
 La siguiente implementación debe crear un contrato de dominio específico para esa puerta empresarial, sin renombrar los históricos. Debe declarar entradas exactas, criterios de viabilidad temprana y descarte, riesgos/condiciones, evidencias, revisión y decisión humana SCC; después integrar su persistencia en la base SQLite canónica y vincularla a la transición de gobierno exacta. No crear un segundo motor ni un ledger paralelo. El workflow de push `52223682514` seguía en ejecución en el último sondeo. PR #1 continúa Draft, sin merge ni ejecución productiva.
+
+## 24.73 Route A A3 — integración con decisión humana SCC (2026-12-28)
+
+La fábrica de Route A conecta el registro durable A3 al mismo SQLite canónico
+de SCC. El servicio valida que la decisión sea real, APPROVED, emitida por un
+principal HUMAN autenticado, y que coincidan proyecto, solicitud, fase A3,
+digest del dossier y transición durable. Solo después persiste la vinculación
+inmutable revisión-decisión. La recuperación tras reapertura vuelve a verificar
+la decisión y la transición; no genera una segunda decisión ni transición.
+
+A3 es ordinal 3 de Route A y etapa empresarial 4 (prefactibilidad). No se
+renumera la factibilidad histórica Stage 4. Se añadieron tres pruebas de
+integración. CI del HEAD exacto pendiente; no declarar aceptación operativa
+hasta completar todos los trabajos.
