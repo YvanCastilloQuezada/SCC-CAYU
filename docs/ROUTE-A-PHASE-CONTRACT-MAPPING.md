@@ -292,3 +292,12 @@ El endpoint existente `POST /v1/design/acceptance` ahora llama al finalizador Ro
 Commits: `6feb57596da58023b59f17c7cd814cc3c2f254c9`, `9d07fcebabd444da23e7e950750f38b4e76d3463`, `2a351b3bf845488403d68494d7723e989f5e8dcf`, `ba117893f514e2ed139d8d5ddddc19f073228039`.
 
 Pendiente: prueba integrada HTTP con SQLite real, reintento tras fallo entre aceptación y A12, y E2E multiproceso. No declarar cierre productivo hasta que CI del nuevo HEAD y esas pruebas pasen.
+
+
+### Vinculación request-scoped de evidencia Route A — 2026-12-28
+
+Toda evidencia Route A registrada mediante DesignStandard debe incluir request_id en su payload canónico. El ledger Route A compara ese valor con el request_id de la fase y recalcula SHA-256 sobre el JSON recuperado antes de aceptar A1-A10. A12 conserva también el request_id en su evidencia de aceptación; A11 ya lo persistía.
+
+Esto protege la frontera entre la evidencia DesignStandard, indexada por proyecto/ruta/fase, y el ledger canónico, indexado por proyecto/solicitud/fase. El control no añade una tabla ni permite varias evidencias simultáneas para la misma clave de proyecto/ruta/fase.
+
+Las filas históricas sin request_id no se completan por inferencia ni se aceptan retroactivamente. Permanecen sin verificación hasta que exista una reconstrucción válida y gobernada. El control de scope y digest no cierra la brecha de recuperación de expedientes completos A5-A10 ni demuestra por sí solo el resolvedor global A/B/C.
