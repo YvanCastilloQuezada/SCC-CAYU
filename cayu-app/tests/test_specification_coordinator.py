@@ -155,6 +155,20 @@ def test_multi_agent_plan_is_assembled_and_published_with_verified_readback():
         receipt = await execute_specification_plan(app, _plan(), timeout_seconds=1)
         assert receipt["contribution_count"] == 2
         assert receipt["requirement_count"] == 2
+        assert receipt["verification_case_count"] == 2
+        assert receipt["verification_plan_contract"] == "scc.specification.verification-plan.v1"
+        artifact_id = receipt["artifact_id"]
+        stored_content, stored_metadata = app.artifacts.records[artifact_id]
+        published = __import__("json").loads(stored_content)
+        assert published["verification_case_count"] == 2
+        assert {case["requirement_id"] for case in published["verification_cases"]} == {
+            "FR-101", "NFR-101"
+        }
+        assert all(
+            case["contribution_digest_sha256"]
+            and case["test_case_id"].startswith("SPEC-")
+            for case in published["verification_cases"]
+        )
         assert receipt["readback_verified"] is True
         assert receipt["approval_granted"] is False
         assert len(app.artifacts.records) == 1
