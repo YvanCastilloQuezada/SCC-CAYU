@@ -13,6 +13,7 @@ historical contract may contribute evidence to more than one canonical phase.
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 import sqlite3
 from dataclasses import dataclass
@@ -290,7 +291,6 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(
                 f"{phase_id} evidence recorder and SCC decision actor must be independent"
             )
-        import json
         try:
             evidence = json.loads(row["evidence_json"])
         except (TypeError, ValueError, json.JSONDecodeError):
