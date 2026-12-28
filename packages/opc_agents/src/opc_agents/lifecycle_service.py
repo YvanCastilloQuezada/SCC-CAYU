@@ -904,22 +904,16 @@ class LifecycleGovernanceService:
             if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
                 raise LifecycleServiceError("Route B review is not an acceptance decision")
             binding = self.route_b_store.get_review_decision_binding(review_id)
-            decisions = self.governance_store.list_decisions(
-                credential=credential, project_id=review.project_id,
+            decision = self.governance_store.authorize_transition(
+                credential=credential, decision_id=binding["decision_id"],
+                project_id=review.project_id, request_id=review.request_id,
+                route="B", stage=review.stage,
+                dossier_digest_sha256=dossier.digest_sha256,
             )
-            decision = next((item for item in decisions if item.decision_id == binding["decision_id"]), None)
-            if decision is None or decision.decision != "APPROVED" or decision.actor_type != "HUMAN":
+            if decision.decision != "APPROVED" or decision.actor_type != "HUMAN":
                 raise LifecycleServiceError("Route B binding has no exact approved human SCC decision")
             if decision.record_digest_sha256 != binding["decision_record_digest_sha256"]:
                 raise LifecycleServiceError("Route B binding decision digest does not match SCC ledger")
-            if (
-                decision.project_id != review.project_id
-                or decision.request_id != review.request_id
-                or decision.route != "B"
-                or decision.stage != review.stage
-                or decision.dossier_digest_sha256 != dossier.digest_sha256
-            ):
-                raise LifecycleServiceError("Route B SCC decision scope does not match persisted evidence")
             transitions = self.governance_store.list_transitions(
                 credential=credential, project_id=review.project_id,
             )
