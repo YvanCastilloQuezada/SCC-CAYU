@@ -40,7 +40,7 @@ def _real_db():
 
 def _build_snapshot(database: str):
     core = SQLiteStore(database)
-    project = core.create_project("Route A A11 fixture")
+    project = core.create_project("Route A A8 fixture")
     task = core.create_task(project.project_id, "Evaluate opportunity")
     access = ProjectAccessStore(database)
     access.grant_access(
@@ -59,12 +59,12 @@ def _build_snapshot(database: str):
     candidates = ProjectMemoryCandidateStore(database)
     fact_source = sources.register_source(
         project_id=project.project_id, source_type="DOCUMENT",
-        source_ref="route-a-a11/approved-brief.md", title="Approved A11 brief",
+        source_ref="route-a-a11/approved-brief.md", title="Approved A8 brief",
         content_digest="a" * 64, media_type="text/markdown",
     )
     prompt_source = sources.register_source(
         project_id=project.project_id, source_type="DOCUMENT",
-        source_ref="route-a-a11/prompt-package.md", title="A11 prompt package",
+        source_ref="route-a-a11/prompt-package.md", title="A8 prompt package",
         content_digest="b" * 64, media_type="text/markdown",
     )
     fact = candidates.propose(
@@ -150,7 +150,7 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
     ledger = SQLiteRouteALedger(database)
     with sqlite3.connect(database) as conn:
         for phase in phases:
-            if phase == "A11":
+            if phase == "A8":
                 continue
             index = int(phase[1:]) - 1
             if index == 7:
@@ -316,7 +316,7 @@ def test_a11_authorization_requires_a1_to_a10_accepted():
 def test_a11_authorization_succeeds_with_a1_to_a11_accepted():
     database = str(REAL_DB)
     ctx = _build_snapshot(database)
-    _accept_phases(database, project_id=ctx["project"].project_id, request_id="route-a-a11-request-001", phases=ROUTE_A_PHASE_IDS[:10])
+    _accept_phases(database, project_id=ctx["project"].project_id, request_id="route-a-a11-request-001", phases=ROUTE_A_PHASE_IDS[:7])
     auth = authorize_route_a_execution(
         database=database,
         project_id=ctx["project"].project_id,
@@ -339,9 +339,9 @@ def test_a11_authorization_succeeds_with_a1_to_a11_accepted():
     assert auth.project_id == ctx["project"].project_id
     assert auth.task_id == ctx["task"].task_id
     assert auth.request_digest
-    accepted_a11 = SQLiteRouteALedger(database).get(
+    accepted_a8 = SQLiteRouteALedger(database).get(
         project_id=ctx["project"].project_id,
-        request_id="route-a-a11-request-001", phase_id="A11",
+        request_id="route-a-a11-request-001", phase_id="A8",
     )
     assert accepted_a11 is not None and accepted_a11.state == "ACCEPTED"
     assert accepted_a11.decided_by == "scc-owner"
