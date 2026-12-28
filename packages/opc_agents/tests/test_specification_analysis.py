@@ -101,3 +101,36 @@ def test_bundle_digest_verification_rejects_tampered_content_and_metadata():
     assert not verify_specification_bundle(bad_metadata)
     with pytest.raises(SpecificationAnalysisError, match="canonical digest"):
         analyze_specification_bundle(bad_metadata)
+
+
+def test_declared_assumptions_and_unknowns_require_review():
+    from dataclasses import replace
+
+    base = contribution((req("FR-101", "The service returns a valid response."),))
+    item = replace(
+        base,
+        assumptions=("The upstream identity provider is available.",),
+        unknowns=("Peak request volume is not established.",),
+    )
+    bundle = assemble_specification_bundle((item,))
+    analysis = analyze_specification_bundle(bundle)
+
+    assert analysis.status == "REVIEW_REQUIRED"
+    assert analysis.can_converge is False
+    assert {finding.code for finding in analysis.findings} == {
+        "ASSUMPTIONS_REQUIRE_VALIDATION",
+        "UNRESOLVED_SPECIFICATION_UNKNOWNS",
+    }
+    assert all(finding.severity == "REVIEW" for finding in analysis.findings)
+    assert all(finding.requirement_ids == ("FR-101",) for finding in analysis.findings)
+
+
+def test_resolved_contribution_does_not_emit_assumption_or_unknown_findings():
+    bundle = assemble_specification_bundle((
+        contribution((req("FR-101", "The service returns a valid response."),)),
+    ))
+    analysis = analyze_specification_bundle(bundle)
+    assert not any(finding.code in {
+        "ASSUMPTIONS_REQUIRE_VALIDATION",
+        "UNRESOLVED_SPECIFICATION_UNKNOWNS",
+    } for finding in analysis.findings)
