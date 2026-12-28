@@ -41,6 +41,8 @@ El ledger canónico de Ruta A es la autoridad de secuencia A1–A12. No se reint
 - A12: `accept_continuity_phase()` persiste decisión, referencias y digest predecesor en el mismo ledger. No crea autorización ni tarea.
 
 Los nombres históricos de módulos (`route_a_a11.py`, `route_a_a12.py`) se conservan para no romper importaciones; las fases canónicas son A8, A11 y A12 según las funciones que exponen.
+
+Endpoints SCC añadidos para los gates: `POST /v1/design/route-a-authorization` (A8), `POST /v1/design/route-a-dispatch` (A9), `POST /v1/design/route-a-results` (A10) y `POST /v1/design/continuity` (A12). La aceptación A11 continúa usando el endpoint gobernado de aceptación existente y su finalizador de lectura posterior.
 ## Non-bypass invariants
 
 1. A8 does not authorize unless A1–A7 are accepted for the exact project/request.
