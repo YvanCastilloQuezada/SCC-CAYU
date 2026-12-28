@@ -48,6 +48,9 @@ class LifecyclePreparationEvidence:
     manifest_digests: tuple[str, ...]
     assignment_context_digests: tuple[str, ...]
     prompt_tests_passed: tuple[bool, ...]
+    prompt_validation_policy: Mapping[str, Any] | None
+    prompt_validation_evaluator: Mapping[str, str]
+    prompt_validation_results: tuple[Mapping[str, Any], ...]
     model_profile_ref: str
     policy_ref: str
     tools_ref: str
