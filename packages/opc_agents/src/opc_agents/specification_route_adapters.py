@@ -199,7 +199,9 @@ def adapt_route_c_stage7(
     """Apply specialist requirements to native Route C C7 requirements traceability.
 
     C7 is intentionally narrow: C1-C6 must already exist as a valid, SCC-accepted
-    native chain. The native workstream partition remains authoritative.
+    native chain. Workstream IDs and kinds are checked against the native partition.
+    The Route C native workstream contract has no dedicated asset-ID field, so any
+    asset ID from a contribution is retained as provenance, not independently verified.
     """
     from dataclasses import replace
     import json
@@ -231,10 +233,6 @@ def adapt_route_c_stage7(
             raise SpecificationRouteAdapterError(
                 "bundle workstream identity or kind differs from native C partition"
             )
-        if contribution.existing_asset_id and contribution.existing_asset_id != (
-            workstream.scope if False else contribution.existing_asset_id
-        ):
-            raise SpecificationRouteAdapterError("Route C asset identity mismatch")
 
     source_refs = {
         ref
