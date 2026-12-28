@@ -120,7 +120,7 @@ class SCCDispatchClient:
         }
         if path.endswith(("/claim", "/claim-submission-recovery",
                           "/submission-started", "/runtime-submission",
-                          "/v1/design/artifacts")) or path.startswith("/v1/design/artifacts/"):
+                          "/v1/design/artifacts")) or path.startswith("/v1/design/artifacts/") or path == "/v1/specification/context":
             headers["X-SCC-Workload-Token"] = self._workload_token()
         if data is not None:
             headers["Content-Type"] = "application/json"
@@ -214,6 +214,50 @@ class SCCDispatchClient:
             },
         )
 
+
+    async def get_specification_context(
+        self,
+        *,
+        project_id: str,
+        request_id: str,
+        objective_id: str,
+        plan_id: str,
+        task_id: str,
+        target_phase_id: str,
+        copilot_session_id: str | None = None,
+        memory_query: str | None = None,
+        memory_limit: int = 20,
+    ) -> dict[str, Any]:
+        """Resolve one exact, workload-authorized specification context from SCC."""
+        required = {
+            "project_id": project_id,
+            "request_id": request_id,
+            "objective_id": objective_id,
+            "plan_id": plan_id,
+            "task_id": task_id,
+            "target_phase_id": target_phase_id,
+        }
+        if any(not isinstance(value, str) or not value.strip() or len(value) > 128
+               for value in required.values()):
+            raise SCCDispatchAPIError("SCC specification context identity fields are invalid")
+        if copilot_session_id is not None and (
+            not isinstance(copilot_session_id, str) or not copilot_session_id.strip()
+            or len(copilot_session_id) > 128
+        ):
+            raise SCCDispatchAPIError("SCC specification context Copilot session ID is invalid")
+        if memory_query is not None and (
+            not isinstance(memory_query, str) or len(memory_query) > 500
+        ):
+            raise SCCDispatchAPIError("SCC specification context memory query is invalid")
+        if isinstance(memory_limit, bool) or not isinstance(memory_limit, int) or not 1 <= memory_limit <= 100:
+            raise SCCDispatchAPIError("SCC specification context memory limit must be between 1 and 100")
+        body = dict(required)
+        if copilot_session_id is not None:
+            body["copilot_session_id"] = copilot_session_id
+        if memory_query is not None:
+            body["memory_query"] = memory_query
+        body["memory_limit"] = memory_limit
+        return await self._async_request("POST", "/v1/specification/context", body)
 
     async def get_design_artifact(self, artifact_id: str) -> dict[str, Any]:
         """Read back one SCC-persisted design artifact using workload identity."""
