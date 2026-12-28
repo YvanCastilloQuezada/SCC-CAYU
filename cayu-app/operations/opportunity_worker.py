@@ -279,7 +279,7 @@ async def run_opportunity_worker(
             max_tasks=max_tasks,
             execution_timeout_s=EXECUTION_TIMEOUT_SECONDS,
             reconcile_abandoned_after_s=(
-                abandoned_recovery_seconds if recover_abandoned else None
+                ABANDONED_RECOVERY_SECONDS if recover_abandoned else None
             ),
             restart_abandoned=True if recover_abandoned else None,
             max_abandoned_restarts=(
