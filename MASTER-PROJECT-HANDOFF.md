@@ -2748,3 +2748,11 @@ Se añadieron dos pruebas a `packages/opc_agents/tests/test_scc_dispatch_workloa
 La inspección del árbol de la rama confirma que `cayu-app/app.py` registra el task type y `pyproject.toml` registra el worker nativo, pero no se localizó una invocación de `execute_specification_plan()` desde un servicio, endpoint o composition root. Por ello, añadir la inyección en `app.py` sin un consumidor real sería código inerte y no conectaría el flujo. La integración de ejecución permanece pendiente de identificar/construir el punto de entrada contractual que recibe el plan aprobado y llama al coordinador; no se reutiliza el endpoint de opportunity-evaluations porque tiene otro contrato.
 
 Las pruebas nuevas están añadidas, no ejecutadas. El CI del HEAD previo estaba en curso al iniciar este incremento; no se atribuye su resultado al nuevo HEAD. La PR #1 permanece abierta, Draft y sin merge.
+
+## 2026-12-28 — Composition seam para Specification Engineering OPC → SCC
+
+Se añadió `cayu-app/operations/specification_service.py` y se exportó `execute_specification_engineering` desde `cayu-app/app.py`. El servicio recibe el `SpecificationPromptPlan` tipado del Project Director, construye `SCCDispatchClient.from_environment()` de forma diferida (sin exigir credenciales al importar o construir la aplicación de pruebas) y delega en `execute_specification_plan()` con el ArtifactStore y TaskStore existentes.
+
+El servicio falla de forma cerrada si el recibo no confirma `scc_design_artifact_persisted=true` y un `scc_design_artifact_id`, o si aparece aprobación, Snapshot o autorización de ejecución. Se añadieron pruebas para construcción diferida, inyección, delegación y rechazo de recibos inválidos.
+
+**Alcance exacto:** se creó un punto de entrada contractual accesible desde el composition root; no se afirma todavía que Project Director lo invoque automáticamente. Tampoco se afirma readback independiente del artefacto desde SCC SQLite: el endpoint existente devuelve el identificador de escritura, y la recuperación/digest remoto siguen pendientes. CI del nuevo HEAD debe validar los cambios antes de marcar este incremento como aprobado. EE12 se conserva como baseline y no se reabre.
