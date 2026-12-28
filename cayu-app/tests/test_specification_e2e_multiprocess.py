@@ -443,16 +443,22 @@ print(json.dumps(output))
         text=True,
     )
     
-    # El worker debe completar exitosamente (idempotente)
-    assert result_3.returncode == 0
+    # El worker captura el rechazo del store y termina normalmente.
+    # Un payload alterado no puede convertirse en una repetición idempotente.
+    assert result_3.returncode == 0, result_3.stderr
     output_3 = json.loads(output_file.read_text())
-    assert output_3["status"] == "PERSISTED"
-    
-    # Verificar que solo hay una fila en SQLite
-    import sqlite3
+    assert output_3["status"] == "REJECTED"
+    assert "payload" in output_3["error"].lower() or "digest" in output_3["error"].lower()
+
+    # La fila original permanece única; el intento no inserta otra ni la reemplaza.
     with sqlite3.connect(str(db)) as conn:
         count = conn.execute("SELECT COUNT(*) FROM specification_bundles").fetchone()[0]
+        payload = conn.execute(
+            "SELECT payload_json FROM specification_bundles WHERE bundle_digest = ?",
+            (output_1["bundle_digest"],),
+        ).fetchone()[0]
     assert count == 1, f"Esperaba 1 fila, encontré {count}"
+    assert json.loads(payload).get("project_id") == "proj-conflict"
 
 
 def test_e2e_specification_all_routes_multiprocess(tmp_path):
