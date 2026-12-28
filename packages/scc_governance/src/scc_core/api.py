@@ -40,6 +40,57 @@ _ROUTE_C_AUTHORIZE_PERMISSION = "route-c:authorize-execution"
 _LIFECYCLE_PREPARE_PERMISSION = "lifecycle:prepare"
 
 
+
+def _enqueue_lifecycle_preparation_event(
+    coordinator: Any,
+    *,
+    principal_id: str,
+    request_id: str,
+    assembled: Any,
+    evidence: dict[str, Any],
+) -> str:
+    """Idempotently enqueue preparation evidence after durable SCC read-back."""
+    from .transversal_agents import TransversalLifecycleEvent
+
+    preparation_id = evidence.get("preparation_id")
+    evidence_digest = evidence.get("evidence_digest")
+    if not isinstance(preparation_id, str) or not preparation_id.strip():
+        raise ValidationError("verified preparation evidence has no preparation_id")
+    if not isinstance(evidence_digest, str) or len(evidence_digest) != 64:
+        raise ValidationError("verified preparation evidence has no SHA-256 evidence_digest")
+    if not assembled.route_id or not assembled.route_phase_id or assembled.enterprise_stage != 8:
+        raise ValidationError("verified route and stage-8 phase are required before transversal enqueue")
+
+    idempotency_key = f"lifecycle-preparation:{preparation_id}"
+    stable_id = hashlib.sha256(idempotency_key.encode("utf-8")).hexdigest()
+    event = TransversalLifecycleEvent.build(
+        event_id=f"lifecycle-preparation-{stable_id[:32]}",
+        project_id=assembled.project["project_id"],
+        request_id=request_id,
+        route_id=assembled.route_id,
+        route_phase_id=assembled.route_phase_id,
+        enterprise_stage=8,
+        lifecycle_stage_id="PREPARACION_ENCARGO",
+        event_type="LIFECYCLE_PREPARATION_READY",
+        correlation_id=request_id,
+        idempotency_key=idempotency_key,
+        actor_id=principal_id,
+        context_digest_sha256=assembled.context_digest,
+        snapshot_digest_sha256=None,
+        authorization_id=None,
+        artifact_refs=(),
+        evidence_refs=(f"lifecycle-preparation:{preparation_id}",),
+        payload={
+            "preparation_id": preparation_id,
+            "evidence_digest": evidence_digest,
+            "readiness": evidence["readiness"],
+            "requires_scc_approval": evidence["requires_scc_approval"],
+        },
+    )
+    coordinator.enqueue(event)
+    return event.event_id
+
+
 def _json_default(value: Any) -> Any:
     if isinstance(value, Enum):
         return value.value
@@ -58,6 +109,7 @@ def create_app(
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
     lifecycle_route_resolver: Callable[[str, str], dict[str, Any]] | None = None,
+    transversal_event_coordinator: Any | None = None,
     design_standard_store: Any | None = None,
 ) -> Callable:
     """Create a WSGI app protected by one constant-time checked bearer token.
@@ -106,6 +158,16 @@ def create_app(
         raise ValidationError("lifecycle_preparation_adapter must be callable")
     if lifecycle_route_resolver is not None and not callable(lifecycle_route_resolver):
         raise ValidationError("lifecycle_route_resolver must be callable")
+    if transversal_event_coordinator is not None:
+        if lifecycle_route_resolver is None:
+            raise ValidationError("transversal event production requires an authoritative lifecycle route resolver")
+        coordinator_store = getattr(transversal_event_coordinator, "store", None)
+        coordinator_database = getattr(coordinator_store, "database", None)
+        service_database = getattr(service.store, "database", None)
+        if not isinstance(coordinator_database, (str, Path)) or not isinstance(service_database, (str, Path)):
+            raise ValidationError("transversal event store must use the canonical file-backed SCC database")
+        if Path(coordinator_database).expanduser().resolve() != Path(service_database).expanduser().resolve():
+            raise ValidationError("transversal event store must share the canonical SCC SQLite database")
 
     # Use the canonical SCC HMAC verifier when the deployment provides keys.
     # An explicitly injected resolver remains available for isolated tests.
@@ -396,6 +458,14 @@ def create_app(
                         raise ConflictError(
                             "request_id already exists for a different lifecycle context; use a new request_id"
                         )
+                    if transversal_event_coordinator is not None:
+                        _enqueue_lifecycle_preparation_event(
+                            transversal_event_coordinator,
+                            principal_id=principal.principal_id,
+                            request_id=request_id,
+                            assembled=assembled,
+                            evidence=prior,
+                        )
                     return _respond(start_response, "200 OK", {
                         "preparation_id": prior["preparation_id"],
                         "event_id": existing["event_id"],
@@ -450,9 +520,19 @@ def create_app(
                 verified = service.store.get_lifecycle_preparation(stored["preparation_id"])
                 if verified != evidence:
                     raise ConflictError("persisted lifecycle evidence read-back differs from preparation result")
+                transversal_event_id = None
+                if transversal_event_coordinator is not None:
+                    transversal_event_id = _enqueue_lifecycle_preparation_event(
+                        transversal_event_coordinator,
+                        principal_id=principal.principal_id,
+                        request_id=request_id,
+                        assembled=assembled,
+                        evidence=verified,
+                    )
                 result = {
                     "preparation_id": stored["preparation_id"],
                     "event_id": stored["event_id"],
+                    "transversal_event_id": transversal_event_id,
                     "context_digest": assembled.context_digest,
                     "route_id": assembled.route_id,
                     "route_phase_id": assembled.route_phase_id,
