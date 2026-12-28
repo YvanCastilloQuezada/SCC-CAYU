@@ -3330,3 +3330,10 @@ Se añadió `PromptManifestValidator` v1.0.0 para recalcular los nueve checks de
 Auditoría adicional encontró una omisión crítica: `SQLiteStore` tenía su propio CHECK SQL y allowlist para sólo dos resource types, así que la ampliación previa del service/store de recursos no bastaba para guardar y resolver la aprobación del tercer tipo. Se extendió el ledger de decisiones con migración SQLite transaccional y prueba específica de persistencia/resolución exacta. También se cerró la cobertura de policy para exigir los nueve checks.
 
 Pendiente: conectar el evaluador a `GovernedAgentPreparation` y transportar el binding/resultados en Lifecycle Inputs/Evidence; hasta ese gate el readiness no debe cambiar. CI todavía no verificado.
+
+
+## Integración lifecycle de Prompt Validation Policy — 2026-12-28
+
+El evaluator OPC ya se conecta a `GovernedAgentPreparation` y produce un resultado por manifest. El provider de lifecycle obtiene la política por `prompt_validation_policy_resource_id` mediante el resolver SCC aprobado, sin confundirla con `policy_ref` de ejecución ni con `tools_ref` de CAYU. El adapter de lifecycle autenticado obliga a que exista el binding aprobado; los resultados tipados y sus digests, junto con el binding de recurso/revisión/digest/decisión y la versión del evaluator, forman parte del digest de evidencia.
+
+Se reforzó el binding de decisión: APPROVE debe referirse exactamente al mismo proyecto, tipo, ID, revisión y digest, y no estar expirado. Los tests CI anteriores revelaron dos defectos concretos: resultados tipados degradados a diccionarios y fixtures de provenance incompletos. Ambos se corrigieron. CI del HEAD actual todavía pendiente.
