@@ -241,19 +241,9 @@ async def run_opportunity_worker(
 ) -> int:
     """Run the sole native CAYU worker for SCC-governed opportunity tasks."""
     worker_id = f"{WORKER_ID_SUFFIX}-{os.getpid()}"
-    lease_seconds = _configured_seconds(
-        "SCC_CAYU_OPPORTUNITY_LEASE_SECONDS", LEASE_SECONDS, minimum=1
-    )
-    abandoned_recovery_seconds = _configured_seconds(
-        "SCC_CAYU_OPPORTUNITY_ABANDONED_RECOVERY_SECONDS",
-        ABANDONED_RECOVERY_SECONDS,
-        minimum=0,
-    )
     _worker_log("worker_starting", worker_id=worker_id,
                 task_type=OPPORTUNITY_EVALUATION_TASK,
                 cwd=os.getcwd(), recover_abandoned=recover_abandoned,
-                lease_seconds=lease_seconds,
-                abandoned_recovery_seconds=abandoned_recovery_seconds,
                 max_tasks=max_tasks)
     if app.task_store is None:
         _worker_log("worker_start_failed", reason="task_store_unavailable")
