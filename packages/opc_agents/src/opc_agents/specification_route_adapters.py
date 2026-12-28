@@ -91,4 +91,4 @@ def adapt_route_a_blueprint(
         ) from exc
 
 
-__all__ = ["SpecificationRouteAdapterError", "adapt_route_a_blueprint"]
+__all__ = ["SpecificationRouteAdapterError", "adapt_route_a_blueprint", "adapt_route_b_dossier"]
