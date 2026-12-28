@@ -420,8 +420,11 @@ class ProjectDirectorStore:
         request_id: str | None = None,
     ) -> PlanRevision:
         if request_id is not None:
-            if not isinstance(request_id, str) or not request_id.strip():
-                raise ValidationError("request_id must be a non-empty string when supplied")
+            if (
+                not isinstance(request_id, str) or not request_id.strip()
+                or len(request_id) > 128
+            ):
+                raise ValidationError("request_id must contain 1..128 characters when supplied")
             request_id = request_id.strip()
         task_list = tuple(tasks)
         if not task_list:
