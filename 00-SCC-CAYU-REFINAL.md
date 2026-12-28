@@ -2928,3 +2928,10 @@ El coordinador nativo CAYU integra el cuerpo de solicitud SCC en el mismo bundle
 El puente rechaza bundles inválidos, análisis divergentes o bloqueados, y casos de verificación que no cubren exactamente los criterios de aceptación. Los casos permanecen etiquetados como planificados y no ejecutados. No se crean revisiones, controles, baseline, Snapshot ni autorización. La fase 5 sigue necesitando completar los campos de definición que no estén sustentados por las contribuciones.
 
 Código y pruebas añadidos; su ejecución/CI para el HEAD actual debe confirmarse por separado. Documento técnico: `docs/OPC_DESIGN_PACKAGE_BRIDGE.md`.
+
+
+## 24.78 Idempotencia de persistencia OPC → Design Package — 2026-12-28
+
+Se modificó el `DesignStandardStore` SQLite existente: `record_artifact()` ahora serializa la comprobación e inserción con `BEGIN IMMEDIATE`. Un reintento con el mismo proyecto, tipo y digest de contenido devuelve el mismo `artifact_id` si las referencias de evidencia también coinciden. Si las referencias difieren, se devuelve conflicto. Un contenido nuevo genera una versión append-only. Se añadió una prueba de replay, conflicto de evidencia y nueva versión.
+
+**Límite:** esto solo hace idempotente la persistencia SCC. No conecta todavía el consumidor CAYU→SCC ni demuestra una escritura HTTP real. El endpoint sigue exigiendo un principal autenticado SCC con `design:manage`. La PR #1 continúa Draft; las pruebas de este incremento no se han ejecutado en este entorno.
