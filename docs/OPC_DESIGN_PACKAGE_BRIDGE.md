@@ -67,3 +67,12 @@ Se endureció el `DesignStandardStore` existente para que el reintento exacto de
 Esto protege la persistencia ante reintentos idénticos, pero **no implementa todavía el consumidor HTTP de CAYU ni ejecuta el POST**. La llamada debe seguir entrando por SCC con un principal autenticado y permiso `design:manage`. La siguiente pieza es conectar ese cliente autenticado ya configurado en el deployment, no añadir credenciales ni identidad al payload de CAYU.
 
 Se añadió una prueba de store para replay idéntico, conflicto de evidencia y nueva versión por contenido modificado. La prueba aún requiere ejecución; no se declara PASS en este commit.
+
+
+## Consumidor autenticado OPC/CAYU → SCC
+
+Se añadió a `SCCDispatchClient` el método asíncrono `record_design_artifact()`. Reutiliza el transporte HTTP y la configuración de identidad ya existentes (`SCC_API_BASE_URL`, `SCC_API_BEARER_TOKEN` y las variables `SCC_WORKLOAD_*`); para `POST /v1/design/artifacts` emite un token HMAC de un solo uso en `X-SCC-Workload-Token`. SCC sigue resolviendo el principal y sus permisos en el servidor. El payload no puede declarar ni elegir su propio `owner_id`.
+
+`execute_specification_plan()` acepta ahora un `scc_design_client` opcional. Cuando se inyecta, después de publicar y verificar el bundle en el ArtifactStore de CAYU, envía exactamente `scc_design_artifact_request` a SCC y exige un `artifact_id` en la respuesta. El recibo de coordinación distingue explícitamente `scc_design_artifact_persisted` y `scc_design_artifact_id`. Si no se inyecta el cliente, no se intenta escribir en SCC y esos campos indican que no hubo persistencia.
+
+Se añadió una prueba del handoff que comprueba el payload exacto y el identificador devuelto. Esta prueba usa un cliente simulado; **no demuestra conectividad HTTP real, validez de credenciales del deployment ni readback SCC**. La inyección del cliente en el punto de composición/ejecución de la aplicación y la validación con el principal de workload configurado siguen pendientes.
