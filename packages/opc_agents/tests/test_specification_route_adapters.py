@@ -4,7 +4,7 @@ from opc_agents.specification_contribution import (
     SpecificationContribution, SpecificationRequirement, assemble_specification_bundle,
 )
 from opc_agents.specification_route_adapters import (
-    SpecificationRouteAdapterError, adapt_route_a_blueprint,
+    SpecificationRouteAdapterError, adapt_route_a_blueprint, adapt_route_b_dossier,
 )
 
 
@@ -149,6 +149,14 @@ def test_route_b_adapter_only_accepts_b4_and_preserves_asset_identity():
             reviewer_ref="scc:reviewer", reviewed_digest_sha256=previous.digest_sha256,
         )
     data = _route_b_stage_input(4, previous, review)
+    from dataclasses import replace
+    from opc_agents.route_b import RouteBEvidence
+    data = replace(data, evidence=data.evidence + (
+        RouteBEvidence(
+            "E-BUNDLE", "Specialist source evidence", "evidence:source",
+            "2026-12-27T10:10:00+00:00", "source registry readback", "VERIFIED",
+        ),
+    ))
     dossier = adapt_route_b_dossier(_route_b_bundle(), data)
     assert dossier.stage == 4
     assert dossier.product_id == "asset-1"
