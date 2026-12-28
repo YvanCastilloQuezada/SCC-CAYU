@@ -263,3 +263,42 @@ El ledger común sí puede determinar el último contrato histórico aprobado y 
 7. Solo después publicar un servicio read-only de progreso y conectarlo al contexto Copilot. Mientras tanto, exponer únicamente hechos verificados y marcar `current_route_phase_id` como no resuelta.
 
 Esta auditoría es estática. No se modificó código runtime ni se declara validación de pruebas para el nuevo diseño.
+
+## 13. Auditoría de composición real de servicios A/B/C y servidor SCC (2026-12-28)
+
+Se inspeccionaron `packages/opc_agents/src/opc_agents/lifecycle_service.py`, `packages/scc_governance/src/scc_core/server.py` y los puntos de composición de `api.py` en el HEAD de la rama.
+
+### 13.1 Composición observada
+
+- `build_route_a_lifecycle_service()` crea `SQLitePreinvestmentStore`, `SQLiteBlueprintStore`, `SQLiteFeasibilityStore` y `SQLiteRouteAPrefeasibilityStore` sobre `governance_store.database`, y los inyecta en `LifecycleGovernanceService`. La composición exige un archivo SQLite persistente canónico.
+- `build_route_c_lifecycle_service()` comprueba que `execution_governance.database` y `governance_store.database` son el mismo archivo, crea `SQLiteRouteCStore` sobre esa base e inyecta store y servicio de autorización.
+- No se encontró `RouteBStore`, `SQLiteRouteBStore` ni una fábrica de persistencia B en los módulos y búsquedas inspeccionados. `route_b.py` define validación de dossier/review; `LifecycleGovernanceService.advance()` verifica esos objetos recibidos y persiste la transición SCC con su digest, pero no persiste allí el cuerpo de dossier/review ni una relación recuperable review→decisión equivalente a C.
+- `server.create_deployment_app()` construye el SCC API y, si recibe `route_c_application`, la pasa al API. No compone `LifecycleGovernanceService` A/B/C ni un servicio transversal de progreso. La ruta de lifecycle que configura es exclusivamente `resolve_preparation_route()` para la etapa empresarial 8.
+- La interfaz de `create_app()` admite `route_c_application`, lifecycle preparation y transversal coordinator; no admite un `route_progress_resolver` general. El coordinador transversal en server se crea con handlers vacíos y no activa un worker.
+
+### 13.2 Diagnóstico
+
+El déficit de B no es solo un problema de lectura: el camino `advance()` no garantiza recuperación del contenido de dossier/review ni su binding durable a la decisión SCC para esa ruta. En consecuencia, una futura interfaz read-only común no puede reconstruir B sin añadir persistencia de dominio o demostrar otro store existente en la composición real. La transición SCC que conserva un digest no sustituye el objeto ni su review.
+
+### 13.3 Cambio de secuencia requerido
+
+1. Diseñar `SQLiteRouteBStore` en la misma base canónica SCC, reutilizando contratos `RouteBStageDossier` y `RouteBStageReview` existentes; no duplicar su validación ni introducir un segundo motor de workflow.
+2. Persistir dossier y review como registros inmutables, vinculados por IDs, scope, stage y digest; la lectura debe revalidar review contra dossier.
+3. Añadir binding review→decisión SCC análogo al patrón C: decisión humana APPROVED exacta, transición persistida, proyecto/solicitud/ruta/stage y digest coincidentes. No aceptar `decision_id` autodeclarado ni una decisión de otro scope.
+4. Inyectar el store B en `LifecycleGovernanceService`; adaptar el flujo B para persistir dossier/review antes de binding y transición. Preservar compatibilidad histórica explícita: transiciones B antiguas sin store/binding no se elevan retroactivamente a fase aceptada.
+5. Crear un compositor explícito de lectura de progreso que reciba stores A/B/C y `SQLiteGovernanceStore`, y verifique que todos apunten al mismo archivo SQLite canónico. El compositor no debe aceptar credenciales ni IDs de actor del cliente.
+6. Solo después exponer el resolver read-only al contexto Copilot. El servidor actual no lo debe habilitar hasta que exista la composición y pruebas de integración.
+
+### 13.4 Pruebas mínimas específicas de B
+
+- dossier y review persisten y se recuperan después de cerrar/reabrir SQLite;
+- mismo ID con contenido distinto falla; replay exacto es idempotente;
+- review con digest de dossier distinto no se guarda o no se resuelve;
+- binding exige decisión humana APPROVED y transición exacta del mismo proyecto/solicitud/B-stage/digest;
+- decisión RETURNED/REJECTED, review CHANGES_REQUESTED/REJECTED o binding ausente no cierran fase;
+- conflicto entre review/decision y binding previo falla sin mutar registros;
+- store B en otra base, `:memory:` o ruta no canónica es rechazado;
+- transiciones históricas sin dossier/review durable aparecen como `UNVERIFIED_LEGACY`, no como aceptación;
+- no se puede resolver fase actual con huecos, replanificación no documentada o contrato histórico fuera de mapping.
+
+**Estado:** hallazgo estático confirmado en los puntos de composición inspeccionados. No se implementó aún el store B ni se afirma ejecución de pruebas.
