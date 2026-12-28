@@ -534,3 +534,90 @@ def test_route_a_stage3_review_recovers_only_after_exact_human_transition(tmp_pa
     assert recovered_blueprint == blueprint
     assert recovered_review == review
     assert recovered_blueprint.funding_authorized is False
+
+
+def test_route_a_stage4_builder_uses_only_recovered_approved_stage3(tmp_path):
+    from dataclasses import replace
+    from test_specification_route_adapters import _bundle
+    from test_product_blueprint import sample_input as blueprint_sample_input
+    from opc_agents.blueprint_store import SQLiteBlueprintStore
+    from opc_agents.product_blueprint import (
+        ArchitectureComponent, GateStatus, ReviewDecision, ViabilityAssessment,
+        record_blueprint_review,
+    )
+    from opc_agents.feasibility import build_feasibility_dossier
+    from test_feasibility import sample_input as feasibility_sample_input
+
+    stage2_lifecycle, persisted_stage2, stage2_decision, dossier = (
+        _approved_route_a_stage2_for_stage3(tmp_path)
+    )
+    database = stage2_lifecycle.governance_store.database
+    lifecycle = LifecycleGovernanceService(
+        stage2_lifecycle.governance_store,
+        route_a_store=stage2_lifecycle.route_a_store,
+        route_a_blueprint_store=SQLiteBlueprintStore(database),
+    )
+    base = blueprint_sample_input()
+    native = replace(
+        base, project_id=dossier.project_id, request_id=dossier.request_id,
+        architecture=base.architecture + (
+            ArchitectureComponent("core", "Specialist requirement target", (), ()),
+        ),
+        preinvestment_dossier=None, preinvestment_review=None,
+        viability=ViabilityAssessment(
+            *(GateStatus(dossier.assessments[key]["status"])
+              for key in ("commercial", "technical", "legal", "financial")),
+            dossier.committee_recommendation, dossier.digest_sha256,
+        ),
+    )
+    blueprint = lifecycle.build_route_a_stage3_blueprint(
+        credential="owner", dossier_id=persisted_stage2["dossier_id"],
+        review_id=persisted_stage2["review_id"],
+        decision_id=stage2_decision.decision_id,
+        bundle=_bundle("A", dossier.project_id, dossier.request_id),
+        native_input=native,
+    )
+    lifecycle.persist_route_a_stage3_blueprint(
+        blueprint_id="BP-STAGE4-INPUT", blueprint=blueprint,
+    )
+    review = record_blueprint_review(
+        blueprint, review_id="REV-STAGE4-INPUT",
+        decision=ReviewDecision.ACCEPTED, reviewer_ref="human:owner",
+        reviewed_digest_sha256=blueprint.digest_sha256,
+    )
+    lifecycle.persist_route_a_stage3_review(
+        blueprint_id="BP-STAGE4-INPUT", review=review,
+    )
+    decision = lifecycle.governance_store.record_decision(
+        credential="owner", decision_id="DEC-STAGE4-INPUT",
+        idempotency_key="decision-stage4-input",
+        project_id=blueprint.project_id, request_id=blueprint.request_id,
+        route="A", stage=3, dossier_digest_sha256=blueprint.digest_sha256,
+        decision="APPROVED", rationale="Approve exact Stage 3 blueprint.",
+    )
+    lifecycle.advance(
+        credential="owner", route="A", dossier=blueprint, review=review,
+        decision_id=decision.decision_id, transition_id="TR-STAGE4-INPUT",
+        idempotency_key="transition-stage4-input",
+    )
+    lifecycle.bind_route_a_stage3_review_to_decision(
+        credential="owner", review_id=review.review_id,
+        decision_id=decision.decision_id,
+    )
+    stage4_native = feasibility_sample_input()
+    stage4_native = replace(
+        stage4_native, project_id=blueprint.project_id,
+        request_id=blueprint.request_id,
+        blueprint=replace(blueprint, product_name="untrusted caller copy"),
+        stage3_review=replace(review, reviewer_ref="untrusted caller"),
+    )
+    feasibility = lifecycle.build_route_a_stage4_feasibility(
+        credential="owner", blueprint_id="BP-STAGE4-INPUT",
+        review_id=review.review_id, decision_id=decision.decision_id,
+        native_input=stage4_native,
+    )
+    assert feasibility.stage == 4
+    assert feasibility.blueprint_digest_sha256 == blueprint.digest_sha256
+    assert feasibility.project_id == blueprint.project_id
+    assert feasibility.request_id == blueprint.request_id
+    assert feasibility.funding_authorized is False
