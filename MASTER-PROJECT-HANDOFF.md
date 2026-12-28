@@ -2635,3 +2635,10 @@ Se conectó la recuperación durable del expediente Stage 2 con el constructor n
 ## 2026-12-28 — Pruebas Stage 2 → Stage 3
 
 Se añadieron pruebas de integración del método `build_route_a_stage3_blueprint`: una ruta positiva con recuperación desde SQLite y verificación del digest Stage 2, y una negativa por deriva de identidad project/request. Incorporadas en código; no se declaran aprobadas hasta recibir resultado CI del HEAD correspondiente.
+
+
+## Continuidad — Route A Stage 3 durable
+
+Después de conectar la recuperación aprobada de Stage 2 con la construcción del Blueprint de Stage 3, se añadió el registro durable SQLite de Stage 3. El registro conserva Blueprint, revisión y vínculo con la decisión humana SCC, con protección append-only y verificación de digest al recuperar. La factory Route A conecta Stage 2 y Stage 3 a una sola base SQLite canónica. El estado de financiación permanece desautorizado (`funding_authorized=false`).
+
+Se incorporaron pruebas de persistencia tras reapertura, replay idempotente, rechazo de alteración/conflicto, revisión ligada al Blueprint exacto y binding de decisión inmutable. La suite CI del nuevo HEAD debe terminar antes de marcar este incremento como validado. El siguiente paso, condicionado a CI verde, es conectar la recuperación aprobada de Stage 3 con la entrada de Stage 4 (Factibilidad), sin duplicar decisiones SCC ni adelantar Snapshot/dispatch.
