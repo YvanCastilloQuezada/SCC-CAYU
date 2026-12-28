@@ -2631,3 +2631,7 @@ El código y las pruebas están en la PR #1, rama `feature/opc-agent-catalog-v1`
 ## 2026-12-28 — Route A Stage 2 → Stage 3
 
 Se conectó la recuperación durable del expediente Stage 2 con el constructor nativo de Blueprint Stage 3 mediante `LifecycleGovernanceService.build_route_a_stage3_blueprint`. La función no confía en objetos Stage 2 aportados por el caller: recupera dossier/review desde SQLite, valida el binding de decisión humana y transición SCC exactas, y luego inyecta los objetos recuperados en `BlueprintInput` antes de invocar el adaptador nativo. No genera una segunda decisión ni autoriza financiación. Estado: implementación incorporada; CI y pruebas de integración específicas pendientes.
+
+## 2026-12-28 — Pruebas Stage 2 → Stage 3
+
+Se añadieron pruebas de integración del método `build_route_a_stage3_blueprint`: una ruta positiva con recuperación desde SQLite y verificación del digest Stage 2, y una negativa por deriva de identidad project/request. Incorporadas en código; no se declaran aprobadas hasta recibir resultado CI del HEAD correspondiente.
