@@ -478,9 +478,27 @@ def verify_blueprint_review(review: BlueprintReview, blueprint: ProductBlueprint
         return False
 
 
+def verify_product_blueprint_payload(payload: Mapping[str, Any]) -> bool:
+    """Verify a serialized blueprint payload without trusting its dataclass wrapper."""
+    if not isinstance(payload, Mapping):
+        return False
+    try:
+        body = dict(payload)
+        expected = body.pop("digest_sha256", None)
+        return (
+            body.get("contract") == CONTRACT
+            and isinstance(expected, str)
+            and expected == _digest(body)
+        )
+    except (TypeError, ValueError):
+        return False
+
+
 def blueprint_to_dict(blueprint: ProductBlueprint) -> dict[str, Any]:
     if not isinstance(blueprint, ProductBlueprint):
         raise TypeError("blueprint must be ProductBlueprint")
+    if not verify_product_blueprint(blueprint):
+        raise BlueprintValidationError("cannot serialize a blueprint with an invalid digest")
     return asdict(blueprint)
 
 
