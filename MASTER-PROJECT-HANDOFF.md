@@ -3300,3 +3300,14 @@ Se precisó el gate D3-D en `docs/D3-D-FIELD-PROVENANCE-MATRIX.md`, sección 15.
 El contrato de integración exige resolver revisión/digest/aprobación exactos en SCC; evaluar cada manifest con un evaluador determinista y versionado del propietario de la política; registrar resultados y digests; y bloquear readiness ante cualquier omisión, incompatibilidad o error. PASS de evaluación no equivale a aprobación SCC ni autorización de ejecución.
 
 No se reutilizará el evaluador de competencia de agentes/modelos: su dominio es diferente. Tampoco se ejecutará contenido arbitrario de políticas desde JSON. No se añadió un evaluador inventado ni un campo de metadatos que aparente consumo. La omisión actual del provider queda como defecto explícito que debe corregirse al integrar el contrato real. Preparación productiva sigue bloqueada.
+
+
+## Auditoría de persistencia/aprobación de Prompt Validation Policy — 2026-12-28
+
+Se inspeccionaron los archivos reales `governance_resources.py`, `governance_decision_service.py`, `approved_governance_resource_resolver.py`, `governance_resource_schemas.py`, `approved_lifecycle_inputs.py` y `lifecycle_preparation.py`.
+
+Hallazgo: el mecanismo canónico de revisiones inmutables, decisiones APPROVE/REJECT/REVOKE y resolución read-only existe, pero sólo permite `project_profile_revision` y `preparation_bundle_revision`. La allowlist Python y el CHECK SQL del store, la allowlist del servicio de decisiones y el dispatcher del validador deben ampliarse coordinadamente para soportar `prompt_validation_policy_revision`. No basta con agregar un schema. El provider y los contratos LifecyclePreparationInputs/Evidence tampoco consumen la referencia obligatoria `prompt_validation_policy_ref`.
+
+No crear otro store. SCC Governance puede ser owner del contrato/persistencia/aprobación; esto no acredita un evaluator. El evaluador determinista y versionado, el vocabulario cerrado de checks y su owner operativo aún deben definirse. No reutilizar AgentDirector, PromptTestResult, competencia de agentes/modelos ni OpportunityEvaluationPolicy como sustitutos. No almacenar la política bajo policy_ref o preparation_bundle_revision.
+
+No se modificó runtime ni se ejecutaron pruebas en este incremento. Preparación sigue fail-closed. Próximo paso: cerrar el contrato v1 de la política y evaluator; luego implementar migración SQLite compatible, allowlists, schema, aprobación/resolución, evaluación por manifest y evidence binding como una unidad verificable. PR #1 continúa Draft y sin merge; no activar producción.
