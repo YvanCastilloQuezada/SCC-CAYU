@@ -3454,3 +3454,41 @@ El preflight exige:
 Si falla cualquier condición, la API rechaza la solicitud antes de llamar DesignStandardStore.accept(). Para rutas distintas de A, el preflight retorna sin aplicar las reglas A12. Después de la escritura se conserva finalize_route_a_acceptance() como cierre durable/readback de A12; el preflight no reemplaza ni autoriza ese cierre.
 
 Se añadió prueba API que inyecta un fallo de preflight y verifica que no se invocan ni la escritura de aceptación ni el finalizador. Los tests se han añadido al branch; el CI del HEAD resultante aún debe verificarse. No declarar A12 cerrado ni habilitar producción hasta confirmar el run.
+
+## Verificación CI 4521 y precisión de la frontera A6/A7 — 2026-12-28
+
+HEAD canónico comprobado: `b987fc005c29c8bf5d462e9ae554ff2b5094e1ec`. PR #1 continúa abierta, Draft y sin merge.
+
+Workflow `Tests`, run `52338527950` (#4521): **SUCCESS, 4/4 jobs**:
+- `scc-container (build + isolated liveness smoke)`: SUCCESS.
+- `opc_agents (unit tests; adapter tests in cayu-app)`: SUCCESS.
+- `cayu-app (tests + check + OPC ArtifactStore)`: SUCCESS.
+- `scc_governance (imported SCC core tests)`: SUCCESS.
+
+Esto valida el código del HEAD indicado y corrige el estado pendiente registrado en el apartado A12. No acredita producción ni el E2E completo SCC → CAYU → SCC.
+
+### Revisión de composición A6/A7 sobre el HEAD validado
+
+Se revisaron `cayu-app/app.py`, `run.py`, `operations/specification_service.py`, `operations/specification_coordinator.py`, `operations/specification_tasks.py`, `operations/specification_worker.py`, `packages/opc_agents/cayu_specification_workflow.py`, `packages/opc_agents/specification_route_adapters.py`, `packages/scc_governance/server.py`, `api.py`, `lifecycle_context.py` y `project_director.py`.
+
+Capacidades ya presentes y registradas:
+- `build_app()` registra el task type nativo `scc.specification.contribute`; el worker nativo se expone mediante `operations.workers.run_specification_worker`.
+- `execute_specification_engineering()` y `compile_and_execute_specification_engineering_from_scc()` ya conectan Agent Director → plan inmutable → tareas nativas CAYU → bundle/ArtifactStore → publicación DRAFT de `REQUIREMENTS_SPECIFICATION` en SCC → readback autenticado.
+- `publish_a7_specification_artifacts_from_scc()` valida y publica exactamente tres propuestas DRAFT (`UX_UI_DESIGN`, `ARCHITECTURE_DESIGN`, `ADR_REGISTER`) con contexto A7 y readback. Es una frontera de publicación, no un generador de propuestas.
+- El API SCC `POST /v1/specification/context` resuelve contexto autoritativo de A6/A7 bajo identidad workload, pero el request exige `objective_id`, `plan_id` y `task_id` explícitos y exactos.
+- El composition root desplegable `create_deployment_app()` no compone ni dispara Specification Engineering. `cayu-app/app.py` registra tipos y workers, pero no inicia el flujo desde una transición de lifecycle.
+- El worker de contribuciones genera `SpecificationContribution` genérica. No produce por sí solo las tres propuestas tipadas A7; no se debe convertir una contribución genérica en UX/UI, arquitectura o ADR por inferencia.
+
+### Decisión de implementación para el siguiente incremento
+
+La brecha no es la ausencia de un worker ni de un coordinador de tareas: ambos existen. La brecha es el **caller/orquestación de aplicación y su contrato de activación**.
+
+Antes de escribir el caller se debe fijar su propietario en el flujo existente, sin crear otro motor:
+1. La activación debe originarse en la transición/lifecycle owner SCC cuando A5 esté aceptada y A6 sea la siguiente fase elegible; A7 sólo después de aceptación SCC de A6.
+2. El caller debe resolver o recibir del Project Director los identificadores exactos de objetivo, plan publicado y tarea; no seleccionar arbitrariamente el último objetivo/plan ni inventar un task_id.
+3. Debe obtener el contexto mediante el endpoint workload-authenticated existente y comprobar proyecto, request, fase, digest e identidad del plan.
+4. Para A6, invocar el servicio CAYU existente y publicar únicamente `REQUIREMENTS_SPECIFICATION` DRAFT. Para A7, el Agent Director/worker debe producir los tres artefactos tipados; sólo entonces usar el publisher A7 existente.
+5. El caller debe ser idempotente por proyecto/request/fase/plan-digest, recuperable tras interrupción y no debe registrar fase READY, aprobar, crear Snapshot, autorizar ni despachar ejecución productiva.
+6. El test nuevo debe cubrir el handoff real caller → SCC context → CAYU native worker → SCC artifact DRAFT/readback, además de scope incorrecto, plan no publicado, replay y fallo/recovery. No repetir el E2E multiproceso de bundle ya superado si no cambia su frontera.
+
+No se añadió un segundo coordinator, API paralela, store, ledger ni worker. La siguiente modificación de código debe implementar esta composición en el propietario ya existente una vez identificado el hook concreto de transición de A5/A6, conservando SCC como autoridad y CAYU 0.28.0 como motor único.
