@@ -293,3 +293,30 @@ enterprise-stage transition mapping remain pending. Do not claim A3 is
 operationally accepted until those controls, exact replay/conflict handling,
 close/reopen readback and integration tests pass. No second lifecycle ledger
 has been introduced.
+
+
+### 6.4 Route A A3 prefactibilidad — durable SQLite registry (2026-12-28)
+
+The A3 domain contract now has a dedicated append-only registry in
+`packages/opc_agents/src/opc_agents/route_a_prefeasibility_store.py`.
+It uses the canonical SCC SQLite database; it is not a second lifecycle
+transition ledger or an approval service.
+
+The registry stores:
+- immutable enterprise Stage 4 / A3 dossier records;
+- immutable reviews bound to the exact dossier digest;
+- immutable review-to-SCC-decision bindings containing the decision ID and
+  decision-record digest.
+
+It enforces file-backed SQLite, WAL, FULL synchronous mode, foreign keys,
+busy timeout, append-only update/delete triggers, exact replay idempotency and
+conflict rejection. Dossier and review reads reconstruct typed records and
+re-run digest/integrity verification. Tests cover close/reopen readback,
+idempotent replay, tampering/conflict rejection, review scope and immutable
+decision binding.
+
+**Boundary:** this store does not itself prove that a supplied decision ID and
+digest correspond to an approved human SCC decision, nor does it commit the
+enterprise A3 lifecycle transition. The binding API is a persistence primitive;
+the next integration must validate the actual SCC governance record and human
+principal before invoking it. A3 is not yet an accepted operational stage.
