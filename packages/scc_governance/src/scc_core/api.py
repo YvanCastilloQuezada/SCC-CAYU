@@ -347,6 +347,7 @@ def create_app(
                     "/v1/design/authorizations": ({"snapshot_id", "snapshot_digest", "authorization_id"}, set()),
                     "/v1/design/verifications": ({"snapshot_id", "snapshot_digest", "authorization_id", "intent_id", "evidence"}, set()),
                     "/v1/design/acceptance": ({"snapshot_id", "snapshot_digest", "result", "evidence"}, set()),
+                    "/v1/design/continuity": ({"project_id", "request_id", "continuity_decision", "evidence_refs"}, set()),
                 }
                 schema = design_schemas.get(path)
                 if schema is None:
@@ -421,12 +422,34 @@ def create_app(
                             acceptor_principal=principal,
                         )
                         if finalized is not None:
-                            result["route_a_a12"] = {
+                            result["route_a_a11"] = {
                                 "verification_id": finalized.verification_id,
                                 "acceptance_id": finalized.acceptance_id,
                                 "phase_evidence_id": finalized.phase_evidence_id,
                                 "phase_digest_sha256": finalized.phase_digest_sha256,
                             }
+                elif path == "/v1/design/continuity":
+                    if not ({"lifecycle:continue", "lifecycle:replan"} & set(principal.permissions)):
+                        raise AuthorizationError("principal lacks lifecycle:continue or lifecycle:replan permission")
+                    database = getattr(design_standard_store, "database", None)
+                    if not isinstance(database, (str, Path)) or str(database) == ":memory:":
+                        raise RuntimeUnavailableError("A12 continuity requires the canonical persistent SCC database")
+                    from .route_a_a12 import finalize_route_a_continuity
+                    finalized = finalize_route_a_continuity(
+                        database=str(database),
+                        project_id=body["project_id"],
+                        request_id=body["request_id"],
+                        continuity_decision=body["continuity_decision"],
+                        evidence_refs=body["evidence_refs"],
+                        actor_principal=principal,
+                    )
+                    result = {
+                        "route_a_a12": {
+                            "continuity_decision": finalized.continuity_decision,
+                            "phase_evidence_id": finalized.phase_evidence_id,
+                            "phase_digest_sha256": finalized.phase_digest_sha256,
+                        }
+                    }
                 else:
                     raise NotFoundError("Design standard route not found")
                 status = "201 Created"
