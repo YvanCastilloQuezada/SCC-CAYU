@@ -27,11 +27,11 @@ def _isolated_db_per_test(tmp_path, monkeypatch):
 
 def test_route_a_phase_sequence_is_enforced():
     ledger = SQLiteRouteALedger(str(REAL_DB))
-    _seed_design_phase(1)
+    digest = _seed_design_phase(1)
     with pytest.raises(RouteALedgerError, match="requires A1 to be ACCEPTED"):
         ledger.accept_design_phase(
             project_id="p1", request_id="r1", phase_id="A2",
-            digest_sha256=_digest(), decided_by="scc",
+            digest_sha256=digest, decided_by="scc",
         )
 
 
