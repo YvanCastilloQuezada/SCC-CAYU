@@ -163,6 +163,7 @@ def finalize_route_a_execution(
     phase_evidence_id = design.record_phase(
         project_id=project_id, route="A", phase=11, status="READY",
         evidence={
+            "request_id": request_id,
             "snapshot_id": snapshot_id,
             "snapshot_digest": snapshot_digest,
             "acceptance_id": acceptance_id,
@@ -395,6 +396,7 @@ def accept_route_a_execution(
     phase_evidence_id = design.record_phase(
         project_id=project_id, route="A", phase=11, status="READY",
         evidence={
+            "request_id": request_id,
             "snapshot_id": snapshot_id,
             "snapshot_digest": snapshot_digest,
             "acceptance_id": acceptance_id,
