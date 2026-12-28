@@ -199,3 +199,91 @@ def test_route_c_advances_only_with_explicit_contracts(tmp_path, principals):
     assert result["route"] == "C"
     assert result["stage"] == 1
 
+
+
+def test_route_a_stage2_is_recovered_only_after_exact_human_transition(tmp_path, principals):
+    from test_preinvestment import sample_input
+    from opc_agents.preinvestment import (
+        ReviewDecision, build_preinvestment_dossier, record_preinvestment_review,
+    )
+    from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+
+    database = tmp_path / "canonical-scc.sqlite3"
+    governance = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    registry = SQLitePreinvestmentStore(database)
+    lifecycle = LifecycleGovernanceService(governance, route_a_store=registry)
+
+    dossier = build_preinvestment_dossier(sample_input())
+    review = record_preinvestment_review(
+        dossier, review_id="REV-LIFECYCLE-STAGE2",
+        decision=ReviewDecision.APPROVED,
+        reviewer_ref="human:owner",
+        reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    persisted = lifecycle.persist_route_a_stage2(
+        dossier_id="DOSSIER-LIFECYCLE-STAGE2",
+        dossier=dossier,
+        review=review,
+    )
+    decision = governance.record_decision(
+        credential="owner", decision_id="DEC-STAGE2",
+        idempotency_key="decision-stage2", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="A", stage=2,
+        dossier_digest_sha256=dossier.digest_sha256, decision="APPROVED",
+        rationale="Human owner approved the exact Stage 2 dossier.",
+    )
+    lifecycle.advance(
+        credential="owner", route="A", dossier=dossier, review=review,
+        decision_id=decision.decision_id, transition_id="TR-STAGE2",
+        idempotency_key="transition-stage2",
+    )
+    lifecycle.bind_route_a_stage2_review_to_decision(
+        credential="owner", review_id=review.review_id,
+        decision_id=decision.decision_id,
+    )
+
+    reopened_registry = SQLitePreinvestmentStore(database)
+    reopened_lifecycle = LifecycleGovernanceService(
+        governance, route_a_store=reopened_registry,
+    )
+    recovered_dossier, recovered_review = reopened_lifecycle.resolve_approved_route_a_stage2(
+        credential="owner",
+        dossier_id=persisted["dossier_id"],
+        review_id=persisted["review_id"],
+        decision_id=decision.decision_id,
+    )
+    assert recovered_dossier == dossier
+    assert recovered_review == review
+
+
+def test_route_a_stage2_recovery_rejects_wrong_decision_binding(tmp_path, principals):
+    from test_preinvestment import sample_input
+    from opc_agents.preinvestment import (
+        ReviewDecision, build_preinvestment_dossier, record_preinvestment_review,
+    )
+    from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+
+    database = tmp_path / "canonical-scc.sqlite3"
+    governance = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    registry = SQLitePreinvestmentStore(database)
+    lifecycle = LifecycleGovernanceService(governance, route_a_store=registry)
+    dossier = build_preinvestment_dossier(sample_input())
+    review = record_preinvestment_review(
+        dossier, review_id="REV-STAGE2-WRONG-DECISION",
+        decision=ReviewDecision.APPROVED,
+        reviewer_ref="human:owner",
+        reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    persisted = lifecycle.persist_route_a_stage2(
+        dossier_id="DOSSIER-STAGE2-WRONG-DECISION",
+        dossier=dossier, review=review,
+    )
+    with pytest.raises(LifecycleServiceError, match="no persisted governance decision binding"):
+        lifecycle.resolve_approved_route_a_stage2(
+            credential="owner", dossier_id=persisted["dossier_id"],
+            review_id=persisted["review_id"], decision_id="DEC-NOT-BOUND",
+        )
