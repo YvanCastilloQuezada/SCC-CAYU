@@ -57,6 +57,7 @@ def create_app(
     workload_principal_resolver: Callable[[dict[str, Any]], AuthenticatedPrincipal | None] | None = None,
     route_c_application: Any | None = None,
     lifecycle_preparation_adapter: Callable[[Any], Any] | None = None,
+    lifecycle_route_resolver: Callable[[str, str], dict[str, Any]] | None = None,
     design_standard_store: Any | None = None,
 ) -> Callable:
     """Create a WSGI app protected by one constant-time checked bearer token.
@@ -103,6 +104,8 @@ def create_app(
         raise ValidationError("workload_principal_resolver must be callable")
     if lifecycle_preparation_adapter is not None and not callable(lifecycle_preparation_adapter):
         raise ValidationError("lifecycle_preparation_adapter must be callable")
+    if lifecycle_route_resolver is not None and not callable(lifecycle_route_resolver):
+        raise ValidationError("lifecycle_route_resolver must be callable")
 
     # Use the canonical SCC HMAC verifier when the deployment provides keys.
     # An explicitly injected resolver remains available for isolated tests.
@@ -355,6 +358,9 @@ def create_app(
                     project_memory=lifecycle_project_memory,
                     copilot_memory=lifecycle_copilot_memory,
                 )
+                route_context = None
+                if lifecycle_route_resolver is not None:
+                    route_context = lifecycle_route_resolver(body["project_id"], request_id)
                 assembled = assembler.assemble(
                     principal_id=principal.principal_id,
                     request_id=request_id,
@@ -366,6 +372,7 @@ def create_app(
                     copilot_session_id=body.get("copilot_session_id"),
                     memory_query=body.get("memory_query"),
                     memory_limit=body.get("memory_limit", 20),
+                    route_context=route_context,
                 )
                 existing = service.store.find_lifecycle_preparation_request(
                     principal_id=principal.principal_id, request_id=request_id,
@@ -393,6 +400,9 @@ def create_app(
                         "preparation_id": prior["preparation_id"],
                         "event_id": existing["event_id"],
                         "context_digest": prior["context_digest"],
+                        "route_id": assembled.route_id,
+                        "route_phase_id": assembled.route_phase_id,
+                        "enterprise_stage": assembled.enterprise_stage,
                         "evidence_digest": prior["evidence_digest"],
                         "readiness": prior["readiness"],
                         "requires_scc_approval": prior["requires_scc_approval"],
@@ -444,6 +454,9 @@ def create_app(
                     "preparation_id": stored["preparation_id"],
                     "event_id": stored["event_id"],
                     "context_digest": assembled.context_digest,
+                    "route_id": assembled.route_id,
+                    "route_phase_id": assembled.route_phase_id,
+                    "enterprise_stage": assembled.enterprise_stage,
                     "evidence_digest": stored["evidence_digest"],
                     "readiness": verified["readiness"],
                     "requires_scc_approval": verified["requires_scc_approval"],
