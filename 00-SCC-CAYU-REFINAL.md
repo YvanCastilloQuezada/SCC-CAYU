@@ -2829,3 +2829,9 @@ El registro conserva el contenido tipado completo, aplica append-only, valida lo
 Pruebas incorporadas: persistencia y reapertura SQLite, rechazo de contenido alterado, rechazo de revisión discordante, binding inmutable y recuperación tras reabrir el registro únicamente con la decisión SCC exacta.
 
 **Estado de validación:** implementación incorporada; CI del HEAD posterior pendiente. No se conecta todavía Stage 3 desde un expediente fabricado ni se declara completa la integración Route A. El siguiente paso, después de CI verde, es conectar el propietario real del workflow Route A para resolver el expediente Stage 2 desde este registro y construir el `BlueprintInput` nativo; luego probar reinicio/reapertura y revisión SCC independiente de Stage 3.
+
+## 24.67 — Conexión Route A Stage 2 → Stage 3 (2026-12-28)
+
+Se incorporó `LifecycleGovernanceService.build_route_a_stage3_blueprint(...)` para cerrar la discontinuidad entre la recuperación durable de Stage 2 y la construcción nativa del Product Blueprint Stage 3. El método resuelve los identificadores exactos de dossier/revisión/decisión, exige el binding persistido a la decisión humana SCC y la transición durable, compara la identidad de proyecto/solicitud con `BlueprintInput`, y sustituye los objetos Stage 2 del input por los objetos recuperados del registro SQLite canónico antes de ejecutar `adapt_route_a_blueprint`.
+
+Este cambio solo conecta el límite de construcción. No crea decisión SCC, no acepta Stage 3, no genera Snapshot ni autorización y no demuestra el ciclo completo. CI y pruebas de integración específicas siguen pendientes.
