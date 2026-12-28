@@ -66,7 +66,7 @@ wheels = [
 [[package]]
 name = "scc-governance"
 version = "0.1.0"
-source = { directory = "../scc_governance" }
+source = { editable = "../scc_governance" }
 
 [package.metadata]
 requires-dist = [
