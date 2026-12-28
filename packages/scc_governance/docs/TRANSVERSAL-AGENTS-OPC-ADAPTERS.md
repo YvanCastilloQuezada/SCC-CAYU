@@ -108,11 +108,22 @@ Después de `record_lifecycle_preparation()` y del read-back exacto mediante `ge
 
 La clave de idempotencia es `lifecycle-preparation:{preparation_id}`; el event ID es determinista. El camino de replay verifica que el contexto y la evidencia coincidan y vuelve a solicitar el enqueue con la misma identidad. Esto cubre la ventana de fallo entre el read-back de preparación y el enqueue: el retry puede completar el enqueue sin volver a ejecutar OPC ni duplicar el evento.
 
-El enqueue solo persiste el evento y las seis entregas PENDING. No ejecuta handlers en HTTP. El event store es compartido con el SCC SQLite canónico. Los handlers no se consideran configurados por el mero hecho de existir el evento; el worker no debe ejecutarlos hasta que el composition root independiente registre sus adaptadores propietarios.
+El enqueue solo persiste el evento y las entregas PENDING seleccionadas por el contrato del tipo de evento. Para `LIFECYCLE_PREPARATION_READY` se crean únicamente tres entregas: `PROJECT_DIRECTOR`, `MEMORY_MANAGER` y `QCID`. No se invocan `AGENT_SELECTOR` ni `PROMPT_DIRECTOR` porque la selección y compilación ya están representadas en la evidencia OPC de preparación; tampoco se invoca `COPILOT`, que requiere una consulta conversacional explícita. No ejecuta handlers en HTTP. El event store es compartido con el SCC SQLite canónico. Los handlers no se consideran configurados por el mero hecho de existir el evento; el worker no debe ejecutarlos hasta que el composition root independiente registre sus adaptadores propietarios.
 
 ### Estado y límites de aceptación
 
-- Implementado: productor idempotente después del read-back, replay que repara enqueue pendiente, event store en la base canónica y prueba API de las seis entregas PENDING.
+- Implementado: productor idempotente después del read-back, replay que repara enqueue pendiente, event store en la base canónica y prueba API de las tres entregas PENDING correspondientes al evento de preparación.
 - Implementado: el test de worker consulta el campo de contrato `agent_role` (no un atributo inexistente `role`).
 - Pendiente: composición de handlers reales en el proceso worker independiente, CLI/supervisión y prueba de recuperación multiproceso en host controlado.
 - No se ha habilitado dispatch de handlers, autorización, CAYU ni ejecución productiva.
+
+
+### Enrutamiento de destinatarios por tipo de evento
+
+El sobre transversal persiste `recipient_roles`, y ese campo participa en el digest semántico de idempotencia. El event store crea filas de entrega solo para esos roles. La lista se valida contra `AGENT_ROLES` y se conserva al reconstruir el evento desde SQLite.
+
+- `LIFECYCLE_PREPARATION_READY` → `PROJECT_DIRECTOR`, `MEMORY_MANAGER`, `QCID`.
+- Los eventos sin una regla registrada conservan temporalmente el fan-out legado de seis roles, para no cambiar silenciosamente los contratos históricos.
+- Los eventos OPC de selección/compilación y las consultas Copilot no se generan automáticamente por la preparación; requieren productores explícitos y sus propios payloads contractuales.
+
+La selección de destinatarios no equivale a composición de handlers: las tres entregas siguen PENDING hasta que un worker independiente tenga adaptadores propietarios registrados. No se ha activado ejecución automática.
