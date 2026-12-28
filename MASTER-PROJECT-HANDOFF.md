@@ -3021,3 +3021,12 @@ This closes the read-after-write integrity gap in the coordinator. It does not y
 Added `finalize_route_a_execution()` as the closeout path after the existing authenticated `POST /v1/design/verifications` and `POST /v1/design/acceptance` operations. It consumes the immutable verification and acceptance IDs, reads both records from the canonical DesignStandard SQLite store, derives the verifier identity only from the persisted verification, and requires the current trusted `design:accept` principal to match the persisted acceptance actor. It validates the exact project/request/Snapshot/authorization/intent scope, the accepted decision, independent actors and QCID lineage, then writes A12 phase evidence and the existing Route A ledger record. It does not create a new endpoint, identity provider, store, queue, authorization, Snapshot or dispatch.
 
 Tests cover successful finalization from independently persisted decision records and rejection when the authenticated finalizer differs from the persisted acceptor. This is a service-level composition contract; a production application caller and cross-process HTTP E2E remain to be demonstrated. The existing all-green CI run #3716 validates the preceding HEAD `8380083`; the new commits require their own CI run.
+
+
+### A12: vinculación con registros canónicos de proyecto y ejecución — 2026-12-28
+
+Se reforzó `finalize_route_a_execution()` para no aceptar el `project_id` como una etiqueta aislada: recupera el Snapshot con la pareja exacta `snapshot_id + project_id`, exige `route == A` y digest coincidente, y lee autorización e intent desde `ExecutionGovernanceStore`. Ambos registros deben pertenecer al mismo proyecto, consumir el mismo Snapshot/digest y el intent debe referenciar la autorización indicada. Se adaptaron las pruebas del finalizador para representar esos registros canónicos.
+
+Commits: `f8b44c5a1194a6d2ec5ea80f3c1c77b852eaeee4` (código), `c230fbabef5b225e3e270adfaed1f9938b450129` (pruebas). CI #3720 terminó 4/4 SUCCESS para su commit de código anterior, pero no valida estos cambios nuevos.
+
+**Brecha restante:** el `request_id` todavía se recibe como parámetro y el vínculo exacto entre esa solicitud y el Snapshot debe comprobarse contra A10/A11. No declarar A12 completo ni conectar el finalizador al endpoint HTTP hasta cerrar esa relación con evidencia persistida. No se creó endpoint ni autoridad nueva; producción permanece deshabilitada.
