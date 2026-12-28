@@ -102,7 +102,11 @@ class TransversalAgentEventStore:
     def publish(self,event):
         obj=asdict(event); obj["artifact_refs"]=list(event.artifact_refs); obj["evidence_refs"]=list(event.evidence_refs)
         raw=json.dumps(obj,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)
-        digest=hashlib.sha256(raw.encode()).hexdigest(); now=datetime.now(timezone.utc).isoformat()
+        # Creation time is metadata, not semantic event identity. A retry that
+        # reconstructs the same event may receive a fresh timestamp.
+        canonical=dict(obj); canonical.pop("created_at",None)
+        canonical_raw=json.dumps(canonical,ensure_ascii=False,sort_keys=True,separators=(",",":"),allow_nan=False)
+        digest=hashlib.sha256(canonical_raw.encode()).hexdigest(); now=datetime.now(timezone.utc).isoformat()
         with self._db() as c:
             c.execute("BEGIN IMMEDIATE")
             old=c.execute("SELECT envelope_digest FROM transversal_agent_events WHERE idempotency_key=?",(event.idempotency_key,)).fetchone()
