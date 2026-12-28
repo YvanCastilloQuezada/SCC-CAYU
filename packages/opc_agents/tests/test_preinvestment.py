@@ -220,3 +220,89 @@ def test_stage2_rejects_stage1_from_another_project():
             preliminary_study_dossier=wrong_dossier,
             preliminary_study_review=wrong_review,
         ))
+
+
+def test_stage2_dossier_and_review_survive_sqlite_reopen(tmp_path):
+    from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+
+    dossier = build_preinvestment_dossier(sample_input())
+    review = record_preinvestment_review(
+        dossier, review_id="REV-STAGE2-STORE",
+        decision=ReviewDecision.APPROVED,
+        reviewer_ref="scc-reviewer:stage2",
+        reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    database = tmp_path / "canonical-scc.sqlite3"
+    first = SQLitePreinvestmentStore(database)
+    first.put_dossier("DOSSIER-STAGE2-STORE", dossier)
+    first.put_review("DOSSIER-STAGE2-STORE", review)
+
+    reopened = SQLitePreinvestmentStore(database)
+    assert reopened.get_dossier("DOSSIER-STAGE2-STORE") == dossier
+    assert reopened.get_review(review.review_id) == review
+    assert reopened.get_dossier_for_review(review.review_id) == dossier
+    assert reopened.get_dossier_by_scope(
+        project_id=dossier.project_id,
+        request_id=dossier.request_id,
+        digest_sha256=dossier.digest_sha256,
+    ) == dossier
+
+
+def test_stage2_store_rejects_changed_content_and_review_scope(tmp_path):
+    from opc_agents.preinvestment_store import (
+        PreinvestmentStoreError, SQLitePreinvestmentStore,
+    )
+
+    dossier = build_preinvestment_dossier(sample_input())
+    review = record_preinvestment_review(
+        dossier, review_id="REV-STAGE2-STORE-NEG",
+        decision=ReviewDecision.APPROVED,
+        reviewer_ref="scc-reviewer:stage2",
+        reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    store = SQLitePreinvestmentStore(tmp_path / "canonical-scc.sqlite3")
+    store.put_dossier("DOSSIER-STAGE2-STORE-NEG", dossier)
+
+    with pytest.raises(PreinvestmentStoreError, match="integrity verification"):
+        store.put_dossier(
+            "DOSSIER-STAGE2-STORE-NEG",
+            replace(dossier, idea="changed after approval"),
+        )
+    with pytest.raises(PreinvestmentStoreError, match="does not match"):
+        store.put_review(
+            "DOSSIER-STAGE2-STORE-NEG",
+            replace(review, decision=ReviewDecision.REJECTED.value),
+        )
+
+
+def test_stage2_review_decision_binding_is_immutable(tmp_path):
+    from opc_agents.preinvestment_store import (
+        PreinvestmentStoreError, SQLitePreinvestmentStore,
+    )
+
+    dossier = build_preinvestment_dossier(sample_input())
+    review = record_preinvestment_review(
+        dossier, review_id="REV-STAGE2-BIND",
+        decision=ReviewDecision.APPROVED,
+        reviewer_ref="scc-reviewer:stage2",
+        reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    store = SQLitePreinvestmentStore(tmp_path / "canonical-scc.sqlite3")
+    store.put_dossier("DOSSIER-STAGE2-BIND", dossier)
+    store.put_review("DOSSIER-STAGE2-BIND", review)
+    binding = {
+        "review_id": review.review_id,
+        "decision_id": "SCC-DECISION-STAGE2-1",
+        "decision_record_digest_sha256": "a" * 64,
+        "created_at": "2026-12-28T00:00:00+00:00",
+    }
+    store.bind_review_decision(**binding)
+    assert store.get_review_decision_binding(review.review_id) == binding
+    store.bind_review_decision(**binding)
+    with pytest.raises(PreinvestmentStoreError, match="already bound"):
+        store.bind_review_decision(
+            review_id=review.review_id,
+            decision_id="SCC-DECISION-STAGE2-2",
+            decision_record_digest_sha256="b" * 64,
+            created_at="2026-12-28T00:01:00+00:00",
+        )
