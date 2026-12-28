@@ -116,8 +116,12 @@ class LifecycleContextAssembler:
         if digest != row["content_digest_sha256"]:
             raise LifecycleContextError("persisted project intake digest is invalid")
         route = row["lifecycle_route"]
-        if row["status"] != "ROUTE_SELECTED" or route not in {"A", "B", "C"}:
-            raise LifecycleContextError("project intake has no approved A/B/C route selection")
+        if (
+            row["status"] != "ROUTE_SELECTED" or route not in {"A", "B", "C"}
+            or content.get("status") != row["status"]
+            or content.get("lifecycle_route") != route
+        ):
+            raise LifecycleContextError("project intake has no consistent selected A/B/C route")
         phase_by_route = {
             "A": "ESPECIFICACION_LINEA_BASE",
             "B": "ARQUITECTURA_PLAN_OBJETIVO",
