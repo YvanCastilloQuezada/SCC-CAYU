@@ -130,6 +130,17 @@ class TransversalAgentEventStore:
     def list_deliveries(self,event_id):
         with self._db() as c: rows=c.execute("SELECT * FROM transversal_agent_deliveries WHERE event_id=? ORDER BY agent_role",(event_id,)).fetchall()
         return tuple(AgentDelivery(r["event_id"],r["agent_role"],r["state"],r["attempt"],json.loads(r["output_json"]),r["error"]) for r in rows)
+    def list_pending_event_ids(self, *, limit: int = 20) -> tuple[str, ...]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 500:
+            raise TransversalAgentError("limit must be between 1 and 500")
+        with self._db() as c:
+            rows = c.execute(
+                """SELECT DISTINCT event_id FROM transversal_agent_deliveries
+                   WHERE state='PENDING' ORDER BY event_id LIMIT ?""",
+                (limit,),
+            ).fetchall()
+        return tuple(row["event_id"] for row in rows)
+
     def claim(self,event_id,role):
         with self._db() as c:
             c.execute("BEGIN IMMEDIATE")
@@ -175,13 +186,13 @@ class TransversalAgentCoordinator:
         """Persist the event and six PENDING deliveries; never execute handlers inline."""
         return self.store.publish(event)
 
-    def dispatch_pending(self,event_id: str,max_workers=6):
-        """Run pending deliveries from a worker context, outside the lifecycle HTTP request."""
+    def dispatch_pending(self,event_id: str,max_workers=6, *, retry_failed: bool = False):
+        """Run pending deliveries outside HTTP; FAILED work requires explicit retry."""
         if isinstance(max_workers,bool) or not isinstance(max_workers,int) or not 1<=max_workers<=6: raise TransversalAgentError("max_workers must be 1..6")
         event=self.store.get_event(event_id); deliveries=self.store.list_deliveries(event_id); futures={}
         with ThreadPoolExecutor(max_workers=max_workers,thread_name_prefix="scc-agent") as pool:
             for d in deliveries:
-                if d.state not in {"PENDING","FAILED"}: continue
+                if d.state != "PENDING" and not (retry_failed and d.state == "FAILED"): continue
                 handler=self.handlers.get(d.agent_role)
                 # A missing owner adapter is a configuration failure, not work
                 # that should be retried on every worker poll. Keep the first
