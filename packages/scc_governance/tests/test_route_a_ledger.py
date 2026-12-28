@@ -401,3 +401,118 @@ def test_route_a_direct_ledger_accept_cannot_bypass_a1_to_a7_evidence_gate():
             project_id="p1", request_id="r1", phase_id="A1",
             digest_sha256=_digest(), decided_by="scc",
         )
+
+
+def test_a9_and_a10_require_exact_persisted_execution_and_results_evidence(tmp_path, monkeypatch):
+    import json
+    from types import SimpleNamespace
+    import scc_core.execution_governance as execution_governance
+    import scc_core.design_standard as design_standard
+
+    database = str(tmp_path / "route-a-a9-a10.sqlite3")
+    ledger = SQLiteRouteALedger(database)
+    project_id, request_id = "project-a9-a10", "request-a9-a10"
+    for phase_id in ROUTE_A_PHASE_IDS[:7]:
+        ledger._accept_verified(
+            project_id=project_id, request_id=request_id, phase_id=phase_id,
+            digest_sha256="a" * 64, decided_by="scc",
+        )
+    auth_evidence = {
+        "snapshot_id": "snapshot-a8",
+        "snapshot_digest": "b" * 64,
+        "authorization_id": "authorization-a8",
+        "request_id": request_id,
+    }
+    auth_json = json.dumps(auth_evidence, sort_keys=True, separators=(",", ":"))
+    ledger._accept_verified(
+        project_id=project_id, request_id=request_id, phase_id="A8",
+        digest_sha256="c" * 64, decided_by="scc", evidence_json=auth_json,
+    )
+    authorization = SimpleNamespace(
+        authorization_id="authorization-a8", project_id=project_id,
+        plan_id="plan-a8", task_id="task-a8", snapshot_id="snapshot-a8",
+        snapshot_digest_sha256="b" * 64, request_digest="d" * 64,
+        decision="ALLOW", revoked_at=None,
+    )
+    intent = SimpleNamespace(
+        state="SUCCEEDED", project_id=project_id,
+        authorization_id="authorization-a8", plan_id="plan-a8",
+        task_id="task-a8", runtime_name="cayu",
+        runtime_execution_id="task-a8", request_digest="d" * 64,
+        fencing_token=4, submission_worker_id="cayu-worker-authenticated",
+    )
+
+    class FakeExecutionGovernance:
+        def __init__(self, database):
+            assert database == database_path
+
+        def get_authorization(self, authorization_id):
+            assert authorization_id == authorization.authorization_id
+            return authorization
+
+        def get_intent(self, intent_id):
+            assert intent_id == "intent-a9"
+            return intent
+
+    database_path = database
+    monkeypatch.setattr(execution_governance, "ExecutionGovernanceStore", FakeExecutionGovernance)
+    a9_evidence = {
+        "authorization_id": "authorization-a8", "intent_id": "intent-a9",
+        "task_id": "task-a8", "runtime_name": "cayu",
+        "runtime_execution_id": "task-a8", "request_digest": "d" * 64,
+        "executor_id": "cayu-worker-authenticated", "fencing_token": 4,
+        "evidence_refs": ["cayu:task-a8", "scc:intent-a9"],
+    }
+    a9 = ledger.accept_dispatch_phase(
+        project_id=project_id, request_id=request_id,
+        evidence=a9_evidence, decided_by="scc-independent-reviewer",
+    )
+    assert a9.phase_id == "A9"
+    assert json.loads(a9.evidence_json) == a9_evidence
+
+    evidence_digest = "sha256:" + "e" * 64
+    class FakeDesignStandard:
+        def __init__(self, database):
+            assert database == database_path
+
+        def get_execution_verification(self, *, verification_id):
+            assert verification_id == "verification-a10"
+            return {
+                "verification_id": verification_id,
+                "snapshot_id": "snapshot-a8",
+                "snapshot_digest": "b" * 64,
+                "authorization_id": "authorization-a8",
+                "intent_id": "intent-a9",
+                "verified_by": "execution-verifier",
+                "evidence": {
+                    "receipt_ref": "cayu-evidence:intent-a9",
+                    "evidence_digest": evidence_digest,
+                },
+            }
+
+    monkeypatch.setattr(design_standard, "DesignStandardStore", FakeDesignStandard)
+    a10_evidence = {
+        "verification_id": "verification-a10",
+        "authorization_id": "authorization-a8",
+        "intent_id": "intent-a9",
+        "snapshot_id": "snapshot-a8",
+        "snapshot_digest": "b" * 64,
+        "receipt_ref": "cayu-evidence:intent-a9",
+        "evidence_digest": evidence_digest,
+        "evidence_refs": ["cayu-evidence:intent-a9"],
+        "task_id": "task-a8",
+        "runtime_execution_id": "task-a8",
+        "request_digest": "d" * 64,
+    }
+    a10 = ledger.accept_results_phase(
+        project_id=project_id, request_id=request_id,
+        evidence=a10_evidence, decided_by="scc-results-reviewer",
+    )
+    replay = ledger.accept_results_phase(
+        project_id=project_id, request_id=request_id,
+        evidence=a10_evidence, decided_by="scc-results-reviewer",
+    )
+    assert a10.phase_id == "A10"
+    assert replay == a10
+    assert json.loads(a10.evidence_json) == a10_evidence
+
