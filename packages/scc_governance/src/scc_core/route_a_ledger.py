@@ -347,6 +347,9 @@ class SQLiteRouteALedger:
                 or decision["request_id"] != request_id
                 or decision["route"] != "A"
                 or decision["stage"] != 5
+                or decision["phase_id"] != "route_a.canonical.a5.v1"
+                or decision["sequence_id"] != "route_a.canonical.v1"
+                or decision["digest_version"] < 2
                 or decision["dossier_digest_sha256"] != actual_evidence_digest
                 or decision["actor_id"] != decided_by
             ):
@@ -368,6 +371,9 @@ class SQLiteRouteALedger:
             ).encode("utf-8")).hexdigest()
             if (
                 transition_digest != transition["transition_digest_sha256"]
+                or transition["phase_id"] != "route_a.canonical.a5.v1"
+                or transition["sequence_id"] != "route_a.canonical.v1"
+                or transition["digest_version"] < 2
                 or transition["approval_record_digest_sha256"] != decision["record_digest_sha256"]
                 or transition["actor_id"] != decision["actor_id"]
             ):
