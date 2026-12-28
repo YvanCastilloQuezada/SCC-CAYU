@@ -421,3 +421,33 @@ def test_route_b_lifecycle_fails_closed_without_canonical_store(tmp_path):
             decision_id="DEC-B", transition_id="TR-B",
             idempotency_key="TR-B-IDEM",
         )
+
+
+def test_route_b_store_resolves_exact_scope_and_rejects_ambiguous_versions(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    store.put_dossier("dossier-b1", dossier)
+    assert store.get_dossier_by_scope(
+        project_id=dossier.project_id, request_id=dossier.request_id, stage=1,
+    ) == dossier
+    with pytest.raises(RouteBStoreError, match="multiple dossier versions"):
+        changed = build_route_b_dossier(stage_input(
+            1, product_version="v2.4.2",
+        ))
+        store.put_dossier("dossier-b1-v2", changed)
+        store.get_dossier_by_scope(
+            project_id=dossier.project_id, request_id=dossier.request_id, stage=1,
+        )
+
+
+def test_route_b_store_lists_only_reviews_verified_against_selected_dossier(tmp_path):
+    from opc_agents.route_b_store import SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    store.put_dossier("dossier-b1", dossier)
+    store.put_review("dossier-b1", review)
+    assert store.list_reviews_for_dossier("dossier-b1") == (review,)
