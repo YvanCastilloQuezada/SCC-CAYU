@@ -566,3 +566,18 @@ Se añadió una prueba de integración que usa SCC HTTP en proceso independiente
 Se retiró el test heredado `test_specification_engineering_e2e.py`: dependía de `SpecificationBundleStore` y simulaba aceptaciones/recibos sin ejecutar SCC ni CAYU. No se contabiliza como E2E válida.
 
 No existe un segundo almacén de bundles. El flujo operativo utiliza ArtifactStore CAYU y DesignStandardStore/SQLite SCC. La nueva prueba multiproceso cubre exclusivamente la publicación autenticada de `REQUIREMENTS_SPECIFICATION` en DRAFT y su readback; no demuestra todavía aprobación, Snapshot, autorización ni aceptación.
+
+
+## 9. Restricción de recuperación de tareas CAYU con creación declarada
+
+La integración de recuperación debe respetar una restricción explícita de CAYU 0.28.0:
+
+- `TaskCreationOperation` exige una tarea raíz ordinaria y su digest rechaza `restartable=True`.
+- La API de recuperación de worker puede reencolar tareas solo si la tarea fue creada como restartable, pero esa propiedad no puede introducirse en la misma creación declarada/idempotente que conserva el recibo de operación.
+- No se permite eludir esta validación, mutar la tarea después de crearla, omitir el recibo nativo ni crear una segunda tarea para simular continuidad.
+
+**Estado:** recuperación después de reinicio completo y replay terminal `SUCCEEDED` aprobada en CI en el corte documentado del expediente E2E. Recuperación de worker perdido durante ejecución activa: BLOQUEADA por falta de un contrato upstream que combine creación declarada exacta e idempotencia con reinicio durable y fencing.
+
+**Criterio para reabrir:** CAYU debe ofrecer un contrato de creación/operación versionado que permita declarar restartability sin perder la semántica de operación exacta, o un mecanismo equivalente de recuperación que conserve el mismo task ID, journal, receipt, generación de claim y digest. La conformidad debe probarse primero contra el TaskStore nativo de CAYU 0.28.x; después se integra en el worker SCC-CAYU y se demuestra en E2E de tres procesos.
+
+Hasta entonces, la matriz mantiene recuperación activa como brecha PARCIAL/PENDIENTE; no se cuenta como capacidad cubierta por la mera existencia de `restart_abandoned=True` en el worker.
