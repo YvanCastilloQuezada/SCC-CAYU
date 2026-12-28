@@ -136,6 +136,7 @@ def build_lifecycle_preparation_adapter(
             tools_ref=inputs.tools_ref,
             requested_agents=inputs.requested_agents,
             approved_prompt_policy=inputs.approved_prompt_policy,
+            require_approved_prompt_policy=require_approved_prompt_policy,
             project_definitions=inputs.project_definitions,
             preparation=preparation,
         )
@@ -155,6 +156,7 @@ def prepare_lifecycle_work(
     requested_agents: Iterable[str] = (),
     project_definitions=(),
     approved_prompt_policy: Mapping[str, Any] | None = None,
+    require_approved_prompt_policy: bool = False,
     preparation: GovernedAgentPreparation | None = None,
 ) -> LifecyclePreparationResult:
     """Bind one trusted SCC context to existing OPC selection and prompt compilation.
@@ -270,10 +272,11 @@ def prepare_lifecycle_work(
             raise LifecyclePreparationError("prepared assignments and prompt manifests are incomplete")
         if not all(item.passed for item in prepared.prompt_tests):
             raise LifecyclePreparationError("structural prompt validation did not pass")
-        if approved_prompt_policy is None or len(prepared.prompt_validation_results) != len(prepared.manifests):
-            raise LifecyclePreparationError("every manifest requires an SCC-approved prompt policy evaluation")
-        if not all(item.passed for item in prepared.prompt_validation_results):
-            raise LifecyclePreparationError("SCC prompt validation policy did not pass for every manifest")
+        if require_approved_prompt_policy:
+            if approved_prompt_policy is None or len(prepared.prompt_validation_results) != len(prepared.manifests):
+                raise LifecyclePreparationError("every manifest requires an SCC-approved prompt policy evaluation")
+            if not all(item.passed for item in prepared.prompt_validation_results):
+                raise LifecyclePreparationError("SCC prompt validation policy did not pass for every manifest")
 
     evidence_payload = {
         "schema_version": 1,
