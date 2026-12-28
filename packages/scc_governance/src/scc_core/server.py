@@ -65,6 +65,13 @@ def create_deployment_app(
         from .dev_identity import build_development_principal_resolver_from_env
         principal_resolver = build_development_principal_resolver_from_env()
     from .lifecycle_context import LifecycleContextAssembler
+    transversal_coordinator = None
+    if lifecycle_preparation_adapter is not None:
+        from .transversal_agents import (
+            TransversalAgentCoordinator, TransversalAgentEventStore,
+        )
+        transversal_store = TransversalAgentEventStore(database_path)
+        transversal_coordinator = TransversalAgentCoordinator(transversal_store, {})
     route_resolver = (
         lambda project_id, request_id: LifecycleContextAssembler.resolve_preparation_route(
             database_path, project_id=project_id, request_id=request_id,
@@ -77,6 +84,7 @@ def create_deployment_app(
         route_c_application=route_c_application,
         lifecycle_preparation_adapter=lifecycle_preparation_adapter,
         lifecycle_route_resolver=route_resolver,
+        transversal_event_coordinator=transversal_coordinator,
     )
 
     def app(environ: dict[str, Any], start_response: Callable):
