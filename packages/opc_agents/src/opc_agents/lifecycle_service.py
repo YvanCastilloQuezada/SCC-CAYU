@@ -5,7 +5,7 @@ Governance Gate. Route C uses twelve explicit, digest-bound integrated phase con
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping
 
 from .delivery_lifecycle import (
@@ -314,6 +314,52 @@ class LifecycleGovernanceService:
             return dossier, review
         except (GovernanceError, ValueError, TypeError) as exc:
             raise LifecycleServiceError(f"approved Stage 2 recovery failed: {exc}") from exc
+
+    def build_route_a_stage3_blueprint(
+        self,
+        *,
+        credential: str,
+        dossier_id: str,
+        review_id: str,
+        decision_id: str,
+        bundle: Any,
+        native_input: Any,
+    ) -> Any:
+        """Build Route A Stage 3 only from the exact durable, SCC-approved Stage 2.
+
+        The caller supplies the remaining native BlueprintInput context. Stage 2
+        dossier/review objects are always recovered from the canonical SQLite
+        registry after re-verifying the exact human SCC decision and transition;
+        caller-supplied Stage 2 objects are never trusted.
+        """
+        from .product_blueprint import BlueprintInput
+        from .specification_route_adapters import adapt_route_a_blueprint
+
+        if not isinstance(native_input, BlueprintInput):
+            raise LifecycleServiceError("Route A Stage 3 requires native BlueprintInput")
+        dossier, review = self.resolve_approved_route_a_stage2(
+            credential=credential,
+            dossier_id=dossier_id,
+            review_id=review_id,
+            decision_id=decision_id,
+        )
+        if (native_input.project_id, native_input.request_id) != (
+            dossier.project_id, dossier.request_id
+        ):
+            raise LifecycleServiceError(
+                "Route A Stage 3 input differs from the recovered Stage 2 project/request"
+            )
+        bound_input = replace(
+            native_input,
+            preinvestment_dossier=dossier,
+            preinvestment_review=review,
+        )
+        try:
+            return adapt_route_a_blueprint(bundle, bound_input)
+        except (TypeError, ValueError) as exc:
+            raise LifecycleServiceError(
+                f"Route A Stage 3 native Blueprint construction failed: {exc}"
+            ) from exc
 
     def authorize_route_c_stage_11(self, **authorization_inputs: Any) -> RouteCAuthorizationResult:
         """Prepare the SCC authorization and intent needed to build final C11.
