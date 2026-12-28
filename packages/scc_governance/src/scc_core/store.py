@@ -1144,7 +1144,8 @@ class SQLiteStore:
         if not isinstance(resource_id, str) or not resource_id.strip():
             raise ValidationError("resource_id must be a non-empty string")
         if not isinstance(resource_type, str) or resource_type not in {
-            "project_profile_revision", "preparation_bundle_revision"
+            "project_profile_revision", "preparation_bundle_revision",
+            "prompt_validation_policy_revision"
         }:
             raise ValidationError("unsupported governance decision resource_type")
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:
