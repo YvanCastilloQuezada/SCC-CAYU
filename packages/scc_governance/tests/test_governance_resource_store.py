@@ -192,3 +192,40 @@ def test_readback_detects_persisted_revision_digest_tampering(tmp_path):
             resource_id="profile-tamper",
             revision=revision["revision"],
         )
+
+
+def test_prompt_validation_policy_uses_same_immutable_revision_registry(tmp_path):
+    canonical, project, resources = setup_store(tmp_path)
+    result = resources.create_revision(
+        project_id=project.project_id,
+        resource_type="prompt_validation_policy_revision",
+        resource_id="prompt-policy-main",
+        content={"schema_version": "1.0.0", "policy_id": "policy-main"},
+    )
+    assert result["revision"] == 1
+    assert resources.resolve_current(
+        project.project_id, "prompt_validation_policy_revision", "prompt-policy-main"
+    )["content_digest"] == result["content_digest"]
+    assert resources.validate_revision(
+        project_id=project.project_id,
+        resource_type="prompt_validation_policy_revision",
+        resource_id="prompt-policy-main",
+        revision=1,
+    )["content"]["policy_id"] == "policy-main"
+
+
+def test_prompt_policy_revision_type_is_isolated_from_other_resource_types(tmp_path):
+    _, project, resources = setup_store(tmp_path)
+    policy = resources.create_revision(
+        project_id=project.project_id,
+        resource_type="prompt_validation_policy_revision",
+        resource_id="same-id",
+        content={"kind": "policy"},
+    )
+    profile = resources.create_revision(
+        project_id=project.project_id,
+        resource_type="project_profile_revision",
+        resource_id="same-id",
+        content={"kind": "profile"},
+    )
+    assert policy["revision"] == profile["revision"] == 1
