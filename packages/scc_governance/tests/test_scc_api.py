@@ -306,6 +306,62 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(foreign["status"], "404 Not Found")
         self.assertEqual(body["error"], "Copilot session not found")
 
+    def test_copilot_http_binds_session_to_verified_selected_request(self):
+        import hashlib
+        import json
+        import sqlite3
+
+        _, project = self.request("POST", "/v1/projects", {"name": "Copilot request scope"})
+        intake = {
+            "project_id": project["project_id"],
+            "request_id": "request-copilot-001",
+            "status": "ROUTE_SELECTED",
+            "lifecycle_route": "C",
+        }
+        encoded = json.dumps(intake, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        with sqlite3.connect(self.service.store.database) as db:
+            db.execute("""
+                CREATE TABLE scc_project_intakes (
+                    intake_id TEXT PRIMARY KEY, project_id TEXT NOT NULL,
+                    request_id TEXT NOT NULL, lifecycle_route TEXT NOT NULL,
+                    status TEXT NOT NULL, content_json TEXT NOT NULL,
+                    content_digest_sha256 TEXT NOT NULL, created_at TEXT NOT NULL,
+                    UNIQUE(project_id, request_id)
+                )
+            """)
+            db.execute(
+                "INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?,?,?)",
+                ("intake-copilot-1", project["project_id"], "request-copilot-001",
+                 "C", "ROUTE_SELECTED", encoded, digest, "2026-12-28T00:00:00+00:00"),
+            )
+        sessions = SCCCopilotSessionService(
+            copilot=type("FakeCopilot", (), {
+                "respond": lambda self, message, *, history=(): CopilotResponse("ok", (), 1)
+            })(),
+            memory=CopilotMemoryStore(self.service.store.database),
+        )
+        self.app = create_app(
+            self.service, "unit-test-token", copilot_sessions=sessions,
+            principal_resolver=trusted_test_resolver,
+        )
+        created, body = self.request(
+            "POST", "/v1/copilot/sessions",
+            {"title": "Request-bound", "project_id": project["project_id"],
+             "request_id": "request-copilot-001"},
+            principal="user-a",
+        )
+        self.assertEqual(created["status"], "201 Created")
+        self.assertEqual(body["request_id"], "request-copilot-001")
+        rejected, error = self.request(
+            "POST", "/v1/copilot/sessions",
+            {"title": "Unbound", "project_id": project["project_id"],
+             "request_id": "request-does-not-exist"},
+            principal="user-a",
+        )
+        self.assertEqual(rejected["status"], "404 Not Found")
+        self.assertIn("request", error["error"])
+
     def test_copilot_http_rejects_untyped_or_unprivileged_principals(self):
         class FakeCopilot:
             def respond(self, message, *, history=()):
