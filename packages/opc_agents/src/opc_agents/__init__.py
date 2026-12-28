@@ -287,3 +287,23 @@ from .project_intake_store import (
 )
 
 __all__ += ["ProjectIntakeStoreError", "SQLiteProjectIntakeStore"]
+\n\nfrom .route_a_prefeasibility import (
+    PrefeasibilityEvidenceStatus, PrefeasibilityDimensionStatus,
+    PrefeasibilityRecommendation, PrefeasibilityReviewDecision,
+    PrefeasibilityEvidence, PrefeasibilityDimension, RouteAPrefeasibilityInput,
+    RouteAPrefeasibilityDossier, RouteAPrefeasibilityReview,
+    RouteAPrefeasibilityError, build_route_a_prefeasibility_dossier,
+    record_route_a_prefeasibility_review, verify_route_a_prefeasibility_dossier,
+    verify_route_a_prefeasibility_review,
+)
+
+__all__ += [
+    "PrefeasibilityEvidenceStatus", "PrefeasibilityDimensionStatus",
+    "PrefeasibilityRecommendation", "PrefeasibilityReviewDecision",
+    "PrefeasibilityEvidence", "PrefeasibilityDimension", "RouteAPrefeasibilityInput",
+    "RouteAPrefeasibilityDossier", "RouteAPrefeasibilityReview",
+    "RouteAPrefeasibilityError", "build_route_a_prefeasibility_dossier",
+    "record_route_a_prefeasibility_review", "verify_route_a_prefeasibility_dossier",
+    "verify_route_a_prefeasibility_review",
+]
+
