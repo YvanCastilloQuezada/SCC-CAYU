@@ -68,6 +68,22 @@ def test_missing_handler_is_not_success(tmp_path):
     out=TransversalAgentCoordinator(TransversalAgentEventStore(tmp_path/"scc.sqlite3"),{}).publish_and_dispatch(make_event())
     assert len(out)==6 and all(x.state=="FAILED" for x in out)
 
+def test_missing_handler_failure_is_not_retried_until_adapter_is_registered(tmp_path):
+    store=TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    coordinator=TransversalAgentCoordinator(store,{})
+    first=coordinator.publish_and_dispatch(make_event())
+    copilot=next(x for x in first if x.agent_role=="COPILOT")
+    assert copilot.state=="FAILED" and copilot.attempt==1
+
+    second=coordinator.dispatch_pending("e1")
+    copilot=next(x for x in second if x.agent_role=="COPILOT")
+    assert copilot.state=="FAILED" and copilot.attempt==1
+
+    coordinator.handlers["COPILOT"]=lambda event: {"event_id":event.event_id}
+    third=coordinator.dispatch_pending("e1")
+    copilot=next(x for x in third if x.agent_role=="COPILOT")
+    assert copilot.state=="SUCCEEDED" and copilot.attempt==2
+
 @pytest.mark.parametrize("changes", [{"route_id":"D"},{"enterprise_stage":13},{"lifecycle_stage_id":"A11"}])
 def test_invalid_event_dimensions_are_rejected(changes):
     with pytest.raises(TransversalAgentError): make_event(**changes)
