@@ -293,5 +293,5 @@ def test_bundle_store_rejects_tampered_payload_on_idempotent_retry(tmp_path):
             ('{"tampered": true}', bundle.bundle_digest),
         )
 
-    with pytest.raises(SpecificationBundleStoreError, match="payload persistido|contenido no corresponde"):
+    with pytest.raises(SpecificationBundleStoreError, match="payload no contiene|contenido no corresponde"):
         store.persist(bundle)
