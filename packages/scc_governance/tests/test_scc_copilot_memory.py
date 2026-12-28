@@ -282,5 +282,55 @@ class CopilotMemoryStoreTests(unittest.TestCase):
         self.assertIsNone(legacy.request_id)
 
 
+    def test_idempotent_turn_replays_response_without_second_model_call(self):
+        class FakeCopilot:
+            def __init__(self):
+                self.calls = 0
+
+            def respond(self, message, *, history=(), project_id=None):
+                self.calls += 1
+                return CopilotResponse("Respuesta única", (), 1)
+
+        copilot = FakeCopilot()
+        sessions = SCCCopilotSessionService(copilot=copilot, memory=self.memory)
+        first = sessions.respond(
+            session_id=self.session.session_id, principal_id="user-a",
+            user_message="Consulta única", idempotency_key="turn-001",
+        )
+        replay = sessions.respond(
+            session_id=self.session.session_id, principal_id="user-a",
+            user_message="Consulta única", idempotency_key="turn-001",
+        )
+        self.assertEqual(first.content, "Respuesta única")
+        self.assertEqual(replay.content, "Respuesta única")
+        self.assertEqual(copilot.calls, 1)
+        history = self.memory.get_history(
+            session_id=self.session.session_id, principal_id="user-a"
+        )
+        self.assertEqual([item.role for item in history], ["user", "assistant"])
+
+    def test_idempotent_turn_rejects_key_reuse_with_different_content(self):
+        self.memory.begin_turn(
+            session_id=self.session.session_id, principal_id="user-a",
+            idempotency_key="turn-002", user_message="Original",
+        )
+        with self.assertRaises(ConflictError):
+            self.memory.begin_turn(
+                session_id=self.session.session_id, principal_id="user-a",
+                idempotency_key="turn-002", user_message="Alterado",
+            )
+
+    def test_idempotent_turn_does_not_reexecute_an_incomplete_claim(self):
+        self.memory.begin_turn(
+            session_id=self.session.session_id, principal_id="user-a",
+            idempotency_key="turn-003", user_message="En proceso",
+        )
+        with self.assertRaises(ConflictError):
+            self.memory.begin_turn(
+                session_id=self.session.session_id, principal_id="user-a",
+                idempotency_key="turn-003", user_message="En proceso",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
