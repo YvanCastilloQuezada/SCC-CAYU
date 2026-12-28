@@ -1,7 +1,7 @@
 """Governed lifecycle contracts for canonical routes A, B and C.
 
 Route A exposes twelve phase slots. A1-A10 use dossier/review contracts;
-A11/A12 are explicit dedicated SCC authorization and independent acceptance
+A8/A11/A12 are dedicated SCC authorization, QCID acceptance and continuity gates
 gates, intentionally excluded from generic dossier/review advancement.
 This service does not execute CAYU tasks or authorize external side effects.
 """
