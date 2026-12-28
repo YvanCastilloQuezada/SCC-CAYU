@@ -515,3 +515,86 @@ def test_route_a_governance_ledger_accepts_canonical_stages_11_and_12(store):
 def test_route_a_governance_rejects_stage_thirteen(store):
     with pytest.raises(GovernanceError, match="outside the selected lifecycle route"):
         record(store, route="A", stage=13)
+
+
+
+def test_phase_identity_is_persisted_and_bound_to_decision_and_transition(store):
+    from opc_agents.phase_identity import canonical_route_a
+
+    identity = canonical_route_a(1)
+    decision = record(
+        store, decision_id="DEC-CANON-A1", idempotency_key="idem-CANON-A1",
+        phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+    )
+    assert decision.phase_id == identity.phase_id
+    assert decision.sequence_id == identity.sequence_id
+    assert decision.digest_version == 2
+    transition = store.commit_transition(
+        credential="human-approve", transition_id="TR-CANON-A1",
+        idempotency_key="transition-CANON-A1", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+        phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+    )
+    assert transition["phase_id"] == identity.phase_id
+    assert transition["sequence_id"] == identity.sequence_id
+    assert transition["digest_version"] == 2
+    assert store.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    )[0]["phase_id"] == identity.phase_id
+
+
+def test_historical_predecessor_does_not_satisfy_canonical_sequence(store):
+    from opc_agents.phase_identity import canonical_route_a
+
+    historical = record(store, decision_id="DEC-HIST-A1", idempotency_key="idem-HIST-A1")
+    store.commit_transition(
+        credential="human-approve", transition_id="TR-HIST-A1",
+        idempotency_key="transition-HIST-A1", decision_id=historical.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    canonical_a2 = canonical_route_a(2)
+    decision = record(
+        store, decision_id="DEC-CANON-A2", idempotency_key="idem-CANON-A2",
+        stage=2, phase_id=canonical_a2.phase_id, sequence_id=canonical_a2.sequence_id,
+    )
+    with pytest.raises(GovernanceError, match="requires all earlier accepted transitions"):
+        store.commit_transition(
+            credential="human-approve", transition_id="TR-CANON-A2",
+            idempotency_key="transition-CANON-A2", decision_id=decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="A", stage=2,
+            dossier_digest_sha256="a" * 64,
+            phase_id=canonical_a2.phase_id, sequence_id=canonical_a2.sequence_id,
+        )
+
+
+def test_phase_identity_mismatch_is_rejected_at_authorization(store):
+    from opc_agents.phase_identity import canonical_route_a
+
+    decision = record(store)
+    identity = canonical_route_a(1)
+    with pytest.raises(GovernanceError, match="phase identity or sequence mismatch"):
+        store.authorize_transition(
+            credential="human-approve", decision_id=decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+            dossier_digest_sha256="a" * 64,
+            phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+        )
+
+
+def test_phase_identity_survives_store_reopen_and_digest_readback(tmp_path, principals):
+    from opc_agents.phase_identity import canonical_route_a
+
+    database = tmp_path / "phase-identity-reopen.sqlite3"
+    first = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    identity = canonical_route_a(1)
+    original = record(
+        first, decision_id="DEC-REOPEN-CANON", idempotency_key="idem-REOPEN-CANON",
+        phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+    )
+    reopened = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    loaded = reopened.list_decisions(
+        credential="human-approve", project_id="PRJ-001"
+    )
+    assert loaded == (original,)
