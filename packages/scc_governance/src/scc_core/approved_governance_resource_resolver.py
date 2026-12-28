@@ -78,7 +78,10 @@ class ApprovedGovernanceResourceResolver:
         )
         if not isinstance(resolved, dict):
             raise ValidationError(f"{field} source reference cannot be resolved")
-        for key in ("source_type", "source_ref", "source_version"):
+        for key in (
+            "source_type", "source_ref", "source_version",
+            "author_principal", "recorded_at",
+        ):
             if resolved.get(key) != source[key]:
                 raise ValidationError(f"{field} source binding mismatch: {key}")
         expected_digest = source.get("source_digest")
