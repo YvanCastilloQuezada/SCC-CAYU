@@ -19,8 +19,9 @@ from .models import new_id, utc_now
 DESIGN_PHASES = (
     "INTAKE", "DISCOVERY", "PREFEASIBILITY", "FEASIBILITY",
     "INVESTMENT_DECISION", "PRODUCT_DEFINITION", "UX_UI_ARCHITECTURE",
-    "SNAPSHOT_AUTHORIZATION", "DISPATCH_EXECUTION", "RESULTS_EVIDENCE",
-    "QCID_ACCEPTANCE", "REPLANNING_CONTINUITY",
+    "SECURITY_INTEGRATION_TESTS", "FORMAL_DESIGN_REVIEW",
+    "TECHNICAL_SPECIFICATION_BASELINE", "SCC_AUTHORIZATION_CAYU_EXECUTION",
+    "VERIFICATION_ACCEPTANCE_OPERATION",
 )
 DESIGN_ARTIFACTS = (
     "PRODUCT_BRIEF", "REQUIREMENTS_SPECIFICATION", "UX_UI_DESIGN",
@@ -37,17 +38,24 @@ ROUTES = {"A", "B", "C", "Q"}
 ROUTE_PHASES = {route: DESIGN_PHASES for route in ROUTES}
 PHASE_REQUIRED_FIELDS = {
     0: {"mandate", "sponsor", "problem_statement", "evidence_refs"},
-    1: {"research_findings", "user_segments", "alternatives", "research_sources", "sample_size", "confidence", "limitations", "evidence_refs"},
-    2: {"options", "constraints", "preliminary_cost", "preliminary_risk", "cost_range", "benefit_hypothesis", "option_comparison", "evidence_refs"},
-    3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment", "total_cost_of_ownership", "dependencies", "sensitivity_analysis", "delivery_capacity", "evidence_refs"},
-    4: {"decision_ref", "decision", "rationale", "decision_criteria", "rejected_options", "conditions", "decision_owner", "evidence_refs"},
-    5: {"requirements", "scope", "success_metrics", "out_of_scope", "acceptance_criteria", "prioritization", "traceability", "evidence_refs"},
-    6: {"ux", "ui", "architecture", "adr_refs", "accessibility", "usability_validation", "architecture_quality_attributes", "design_system_refs", "evidence_refs"},
-    7: {"snapshot_id", "snapshot_digest", "authorization_id"},
-    8: {"authorization_id", "intent_id", "task_id", "runtime_name", "runtime_execution_id", "request_digest", "executor_id", "fencing_token", "evidence_refs"},
-    9: {"verification_id", "authorization_id", "intent_id", "snapshot_id", "snapshot_digest", "receipt_ref", "evidence_digest", "evidence_refs"},
-    10: {"snapshot_id", "snapshot_digest", "acceptance_id"},
-    11: {"continuity_decision", "evidence_refs", "previous_phase_digest"},
+    1: {"research_findings", "user_segments", "alternatives", "research_sources",
+        "sample_size", "confidence", "limitations", "evidence_refs"},
+    2: {"options", "constraints", "preliminary_cost", "preliminary_risk",
+        "cost_range", "benefit_hypothesis", "option_comparison", "evidence_refs"},
+    3: {"technical_assessment", "economic_assessment", "schedule", "risk_assessment",
+        "total_cost_of_ownership", "dependencies", "sensitivity_analysis", "delivery_capacity", "evidence_refs"},
+    4: {"decision_ref", "decision", "rationale", "decision_criteria",
+        "rejected_options", "conditions", "decision_owner", "evidence_refs"},
+    5: {"requirements", "scope", "success_metrics", "out_of_scope",
+        "acceptance_criteria", "prioritization", "traceability", "evidence_refs"},
+    6: {"ux", "ui", "architecture", "adr_refs", "accessibility",
+        "usability_validation", "architecture_quality_attributes", "design_system_refs", "evidence_refs"},
+    7: {"threat_model", "integration_contracts", "test_strategy",
+        "data_classification", "security_controls", "privacy_assessment",
+        "failure_modes", "observability", "evidence_refs"},
+    8: {"review_id", "evidence_refs"},
+    9: {"technical_specification", "implementation_plan", "baseline_acceptance_criteria",
+        "release_strategy", "rollback_strategy", "resource_baseline", "change_control", "evidence_refs"},
 }
 ROUTE_INTAKE_FIELDS = {"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams", "Q": "quality_signal"}
 PHASE_ENUMS = {
@@ -236,7 +244,6 @@ class DesignStandardStore:
         evidence: dict,
         recorded_by: str,
         a12_governance_finalization: bool = False,
-        a11_governance_finalization: bool = False,
     ) -> str:
         route = _required(route, "route").upper()
         if route not in ROUTES: raise ValidationError("route must be A, B, C or Q")
@@ -244,13 +251,9 @@ class DesignStandardStore:
             raise ValidationError("phase must be an integer from 0 to 11")
         if status not in {"READY", "BLOCKED", "NOT_APPLICABLE"}:
             raise ValidationError("invalid phase status")
-        if route == "A" and phase == 10 and not (a11_governance_finalization or a12_governance_finalization):
-            raise ConflictError(
-                "Route A A11 must be recorded through the evidence-bound QCID/acceptance finalizer"
-            )
         if route == "A" and phase == 11 and a12_governance_finalization is not True:
             raise ConflictError(
-                "Route A A12 must be recorded through the evidence-bound re-planning/continuity finalizer"
+                "Route A A12 must be recorded through the evidence-bound A12 governance finalizer"
             )
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("phase evidence must be a non-empty object")
@@ -262,12 +265,10 @@ class DesignStandardStore:
             required_fields.add("request_id")
         if phase == 0:
             required_fields.add(ROUTE_INTAKE_FIELDS[route])
-        if phase == 7:
-            required_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
         if phase == 10:
-            required_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
+            required_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
         if phase == 11:
-            required_fields.update({"continuity_decision", "evidence_refs", "previous_phase_digest"})
+            required_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
         if route == "Q" and 1 <= phase <= 9:
             required_fields.update(Q_PHASE_FIELDS.get(phase, set()))
         missing_fields = sorted(required_fields - set(evidence))
@@ -277,12 +278,10 @@ class DesignStandardStore:
         allowed_fields.update({"confidence", "sample_size", "cost_range", "sensitivity_analysis",
                                "evidence_refs", "quality_signal", "new_product_case",
                                "existing_product_assessment", "hybrid_workstreams"})
-        if phase == 7:
-            allowed_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
         if phase == 10:
-            allowed_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
+            allowed_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
         if phase == 11:
-            allowed_fields.update({"continuity_decision", "evidence_refs", "previous_phase_digest"})
+            allowed_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
         unsupported_fields = sorted(set(evidence) - allowed_fields)
         if unsupported_fields:
             raise ValidationError(f"phase {phase} evidence contains unsupported fields: {unsupported_fields}")
@@ -338,7 +337,7 @@ class DesignStandardStore:
         with closing(self._connect()) as conn:
             # Phase 10 delegates to the existing authorization store on another
             # connection; do not hold a SQLite write lock across that call.
-            if phase not in {7, 10}:
+            if phase < 10:
                 conn.execute("BEGIN IMMEDIATE")
             prior = conn.execute("SELECT * FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                  (project_id, route, phase)).fetchone()
@@ -352,28 +351,37 @@ class DesignStandardStore:
                                            (project_id, route, phase-1)).fetchone()
                 if predecessor is None or predecessor["status"] != "READY":
                     raise ConflictError(f"phase {phase} requires READY evidence for phase {phase-1}")
-            if phase in {7, 10, 11} and status != "READY":
-                raise ConflictError("authorization, acceptance and continuity phases must be READY to advance")
-            if phase == 7:
+            if phase == 8:
+                review = conn.execute(
+                    "SELECT decision,reviewer_id FROM design_reviews WHERE review_id=? AND project_id=? AND route=?",
+                    (evidence["review_id"], project_id, route),
+                ).fetchone()
+                if review is None or review["decision"] != "APPROVED":
+                    raise ConflictError("phase 8 requires an APPROVED formal review for this project")
+                if route == "Q" and evidence["independent_quality_assessor"] == review["reviewer_id"]:
+                    raise ConflictError("Route Q quality assessor must be independent from the formal reviewer")
+            if phase in {10, 11} and status != "READY":
+                raise ConflictError("authorization and acceptance phases must be READY to advance")
+            if phase == 10:
                 required = {"snapshot_id", "snapshot_digest", "authorization_id"}
                 if not required.issubset(evidence):
-                    raise ValidationError("phase 7 (A8) requires exact Snapshot ID, digest and SCC authorization ID")
+                    raise ValidationError("phase 10 requires exact Snapshot ID, digest and existing SCC authorization ID")
                 snapshot = conn.execute(
                     "SELECT project_id,route,digest,status FROM design_snapshots WHERE snapshot_id=?",
                     (evidence["snapshot_id"],),
                 ).fetchone()
                 if snapshot is None:
-                    raise NotFoundError("A8 Snapshot not found")
+                    raise NotFoundError("A11 Snapshot not found")
                 if (snapshot["project_id"] != project_id or snapshot["route"] != route
                         or snapshot["digest"] != evidence["snapshot_digest"]):
-                    raise ConflictError("A8 authorization must bind the exact Snapshot for this project and route")
+                    raise ConflictError("A11 authorization must bind the exact Snapshot for this project and route")
                 self.authorize_execution(snapshot_id=evidence["snapshot_id"],
                                          snapshot_digest=evidence["snapshot_digest"],
                                          authorization_id=evidence["authorization_id"])
-            if phase == 10:
+            if phase == 11:
                 required = {"snapshot_id", "snapshot_digest", "acceptance_id"}
                 if not required.issubset(evidence):
-                    raise ValidationError("phase 10 (A11) requires exact Snapshot and SCC acceptance references")
+                    raise ValidationError("phase 11 requires Snapshot ID, digest and SCC acceptance reference")
                 accepted = conn.execute(
                     """SELECT 1
                        FROM design_acceptance a
@@ -386,22 +394,9 @@ class DesignStandardStore:
                      evidence["snapshot_digest"]),
                 ).fetchone()
                 if accepted is None:
-                    raise ConflictError("A11 requires accepted evidence for the exact Snapshot, project and route")
-            if phase == 11:
-                required = {"continuity_decision", "evidence_refs", "previous_phase_digest"}
-                if not required.issubset(evidence):
-                    raise ValidationError("phase 11 (A12) requires continuity decision, predecessor digest and evidence references")
-                prior_acceptance = conn.execute(
-                    "SELECT evidence_digest,status FROM design_phase_evidence "
-                    "WHERE project_id=? AND route='A' AND phase=10",
-                    (project_id,),
-                ).fetchone()
-                if prior_acceptance is None or prior_acceptance["status"] != "READY":
-                    raise ConflictError("A12 requires the accepted A11 QCID/acceptance evidence")
-                if prior_acceptance["evidence_digest"] != evidence["previous_phase_digest"]:
-                    raise ConflictError("A12 predecessor digest does not match the immutable A11 acceptance evidence")
-                if evidence["continuity_decision"] not in {"CONTINUE", "REPLAN", "CLOSE"}:
-                    raise ValidationError("A12 continuity_decision must be CONTINUE, REPLAN or CLOSE")
+                    raise ConflictError(
+                        "phase 11 requires accepted evidence for the exact Snapshot, project and route"
+                    )
             evidence_id = new_id("phase_evidence")
             conn.execute("INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
                          (evidence_id, project_id, route, phase, status, evidence_json,
@@ -541,7 +536,7 @@ class DesignStandardStore:
                 (project_id, route),
             ).fetchall()
             phase_map = {row["phase"]: row["status"] for row in phases}
-            missing = [phase for phase in range(7) if phase_map.get(phase) != "READY"]
+            missing = [phase for phase in range(8) if phase_map.get(phase) != "READY"]
             if missing:
                 raise ConflictError(f"formal review requires phases 0-7 READY for route {route}: {missing}")
             artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest,owner_id FROM design_artifacts WHERE project_id=?",
@@ -592,7 +587,7 @@ class DesignStandardStore:
                     "evidence": json.loads(r["evidence_json"]), "recorded_by": r["recorded_by"],
                 } for r in phases
             }
-            missing_phases = [p for p in range(7) if phase_map.get(p) != "READY"]
+            missing_phases = [p for p in range(10) if phase_map.get(p) != "READY"]
             if missing_phases: raise ConflictError(f"baseline blocked; phases not READY: {missing_phases}")
             artifacts = conn.execute("SELECT artifact_id,artifact_type,version,content_digest FROM design_artifacts WHERE project_id=?",
                                      (project_id,)).fetchall()
@@ -744,10 +739,6 @@ class DesignStandardStore:
                 or execution_proof["runtime_execution_id"] != intent.runtime_execution_id
                 or execution_proof["terminal_status"] != "SUCCEEDED"):
             raise ConflictError("Durable reconciliation proof does not match the exact authorized execution")
-        if evidence.get("receipt_ref") != f"cayu-evidence:{intent_id}":
-            raise ConflictError("A10 receipt_ref must identify the exact CAYU dispatch intent")
-        if evidence.get("evidence_digest") != execution_proof["evidence_digest"]:
-            raise ConflictError("A10 evidence_digest must match the durable SCC reconciliation proof")
         # Validate the authorization and intent before requiring downstream QCID
         # evidence. This preserves deterministic not-found and scope errors for
         # invalid dispatch references without weakening the independent QCID gate.
