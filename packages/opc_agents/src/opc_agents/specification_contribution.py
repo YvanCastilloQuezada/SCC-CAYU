@@ -47,9 +47,9 @@ class SpecificationRequirement:
     depends_on: tuple[str, ...] = ()
     interface_refs: tuple[str, ...] = ()
     component_dependency_refs: tuple[str, ...] = ()
-    component_dependency_set_declared: bool = False
     migration_steps: tuple[str, ...] = ()
     rollback_steps: tuple[str, ...] = ()
+    component_dependency_set_declared: bool = False
 
     def __post_init__(self) -> None:
         for field in ("requirement_id", "statement", "requirement_type",
