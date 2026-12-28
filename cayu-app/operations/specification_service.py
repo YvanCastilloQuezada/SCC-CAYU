@@ -161,6 +161,9 @@ def _project_context_from_scc_envelope(
     *,
     project_id: str,
     request_id: str,
+    objective_id: str,
+    plan_id: str,
+    task_id: str,
     target_phase_id: str,
 ) -> ProjectContext:
     """Verify the SCC envelope and map only recorded facts into Agent Director context."""
@@ -247,9 +250,13 @@ def _project_context_from_scc_envelope(
         raise SpecificationCoordinationError("SCC Project Director context is incomplete")
     if (
         objective.get("project_id") != project_id
+        or objective.get("objective_id") != objective_id
         or plan.get("project_id") != project_id
-        or plan.get("objective_id") != objective.get("objective_id")
+        or plan.get("plan_id") != plan_id
+        or plan.get("objective_id") != objective_id
         or task.get("project_id") != project_id
+        or task.get("task_id") != task_id
+        or task_id not in plan.get("ordered_task_ids", [])
         or plan.get("status") != "PUBLISHED"
         or not isinstance(memory, list)
     ):
@@ -381,6 +388,9 @@ async def compile_and_execute_specification_engineering_from_scc(
         envelope,
         project_id=project_id,
         request_id=request_id,
+        objective_id=objective_id,
+        plan_id=plan_id,
+        task_id=task_id,
         target_phase_id=target_phase_id,
     )
     receipt = await compile_and_execute_specification_engineering(
