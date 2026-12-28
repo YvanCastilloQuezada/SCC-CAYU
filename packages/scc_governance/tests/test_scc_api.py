@@ -81,7 +81,7 @@ class SCCAPITests(unittest.TestCase):
     def tearDown(self):
         self.temp.cleanup()
 
-    def request(self, method="GET", path="/health", body=None, token="unit-test-token", query="", principal=None):
+    def request(self, method="GET", path="/health", body=None, token="unit-test-token", query="", principal=None, workload_token=None):
         raw = b"" if body is None else json.dumps(body).encode("utf-8")
         environ = {
             "REQUEST_METHOD": method,
@@ -92,6 +92,8 @@ class SCCAPITests(unittest.TestCase):
             "HTTP_AUTHORIZATION": f"Bearer {token}" if token else "",
             "scc.authenticated_principal": principal,
         }
+        if workload_token is not None:
+            environ["HTTP_X_SCC_WORKLOAD_TOKEN"] = workload_token
         if principal and path.startswith("/v1/execution-dispatch-intents/") and path.endswith(
             ("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission")
         ):
@@ -1308,6 +1310,97 @@ class SCCAPITests(unittest.TestCase):
         self.assertIsInstance(kwargs["snapshot_resolver"], PersistedSnapshotResolver)
         self.assertEqual(kwargs["snapshot_resolver"].database, self.service.store.database)
 
+
+
+    def test_design_artifact_submit_and_readback_use_scoped_workload_identity(self):
+        from scc_core.design_standard import DesignStandardStore
+
+        project = self.service.store.create_project("OPC workload design artifact")
+        principals = {
+            "cayu-specification": frozenset({"design:submit", "design:read"}),
+            "cayu-read-only": frozenset({"design:read"}),
+            "cayu-submit-only": frozenset({"design:submit"}),
+        }
+        for principal_id in principals:
+            self.motor_registry.bind_principal(
+                "test-workload-issuer", principal_id, "test-motor",
+                created_by="unit-test",
+            )
+
+        def workload_resolver(environ):
+            principal_id = environ.get("scc.authenticated_principal")
+            permissions = principals.get(principal_id)
+            if permissions is None:
+                return None
+            return AuthenticatedPrincipal(
+                principal_id, permissions, "test-workload-issuer", "test-motor"
+            )
+
+        design_store = DesignStandardStore(self.service.store.database)
+        self.app = create_app(
+            self.service, "unit-test-token",
+            workload_principal_resolver=workload_resolver,
+            design_standard_store=design_store,
+        )
+        payload = {
+            "project_id": project.project_id,
+            "artifact_type": "REQUIREMENTS_SPECIFICATION",
+            "content": {
+                "contract": "scc.specification.bundle.v1",
+                "source_bundle_digest_sha256": "a" * 64,
+                "requirements": [{"requirement_id": "REQ-WORKLOAD-001"}],
+            },
+            "evidence_refs": ["evidence:specification-bundle:001"],
+        }
+        submitted, response = self.request(
+            "POST", "/v1/design/artifacts", payload,
+            principal="cayu-specification", workload_token="signed-workload-token",
+        )
+        self.assertEqual(submitted["status"], "201 Created")
+        artifact_id = response["artifact_id"]
+        persisted = design_store.get_artifact(artifact_id=artifact_id)
+        self.assertEqual(persisted["owner_id"], "cayu-specification")
+        self.assertEqual(persisted["review_status"], "DRAFT")
+        self.assertEqual(persisted["content"], payload["content"])
+
+        readback, recovered = self.request(
+            "GET", f"/v1/design/artifacts/{artifact_id}",
+            principal="cayu-specification", workload_token="fresh-signed-workload-token",
+        )
+        self.assertEqual(readback["status"], "200 OK")
+        self.assertEqual(recovered["artifact_id"], artifact_id)
+        self.assertEqual(recovered["content_digest_sha256"], persisted["content_digest_sha256"])
+
+        denied_submit, _ = self.request(
+            "POST", "/v1/design/artifacts", payload,
+            principal="cayu-read-only", workload_token="read-only-token",
+        )
+        self.assertEqual(denied_submit["status"], "403 Forbidden")
+
+        denied_read, _ = self.request(
+            "GET", f"/v1/design/artifacts/{artifact_id}",
+            principal="cayu-submit-only", workload_token="submit-only-token",
+        )
+        self.assertEqual(denied_read["status"], "403 Forbidden")
+
+        elevated_payload = {**payload, "review_status": "APPROVED"}
+        denied_elevation, _ = self.request(
+            "POST", "/v1/design/artifacts", elevated_payload,
+            principal="cayu-specification", workload_token="elevation-token",
+        )
+        self.assertEqual(denied_elevation["status"], "400 Bad Request")
+
+        acceptance = {
+            "snapshot_id": "snapshot-not-authorized",
+            "snapshot_digest": "b" * 64,
+            "result": "ACCEPTED",
+            "evidence": {"verification_id": "verification-not-authorized"},
+        }
+        denied_acceptance, _ = self.request(
+            "POST", "/v1/design/acceptance", acceptance,
+            principal="cayu-specification", workload_token="workload-cannot-approve",
+        )
+        self.assertEqual(denied_acceptance["status"], "403 Forbidden")
 
 
     def test_design_artifact_readback_requires_design_read_and_returns_verified_record(self):
