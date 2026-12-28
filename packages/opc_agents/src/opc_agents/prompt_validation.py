@@ -70,7 +70,9 @@ class PromptValidationResult:
     result_digest: str
 
     def to_dict(self) -> dict[str, Any]:
-        return asdict(self)
+        value = asdict(self)
+        value["outcomes"] = [asdict(item) for item in self.outcomes]
+        return value
 
 
 class PromptManifestValidator:
