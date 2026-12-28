@@ -1,15 +1,21 @@
-"""Application-level entry point for governed specification publication.
+"""Application-level handoff from the OPC Project Director to CAYU/SCC.
 
-The Project Director supplies the immutable SpecificationPromptPlan. This seam
-uses the existing CAYU coordinator and SCC workload-authenticated client; it
-does not create a second worker, queue, store, approval, Snapshot or dispatch.
+The Director compiles the immutable specialist plan. This service executes that
+plan through the existing CAYU coordinator and SCC workload-authenticated client.
+It does not create a second worker, queue, store, approval, Snapshot or dispatch.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
+from opc_agents.agent_director import AgentDirector, ProjectContext
 from opc_agents.scc_dispatch import SCCDispatchClient
-from opc_agents.specification_prompt_plan import SpecificationPromptPlan
+from opc_agents.specification_prompt_plan import (
+    SpecificationPromptPlan,
+    SpecificationSectionRequest,
+    compile_specification_prompt_plan,
+)
 
 from operations.specification_coordinator import (
     SpecificationCoordinationError,
@@ -26,13 +32,7 @@ async def execute_specification_engineering(
     timeout_seconds: float = 3600.0,
     poll_interval_seconds: float = 0.25,
 ) -> dict[str, Any]:
-    """Run the existing specialist plan and submit its verified bundle to SCC.
-
-    The client is constructed lazily so importing/building a hermetic CAYU app
-    does not require deployment credentials. Production callers use the
-    configured workload identity from the environment; tests may inject a
-    client implementing the same record_design_artifact contract.
-    """
+    """Execute an already compiled immutable Director plan and publish it to SCC."""
     client = (
         scc_design_client
         if scc_design_client is not None
@@ -65,4 +65,47 @@ async def execute_specification_engineering(
     return receipt
 
 
-__all__ = ["execute_specification_engineering"]
+async def compile_and_execute_specification_engineering(
+    app: Any,
+    *,
+    context: ProjectContext,
+    route: str,
+    sections: Iterable[SpecificationSectionRequest],
+    model_profile_ref: str,
+    policy_ref: str,
+    tools_ref: str,
+    director: AgentDirector | None = None,
+    scc_design_client: Any | None = None,
+    environment_name: str = "local",
+    timeout_seconds: float = 3600.0,
+    poll_interval_seconds: float = 0.25,
+) -> dict[str, Any]:
+    """Compile with the existing OPC Agent Director, then execute the exact plan.
+
+    All domain context, route sections and policy/tool references must be supplied
+    by the trusted Project Director caller. This function does not infer or invent
+    project inputs, and a prompt plan cannot bypass SCC's later review gates.
+    """
+    plan = compile_specification_prompt_plan(
+        context,
+        route,
+        sections,
+        model_profile_ref=model_profile_ref,
+        policy_ref=policy_ref,
+        tools_ref=tools_ref,
+        director=director,
+    )
+    return await execute_specification_engineering(
+        app,
+        plan,
+        scc_design_client=scc_design_client,
+        environment_name=environment_name,
+        timeout_seconds=timeout_seconds,
+        poll_interval_seconds=poll_interval_seconds,
+    )
+
+
+__all__ = [
+    "compile_and_execute_specification_engineering",
+    "execute_specification_engineering",
+]
