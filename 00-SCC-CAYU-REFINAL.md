@@ -3158,3 +3158,19 @@ No se añadió store nuevo. Próximo paso: completar inventario A1-A12 y revisar
 ## 24.97 — Corrección del catálogo contractual Route A a doce fases (2026-12-28)
 
 LifecycleGovernanceService ahora exige doce slots A1-A12. A1-A10 conservan validadores dossier/review. A11 y A12 son slots especializados que solo se pueden completar mediante las puertas SCC existentes de autorización exacta del Snapshot y verificación/aceptación independiente. El avance genérico los rechaza. Se añadieron pruebas de cardinalidad y no-bypass. También se corrigió la expectativa del test multiproceso: la fila SQLite deliberadamente manipulada debe permanecer alterada y única tras rechazarse el replay.
+
+## 24.98 — Scope exacto de evidencia de fases Route A (2026-12-28)
+
+Se cerró una brecha de integridad entre el ledger canónico de Ruta A y DesignStandardStore: el primero distingue project_id + request_id + phase_id, pero design_phase_evidence conserva una fila por project_id + route + phase. Sin un request_id dentro del payload verificado, podía intentarse reutilizar evidencia de una solicitud distinta del mismo proyecto.
+
+Cambios incorporados:
+
+- DesignStandardStore.record_phase() exige request_id en toda evidencia Route A.
+- SQLiteRouteALedger.accept_design_phase() exige coincidencia exacta entre el request del ledger y el request persistido en el payload.
+- El ledger recalcula SHA-256 sobre el JSON canónico leído; no confía solamente en el digest declarado en la fila.
+- A12 persiste también el request exacto junto con Snapshot y aceptación.
+- Se añadieron regresiones para replay entre requests y manipulación del payload sin actualización del digest.
+
+No se creó tabla ni almacén adicional. La restricción existente de una evidencia por proyecto/ruta/fase se conserva; no se declara soporte de múltiples versiones simultáneas en esa clave.
+
+Código y pruebas publicados en 3d779901a6c7fe1c32643478a05e9113705717ed. Workflow 52277997503 en cola al registrar este incremento; pendiente de resultado sobre ese SHA. No se declara CI aprobado ni E2E. El resolvedor global de progreso A/B/C sigue bloqueado hasta completar la interfaz de lectura verificable y sus pruebas.
