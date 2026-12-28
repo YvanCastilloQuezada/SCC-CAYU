@@ -54,6 +54,28 @@ La correspondencia es semántica y basada en evidencia: el contrato histórico d
 
 Route B is not a shortened Route A. B1 is read-only; no code, data, repository or infrastructure changes during diagnosis. Existing work, branches, worktrees, backups and data are preserved. B5 is the only stage that records change execution. B6 validates the complete B5 change set and does not introduce new changes. Each stage requires the immediately preceding dossier and exact SCC `ACCEPTED` decision. External effects require explicit SCC authorization and, where reserved, human approval.
 
+
+### Route C — encargo híbrido (12 fases canónicas)
+
+Route C integra capacidades nuevas y activos existentes mediante workstreams explícitos. Sus fases oficiales, según project_intake.py, son:
+
+| ID | Fase canónica |
+|---|---|
+| C1 | Recepción del encargo híbrido |
+| C2 | Clasificación y partición de workstreams |
+| C3 | Discovery de capacidad nueva |
+| C4 | Diagnóstico de activos existentes |
+| C5 | Factibilidad integrada |
+| C6 | Decisión SCC por workstream |
+| C7 | Requisitos y arquitectura integrada |
+| C8 | Seguridad, migración, integración y pruebas |
+| C9 | Revisión formal multidisciplinaria |
+| C10 | Design Package y Snapshot integrado |
+| C11 | Autorización de ejecución gobernada |
+| C12 | Verificación, aceptación y operación |
+
+C10 fija el Snapshot y digest; C11 requiere la autorización SCC y Dispatch Intent asociados a ese baseline; C12 conserva la correlación con C11 y verifica la aceptación. No reducir esta ruta a diez fases ni confundir sus fases internas con etapas de workstreams o subprocesos.
+
 ## 3. Agent catalog and organizational view
 
 The cockpit must distinguish:
@@ -165,7 +187,7 @@ This is a cockpit adapter contract, not a claim that all providers already emit 
 
 ## 9. Required cockpit views
 
-- Project selector with explicit Route A or Route B and project baseline/version.
+- Project selector with explicit Route A, Route B or Route C and project baseline/version.
 - Lifecycle map showing A1–A12, B1–B7 or C1–C12 according to the selected route, current phase, previous decision, next gate, owner and blockers.
 - Participants view showing proposed vs assigned vs executing agents, CAYU/OpenCode composition and verified worker identity.
 - SCC administration view: company departments, policies, project grants, approvals, financial/project budgets, risks, acceptance and audit.
@@ -190,14 +212,14 @@ This is a cockpit adapter contract, not a claim that all providers already emit 
 ## 11. Implementation order
 
 1. Preserve the current five-zone frontend and implement project/route context.
-2. Load exact A1-A10 and B1-B7 stage definitions from versioned process contracts, not UI literals.
-3. Add stage dossier and SCC decision timeline.
+2. Load exact A1-A12, B1-B7 and C1-C12 canonical phase definitions from versioned process contracts, not UI literals.
+3. Add canonical phase dossier and SCC decision timeline.
 4. Connect authoritative OPC agent catalog, definitions and lifecycle.
 5. Add per-run memory trace after confirming actual CAYU 0.28.0 memory interfaces.
 6. Connect CAYU task/worker/session events.
 7. Connect OpenCode streaming and file/diff/test events.
 8. Add unified event correlation and redaction backend.
-9. Add stage result ledger and artifact/evidence links.
+9. Add canonical phase result ledger and artifact/evidence links.
 10. Run security and end-to-end acceptance for both routes.
 
 ## 12. Verification caveats
