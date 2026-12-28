@@ -11,7 +11,10 @@ from typing import Any, Callable
 from .project_director import ProjectDirectorStore
 from .project_memory import ProjectMemoryStore
 from .quality_director import QualityDirectorStore
-from .transversal_agents import (\n    TransversalAgentCoordinator, TransversalAgentError,\n    TransversalAgentEventStore, TransversalLifecycleEvent,\n)
+from .transversal_agents import (
+    TransversalAgentCoordinator, TransversalAgentError,
+    TransversalAgentEventStore, TransversalLifecycleEvent,
+)
 
 
 def _plain(value: Any) -> Any:
