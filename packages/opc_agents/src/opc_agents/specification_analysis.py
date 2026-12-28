@@ -82,6 +82,38 @@ def analyze_specification_bundle(
                 message="Distinct requirement IDs have identical normalized statements; independent review is required.",
             ))
 
+    # Explicit assumptions and unknowns are part of the contribution contract.
+    # Ignoring them would let an apparently clean bundle converge while material
+    # discovery gaps remain visible only in raw contributor payloads.
+    for contribution in bundle.contributions:
+        requirement_ids_for_contribution = tuple(sorted(
+            item.requirement_id for item in contribution.requirements
+        ))
+        if contribution.assumptions:
+            findings.append(SpecificationFinding(
+                finding_id="",
+                severity="REVIEW",
+                code="ASSUMPTIONS_REQUIRE_VALIDATION",
+                requirement_ids=requirement_ids_for_contribution,
+                message=(
+                    f"Contribution {contribution.contribution_id} declares "
+                    f"{len(contribution.assumptions)} assumption(s); validate them "
+                    "against evidence before convergence."
+                ),
+            ))
+        if contribution.unknowns:
+            findings.append(SpecificationFinding(
+                finding_id="",
+                severity="REVIEW",
+                code="UNRESOLVED_SPECIFICATION_UNKNOWNS",
+                requirement_ids=requirement_ids_for_contribution,
+                message=(
+                    f"Contribution {contribution.contribution_id} declares "
+                    f"{len(contribution.unknowns)} unresolved unknown(s); clarify "
+                    "their impact before convergence."
+                ),
+            ))
+
     visiting: list[str] = []
     visited: set[str] = set()
     cycles: set[tuple[str, ...]] = set()
