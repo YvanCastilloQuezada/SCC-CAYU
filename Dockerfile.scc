@@ -13,11 +13,11 @@ COPY packages/scc_governance/pyproject.toml ./packages/scc_governance/pyproject.
 COPY packages/scc_governance/src ./packages/scc_governance/src
 COPY packages/opc_agents/pyproject.toml ./packages/opc_agents/pyproject.toml
 COPY packages/opc_agents/src ./packages/opc_agents/src
-RUN pip install --no-cache-dir gunicorn==23.0.0 \\
-    && pip install --no-cache-dir ./packages/scc_governance \\
+RUN pip install --no-cache-dir gunicorn==23.0.0 \
+    && pip install --no-cache-dir ./packages/scc_governance \
     && pip install --no-cache-dir ./packages/opc_agents
 
-ENV SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3
+ENV SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3 \
     SCC_TRANSVERSAL_COMPOSITION_FACTORY=opc_agents.transversal_runtime:build_transversal_coordinator
 USER 10002:10002
 EXPOSE 8001
