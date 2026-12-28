@@ -1,0 +1,184 @@
+from __future__ import annotations
+
+import io
+import json
+import sqlite3
+
+from scc_core.api import create_app
+from scc_core.identity import AuthenticatedPrincipal
+from scc_core.motor_registry import MotorRegistry
+from scc_core.planning import PlannedTask
+from scc_core.project_director import ProjectDirectorStore
+from scc_core.service import SCCService
+from scc_core.store import SQLiteStore
+
+
+class NoopRuntime:
+    runtime_name = "noop"
+
+    def submit(self, request):
+        raise AssertionError("specification context lookup must not dispatch")
+
+    def inspect(self, execution_id):
+        raise AssertionError("specification context lookup must not inspect CAYU")
+
+
+def _workload_resolver(environ):
+    if not environ.get("HTTP_X_SCC_WORKLOAD_TOKEN"):
+        return None
+    permissions = frozenset(environ.get("test.permissions", {"specification:context:read"}))
+    motor_id = environ.get("test.motor_id", "motor-spec-test")
+    return AuthenticatedPrincipal(
+        "cayu-spec-worker", permissions, "test-issuer", motor_id,
+    )
+
+
+def _request(app, body, *, workload_token=True, permissions=None, motor_id=None):
+    raw = json.dumps(body).encode("utf-8")
+    environ = {
+        "REQUEST_METHOD": "POST",
+        "PATH_INFO": "/v1/specification/context",
+        "QUERY_STRING": "",
+        "CONTENT_LENGTH": str(len(raw)),
+        "wsgi.input": io.BytesIO(raw),
+        "HTTP_AUTHORIZATION": "Bearer test-token",
+    }
+    if workload_token:
+        environ["HTTP_X_SCC_WORKLOAD_TOKEN"] = "test-workload-token"
+    if permissions is not None:
+        environ["test.permissions"] = permissions
+    if motor_id is not None:
+        environ["test.motor_id"] = motor_id
+    captured = {}
+
+    def start_response(status, headers):
+        captured["status"] = status
+        captured["headers"] = dict(headers)
+
+    response = b"".join(app(environ, start_response))
+    return captured, json.loads(response)
+
+
+def _seed_route_a(database, project_id, request_id):
+    from opc_agents.project_intake import build_project_intake
+    from opc_agents.project_intake_store import SQLiteProjectIntakeStore
+
+    intake = build_project_intake({
+        "project_id": project_id,
+        "request_id": request_id,
+        "project_kind": "NEW",
+        "description": "A new governed software product.",
+    })
+    SQLiteProjectIntakeStore(database).put("intake-" + request_id, intake)
+    with sqlite3.connect(database) as db:
+        db.execute("""CREATE TABLE route_a_phase_records (
+            project_id TEXT NOT NULL, request_id TEXT NOT NULL, phase_id TEXT NOT NULL,
+            route TEXT NOT NULL, state TEXT NOT NULL, digest_sha256 TEXT NOT NULL,
+            decided_by TEXT NOT NULL, decided_at TEXT NOT NULL,
+            PRIMARY KEY(project_id, request_id, phase_id)
+        )""")
+        for index in range(1, 6):
+            db.execute(
+                "INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    project_id, request_id, f"A{index}", "ROUTE_A", "ACCEPTED",
+                    f"{index:064x}", "scc-reviewer",
+                    f"2026-12-28T00:{index:02d}:00+00:00",
+                ),
+            )
+
+
+def _setup(tmp_path):
+    database = tmp_path / "scc.sqlite3"
+    store = SQLiteStore(database)
+    project = store.create_project("A6/A7 specification context")
+    task = store.create_task(project.project_id, "Produce A6 specification", "Draft product requirements.")
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Define product requirements")
+    plan = director.create_plan_revision(
+        objective.objective_id, [PlannedTask(task.task_id, priority=80)],
+    )
+    director.publish_plan_revision(plan.plan_id)
+    _seed_route_a(database, project.project_id, "request-a6")
+    registry = MotorRegistry(database)
+    registry.register_motor("motor-spec-test", "CAYU", created_by="test-operator")
+    registry.bind_principal(
+        "test-issuer", "cayu-spec-worker", "motor-spec-test", created_by="test-operator",
+    )
+    app = create_app(
+        SCCService(store, NoopRuntime()),
+        "test-token",
+        workload_principal_resolver=_workload_resolver,
+    )
+    return app, project, objective, plan, task
+
+
+def _body(project, objective, plan, task):
+    return {
+        "project_id": project.project_id,
+        "request_id": "request-a6",
+        "objective_id": objective.objective_id,
+        "plan_id": plan.plan_id,
+        "task_id": task.task_id,
+        "target_phase_id": "A6",
+    }
+
+
+def test_workload_reads_exact_digest_bound_a6_context_from_scc(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+
+    status, result = _request(app, _body(project, objective, plan, task))
+
+    assert status["status"] == "200 OK"
+    assert result["contract"] == "scc.specification.context.v1"
+    assert result["principal_id"] == "cayu-spec-worker"
+    assert result["project_id"] == project.project_id
+    assert result["request_id"] == "request-a6"
+    assert result["route_id"] == "A"
+    assert result["route_phase_id"] == "A6"
+    assert result["lifecycle_stage_id"] == "DEFINICION"
+    assert result["route_progress"]["next_phase_id"] == "A6"
+    assert result["lifecycle_context"]["objective"]["objective_id"] == objective.objective_id
+    assert result["lifecycle_context"]["plan_revision"]["plan_id"] == plan.plan_id
+    assert len(result["intake_digest_sha256"]) == 64
+    assert len(result["context_digest"]) == 64
+
+
+def test_specification_context_requires_workload_identity_and_explicit_permission(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    body = _body(project, objective, plan, task)
+
+    status, result = _request(app, body, workload_token=False)
+    assert status["status"] == "403 Forbidden"
+    assert result["error"] == "forbidden"
+
+    status, result = _request(app, body, permissions=[])
+    assert status["status"] == "403 Forbidden"
+    assert result["error"] == "forbidden"
+
+
+def test_specification_context_requires_registered_motor_binding(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+
+    status, result = _request(
+        app, _body(project, objective, plan, task), motor_id="unregistered-motor",
+    )
+
+    assert status["status"] == "403 Forbidden"
+    assert result["error"] == "forbidden"
+
+
+def test_specification_context_rejects_non_next_phase_and_unsupported_body_fields(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    body = _body(project, objective, plan, task)
+    body["target_phase_id"] = "A7"
+
+    status, result = _request(app, body)
+    assert status["status"] == "400 Bad Request"
+    assert "next_phase_id=A6" in result["error"]
+
+    body = _body(project, objective, plan, task)
+    body["principal_id"] = "forged-principal"
+    status, result = _request(app, body)
+    assert status["status"] == "400 Bad Request"
+    assert "unsupported fields" in result["error"]
