@@ -33,11 +33,14 @@ def _workload_resolver(environ):
     )
 
 
-def _request(app, body, *, workload_token=True, permissions=None, motor_id=None):
+def _request(
+    app, body, *, path="/v1/specification/context",
+    workload_token=True, permissions=None, motor_id=None,
+):
     raw = json.dumps(body).encode("utf-8")
     environ = {
         "REQUEST_METHOD": "POST",
-        "PATH_INFO": "/v1/specification/context",
+        "PATH_INFO": path,
         "QUERY_STRING": "",
         "CONTENT_LENGTH": str(len(raw)),
         "wsgi.input": io.BytesIO(raw),
@@ -190,6 +193,21 @@ def test_specification_context_requires_registered_motor_binding(tmp_path):
 
     assert status["status"] == "403 Forbidden"
     assert result["error"] == "forbidden"
+
+
+def test_project_director_api_persists_request_id_on_plan_revision(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    status, result = _request(
+        app,
+        {
+            "request_id": "request-a6",
+            "tasks": [{"task_id": task.task_id, "priority": 80}],
+        },
+        path=f"/v1/objectives/{objective.objective_id}/plans",
+    )
+    assert status["status"] == "201 Created"
+    assert result["request_id"] == "request-a6"
+    assert result["project_id"] == project.project_id
 
 
 def test_specification_context_rejects_non_next_phase_and_unsupported_body_fields(tmp_path):
