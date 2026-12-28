@@ -3087,3 +3087,10 @@ La revisión de los logs de los runs 3774/3775 identificó dos causas concretas:
 2. `packages/opc_agents/pyproject.toml` declaraba `scc-governance` como path no editable mientras `cayu-app` lo declaraba editable. `uv lock --check` detectó dos URLs distintas para el mismo paquete. Se unificó el source como editable y se alinearon `packages/opc_agents/uv.lock` y la dependencia transitiva de `scc-opc-agents` en `cayu-app/uv.lock`.
 
 Los runs que reportaron los errores son anteriores a las correcciones y no deben considerarse válidos para evaluar el HEAD nuevo. Se requiere CI nuevo y verde sobre el HEAD actual antes de declarar resuelto el problema.
+
+
+### Ajuste de fixture A12 y consistencia de lockfiles — 28-12-2026
+
+Los logs posteriores precisaron una segunda precondición del test de frontera A12: `DesignStandardStore.record_phase(phase=11)` no acepta una referencia de aceptación aislada; exige que `design_acceptance` contenga una decisión ACCEPTED y que el Snapshot exacto esté en estado ACCEPTED, con proyecto, ruta y digest coincidentes. El fixture ahora inicializa `SQLiteStore` y persiste Snapshot/aceptación reales en el mismo SQLite antes de probar la idempotencia. No se relajó el gate de producción.
+
+La alineación de `scc-governance` como dependencia editable se propagó también al metadata de `packages/opc_agents/uv.lock` y a la entrada transitiva de `scc-opc-agents` en `cayu-app/uv.lock`. La primera edición manual del lock de OPC dejó incompleto el metadata `requires-dist`; se corrigió a `editable`. Debe validarse con `uv lock --check` en CI nuevo; no se da por resuelto hasta que los jobs de CAYU App y OPC Agents terminen SUCCESS.
