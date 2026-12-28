@@ -14,7 +14,7 @@ from .product_blueprint import (
     ProductBlueprint,
     build_product_blueprint,
 )
-from .specification_contribution import SpecificationBundle
+from .specification_contribution import SpecificationBundle, verify_specification_bundle
 
 
 class SpecificationRouteAdapterError(ValueError):
@@ -43,8 +43,8 @@ def adapt_route_a_blueprint(
     viability assessment, product scope, users, architecture and other context.
     Native Route A validation remains authoritative.
     """
-    if not isinstance(bundle, SpecificationBundle) or bundle.route != "A":
-        raise SpecificationRouteAdapterError("Route A requires a validated A specification bundle")
+    if not isinstance(bundle, SpecificationBundle) or bundle.route != "A" or not verify_specification_bundle(bundle):
+        raise SpecificationRouteAdapterError("Route A requires an intact, validated A specification bundle")
     if not isinstance(native_input, BlueprintInput):
         raise SpecificationRouteAdapterError("native_input must be BlueprintInput")
     if (bundle.project_id, bundle.request_id) != (
@@ -114,9 +114,9 @@ def adapt_route_b_dossier(
         build_route_b_dossier,
     )
 
-    if not isinstance(bundle, SpecificationBundle) or bundle.route != "B":
+    if not isinstance(bundle, SpecificationBundle) or bundle.route != "B" or not verify_specification_bundle(bundle):
         raise SpecificationRouteAdapterError(
-            "Route B requires a validated B specification bundle"
+            "Route B requires an intact, validated B specification bundle"
         )
     if not isinstance(native_input, RouteBInput) or native_input.stage != 4:
         raise SpecificationRouteAdapterError(
@@ -213,9 +213,9 @@ def adapt_route_c_stage7(
         build_route_c_dossier,
     )
 
-    if not isinstance(bundle, SpecificationBundle) or bundle.route != "C":
+    if not isinstance(bundle, SpecificationBundle) or bundle.route != "C" or not verify_specification_bundle(bundle):
         raise SpecificationRouteAdapterError(
-            "Route C requires a validated C specification bundle"
+            "Route C requires an intact, validated C specification bundle"
         )
     if not isinstance(native_input, RouteCStageInput) or native_input.stage != 7:
         raise SpecificationRouteAdapterError(
