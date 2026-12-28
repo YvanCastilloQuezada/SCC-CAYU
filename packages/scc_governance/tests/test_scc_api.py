@@ -1666,7 +1666,7 @@ class SCCAPITests(unittest.TestCase):
             )
         self.assertEqual(response["status"], "201 Created")
         self.assertEqual(payload["acceptance_id"], "acceptance-http-a12")
-        self.assertEqual(payload["route_a_a12"]["phase_evidence_id"], "phase-evidence-http-a12")
+        self.assertEqual(payload["route_a_a11"]["phase_evidence_id"], "phase-evidence-http-a12")
         self.assertEqual(len(calls), 1)
         self.assertEqual(calls[0]["database"], FileBackedDesignStore.database)
         self.assertEqual(calls[0]["acceptor_principal"].principal_id, "trusted-scc-acceptor")
@@ -1762,7 +1762,7 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(recovered["status"], "201 Created")
         self.assertEqual(recovered_payload["acceptance_id"], acceptance_id)
         self.assertEqual(
-            recovered_payload["route_a_a12"]["phase_evidence_id"],
+            recovered_payload["route_a_a11"]["phase_evidence_id"],
             "phase-evidence-durable-a12",
         )
         self.assertEqual(finalizer.call_count, 1)
