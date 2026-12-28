@@ -17,6 +17,7 @@ from .preinvestment import verify_preinvestment_dossier, verify_preinvestment_re
 from .preliminary_study import verify_preliminary_study, verify_preliminary_study_review
 from .product_blueprint import verify_product_blueprint, verify_blueprint_review
 from .route_b import verify_route_b_dossier, verify_route_b_review
+from .route_b_store import SQLiteRouteBStore
 from .route_c import verify_route_c_dossier, verify_route_c_review
 from .route_c_authorization import (
     RouteCAuthorizationResult,
@@ -179,6 +180,7 @@ class LifecycleGovernanceService:
         route_a_blueprint_store: Any | None = None,
         route_a_feasibility_store: Any | None = None,
         route_a_prefeasibility_store: Any | None = None,
+        route_b_store: SQLiteRouteBStore | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -196,6 +198,7 @@ class LifecycleGovernanceService:
         self.route_a_blueprint_store = route_a_blueprint_store
         self.route_a_feasibility_store = route_a_feasibility_store
         self.route_a_prefeasibility_store = route_a_prefeasibility_store
+        self.route_b_store = route_b_store
         if route_a_store is not None:
             from pathlib import Path
             route_a_database = getattr(route_a_store, "database", None)
@@ -236,6 +239,16 @@ class LifecycleGovernanceService:
                 raise ValueError("Route A A3 registry must use the canonical file-backed SCC database")
             if Path(prefeasibility_database).expanduser().resolve() != Path(governance_database).expanduser().resolve():
                 raise ValueError("Route A A3 registry must use the canonical SCC database")
+        if route_b_store is not None:
+            from pathlib import Path
+            route_b_database = getattr(route_b_store, "database", None)
+            governance_database = getattr(governance_store, "database", None)
+            if not isinstance(route_b_database, str) or not isinstance(governance_database, str):
+                raise ValueError("Route B registry and lifecycle store must expose database paths")
+            if route_b_database == ":memory:" or governance_database == ":memory:":
+                raise ValueError("Route B registry must use the canonical file-backed SCC database")
+            if Path(route_b_database).expanduser().resolve() != Path(governance_database).expanduser().resolve():
+                raise ValueError("Route B registry must use the canonical SCC database")
         if route_c_store is not None:
             from pathlib import Path
             route_c_database = getattr(route_c_store, "database", None)
@@ -903,8 +916,22 @@ class LifecycleGovernanceService:
         if not isinstance(digest, str) or len(digest) != 64:
             raise LifecycleServiceError("dossier digest is missing or malformed")
 
+        route_b_dossier_id = route_b_review_id = None
+        if normalized_route == "B":
+            if self.route_b_store is None:
+                raise LifecycleServiceError("Route B durable registry is not configured; fail closed")
+            if not hasattr(dossier, "digest_sha256") or not hasattr(review, "review_id"):
+                raise LifecycleServiceError("Route B dossier and review identities are required")
+            route_b_dossier_id = f"route-b:{project_id}:{request_id}:B{stage}:{digest}"
+            route_b_review_id = review.review_id
+            try:
+                self.route_b_store.put_dossier(route_b_dossier_id, dossier)
+                self.route_b_store.put_review(route_b_dossier_id, review)
+            except (ValueError, TypeError) as exc:
+                raise LifecycleServiceError(f"Route B durable evidence persistence failed: {exc}") from exc
+
         try:
-            return self.governance_store.commit_transition(
+            transition = self.governance_store.commit_transition(
                 credential=credential,
                 transition_id=transition_id,
                 idempotency_key=idempotency_key,
@@ -915,5 +942,13 @@ class LifecycleGovernanceService:
                 stage=stage,
                 dossier_digest_sha256=digest,
             )
+            if normalized_route == "B":
+                self.route_b_store.bind_review_decision(
+                    review_id=route_b_review_id,
+                    decision_id=decision_id,
+                    decision_record_digest_sha256=transition["approval_record_digest_sha256"],
+                    created_at=transition["created_at"],
+                )
+            return transition
         except GovernanceError:
             raise
