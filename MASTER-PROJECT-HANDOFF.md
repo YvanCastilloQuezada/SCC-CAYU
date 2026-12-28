@@ -2914,3 +2914,12 @@ PR #1 permanece abierta, Draft y sin merge. El HEAD verificado al inicio de esta
 La documentación complementaria quedó incorporada también en `00-SCC-CAYU-REFINAL.md` (sección 24.81). La revisión de PR #1 mostró que el HEAD documental previo `c21b0596bf86ee848346913c7030a4cecae19b34` sí tenía workflow asociado: run #3635 (`52241621829`), inicialmente QUEUED. Ese SHA ya fue superado por el commit posterior de reconciliación documental; por tanto, su estado no acredita el HEAD actual. Consultar Actions para el SHA más reciente antes de declarar CI.
 
 **Regla de cierre:** las notas de auditoría no sustituyen la implementación ni la evidencia. La composición HTTP D3-D y la integración A6/A7 permanecen pendientes por los contratos upstream identificados. No marcar estas capacidades como completadas ni activar ejecución.
+
+
+### Verificación precisa de Route A y A6/A7 — 2026-12-28
+
+La inspección directa del código corrige el alcance de la auditoría previa: `SQLiteRouteALedger.accept_design_phase()` admite A1–A10 (no solo A1–A7), con evidencia READY, digest exacto y binding del actor de registro/decisión. A6 consume el índice DesignStandard 5 (`PRODUCT_DEFINITION`); A7 consume el índice 6 (`UX_UI_ARCHITECTURE`). A11 utiliza `accept_authorization_phase()` y comprueba la autorización SCC y el Snapshot exacto. A12 conserva su aceptación separada.
+
+`RouteAGovernanceService` es una fachada de la puerta existente; no se encontró ruta HTTP correspondiente en `api.py`. `DesignStandardStore.record_phase()` persiste y valida evidencia, pero no la produce ni llama al Agent Director. Por ello A6/A7 ya tienen gate y esquema de evidencia, pero no se demostró el caller que conecta el flujo de especificación CAYU con ese gate.
+
+No crear un segundo ledger ni otro endpoint de aceptación. La brecha es el caller de aplicación y el contrato de contexto/procedencia; la contribución CAYU debe seguir en DRAFT y la aceptación SCC debe continuar independiente.
