@@ -281,3 +281,12 @@ Pendiente: verificar con evidencia A10/A11 que el `request_id` de la finalizaci�
 El finalizador requiere ahora A10 y A11 aceptadas en el ledger Route A bajo el mismo `project_id + request_id`. Reconstruye el digest canónico A11 y exige que coincida con el registro persistido para el Snapshot y la autorización exactos. A10 también debe existir y estar aceptada bajo esa solicitud; su gate de aceptación comprueba la evidencia contra el Snapshot congelado.
 
 Código: `77a77d3be0dc54a0d2f221cd12e778972f729022`. Pruebas: `f5117f0d0e1e05e82e85e50f63303154fe697746`, `a97e86ea1409ce057c844e836df0c5f582cc6780`. Sigue pendiente el caller autenticado de aplicación y el E2E HTTP multiproceso.
+
+
+### A12: caller HTTP autenticado conectado — 2026-12-28
+
+El endpoint existente `POST /v1/design/acceptance` ahora llama al finalizador Route A después de persistir una aceptación `ACCEPTED`, usando el mismo principal autenticado resuelto por el host. `finalize_route_a_acceptance()` obtiene `project_id + request_id` desde la única evidencia A11 persistida que coincide con Snapshot, digest y autorización; recupera intent y verification desde la aceptación durable. Después vuelve a validar A10/A11 y toda la cadena de evidencia antes de registrar A12. No se añade endpoint, identidad ni autoridad. El hook solo aplica a Route A y al SQLite canónico file-backed.
+
+Commits: `6feb57596da58023b59f17c7cd814cc3c2f254c9`, `9d07fcebabd444da23e7e950750f38b4e76d3463`, `2a351b3bf845488403d68494d7723e989f5e8dcf`, `ba117893f514e2ed139d8d5ddddc19f073228039`.
+
+Pendiente: prueba integrada HTTP con SQLite real, reintento tras fallo entre aceptación y A12, y E2E multiproceso. No declarar cierre productivo hasta que CI del nuevo HEAD y esas pruebas pasen.
