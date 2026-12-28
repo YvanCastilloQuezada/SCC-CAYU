@@ -434,6 +434,7 @@ print(json.dumps({
         [sys.executable, "-c", script, str(db), project.project_id,
          snapshot.snapshot_id, acceptance_id],
         check=True, capture_output=True, text=True,
+        env={**__import__("os").environ, "PYTHONPATH": __import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", "src")},
     )
     recovered = json.loads(completed.stdout)
     assert recovered == {

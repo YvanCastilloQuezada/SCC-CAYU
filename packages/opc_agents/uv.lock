@@ -64,9 +64,25 @@ wheels = [
 ]
 
 [[package]]
+name = "scc-governance"
+version = "0.1.0"
+source = { directory = "../scc_governance" }
+
+[package.metadata]
+requires-dist = [
+    { name = "pypdf", marker = "extra == 'documents'", specifier = ">=5,<7" },
+    { name = "pypdf", marker = "extra == 'test'", specifier = ">=5,<7" },
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
+]
+provides-extras = ["documents", "test"]
+
+[[package]]
 name = "scc-opc-agents"
 version = "1.0.0"
 source = { editable = "." }
+dependencies = [
+    { name = "scc-governance" },
+]
 
 [package.optional-dependencies]
 test = [
@@ -74,5 +90,8 @@ test = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "pytest", marker = "extra == 'test'", specifier = ">=8" }]
+requires-dist = [
+    { name = "pytest", marker = "extra == 'test'", specifier = ">=8" },
+    { name = "scc-governance", directory = "../scc_governance" },
+]
 provides-extras = ["test"]
