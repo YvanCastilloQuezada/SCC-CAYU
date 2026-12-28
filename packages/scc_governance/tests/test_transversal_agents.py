@@ -49,6 +49,21 @@ def test_interrupted_running_delivery_can_be_recovered(tmp_path):
     assert item.state=="PENDING"
     assert item.attempt==1
 
+def test_enqueue_is_non_blocking_and_worker_dispatches_later(tmp_path):
+    store=TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    calls=[]
+    handlers={role:(lambda event, role=role: calls.append((role,event.event_id)) or {"processed":True}) for role in AGENT_ROLES}
+    coordinator=TransversalAgentCoordinator(store,handlers)
+    pending=coordinator.enqueue(make_event())
+    assert len(pending)==6
+    assert all(item.state=="PENDING" for item in pending)
+    assert calls==[]
+    event=store.get_event("e1")
+    assert event.event_id=="e1"
+    completed=coordinator.dispatch_pending("e1")
+    assert len(calls)==6
+    assert all(item.state=="SUCCEEDED" for item in completed)
+
 def test_missing_handler_is_not_success(tmp_path):
     out=TransversalAgentCoordinator(TransversalAgentEventStore(tmp_path/"scc.sqlite3"),{}).publish_and_dispatch(make_event())
     assert len(out)==6 and all(x.state=="FAILED" for x in out)
