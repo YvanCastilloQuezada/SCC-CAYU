@@ -540,3 +540,21 @@ Pruebas nuevas: `cayu-app/tests/test_specification_service.py` cubre construcci�
 SCC incorpora `GET /v1/design/artifacts/{artifact_id}`, protegido por `design:read`. `DesignStandardStore.get_artifact()` recupera el registro SQLite y verifica el digest del contenido persistido. El cliente workload añade token efímero también a la lectura. El servicio compara artifact ID, proyecto, tipo, digest canónico, referencias de evidencia y estado DRAFT contra el recibo del coordinador.
 
 **Estado:** código y pruebas de store/transporte/servicio incorporados. Falta validar el HEAD exacto en CI y configurar explícitamente `design:read` para el principal workload de lectura. No se afirma una prueba HTTP integrada contra un deployment SCC real.
+
+
+## 24. Publicación y readback SCC mediante identidad workload — 2026-12-28
+
+Se alineó el cliente de Specification Engineering con la frontera real de autorización SCC:
+
+- El coordinador CAYU publica el bundle en el ArtifactStore operativo existente.
+- `SCCDispatchClient` envía el Design Package por `POST /v1/design/artifacts` con token HMAC de workload.
+- SCC exige `design:submit`, comprueba el binding activo en Motor Registry, permite únicamente `REQUIREMENTS_SPECIFICATION` y fuerza estado `DRAFT`.
+- SCC deriva `owner_id` del principal workload verificado; no acepta identidad ni estado de revisión desde el payload.
+- El readback `GET /v1/design/artifacts/{artifact_id}` exige `design:read` y vuelve a verificar el digest desde DesignStandardStore/SQLite.
+- Las decisiones humanas, revisión, Snapshot, autorización, verificación y aceptación siguen separadas.
+
+Se añadió una prueba de integración que usa SCC HTTP en proceso independiente, el worker nativo CAYU en otro proceso, dos especialistas y la SQLite real de SCC. Debe demostrar identidad, contenido, digest, referencias, owner y estado DRAFT.
+
+**Estado:** implementación y prueba añadidas; CI del HEAD exacto pendiente. No declarar la conexión HTTP validada hasta que CAYU App y los cuatro jobs terminen SUCCESS. La prueba no equivale todavía a caller automático A6/A7 desde el ciclo empresarial.
+
+**Persistencia canónica:** no usar un segundo `SpecificationBundleStore`. El bundle operacional permanece en ArtifactStore CAYU y el Design Package de revisión en DesignStandardStore/SQLite SCC.
