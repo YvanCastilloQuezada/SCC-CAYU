@@ -212,3 +212,14 @@ Controles implementados:
 El coordinador incorpora el informe al mismo artefacto que el bundle y el plan de verificación. La publicación se bloquea ante ciclos de dependencia. Los posibles duplicados no se eliminan automáticamente ni se resuelven por el modelo: requieren revisión independiente. El test del coordinador comprueba que el recibo contiene el estado y digest del análisis.
 
 **Límite:** esto es análisis estructural determinista, no análisis semántico completo de contradicciones. No declara que dos requisitos sean compatibles solo porque no tengan un ciclo o texto duplicado. La revisión semántica y la convergencia aprobada siguen requiriendo revisión especializada y decisión SCC. Los adaptadores nativos A/B/C siguen pendientes.
+
+
+## 18. Adaptador nativo de Route A — 2026-12-28
+
+Se incorporó `adapt_route_a_blueprint()` en `specification_route_adapters.py`. Traduce requisitos tipados del bundle a `ProductRequirement`, preserva las referencias de evidencia y llama al constructor nativo `build_product_blueprint()`.
+
+El adaptador valida ruta e identidad proyecto/solicitud antes de traducir. Rechaza prioridades y tipos de requisito que no pueda mapear sin pérdida. No sintetiza usuarios, alcance, arquitectura, viabilidad ni aprobación de preinversión: el llamador debe aportar el `BlueprintInput` real, y el constructor nativo mantiene la autoridad de validación de gates.
+
+Se añadieron tests de rechazo para ruta incorrecta, entrada nativa ausente e identidad de proyecto/solicitud divergente. Estos tests aún requieren ejecución CI para ser considerados aprobados.
+
+**Estado:** adaptador A implementado inicialmente; falta una prueba positiva con expedientes de preinversión y revisión SCC válidos. Adaptadores B y C pendientes.
