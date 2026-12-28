@@ -25,6 +25,11 @@ def make_dossier():
         workstreams=(
             RouteCWorkstream("new-api", "NEW", "owner:new", "New API scope"),
             RouteCWorkstream("legacy-core", "EXISTING", "owner:legacy", "Existing core scope", existing_asset_id="asset-legacy-core"),
+            RouteCWorkstream(
+                "shared-contract", "SHARED", "owner:shared", "Shared interface scope",
+                provider_owner="owner:provider", consumer_owner="owner:consumer",
+                existing_asset_id="asset-shared-contract",
+            ),
         ),
         deliverables=deliverables,
         evidence_refs=evidence,

@@ -212,13 +212,15 @@ def _normalize_workstreams(items: Any) -> list[dict[str, Any]]:
         if asset_id:
             normalized_item["existing_asset_id"] = asset_id
         normalized.append(normalized_item)
-    kinds = {item["kind"] for item in normalized}
-    if not {"NEW", "EXISTING"}.issubset(kinds):
-        raise RouteCValidationError("Route C requires at least one NEW and one EXISTING workstream")
     known = {item["workstream_id"] for item in normalized}
     for item in normalized:
         if set(item["dependencies"]) - known:
             raise RouteCValidationError(f"{item['workstream_id']} has an unknown dependency")
+    kinds = {item["kind"] for item in normalized}
+    if not {"NEW", "EXISTING", "SHARED"}.issubset(kinds):
+        raise RouteCValidationError(
+            "Route C requires at least one NEW and one EXISTING workstream plus one SHARED workstream"
+        )
     return normalized
 
 

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 
 import pytest
 
-from cayu_app.operations.specification_coordinator import (
+from operations.specification_coordinator import (
     SpecificationCoordinatorError,
     execute_specification_plan,
 )
