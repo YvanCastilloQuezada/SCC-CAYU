@@ -126,6 +126,11 @@ def create_deployment_app(
             database_path, project_id=project_id, request_id=request_id,
         )
     ) if lifecycle_preparation_adapter is not None else None
+    route_progress_resolver = (
+        lambda project_id, request_id, route: LifecycleContextAssembler.resolve_route_progress(
+            database_path, project_id=project_id, request_id=request_id, route=route,
+        )
+    ) if lifecycle_preparation_adapter is not None else None
     api = create_app(
         service,
         bearer_token,
@@ -133,6 +138,7 @@ def create_deployment_app(
         route_c_application=route_c_application,
         lifecycle_preparation_adapter=lifecycle_preparation_adapter,
         lifecycle_route_resolver=route_resolver,
+        lifecycle_route_progress_resolver=route_progress_resolver,
         transversal_event_coordinator=transversal_coordinator,
     )
 
