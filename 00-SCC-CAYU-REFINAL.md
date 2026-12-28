@@ -3102,3 +3102,12 @@ Pruebas añadidas: replay sin segunda inferencia, reutilización de clave con co
 La ejecución CI `52272265221` detectó siete fallos en `scc_governance` (856 tests passed, 48 subtests passed). La causa directa fue un typo `return responsee` en `SCCCopilotSessionService.respond`, que producía `NameError` y respuestas HTTP 500. Se corrigió a `return response`. También se detectó que la prueba de solicitud inexistente se ejecutaba sobre una base sin tabla `scc_project_intakes`; la consulta ahora convierte específicamente el caso SQLite `no such table` en `NotFoundError` de solicitud no encontrada, sin ocultar otros errores operativos.
 
 Commit correctivo: `1b5b16de2541a0c7f252409447cd606d5b22a3d0`. Esta corrección se basa en logs reales de CI, no en ejecución local. La validación del nuevo HEAD queda pendiente de una nueva ejecución CI. No se declara verde hasta que terminen los cuatro jobs.
+
+
+## 24.90 — Inspección segura de turnos Copilot y cierre idempotente inmutable (2026-12-28)
+
+Se añade lectura `get_turn` limitada al principal propietario para inspeccionar el estado durable de un turno sin reclamarlo ni reejecutarlo. Se endurece `complete_turn`: un segundo cierre de un turno COMPLETED solo se acepta si la respuesta coincide exactamente con la persistida; un resultado diferente genera conflicto. Se incorporan pruebas de aislamiento entre principales, inspección de RUNNING sin takeover y rechazo de cierre con respuesta divergente.
+
+Contrato actualizado en `docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`, sección 11.1. La inspección no constituye recuperación automática. Los turnos RUNNING permanecen bloqueados para replay hasta que exista una política explícita y auditable que resuelva la incertidumbre de ejecución externa.
+
+Commits de implementación: `602e806dc592e5d30924e765e35452f5664c436c`, `4568a95c75f70943449df490e3a32cb780fdc5d7`, `0e18a12b7d4d6a58cba3226164eea5ed355f4593`. Validación CI del nuevo HEAD pendiente.
