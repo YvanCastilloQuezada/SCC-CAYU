@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import sqlite3
+from contextlib import closing
+from pathlib import Path
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -39,6 +42,9 @@ class AssembledLifecycleContext:
     copilot_session_id: str | None
     copilot_history: tuple[dict[str, str], ...]
     context_digest: str
+    route_id: str | None = None
+    route_phase_id: str | None = None
+    enterprise_stage: int | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -76,6 +82,55 @@ class LifecycleContextAssembler:
         ).encode("utf-8")
         return hashlib.sha256(encoded).hexdigest()
 
+    @staticmethod
+    def resolve_preparation_route(
+        database: str | Path, *, project_id: str, request_id: str
+    ) -> dict[str, Any]:
+        """Read and digest-verify the immutable OPC project-intake route.
+
+        This is a read-only SCC boundary adapter. It does not import OPC or
+        infer progression from the phase catalog.
+        """
+        project = LifecycleContextAssembler._required(project_id, "project_id")
+        request = LifecycleContextAssembler._required(request_id, "request_id")
+        db_path = Path(database).expanduser().resolve()
+        if not db_path.is_file():
+            raise LifecycleContextError("canonical project-intake database is unavailable")
+        with closing(sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=10)) as db:
+            db.row_factory = sqlite3.Row
+            rows = db.execute(
+                """SELECT lifecycle_route,status,content_json,content_digest_sha256
+                   FROM scc_project_intakes WHERE project_id=? AND request_id=?""",
+                (project, request),
+            ).fetchall()
+        if len(rows) != 1:
+            raise LifecycleContextError("exactly one persisted project intake is required for route resolution")
+        row = rows[0]
+        try:
+            content = json.loads(row["content_json"])
+        except (TypeError, json.JSONDecodeError):
+            raise LifecycleContextError("persisted project intake is malformed") from None
+        digest = hashlib.sha256(json.dumps(
+            content, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+        ).encode("utf-8")).hexdigest()
+        if digest != row["content_digest_sha256"]:
+            raise LifecycleContextError("persisted project intake digest is invalid")
+        route = row["lifecycle_route"]
+        if row["status"] != "ROUTE_SELECTED" or route not in {"A", "B", "C"}:
+            raise LifecycleContextError("project intake has no approved A/B/C route selection")
+        phase_by_route = {
+            "A": "ESPECIFICACION_LINEA_BASE",
+            "B": "ARQUITECTURA_PLAN_OBJETIVO",
+            "C": "DESIGN_PACKAGE_BASELINE_INTEGRADA",
+        }
+        phase = phase_by_route[route]
+        phases = content.get("lifecycle_phases")
+        if not isinstance(phases, list) or phase not in phases:
+            raise LifecycleContextError("selected route catalog does not contain its stage-8 preparation phase")
+        if content.get("project_id") != project or content.get("request_id") != request:
+            raise LifecycleContextError("persisted project intake identity does not match requested scope")
+        return {"route_id": route, "route_phase_id": phase, "enterprise_stage": 8}
+
     def assemble(
         self,
         *,
@@ -89,6 +144,7 @@ class LifecycleContextAssembler:
         copilot_session_id: str | None = None,
         memory_query: str | None = None,
         memory_limit: int = 20,
+        route_context: dict[str, Any] | None = None,
     ) -> AssembledLifecycleContext:
         # principal_id is a trusted identity supplied by the API/authentication
         # boundary. It is not inferred from Copilot content.
@@ -103,6 +159,23 @@ class LifecycleContextAssembler:
             require_lifecycle_stage_id(stage, "stage_id")
         except ValidationError as exc:
             raise LifecycleContextError("stage_id is not one of the nine canonical lifecycle stages") from exc
+        route_id = route_phase_id = None
+        enterprise_stage = None
+        if route_context is not None:
+            if not isinstance(route_context, dict) or set(route_context) != {
+                "route_id", "route_phase_id", "enterprise_stage"
+            }:
+                raise LifecycleContextError("route_context must contain exactly route_id, route_phase_id and enterprise_stage")
+            route_id = route_context["route_id"]
+            route_phase_id = route_context["route_phase_id"]
+            enterprise_stage = route_context["enterprise_stage"]
+            expected_phases = {
+                "A": "ESPECIFICACION_LINEA_BASE",
+                "B": "ARQUITECTURA_PLAN_OBJETIVO",
+                "C": "DESIGN_PACKAGE_BASELINE_INTEGRADA",
+            }
+            if route_id not in expected_phases or route_phase_id != expected_phases[route_id] or enterprise_stage != 8:
+                raise LifecycleContextError("route_context does not match the canonical stage-8 preparation mapping")
         if isinstance(memory_limit, bool) or not isinstance(memory_limit, int) or not 1 <= memory_limit <= 100:
             raise LifecycleContextError("memory_limit must be between 1 and 100")
         if memory_query is not None and (
@@ -213,6 +286,9 @@ class LifecycleContextAssembler:
             "principal_id": principal,
             "request_id": request,
             "stage_id": stage,
+            "route_id": route_id,
+            "route_phase_id": route_phase_id,
+            "enterprise_stage": enterprise_stage,
             "project": project_data,
             "objective": objective_data,
             "plan_revision": plan_data,
@@ -236,4 +312,7 @@ class LifecycleContextAssembler:
             copilot_session_id=session_id,
             copilot_history=history,
             context_digest=self._digest(payload),
+            route_id=route_id,
+            route_phase_id=route_phase_id,
+            enterprise_stage=enterprise_stage,
         )
