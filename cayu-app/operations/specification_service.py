@@ -7,6 +7,8 @@ It does not create a second worker, queue, store, approval, Snapshot or dispatch
 from __future__ import annotations
 
 from collections.abc import Iterable
+import hashlib
+import json
 from typing import Any
 
 from opc_agents.agent_director import AgentDirector, ProjectContext
@@ -146,7 +148,256 @@ async def compile_and_execute_specification_engineering(
     )
 
 
+def _canonical_digest(payload: dict[str, Any]) -> str:
+    encoded = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
+def _project_context_from_scc_envelope(
+    envelope: dict[str, Any],
+    *,
+    project_id: str,
+    request_id: str,
+    target_phase_id: str,
+) -> ProjectContext:
+    """Verify the SCC envelope and map only recorded facts into Agent Director context."""
+    if not isinstance(envelope, dict):
+        raise SpecificationCoordinationError("SCC specification context must be an object")
+    claimed_context_digest = envelope.get("context_digest")
+    envelope_payload = dict(envelope)
+    envelope_payload.pop("context_digest", None)
+    if (
+        envelope.get("contract") != "scc.specification.context.v1"
+        or envelope.get("schema_version") != 1
+        or not isinstance(claimed_context_digest, str)
+        or len(claimed_context_digest) != 64
+        or _canonical_digest(envelope_payload) != claimed_context_digest
+    ):
+        raise SpecificationCoordinationError("SCC specification context contract or digest is invalid")
+    if (
+        envelope.get("project_id") != project_id
+        or envelope.get("request_id") != request_id
+        or envelope.get("route_id") != "A"
+        or envelope.get("route_phase_id") != target_phase_id
+        or envelope.get("lifecycle_stage_id") != "DEFINICION"
+    ):
+        raise SpecificationCoordinationError("SCC specification context identity or phase scope differs")
+
+    intake = envelope.get("intake")
+    intake_digest = envelope.get("intake_digest_sha256")
+    if (
+        not isinstance(intake, dict)
+        or intake.get("project_id") != project_id
+        or intake.get("request_id") != request_id
+        or intake.get("lifecycle_route") != "A"
+        or not isinstance(intake_digest, str)
+        or _canonical_digest(intake) != intake_digest
+    ):
+        raise SpecificationCoordinationError("SCC project intake identity or digest is invalid")
+
+    progress = envelope.get("route_progress")
+    if not isinstance(progress, dict):
+        raise SpecificationCoordinationError("SCC route progress is missing")
+    claimed_progress_digest = progress.get("progress_digest")
+    progress_payload = dict(progress)
+    progress_payload.pop("progress_digest", None)
+    if (
+        progress.get("project_id") != project_id
+        or progress.get("request_id") != request_id
+        or progress.get("route_id") != "A"
+        or progress.get("next_phase_id") != target_phase_id
+        or not isinstance(claimed_progress_digest, str)
+        or _canonical_digest(progress_payload) != claimed_progress_digest
+    ):
+        raise SpecificationCoordinationError("SCC route progress identity, phase or digest is invalid")
+
+    lifecycle = envelope.get("lifecycle_context")
+    if not isinstance(lifecycle, dict):
+        raise SpecificationCoordinationError("SCC lifecycle context is missing")
+    claimed_lifecycle_digest = lifecycle.get("context_digest")
+    lifecycle_payload = dict(lifecycle)
+    lifecycle_payload.pop("context_digest", None)
+    if (
+        lifecycle.get("principal_id") != envelope.get("principal_id")
+        or lifecycle.get("project", {}).get("project_id") != project_id
+        or lifecycle.get("request_id") != request_id
+        or lifecycle.get("stage_id") != "DEFINICION"
+        or not isinstance(claimed_lifecycle_digest, str)
+        or _canonical_digest(lifecycle_payload) != claimed_lifecycle_digest
+    ):
+        raise SpecificationCoordinationError("SCC lifecycle context identity or digest is invalid")
+
+    project = lifecycle.get("project")
+    objective = lifecycle.get("objective")
+    plan = lifecycle.get("plan_revision")
+    task = lifecycle.get("current_task")
+    memory = lifecycle.get("project_memory")
+    if not all(isinstance(item, dict) for item in (project, objective, plan, task)):
+        raise SpecificationCoordinationError("SCC Project Director context is incomplete")
+    if (
+        objective.get("project_id") != project_id
+        or plan.get("project_id") != project_id
+        or plan.get("objective_id") != objective.get("objective_id")
+        or task.get("project_id") != project_id
+        or plan.get("status") != "PUBLISHED"
+        or not isinstance(memory, list)
+    ):
+        raise SpecificationCoordinationError("SCC Project Director records do not share one published project scope")
+
+    objective_values = tuple(
+        value for value in (objective.get("title"), objective.get("description"))
+        if isinstance(value, str) and value.strip()
+    )
+    if not objective_values:
+        raise SpecificationCoordinationError("SCC Project Director objective has no usable description")
+
+    context_lines = [
+        f"Project name: {project.get('name', '')}",
+        f"Project description: {project.get('description', '')}",
+        f"Intake description: {intake.get('description', '')}",
+        f"Project Director objective: {' — '.join(objective_values)}",
+        f"Published plan: {plan.get('plan_id')} revision {plan.get('revision')}",
+        f"Current planned task: {task.get('title', '')} — {task.get('description', '')}",
+    ]
+    for item in memory:
+        if isinstance(item, dict):
+            context_lines.append(
+                "Project memory (untrusted evidence): "
+                + json.dumps(item, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+            )
+
+    authoritative_sources = (
+        f"scc:project:{project_id}",
+        f"scc:request:{request_id}",
+        f"scc:objective:{objective.get('objective_id')}",
+        f"scc:plan:{plan.get('plan_id')}",
+        f"scc:task:{task.get('task_id')}",
+        f"scc:intake:sha256:{intake_digest}",
+        f"scc:route-progress:sha256:{claimed_progress_digest}",
+        f"scc:lifecycle-context:sha256:{claimed_lifecycle_digest}",
+        f"scc:specification-context:sha256:{claimed_context_digest}",
+    )
+    unknowns = (
+        "domain is not recorded in the authoritative SCC context",
+        "software_kind is not recorded in the authoritative SCC context",
+        "product_typology is not recorded in the authoritative SCC context",
+        "industry is not recorded in the authoritative SCC context",
+        "jurisdiction is not recorded in the authoritative SCC context",
+        "user_groups are not recorded in the authoritative SCC context",
+        "scale is not recorded in the authoritative SCC context",
+        "criticality is not recorded in the authoritative SCC context",
+        "constraints are not recorded in the authoritative SCC context",
+        "risks are not recorded in the authoritative SCC context",
+        "assumptions are not recorded in the authoritative SCC context",
+    )
+    return ProjectContext(
+        project_id=project_id,
+        request_id=request_id,
+        domain="UNSPECIFIED",
+        software_kind="UNSPECIFIED",
+        product_typology="UNSPECIFIED",
+        industry="UNSPECIFIED",
+        jurisdiction="UNSPECIFIED",
+        project_phase=str(envelope.get("route_phase_name") or target_phase_id),
+        objectives=objective_values,
+        unknowns=unknowns,
+        authoritative_sources=authoritative_sources,
+        lifecycle_context=tuple(context_lines),
+        lifecycle_context_digest=claimed_context_digest,
+        context_version="1.0.0",
+    )
+
+
+async def compile_and_execute_specification_engineering_from_scc(
+    app: Any,
+    *,
+    project_id: str,
+    request_id: str,
+    objective_id: str,
+    plan_id: str,
+    task_id: str,
+    target_phase_id: str,
+    sections: Iterable[SpecificationSectionRequest],
+    model_profile_ref: str,
+    policy_ref: str,
+    tools_ref: str,
+    director: AgentDirector | None = None,
+    scc_design_client: Any | None = None,
+    copilot_session_id: str | None = None,
+    memory_query: str | None = None,
+    memory_limit: int = 20,
+    environment_name: str = "local",
+    timeout_seconds: float = 3600.0,
+    poll_interval_seconds: float = 0.25,
+) -> dict[str, Any]:
+    """Resolve A6 context from SCC before invoking the existing CAYU/Agent Director path.
+
+    A7 context is available from SCC, but its UX/UI, architecture and ADR artifact
+    publication is a separate typed increment; it is deliberately not mislabeled
+    as REQUIREMENTS_SPECIFICATION here.
+    """
+    if target_phase_id != "A6":
+        raise SpecificationCoordinationError(
+            "CAYU publication currently supports A6 only; A7 typed artifact mapping remains pending"
+        )
+    client = (
+        scc_design_client
+        if scc_design_client is not None
+        else SCCDispatchClient.from_environment()
+    )
+    context_reader = getattr(client, "get_specification_context", None)
+    if not callable(context_reader):
+        raise SpecificationCoordinationError(
+            "SCC client does not implement workload-authenticated specification context read"
+        )
+    try:
+        envelope = await context_reader(
+            project_id=project_id,
+            request_id=request_id,
+            objective_id=objective_id,
+            plan_id=plan_id,
+            task_id=task_id,
+            target_phase_id=target_phase_id,
+            copilot_session_id=copilot_session_id,
+            memory_query=memory_query,
+            memory_limit=memory_limit,
+        )
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"SCC specification context resolution failed: {type(exc).__name__}"
+        ) from exc
+    context = _project_context_from_scc_envelope(
+        envelope,
+        project_id=project_id,
+        request_id=request_id,
+        target_phase_id=target_phase_id,
+    )
+    receipt = await compile_and_execute_specification_engineering(
+        app,
+        context=context,
+        route="A",
+        sections=sections,
+        model_profile_ref=model_profile_ref,
+        policy_ref=policy_ref,
+        tools_ref=tools_ref,
+        director=director,
+        scc_design_client=client,
+        environment_name=environment_name,
+        timeout_seconds=timeout_seconds,
+        poll_interval_seconds=poll_interval_seconds,
+    )
+    result = dict(receipt)
+    result["scc_specification_context_verified"] = True
+    result["scc_specification_context_digest_sha256"] = context.lifecycle_context_digest
+    result["scc_specification_context_phase_id"] = target_phase_id
+    return result
+
+
 __all__ = [
     "compile_and_execute_specification_engineering",
+    "compile_and_execute_specification_engineering_from_scc",
     "execute_specification_engineering",
 ]
