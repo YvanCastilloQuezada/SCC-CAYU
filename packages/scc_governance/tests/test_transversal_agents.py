@@ -11,6 +11,14 @@ def test_persisted_fanout_is_six_and_idempotent(tmp_path):
     assert len(s.publish(make_event()))==6
     assert all(x.state=="PENDING" for x in s.publish(make_event()))
 
+def test_retry_with_new_creation_timestamp_is_idempotent(tmp_path):
+    from datetime import datetime, timezone, timedelta
+    s=TransversalAgentEventStore(tmp_path/"scc.sqlite3")
+    first=make_event(created_at=datetime(2026,12,28,tzinfo=timezone.utc).isoformat())
+    second=make_event(created_at=(datetime(2026,12,28,tzinfo=timezone.utc)+timedelta(seconds=5)).isoformat())
+    assert len(s.publish(first))==6
+    assert len(s.publish(second))==6
+
 def test_idempotency_rejects_changed_payload(tmp_path):
     s=TransversalAgentEventStore(tmp_path/"scc.sqlite3"); s.publish(make_event())
     with pytest.raises(TransversalAgentError,match="different event"): s.publish(make_event(payload={"changed":True}))
