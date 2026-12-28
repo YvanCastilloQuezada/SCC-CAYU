@@ -1,6 +1,6 @@
-"""Route A A11 execution authorization gate.
+"""Route A A8 execution authorization gate.
 
-A11 is the canonical phase "AUTORIZACION_SCC_EJECUCION_CAYU". It consumes the
+A8 is the canonical phase "AUTORIZACION_SCC_EJECUCION_CAYU". It consumes the
 persistent Route A ledger and emits an execution authorization for the exact
 Snapshot. The Snapshot ID must be supplied explicitly by the caller; this
 module never guesses it from a fragile LIKE lookup.
@@ -32,8 +32,8 @@ class RouteAExecutionAuthorization:
     decision: str
 
 
-class RouteAA11Error(RuntimeError):
-    """Raised when the A11 execution authorization gate cannot be satisfied."""
+class RouteAA8Error(RuntimeError):
+    """Raised when the A8 execution authorization gate cannot be satisfied."""
 
 
 def authorize_route_a_execution(
@@ -55,7 +55,7 @@ def authorize_route_a_execution(
     expires_in_seconds: int = 600,
 ) -> RouteAExecutionAuthorization:
     if not isinstance(snapshot_id, str) or not snapshot_id.strip():
-        raise RouteAA11Error("snapshot_id must be a non-empty string")
+        raise RouteAA8Error("snapshot_id must be a non-empty string")
     ledger = SQLiteRouteALedger(database)
     ledger.assert_ready_for_execution(project_id=project_id, request_id=request_id)
 
@@ -67,21 +67,21 @@ def authorize_route_a_execution(
             principal_id=principal_id,
         )
     except NotFoundError:
-        raise RouteAA11Error(
+        raise RouteAA8Error(
             f"No persisted Snapshot for this project/request: {snapshot_id}"
         ) from None
     if not verify_snapshot_digest(snapshot):
-        raise RouteAA11Error("Persisted Snapshot digest is invalid")
+        raise RouteAA8Error("Persisted Snapshot digest is invalid")
     project_section = snapshot.get("project") or {}
     if not isinstance(project_section, dict) or project_section.get("project_id") != project_id:
-        raise RouteAA11Error("Snapshot project_id does not match")
+        raise RouteAA8Error("Snapshot project_id does not match")
     request_section = snapshot.get("request") or {}
     if isinstance(request_section, dict):
         snapshot_request_id = request_section.get("request_id")
     else:
         snapshot_request_id = snapshot.get("request_id")
     if snapshot_request_id != request_id:
-        raise RouteAA11Error("Snapshot request_id does not match")
+        raise RouteAA8Error("Snapshot request_id does not match")
     snapshot_digest_hex = snapshot["snapshot_digest"].removeprefix("sha256:")
     request_digest = opportunity_request_digest(
         project_id=project_id,
@@ -144,3 +144,7 @@ def authorize_route_a_execution(
         request_digest=authorization.request_digest,
         decision=authorization.decision,
     )
+
+
+# Backward-compatible import for existing integrations; the canonical gate is A8.
+RouteAA11Error = RouteAA8Error
