@@ -2917,3 +2917,14 @@ Ahora cada contribución que declare supuestos genera `ASSUMPTIONS_REQUIRE_VALID
 Se añadieron pruebas para ambos hallazgos, sus severidades y el caso limpio sin esos campos. Se conserva el contrato de bundle, el digest determinista y la frontera de autoridad: el análisis no resuelve supuestos, no decide SCC y no autoriza ejecución. Este incremento mejora el filtro previo a convergencia; no reemplaza revisión especialista ni SCC.
 
 **Estado:** commits `8655b411a5bdfad652f8e1ad678f43f19fb651f4` (análisis) y `40a12e74500258ae0c76bfd89dbcbabbb7f5142b` (pruebas). La validación CI del HEAD exacto de la rama queda pendiente de ejecución/resultado. PR #1 permanece Draft, abierta y sin merge.
+
+
+## 24.77 — Integración OPC Agents con Design Package SCC
+
+Se incorporó un adaptador puro `packages/opc_agents/src/opc_agents/design_package_bridge.py` para transformar el bundle validado de especificaciones de especialistas y sus casos de verificación planificados en el contrato del artefacto existente `REQUIREMENTS_SPECIFICATION`.
+
+El coordinador nativo CAYU integra el cuerpo de solicitud SCC en el mismo bundle publicado en ArtifactStore y protegido por digest/readback. El cuerpo es compatible con `POST /v1/design/artifacts`; SCC sigue obteniendo la identidad del autor del principal autenticado y exige `design:manage`. No se introduce una API paralela, store adicional ni escritura directa a SQLite desde OPC Agents.
+
+El puente rechaza bundles inválidos, análisis divergentes o bloqueados, y casos de verificación que no cubren exactamente los criterios de aceptación. Los casos permanecen etiquetados como planificados y no ejecutados. No se crean revisiones, controles, baseline, Snapshot ni autorización. La fase 5 sigue necesitando completar los campos de definición que no estén sustentados por las contribuciones.
+
+Código y pruebas añadidos; su ejecución/CI para el HEAD actual debe confirmarse por separado. Documento técnico: `docs/OPC_DESIGN_PACKAGE_BRIDGE.md`.
