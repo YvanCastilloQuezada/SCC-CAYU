@@ -184,3 +184,16 @@ El generador produce un caso por cada criterio de aceptación y conserva:
 Un cambio en el digest de la contribución cambia la identidad del caso, evitando reutilizar silenciosamente un caso de una versión anterior. La derivación falla de forma cerrada si falta el criterio de aceptación, el método de verificación, la identidad de requisito, la ruta o el digest. No inventa criterios ni métodos.
 
 **Límite:** esto genera un plan tipado de casos; no ejecuta pruebas ni genera enlaces de cobertura. La ejecución nativa, la evidencia SCC y el readback real siguen siendo el siguiente incremento. CI debe confirmar la implementación en el HEAD actual.
+
+
+## 16. Plan de verificación publicado junto al bundle — 2026-12-28
+
+El coordinador nativo `operations.specification_coordinator.execute_specification_plan` ahora deriva casos tipados a partir de cada requisito de cada contribución validada y los incorpora al mismo artefacto durable del bundle.
+
+Contrato del plan: `scc.specification.verification-plan.v1`.
+
+Cada caso conserva requisito, criterio de aceptación, método de verificación, identidad de proyecto/solicitud/ruta y digest de la contribución que lo originó. El recibo de publicación incluye el número de casos y el contrato del plan. El test del coordinador verifica el contenido recuperado del ArtifactStore y la presencia de casos ligados a los dos requisitos del escenario.
+
+Esta decisión mantiene bundle y plan de verificación en una publicación atómica, con el mismo readback y digest de contenido. No crea un almacén ni una tarea adicional para almacenar planes.
+
+**Límite:** los casos quedan derivados y publicados, no ejecutados. Un texto de método de verificación no identifica automáticamente un ejecutor confiable. La ejecución requiere un catálogo explícito de ejecutores admitidos y una correspondencia validada entre método, tipo de prueba, entorno y autoridad de ejecución. Hasta entonces no se generan enlaces PASS ni cobertura de requisitos.
