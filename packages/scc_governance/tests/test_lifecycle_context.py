@@ -287,6 +287,34 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         self.assertEqual(accepted["next_phase_id"], "B2")
         self.assertEqual(accepted["phases"][0]["decision_id"], "decision-1")
 
+    def test_binds_verified_route_progress_into_lifecycle_context_digest(self):
+        database = Path(self.temp.name) / "scc.sqlite3"
+        with sqlite3.connect(database) as db:
+            db.execute("""CREATE TABLE route_a_phase_records (
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL, phase_id TEXT NOT NULL,
+                route TEXT NOT NULL, state TEXT NOT NULL, digest_sha256 TEXT NOT NULL,
+                decided_by TEXT NOT NULL, decided_at TEXT NOT NULL,
+                PRIMARY KEY(project_id, request_id, phase_id)
+            )""")
+            db.execute(
+                "INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)",
+                (self.project.project_id, "request-001", "A1", "ROUTE_A",
+                 "ACCEPTED", "a" * 64, "scc-reviewer", "2026-12-28T00:00:00+00:00"),
+            )
+        progress = self.assembler.resolve_route_progress(
+            database, project_id=self.project.project_id,
+            request_id="request-001", route="A",
+        )
+        route_context = {
+            "route_id": "A", "route_phase_id": "ESPECIFICACION_LINEA_BASE",
+            "enterprise_stage": 8,
+        }
+        context = self.assemble(route_context=route_context, route_progress=progress)
+        self.assertEqual(context.route_progress["accepted_count"], 1)
+        self.assertEqual(context.to_dict()["route_progress"]["progress_digest"], progress["progress_digest"])
+        without_progress = self.assemble(route_context=route_context)
+        self.assertNotEqual(context.context_digest, without_progress.context_digest)
+
     def test_rejects_route_progress_from_another_request(self):
         progress = {
             "schema_version": 1, "project_id": self.project.project_id,
