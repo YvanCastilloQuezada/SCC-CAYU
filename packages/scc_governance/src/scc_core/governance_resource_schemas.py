@@ -136,9 +136,83 @@ def validate_preparation_bundle(content: Any, *, project_id: str) -> dict[str, A
     return item
 
 
+_PROMPT_POLICY_CHECKS = frozenset({
+    "identity_layer_present",
+    "project_context_present",
+    "specialized_directives_present",
+    "task_and_acceptance_present",
+    "authority_boundary_present",
+    "untrusted_input_boundary_present",
+    "no_permission_escalation",
+    "project_scope_bound",
+    "manifest_digest_valid",
+})
+
+
+def _aware_timestamp(value: Any, field: str) -> Any:
+    from datetime import datetime
+
+    raw = _text(value, field)
+    try:
+        parsed = datetime.fromisoformat(raw.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValidationError(f"{field} must be an ISO-8601 timestamp") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValidationError(f"{field} must include an explicit timezone")
+    return parsed
+
+
+def validate_prompt_validation_policy(content: Any, *, project_id: str) -> dict[str, Any]:
+    """Validate the closed v1 prompt policy contract; does not approve or evaluate it."""
+    item = _object(content, "prompt validation policy")
+    required = {
+        "schema_version", "policy_id", "project_id", "evaluator_id",
+        "evaluator_version", "checks", "effective_from", "effective_until",
+        "provenance",
+    }
+    _exact_keys(item, required, set(), "prompt validation policy")
+    if item["schema_version"] != "1.0.0":
+        raise ValidationError("prompt validation policy schema_version must be 1.0.0")
+    if _text(item["project_id"], "project_id") != project_id:
+        raise ValidationError("prompt validation policy project scope mismatch")
+    _text(item["policy_id"], "policy_id")
+    if _text(item["evaluator_id"], "evaluator_id") != "opc.prompt_manifest_validator":
+        raise ValidationError("unsupported prompt validation evaluator_id")
+    if not _SEMVER.fullmatch(_text(item["evaluator_version"], "evaluator_version")):
+        raise ValidationError("evaluator_version must be semantic version X.Y.Z")
+    start = _aware_timestamp(item["effective_from"], "effective_from")
+    end = None if item["effective_until"] is None else _aware_timestamp(
+        item["effective_until"], "effective_until"
+    )
+    if end is not None and end <= start:
+        raise ValidationError("effective_until must be later than effective_from")
+    checks = item["checks"]
+    if not isinstance(checks, list) or not checks:
+        raise ValidationError("prompt validation policy checks must be a non-empty array")
+    seen: set[str] = set()
+    for index, raw in enumerate(checks):
+        check = _object(raw, f"checks[{index}]")
+        _exact_keys(check, {"check_id", "required", "parameters"}, set(), f"checks[{index}]")
+        check_id = _text(check["check_id"], f"checks[{index}].check_id")
+        if check_id not in _PROMPT_POLICY_CHECKS:
+            raise ValidationError(f"unsupported prompt validation check: {check_id}")
+        if check_id in seen:
+            raise ValidationError("prompt validation check IDs must be unique")
+        seen.add(check_id)
+        if check["required"] is not True:
+            raise ValidationError("all v1 prompt validation checks must be required")
+        parameters = _object(check["parameters"], f"checks[{index}].parameters")
+        if parameters:
+            raise ValidationError("v1 prompt validation check parameters must be empty")
+    _provenance(item["provenance"], "provenance")
+    return item
+
+
 def validate_governance_resource(resource_type: str, content: Any, *, project_id: str) -> dict[str, Any]:
     if resource_type == "project_profile_revision":
         return validate_project_profile(content, project_id=project_id)
     if resource_type == "preparation_bundle_revision":
         return validate_preparation_bundle(content, project_id=project_id)
+    if resource_type == "prompt_validation_policy_revision":
+        return validate_prompt_validation_policy(content, project_id=project_id)
     raise ValidationError("unsupported governance resource type")
