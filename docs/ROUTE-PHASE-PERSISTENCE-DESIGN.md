@@ -390,3 +390,18 @@ El primer CI del HEAD 3d779901a6c7fe1c32643478a05e9113705717ed detectó dos prob
 La ejecución reportó 19 fallos en scc_governance (848 passed y 48 subtests passed); 18 procedían del primer problema de import y uno del fixture A12. No se atribuyen fallos al código de producción fuera de esas causas observadas.
 
 Correcciones publicadas en 8b3bb15c0a478400e2581edafd7a88f464038d68 y ad71e0fbe852920337069d1e53f60485747a1d57. Nuevo workflow PR 52278280304 asociado al HEAD ad71e0fbe852920337069d1e53f60485747a1d57: en ejecución al registrar esta actualización. El job opc_agents ya aparece SUCCESS; los otros tres jobs siguen en ejecución. No declarar CI completo hasta 4/4.
+
+
+### 14.8 Cierre de regresiones de binding Route A y estado de CI (2026-12-28)
+
+El segundo CI sobre 97adf0eacfb252b43c15f86e705641fd18748cde dejó un único fallo: la prueba de secuencia A2 esperaba alcanzar el guard de predecesora, pero su fixture entregaba un digest deliberadamente incorrecto. Se corrigió para pasar el digest real del payload persistido y mantener el objetivo de la prueba en la secuencia A1→A2.
+
+El CI siguiente corresponde al HEAD c5b3f907eba083464c0d91254a93f428703c81a9 (run push 52278637108). Resultados observados:
+- scc_governance: SUCCESS, 867 passed y 48 subtests passed.
+- opc_agents: SUCCESS, 489 passed, 1 skipped; adaptadores en cayu-app: 18 passed.
+- scc-container: SUCCESS.
+- cayu-app: IN_PROGRESS en la última consulta.
+
+Por tanto, el incremento de código Route A está verde en las tres suites terminadas, pero todavía no existe 4/4 para el HEAD c5b3f907. No se debe declarar CI completo hasta que cayu-app finalice.
+
+La evidencia histórica A1-A10 que no contenga request_id no se migrará automáticamente ni se elevará a ACCEPTED: debe quedar sin verificar y pasar por una reconstrucción gobernada. No se debe inventar request_id retrospectivamente.
