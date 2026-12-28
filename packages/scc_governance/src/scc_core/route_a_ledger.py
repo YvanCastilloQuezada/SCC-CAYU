@@ -126,12 +126,12 @@ class SQLiteRouteALedger:
             )
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
-            digest_sha256=digest_sha256, decided_by=decided_by,
+            digest_sha256=digest_sha256, decided_by=decided_by, evidence_json=evidence_json,
         )
 
     def _accept_verified(
         self, *, project_id: str, request_id: str, phase_id: str,
-        digest_sha256: str, decided_by: str,
+        digest_sha256: str, decided_by: str, evidence_json: str | None = None,
     ) -> RouteAPhaseRecord:
         phase_index = self._phase_index(phase_id)
         for name, value in (
