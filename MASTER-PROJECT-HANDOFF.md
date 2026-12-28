@@ -3190,3 +3190,12 @@ Se verificó el HEAD e56539772e6ee67c0fa367c3270493d61a3e40cb. Los contratos de 
 Se completó también la auditoría estática A1-A12 solicitada en páginas 98-99. DesignStandardStore aporta evidencia canónica A1-A10 y el ledger valida request_id/digest; existen stores de dominio específicos A2-A4 y A6-A7, controles reforzados A8-A10 y gates especializados A11/A12. No obstante, el ledger no correlaciona aún de forma uniforme esos stores, sus reviews/bindings y las decisiones SCC. A5 no recupera la decisión SCC real por ID/scope/digest. No crear otro store: implementar adaptador read-only sobre fuentes existentes, empezando A1-A5, luego A6-A10, y extender después a B/C.
 
 El resolvedor global A/B/C sigue pendiente. current_route_phase_id no se debe inferir del último stage del ledger. Mantener COPILOT_QUERY_REQUESTED bloqueado hasta demostrar fase vigente con evidencia completa y replanificación/reapertura.
+
+
+## Corrección de composición transversal runtime — 2026-12-28
+
+Se eliminó la composición silenciosa `TransversalAgentCoordinator(transversal_store, {})` de `scc_core.server.create_deployment_app`. Un mapa vacío permitía persistir eventos sin disponer de consumidores reales, dejando entregas pendientes o fallidas y aparentando una integración inexistente.
+
+La composición ahora exige inyección explícita de un handler callable para cada rol canónico (`COPILOT`, `PROJECT_DIRECTOR`, `MEMORY_MANAGER`, `AGENT_SELECTOR`, `PROMPT_DIRECTOR`, `QCID`). Si se habilita la preparación de ciclo de vida sin la composición completa, el arranque falla cerrado. Se agregaron pruebas de rechazo de composición vacía/incompleta y aceptación de la forma completa.
+
+**Límite no resuelto:** esto corrige el contrato de composición, no acredita todavía que el deployment cree los seis handlers reales ni que arranque el worker independiente. El Dockerfile SCC actual instala únicamente `scc_governance`; no instala `opc_agents`. Copilot también requiere un modelo configurado mediante `SCC_MODEL_*`. No declarar runtime transversal completo hasta implementar el composition root de despliegue, proporcionar las dependencias OPC/Copilot reales, ejecutar el worker fuera del HTTP server y probar el ciclo persistir→consumir→resultado→recuperación en el mismo SHA. Producción permanece deshabilitada.
