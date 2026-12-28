@@ -361,6 +361,22 @@ def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_pat
 
     monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedDecisionsWithSnapshot)
     monkeypatch.setattr(route_a_a12, "ExecutionGovernanceStore", ExecutionRecords)
+
+    class IndependentQCIDPass:
+        def __init__(self, database):
+            self.database = database
+
+        def require_independent_pass(self, **kwargs):
+            assert kwargs == {
+                "assessment_id": "qcid-finalize",
+                "project_id": "project-finalize",
+                "artifact_ref": "cayu-evidence:intent-finalize",
+                "artifact_digest": "b" * 64,
+                "verifier_id": "qcid-independent",
+            }
+            return {"result": "PASS"}
+
+    monkeypatch.setattr(route_a_a12, "QualityDirectorStore", IndependentQCIDPass)
     result = route_a_a12.finalize_route_a_execution(
         database=database,
         project_id="project-finalize",
