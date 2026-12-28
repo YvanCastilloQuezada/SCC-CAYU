@@ -8,6 +8,7 @@ from typing import Any
 
 from cayu.artifacts import ArtifactScope
 from opc_agents.product_blueprint import (
+    BlueprintInput,
     ProductBlueprint,
     blueprint_to_dict,
     verify_product_blueprint,
@@ -320,9 +321,9 @@ async def publish_route_a_blueprint_from_specification_receipt(
         raise ProductBlueprintArtifactError("specification coordinator receipt is not an eligible pending Route A publication")
 
     if (
-        not isinstance(native_input, object)
-        or getattr(native_input, "project_id", None) != specification_receipt.get("project_id")
-        or getattr(native_input, "request_id", None) != specification_receipt.get("request_id")
+        not isinstance(native_input, BlueprintInput)
+        or native_input.project_id != specification_receipt.get("project_id")
+        or native_input.request_id != specification_receipt.get("request_id")
     ):
         raise ProductBlueprintArtifactError("native Stage 2 BlueprintInput identity differs from the coordinator receipt")
 
