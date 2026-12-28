@@ -378,3 +378,15 @@ Se endureció la frontera sin añadir columnas, tablas ni almacenes paralelos:
 La clave de persistencia existente de DesignStandard continúa siendo por proyecto/ruta/fase; por ello no se declara que el sistema admita múltiples revisiones simultáneas de evidencia de fase para el mismo proyecto. La política existente de revisión de proyecto se mantiene; el nuevo control impide reutilizar silenciosamente esa evidencia para otro request_id.
 
 **Estado de validación:** cambios de código y pruebas publicados en el HEAD 3d779901a6c7fe1c32643478a05e9113705717ed. El workflow 52277997503 estaba QUEUED al registrar esta nota. No se declara validación CI hasta que el workflow termine sobre el SHA exacto. El resolvedor global A/B/C continúa pendiente y no se habilita COPILOT_QUERY_REQUESTED.
+
+
+### 14.7 Correcciones posteriores al primer CI del binding request-scoped (2026-12-28)
+
+El primer CI del HEAD 3d779901a6c7fe1c32643478a05e9113705717ed detectó dos problemas concretos:
+
+1. El import local de json dentro de accept_design_phase() convertía json en variable local de toda la función y provocaba UnboundLocalError antes de la lectura de evidencia. Se movió al ámbito del módulo.
+2. El test de recuperación A12 todavía generaba evidencia de fase sin request_id. Se actualizó el fixture para persistir el request exacto tanto en A11 como en A12.
+
+La ejecución reportó 19 fallos en scc_governance (848 passed y 48 subtests passed); 18 procedían del primer problema de import y uno del fixture A12. No se atribuyen fallos al código de producción fuera de esas causas observadas.
+
+Correcciones publicadas en 8b3bb15c0a478400e2581edafd7a88f464038d68 y ad71e0fbe852920337069d1e53f60485747a1d57. Nuevo workflow PR 52278280304 asociado al HEAD ad71e0fbe852920337069d1e53f60485747a1d57: en ejecución al registrar esta actualización. El job opc_agents ya aparece SUCCESS; los otros tres jobs siguen en ejecución. No declarar CI completo hasta 4/4.
