@@ -152,6 +152,42 @@ class SQLiteRouteBStore:
             db.execute("COMMIT")
         return review.review_id
 
+    def get_dossier_by_scope(
+        self, *, project_id: str, request_id: str, stage: int,
+    ) -> RouteBDossier:
+        """Return one unique digest-verified dossier for an exact route scope."""
+        if not isinstance(project_id, str) or not project_id.strip():
+            raise RouteBStoreError("project_id is required")
+        if not isinstance(request_id, str) or not request_id.strip():
+            raise RouteBStoreError("request_id is required")
+        if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= 7:
+            raise RouteBStoreError("stage must be an integer from 1 through 7")
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                """SELECT dossier_id FROM route_b_dossiers
+                   WHERE project_id=? AND request_id=? AND stage=?
+                   ORDER BY created_at,dossier_id""",
+                (project_id.strip(), request_id.strip(), stage),
+            ).fetchall()
+        if not rows:
+            raise RouteBStoreError("Route B dossier not found for exact scope")
+        if len(rows) != 1:
+            raise RouteBStoreError("Route B scope resolves to multiple dossier versions; explicit digest selection is required")
+        return self.get_dossier(rows[0]["dossier_id"])
+
+    def list_reviews_for_dossier(self, dossier_id: str) -> tuple[RouteBReview, ...]:
+        """Return all integrity-verified reviews attached to one persisted dossier."""
+        dossier = self.get_dossier(dossier_id)
+        with closing(self._connect()) as db:
+            rows = db.execute(
+                "SELECT review_id FROM route_b_reviews WHERE dossier_id=? ORDER BY created_at,review_id",
+                (dossier_id,),
+            ).fetchall()
+        reviews = tuple(self.get_review(row["review_id"]) for row in rows)
+        if any(not verify_route_b_review(review, dossier) for review in reviews):
+            raise RouteBStoreError("Route B review set contains evidence for a different dossier")
+        return reviews
+
     def get_dossier_for_review(self, review_id: str) -> RouteBDossier:
         with closing(self._connect()) as db:
             row = db.execute(
