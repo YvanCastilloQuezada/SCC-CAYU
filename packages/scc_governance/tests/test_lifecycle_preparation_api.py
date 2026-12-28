@@ -274,8 +274,21 @@ class TestLifecyclePreparationAPI:
                 "intake-1", self.project.project_id, "req-1", "A", "ROUTE_SELECTED",
                 encoded, digest, "2026-12-28T00:00:00+00:00",
             ))
+            db.execute("""CREATE TABLE route_a_phase_records (
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL, phase_id TEXT NOT NULL,
+                route TEXT NOT NULL, state TEXT NOT NULL, digest_sha256 TEXT NOT NULL,
+                decided_by TEXT NOT NULL, decided_at TEXT NOT NULL,
+                PRIMARY KEY(project_id, request_id, phase_id)
+            )""")
+            db.execute("INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)", (
+                self.project.project_id, "req-1", "A1", "ROUTE_A", "ACCEPTED",
+                "a" * 64, "scc-reviewer", "2026-12-28T00:01:00+00:00",
+            ))
         route_resolver = lambda project_id, request_id: LifecycleContextAssembler.resolve_preparation_route(
             self.database, project_id=project_id, request_id=request_id,
+        )
+        route_progress_resolver = lambda project_id, request_id, route: LifecycleContextAssembler.resolve_route_progress(
+            self.database, project_id=project_id, request_id=request_id, route=route,
         )
         event_store = TransversalAgentEventStore(self.database)
         coordinator = TransversalAgentCoordinator(event_store, {})
@@ -285,12 +298,15 @@ class TestLifecyclePreparationAPI:
             calls.append(context.context_digest)
             assert context.route_id == "A"
             assert context.route_phase_id == "ESPECIFICACION_LINEA_BASE"
+            assert context.route_progress["accepted_count"] == 1
+            assert context.route_progress["next_phase_id"] == "A2"
             return FakePreparationResult(FakeEvidence(evidence_for(context)))
 
         app = create_app(
             self.service, "test-token", principal_resolver=resolver,
             lifecycle_preparation_adapter=adapter,
             lifecycle_route_resolver=route_resolver,
+            lifecycle_route_progress_resolver=route_progress_resolver,
             transversal_event_coordinator=coordinator,
         )
         first_status, first = request(app, body=self.body())
