@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from types import SimpleNamespace
 
-from lifecycle_fixtures import approved_stage2
+from blueprint_fixture import approved_stage2
 from opc_agents.product_blueprint import (
     ArchitectureComponent, BlueprintInput, ProductRequirement, ProductUser,
     ViabilityAssessment, GateStatus, build_product_blueprint,
