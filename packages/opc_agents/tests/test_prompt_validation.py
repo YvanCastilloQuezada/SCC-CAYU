@@ -122,7 +122,7 @@ def test_evaluator_recomputes_all_nine_checks_and_binds_exact_approval():
     (lambda p: p.update({"resource_type": "preparation_bundle_revision"}), "wrong SCC"),
     (lambda p: p.update({"project_id": "other-project"}), "scope mismatch"),
     (lambda p: p["approval"].update({"decision": "REJECT"}), "not APPROVE"),
-    (lambda p: p.update({"content_digest": "0" * 64}), "content digest mismatch"),
+    (lambda p: p.update({"content_digest": "0" * 64}), "exact policy revision and digest"),
 ])
 def test_evaluator_rejects_invalid_policy_binding(mutation, match):
     binding = approved_policy()
