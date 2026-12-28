@@ -97,7 +97,10 @@ class SpecificationBundleStore:
                             "request_id": data.get("request_id"),
                             "route": data.get("route"),
                             "plan_digest": data.get("plan_digest"),
-                            "contributions": data.get("contributions"),
+                            "contributions": sorted(
+                                data.get("contributions", []),
+                                key=lambda item: item.get("section", ""),
+                            ),
                             "required_sections": sorted(data.get("required_sections", [])),
                             "missing_sections": sorted(data.get("missing_sections", [])),
                         }
