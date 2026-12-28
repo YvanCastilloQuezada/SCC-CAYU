@@ -415,6 +415,7 @@ def test_route_a_stage2_recovery_rejects_wrong_decision_binding(tmp_path, princi
         ReviewDecision, build_preinvestment_dossier, record_preinvestment_review,
     )
     from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+    from opc_agents.feasibility_store import SQLiteFeasibilityStore
 
     database = tmp_path / "canonical-scc.sqlite3"
     governance = SQLiteGovernanceStore(
