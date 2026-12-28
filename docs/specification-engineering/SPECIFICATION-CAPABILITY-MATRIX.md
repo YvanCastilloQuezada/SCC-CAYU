@@ -314,3 +314,20 @@ La prueba construye el blueprint Route A, lo serializa y verifica el payload le�
 **Límite:** este control verifica integridad del payload y readback en memoria de la representación serializada. No demuestra todavía persistencia y readback durable a través del ArtifactStore/SQLite para el blueprint Route A ni el encadenamiento E2E de SCC → CAYU → SCC.
 
 **Estado:** implementación y prueba añadidas al PR #1; pendientes de CI sobre el HEAD resultante.
+
+
+## 26. Persistencia durable del blueprint Route A — 2026-12-28
+
+Se añadió `cayu-app/operations/product_blueprint_artifacts.py` para publicar un `ProductBlueprint` validado en el ArtifactStore de entorno ya existente de CAYU. No crea un almacén adicional ni modifica el contrato de aprobación SCC.
+
+La publicación:
+- rechaza el blueprint si su digest nativo no verifica;
+- serializa el payload de forma canónica y calcula un digest de contenido;
+- utiliza identidad de artefacto determinista vinculada al digest del blueprint;
+- escribe en ArtifactStore con identidad de proyecto, solicitud, contrato y ambos digests;
+- lee inmediatamente el artefacto, compara bytes, digest de contenido, digest del payload e identidad de metadatos;
+- devuelve recibo con `readback_verified=true`, manteniendo explícitamente aprobación, Snapshot y autorización en falso.
+
+Se añadieron pruebas de publicación y readback, replay idempotente del mismo blueprint y rechazo de un blueprint alterado antes de escribir.
+
+**Límite:** estas pruebas validan la integración del helper con el contrato ArtifactStore y su readback inmediato. El test de persistencia real con SQLite y reapertura de proceso debe añadirse o conectarse al harness de tres procesos antes de declarar demostrada la durabilidad Route A en el runtime completo. La publicación no aprueba el blueprint ni crea Snapshot.
