@@ -167,6 +167,7 @@ class LifecycleGovernanceService:
         route_c_authorization_service: RouteCExecutionAuthorizationService | None = None,
         route_c_store: Any | None = None,
         route_a_store: Any | None = None,
+        route_a_blueprint_store: Any | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -181,6 +182,7 @@ class LifecycleGovernanceService:
         self.route_c_authorization_service = route_c_authorization_service
         self.route_c_store = route_c_store
         self.route_a_store = route_a_store
+        self.route_a_blueprint_store = route_a_blueprint_store
         if route_a_store is not None:
             from pathlib import Path
             route_a_database = getattr(route_a_store, "database", None)
@@ -191,6 +193,16 @@ class LifecycleGovernanceService:
                 raise ValueError("Route A registry must use the canonical file-backed SCC database")
             if Path(route_a_database).expanduser().resolve() != Path(governance_database).expanduser().resolve():
                 raise ValueError("Route A registry must use the canonical SCC database")
+        if route_a_blueprint_store is not None:
+            from pathlib import Path
+            blueprint_database = getattr(route_a_blueprint_store, "database", None)
+            governance_database = getattr(governance_store, "database", None)
+            if not isinstance(blueprint_database, str) or not isinstance(governance_database, str):
+                raise ValueError("Route A Stage 3 registry and lifecycle store must expose database paths")
+            if blueprint_database == ":memory:" or governance_database == ":memory:":
+                raise ValueError("Route A Stage 3 registry must use the canonical file-backed SCC database")
+            if Path(blueprint_database).expanduser().resolve() != Path(governance_database).expanduser().resolve():
+                raise ValueError("Route A Stage 3 registry must use the canonical SCC database")
         if route_c_store is not None:
             from pathlib import Path
             route_c_database = getattr(route_c_store, "database", None)
@@ -360,6 +372,109 @@ class LifecycleGovernanceService:
             raise LifecycleServiceError(
                 f"Route A Stage 3 native Blueprint construction failed: {exc}"
             ) from exc
+
+    def persist_route_a_stage3_blueprint(self, *, blueprint_id: str, blueprint: Any) -> str:
+        """Persist a verified native Stage 3 blueprint before SCC review."""
+        if self.route_a_blueprint_store is None:
+            raise LifecycleServiceError("Route A Stage 3 durable registry is not configured; fail closed")
+        if getattr(blueprint, "stage", None) != 3:
+            raise LifecycleServiceError("only a Route A Stage 3 blueprint can be persisted here")
+        try:
+            if not verify_product_blueprint(blueprint):
+                raise LifecycleServiceError("Stage 3 blueprint failed integrity verification")
+            return self.route_a_blueprint_store.put_blueprint(blueprint_id, blueprint)
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 3 persistence failed: {exc}") from exc
+
+    def persist_route_a_stage3_review(self, *, blueprint_id: str, review: Any) -> str:
+        """Persist a review only when it verifies against the exact stored blueprint."""
+        if self.route_a_blueprint_store is None:
+            raise LifecycleServiceError("Route A Stage 3 durable registry is not configured; fail closed")
+        try:
+            return self.route_a_blueprint_store.put_review(blueprint_id, review)
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 3 review persistence failed: {exc}") from exc
+
+    def bind_route_a_stage3_review_to_decision(
+        self, *, credential: str, review_id: str, decision_id: str,
+    ) -> None:
+        """Bind a stored Stage 3 review to the exact human SCC transition."""
+        if self.route_a_blueprint_store is None:
+            raise LifecycleServiceError("Route A Stage 3 durable registry is not configured; fail closed")
+        try:
+            blueprint = self.route_a_blueprint_store.get_blueprint_for_review(review_id)
+            review = self.route_a_blueprint_store.get_review(review_id)
+            if not verify_blueprint_review(review, blueprint):
+                raise LifecycleServiceError("Stage 3 review does not match its stored blueprint")
+            if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("Stage 3 binding requires an accepted review")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=blueprint.project_id, request_id=blueprint.request_id,
+                route="A", stage=3, dossier_digest_sha256=blueprint.digest_sha256,
+            )
+            if approval.decision not in {"APPROVED", "ACCEPTED"} or approval.actor_type != "HUMAN":
+                raise LifecycleServiceError("Stage 3 binding requires an approved human SCC decision")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=blueprint.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A" and item.get("stage") == 3
+                and item.get("request_id") == blueprint.request_id
+                and item.get("dossier_digest_sha256") == blueprint.digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("Stage 3 binding requires the exact persisted lifecycle transition")
+            self.route_a_blueprint_store.bind_review_decision(
+                review_id=review.review_id, decision_id=approval.decision_id,
+                decision_record_digest_sha256=approval.record_digest_sha256,
+                created_at=approval.created_at,
+            )
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A Stage 3 review/decision binding failed: {exc}") from exc
+
+    def resolve_approved_route_a_stage3(
+        self, *, credential: str, blueprint_id: str, review_id: str, decision_id: str,
+    ) -> tuple[Any, Any]:
+        """Recover Stage 3 only when exact blueprint, review and human transition agree."""
+        if self.route_a_blueprint_store is None:
+            raise LifecycleServiceError("Route A Stage 3 durable registry is not configured; fail closed")
+        try:
+            blueprint = self.route_a_blueprint_store.get_blueprint(blueprint_id)
+            review = self.route_a_blueprint_store.get_review(review_id)
+            if self.route_a_blueprint_store.get_blueprint_for_review(review_id) != blueprint:
+                raise LifecycleServiceError("Stage 3 review is bound to a different blueprint")
+            if not verify_blueprint_review(review, blueprint):
+                raise LifecycleServiceError("Stage 3 review integrity verification failed")
+            if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("Stage 3 review is not accepted")
+            binding = self.route_a_blueprint_store.get_review_decision_binding(review_id)
+            if binding.get("decision_id") != decision_id:
+                raise LifecycleServiceError("Stage 3 review is not bound to the supplied SCC decision")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=blueprint.project_id, request_id=blueprint.request_id,
+                route="A", stage=3, dossier_digest_sha256=blueprint.digest_sha256,
+            )
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=blueprint.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A" and item.get("stage") == 3
+                and item.get("request_id") == blueprint.request_id
+                and item.get("dossier_digest_sha256") == blueprint.digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("approved Stage 3 transition is not durably recorded")
+            if binding.get("decision_record_digest_sha256") != approval.record_digest_sha256:
+                raise LifecycleServiceError("Stage 3 binding digest differs from SCC decision")
+            return blueprint, review
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"approved Stage 3 recovery failed: {exc}") from exc
 
     def authorize_route_c_stage_11(self, **authorization_inputs: Any) -> RouteCAuthorizationResult:
         """Prepare the SCC authorization and intent needed to build final C11.
