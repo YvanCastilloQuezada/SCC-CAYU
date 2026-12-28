@@ -471,5 +471,144 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         self.assertNotEqual(without_route.context_digest, with_route.context_digest)
 
 
+    def _seed_route_a_specification_scope(self, accepted_through: int):
+        database = Path(self.temp.name) / "scc.sqlite3"
+        phase_names = [
+            "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
+            "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+            "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
+            "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
+            "VERIFICACION_ACEPTACION_OPERACION",
+        ]
+        intake = {
+            "project_id": self.project.project_id,
+            "request_id": "request-001",
+            "lifecycle_route": "A",
+            "status": "ROUTE_SELECTED",
+            "lifecycle_phases": phase_names,
+        }
+        encoded = json.dumps(intake, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        with sqlite3.connect(database) as db:
+            db.execute("""CREATE TABLE scc_project_intakes (
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                lifecycle_route TEXT NOT NULL, status TEXT NOT NULL,
+                content_json TEXT NOT NULL, content_digest_sha256 TEXT NOT NULL
+            )""")
+            db.execute(
+                "INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?)",
+                (self.project.project_id, "request-001", "A", "ROUTE_SELECTED", encoded, digest),
+            )
+            db.execute("""CREATE TABLE route_a_phase_records (
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL, phase_id TEXT NOT NULL,
+                route TEXT NOT NULL, state TEXT NOT NULL, digest_sha256 TEXT NOT NULL,
+                decided_by TEXT NOT NULL, decided_at TEXT NOT NULL,
+                PRIMARY KEY(project_id, request_id, phase_id)
+            )""")
+            for index in range(1, accepted_through + 1):
+                db.execute(
+                    "INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)",
+                    (
+                        self.project.project_id, "request-001", f"A{index}", "ROUTE_A",
+                        "ACCEPTED", f"{index:064x}", "scc-reviewer",
+                        f"2026-12-28T00:{index:02d}:00+00:00",
+                    ),
+                )
+
+    def test_assembles_digest_bound_a6_specification_context_from_scc_sources(self):
+        self._seed_route_a_specification_scope(accepted_through=5)
+        envelope = self.assembler.assemble_specification_context(
+            principal_id="principal-owner",
+            project_id=self.project.project_id,
+            request_id="request-001",
+            objective_id=self.objective.objective_id,
+            plan_id=self.plan.plan_id,
+            task_id=self.task.task_id,
+            target_phase_id="A6",
+        )
+        self.assertEqual(envelope.contract, "scc.specification.context.v1")
+        self.assertEqual(envelope.route_phase_id, "A6")
+        self.assertEqual(envelope.route_phase_name, "DEFINICION_PRODUCTO_REQUISITOS")
+        self.assertEqual(envelope.lifecycle_stage_id, "DEFINICION")
+        self.assertEqual(envelope.lifecycle_context["plan_revision"]["plan_id"], self.plan.plan_id)
+        self.assertEqual(envelope.route_progress["next_phase_id"], "A6")
+        self.assertEqual(len(envelope.intake_digest_sha256), 64)
+        self.assertEqual(len(envelope.context_digest), 64)
+        payload = envelope.to_dict()
+        claimed = payload.pop("context_digest")
+        self.assertEqual(claimed, LifecycleContextAssembler._digest(payload))
+
+    def test_a7_specification_context_requires_scc_acceptance_of_a6(self):
+        self._seed_route_a_specification_scope(accepted_through=5)
+        with self.assertRaisesRegex(LifecycleContextError, "next_phase_id=A6"):
+            self.assembler.assemble_specification_context(
+                principal_id="principal-owner",
+                project_id=self.project.project_id,
+                request_id="request-001",
+                objective_id=self.objective.objective_id,
+                plan_id=self.plan.plan_id,
+                task_id=self.task.task_id,
+                target_phase_id="A7",
+            )
+
+    def test_a7_specification_context_is_available_only_after_a6_acceptance(self):
+        self._seed_route_a_specification_scope(accepted_through=6)
+        envelope = self.assembler.assemble_specification_context(
+            principal_id="principal-owner",
+            project_id=self.project.project_id,
+            request_id="request-001",
+            objective_id=self.objective.objective_id,
+            plan_id=self.plan.plan_id,
+            task_id=self.task.task_id,
+            target_phase_id="A7",
+        )
+        self.assertEqual(envelope.route_phase_id, "A7")
+        self.assertEqual(envelope.route_progress["next_phase_id"], "A7")
+        self.assertEqual(envelope.route_progress["accepted_count"], 6)
+
+    def test_specification_context_rejects_unaccepted_predecessor_and_cross_request(self):
+        self._seed_route_a_specification_scope(accepted_through=4)
+        with self.assertRaisesRegex(LifecycleContextError, "next_phase_id=A5"):
+            self.assembler.assemble_specification_context(
+                principal_id="principal-owner",
+                project_id=self.project.project_id,
+                request_id="request-001",
+                objective_id=self.objective.objective_id,
+                plan_id=self.plan.plan_id,
+                task_id=self.task.task_id,
+                target_phase_id="A6",
+            )
+        with self.assertRaisesRegex(LifecycleContextError, "exactly one persisted project intake"):
+            self.assembler.assemble_specification_context(
+                principal_id="principal-owner",
+                project_id=self.project.project_id,
+                request_id="other-request",
+                objective_id=self.objective.objective_id,
+                plan_id=self.plan.plan_id,
+                task_id=self.task.task_id,
+                target_phase_id="A6",
+            )
+
+    def test_specification_context_rejects_tampered_intake_digest(self):
+        self._seed_route_a_specification_scope(accepted_through=5)
+        database = Path(self.temp.name) / "scc.sqlite3"
+        with sqlite3.connect(database) as db:
+            db.execute(
+                "UPDATE scc_project_intakes SET content_digest_sha256=?",
+                ("0" * 64,),
+            )
+        with self.assertRaisesRegex(LifecycleContextError, "intake digest is invalid"):
+            self.assembler.assemble_specification_context(
+                principal_id="principal-owner",
+                project_id=self.project.project_id,
+                request_id="request-001",
+                objective_id=self.objective.objective_id,
+                plan_id=self.plan.plan_id,
+                task_id=self.task.task_id,
+                target_phase_id="A6",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
