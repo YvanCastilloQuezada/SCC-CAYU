@@ -198,3 +198,13 @@ Se amplió `operations/specification_service.py` con `compile_and_execute_specif
 El composition root exporta ambos entrypoints. Se añadió una prueba que verifica orden de compilación → ejecución, identidad del plan transferido y propagación de referencias/cliente/timeout. No se inventan secciones ni contexto de proyecto.
 
 **Límite exacto:** ya existe un handoff callable de extremo a extremo desde los datos tipados del Project Director hasta el coordinador CAYU y la publicación SCC. No se ha localizado ni conectado todavía un caller de ciclo de vida/servicio que invoque automáticamente esta función al alcanzar la etapa correspondiente. Tampoco existe readback autenticado independiente del artefacto en SCC SQLite. El nuevo HEAD debe superar CI antes de considerar validada esta conexión.
+
+
+
+### Readback autenticado SCC — 2026-12-28
+
+Se añadió `DesignStandardStore.get_artifact()`, que recupera el registro durable y verifica el SHA-256 del JSON persistido antes de devolver contenido, identidad, versión, propietario, referencias y estado de revisión. SCC expone `GET /v1/design/artifacts/{artifact_id}` con permiso independiente y de solo lectura `design:read`. El cliente OPC/CAYU adjunta un token workload nuevo también en esta operación.
+
+El coordinador incorpora al recibo el digest canónico del contenido SCC y las referencias esperadas. El servicio de especificaciones recupera el artefacto por su ID y compara identidad, proyecto, tipo, digest, referencias y estado DRAFT. Si la lectura falla o difiere, la operación falla cerrada.
+
+La nueva capacidad requiere conceder explícitamente `design:read` al principal workload de lectura en el deployment; no se amplían permisos existentes automáticamente. Las pruebas de store, transporte y servicio están añadidas. **CI del HEAD que contiene estos cambios pendiente.**
