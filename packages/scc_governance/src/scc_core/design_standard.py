@@ -244,6 +244,7 @@ class DesignStandardStore:
         evidence: dict,
         recorded_by: str,
         a12_governance_finalization: bool = False,
+        a11_governance_finalization: bool = False,
     ) -> str:
         route = _required(route, "route").upper()
         if route not in ROUTES: raise ValidationError("route must be A, B, C or Q")
@@ -251,9 +252,13 @@ class DesignStandardStore:
             raise ValidationError("phase must be an integer from 0 to 11")
         if status not in {"READY", "BLOCKED", "NOT_APPLICABLE"}:
             raise ValidationError("invalid phase status")
+        if route == "A" and phase == 10 and not (a11_governance_finalization or a12_governance_finalization):
+            raise ConflictError(
+                "Route A A11 must be recorded through the evidence-bound QCID/acceptance finalizer"
+            )
         if route == "A" and phase == 11 and a12_governance_finalization is not True:
             raise ConflictError(
-                "Route A A12 must be recorded through the evidence-bound A12 governance finalizer"
+                "Route A A12 must be recorded through the evidence-bound re-planning/continuity finalizer"
             )
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("phase evidence must be a non-empty object")
@@ -265,10 +270,12 @@ class DesignStandardStore:
             required_fields.add("request_id")
         if phase == 0:
             required_fields.add(ROUTE_INTAKE_FIELDS[route])
-        if phase == 10:
+        if phase == 7:
             required_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
-        if phase == 11:
+        if phase == 10:
             required_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
+        if phase == 11:
+            required_fields.update({"continuity_decision", "evidence_refs"})
         if route == "Q" and 1 <= phase <= 9:
             required_fields.update(Q_PHASE_FIELDS.get(phase, set()))
         missing_fields = sorted(required_fields - set(evidence))
@@ -278,10 +285,12 @@ class DesignStandardStore:
         allowed_fields.update({"confidence", "sample_size", "cost_range", "sensitivity_analysis",
                                "evidence_refs", "quality_signal", "new_product_case",
                                "existing_product_assessment", "hybrid_workstreams"})
-        if phase == 10:
+        if phase == 7:
             allowed_fields.update({"snapshot_id", "snapshot_digest", "authorization_id"})
-        if phase == 11:
+        if phase == 10:
             allowed_fields.update({"snapshot_id", "snapshot_digest", "acceptance_id"})
+        if phase == 11:
+            allowed_fields.update({"continuity_decision", "evidence_refs"})
         unsupported_fields = sorted(set(evidence) - allowed_fields)
         if unsupported_fields:
             raise ValidationError(f"phase {phase} evidence contains unsupported fields: {unsupported_fields}")
@@ -379,9 +388,9 @@ class DesignStandardStore:
                                          snapshot_digest=evidence["snapshot_digest"],
                                          authorization_id=evidence["authorization_id"])
             if phase == 11:
-                required = {"snapshot_id", "snapshot_digest", "acceptance_id"}
+                required = {"continuity_decision", "evidence_refs"}
                 if not required.issubset(evidence):
-                    raise ValidationError("phase 11 requires Snapshot ID, digest and SCC acceptance reference")
+                    raise ValidationError("phase 11 requires a continuity decision and evidence references")
                 accepted = conn.execute(
                     """SELECT 1
                        FROM design_acceptance a
