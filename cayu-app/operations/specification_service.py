@@ -177,11 +177,17 @@ def _project_context_from_scc_envelope(
         or _canonical_digest(envelope_payload) != claimed_context_digest
     ):
         raise SpecificationCoordinationError("SCC specification context contract or digest is invalid")
+    expected_phase_names = {
+        "A6": "DEFINICION_PRODUCTO_REQUISITOS",
+        "A7": "DISENO_UX_UI_ARQUITECTURA",
+    }
     if (
-        envelope.get("project_id") != project_id
+        target_phase_id not in expected_phase_names
+        or envelope.get("project_id") != project_id
         or envelope.get("request_id") != request_id
         or envelope.get("route_id") != "A"
         or envelope.get("route_phase_id") != target_phase_id
+        or envelope.get("route_phase_name") != expected_phase_names[target_phase_id]
         or envelope.get("lifecycle_stage_id") != "DEFINICION"
     ):
         raise SpecificationCoordinationError("SCC specification context identity or phase scope differs")
@@ -220,9 +226,11 @@ def _project_context_from_scc_envelope(
     claimed_lifecycle_digest = lifecycle.get("context_digest")
     lifecycle_payload = dict(lifecycle)
     lifecycle_payload.pop("context_digest", None)
+    lifecycle_project = lifecycle.get("project")
     if (
-        lifecycle.get("principal_id") != envelope.get("principal_id")
-        or lifecycle.get("project", {}).get("project_id") != project_id
+        not isinstance(lifecycle_project, dict)
+        or lifecycle.get("principal_id") != envelope.get("principal_id")
+        or lifecycle_project.get("project_id") != project_id
         or lifecycle.get("request_id") != request_id
         or lifecycle.get("stage_id") != "DEFINICION"
         or not isinstance(claimed_lifecycle_digest, str)
@@ -230,7 +238,7 @@ def _project_context_from_scc_envelope(
     ):
         raise SpecificationCoordinationError("SCC lifecycle context identity or digest is invalid")
 
-    project = lifecycle.get("project")
+    project = lifecycle_project
     objective = lifecycle.get("objective")
     plan = lifecycle.get("plan_revision")
     task = lifecycle.get("current_task")
@@ -247,10 +255,10 @@ def _project_context_from_scc_envelope(
     ):
         raise SpecificationCoordinationError("SCC Project Director records do not share one published project scope")
 
-    objective_values = tuple(
+    objective_values = tuple(dict.fromkeys(
         value for value in (objective.get("title"), objective.get("description"))
         if isinstance(value, str) and value.strip()
-    )
+    ))
     if not objective_values:
         raise SpecificationCoordinationError("SCC Project Director objective has no usable description")
 
