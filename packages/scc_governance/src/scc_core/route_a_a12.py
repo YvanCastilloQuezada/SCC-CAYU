@@ -77,6 +77,23 @@ def finalize_route_a_execution(
     snapshot = design.get_snapshot(snapshot_id=snapshot_id, project_id=project_id)
     if snapshot.route != "A" or snapshot.digest != snapshot_digest:
         raise ConflictError("A12 Snapshot does not match the Route A project and exact digest")
+    ledger = SQLiteRouteALedger(database)
+    # A10 and A11 must already be accepted for this exact project/request.
+    # A11's immutable digest contains request_id, Snapshot, digest and authorization.
+    a10_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A10")
+    a11_record = ledger.get(project_id=project_id, request_id=request_id, phase_id="A11")
+    if a10_record is None or a10_record.state != "ACCEPTED":
+        raise ConflictError("A12 requires the accepted A10 baseline record for this exact project/request")
+    if a11_record is None or a11_record.state != "ACCEPTED":
+        raise ConflictError("A12 requires the accepted A11 authorization record for this exact project/request")
+    a11_evidence = {
+        "snapshot_id": snapshot_id,
+        "snapshot_digest": snapshot_digest,
+        "authorization_id": authorization_id,
+        "request_id": request_id,
+    }
+    if a11_record.digest_sha256 != _canonical_digest(a11_evidence):
+        raise ConflictError("A12 A11 record does not bind this exact request, Snapshot and authorization")
     execution = ExecutionGovernanceStore(database)
     persisted_authorization = execution.get_authorization(authorization_id)
     persisted_intent = execution.get_intent(intent_id)
@@ -160,7 +177,6 @@ def finalize_route_a_execution(
         "acceptance_id": acceptance_id, "phase_evidence_id": phase_evidence_id,
     }
     phase_digest = _canonical_digest(phase_payload)
-    ledger = SQLiteRouteALedger(database)
     ledger._accept_verified(
         project_id=project_id, request_id=request_id, phase_id="A12",
         digest_sha256=phase_digest, decided_by=accepted_by,
