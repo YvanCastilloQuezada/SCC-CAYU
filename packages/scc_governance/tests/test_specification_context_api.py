@@ -110,12 +110,12 @@ def _seed_route_a(database, project_id, request_id):
 def _setup(tmp_path):
     database = tmp_path / "scc.sqlite3"
     store = SQLiteStore(database)
-    project = store.create_project("A6/A7 specification context")
+    project = store.create_project("A6/A7 specification context", "Test project for the workload context endpoint.")
     task = store.create_task(project.project_id, "Produce A6 specification", "Draft product requirements.")
     director = ProjectDirectorStore(database)
     objective = director.create_objective(project.project_id, "Define product requirements")
     plan = director.create_plan_revision(
-        objective.objective_id, [PlannedTask(task.task_id, priority=80)],
+        objective.objective_id, [PlannedTask(task_id=task.task_id, priority=80)],
     )
     director.publish_plan_revision(plan.plan_id)
     _seed_route_a(database, project.project_id, "request-a6")
