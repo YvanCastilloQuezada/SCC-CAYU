@@ -1,6 +1,6 @@
-"""Route A A8 execution authorization gate.
+"""Route A A8 Snapshot and execution authorization gate.
 
-A8 is the canonical phase "AUTORIZACION_SCC_EJECUCION_CAYU". It consumes the
+A8 is the canonical phase "SNAPSHOT_Y_AUTORIZACION". It consumes the
 persistent Route A ledger and emits an execution authorization for the exact
 Snapshot. The Snapshot ID must be supplied explicitly by the caller; this
 module never guesses it from a fragile LIKE lookup.
