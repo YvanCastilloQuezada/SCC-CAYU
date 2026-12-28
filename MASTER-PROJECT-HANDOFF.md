@@ -2664,3 +2664,23 @@ Estado actual: implementación y pruebas añadidas; falta resultado CI del HEAD 
 El workflow de PR `52223688211`, sobre el HEAD exacto `9068877f674d31efe2b9582845049b6f7419d0aa`, terminó SUCCESS con 4/4 jobs: SCC Container, SCC Governance, OPC Agents y CAYU App. Queda validado el incremento de inventario/documentación y el estado del código existente. No significa que la prefactibilidad empresarial tenga ya un contrato o store propio: esa brecha sigue pendiente. El workflow de push `52223682514` permanecía en ejecución en el último sondeo.
 
 La siguiente tarea es diseñar el contrato de Route A A3 / etapa empresarial 4 con trazabilidad explícita hacia las evidencias previas, criterios de descarte/avance y decisión humana SCC. No se deben reutilizar ni renumerar los Stage 1–4 históricos. Solo después se implementará la persistencia faltante en SQLite compartido y sus pruebas de reapertura, replay y rechazo de deriva. PR #1 continúa Draft, sin merge ni ejecución productiva.
+
+## 2026-12-28 — Route A A3 SCC binding increment
+
+Implemented the A3 enterprise prefactibility integration in `LifecycleGovernanceService`.
+The Route A lifecycle factory now wires `SQLiteRouteAPrefeasibilityStore` to the
+same canonical SCC SQLite database and the service rejects database-path
+mismatches. A3 dossier and review persistence are exposed through lifecycle
+methods. Review binding now requires an actual approved SCC governance decision
+issued by a HUMAN principal, exact project/request/Route A phase A3 (route
+ordinal 3)/dossier digest, and the corresponding durable SCC lifecycle
+transition with matching approval-record digest. Recovery revalidates all of
+these after reopen.
+
+Numbering is explicit: A3 is route-phase ordinal 3 and maps to enterprise
+Stage 4 prefactibilidad. Historical OPC Agents Stage 4 feasibility is not
+renumbered or reused. A3 remains non-funding and non-dispatch-authorizing.
+
+Added three lifecycle integration tests: successful binding/recovery, unknown
+decision rejection, and wrong-dossier-digest rejection. Exact-head CI is
+pending; do not mark A3 operationally accepted until all workflow jobs pass.
