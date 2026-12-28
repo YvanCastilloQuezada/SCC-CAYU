@@ -395,14 +395,31 @@ class DesignStandardStore:
         if not refs: raise ValidationError("artifact requires evidence references")
         if review_status != "DRAFT":
             raise ValidationError("artifact authors can only create DRAFT; reviewers must use review_artifact")
+        content_json = _json(content)
+        content_digest = hashlib.sha256(content_json.encode("utf-8")).hexdigest()
+        owner = _required(owner_id, "owner_id")
         with closing(self._connect()) as conn:
+            # Exact-content retries are idempotent. A changed specification digest
+            # creates a new append-only version; an identical retry reuses its ID.
+            existing = conn.execute(
+                "SELECT artifact_id, evidence_refs_json FROM design_artifacts "
+                "WHERE project_id=? AND artifact_type=? AND content_digest=? "
+                "ORDER BY version DESC LIMIT 1",
+                (project_id, kind, content_digest),
+            ).fetchone()
+            if existing is not None:
+                if existing["evidence_refs_json"] != _json(refs):
+                    raise ConflictError(
+                        "identical design artifact content was submitted with different evidence references"
+                    )
+                return str(existing["artifact_id"])
             row = conn.execute("SELECT COALESCE(MAX(version),0) AS v FROM design_artifacts WHERE project_id=? AND artifact_type=?",
                                (project_id, kind)).fetchone()
             version = int(row["v"]) + 1
             artifact_id = new_id("design_artifact")
             conn.execute("INSERT INTO design_artifacts VALUES(?,?,?,?,?,?,?,?,?,?)",
-                         (artifact_id, project_id, kind, version, _json(content), _digest(content),
-                          _required(owner_id, "owner_id"), _json(refs), review_status, utc_now()))
+                         (artifact_id, project_id, kind, version, content_json, content_digest,
+                          owner, _json(refs), review_status, utc_now()))
             return artifact_id
 
     def review_artifact(self, *, artifact_id: str, reviewer_id: str,
