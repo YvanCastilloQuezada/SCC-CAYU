@@ -187,3 +187,19 @@ La API pública `SQLiteRouteALedger.accept()` ahora rechaza A1–A7. La única e
 - **A11:** el gate de autorización ahora requiere A1–A10, no A1–A11. Tras emitir la autorización SCC, el flujo persiste evidencia A11 canónica ligada a `snapshot_id`, digest exacto, `authorization_id` y `request_id`; comprueba decisión ALLOW, revocación, expiración y scope de Snapshot antes de aceptar A11. La API pública del ledger no puede insertar A8–A11 directamente.
 
 La autorización no se considera A11 aceptada antes de existir. El control de fase A11 se registra después de la autorización real. Las pruebas de estos cambios requieren cierre del CI en el HEAD final.
+
+
+## Corrección de implementación A1–A12 — verificación directa de código (2026-12-28)
+
+La inspección de `route_a_ledger.py`, `route_a_governance.py` y `design_standard.py` precisa el alcance de las notas anteriores:
+
+- `ROUTE_A_PHASE_IDS` contiene A1–A12 y `SQLiteRouteALedger` es el ledger canónico durable.
+- `accept_design_phase()` admite A1–A10, no solamente A1–A7. Comprueba evidencia `READY` de `design_phase_evidence` en el mismo proyecto y ruta A, digest exacto y coincidencia entre `recorded_by` y `decided_by`; además aplica validaciones específicas a A8, A9 y A10.
+- La correspondencia de evidencia para A6 es el índice cero-based 5 (`PRODUCT_DEFINITION`, requisitos/alcance/métricas/aceptación); para A7 es índice 6 (`UX_UI_ARCHITECTURE`, UX/UI/arquitectura/ADR/accesibilidad/validación). Ambos usan la misma puerta existente, sin contratos nuevos.
+- A11 se acepta mediante `accept_authorization_phase()`, que valida autorización SCC activa y el Snapshot exacto. A12 dispone de aceptación separada y debe mantenerse vinculada a verificación/aceptación.
+- `RouteAGovernanceService` es un wrapper de estas operaciones. La inspección de `api.py` no encontró una ruta HTTP para invocarlo; la puerta está disponible a nivel de servicio/ledger, no se ha demostrado como endpoint de aplicación.
+- `DesignStandardStore.record_phase()` exige evidencia estructurada, pero no genera esa evidencia ni invoca Agent Director/CAYU. Es un registro/verificador de evidencia, no el caller de Specification Engineering.
+
+La nota anterior «Endurecimiento canónico A1–A7» es histórica y su alcance quedó ampliado por la implementación A1–A10. No debe leerse como límite actual de `accept_design_phase()`.
+
+**Conclusión de integración:** A6/A7 ya tienen persistencia, contrato de evidencia y gate SCC. Falta el productor/caller de aplicación que obtenga contexto autoritativo del proyecto, compile la especificación con Agent Director, ejecute la contribución nativa existente, publique el artefacto DRAFT y convierta su evidencia validada en `design_phase_evidence` para aceptación independiente. No se conectará una invocación automática hasta encontrar el owner que posee ese contexto y request lifecycle. La API tampoco expondrá aprobación automática ni se añadirá un endpoint duplicado.
