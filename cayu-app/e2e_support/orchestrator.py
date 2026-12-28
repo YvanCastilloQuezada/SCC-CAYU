@@ -607,29 +607,41 @@ def run_scc_governed_opportunity_http_cycle(
     if terminal.get("input", {}).get("dispatch_intent_ref") != intent_id:
         raise E2EProcessError("CAYU terminal task is not bound to the original SCC intent")
 
-    reconcile_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/reconcile"
-    import time
-    deadline = time.time() + timeout
-    reconcile_status, reconciliation = None, None
-    while time.time() < deadline:
-        reconcile_status, reconciliation = http_json(
-            "POST", reconcile_url, body={},
-            bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=30.0,
-        )
-        if reconcile_status == 200:
-            break
-        # SCC returns 409 while the submission lease is still active; the
-        # production reconciler retries on an interval until it expires.
-        if reconcile_status == 409 and "lease is still active" in str(reconciliation):
-            time.sleep(5.0)
-            continue
-        raise E2EProcessError(
-            f"SCC reconciliation returned HTTP {reconcile_status}: {reconciliation}"
-        )
-    if reconcile_status != 200:
-        raise E2EProcessError(
-            f"SCC reconciliation did not complete within {timeout}s: {reconciliation}"
-        )
+    # A process restart after a completed reconciliation is a read/replay
+    # recovery path, not a second reconciliation claim. Terminal SUCCEEDED
+    # means SCC already persisted the verified evidence digest and closed the
+    # fenced claim. Re-claiming it must remain forbidden.
+    if intent_before.get("state") == "SUCCEEDED":
+        reconciliation = {
+            "status": "ALREADY_RECONCILED",
+            "intent_id": intent_id,
+            "runtime_execution_id": task_id,
+        }
+        reconcile_status = 200
+    else:
+        reconcile_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/reconcile"
+        import time
+        deadline = time.time() + timeout
+        reconcile_status, reconciliation = None, None
+        while time.time() < deadline:
+            reconcile_status, reconciliation = http_json(
+                "POST", reconcile_url, body={},
+                bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=30.0,
+            )
+            if reconcile_status == 200:
+                break
+            # SCC returns 409 while the submission lease is still active; the
+            # production reconciler retries on an interval until it expires.
+            if reconcile_status == 409 and "lease is still active" in str(reconciliation):
+                time.sleep(5.0)
+                continue
+            raise E2EProcessError(
+                f"SCC reconciliation returned HTTP {reconcile_status}: {reconciliation}"
+            )
+        if reconcile_status != 200:
+            raise E2EProcessError(
+                f"SCC reconciliation did not complete within {timeout}s: {reconciliation}"
+            )
 
     final_status, final_intent = http_json(
         "GET", intent_url, bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=10.0
