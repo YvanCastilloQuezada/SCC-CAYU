@@ -262,3 +262,34 @@ The current code therefore contains a preliminary-study contract that may supply
 ### Current status
 
 This is a source-code inventory and a boundary clarification, not an implementation claim. The repository currently has typed preliminary-study and pre-investment contracts, but no verified dedicated durable enterprise Stage 4 prefactibility record in the inspected OPC Agents package. The next code increment is to define and test that missing enterprise gate only after the crosswalk is approved in code-level tests. It must not modify or renumber historical Stage 1–4 records. CI for exact HEAD `9068877f674d31efe2b9582845049b6f7419d0aa` completed successfully in PR workflow `52223688211` (4/4 jobs: SCC Container, SCC Governance, OPC Agents and CAYU App). This validates the current inventory/documentation and existing code, not a prefactibility implementation that does not yet exist. The corresponding push workflow was still running at the last poll.
+
+
+### 6.3 Route A A3 prefactibilidad — first domain contract (2026-12-28)
+
+The first typed enterprise prefactibility contract is now implemented in
+`packages/opc_agents/src/opc_agents/route_a_prefeasibility.py`:
+
+- Contract ID: `scc.route_a.prefeasibility.enterprise_stage4.v1`.
+- Explicit route identity: `A3_PREFACTIBILIDAD`; enterprise stage: `4`.
+- Five assessment dimensions: problem/market, technical, regulatory,
+  operational and economic.
+- Evidence records preserve source reference, source date, verification status
+  and limitations. Assumptions, estimates and unverified evidence are not
+  silently promoted to verified facts.
+- Recommendations distinguish proceed to feasibility, proceed with conditions,
+  reformulate and stop.
+- A review is digest-bound to the exact dossier and requires a reviewer
+  reference. It does not itself create an SCC governance decision.
+- The dossier always requires human decision and never authorizes funding.
+
+The contract deliberately does not consume or relabel historical Stage 2
+Preinvestment, historical Stage 3 Blueprint or historical Stage 4 Feasibility.
+It can carry the exact Stage 1 preliminary-study digest as provenance, but that
+reference is not treated as proof of enterprise prefactibility approval.
+
+**Implementation boundary:** this increment is the domain contract and its
+unit tests only. Durable SQLite persistence, SCC decision binding and the
+enterprise-stage transition mapping remain pending. Do not claim A3 is
+operationally accepted until those controls, exact replay/conflict handling,
+close/reopen readback and integration tests pass. No second lifecycle ledger
+has been introduced.
