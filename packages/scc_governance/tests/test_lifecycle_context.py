@@ -610,5 +610,29 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
             )
 
 
+    def test_specification_context_rejects_rejected_target_phase_without_replan(self):
+        self._seed_route_a_specification_scope(accepted_through=5)
+        database = Path(self.temp.name) / "scc.sqlite3"
+        with sqlite3.connect(database) as db:
+            db.execute(
+                "INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    self.project.project_id, "request-001", "A6", "ROUTE_A",
+                    "REJECTED", "a" * 64, "scc-reviewer",
+                    "2026-12-28T01:00:00+00:00",
+                ),
+            )
+        with self.assertRaisesRegex(LifecycleContextError, "not eligible for specification context"):
+            self.assembler.assemble_specification_context(
+                principal_id="principal-owner",
+                project_id=self.project.project_id,
+                request_id="request-001",
+                objective_id=self.objective.objective_id,
+                plan_id=self.plan.plan_id,
+                task_id=self.task.task_id,
+                target_phase_id="A6",
+            )
+
+
 if __name__ == "__main__":
     unittest.main()
