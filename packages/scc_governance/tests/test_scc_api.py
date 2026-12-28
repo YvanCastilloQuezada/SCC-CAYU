@@ -1402,9 +1402,17 @@ class SCCAPITests(unittest.TestCase):
             "project_id": project.project_id,
             "artifact_type": "REQUIREMENTS_SPECIFICATION",
             "content": {
-                "contract": "scc.specification.bundle.v1",
+                "contract": "scc.design-package.requirements-from-opc.v1",
+                "project_id": project.project_id,
+                "request_id": "request-workload-001",
+                "route": "A",
                 "source_bundle_digest_sha256": "a" * 64,
-                "requirements": [{"requirement_id": "REQ-WORKLOAD-001"}],
+                "analysis": {"status": "REVIEW_REQUIRED"},
+                "contributions": [{"contribution_id": "contribution-001"}],
+                "planned_verification_cases": [
+                    {"requirement_id": "REQ-WORKLOAD-001", "status": "PLANNED"}
+                ],
+                "verification_status": "PLANNED_NOT_EXECUTED",
             },
             "evidence_refs": ["evidence:specification-bundle:001"],
         }
