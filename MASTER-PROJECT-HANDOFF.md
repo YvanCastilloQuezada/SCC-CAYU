@@ -3037,3 +3037,14 @@ Commits: `f8b44c5a1194a6d2ec5ea80f3c1c77b852eaeee4` (código), `c230fbabef5b225e
 Se cerró la comprobación del vínculo de solicitud en el finalizador: antes de registrar A12, ahora exige que existan A10 y A11 en el ledger canónico para el mismo `project_id + request_id`, ambos en estado `ACCEPTED`. Además reconstruye el digest canónico A11 desde `snapshot_id`, `snapshot_digest`, `authorization_id` y `request_id`, y lo compara con el registro inmutable. Así el `request_id` deja de ser solo un argumento coincidente y debe corresponder al A11 persistido para esa ejecución. A10 se exige en el mismo par proyecto/solicitud; su aceptación ya valida el digest de evidencia contra el Snapshot congelado.
 
 Commits: `77a77d3be0dc54a0d2f221cd12e778972f729022` (finalizador), `f5117f0d0e1e05e82e85e50f63303154fe697746` y `a97e86ea1409ce057c844e836df0c5f582cc6780` (pruebas). La comprobación todavía es de servicio; no hay caller HTTP integrado ni E2E multiproceso. CI pendiente para estos commits.
+
+
+### Integración del finalizador A12 en la aceptación HTTP existente — 2026-12-28
+
+Se incorporó `finalize_route_a_acceptance()` en `route_a_a12.py`. Tras recuperar la aceptación persistida, el adaptador busca evidencia A11 `READY` que vincule exactamente Snapshot, digest y autorización; exige una única coincidencia y obtiene de ella `project_id + request_id`. Los IDs de intent y verification se leen de la evidencia de aceptación persistida, no se aceptan como parámetros de contexto del cliente. El finalizador existente vuelve a comprobar A10/A11, Snapshot, autorización, intent, QCID y actores antes de registrar A12.
+
+El endpoint existente `POST /v1/design/acceptance` invoca ese adaptador únicamente después de una aceptación `ACCEPTED`, cuando usa el almacén SQLite canónico file-backed. El principal es el mismo `AuthenticatedPrincipal` obtenido por el `principal_resolver` confiable. La ruta no crea endpoints ni identidades nuevas; snapshots de otras rutas no disparan A12.
+
+Commits: `6feb57596da58023b59f17c7cd814cc3c2f254c9` (resolver desde A11), `9d07fcebabd444da23e7e950750f38b4e76d3463` (acotar a Route A), `2a351b3bf845488403d68494d7723e989f5e8dcf` (wiring HTTP), `ba117893f514e2ed139d8d5ddddc19f073228039` (compatibilidad con almacenes no canónicos de pruebas).
+
+**Límites:** CI #3737 corresponde a un HEAD anterior y CAYU App seguía ejecutando pytest al último chequeo. Los commits nuevos aún no tienen resultado CI confirmado. Falta añadir/ejecutar una prueba integrada del endpoint con SQLite real y demostrar recuperación multiproceso. La persistencia de aceptación precede al finalizador; si A12 falla, el endpoint debe devolver error y un reintento debe reutilizar la aceptación inmutable y completar el cierre. Producción sigue deshabilitada.
