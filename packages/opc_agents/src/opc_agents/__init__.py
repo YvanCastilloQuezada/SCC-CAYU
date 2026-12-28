@@ -309,3 +309,9 @@ __all__ += [
     "verify_route_a_prefeasibility_review",
 ]
 
+from .route_a_prefeasibility_store import (
+    RouteAPrefeasibilityStoreError, SQLiteRouteAPrefeasibilityStore,
+)
+
+__all__ += ["RouteAPrefeasibilityStoreError", "SQLiteRouteAPrefeasibilityStore"]
+
