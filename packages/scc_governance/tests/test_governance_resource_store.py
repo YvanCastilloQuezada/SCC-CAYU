@@ -200,7 +200,31 @@ def test_prompt_validation_policy_uses_same_immutable_revision_registry(tmp_path
         project_id=project.project_id,
         resource_type="prompt_validation_policy_revision",
         resource_id="prompt-policy-main",
-        content={"schema_version": "1.0.0", "policy_id": "policy-main"},
+        content={
+            "schema_version": "1.0.0", "policy_id": "policy-main",
+            "project_id": project.project_id,
+            "evaluator_id": "opc.prompt_manifest_validator",
+            "evaluator_version": "1.0.0",
+            "checks": [
+                {"check_id": check_id, "required": True, "parameters": {}}
+                for check_id in (
+                    "identity_layer_present", "project_context_present",
+                    "specialized_directives_present", "task_and_acceptance_present",
+                    "authority_boundary_present", "untrusted_input_boundary_present",
+                    "no_permission_escalation", "project_scope_bound",
+                    "manifest_digest_valid",
+                )
+            ],
+            "effective_from": "2026-12-28T00:00:00Z",
+            "effective_until": None,
+            "provenance": {
+                "source_type": "SCC_PROJECT_RECORD",
+                "source_ref": "scc:prompt-policy-source",
+                "source_version": "1",
+                "author_principal": "human:reviewer",
+                "recorded_at": "2026-12-28T00:00:00Z",
+            },
+        },
     )
     assert result["revision"] == 1
     assert resources.resolve_current(
