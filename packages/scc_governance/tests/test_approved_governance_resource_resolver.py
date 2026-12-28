@@ -91,7 +91,11 @@ def test_resolver_rejects_missing_approval(tmp_path):
         resource_id="profile-1", content=_profile(project.project_id),
     )
     resolver = ApprovedGovernanceResourceResolver(
-        store, resources, source_resolver=lambda *args: None,
+        store, resources, source_resolver=lambda source_type, source_ref, source_version: {
+            "source_type": source_type, "source_ref": source_ref,
+            "source_version": source_version, "author_principal": "human:reviewer-1",
+            "recorded_at": "2026-12-28T00:00:00Z",
+        },
     )
     with pytest.raises(AuthorizationError, match="no live approval"):
         resolver.resolve(
