@@ -86,6 +86,7 @@ class RouteCWorkstream:
     dependencies: tuple[str, ...] = ()
     provider_owner: str = ""
     consumer_owner: str = ""
+    existing_asset_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -196,12 +197,17 @@ def _normalize_workstreams(items: Any) -> list[dict[str, Any]]:
         scope = _required(item.scope, f"{wid}.scope")
         provider = item.provider_owner.strip() if isinstance(item.provider_owner, str) else ""
         consumer = item.consumer_owner.strip() if isinstance(item.consumer_owner, str) else ""
+        asset_id = item.existing_asset_id.strip() if isinstance(item.existing_asset_id, str) else ""
         if kind == WorkstreamKind.SHARED.value and (not provider or not consumer):
             raise RouteCValidationError(f"{wid} SHARED workstream requires provider and consumer owners")
+        if kind in {WorkstreamKind.EXISTING.value, WorkstreamKind.SHARED.value} and not asset_id:
+            raise RouteCValidationError(f"{wid} {kind} workstream requires existing_asset_id")
+        if kind == WorkstreamKind.NEW.value and asset_id:
+            raise RouteCValidationError(f"{wid} NEW workstream cannot declare existing_asset_id")
         normalized.append({
             "workstream_id": wid, "kind": kind, "owner": owner, "scope": scope,
             "dependencies": dependencies, "provider_owner": provider,
-            "consumer_owner": consumer,
+            "consumer_owner": consumer, "existing_asset_id": asset_id,
         })
     kinds = {item["kind"] for item in normalized}
     if not {"NEW", "EXISTING"}.issubset(kinds):
