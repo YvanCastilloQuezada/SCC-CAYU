@@ -279,6 +279,135 @@ def test_route_a_stage2_is_recovered_only_after_exact_human_transition(tmp_path,
     assert recovered_review == review
 
 
+
+def _approved_route_a_stage2_for_stage3(tmp_path):
+    from test_preinvestment import sample_input
+    from opc_agents.preinvestment import (
+        ReviewDecision, build_preinvestment_dossier, record_preinvestment_review,
+    )
+    from opc_agents.preinvestment_store import SQLitePreinvestmentStore
+
+    database = tmp_path / "route-a-stage3.sqlite3"
+    principals = {
+        "owner": Principal(
+            "human:owner", "HUMAN",
+            frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            frozenset({"PRJ-2"}),
+        ),
+    }
+    governance = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    lifecycle = LifecycleGovernanceService(
+        governance, route_a_store=SQLitePreinvestmentStore(database),
+    )
+    dossier = build_preinvestment_dossier(sample_input())
+    review = record_preinvestment_review(
+        dossier, review_id="REV-STAGE2-STAGE3",
+        decision=ReviewDecision.APPROVED, reviewer_ref="human:owner",
+        reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    persisted = lifecycle.persist_route_a_stage2(
+        dossier_id="DOSSIER-STAGE2-STAGE3", dossier=dossier, review=review,
+    )
+    stage1 = governance.record_decision(
+        credential="owner", decision_id="DEC-STAGE1-STAGE3",
+        idempotency_key="decision-stage1-stage3", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="A", stage=1,
+        dossier_digest_sha256="1" * 64, decision="APPROVED",
+        rationale="Stage 1 predecessor approved for Stage 3 integration test.",
+    )
+    governance.commit_transition(
+        credential="owner", decision_id=stage1.decision_id,
+        transition_id="TR-STAGE1-STAGE3",
+        idempotency_key="transition-stage1-stage3",
+        project_id=dossier.project_id, request_id=dossier.request_id,
+        route="A", stage=1, dossier_digest_sha256="1" * 64,
+    )
+    decision = governance.record_decision(
+        credential="owner", decision_id="DEC-STAGE2-STAGE3",
+        idempotency_key="decision-stage2-stage3", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="A", stage=2,
+        dossier_digest_sha256=dossier.digest_sha256, decision="APPROVED",
+        rationale="Human owner approved the exact Stage 2 dossier.",
+    )
+    lifecycle.advance(
+        credential="owner", route="A", dossier=dossier, review=review,
+        decision_id=decision.decision_id, transition_id="TR-STAGE2-STAGE3",
+        idempotency_key="transition-stage2-stage3",
+    )
+    lifecycle.bind_route_a_stage2_review_to_decision(
+        credential="owner", review_id=review.review_id,
+        decision_id=decision.decision_id,
+    )
+    return lifecycle, persisted, decision, dossier
+
+
+def test_route_a_stage3_builder_uses_recovered_approved_stage2(tmp_path):
+    from dataclasses import replace
+    from test_specification_route_adapters import _bundle
+    from test_product_blueprint import sample_input as blueprint_sample_input
+    from opc_agents.product_blueprint import (
+        ArchitectureComponent, GateStatus, ViabilityAssessment, verify_product_blueprint,
+    )
+
+    lifecycle, persisted, decision, dossier = _approved_route_a_stage2_for_stage3(tmp_path)
+    base = blueprint_sample_input()
+    native = replace(
+        base,
+        project_id=dossier.project_id,
+        request_id=dossier.request_id,
+        architecture=base.architecture + (
+            ArchitectureComponent("core", "Specialist requirement target", (), ()),
+        ),
+        preinvestment_dossier=None,
+        preinvestment_review=None,
+        viability=ViabilityAssessment(
+            *(GateStatus(dossier.assessments[key]["status"])
+              for key in ("commercial", "technical", "legal", "financial")),
+            dossier.committee_recommendation, dossier.digest_sha256,
+        ),
+    )
+    bundle = _bundle("A", dossier.project_id, dossier.request_id)
+    blueprint = lifecycle.build_route_a_stage3_blueprint(
+        credential="owner",
+        dossier_id=persisted["dossier_id"],
+        review_id=persisted["review_id"],
+        decision_id=decision.decision_id,
+        bundle=bundle,
+        native_input=native,
+    )
+    assert blueprint.stage == 3
+    assert blueprint.project_id == dossier.project_id
+    assert blueprint.request_id == dossier.request_id
+    assert blueprint.viability["committee_dossier_ref"] == dossier.digest_sha256
+    assert blueprint.funding_authorized is False
+    assert verify_product_blueprint(blueprint)
+
+
+def test_route_a_stage3_builder_rejects_project_identity_drift_before_build(tmp_path):
+    from dataclasses import replace
+    from test_specification_route_adapters import _bundle
+    from test_product_blueprint import sample_input as blueprint_sample_input
+
+    lifecycle, persisted, decision, dossier = _approved_route_a_stage2_for_stage3(tmp_path)
+    native = replace(
+        blueprint_sample_input(),
+        project_id="PRJ-OTHER",
+        request_id=dossier.request_id,
+    )
+    bundle = _bundle("A", "PRJ-OTHER", dossier.request_id)
+    with pytest.raises(LifecycleServiceError, match="project/request"):
+        lifecycle.build_route_a_stage3_blueprint(
+            credential="owner",
+            dossier_id=persisted["dossier_id"],
+            review_id=persisted["review_id"],
+            decision_id=decision.decision_id,
+            bundle=bundle,
+            native_input=native,
+        )
+
+
 def test_route_a_stage2_recovery_rejects_wrong_decision_binding(tmp_path, principals):
     from test_preinvestment import sample_input
     from opc_agents.preinvestment import (
