@@ -178,3 +178,26 @@ No canonical deployment source resolver has yet been identified for all profile 
 
 CI has not yet reported runs for the current commit. No deployment or productive lifecycle preparation is enabled.
 
+## 10. Source-owner inspection — actual repository findings (2026-12-28)
+
+The source-owner inspection distinguishes existing implementations from identifiers that are only passed through:
+
+| Data / reference | Actual owner found | What the code proves | What it does not prove |
+|---|---|---|---|
+| Agent identity and catalog version | `opc_agents.registry.AgentRegistry`, loaded from packaged `catalog.json` | Read-only catalog; exposes `ids()`, `group()` and `version`; AgentDirector resolves profiles against it | No SCC approval of a project-specific agent binding; catalog version is not a policy grant |
+| Agent selection | `opc_agents.agent_director.AgentDirector` | Uses the catalog and returns a recommendation requiring human review | Keyword match is not proof of domain suitability or authority |
+| ProjectContext | `ProjectContext` dataclass in AgentDirector | Enforces non-empty classification strings, objectives, enum criticality and explicit unknowns | No persistence, field provenance, project-profile approval or source digest verification |
+| ContextOverlay | `ContextOverlay` dataclass in AgentDirector | Enforces agent binding, non-empty priorities/deliverables/acceptance criteria and stores `source_refs` | No persistent approved overlay registry or source resolver |
+| Prompt model profile | `PromptManifest.model_profile_ref` and `AgentAssignment` | A string reference is carried into manifests/assignments | No immutable model-profile registry or resolver was found in the inspected OPC contract |
+| Policy/tools | `policy_ref` and `tools_ref` on assignment/compile interfaces | Non-empty strings are carried into the prompt/assignment contract | No policy revision resolver or capability-grant resolver was found in this OPC path |
+| Model transport | SCC `ModelGatewayConfig` | Environment-backed endpoint/model/credentials and transport configuration | Not a project-approved immutable model profile |
+| Project objectives/plans/tasks | SCC Project Director and lifecycle context | Canonical project records and published plan/task scope are assembled into lifecycle context | Not a complete authoritative source for all domain classification fields |
+
+### Consequence for implementation
+
+The packaged OPC catalog can be resolved deterministically by exact catalog version and agent ID; it should not be copied into a second governance registry. A preparation bundle may bind to that packaged catalog version, but a provider must reject a mismatch between the approved bundle's version and the loaded catalog version.
+
+The current `ProjectContext` and `ContextOverlay` classes are validation DTOs, not repositories. The repository inspection did not identify a canonical persisted source for all domain profile values or project-specific overlays. Similarly, `model_profile_ref`, `policy_ref` and `tools_ref` are references passed through the OPC preparation path, not resolvable approvals. Do not implement a provider that simply accepts these strings.
+
+Accordingly, the source resolver can be implemented now for existing SCC-owned source types only where a stable read API and version/digest contract are verified. For fields with no source owner, the correct state remains unresolved and the provider must fail closed. The next integration work is to expose narrow read-only adapters from existing owning stores and pin the packaged OPC catalog version; no duplicate registry is justified.
+
