@@ -745,3 +745,44 @@ def test_accept_rejects_evidence_not_bound_to_persisted_verification(
             evidence=evidence,
             accepted_by="independent-acceptor",
         )
+
+
+def test_exact_design_artifact_retry_reuses_id_and_changed_content_versions(tmp_path):
+    _, project, store = setup(tmp_path)
+    content = {
+        "source_bundle_digest_sha256": "a" * 64,
+        "verification_status": "PLANNED_NOT_EXECUTED",
+    }
+    first = store.record_artifact(
+        project_id=project.project_id,
+        artifact_type="REQUIREMENTS_SPECIFICATION",
+        content=content,
+        owner_id="cayu-integration-principal",
+        evidence_refs=["evidence:bundle:1"],
+    )
+    replay = store.record_artifact(
+        project_id=project.project_id,
+        artifact_type="REQUIREMENTS_SPECIFICATION",
+        content=content,
+        owner_id="cayu-integration-principal",
+        evidence_refs=["evidence:bundle:1"],
+    )
+    assert replay == first
+
+    with pytest.raises(ConflictError, match="different evidence references"):
+        store.record_artifact(
+            project_id=project.project_id,
+            artifact_type="REQUIREMENTS_SPECIFICATION",
+            content=content,
+            owner_id="cayu-integration-principal",
+            evidence_refs=["evidence:bundle:2"],
+        )
+
+    revised = store.record_artifact(
+        project_id=project.project_id,
+        artifact_type="REQUIREMENTS_SPECIFICATION",
+        content={**content, "source_bundle_digest_sha256": "b" * 64},
+        owner_id="cayu-integration-principal",
+        evidence_refs=["evidence:bundle:2"],
+    )
+    assert revised != first
