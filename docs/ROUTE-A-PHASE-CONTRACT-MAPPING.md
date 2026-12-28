@@ -25,8 +25,8 @@
 |---|---|---|
 | A1–A7 | DesignStandard evidence and SQLiteRouteALedger.accept_design_phase(); A6 has the canonical human decision check. | Evidence digest, request scope, actor independence and sequential predecessor checks. |
 | A8 | route_a_a11.authorize_route_a_execution() and SQLiteRouteALedger.accept_authorization_phase(). Historical module/class import remains for compatibility; canonical gate is A8. | A1–A7 accepted; persisted Snapshot digest and request scope; one idempotent SCC ALLOW authorization; A8 evidence recorded. |
-| A9 | SQLiteRouteALedger.accept_design_phase() dispatch branch. | Exact accepted A8 authorization; CAYU intent SUCCEEDED; exact runtime/task/request digest; CAYU runtime name; executor and fencing token read from persisted intent. |
-| A10 | SQLiteRouteALedger.accept_design_phase() results branch and DesignStandardStore.get_execution_verification(). | Persisted verification matches exact Snapshot, authorization and intent; receipt reference and evidence digest match persisted verification. |
+| A9 | SQLiteRouteALedger.accept_dispatch_phase(). | Exact accepted A8 authorization; CAYU intent SUCCEEDED; exact runtime/task/request digest; CAYU runtime name; executor and fencing token read from persisted intent. |
+| A10 | SQLiteRouteALedger.accept_results_phase() and DesignStandardStore.get_execution_verification(). | Persisted verification matches exact Snapshot, authorization and intent; receipt reference and evidence digest match persisted verification. |
 | A11 | QCID/acceptance coordinator in route_a_a12.py (legacy module name retained). | Exact A8 authorization, A10 results record, intent and Snapshot; independent QCID PASS; separate verifier and acceptor; durable acceptance readback. |
 | A12 | finalize_route_a_continuity() in route_a_a12.py. | Requires accepted A11; persists explicit continuity decision, evidence references and A11 predecessor digest; exact replay is idempotent. |
 
@@ -34,7 +34,7 @@
 
 El ledger canónico de Ruta A es la autoridad de secuencia A1–A12. No se reinterpretan globalmente los índices históricos de DesignStandard ni se modifican las rutas B/C.
 
-- A8: `accept_authorization_phase()` persiste el Snapshot, digest y authorization_id en el registro A8 del ledger y conserva la evidencia vinculada en el registro DesignStandard compatible de fase 7.
+- A8: `accept_authorization_phase()` persiste el Snapshot, digest y authorization_id únicamente en el registro A8 del ledger. DesignStandard recibe una proyección compacta (ID de origen + digest) para conservar sus claves foráneas de verificación/aceptación; ProjectContextSnapshotStore sigue siendo la fuente de verdad.
 - A9: `accept_dispatch_phase()` persiste el paquete de evidencia en `route_a_phase_records.evidence_json` y valida el intent SCC terminal, el runtime CAYU, la identidad del ejecutor y el fencing token.
 - A10: `accept_results_phase()` persiste evidencia en el mismo ledger y la contrasta con la verificación SCC persistida, el recibo exacto y el digest de reconciliación.
 - A11: el finalizador de QCID/aceptación conserva el registro de verificación y aceptación de DesignStandard por compatibilidad y cierra A11 en el ledger canónico.
