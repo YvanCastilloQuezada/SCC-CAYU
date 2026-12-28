@@ -10,8 +10,6 @@ from datetime import datetime, timezone
 from typing import Any, Callable
 
 from scc_core.approved_governance_resource_resolver import ApprovedGovernanceResourceResolver
-from scc_core.errors import ValidationError
-
 from .agent_director import AgentDirector, ContextOverlay, ProjectContext
 from .agent_lifecycle import AgentIntake
 from .lifecycle_preparation import LifecyclePreparationError, LifecyclePreparationInputs
@@ -33,6 +31,7 @@ def build_approved_lifecycle_input_provider(
     profile_resource_id: str,
     bundle_resource_id: str,
     intake_resolver: Callable[[dict[str, Any]], AgentIntake],
+    capability_resolver: Callable[[str, str, str], dict[str, Any] | None],
     director: AgentDirector | None = None,
 ) -> Callable[[Any], LifecyclePreparationInputs]:
     """Build read-only inputs from exact approved profile/bundle revisions.
@@ -51,6 +50,8 @@ def build_approved_lifecycle_input_provider(
             raise ValueError(f"{name} must be configured")
     if not callable(intake_resolver):
         raise TypeError("trusted intake_resolver is required")
+    if not callable(capability_resolver):
+        raise TypeError("trusted capability_resolver is required for model, policy and tools")
     agent_director = director or AgentDirector()
 
     def provide(assembled_context: Any) -> LifecyclePreparationInputs:
@@ -113,9 +114,9 @@ def build_approved_lifecycle_input_provider(
                 overlay_version=item["overlay_version"],
             )
 
-        profile_provenance_refs = tuple(
+        profile_provenance_refs = tuple(dict.fromkeys(
             source["source_ref"] for source in profile_content["provenance"].values()
-        )
+        ))
         project_context = ProjectContext(
             project_id=project_id,
             request_id=request_id,
@@ -136,6 +137,21 @@ def build_approved_lifecycle_input_provider(
             authoritative_sources=profile_provenance_refs,
         )
 
+        capability_refs = {}
+        for kind in ("model_profile", "policy", "tools"):
+            ref = bundle_content[f"{kind}_ref"]
+            resolved = capability_resolver(kind, ref, project_id)
+            if not isinstance(resolved, dict) or resolved.get("ref") != ref:
+                raise LifecyclePreparationError(f"approved {kind} reference cannot be resolved")
+            if resolved.get("status") != "APPROVED":
+                raise LifecyclePreparationError(f"approved {kind} reference is not in APPROVED state")
+            digest = resolved.get("content_digest")
+            if not isinstance(digest, str) or len(digest) != 64 or any(
+                char not in "0123456789abcdef" for char in digest
+            ):
+                raise LifecyclePreparationError(f"approved {kind} reference has no verified SHA-256 digest")
+            capability_refs[kind] = resolved
+
         intake = intake_resolver(payload)
         if not isinstance(intake, AgentIntake):
             raise LifecyclePreparationError("intake_resolver must return an existing AgentIntake")
@@ -146,9 +162,9 @@ def build_approved_lifecycle_input_provider(
             intake=intake,
             project_context=project_context,
             overlays=overlays,
-            model_profile_ref=bundle_content["model_profile_ref"],
-            policy_ref=bundle_content["policy_ref"],
-            tools_ref=bundle_content["tools_ref"],
+            model_profile_ref=capability_refs["model_profile"]["ref"],
+            policy_ref=capability_refs["policy"]["ref"],
+            tools_ref=capability_refs["tools"]["ref"],
             requested_agents=tuple(overlays),
         )
 
