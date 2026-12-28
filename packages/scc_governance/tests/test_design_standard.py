@@ -819,11 +819,19 @@ def test_design_artifact_readback_returns_content_and_verifies_persisted_digest(
                    separators=(",", ":"), allow_nan=False).encode("utf-8")
     ).hexdigest()
 
+    # Simulate out-of-band database-file tampering. The production append-only
+    # trigger remains enabled for normal writes; only this isolated integrity
+    # fixture removes it long enough to corrupt the persisted digest.
     with sqlite3.connect(db) as conn:
+        conn.execute("DROP TRIGGER design_artifacts_no_update")
         conn.execute(
             "UPDATE design_artifacts SET content_digest=? WHERE artifact_id=?",
             ("0" * 64, artifact_id),
         )
+        conn.execute("""
+            CREATE TRIGGER design_artifacts_no_update BEFORE UPDATE ON design_artifacts
+            BEGIN SELECT RAISE(ABORT, 'design artifacts are append-only; create a new version'); END
+        """)
     with pytest.raises(ConflictError, match="content digest verification failed"):
         DesignStandardStore(db).get_artifact(artifact_id=artifact_id)
 
