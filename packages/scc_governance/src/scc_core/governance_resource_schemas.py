@@ -204,6 +204,12 @@ def validate_prompt_validation_policy(content: Any, *, project_id: str) -> dict[
         parameters = _object(check["parameters"], f"checks[{index}].parameters")
         if parameters:
             raise ValidationError("v1 prompt validation check parameters must be empty")
+    if seen != _PROMPT_POLICY_CHECKS:
+        missing = sorted(_PROMPT_POLICY_CHECKS - seen)
+        raise ValidationError(
+            "prompt validation policy must cover the exact v1 check set; missing: "
+            + ", ".join(missing)
+        )
     _provenance(item["provenance"], "provenance")
     return item
 
