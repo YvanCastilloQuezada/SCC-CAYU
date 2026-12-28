@@ -199,9 +199,8 @@ def adapt_route_c_stage7(
     """Apply specialist requirements to native Route C C7 requirements traceability.
 
     C7 is intentionally narrow: C1-C6 must already exist as a valid, SCC-accepted
-    native chain. Workstream IDs and kinds are checked against the native partition.
-    The Route C native workstream contract has no dedicated asset-ID field, so any
-    asset ID from a contribution is retained as provenance, not independently verified.
+    native chain. Workstream IDs, kinds and existing asset IDs are checked against
+    the native partition before the native builder validates the dossier.
     """
     from dataclasses import replace
     import json
