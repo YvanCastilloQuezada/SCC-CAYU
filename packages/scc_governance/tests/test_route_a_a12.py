@@ -4,7 +4,7 @@ import pytest
 
 from scc_core import route_a_a12
 from scc_core.errors import ConflictError, ValidationError
-from scc_core.route_a_ledger import ROUTE_A_PHASE_IDS, SQLiteRouteALedger
+from scc_core.route_a_ledger import ROUTE_A_PHASE_IDS, RouteALedgerError, SQLiteRouteALedger
 
 
 class FakeDesignStandardStore:
@@ -146,7 +146,7 @@ def test_a12_cannot_be_accepted_through_the_generic_ledger_entrypoint(tmp_path):
             project_id="project-1", request_id="request-1", phase_id=phase_id,
             digest_sha256="a" * 64, decided_by="scc",
         )
-    with pytest.raises(Exception, match="A12 must be accepted through its evidence-bound governance gate"):
+    with pytest.raises(RouteALedgerError, match="A12 must be accepted through its evidence-bound governance gate"):
         ledger.accept(
             project_id="project-1", request_id="request-1", phase_id="A12",
             digest_sha256="b" * 64, decided_by="scc-acceptor",
