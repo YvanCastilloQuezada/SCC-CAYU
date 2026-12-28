@@ -105,7 +105,7 @@ def create_deployment_app(
             factory = getattr(module, factory_name)
         except (ImportError, AttributeError) as exc:
             raise ValidationError(
-                "transversal composition factory could not be loaded"
+                "complete six-agent runtime composition factory could not be loaded"
             ) from exc
         if not callable(factory):
             raise ValidationError("transversal composition factory must be callable")
