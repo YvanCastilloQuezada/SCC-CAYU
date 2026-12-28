@@ -691,14 +691,20 @@ def _copilot_route(copilot_sessions, principal_id: str, method: str, path: str,
         if not session_id or len(session_id) > 128:
             raise ValidationError("session_id is invalid")
         if method == "POST" and action == "turn":
-            if set(body) - {"message"}:
+            if set(body) - {"message", "idempotency_key"}:
                 raise ValidationError("unsupported Copilot turn fields")
             message = body.get("message")
             if not isinstance(message, str) or not message.strip():
                 raise ValidationError("message must be a non-empty string")
+            idempotency_key = body.get("idempotency_key")
+            if idempotency_key is not None and (
+                not isinstance(idempotency_key, str) or not idempotency_key.strip()
+                or len(idempotency_key) > 128
+            ):
+                raise ValidationError("idempotency_key must contain 1..128 characters")
             return copilot_sessions.respond(
                 session_id=session_id, principal_id=principal_id,
-                user_message=message,
+                user_message=message, idempotency_key=idempotency_key,
             ), "200 OK"
         if method == "POST" and action == "archive":
             if body:
