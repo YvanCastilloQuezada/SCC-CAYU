@@ -3269,3 +3269,15 @@ No se crearon catálogos paralelos ni adaptadores ficticios. Hasta que existan o
 
 CI y ejecución local de las pruebas nuevas siguen sin verificarse; no declarar verde. Mantener lifecycle preparation desconectado, PR abierta/Draft, sin producción, Snapshot, autorización ni dispatch.
 
+## Corrección de auditoría: SCC Model Registry existente — 2026-12-28
+
+Se corrigió el hallazgo anterior sobre el registro de modelos. El repositorio sí contiene `scc_core.model_registry`, `model_registry_models`, `model_registry_store`, selección y API HTTP. Es el catálogo canónico SCC de modelos y evidencias de capacidades; no se debe duplicar.
+
+La limitación es distinta: `ModelRegistryStore.register()` actualiza la fila existente (`ON CONFLICT ... DO UPDATE`), y el modelo registrado no aporta por sí solo perfil inmutable project-scoped, revisión/digest append-only ni aprobación ligada a esa versión/digest. `ModelGatewayConfig` es configuración de transporte, no perfil aprobado.
+
+También existe `docs/contracts/SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md`, que fija contratos de interoperabilidad y distingue explícitamente contrato documental de integración demostrada. `docs/strategy/CAPABILITY_ECOSYSTEM.md` define la declaración objetivo de capacidades; no demuestra un Tool Registry general implementado.
+
+Decisión: reutilizar el Model Registry para inventario y evidencia de capacidades, sin tratar su fila mutable como perfil aprobado. No crear registro paralelo. El model_profile_ref del bundle queda bloqueado hasta resolverlo contra una versión/digest inmutable y aprobación exacta. Los propietarios/resolvers de policy y tool grants siguen sin estar identificados en la implementación inspeccionada.
+
+Documentación corregida en `docs/D3-D-FIELD-PROVENANCE-MATRIX.md`, sección 13. No se modificó ni activó el runtime.
+
