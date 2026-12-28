@@ -138,7 +138,8 @@ class CopilotMemoryStore:
         )
 
     def create_session(
-        self, *, principal_id: str, title: str, project_id: str | None = None
+        self, *, principal_id: str, title: str, project_id: str | None = None,
+        request_id: str | None = None,
     ) -> CopilotSession:
         owner = self._principal(principal_id)
         if not isinstance(title, str) or not title.strip() or len(title) > 256:
@@ -364,7 +365,8 @@ class SCCCopilotSessionService:
         request_id: str | None = None,
     ):
         return self._memory.create_session(
-            principal_id=principal_id, title=title, project_id=project_id
+            principal_id=principal_id, title=title, project_id=project_id,
+            request_id=request_id,
         )
 
     def list_sessions(
