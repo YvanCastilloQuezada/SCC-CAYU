@@ -220,9 +220,9 @@ Se incorporó `adapt_route_a_blueprint()` en `specification_route_adapters.py`. 
 
 El adaptador valida ruta e identidad proyecto/solicitud antes de traducir. Rechaza prioridades y tipos de requisito que no pueda mapear sin pérdida. No sintetiza usuarios, alcance, arquitectura, viabilidad ni aprobación de preinversión: el llamador debe aportar el `BlueprintInput` real, y el constructor nativo mantiene la autoridad de validación de gates.
 
-Se añadieron tests de rechazo para ruta incorrecta, entrada nativa ausente e identidad de proyecto/solicitud divergente. Estos tests aún requieren ejecución CI para ser considerados aprobados.
+Se añadieron pruebas negativas para ruta incorrecta, entrada nativa ausente e identidad divergente, y una prueba positiva que usa un expediente de preinversión y una revisión SCC aprobados para construir un blueprint nativo. La prueba verifica digest, requisito traducido, prioridad, evidencia y ausencia de autorización de fondos. La validación de esta ampliación queda sujeta a CI sobre el HEAD actual.
 
-**Estado:** adaptador A implementado inicialmente; falta una prueba positiva con expedientes de preinversión y revisión SCC válidos. Adaptadores B y C pendientes.
+**Estado:** adaptador A con cobertura positiva y negativa. Adaptadores B4 y C7 implementados con alcance acotado; no equivalen a completar las rutas B y C.
 
 
 ## 19. Adaptador nativo de Route B — B4 requirements baseline
@@ -240,7 +240,7 @@ No crea evidencia, no declara una fuente VERIFIED, no modifica el historial de e
 
 Se añadieron pruebas para la ruta positiva B1→B4 con revisiones aceptadas, rechazo de etapas distintas de B4 y rechazo de referencias de evidencia ausentes. Estas pruebas quedan pendientes de ejecución CI en el nuevo HEAD.
 
-**Estado:** adaptador B4 implementado inicialmente; no equivale a integración completa de Route B. La prueba positiva depende de un predecessor B3 aceptado y de evidencia de origen ya registrada.
+**Estado:** adaptador B4 implementado y cubierto por prueba positiva y pruebas negativas. CI aprobó el commit `aca723d`; la integración completa de Route B sigue pendiente.
 
 
 
@@ -260,4 +260,4 @@ El adaptador:
 
 El adaptador no decide ni cambia workstreams, no genera decisiones SCC, no crea Snapshot, no concede autorización ni ejecuta dispatch. C1–C6 deben existir y C6 debe estar aceptado para que el constructor nativo permita C7.
 
-Se añadieron pruebas de integración positiva sobre una cadena C1–C6 aceptada, rechazo de etapa distinta de C7, rechazo de evidencia ausente y rechazo de identidad de activo divergente. El estado final depende de CI sobre el HEAD que contiene esta implementación.
+Se añadieron pruebas de integración positiva sobre una cadena C1–C6 aceptada, rechazo de etapa distinta de C7, rechazo de evidencia ausente y rechazo de identidad de activo divergente. La identidad nativa se valida también en los fixtures de Route C y Route C Store. CI aprobó los ocho checks del commit `fce0093`; los cambios posteriores deben validarse por separado.
