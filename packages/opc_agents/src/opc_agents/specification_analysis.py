@@ -14,6 +14,7 @@ from typing import Iterable
 from .specification_contribution import (
     SpecificationBundle,
     SpecificationContributionError,
+    verify_specification_bundle,
 )
 
 
@@ -58,8 +59,8 @@ def analyze_specification_bundle(
     """Check dependency cycles and duplicate normalized requirement statements."""
     if not isinstance(bundle, SpecificationBundle):
         raise SpecificationAnalysisError("bundle must be a validated SpecificationBundle")
-    if not re.fullmatch(r"[0-9a-f]{64}", bundle.digest_sha256):
-        raise SpecificationAnalysisError("bundle digest must be lowercase SHA-256")
+    if not verify_specification_bundle(bundle):
+        raise SpecificationAnalysisError("bundle content or metadata does not match its canonical digest")
 
     requirements = {
         requirement.requirement_id: requirement
