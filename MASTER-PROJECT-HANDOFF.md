@@ -3030,3 +3030,10 @@ Se reforzó `finalize_route_a_execution()` para no aceptar el `project_id` como 
 Commits: `f8b44c5a1194a6d2ec5ea80f3c1c77b852eaeee4` (código), `c230fbabef5b225e3e270adfaed1f9938b450129` (pruebas). CI #3720 terminó 4/4 SUCCESS para su commit de código anterior, pero no valida estos cambios nuevos.
 
 **Brecha restante:** el `request_id` todavía se recibe como parámetro y el vínculo exacto entre esa solicitud y el Snapshot debe comprobarse contra A10/A11. No declarar A12 completo ni conectar el finalizador al endpoint HTTP hasta cerrar esa relación con evidencia persistida. No se creó endpoint ni autoridad nueva; producción permanece deshabilitada.
+
+
+### A12: vínculo explícito con A10/A11 y request_id — 2026-12-28
+
+Se cerró la comprobación del vínculo de solicitud en el finalizador: antes de registrar A12, ahora exige que existan A10 y A11 en el ledger canónico para el mismo `project_id + request_id`, ambos en estado `ACCEPTED`. Además reconstruye el digest canónico A11 desde `snapshot_id`, `snapshot_digest`, `authorization_id` y `request_id`, y lo compara con el registro inmutable. Así el `request_id` deja de ser solo un argumento coincidente y debe corresponder al A11 persistido para esa ejecución. A10 se exige en el mismo par proyecto/solicitud; su aceptación ya valida el digest de evidencia contra el Snapshot congelado.
+
+Commits: `77a77d3be0dc54a0d2f221cd12e778972f729022` (finalizador), `f5117f0d0e1e05e82e85e50f63303154fe697746` y `a97e86ea1409ce057c844e836df0c5f582cc6780` (pruebas). La comprobación todavía es de servicio; no hay caller HTTP integrado ni E2E multiproceso. CI pendiente para estos commits.
