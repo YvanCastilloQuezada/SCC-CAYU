@@ -435,7 +435,9 @@ class LifecycleContextAssembler:
             "A7": "DISENO_UX_UI_ARQUITECTURA",
         }
         if target_phase_id not in phase_names:
-            raise LifecycleContextError("specification context currently supports Route A phases A6 and A7 only")
+            raise LifecycleContextError(
+                "specification context currently supports Route A phases A6 and A7 only"
+            )
         intake = self.resolve_route_intake(
             self.core.database, project_id=project_id, request_id=request_id,
         )
@@ -448,7 +450,9 @@ class LifecycleContextAssembler:
             or len(phases) != 12
             or phases[phase_index] != phase_names[target_phase_id]
         ):
-            raise LifecycleContextError("persisted Route A intake does not match the canonical A6/A7 phase catalog")
+            raise LifecycleContextError(
+                "persisted Route A intake does not match the canonical A6/A7 phase catalog"
+            )
 
         progress = self.resolve_route_progress(
             self.core.database, project_id=project_id,
@@ -469,7 +473,9 @@ class LifecycleContextAssembler:
             or not isinstance(progress_phases[phase_index], dict)
             or progress_phases[phase_index].get("state") != "PENDING"
         ):
-            raise LifecycleContextError("target Route A phase must be pending and not previously rejected or accepted")
+            raise LifecycleContextError(
+                "target Route A phase must be pending and not previously rejected or accepted"
+            )
         prior_phases = progress_phases[:phase_index]
         if len(prior_phases) != phase_index or any(
             not isinstance(item, dict) or item.get("state") != "ACCEPTED"
