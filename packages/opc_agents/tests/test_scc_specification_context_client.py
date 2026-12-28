@@ -108,3 +108,62 @@ def test_specification_context_client_fails_closed_without_workload_credentials(
             task_id="task-1",
             target_phase_id="A6",
         ))
+
+
+def test_specification_client_submits_typed_a7_artifact_with_workload_identity(monkeypatch):
+    captured = {}
+
+    def fake_urlopen(request, timeout):
+        captured["request"] = request
+        captured["timeout"] = timeout
+        return FakeResponse()
+
+    monkeypatch.setattr(scc_dispatch, "urlopen", fake_urlopen)
+    client = scc_dispatch.SCCDispatchClient(
+        base_url="http://127.0.0.1:8080",
+        bearer_token="service-token",
+        workload_key_id="cayu-key",
+        workload_secret="x" * 40,
+        workload_issuer="scc-test-issuer",
+        workload_principal_id="cayu-spec-worker",
+        workload_motor_id="motor-spec-test",
+    )
+    payload = {
+        "project_id": "project-1",
+        "artifact_type": "UX_UI_DESIGN",
+        "content": {"ux": "Journeys", "source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": ["evidence:a7:ux"],
+    }
+
+    result = asyncio.run(client.record_design_artifact(payload))
+
+    request = captured["request"]
+    assert result["contract"] == "scc.specification.context.v1"
+    assert request.full_url == "http://127.0.0.1:8080/v1/design/artifacts"
+    assert request.get_method() == "POST"
+    assert request.get_header("X-scc-workload-token")
+    assert json.loads(request.data) == payload
+    assert captured["timeout"] == 5.0
+
+
+def test_specification_client_rejects_non_allowlisted_artifact_type_before_network(monkeypatch):
+    def forbidden_urlopen(*args, **kwargs):
+        raise AssertionError("unapproved artifact type must fail before HTTP")
+
+    monkeypatch.setattr(scc_dispatch, "urlopen", forbidden_urlopen)
+    client = scc_dispatch.SCCDispatchClient(
+        base_url="http://127.0.0.1:8080",
+        bearer_token="service-token",
+        workload_key_id="cayu-key",
+        workload_secret="x" * 40,
+        workload_issuer="scc-test-issuer",
+        workload_principal_id="cayu-spec-worker",
+        workload_motor_id="motor-spec-test",
+    )
+    with pytest.raises(scc_dispatch.SCCDispatchAPIError, match="allowlist"):
+        asyncio.run(client.record_design_artifact({
+            "project_id": "project-1",
+            "artifact_type": "THREAT_MODEL",
+            "content": {"source_bundle_digest_sha256": "a" * 64},
+            "evidence_refs": ["evidence:security"],
+        }))
