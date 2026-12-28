@@ -201,3 +201,110 @@ def test_route_a_bundle_is_adapted_and_published_with_bundle_digest_binding():
     assert receipt["approval_granted"] is False
     assert receipt["snapshot_created"] is False
     assert receipt["execution_authorized"] is False
+
+
+
+def test_route_a_blueprint_resolves_exact_bundle_from_durable_artifact():
+    import hashlib
+    import json
+
+    from opc_agents.specification_contribution import (
+        SpecificationContribution,
+        SpecificationRequirement,
+        assemble_specification_bundle,
+    )
+
+    requirement = SpecificationRequirement(
+        requirement_id="FRDURABLE-001",
+        statement="Create the validated workspace",
+        requirement_type="FUNCTIONAL",
+        priority="P1",
+        source_refs=("evidence:intake-durable",),
+        acceptance_criteria=("The workspace can be retrieved",),
+        verification_method="Automated integration test",
+        component_refs=("core",),
+        depends_on=(),
+    )
+    contribution = SpecificationContribution(
+        contract="scc.specification.contribution.v1",
+        project_id="PRJ-001",
+        request_id="REQ-001",
+        route="A",
+        contributor_agent_id="sdlc.business_analyst",
+        contribution_id="contribution:durable-route-a",
+        scope="Validated workspace creation",
+        requirements=(requirement,),
+        evidence_refs=("evidence:intake-durable",),
+        dependencies=(),
+    )
+    bundle = assemble_specification_bundle((contribution,))
+    payload = {
+        "contract": "scc.specification.bundle.v1",
+        "project_id": bundle.project_id,
+        "request_id": bundle.request_id,
+        "route": "A",
+        "contributions": [item.canonical_payload() for item in bundle.contributions],
+        "requirement_ids": list(bundle.requirement_ids),
+        "bundle_digest_sha256": bundle.digest_sha256,
+        "governance_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False,
+        "snapshot_created": False,
+        "execution_authorized": False,
+    }
+    content = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    content_digest = hashlib.sha256(content).hexdigest()
+    artifact_id = "art_specification_bundle_test"
+    app = _App()
+
+    async def exercise():
+        await app.store.put_bytes(
+            content, artifact_id=artifact_id, filename="specification-bundle.json",
+            content_type="application/json", scope=None, environment_name="local",
+            agent_name="scc-specification-coordinator",
+            metadata={
+                "contract": payload["contract"], "project_id": bundle.project_id,
+                "request_id": bundle.request_id, "route": "A",
+                "bundle_digest_sha256": bundle.digest_sha256,
+                "content_digest_sha256": content_digest,
+            },
+        )
+        receipt = await adapt_and_publish_route_a_blueprint_from_artifact(
+            app, bundle_artifact_id=artifact_id,
+            expected_bundle_digest_sha256=bundle.digest_sha256,
+            native_input=_blueprint_input(),
+        )
+        assert receipt["readback_verified"] is True
+        assert receipt["specification_bundle_digest_sha256"] == bundle.digest_sha256
+        assert receipt["approval_granted"] is False
+        assert receipt["snapshot_created"] is False
+        assert receipt["execution_authorized"] is False
+        return receipt
+
+    receipt = asyncio.run(exercise())
+    assert receipt["contract"] == "scc.product-blueprint.publication-receipt.v1"
+
+
+def test_route_a_blueprint_durable_bundle_resolver_rejects_digest_mismatch():
+    from operations.product_blueprint_artifacts import (
+        adapt_and_publish_route_a_blueprint_from_artifact,
+    )
+
+    app = _App()
+
+    async def exercise():
+        try:
+            await adapt_and_publish_route_a_blueprint_from_artifact(
+                app, bundle_artifact_id="missing",
+                expected_bundle_digest_sha256="0" * 64,
+                native_input=_blueprint_input(),
+            )
+        except ProductBlueprintArtifactError as exc:
+            assert "could not be resolved" in str(exc)
+        else:
+            raise AssertionError("missing durable bundle must be rejected")
+        assert not app.store.records
+
+    asyncio.run(exercise())
