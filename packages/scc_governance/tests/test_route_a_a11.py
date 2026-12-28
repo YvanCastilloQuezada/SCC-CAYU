@@ -208,11 +208,71 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                     "VALUES(?,?,'A',1,?,?,'FROZEN','scc','2026-12-27T00:00:00+00:00')",
                     (f"design-snapshot-{project_id}", project_id, snapshot_digest, manifest_json),
                 )
+            elif index == 4:
+                evidence = {
+                    "decision_ref": f"decision:{project_id}:{request_id}",
+                    "decision": "GO",
+                    "rationale": "investment case supported",
+                    "decision_criteria": ["value", "risk"],
+                    "rejected_options": ["alternative-b"],
+                    "conditions": [],
+                    "decision_owner": "investment-committee",
+                    "evidence_refs": ["test:A5"],
+                }
             else:
                 evidence = {"fixture_phase": phase, "evidence_refs": [f"test:{phase}"]}
             evidence["request_id"] = request_id
             canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
             digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+            if index == 4:
+                conn.executescript("""
+                    CREATE TABLE IF NOT EXISTS governance_decisions (
+                        decision_id TEXT PRIMARY KEY, idempotency_key TEXT, project_id TEXT,
+                        request_id TEXT, route TEXT, stage INTEGER, dossier_digest_sha256 TEXT,
+                        decision TEXT, rationale TEXT, actor_id TEXT, actor_type TEXT,
+                        created_at TEXT, record_digest_sha256 TEXT
+                    );
+                    CREATE TABLE IF NOT EXISTS lifecycle_transitions (
+                        transition_id TEXT PRIMARY KEY, idempotency_key TEXT, decision_id TEXT,
+                        project_id TEXT, request_id TEXT, route TEXT, stage INTEGER,
+                        dossier_digest_sha256 TEXT, approval_record_digest_sha256 TEXT,
+                        actor_id TEXT, created_at TEXT, transition_digest_sha256 TEXT
+                    );
+                """)
+                decision_body = {
+                    "decision_id": evidence["decision_ref"],
+                    "idempotency_key": f"decision-key:{project_id}:{request_id}",
+                    "project_id": project_id, "request_id": request_id,
+                    "route": "A", "stage": 5, "dossier_digest_sha256": digest,
+                    "decision": "APPROVED", "rationale": "human SCC investment approval",
+                    "actor_id": "scc", "actor_type": "HUMAN",
+                    "created_at": "2026-12-27T00:01:00+00:00",
+                }
+                decision_digest = hashlib.sha256(json.dumps(
+                    decision_body, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                ).encode("utf-8")).hexdigest()
+                conn.execute(
+                    "INSERT INTO governance_decisions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (*decision_body.values(), decision_digest),
+                )
+                transition_body = {
+                    "transition_id": f"transition:{project_id}:{request_id}",
+                    "idempotency_key": f"transition-key:{project_id}:{request_id}",
+                    "decision_id": evidence["decision_ref"], "project_id": project_id,
+                    "request_id": request_id, "route": "A", "stage": 5,
+                    "dossier_digest_sha256": digest,
+                    "approval_record_digest_sha256": decision_digest,
+                    "actor_id": "scc", "created_at": "2026-12-27T00:02:00+00:00",
+                }
+                transition_digest = hashlib.sha256(json.dumps(
+                    transition_body, ensure_ascii=False, sort_keys=True,
+                    separators=(",", ":"), allow_nan=False,
+                ).encode("utf-8")).hexdigest()
+                conn.execute(
+                    "INSERT INTO lifecycle_transitions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (*transition_body.values(), transition_digest),
+                )
             conn.execute(
                 "INSERT INTO design_phase_evidence "
                 "(evidence_id,project_id,route,phase,status,evidence_json,evidence_digest,recorded_by,created_at) "
