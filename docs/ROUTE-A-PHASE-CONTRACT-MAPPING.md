@@ -17,9 +17,9 @@ La diferencia de tipo no justifica mantener un catálogo de solo diez fases. La 
 | A1 | RECEPCION_NECESIDAD | Registrar necesidad y contexto; no aprobar inversión ni ejecución. |
 | A2 | DISCOVERY_PRODUCTO | Investigar problema, usuarios, evidencia, alternativas y límites. |
 | A3 | PREFACTIBILIDAD | Comparar opciones y descartar inviabilidad temprana. |
-| A4 | FACTIBILIDAD | Validar factibilidad técnica, económica, operativa, legal y de entrega. |
-| A5 | DECISION_INVERSION_SCC | Decisión SCC explícita: GO, CONDITIONAL_GO o NO_GO. |
-| A6 | DEFINICION_PRODUCTO_REQUISITOS | Fijar alcance, requisitos, métricas y aceptación. |
+| A4 | PREFACTIBILIDAD | Evaluar alternativas y descartar inviabilidad temprana. |
+| A5 | FACTIBILIDAD | Validar factibilidad técnica, económica, operativa, legal y de entrega. |
+| A6 | DECISION_SCC | Decisión SCC explícita: GO, CONDITIONAL_GO o NO_GO. |
 | A7 | DISENO_UX_UI_ARQUITECTURA | Diseñar experiencia, interfaz y arquitectura. |
 | A8 | SEGURIDAD_INTEGRACION_PRUEBAS | Cerrar amenazas, contratos, integración y estrategia de pruebas. |
 | A9 | REVISION_FORMAL_DISENO | Revisión independiente del paquete de diseño. |
@@ -34,9 +34,10 @@ La diferencia de tipo no justifica mantener un catálogo de solo diez fases. La 
 | A1 | `preliminary_study.py` | Estudio preliminar y evidencia de descubrimiento temprano. |
 | A2 | `preinvestment.py` | Evaluación de preinversión y recomendación de comité. |
 | A3 | `product_blueprint.py` | Blueprint de producto, usuarios, requisitos y arquitectura conceptual. |
-| A4 | `feasibility.py` | Dossier/revisión de factibilidad; exige evidencia de preinversión y blueprint anteriores. |
-| A5 | `delivery_lifecycle.py` / `business_plan` | Plan de negocio. |
-| A6 | `delivery_lifecycle.py` / `development` | Desarrollo y baseline de requisitos/arquitectura, código, integración, QA y seguridad. |
+| A4 | `preinvestment.py` / prefactibilidad | Evaluación de alternativas y recomendación de preinversión. |
+| A5 | `feasibility.py` | Dossier/revisión de factibilidad. |
+| A6 | SCC governance gate | Decisión explícita de inversión; no es un contrato histórico de entrega. |
+| A7 | Specification Engineering | Definición de requisitos, UX/UI, arquitectura y ADR; propuestas publicadas como DRAFT. |
 | A7 | `delivery_lifecycle.py` / `implementation` | Ejecución e implementación/despliegue. |
 | A8 | `delivery_lifecycle.py` / `launch` | Lanzamiento y comercialización. |
 | A9 | `delivery_lifecycle.py` / `operations` | Operación y mantenimiento. |
@@ -47,7 +48,7 @@ La diferencia de tipo no justifica mantener un catálogo de solo diez fases. La 
 ## Hallazgos de correspondencia
 
 1. A1–A4 históricos no siguen el orden de las fases de producto: el contrato histórico A3 (blueprint) precede al contrato A4 (factibilidad), mientras que la secuencia canónica exige factibilidad A4 antes de decisión A5 y definición A6.
-2. La fase canónica A5 es una decisión de inversión SCC; no debe confundirse con un artefacto de blueprint ni con la mera recomendación de comité de preinversión.
+2. La fase canónica A6 es una decisión de inversión SCC; A5 exige factibilidad completa y no puede aceptarse por la sola existencia de un plan de negocio.
 3. Las fases canónicas A6–A10 describen definición, diseño, seguridad, revisión formal y baseline. Parte de esa evidencia está distribuida entre los contratos A3, A6 y los servicios de Design Standard, no en cinco contratos equivalentes.
 4. Las fases canónicas A11–A12 abarcan autorización de ejecución y aceptación/operación. No deben inferirse como cubiertas solo porque el lifecycle histórico tenga contratos A7–A10 de implementación, lanzamiento, operación y evolución.
 5. Por tanto, el catálogo contractual y el ledger canónico deben cubrir A1–A12. La existencia de doce slots no demuestra por sí sola que las doce evidencias hayan sido verificadas y aceptadas en orden; cada gate conserva su propia autoridad y prueba.
@@ -306,14 +307,14 @@ Las filas históricas sin request_id no se completan por inferencia ni se acepta
 
 La numeración de los contratos históricos A1–A10 **no es** una clave válida para activar las fases canónicas A1–A12. En particular:
 - El slot histórico A5 verifica el contrato de entrega `business_plan`; no constituye la decisión canónica A5.
-- La decisión canónica A5 es una decisión SCC explícita y queda vinculada a la evidencia persistida de Design Standard mediante `SQLiteRouteALedger.accept_design_phase(..., phase_id="A5")`, que verifica `decision_ref` contra `governance_decisions` y `lifecycle_transitions` de SCC.
-- El contrato histórico A3 (`product_blueprint`) aporta insumos a la definición canónica A6 y al diseño canónico A7; no significa que A3 histórico sea A3 canónico ni que una aceptación histórica por ordinal autorice A6/A7.
+- La decisión canónica A6 es una decisión SCC explícita y queda vinculada a la evidencia persistida de Design Standard mediante `SQLiteRouteALedger.accept_design_phase(..., phase_id="A6")`, que verifica `decision_ref` contra `governance_decisions` y `lifecycle_transitions` de SCC.
+- El contrato histórico A3 (`product_blueprint`) aporta insumos a la definición canónica A7; no significa que A3 histórico sea A3 canónico ni que una aceptación histórica por ordinal autorice A6/A7.
 - `LifecycleGovernanceService.advance()` valida contratos históricos y decisiones asociadas a sus slots. No es un disparador correcto de Specification Engineering A6/A7 por simple comparación de `stage`.
 
 #### Reglas de elegibilidad de activación
 
-1. **A6**: solo puede prepararse después de que la fase canónica A5 conste como `ACCEPTED` en `SQLiteRouteALedger`, con `project_id`, `request_id`, digest y decisión SCC exactos. La salida inicial de CAYU es `REQUIREMENTS_SPECIFICATION` en estado DRAFT. La publicación no acepta A6 ni registra su fase como READY/ACCEPTED.
-2. **A7**: solo puede prepararse después de que A6 tenga aceptación canónica persistida, vinculada al digest del artefacto/revisión exactos. El Agent Director y los especialistas deben producir las tres propuestas tipadas `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` y `ADR_REGISTER`; el publisher existente solo publica propuestas verificadas como DRAFT. No se infieren estos artefactos desde una contribución genérica.
+1. **A7**: solo puede prepararse después de que la fase canónica A6 conste como `ACCEPTED` en `SQLiteRouteALedger`, con `project_id`, `request_id`, digest y decisión SCC exactos. La salida inicial de CAYU es `REQUIREMENTS_SPECIFICATION` en estado DRAFT. La publicación no acepta A6 ni registra su fase como READY/ACCEPTED.
+2. **A7**: su publicación de diseño UX/UI/arquitectura solo puede prepararse después de que A6 tenga aceptación canónica persistida, vinculada al digest del artefacto/revisión exactos. El Agent Director y los especialistas deben producir las tres propuestas tipadas `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` y `ADR_REGISTER`; el publisher existente solo publica propuestas verificadas como DRAFT. No se infieren estos artefactos desde una contribución genérica.
 3. La activación se identifica por `project_id + request_id + canonical_phase_id + source_decision_or_acceptance_digest + plan_id + task_id`. Repetir la solicitud con el mismo scope debe recuperar/reutilizar la ejecución y publicación existentes; cualquier digest o identidad distinta debe bloquear el replay.
 4. La recuperación debe consultar los registros persistidos SCC/CAYU y reanudar únicamente el trabajo pendiente. No se añade un ledger de decisiones, un coordinador ni un worker paralelo.
 5. La llamada externa a CAYU no debe ejecutarse dentro de la transacción de decisión SCC. El punto de emisión debe ser recuperable y no puede convertir un fallo del worker en una segunda decisión, ni aprobar artefactos, congelar Snapshot, autorizar o despachar producción.
