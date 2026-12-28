@@ -45,6 +45,7 @@ def build_route_a_lifecycle_service(
     """Compose Route A lifecycle and Stage 2 dossier persistence on one SCC SQLite DB."""
     from .preinvestment_store import SQLitePreinvestmentStore
     from .blueprint_store import SQLiteBlueprintStore
+    from .feasibility_store import SQLiteFeasibilityStore
 
     database = getattr(governance_store, "database", None)
     if not isinstance(database, str) or database == ":memory:":
@@ -55,6 +56,7 @@ def build_route_a_lifecycle_service(
         route_b_contracts=route_b_contracts,
         route_a_store=SQLitePreinvestmentStore(database),
         route_a_blueprint_store=SQLiteBlueprintStore(database),
+        route_a_feasibility_store=SQLiteFeasibilityStore(database),
     )
 
 
@@ -170,6 +172,7 @@ class LifecycleGovernanceService:
         route_c_store: Any | None = None,
         route_a_store: Any | None = None,
         route_a_blueprint_store: Any | None = None,
+        route_a_feasibility_store: Any | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -185,6 +188,7 @@ class LifecycleGovernanceService:
         self.route_c_store = route_c_store
         self.route_a_store = route_a_store
         self.route_a_blueprint_store = route_a_blueprint_store
+        self.route_a_feasibility_store = route_a_feasibility_store
         if route_a_store is not None:
             from pathlib import Path
             route_a_database = getattr(route_a_store, "database", None)
@@ -205,6 +209,16 @@ class LifecycleGovernanceService:
                 raise ValueError("Route A Stage 3 registry must use the canonical file-backed SCC database")
             if Path(blueprint_database).expanduser().resolve() != Path(governance_database).expanduser().resolve():
                 raise ValueError("Route A Stage 3 registry must use the canonical SCC database")
+        if route_a_feasibility_store is not None:
+            from pathlib import Path
+            feasibility_database = getattr(route_a_feasibility_store, "database", None)
+            governance_database = getattr(governance_store, "database", None)
+            if not isinstance(feasibility_database, str) or not isinstance(governance_database, str):
+                raise ValueError("Route A Stage 4 registry and lifecycle store must expose database paths")
+            if feasibility_database == ":memory:" or governance_database == ":memory:":
+                raise ValueError("Route A Stage 4 registry must use the canonical file-backed SCC database")
+            if Path(feasibility_database).expanduser().resolve() != Path(governance_database).expanduser().resolve():
+                raise ValueError("Route A Stage 4 registry must use the canonical SCC database")
         if route_c_store is not None:
             from pathlib import Path
             route_c_database = getattr(route_c_store, "database", None)
