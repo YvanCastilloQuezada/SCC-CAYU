@@ -113,7 +113,7 @@ class SQLiteRouteALedger:
         digest_sha256: str, decided_by: str,
     ) -> RouteAPhaseRecord:
         phase_index = self._phase_index(phase_id)
-        if phase_index <= 10:
+        if phase_index <= 11:
             raise RouteALedgerError(
                 f"{phase_id} must be accepted through its evidence-bound governance gate"
             )
