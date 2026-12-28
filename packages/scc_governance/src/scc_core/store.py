@@ -167,7 +167,8 @@ class SQLiteStore:
                     issuer TEXT NOT NULL,
                     project_id TEXT NOT NULL,
                     resource_type TEXT NOT NULL CHECK(resource_type IN (
-                        'project_profile_revision', 'preparation_bundle_revision'
+                        'project_profile_revision', 'preparation_bundle_revision',
+                        'prompt_validation_policy_revision'
                     )),
                     resource_id TEXT NOT NULL,
                     revision INTEGER NOT NULL CHECK(revision > 0),
@@ -212,6 +213,80 @@ class SQLiteStore:
                 CREATE INDEX IF NOT EXISTS idx_cayu_event_projection_project_task
                     ON cayu_event_projection(project_id, task_id, projected_at);
             """)
+            # Upgrade the append-only decision ledger CHECK constraint without
+            # losing existing decisions or revocation self-references.
+            decision_schema = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='governance_resource_decisions'"
+            ).fetchone()
+            decision_sql = "" if decision_schema is None else decision_schema["sql"]
+            if "prompt_validation_policy_revision" not in decision_sql:
+                conn.execute("PRAGMA foreign_keys=OFF")
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute("""
+                    CREATE TABLE governance_resource_decisions_v2 (
+                        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                        decision_id TEXT NOT NULL UNIQUE,
+                        request_id TEXT NOT NULL,
+                        principal_id TEXT NOT NULL,
+                        issuer TEXT NOT NULL,
+                        project_id TEXT NOT NULL,
+                        resource_type TEXT NOT NULL CHECK(resource_type IN (
+                            'project_profile_revision', 'preparation_bundle_revision',
+                            'prompt_validation_policy_revision'
+                        )),
+                        resource_id TEXT NOT NULL,
+                        revision INTEGER NOT NULL CHECK(revision > 0),
+                        content_digest TEXT NOT NULL,
+                        decision TEXT NOT NULL CHECK(decision IN ('APPROVE', 'REJECT', 'REVOKE')),
+                        policy_ref TEXT NOT NULL,
+                        reason TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        expires_at TEXT,
+                        revokes_decision_id TEXT,
+                        decision_digest TEXT NOT NULL,
+                        UNIQUE(principal_id, request_id),
+                        FOREIGN KEY(revokes_decision_id) REFERENCES governance_resource_decisions_v2(decision_id)
+                    )
+                """)
+                conn.execute("""
+                    INSERT INTO governance_resource_decisions_v2(
+                        sequence, decision_id, request_id, principal_id, issuer,
+                        project_id, resource_type, resource_id, revision, content_digest,
+                        decision, policy_ref, reason, created_at, expires_at,
+                        revokes_decision_id, decision_digest
+                    )
+                    SELECT sequence, decision_id, request_id, principal_id, issuer,
+                        project_id, resource_type, resource_id, revision, content_digest,
+                        decision, policy_ref, reason, created_at, expires_at,
+                        revokes_decision_id, decision_digest
+                    FROM governance_resource_decisions
+                """)
+                conn.execute("DROP TABLE governance_resource_decisions")
+                conn.execute("ALTER TABLE governance_resource_decisions_v2 RENAME TO governance_resource_decisions")
+                conn.execute("""
+                    CREATE INDEX idx_governance_resource_decisions_resource
+                    ON governance_resource_decisions(
+                        project_id, resource_type, resource_id, revision, sequence
+                    )
+                """)
+                conn.execute("""
+                    CREATE TRIGGER governance_resource_decisions_no_update
+                    BEFORE UPDATE ON governance_resource_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END
+                """)
+                conn.execute("""
+                    CREATE TRIGGER governance_resource_decisions_no_delete
+                    BEFORE DELETE ON governance_resource_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END
+                """)
+                if conn.execute("PRAGMA foreign_key_check").fetchall():
+                    raise RuntimeError("governance decision migration failed foreign_key_check")
+                conn.commit()
+                conn.execute("PRAGMA foreign_keys=ON")
             conn.execute(
                 "INSERT OR IGNORE INTO schema_meta(key, value) VALUES('schema_version', ?)",
                 (str(self.SCHEMA_VERSION),),
@@ -929,7 +1004,8 @@ class SQLiteStore:
             if not isinstance(value, str) or not value.strip() or len(value) > 2048:
                 raise ValidationError(f"{field} must be a non-empty bounded string")
         if not isinstance(payload["resource_type"], str) or payload["resource_type"] not in {
-            "project_profile_revision", "preparation_bundle_revision"
+            "project_profile_revision", "preparation_bundle_revision",
+            "prompt_validation_policy_revision"
         }:
             raise ValidationError("unsupported governance decision resource_type")
         if isinstance(payload["revision"], bool) or not isinstance(payload["revision"], int) or payload["revision"] < 1:
