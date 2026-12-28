@@ -440,6 +440,7 @@ class SQLiteGovernanceStore:
             credential=credential, decision_id=decision_id, project_id=project_id,
             request_id=request_id, route=route, stage=stage,
             dossier_digest_sha256=dossier_digest_sha256,
+            phase_id=identity.phase_id, sequence_id=identity.sequence_id,
         )
         created_at = datetime.now(timezone.utc).isoformat()
         body = {
@@ -562,6 +563,11 @@ class SQLiteGovernanceStore:
                 "request_id", "route", "stage", "dossier_digest_sha256",
                 "approval_record_digest_sha256", "actor_id", "created_at",
             )}
+            if item.get("digest_version", 1) >= 2:
+                body.update(
+                    phase_id=item["phase_id"], sequence_id=item["sequence_id"],
+                    digest_version=item["digest_version"],
+                )
             if _digest(body) != item["transition_digest_sha256"]:
                 raise GovernanceError("stored lifecycle transition digest is invalid")
             result.append(item)
