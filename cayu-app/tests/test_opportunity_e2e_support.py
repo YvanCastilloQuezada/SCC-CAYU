@@ -390,17 +390,19 @@ def test_worker_readiness_wait_accepts_marker_after_preflight(tmp_path):
 
     wait_for_file(marker, RunningProcess(), timeout=0.1)
 
-def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path):
-    """Run one pre-authorized opportunity through independent SCC/CAYU/worker processes."""
+def _prepare_three_process_fixture(
+    tmp_path,
+    *,
+    provider_block_file=None,
+    provider_blocked_marker=None,
+    short_worker_lease=False,
+):
+    """Create one governed fixture and shared process environment for E2E scenarios."""
     import json
     import os
 
     from scc_core.dev_identity import DevelopmentIdentityProvider
     from scc_core.e2e_fixture import prepare_governed_e2e_fixture
-    from e2e_support.orchestrator import (
-        ThreeProcessHarness,
-        run_scc_governed_opportunity_http_cycle,
-    )
 
     scc_database = tmp_path / "scc.sqlite3"
     cayu_database = tmp_path / "cayu.sqlite3"
@@ -411,7 +413,6 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
     cayu_token = "three-process-e2e-cayu-dispatch-token"
     human_password = "scc-e2e-human-password-2026"
 
-    # Prepare the sole authorization, Snapshot and intent before SCC HTTP starts.
     fixture = prepare_governed_e2e_fixture(scc_database)
     password_hash = DevelopmentIdentityProvider.hash_password(human_password)
     users = {
@@ -466,6 +467,44 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         "SCC_WORKLOAD_MOTOR_ID": "cayu-028",
         "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
     })
+    if provider_block_file is not None:
+        environment["SCC_CAYU_E2E_PROVIDER_BLOCK_FILE"] = str(provider_block_file)
+    if provider_blocked_marker is not None:
+        environment["SCC_CAYU_E2E_PROVIDER_BLOCKED_FILE"] = str(provider_blocked_marker)
+    if short_worker_lease:
+        environment["SCC_CAYU_OPPORTUNITY_LEASE_SECONDS"] = "5"
+        environment["SCC_CAYU_OPPORTUNITY_ABANDONED_RECOVERY_SECONDS"] = "0"
+
+    return {
+        "fixture": fixture,
+        "environment": environment,
+        "service_token": service_token,
+        "human_token": human_token,
+        "cayu_token": cayu_token,
+        "ready_file": ready_file,
+        "scc_database": scc_database,
+        "cayu_database": cayu_database,
+        "data_root": data_root,
+    }
+
+
+def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path):
+    """Run one pre-authorized opportunity through independent SCC/CAYU/worker processes."""
+    from e2e_support.orchestrator import (
+        ThreeProcessHarness,
+        run_scc_governed_opportunity_http_cycle,
+    )
+
+    context = _prepare_three_process_fixture(tmp_path)
+    fixture = context["fixture"]
+    environment = context["environment"]
+    service_token = context["service_token"]
+    human_token = context["human_token"]
+    cayu_token = context["cayu_token"]
+    ready_file = context["ready_file"]
+    scc_database = context["scc_database"]
+    cayu_database = context["cayu_database"]
+    data_root = context["data_root"]
 
     with ThreeProcessHarness(environment=environment) as harness:
         environment["SCC_API_BASE_URL"] = f"http://127.0.0.1:{harness.ports['scc']}"
@@ -549,6 +588,123 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
             result["artifact_projection"]["content_digest_sha256"]
         )
 
+
+
+def test_three_process_worker_loss_restarts_same_governed_task_and_reconciles(tmp_path):
+    """A killed active worker must recover the same authorized task after its lease expires."""
+    import time
+
+    from e2e_support.orchestrator import (
+        ThreeProcessHarness,
+        http_json,
+        run_scc_governed_opportunity_http_cycle,
+        wait_for_file,
+    )
+
+    provider_block_file = tmp_path / "provider.block"
+    provider_blocked_marker = tmp_path / "provider.blocked"
+    provider_block_file.write_text("block\\n", encoding="utf-8")
+    context = _prepare_three_process_fixture(
+        tmp_path,
+        provider_block_file=provider_block_file,
+        provider_blocked_marker=provider_blocked_marker,
+        short_worker_lease=True,
+    )
+    fixture = context["fixture"]
+    environment = context["environment"]
+    service_token = context["service_token"]
+    human_token = context["human_token"]
+    cayu_token = context["cayu_token"]
+    intent_id = fixture["intent"].intent_id
+    task_id = f"scc-opportunity-{intent_id}"
+
+    with ThreeProcessHarness(environment=environment) as interrupted:
+        environment["SCC_API_BASE_URL"] = f"http://127.0.0.1:{interrupted.ports['scc']}"
+        environment["CAYU_SCC_DISPATCH_URL"] = (
+            f"http://127.0.0.1:{interrupted.ports['cayu']}/app/internal/scc/opportunity-evaluations"
+        )
+        environment["CAYU_SCC_DISPATCH_ALLOW_HTTP_INTERNAL"] = "true"
+        environment["CAYU_SCC_READBACK_BASE_URL"] = f"http://127.0.0.1:{interrupted.ports['cayu']}"
+        environment["CAYU_SCC_READBACK_ALLOW_HTTP_INTERNAL"] = "true"
+        interrupted.environment.update(environment)
+        scc_url = interrupted.start_scc()
+        cayu_url = interrupted.start_cayu()
+        worker = interrupted.start_worker()
+
+        dispatch_url = f"{scc_url}/v1/execution-dispatch-intents/{intent_id}/dispatch"
+        status, submission = http_json(
+            "POST",
+            dispatch_url,
+            body=fixture["dispatch_payload"],
+            bearer_token=service_token,
+            user_authorization_token=human_token,
+            timeout=20.0,
+        )
+        assert status == 202
+        assert submission["status"] == "SUBMITTED"
+        assert submission["task_id"] == task_id
+
+        # Stop the native worker while a real provider request is in flight.
+        wait_for_file(provider_blocked_marker, worker, timeout=60.0)
+        worker.kill()
+        worker.wait(timeout=10)
+        provider_block_file.unlink(missing_ok=True)
+
+    # The task lease is five seconds in this isolated test. Wait for its
+    # durable expiry before starting a replacement worker against the same DB.
+    time.sleep(6.0)
+    environment.pop("SCC_CAYU_E2E_PROVIDER_BLOCK_FILE", None)
+    environment.pop("SCC_CAYU_E2E_PROVIDER_BLOCKED_FILE", None)
+
+    with ThreeProcessHarness(environment=environment) as recovered_harness:
+        environment["SCC_API_BASE_URL"] = (
+            f"http://127.0.0.1:{recovered_harness.ports['scc']}"
+        )
+        environment["CAYU_SCC_DISPATCH_URL"] = (
+            f"http://127.0.0.1:{recovered_harness.ports['cayu']}/app/internal/scc/opportunity-evaluations"
+        )
+        environment["CAYU_SCC_READBACK_BASE_URL"] = (
+            f"http://127.0.0.1:{recovered_harness.ports['cayu']}"
+        )
+        recovered_harness.environment.update(environment)
+        scc_url = recovered_harness.start_scc()
+        cayu_url = recovered_harness.start_cayu()
+        replacement_worker = recovered_harness.start_worker()
+
+        recovered = run_scc_governed_opportunity_http_cycle(
+            scc_url,
+            cayu_url,
+            intent_id,
+            fixture["dispatch_payload"],
+            scc_token=service_token,
+            scc_user_token=human_token,
+            cayu_readback_token=cayu_token,
+            expected_snapshot_id=fixture["snapshot"]["snapshot_id"],
+            expected_snapshot_digest=fixture["snapshot"]["snapshot_digest"].removeprefix("sha256:"),
+            timeout=120.0,
+        )
+
+        receipt = recovered["cayu_task"]["result"]["receipt"]
+        assert replacement_worker.poll() is None
+        assert recovered["dispatch"]["task_id"] == task_id
+        assert recovered["replay"]["task_id"] == task_id
+        assert recovered["cayu_task"]["id"] == task_id
+        assert recovered["authorization"]["authorization_id"] == (
+            fixture["authorization"].authorization_id
+        )
+        assert recovered["intent_after_reconciliation"]["intent_id"] == intent_id
+        assert recovered["intent_after_reconciliation"]["state"] == "SUCCEEDED"
+        assert receipt["task_id"] == task_id
+        assert receipt["dispatch_intent_ref"] == intent_id
+        assert receipt["authorization_ref"] == fixture["authorization"].authorization_id
+        assert receipt["snapshot_id"] == fixture["snapshot"]["snapshot_id"]
+        assert receipt["snapshot_digest_sha256"] == (
+            fixture["snapshot"]["snapshot_digest"].removeprefix("sha256:")
+        )
+        assert receipt["claim_generation"] >= 2
+        assert recovered["artifact_projection"]["content_digest_sha256"] == (
+            receipt["content_digest_sha256"]
+        )
 
 
 def test_http_dispatch_helper_requires_same_task_identity_on_exact_replay(monkeypatch):
