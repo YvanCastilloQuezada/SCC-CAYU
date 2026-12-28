@@ -3183,3 +3183,16 @@ El primer CI del incremento request-scoped detectó un error de alcance de impor
 El run 52277997503 registró 19 fallos en scc_governance (848 passed, 48 subtests passed), todos asociados a esos dos puntos. No se declara éxito del incremento por esa ejecución.
 
 Correcciones publicadas en 8b3bb15c0a478400e2581edafd7a88f464038d68 y ad71e0fbe852920337069d1e53f60485747a1d57. Nuevo run PR 52278280304 sobre el HEAD ad71e0fbe852920337069d1e53f60485747a1d57: en curso; opc_agents SUCCESS, los otros tres jobs todavía ejecutándose. Pendiente cierre 4/4.
+
+
+## 24.100 — Corrección de regresiones y validación parcial del binding Route A (2026-12-28)
+
+El run 52278457144 encontró un único fallo después de corregir el orden de lectura/digest: la prueba de secuencia A2 utilizaba un digest incorrecto y por ello alcanzaba antes el control de integridad que el control de predecesora. El fixture ahora usa el digest real de la evidencia, conservando la intención de probar que A2 no puede adelantarse a A1.
+
+En el run 52278637108 sobre HEAD c5b3f907eba083464c0d91254a93f428703c81a9:
+- SCC Governance: SUCCESS — 867 pruebas y 48 subpruebas.
+- OPC Agents: SUCCESS — 489 pruebas, 1 omitida; 18 pruebas de adaptadores.
+- SCC Container: SUCCESS.
+- CAYU App: seguía IN_PROGRESS en la última consulta.
+
+No se declara 4/4 ni E2E. La evidencia Route A histórica sin request_id no se completa por inferencia; queda sin verificar. El resolvedor global A/B/C y su integración con el contexto Copilot continúan pendientes.
