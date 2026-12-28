@@ -284,6 +284,8 @@ class SQLiteRouteALedger:
         governance = ExecutionGovernanceStore(self._database)
         authorization = governance.get_authorization(evidence["authorization_id"])
         intent = governance.get_intent(evidence["intent_id"])
+        if decided_by == evidence["executor_id"]:
+            raise RouteALedgerError("A9 SCC dispatch reviewer must be independent from the CAYU executor")
         if (
             auth_evidence.get("authorization_id") != authorization.authorization_id
             or auth_evidence.get("snapshot_id") != authorization.snapshot_id
@@ -333,6 +335,8 @@ class SQLiteRouteALedger:
             verification_id=evidence["verification_id"]
         )
         verified = verification.get("evidence")
+        if verification.get("verified_by") == decided_by:
+            raise RouteALedgerError("A10 results reviewer must be independent from the execution verifier")
         if (
             verification.get("authorization_id") != evidence["authorization_id"]
             or verification.get("intent_id") != evidence["intent_id"]
