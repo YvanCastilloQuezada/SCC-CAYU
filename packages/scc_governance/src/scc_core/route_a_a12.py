@@ -563,6 +563,7 @@ def accept_route_a_execution(
             "acceptance_id": acceptance_id,
         },
         recorded_by=accepted_by,
+        a11_governance_finalization=True,
     )
 
     phase_payload = {
