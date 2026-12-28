@@ -252,88 +252,152 @@ class SQLiteRouteALedger:
         self, *, project_id: str, request_id: str, phase_id: str,
         digest_sha256: str, decided_by: str,
     ) -> RouteAPhaseRecord:
-        """Accept canonical A1..A10 only when bound to persisted DesignStandard evidence.
+        """Accept canonical A1..A7 only when bound to persisted DesignStandard evidence.
 
         DesignStandard phase indexes are zero-based (0..9); canonical Route A
-        identifiers are one-based (A1..A10). This method deliberately requires
+        identifiers are one-based (A1..A7). This method deliberately requires
         both stores to share the same SQLite database and refuses orphan digests.
         """
         index = self._phase_index(phase_id)
-        if index > 9:
-            raise RouteALedgerError("accept_design_phase only supports canonical A1..A7, A9 and A10")
-        if index == 8:
-            from .execution_governance import ExecutionGovernanceStore
-            required = {
-                "authorization_id", "intent_id", "task_id", "runtime_name",
-                "runtime_execution_id", "request_digest", "executor_id",
-                "fencing_token", "evidence_refs",
-            }
-            if not required.issubset(evidence):
-                raise RouteALedgerError("A9 dispatch evidence is incomplete")
-            governance = ExecutionGovernanceStore(self._database)
-            authorization = governance.get_authorization(evidence["authorization_id"])
-            intent = governance.get_intent(evidence["intent_id"])
-            if (
-                intent.state != "SUCCEEDED"
-                or intent.project_id != project_id
-                or intent.authorization_id != authorization.authorization_id
-                or intent.task_id != evidence["task_id"]
-                or intent.runtime_name != "cayu"
-                or intent.runtime_name != evidence["runtime_name"]
-                or intent.runtime_execution_id != evidence["runtime_execution_id"]
-                or intent.request_digest != evidence["request_digest"]
-                or intent.fencing_token != evidence["fencing_token"]
-                or intent.submission_worker_id != evidence["executor_id"]
-                or authorization.project_id != project_id
-                or authorization.snapshot_id != auth_payload.get("snapshot_id")
-                or authorization.snapshot_digest_sha256 != auth_payload.get("snapshot_digest")
-                or authorization.decision != "ALLOW"
-                or authorization.revoked_at is not None
-            ):
-                raise RouteALedgerError("A9 dispatch evidence does not match the completed CAYU intent and SCC authorization")
-            auth_phase = self.get(
-                project_id=project_id, request_id=request_id, phase_id="A8"
-            )
-            if auth_phase is None or auth_phase.state != "ACCEPTED":
-                raise RouteALedgerError("A9 requires the accepted A8 authorization")
+        if index > 6:
+            raise RouteALedgerError("accept_design_phase only supports canonical A1..A7")
+        if not isinstance(digest_sha256, str) or not re.fullmatch(r"[0-9a-f]{64}", digest_sha256):
+            raise RouteALedgerError("digest_sha256 must be a lowercase SHA-256 hex digest")
+        try:
             with self._connect() as conn:
-                auth_evidence = conn.execute(
-                    "SELECT evidence_json FROM design_phase_evidence "
-                    "WHERE project_id=? AND route='A' AND phase=7",
-                    (project_id,),
+                row = conn.execute(
+                    "SELECT status,evidence_digest,recorded_by,evidence_json FROM design_phase_evidence "
+                "WHERE project_id=? AND route='A' AND phase=?",
+                    (project_id, index),
                 ).fetchone()
-            if auth_evidence is None:
-                raise RouteALedgerError("A9 cannot resolve persisted A8 authorization evidence")
-            auth_payload = json.loads(auth_evidence["evidence_json"])
-            if auth_payload.get("authorization_id") != authorization.authorization_id:
-                raise RouteALedgerError("A9 authorization differs from the exact A8 authorization")
-        elif index == 9:
-            required = {
-                "verification_id", "authorization_id", "intent_id", "snapshot_id",
-                "snapshot_digest", "receipt_ref", "evidence_digest", "evidence_refs",
-            }
-            if not required.issubset(evidence):
-                raise RouteALedgerError("A10 results/evidence record is incomplete")
-            from .design_standard import DesignStandardStore
-            verification = DesignStandardStore(self._database).get_execution_verification(
-                verification_id=evidence["verification_id"]
+        except sqlite3.OperationalError as exc:
+            if "no such table: design_phase_evidence" in str(exc):
+                raise RouteALedgerError(f"{phase_id} requires persisted DesignStandard phase evidence") from None
+            raise
+        if row is None:
+            raise RouteALedgerError(f"{phase_id} requires persisted DesignStandard phase evidence")
+        if row["status"] != "READY":
+            raise RouteALedgerError(f"{phase_id} DesignStandard evidence must be READY")
+        try:
+            evidence = json.loads(row["evidence_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence is malformed") from None
+        if not isinstance(evidence, dict):
+            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence has invalid shape")
+        if evidence.get("request_id") != request_id:
+            raise RouteALedgerError(
+                f"{phase_id} evidence request_id does not match the canonical Route A request"
             )
-            verified_evidence = verification.get("evidence")
+        canonical_evidence = json.dumps(
+            evidence, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+        actual_evidence_digest = hashlib.sha256(canonical_evidence.encode("utf-8")).hexdigest()
+        if row["evidence_digest"] != actual_evidence_digest or digest_sha256 != actual_evidence_digest:
+            raise RouteALedgerError(
+                f"{phase_id} digest does not match persisted DesignStandard evidence content"
+            )
+        if row["recorded_by"] == decided_by:
+            raise RouteALedgerError(
+                f"{phase_id} evidence recorder and SCC decision actor must be independent"
+            )
+        if index == 5:
+            decision_ref = evidence.get("decision_ref")
+            if not isinstance(decision_ref, str) or not decision_ref.strip():
+                raise RouteALedgerError("A6 requires a persisted SCC investment decision_ref")
+            try:
+                with self._connect() as conn:
+                    decision_row = conn.execute(
+                        "SELECT * FROM governance_decisions WHERE decision_id=?",
+                        (decision_ref,),
+                    ).fetchone()
+                    transition_rows = conn.execute(
+                        """SELECT * FROM lifecycle_transitions
+                           WHERE decision_id=? AND project_id=? AND request_id=?
+                             AND route='A' AND stage=6
+                             AND phase_id='route_a.canonical.a6.v1'
+                             AND sequence_id='route_a.canonical.v1'
+                             AND digest_version>=2
+                             AND dossier_digest_sha256=?""",
+                        (decision_ref, project_id, request_id, actual_evidence_digest),
+                    ).fetchall()
+            except sqlite3.OperationalError as exc:
+                if "no such table" in str(exc):
+                    raise RouteALedgerError(
+                        "A6 requires the canonical SCC governance decision and lifecycle transition ledgers"
+                    ) from None
+                raise
+            if decision_row is None or len(transition_rows) != 1:
+                raise RouteALedgerError(
+                    "A6 decision_ref must resolve to one exact persisted SCC decision and transition"
+                )
+            decision = dict(decision_row)
+            decision_body = {
+                key: decision[key] for key in (
+                    "decision_id", "idempotency_key", "project_id", "request_id",
+                    "route", "stage", "dossier_digest_sha256", "decision",
+                    "rationale", "actor_id", "actor_type", "created_at",
+                )
+            }
+            if decision.get("digest_version", 1) >= 2:
+                decision_body.update(
+                    phase_id=decision["phase_id"],
+                    sequence_id=decision["sequence_id"],
+                    digest_version=decision["digest_version"],
+                )
+            decision_digest = hashlib.sha256(json.dumps(
+                decision_body, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
             if (
-                verification.get("authorization_id") != evidence["authorization_id"]
-                or verification.get("intent_id") != evidence["intent_id"]
-                or verification.get("snapshot_id") != evidence["snapshot_id"]
-                or verification.get("snapshot_digest") != evidence["snapshot_digest"]
-                or not isinstance(verified_evidence, dict)
-                or verified_evidence.get("receipt_ref") != evidence["receipt_ref"]
-                or verified_evidence.get("evidence_digest") != evidence["evidence_digest"]
-                or not isinstance(evidence["evidence_digest"], str)
-                or not re.fullmatch(r"sha256:[0-9a-f]{64}", evidence["evidence_digest"])
+                decision_digest != decision["record_digest_sha256"]
+                or decision["decision"] != "APPROVED"
+                or decision["actor_type"] != "HUMAN"
+                or decision["project_id"] != project_id
+                or decision["request_id"] != request_id
+                or decision["route"] != "A"
+                or decision["stage"] != 6
+                or decision["phase_id"] != "route_a.canonical.a6.v1"
+                or decision["sequence_id"] != "route_a.canonical.v1"
+                or decision["digest_version"] < 2
+                or decision["dossier_digest_sha256"] != actual_evidence_digest
+                or decision["actor_id"] != decided_by
             ):
-                raise RouteALedgerError("A10 evidence does not match the persisted SCC execution verification and receipt")
-            a9 = self.get(project_id=project_id, request_id=request_id, phase_id="A9")
-            if a9 is None or a9.state != "ACCEPTED":
-                raise RouteALedgerError("A10 requires the accepted A9 dispatch/execution record")
+                raise RouteALedgerError(
+                    "A6 SCC investment decision integrity, human authority or scope is invalid"
+                )
+            transition = dict(transition_rows[0])
+            transition_body = {
+                key: transition[key] for key in (
+                    "transition_id", "idempotency_key", "decision_id",
+                    "project_id", "request_id", "route", "stage",
+                    "dossier_digest_sha256", "approval_record_digest_sha256",
+                    "actor_id", "created_at",
+                )
+            }
+            if transition.get("digest_version", 1) >= 2:
+                transition_body.update(
+                    phase_id=transition["phase_id"],
+                    sequence_id=transition["sequence_id"],
+                    digest_version=transition["digest_version"],
+                )
+            transition_digest = hashlib.sha256(json.dumps(
+                transition_body, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
+            if (
+                transition_digest != transition["transition_digest_sha256"]
+                or transition["phase_id"] != "route_a.canonical.a6.v1"
+                or transition["sequence_id"] != "route_a.canonical.v1"
+                or transition["digest_version"] < 2
+                or transition["approval_record_digest_sha256"] != decision["record_digest_sha256"]
+                or transition["actor_id"] != decision["actor_id"]
+            ):
+                raise RouteALedgerError(
+                    "A6 SCC lifecycle transition integrity does not match the investment decision"
+                )
+        if index == 7:
+            raise RouteALedgerError("A8 Snapshot and authorization must use its dedicated SCC gate")
         return self._accept_verified(
             project_id=project_id, request_id=request_id, phase_id=phase_id,
             digest_sha256=digest_sha256, decided_by=decided_by,
