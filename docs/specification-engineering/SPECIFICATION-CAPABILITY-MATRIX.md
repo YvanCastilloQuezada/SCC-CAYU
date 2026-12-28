@@ -340,3 +340,8 @@ Se añadió además una prueba de integración que usa el ArtifactStore real del
 El primer CI del helper de publicación falló durante la colección de tests porque el nuevo test en `cayu-app/tests` importaba `lifecycle_fixtures`, un módulo que pertenece a `packages/opc_agents/tests` y no está en el path de importación de la suite CAYU. No era un fallo de ArtifactStore ni de SQLite: era una dependencia de fixture fuera del paquete de pruebas.
 
 Se eliminó esa dependencia cruzada y se incorporó `cayu-app/tests/blueprint_fixture.py`, con un expediente mínimo Route A construido mediante los contratos nativos. El test de publicación usa ahora ese fixture local. El resultado debe confirmarse con el siguiente CI; no se considera corregido hasta que la suite `cayu-app` termine en SUCCESS.
+
+
+### Corrección de identidad de artefacto — 2026-12-28
+
+El CI posterior al aislamiento del fixture encontró un segundo problema real en la prueba de persistencia: el identificador `art_blueprint_<sha256 completo>` no cumplía el patrón de IDs aceptado por el ArtifactStore local de CAYU. Se reemplazó por un identificador determinista `art_<sha256(identity)[:32]>`, derivado de proyecto, solicitud y digest del blueprint, siguiendo el patrón ya utilizado por la publicación de dossiers de oportunidad. Se conserva el digest completo en el payload y metadatos; el ID corto no sustituye la verificación criptográfica. Pendiente confirmar el siguiente CI.
