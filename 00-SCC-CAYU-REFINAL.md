@@ -2989,3 +2989,30 @@ Se rectifica el criterio de actor del gate `SQLiteRouteALedger.accept_design_pha
 El gate conserva las comprobaciones de evidencia READY, digest exacto, proyecto, ruta y ordinal canónico, además de las validaciones particulares A8–A10. Se incorporó una prueba negativa que rechaza la misma identidad para ambos roles. El servicio `RouteAGovernanceService` documenta correctamente cobertura A1–A10.
 
 **Límite:** comparar identificadores no autentica a la persona decisora. La futura composición HTTP debe resolver el principal confiable y derivar `decided_by` del principal, no del body. No se añadió endpoint, permiso ni aprobación automática. La prueba queda pendiente de CI del HEAD final.
+
+
+## 24.84 — Frontera workload de Specification Engineering y eliminación de persistencia paralela (2026-12-28)
+
+### Hallazgo
+
+El coordinador CAYU ya publicaba el bundle en el ArtifactStore existente y el cliente `SCCDispatchClient` enviaba un token HMAC de workload para escribir y leer el Design Package SCC. Sin embargo, la API de artefactos resolvía esas llamadas exclusivamente mediante `principal_resolver` y exigía `design:manage`. El deployment SCC compone automáticamente `workload_principal_resolver`, no un principal humano. Por tanto, el transporte del cliente y la frontera de autorización de la API no estaban alineados; los tests previos del cliente usaban transporte simulado y no demostraban la escritura HTTP real.
+
+### Corrección implementada
+
+- `POST /v1/design/artifacts`: si llega `X-SCC-Workload-Token`, usa `workload_principal_resolver`, comprueba el binding activo con Motor Registry y exige `design:submit`.
+- El camino workload acepta exclusivamente `project_id`, `artifact_type`, `content` y `evidence_refs`; solo permite `REQUIREMENTS_SPECIFICATION`, fuerza `DRAFT` y deriva `owner_id` del principal autenticado.
+- `GET /v1/design/artifacts/{artifact_id}`: permite readback workload con `design:read` y binding activo. Si no se presenta token workload, conserva el camino de lectura mediante principal humano confiable.
+- Las operaciones de revisión, baseline, Snapshot, autorización, verificación y aceptación continúan bajo `principal_resolver`; el workload no recibe autoridad humana.
+- Se añadieron pruebas de API para submit/readback, scopes separados, binding de motor, rechazo de campos adicionales, rechazo de elevación a APPROVED y rechazo de aceptación por workload.
+
+### Reconciliación de persistencia
+
+Se retiraron `SpecificationBundleStore` y su test aislado. Esa implementación creaba una tabla/almacén OPC adicional y probaba un bundle sintético independiente del coordinador CAYU. No era compatible con la decisión de no crear otro almacén. Se conservan como fuentes canónicas:
+- CAYU TaskStore y ArtifactStore para tareas y artefactos operativos.
+- SCC DesignStandardStore y SQLite canónica para el Design Package y su revisión.
+
+### Validación pendiente
+
+Se añadió una prueba de integración que compone un plan inmutable, ejecuta dos especialistas mediante el worker nativo separado, publica el artefacto en un proceso SCC HTTP independiente con workload HMAC, y exige readback desde SQLite SCC con digest, referencias, propietario y estado DRAFT coincidentes.
+
+**Estado:** código, pruebas y documentación incorporados en PR #1; CI del HEAD resultante pendiente. Hasta que el job CAYU App y el workflow completo terminen SUCCESS, no declarar validada la frontera HTTP. Esta prueba no conecta todavía al caller empresarial propietario de A6/A7; el contexto del proyecto y las secciones deben seguir procediendo de una fuente SCC confiable. No se aprueba, crea Snapshot, autoriza, despacha ni habilita producción.
