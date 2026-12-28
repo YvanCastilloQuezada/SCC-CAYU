@@ -2740,3 +2740,11 @@ Se añadió `SCCDispatchClient.record_design_artifact()` sobre el cliente de tra
 `execute_specification_plan()` permite inyectar ese cliente y, después del readback verificado del bundle en CAYU ArtifactStore, envía el payload `scc_design_artifact_request` y exige `artifact_id`. El recibo diferencia publicación CAYU y persistencia SCC. Sin cliente inyectado, no se realiza llamada SCC.
 
 **Pendiente de integración de deployment:** inyectar `SCCDispatchClient.from_environment()` desde el punto real de composición/ejecución de OPC y configurar un principal workload SCC con permiso `design:manage`. Luego ejecutar pruebas focalizadas y un readback del artefacto en SCC SQLite. La prueba añadida cubre el handoff con cliente simulado; no demuestra HTTP real ni permisos de deployment. No declarar integración E2E completada.
+
+## OPC → SCC — prueba del transporte autenticado y estado de composición — 2026-12-28
+
+Se añadieron dos pruebas a `packages/opc_agents/tests/test_scc_dispatch_workload_identity.py`: una inspecciona la petición de `record_design_artifact()` (URL, POST, Bearer, token HMAC, payload exacto y ausencia de `owner_id`); otra comprueba el rechazo de campos adicionales fuera del contrato OPC. Commit: `0949714b57d07adef88df07c99c2b7db90c1a3e7`.
+
+La inspección del árbol de la rama confirma que `cayu-app/app.py` registra el task type y `pyproject.toml` registra el worker nativo, pero no se localizó una invocación de `execute_specification_plan()` desde un servicio, endpoint o composition root. Por ello, añadir la inyección en `app.py` sin un consumidor real sería código inerte y no conectaría el flujo. La integración de ejecución permanece pendiente de identificar/construir el punto de entrada contractual que recibe el plan aprobado y llama al coordinador; no se reutiliza el endpoint de opportunity-evaluations porque tiene otro contrato.
+
+Las pruebas nuevas están añadidas, no ejecutadas. El CI del HEAD previo estaba en curso al iniciar este incremento; no se atribuye su resultado al nuevo HEAD. La PR #1 permanece abierta, Draft y sin merge.
