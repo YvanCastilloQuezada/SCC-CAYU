@@ -292,3 +292,14 @@ Se añadió aserción de prueba positiva sobre método, componente y dependencia
 Además de la detección de ciclos en el análisis del bundle compartido, el constructor nativo `build_product_blueprint()` valida por sí mismo el grafo de dependencias de requisitos. Rechaza referencias a IDs inexistentes y ciclos, incluso si el constructor se invoca fuera del coordinador de especificaciones. Esto evita que la validez del dossier dependa exclusivamente de que un flujo previo haya ejecutado el análisis común.
 
 Se añadieron pruebas nativas para dependencia inexistente y ciclo entre requisitos. La validación no reescribe dependencias ni determina el orden de ejecución de tareas; únicamente verifica que el grafo declarado sea resoluble y acíclico. Los resultados de CI de este incremento aún están pendientes.
+
+
+## 24. Verificación del digest canónico del bundle — 2026-12-28
+
+Se añadió `verify_specification_bundle()` en `specification_contribution.py`. La verificación reconstruye el payload canónico a partir de las contribuciones actuales, vuelve a calcular SHA-256 y comprueba que el digest, la identidad de proyecto/solicitud/ruta y el conjunto ordenado de IDs de requisitos correspondan al contenido recibido.
+
+El análisis estructural rechaza bundles cuyo contenido o metadatos no coinciden con el digest. Los adaptadores nativos de Route A, B y C aplican la misma verificación antes de traducir o incorporar requisitos. Se añadieron pruebas de manipulación de contenido y metadatos para el analizador y de contenido alterado en el límite del adaptador.
+
+El digest detecta alteraciones respecto al valor esperado, pero no acredita por sí mismo quién produjo el bundle ni protege frente a un actor capaz de reemplazar simultáneamente contenido y digest. La autenticidad continúa dependiendo de la identidad y los límites de confianza del runtime/SCC.
+
+**Estado:** código y pruebas añadidos al PR #1. La aceptación queda pendiente de CI completo sobre el HEAD resultante.
