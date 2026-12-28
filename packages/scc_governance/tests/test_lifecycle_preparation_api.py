@@ -302,7 +302,7 @@ class TestLifecyclePreparationAPI:
         assert len(calls) == 1
         assert event_store.list_pending_event_ids(limit=10) == (first["transversal_event_id"],)
         deliveries = event_store.list_deliveries(first["transversal_event_id"])
-        assert len(deliveries) == 6
+        assert {item.agent_role for item in deliveries} == {"PROJECT_DIRECTOR", "MEMORY_MANAGER", "QCID"}
         assert all(item.state == "PENDING" for item in deliveries)
         assert event_store.get_event(first["transversal_event_id"]).authorization_id is None
 
