@@ -3148,3 +3148,9 @@ Se añadieron pruebas de ambigüedad por versiones, lectura de reviews y princip
 ## 24.95 — Corrección de dos fallos de prueba Route B detectados por CI (2026-12-28)
 
 El job `opc_agents` del run `52274564087` reportó 484 passed, 1 skipped y 2 failed. Los dos fallos estaban en fixtures/assertions añadidos para Route B: el test de conflicto de ID utilizaba un dossier alterado con digest inválido en lugar de otro dossier válido con contenido diferente; el test fail-closed usaba credenciales/decision_id que no correspondían al registro de decisión y fallaba antes de llegar al guard del store ausente. Se corrigieron ambas pruebas en `a4cf1632fd3c2a88a860fa17b30be939534131c2`. El nuevo SHA aún no tiene CI asociado; no se declara resuelto hasta que el job vuelva a pasar.
+
+## 24.96 — Auditoría de cobertura de evidencia Route A y `advance()` (2026-12-28)
+
+La factoría Route A compone cuatro stores de dominio en la base SQLite canónica: preinvestment, blueprint, feasibility y Route A prefeasibility. El servicio ofrece flujos explícitos de persistencia/binding/recuperación para A2, A3 y A4. No se encontró store de delivery ni esos métodos para los slots históricos A5-A10; A1 intake no sustituye evidencia dossier/review aceptada. La auditoría de `advance()` muestra persistencia y binding específicos solo para B. C mantiene su flujo propio mediante `SQLiteRouteCStore`; no se interpreta esto como ausencia de persistencia C.
+
+No se añadió store nuevo. Próximo paso: completar inventario A1-A12 y revisar si existe persistencia de delivery reutilizable antes de implementar. Resolver fase solo con evidencia verificable; bloquear publicación de progreso Copilot si hay evidencia ausente o ambigua. `COPILOT_QUERY_REQUESTED` sigue bloqueado.
