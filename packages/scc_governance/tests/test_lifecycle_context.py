@@ -8,6 +8,7 @@ import sqlite3
 from pathlib import Path
 
 from scc_core.copilot_memory import CopilotMemoryStore
+from scc_core.errors import ValidationError
 from scc_core.lifecycle_context import (
     LifecycleContextAssembler,
     LifecycleContextError,
@@ -691,7 +692,7 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
 
     def test_project_director_request_scoped_plan_requires_persisted_intake(self):
         with self.assertRaisesRegex(
-            Exception,
+            ValidationError,
             "request-scoped plan requires a persisted SCC project intake",
         ):
             self.director.create_plan_revision(
