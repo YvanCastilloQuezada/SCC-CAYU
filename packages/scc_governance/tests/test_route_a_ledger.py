@@ -184,12 +184,26 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
 
 def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = "r1",
                       status: str = "READY",
-                      recorded_by: str = "evidence-author") -> str:
+                      recorded_by: str = "evidence-author",
+                      include_scc_decision: bool = True) -> str:
     import hashlib
     import json
     import sqlite3
+
+    evidence = {"request_id": request_id}
+    if phase == 4:
+        evidence.update({
+            "decision_ref": f"decision:{project_id}:{request_id}",
+            "decision": "GO",
+            "rationale": "investment case supported",
+            "decision_criteria": ["value", "risk"],
+            "rejected_options": ["alternative-b"],
+            "conditions": [],
+            "decision_owner": "investment-committee",
+            "evidence_refs": ["feasibility:dossier"],
+        })
     evidence_json = json.dumps(
-        {"request_id": request_id}, ensure_ascii=False, sort_keys=True,
+        evidence, ensure_ascii=False, sort_keys=True,
         separators=(",", ":"), allow_nan=False,
     )
     value = hashlib.sha256(evidence_json.encode("utf-8")).hexdigest()
@@ -207,6 +221,55 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
             (f"ev-{project_id}-{phase}", project_id, "A", phase, status, evidence_json, value, recorded_by,
              "2026-12-27T00:00:00+00:00"),
         )
+        if phase == 4 and include_scc_decision:
+            conn.executescript("""
+                CREATE TABLE IF NOT EXISTS governance_decisions (
+                    decision_id TEXT PRIMARY KEY, idempotency_key TEXT, project_id TEXT,
+                    request_id TEXT, route TEXT, stage INTEGER, dossier_digest_sha256 TEXT,
+                    decision TEXT, rationale TEXT, actor_id TEXT, actor_type TEXT,
+                    created_at TEXT, record_digest_sha256 TEXT
+                );
+                CREATE TABLE IF NOT EXISTS lifecycle_transitions (
+                    transition_id TEXT PRIMARY KEY, idempotency_key TEXT, decision_id TEXT,
+                    project_id TEXT, request_id TEXT, route TEXT, stage INTEGER,
+                    dossier_digest_sha256 TEXT, approval_record_digest_sha256 TEXT,
+                    actor_id TEXT, created_at TEXT, transition_digest_sha256 TEXT
+                );
+            """)
+            decision_body = {
+                "decision_id": evidence["decision_ref"],
+                "idempotency_key": f"decision-key:{project_id}:{request_id}",
+                "project_id": project_id, "request_id": request_id,
+                "route": "A", "stage": 5, "dossier_digest_sha256": value,
+                "decision": "APPROVED", "rationale": "human SCC investment approval",
+                "actor_id": "scc", "actor_type": "HUMAN",
+                "created_at": "2026-12-27T00:01:00+00:00",
+            }
+            decision_digest = hashlib.sha256(json.dumps(
+                decision_body, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
+            conn.execute(
+                "INSERT INTO governance_decisions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*decision_body.values(), decision_digest),
+            )
+            transition_body = {
+                "transition_id": f"transition:{project_id}:{request_id}",
+                "idempotency_key": f"transition-key:{project_id}:{request_id}",
+                "decision_id": evidence["decision_ref"], "project_id": project_id,
+                "request_id": request_id, "route": "A", "stage": 5,
+                "dossier_digest_sha256": value,
+                "approval_record_digest_sha256": decision_digest,
+                "actor_id": "scc", "created_at": "2026-12-27T00:02:00+00:00",
+            }
+            transition_digest = hashlib.sha256(json.dumps(
+                transition_body, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
+            conn.execute(
+                "INSERT INTO lifecycle_transitions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*transition_body.values(), transition_digest),
+            )
     return value
 
 
@@ -258,6 +321,45 @@ def test_route_a_phase_evidence_cannot_be_replayed_across_requests():
     assert ledger.get(
         project_id="p1", request_id="request-replay", phase_id="A1"
     ) is None
+
+
+def test_route_a_a5_requires_exact_persisted_human_scc_investment_decision():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    for index in range(4):
+        digest = _seed_design_phase(index)
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id=f"A{index + 1}",
+            digest_sha256=digest, decided_by="scc",
+        )
+    digest = _seed_design_phase(4, include_scc_decision=False)
+    with pytest.raises(RouteALedgerError, match="canonical SCC governance decision"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A5",
+            digest_sha256=digest, decided_by="scc",
+        )
+
+
+def test_route_a_a5_rejects_tampered_scc_decision_digest():
+    import sqlite3
+
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    for index in range(4):
+        digest = _seed_design_phase(index)
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id=f"A{index + 1}",
+            digest_sha256=digest, decided_by="scc",
+        )
+    digest = _seed_design_phase(4)
+    with sqlite3.connect(REAL_DB) as conn:
+        conn.execute(
+            "UPDATE governance_decisions SET record_digest_sha256=? WHERE decision_id=?",
+            ("0" * 64, "decision:p1:r1"),
+        )
+    with pytest.raises(RouteALedgerError, match="decision integrity"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="r1", phase_id="A5",
+            digest_sha256=digest, decided_by="scc",
+        )
 
 
 def test_route_a_a1_to_a7_rejects_orphan_or_mismatched_evidence():
