@@ -6,9 +6,9 @@
 
 ## Decisión
 
-Las doce fases de `project_intake.py` son fases del proceso de producto y de gobernanza del encargo. Los diez contratos de `LifecycleGovernanceService` son contratos históricos de dossier/revisión para hitos de lifecycle y entrega.
+Ruta A tiene doce fases y `LifecycleGovernanceService` debe exponer doce slots contractuales A1–A12. Se corrige el runtime para que la cardinalidad contractual coincida con la ruta canónica. Los slots A1–A10 conservan sus verificadores dossier/review existentes; A11 y A12 son contratos de tipo especializado que remiten a las puertas SCC de autorización Snapshot y verificación/aceptación independiente.
 
-No deben compartir un único contador ni tratarse como si A1–A12 fuera una renumeración de A1–A10. La relación es de cobertura de evidencia y dependencia, no de equivalencia ordinal. Se preservan los IDs históricos y los registros ya persistidos.
+La diferencia de tipo no justifica mantener un catálogo de solo diez fases. La relación entre fase, evidencia y puerta de gobierno sigue siendo explícita; no se permite que A11/A12 pasen por el validador genérico de entregables.
 
 ## Inventario de las doce fases canónicas
 
@@ -27,7 +27,7 @@ No deben compartir un único contador ni tratarse como si A1–A12 fuera una ren
 | A11 | AUTORIZACION_SCC_EJECUCION_CAYU | Autorizar el Snapshot/digest exacto para despacho gobernado. |
 | A12 | VERIFICACION_ACEPTACION_OPERACION | Verificar resultado, aceptar, operar o devolver a corrección. |
 
-## Contratos históricos presentes en runtime
+## Catálogo contractual Route A A1–A12 en runtime
 
 | Contrato de transición | Implementación | Alcance que se observa en el código |
 |---|---|---|
@@ -153,7 +153,7 @@ Este registro consolida la localización y alcance de los contratos existentes. 
 
 - B: pruebas de siete fases secuenciales, digest-bound, predecesor aceptado, evidencia obligatoria, estrategia de intervención, cambios B5 y restricciones de efectos externos.
 - C: pruebas de doce fases secuenciales, partición NEW/EXISTING/SHARED, dependencias, decisiones C6 por workstream, Snapshot C10, autorización C11 y binding de revisión.
-- A: contratos históricos A1–A10 y doce fases de `DesignStandardStore`; A11/A12 no están registrados como contratos de transición en `LifecycleGovernanceService`. Sus operaciones de dominio están implementadas, pero su avance integrado en un ledger único de doce fases no está demostrado.
+- A: `LifecycleGovernanceService` expone doce slots A1–A12. A1–A10 conservan los verificadores dossier/review existentes; A11 y A12 están representados por slots especializados y bloqueados frente a `advance()` genérico, porque sus puertas reales son la autorización Snapshot de SCC y la verificación/aceptación independiente.
 - La cobertura contractual de rutas no demuestra por sí sola la ejecución E2E SCC → CAYU → SCC. C15 permanece abierto hasta la prueba cross-process durable.
 
 ## Corrección de cardinalidad del ledger SCC — 2026-12-26
