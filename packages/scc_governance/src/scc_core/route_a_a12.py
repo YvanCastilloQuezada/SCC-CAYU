@@ -10,6 +10,7 @@ from typing import Any
 from .design_standard import DesignStandardStore
 from .errors import AuthorizationError, ConflictError, ValidationError
 from .identity import AuthenticatedPrincipal
+from .execution_governance import ExecutionGovernanceStore
 from .route_a_ledger import SQLiteRouteALedger
 
 
@@ -69,6 +70,26 @@ def finalize_route_a_execution(
         raise AuthorizationError("A12 acceptor principal lacks design:accept permission")
 
     design = DesignStandardStore(database)
+    # Bind caller scope to canonical records before accepting any A12 data.
+    # A valid Snapshot ID alone is insufficient: the Snapshot must belong to
+    # this project, and both authorization and dispatch intent must resolve to
+    # the same project and exact Snapshot.
+    snapshot = design.get_snapshot(snapshot_id=snapshot_id, project_id=project_id)
+    if snapshot.route != "A" or snapshot.digest != snapshot_digest:
+        raise ConflictError("A12 Snapshot does not match the Route A project and exact digest")
+    execution = ExecutionGovernanceStore(database)
+    persisted_authorization = execution.get_authorization(authorization_id)
+    persisted_intent = execution.get_intent(intent_id)
+    if (
+        persisted_authorization.project_id != project_id
+        or persisted_intent.project_id != project_id
+        or persisted_authorization.snapshot_id != snapshot_id
+        or persisted_authorization.snapshot_digest_sha256 != snapshot_digest
+        or persisted_intent.snapshot_id != snapshot_id
+        or persisted_intent.approved_snapshot_digest != snapshot_digest
+        or persisted_intent.authorization_id != authorization_id
+    ):
+        raise ConflictError("A12 authorization and dispatch intent do not belong to the exact project Snapshot")
     persisted_verification = design.get_execution_verification(
         verification_id=verification_id
     )
