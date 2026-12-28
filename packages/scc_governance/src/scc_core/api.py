@@ -131,12 +131,15 @@ def create_app(
     director = ProjectDirectorStore(service.store.database)
     lifecycle_project_memory = None
     lifecycle_copilot_memory = None
-    if lifecycle_preparation_adapter is not None:
-        database = getattr(service.store, "database", None)
-        if not isinstance(database, (str, Path)) or str(database) == ":memory:":
-            raise ValidationError(
-                "Lifecycle preparation requires a file-backed canonical SCC SQLite database"
-            )
+    database = getattr(service.store, "database", None)
+    file_backed_database = (
+        isinstance(database, (str, Path)) and str(database) != ":memory:"
+    )
+    if lifecycle_preparation_adapter is not None and not file_backed_database:
+        raise ValidationError(
+            "Lifecycle preparation requires a file-backed canonical SCC SQLite database"
+        )
+    if file_backed_database:
         canonical_database = Path(database).expanduser().resolve()
         from .copilot_memory import CopilotMemoryStore
         from .project_memory import ProjectMemoryStore
@@ -384,6 +387,66 @@ def create_app(
                     principal=principal, payload=body
                 )
                 status = "201 Created" if result.get("created_or_reused") == "CREATED" else "200 OK"
+            elif path == "/v1/specification/context":
+                if method != "POST":
+                    raise NotFoundError("Specification context route not found")
+                if lifecycle_project_memory is None or lifecycle_copilot_memory is None:
+                    raise RuntimeUnavailableError(
+                        "Specification context requires the canonical file-backed SCC memory stores"
+                    )
+                if not environ.get("HTTP_X_SCC_WORKLOAD_TOKEN", ""):
+                    raise AuthorizationError("verified SCC workload identity is required")
+                if workload_principal_resolver is None:
+                    raise AuthorizationError("trusted workload identity resolver is required")
+                principal = workload_principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified specification workload is missing")
+                from .motor_registry import MotorRegistry
+                MotorRegistry(service.store.database).assert_principal_binding(principal)
+                if "specification:context:read" not in principal.permissions:
+                    raise AuthorizationError("workload lacks specification:context:read permission")
+                required = {
+                    "project_id", "request_id", "objective_id", "plan_id",
+                    "task_id", "target_phase_id",
+                }
+                optional = {"copilot_session_id", "memory_query", "memory_limit"}
+                if required - set(body) or set(body) - required - optional:
+                    raise ValidationError(
+                        "specification context request has missing or unsupported fields"
+                    )
+                for field in required:
+                    value = body.get(field)
+                    if not isinstance(value, str) or not value.strip() or len(value) > 128:
+                        raise ValidationError(f"{field} must contain 1..128 characters")
+                if "copilot_session_id" in body and (
+                    not isinstance(body["copilot_session_id"], str)
+                    or not body["copilot_session_id"].strip()
+                    or len(body["copilot_session_id"]) > 128
+                ):
+                    raise ValidationError("copilot_session_id must contain 1..128 characters")
+                if "memory_query" in body and (
+                    not isinstance(body["memory_query"], str) or len(body["memory_query"]) > 500
+                ):
+                    raise ValidationError("memory_query must be a string of at most 500 characters")
+                if "memory_limit" in body and (
+                    isinstance(body["memory_limit"], bool)
+                    or not isinstance(body["memory_limit"], int)
+                    or not 1 <= body["memory_limit"] <= 100
+                ):
+                    raise ValidationError("memory_limit must be between 1 and 100")
+                from .lifecycle_context import LifecycleContextAssembler
+                assembler = LifecycleContextAssembler(
+                    core=service.store,
+                    director=director,
+                    project_memory=lifecycle_project_memory,
+                    copilot_memory=lifecycle_copilot_memory,
+                )
+                envelope = assembler.assemble_specification_context(
+                    principal_id=principal.principal_id,
+                    **body,
+                )
+                result = envelope.to_dict()
+                status = "200 OK"
             elif path.startswith("/v1/lifecycle/preparations"):
                 if method != "POST" or path != "/v1/lifecycle/preparations":
                     raise NotFoundError("Lifecycle preparation route not found")
