@@ -2684,3 +2684,5 @@ renumbered or reused. A3 remains non-funding and non-dispatch-authorizing.
 Added three lifecycle integration tests: successful binding/recovery, unknown
 decision rejection, and wrong-dossier-digest rejection. Exact-head CI is
 pending; do not mark A3 operationally accepted until all workflow jobs pass.
+
+Follow-up verification: added tests for the production Route A lifecycle factory wiring A3 into the canonical SCC SQLite database, and for rejection of in-memory or separate-database compositions. CI for the new exact HEAD is pending.
