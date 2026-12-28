@@ -3232,3 +3232,12 @@ Se añadió `scc-transversal-worker` como entrypoint independiente. El worker ca
 La integración conserva límites de autoridad: handlers de lectura/recomendación, manifiestos y asignaciones pendientes de aprobación, sin autorización ni dispatch a CAYU. El proceso HTTP y el worker son procesos separados.
 
 **Criterios todavía abiertos:** confirmar CI del SHA actual; ejecutar el worker separado con modelo configurado; validar entrega persistida y resultado, recuperación después de reinicio y concurrencia multi-proceso; verificar productores de eventos para Copilot/Agent Selector/Prompt Director. Hasta completar esas pruebas, el runtime está compuesto en código, pero no se declara E2E aceptado ni productivo.
+
+
+## 24.104 — Perfil Compose aislado del worker transversal (2026-12-28)
+
+Se incorporó `scc-transversal-worker` como servicio Compose opcional bajo el perfil `transversal-worker`. Comparte imagen, volumen y ruta SQLite canónica con la API SCC, pero se ejecuta como proceso independiente. Tiene worker ID explícito, factory de composición de seis agentes y dependencia de healthcheck SCC. No forma parte del arranque normal.
+
+El perfil requiere gateway de modelo configurado en `.env`; no introduce modelo falso ni fallback. Su activación es explícita y no debe hacerse en producción hasta completar productores de eventos y E2E. En particular, `LIFECYCLE_PREPARATION_READY` solo se produce si se inyecta el adaptador de preparación confiable; `COPILOT_QUERY_REQUESTED` sigue bloqueado por falta de resolvedor autoritativo de fase/etapa. Agent Selector y Prompt Director ya se ejecutan dentro de la preparación OPC y no deben repetirse por eventos redundantes.
+
+La adición no crea otro store: reutiliza `scc_data` y `SCC_DATABASE_PATH=/var/lib/scc/scc.sqlite3`.
