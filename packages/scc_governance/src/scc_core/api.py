@@ -232,6 +232,8 @@ def create_app(
                 else:
                     raise NotFoundError("Design standard route not found")
                 status = "201 Created"
+            if path == "/v1/qcid/reconciled-assessments" or path.startswith("/v1/design/"):
+                return _respond(start_response, status, result)
             if method == "POST" and path == "/v1/route-c/c11/authorize":
                 if route_c_application is None:
                     raise RuntimeUnavailableError("Route C application service is not configured")
