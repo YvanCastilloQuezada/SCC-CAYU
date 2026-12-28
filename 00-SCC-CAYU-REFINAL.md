@@ -3029,3 +3029,47 @@ Se eliminó el test heredado. La cobertura vigente queda separada:
 - Aceptación y autorización siguen fuera de este flujo de contribución.
 
 El fallo CI #52255011092 fue de colección de tests por import residual, no de la API workload ni del E2E nuevo. Se requiere workflow nuevo sobre el HEAD posterior a la eliminación. No declarar verde hasta completar los cuatro jobs.
+
+
+## 24.86 — Contratos completos de agentes transversales y enrutamiento de eventos (2026-12-28)
+
+### Auditoría de contratos
+
+Se contrastaron los contratos existentes con los módulos reales:
+
+- Ruta A: intake y catálogo de 12 fases en `packages/opc_agents/src/opc_agents/project_intake.py`.
+- Ruta B: `scc.route_b.stage.v1` y `scc.route_b.review.v1`, siete etapas, en `packages/opc_agents/src/opc_agents/route_b.py`.
+- Ruta C: `scc.route_c.integrated_stage.v1` y `scc.route_c.integrated_review.v1`, doce etapas y partición NEW/EXISTING/SHARED, en `packages/opc_agents/src/opc_agents/route_c.py`.
+- Correspondencia entre las doce etapas empresariales, nueve lifecycle IDs y fases A/B/C: `docs/contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md`.
+- Contratos de entrada/salida, eventos, destinatarios, autoridad, idempotencia y aceptación de los seis agentes: `docs/contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`.
+
+No se sustituyeron los contratos A/B/C ni se creó un motor de lifecycle paralelo.
+
+### Corrección de integridad
+
+La inspección del HEAD detectó que el event store ya intentaba leer `event.recipient_roles`, pero el dataclass y su builder no exponían/persistían consistentemente ese campo. Se completó el campo en el contrato `TransversalLifecycleEvent`, su validación, serialización y reconstrucción desde SQLite.
+
+El registro de destinatarios ahora es explícito:
+
+- `LIFECYCLE_PREPARATION_READY` → PROJECT_DIRECTOR, MEMORY_MANAGER, QCID.
+- `COPILOT_QUERY_REQUESTED` → COPILOT.
+- `OPC_AGENT_SELECTION_REQUESTED` → AGENT_SELECTOR.
+- `OPC_PROMPT_COMPILATION_REQUESTED` → PROMPT_DIRECTOR.
+- `PHASE_UPDATED` conserva los seis roles únicamente para compatibilidad histórica.
+
+Un nuevo tipo de evento sin regla registrada debe proporcionar destinatarios explícitos; de lo contrario, se rechaza. Los destinatarios forman parte del digest semántico de idempotencia. Los sobres históricos sin el campo mantienen sus entregas existentes y no se reescriben.
+
+### Pruebas incorporadas
+
+- Enrutamiento exacto de preparación a tres consumidores.
+- Enrutamiento de Copilot, Agent Selector y Prompt Director a un único propietario.
+- Rechazo de rol desconocido, cambio de destinatarios con misma clave y tipo de evento no registrado sin destinatarios.
+- Replay exacto de sobre histórico sin recipient_roles, preservando sus seis filas antiguas.
+
+### Estado y límites
+
+Los seis contratos están definidos. Los tres handlers SCC de lectura/recomendación y los adaptadores Copilot/OPC existen, pero la composición productiva completa no está cerrada. Los productores dedicados de consulta Copilot, selección OPC y compilación OPC siguen pendientes. El worker sigue siendo una primitiva supervisable; no se declara servicio residente ni E2E multiproceso aceptada.
+
+El evento de preparación no crea Snapshot, autorización ni dispatch. El PR #1 permanece Draft y producción deshabilitada.
+
+**CI:** workflow #52269988397, commit `37afc0d6368d0e4873b8ed78104c88b2a87fa85d`, consultado durante la ejecución: SCC Governance, OPC Agents y CAYU App estaban `in_progress`; SCC Container estaba `queued`. Este registro no afirma PASS. Debe volver a consultarse el resultado final del workflow.
