@@ -95,6 +95,24 @@ def authorize_route_a_execution(
         },
     )
     governance = ExecutionGovernanceStore(database)
+    try:
+        snapshot_created_at = datetime.fromisoformat(
+            snapshot["created_at"].replace("Z", "+00:00")
+        )
+        snapshot_expires_at = datetime.fromisoformat(
+            snapshot["expires_at"].replace("Z", "+00:00")
+        )
+    except (KeyError, TypeError, ValueError):
+        raise RouteAA8Error("Snapshot creation/expiry timestamps are invalid") from None
+    if snapshot_created_at.tzinfo is None or snapshot_expires_at.tzinfo is None:
+        raise RouteAA8Error("Snapshot creation/expiry timestamps must include a timezone")
+    authorization_expires_at = min(
+        snapshot_created_at + timedelta(seconds=expires_in_seconds),
+        snapshot_expires_at,
+    )
+    if authorization_expires_at <= datetime.now(timezone.utc):
+        raise RouteAA8Error("Snapshot is expired; A8 cannot create or replay an expired authorization")
+
     authorization = governance.authorize(
         project_id=project_id,
         plan_id=plan_id,
@@ -108,7 +126,7 @@ def authorize_route_a_execution(
             "allowed_actions": list(allowed_actions),
             "allowed_motor_ids": list(allowed_motor_ids),
         },
-        expires_at=(datetime.now(timezone.utc) + timedelta(seconds=expires_in_seconds)).isoformat(),
+        expires_at=authorization_expires_at.isoformat(),
         request_digest=request_digest,
         snapshot_id=snapshot["snapshot_id"],
         snapshot_digest_sha256=snapshot_digest_hex,
