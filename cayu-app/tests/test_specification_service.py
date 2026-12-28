@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 from types import SimpleNamespace
 
 import pytest
@@ -204,3 +206,228 @@ def test_project_director_handoff_compiles_then_executes_the_exact_plan(monkeypa
         "poll_interval_seconds": 0.75,
     }
     assert receipt == {"artifact_id": "bundle-01"}
+
+
+def _digest(payload):
+    return hashlib.sha256(json.dumps(
+        payload, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")).hexdigest()
+
+
+def _valid_a6_scc_envelope():
+    project_id, request_id = "project-a6", "request-a6"
+    objective_id, plan_id, task_id = "objective-a6", "plan-a6", "task-a6"
+    phases = [
+        "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
+        "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+        "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+        "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
+        "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
+        "VERIFICACION_ACEPTACION_OPERACION",
+    ]
+    intake = {
+        "project_id": project_id, "request_id": request_id,
+        "project_kind": "NEW", "description": "A governed product.",
+        "lifecycle_route": "A", "status": "ROUTE_SELECTED",
+        "lifecycle_phases": phases,
+    }
+    phase_records = [
+        {
+            "phase_id": f"A{index}",
+            "state": "ACCEPTED" if index <= 5 else "PENDING",
+            "digest_sha256": f"{index:064x}" if index <= 5 else None,
+            "decided_by": "scc-reviewer" if index <= 5 else None,
+            "decided_at": "2026-12-28T00:00:00+00:00" if index <= 5 else None,
+        }
+        for index in range(1, 13)
+    ]
+    progress_body = {
+        "schema_version": 1, "project_id": project_id,
+        "request_id": request_id, "route_id": "A", "phase_count": 12,
+        "accepted_count": 5, "next_phase_id": "A6",
+        "status": "IN_PROGRESS", "phases": phase_records,
+    }
+    progress = {**progress_body, "progress_digest": _digest(progress_body)}
+    lifecycle_body = {
+        "schema_version": 1, "principal_id": "cayu-spec-worker",
+        "request_id": request_id, "stage_id": "DEFINICION",
+        "route_id": None, "route_phase_id": None, "enterprise_stage": None,
+        "route_progress": None,
+        "project": {
+            "project_id": project_id, "name": "Governed product",
+            "description": "A product project.", "status": "ACTIVE",
+            "created_at": "2026-12-28T00:00:00+00:00",
+        },
+        "objective": {
+            "objective_id": objective_id, "project_id": project_id,
+            "title": "Define product requirements",
+            "description": "Deliver a measurable product specification.",
+            "status": "ACTIVE", "created_at": "2026-12-28T00:00:00+00:00",
+        },
+        "plan_revision": {
+            "plan_id": plan_id, "objective_id": objective_id,
+            "project_id": project_id, "revision": 1, "status": "PUBLISHED",
+            "created_at": "2026-12-28T00:00:00+00:00",
+            "published_at": "2026-12-28T00:00:00+00:00",
+            "ordered_task_ids": [task_id], "waves": [[task_id]],
+            "dependency_count": 0,
+        },
+        "plan_tasks": [{"task_id": task_id, "depends_on": [], "priority": 80}],
+        "current_task": {
+            "task_id": task_id, "project_id": project_id,
+            "title": "Produce A6 requirements", "description": "Draft the A6 deliverable.",
+            "status": "TODO", "priority": 80,
+            "created_at": "2026-12-28T00:00:00+00:00",
+        },
+        "project_memory": [], "copilot_session_id": None, "copilot_history": [],
+    }
+    lifecycle = {
+        **lifecycle_body,
+        "context_digest": _digest(lifecycle_body),
+    }
+    envelope_body = {
+        "contract": "scc.specification.context.v1",
+        "schema_version": 1,
+        "principal_id": "cayu-spec-worker",
+        "project_id": project_id,
+        "request_id": request_id,
+        "route_id": "A",
+        "route_phase_id": "A6",
+        "route_phase_name": "DEFINICION_PRODUCTO_REQUISITOS",
+        "lifecycle_stage_id": "DEFINICION",
+        "intake": intake,
+        "intake_digest_sha256": _digest(intake),
+        "route_progress": progress,
+        "lifecycle_context": lifecycle,
+    }
+    return {**envelope_body, "context_digest": _digest(envelope_body)}
+
+
+def test_scc_a6_handoff_verifies_context_and_uses_existing_agent_director_cayu_path(monkeypatch):
+    envelope = _valid_a6_scc_envelope()
+    calls = {}
+    client = SimpleNamespace()
+
+    async def read_context(**kwargs):
+        calls["read_context"] = kwargs
+        return envelope
+
+    client.get_specification_context = read_context
+
+    def fake_compile(context, route, sections, **kwargs):
+        calls["compile"] = (context, route, sections, kwargs)
+        return object()
+
+    async def fake_execute(app, plan, **kwargs):
+        calls["execute"] = (app, plan, kwargs)
+        return {
+            "scc_design_artifact_id": "artifact-a6",
+            "scc_design_artifact_persisted": True,
+            "approval_granted": False,
+            "snapshot_created": False,
+            "execution_authorized": False,
+        }
+
+    monkeypatch.setattr(
+        specification_service, "compile_specification_prompt_plan", fake_compile
+    )
+    monkeypatch.setattr(
+        specification_service, "execute_specification_engineering", fake_execute
+    )
+    app, sections, director = object(), (object(),), object()
+
+    receipt = asyncio.run(
+        specification_service.compile_and_execute_specification_engineering_from_scc(
+            app,
+            project_id="project-a6",
+            request_id="request-a6",
+            objective_id="objective-a6",
+            plan_id="plan-a6",
+            task_id="task-a6",
+            target_phase_id="A6",
+            sections=sections,
+            model_profile_ref="model-profile:v1",
+            policy_ref="policy:v1",
+            tools_ref="tools:v1",
+            director=director,
+            scc_design_client=client,
+        )
+    )
+
+    assert calls["read_context"]["target_phase_id"] == "A6"
+    compiled_context, route, actual_sections, compile_kwargs = calls["compile"]
+    assert route == "A"
+    assert actual_sections is sections
+    assert compiled_context.project_id == "project-a6"
+    assert compiled_context.request_id == "request-a6"
+    assert compiled_context.project_phase == "DEFINICION_PRODUCTO_REQUISITOS"
+    assert compiled_context.domain == "UNSPECIFIED"
+    assert "domain is not recorded in the authoritative SCC context" in compiled_context.unknowns
+    assert compiled_context.objectives[0] == "Define product requirements"
+    assert compiled_context.lifecycle_context_digest == envelope["context_digest"]
+    assert any("scc:route-progress:sha256:" in item for item in compiled_context.authoritative_sources)
+    assert compile_kwargs["director"] is director
+    assert calls["execute"][0] is app
+    assert calls["execute"][2]["scc_design_client"] is client
+    assert receipt["scc_specification_context_verified"] is True
+    assert receipt["scc_specification_context_phase_id"] == "A6"
+    assert receipt["scc_specification_context_digest_sha256"] == envelope["context_digest"]
+    assert receipt["approval_granted"] is False
+    assert receipt["snapshot_created"] is False
+    assert receipt["execution_authorized"] is False
+
+
+def test_scc_a6_handoff_rejects_tampered_context_digest_before_agent_director(monkeypatch):
+    envelope = _valid_a6_scc_envelope()
+    envelope["intake"]["description"] = "Tampered intake"
+    client = SimpleNamespace(
+        get_specification_context=lambda **kwargs: _async_return(envelope)
+    )
+    compiled = []
+    monkeypatch.setattr(
+        specification_service, "compile_specification_prompt_plan",
+        lambda *args, **kwargs: compiled.append(args),
+    )
+
+    with pytest.raises(specification_service.SpecificationCoordinationError, match="contract or digest"):
+        asyncio.run(
+            specification_service.compile_and_execute_specification_engineering_from_scc(
+                object(),
+                project_id="project-a6",
+                request_id="request-a6",
+                objective_id="objective-a6",
+                plan_id="plan-a6",
+                task_id="task-a6",
+                target_phase_id="A6",
+                sections=(),
+                model_profile_ref="model-profile:v1",
+                policy_ref="policy:v1",
+                tools_ref="tools:v1",
+                scc_design_client=client,
+            )
+        )
+    assert compiled == []
+
+
+async def _async_return(value):
+    return value
+
+
+def test_scc_handoff_does_not_mislabel_a7_as_requirements_specification():
+    with pytest.raises(specification_service.SpecificationCoordinationError, match="A7 typed artifact mapping"):
+        asyncio.run(
+            specification_service.compile_and_execute_specification_engineering_from_scc(
+                object(),
+                project_id="project-a7",
+                request_id="request-a7",
+                objective_id="objective-a7",
+                plan_id="plan-a7",
+                task_id="task-a7",
+                target_phase_id="A7",
+                sections=(),
+                model_profile_ref="model-profile:v1",
+                policy_ref="policy:v1",
+                tools_ref="tools:v1",
+            )
+        )
