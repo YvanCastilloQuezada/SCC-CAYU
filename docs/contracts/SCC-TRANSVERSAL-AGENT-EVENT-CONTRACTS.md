@@ -244,3 +244,7 @@ La auditoría de `build_route_a_lifecycle_service()` y `LifecycleGovernanceServi
 `advance()` persiste dossier/review y binding dentro del branch B; no implementa persistencia genérica A o C. Route C tiene su propio store y flujo explícito, no debe confundirse con ausencia de persistencia C.
 
 El siguiente incremento debe terminar el inventario A1-A12 y confirmar reutilización de stores existentes antes de diseñar código. No crear tablas o stores paralelos por conveniencia. El resolvedor transversal debe reportar evidencia no resuelta cuando falte cualquier vínculo exacto entre dossier, review, decisión humana, digest y transición. `COPILOT_QUERY_REQUESTED` continúa bloqueado.
+
+### 11.6 Catálogo contractual Route A de doce fases
+
+LifecycleGovernanceService ahora requiere slots A1-A12. Los slots A1-A10 mantienen sus validadores dossier/review. A11 y A12 tienen tipos de gate dedicados: autorización SCC del Snapshot exacto y verificación/aceptación independiente con QCID. El advance() genérico falla cerradamente para A11/A12. La cardinalidad de doce queda alineada con Route A sin debilitar la autoridad específica de esas puertas.
