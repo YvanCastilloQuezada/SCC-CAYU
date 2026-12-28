@@ -110,4 +110,7 @@ class ApprovedGovernanceResourceResolver:
                         f"agents[{index}].source_refs omit overlay provenance sources"
                     )
             return
+        if resource_type == "prompt_validation_policy_revision":
+            self._verify_one(content["provenance"], "provenance")
+            return
         validate_governance_resource(resource_type, content, project_id=content.get("project_id", ""))
