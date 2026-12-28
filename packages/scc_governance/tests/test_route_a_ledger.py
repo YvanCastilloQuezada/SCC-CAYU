@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import shutil
 from pathlib import Path
 
 import pytest
@@ -11,25 +10,19 @@ from scc_core.route_a_ledger import (
     SQLiteRouteALedger,
 )
 
-# Ruta real dentro del repo. No usar /tmp ni tmp_path.
-REAL_DB = Path(__file__).resolve().parents[1] / "data" / "route_a_ledger_test.sqlite3"
+# Each test receives an isolated SQLite database under pytest's managed tmp_path.
+# Tests must never delete or mutate a repository-owned data file.
+REAL_DB = Path("route_a_ledger_test.sqlite3")
 
 
 def _digest() -> str:
     return "a" * 64
 
 
-def _clean_db() -> None:
-    REAL_DB.parent.mkdir(parents=True, exist_ok=True)
-    if REAL_DB.exists():
-        REAL_DB.unlink()
-
-
 @pytest.fixture(autouse=True)
-def _real_db_per_test():
-    _clean_db()
-    yield
-    _clean_db()
+def _isolated_db_per_test(tmp_path, monkeypatch):
+    database = tmp_path / "route_a_ledger_test.sqlite3"
+    monkeypatch.setitem(globals(), "REAL_DB", database)
 
 
 def test_route_a_phase_sequence_is_enforced():
