@@ -117,11 +117,13 @@ def _setup(tmp_path):
     task = store.create_task(project.project_id, "Produce A6 specification", "Draft product requirements.")
     director = ProjectDirectorStore(database)
     objective = director.create_objective(project.project_id, "Define product requirements")
+    _seed_route_a(database, project.project_id, "request-a6")
     plan = director.create_plan_revision(
-        objective.objective_id, [PlannedTask(task_id=task.task_id, priority=80)],
+        objective.objective_id,
+        [PlannedTask(task_id=task.task_id, priority=80)],
+        request_id="request-a6",
     )
     director.publish_plan_revision(plan.plan_id)
-    _seed_route_a(database, project.project_id, "request-a6")
     registry = MotorRegistry(database)
     registry.register_motor("motor-spec-test", "CAYU", created_by="test-operator")
     registry.bind_principal(
