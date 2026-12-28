@@ -188,3 +188,13 @@ Se añadió `operations/specification_service.py` y se exportó `execute_specifi
 La construcción de `build_app()` sigue siendo hermética: no necesita credenciales SCC al importar ni al crear una app de pruebas. La integración no crea worker, cola, coordinador, store, endpoint ni autoridad adicionales.
 
 **Límite pendiente:** el composition root ahora expone el punto de entrada contractual, pero el Project Director todavía debe invocarlo cuando entregue el plan. El endpoint actual confirma el `artifact_id` de la escritura SCC; aún falta un readback autenticado de SCC SQLite que recupere el artefacto y verifique su digest y referencias. Las pruebas del nuevo punto de entrada deben pasar CI antes de declarar este handoff validado.
+
+
+
+### Handoff de Project Director — compilación y ejecución en una sola entrada — 2026-12-28
+
+Se amplió `operations/specification_service.py` con `compile_and_execute_specification_engineering()`. El punto de entrada recibe el `ProjectContext`, ruta, secciones tipadas y referencias de modelo/política/herramientas suministradas por el caller confiable; compila el plan mediante `compile_specification_prompt_plan()` y entrega exactamente ese plan al servicio de ejecución existente. Se admite inyección de `AgentDirector` y cliente SCC para pruebas.
+
+El composition root exporta ambos entrypoints. Se añadió una prueba que verifica orden de compilación → ejecución, identidad del plan transferido y propagación de referencias/cliente/timeout. No se inventan secciones ni contexto de proyecto.
+
+**Límite exacto:** ya existe un handoff callable de extremo a extremo desde los datos tipados del Project Director hasta el coordinador CAYU y la publicación SCC. No se ha localizado ni conectado todavía un caller de ciclo de vida/servicio que invoque automáticamente esta función al alcanzar la etapa correspondiente. Tampoco existe readback autenticado independiente del artefacto en SCC SQLite. El nuevo HEAD debe superar CI antes de considerar validada esta conexión.
