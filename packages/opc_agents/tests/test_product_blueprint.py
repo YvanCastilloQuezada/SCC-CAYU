@@ -184,3 +184,26 @@ def test_rejection_requires_reason():
             bp, review_id="REV-005", decision=ReviewDecision.REJECTED,
             reviewer_ref="scc-user:123", reviewed_digest_sha256=bp.digest_sha256,
         )
+
+
+
+def test_requirement_dependency_cycles_are_rejected():
+    first = ProductRequirement(
+        "REQ-F-001", "Create workspace", "MUST", "Core workflow",
+        ("Workspace is created",), depends_on=("REQ-F-002",),
+    )
+    second = ProductRequirement(
+        "REQ-F-002", "Assign workspace owner", "MUST", "Ownership",
+        ("An owner is assigned",), depends_on=("REQ-F-001",),
+    )
+    with pytest.raises(BlueprintValidationError, match="requirement dependency cycle"):
+        build_product_blueprint(sample_input(requirements=(first, second)))
+
+
+def test_requirement_dependencies_must_resolve_to_existing_ids():
+    req = ProductRequirement(
+        "REQ-F-001", "Create workspace", "MUST", "Core workflow",
+        ("Workspace is created",), depends_on=("REQ-F-999",),
+    )
+    with pytest.raises(BlueprintValidationError, match="unknown requirement dependencies"):
+        build_product_blueprint(sample_input(requirements=(req,)))
