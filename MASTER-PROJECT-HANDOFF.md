@@ -3533,4 +3533,32 @@ Se creó `docs/contracts/SCC-GOVERNANCE-PHASE-IDENTITY-MIGRATION.md` (commit `88
 
 La especificación incluye cambios requeridos en `SQLiteGovernanceStore`, `LifecycleGovernanceService`, adaptadores históricos y `SQLiteRouteALedger.accept_design_phase()`; define 12 pruebas de migración, coexistencia canónica/histórica, autorización, replay, concurrencia y recuperación.
 
-**Estado exacto:** el contrato técnico está documentado; la migración de código y sus pruebas aún no se han implementado ni ejecutado. A6/A7 siguen bloqueadas hasta que la identidad canónica A5/A6 sea verificable sin alias de ordinal.
+**Estado exacto al 28-12-2026:** la migración de identidad ya tiene implementación parcial en `phase_identity.py` y `governance_gate.py`: columnas `phase_id/sequence_id`, backfill legacy, digest versionado y aislamiento de predecesores. También existen pruebas de migración legacy, readback, replay, concurrencia y separación de secuencias. No es correcto seguir documentándola como inexistente.
+
+**Brechas que siguen abiertas:** los métodos públicos aún permiten inferir identidad histórica cuando faltan los campos explícitos; algunos callers históricos de `authorize_transition` no pasan la identidad explícitamente; y el mapeo de `phase_identity.py` y `ROUTE-A-PHASE-CONTRACT-MAPPING.md` no coincide con la matriz A1–A12 del expediente 75. En el ledger, la decisión SCC está asociada a A6, mientras el expediente 75 la sitúa en A5. Por tanto, la migración está IMPLEMENTADA PARCIALMENTE, pero NO ACEPTADA. No conectar el caller A6/A7 hasta reconciliar la matriz semántica y probar el gate A5 exacto.
+
+
+## 24.106 — Impact Analysis, dependencias y regresión — 2026-12-28
+
+Se endureció `specification_analysis.py` en los commits `bc73f014`, `54daec90` y `153f066d`:
+
+- El informe expone AS-IS y TO-BE por componente.
+- Los activos B/C se resuelven contra un único componente del baseline.
+- Las dependencias TO-BE deben existir en el baseline o en el bundle; referencias desconocidas bloquean.
+- La eliminación explícita de dependencias exige pasos de migración.
+- Los cambios sobre componentes e interfaces existentes requieren cobertura de regresión PASS para cada objetivo afectado, no solo una prueba cualquiera del conjunto.
+- El nuevo flag de declaración de conjunto vacío conserva digests anteriores de `scc.specification.contribution.v1` cuando permanece false.
+
+**Límite:** la compatibilidad de interfaces sigue UNKNOWN sin contrato TO-BE verificable. El baseline tipado aún necesita un adaptador de lectura autenticada desde los stores SCC. Los casos de regresión se derivan y validan; todavía no se ejecutan desde un runner confiable ni generan enlaces de evidencia E2E.
+
+Documentación de apoyo actualizada en README y matriz de capacidades. Los cinco patrones GitHub siguen absorbidos en la arquitectura existente; no se añadieron motores, agentes ni almacenes.
+
+## 24.107 — Reconciliación obligatoria del mapa canónico A1–A12 — 2026-12-28
+
+La matriz de expediente 75 define A5 como Decisión SCC, A6 como Definición, A7 como UX/UI/Arquitectura, A8 como Seguridad e integración, A9 como Revisión formal, A10 como Baseline, A11 como Autorización y A12 como Verificación y aceptación. Esta distribución no coincide con `phase_identity.py` ni con `ROUTE-A-PHASE-CONTRACT-MAPPING.md` actuales.
+
+La diferencia es semántica, no cosmética. Afecta el identificador de fase, las precondiciones de aceptación, el binding del decision_id y los gates A11/A12. El siguiente incremento debe reconciliar el catálogo canónico, los contratos históricos y los consumidores del ledger; no se debe aplicar una sustitución textual de números ni crear una segunda secuencia operativa.
+
+Criterio de salida: A5 debe verificar la decisión SCC real por proyecto, solicitud, scope y digest; A6/A7 deben consumir sus evidencias históricas correctas; A11 debe conservar la autorización exacta; A12 debe verificar ejecución, QCID y aceptación independiente. La continuidad posterior no se debe presentar como una fase canónica adicional sin decisión documental expresa.
+
+**CI:** el último HEAD con CI comprobado sigue siendo `f85fbee` (4/4 SUCCESS). Los commits posteriores de código todavía no tienen un run asociado; no se transfiere el resultado verde a los SHA nuevos.
