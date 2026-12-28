@@ -511,6 +511,7 @@ def analyze_specification_bundle(
                     })
 
                 existing_interface_refs = interface_refs & set(interfaces)
+                required_regression_targets = existing_components_for_requirement | existing_interface_refs
                 matching_tests = [
                     item for item in baseline.tests
                     if (
@@ -518,6 +519,7 @@ def analyze_specification_bundle(
                         or set(item.get("interface_refs", ())) & existing_interface_refs
                     )
                 ]
+                covered_regression_targets: set[str] = set()
                 for test in matching_tests:
                     regression_cases.append({
                         "requirement_id": requirement.requirement_id,
@@ -534,12 +536,25 @@ def analyze_specification_bundle(
                             f"Baseline regression test {test['test_ref']} is not PASS.",
                             requirement.requirement_id,
                         )
+                        continue
+                    covered_regression_targets.update(
+                        set(test.get("component_refs", ())) & existing_components_for_requirement
+                    )
+                    covered_regression_targets.update(
+                        set(test.get("interface_refs", ())) & existing_interface_refs
+                    )
 
-                requires_regression = bool(existing_components_for_requirement or existing_interface_refs)
-                if requires_regression and not matching_tests:
+                missing_regression_targets = required_regression_targets - covered_regression_targets
+                if required_regression_targets and not matching_tests:
                     impact_blocker(
                         "REGRESSION_COVERAGE_MISSING",
-                        "Every changed existing component or interface requires at least one passing baseline regression test.",
+                        "Every changed existing component or interface requires passing baseline regression evidence.",
+                        requirement.requirement_id,
+                    )
+                elif missing_regression_targets:
+                    impact_blocker(
+                        "REGRESSION_COVERAGE_INCOMPLETE",
+                        f"Baseline regression evidence does not cover every affected component/interface: {sorted(missing_regression_targets)}.",
                         requirement.requirement_id,
                     )
                 if intent == "HOTFIX" and existing_components_for_requirement and not requirement.rollback_steps:

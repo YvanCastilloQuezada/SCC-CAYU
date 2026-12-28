@@ -431,3 +431,27 @@ def test_legacy_contribution_digest_omits_default_dependency_declaration_flag():
     requirement_payload = bundle.contributions[0].canonical_payload()["requirements"][0]
     assert "component_dependency_set_declared" not in requirement_payload
     assert verify_specification_bundle(bundle)
+
+
+
+def test_regression_coverage_must_include_every_affected_component_and_interface():
+    from dataclasses import replace
+
+    baseline = replace(
+        route_b_baseline(),
+        tests=(
+            {
+                "test_ref": "test:component-only",
+                "component_refs": ("component:api",),
+                "interface_refs": (),
+                "source_ref": "test-artifact:component-only",
+                "source_digest_sha256": "3" * 64,
+                "status": "PASS",
+            },
+        ),
+    )
+    analysis = analyze_specification_bundle(
+        route_b_bundle(), baseline=baseline, change_intent="FEATURE",
+    )
+    assert analysis.impact_status == "BLOCKED"
+    assert any(item.code == "REGRESSION_COVERAGE_INCOMPLETE" for item in analysis.impact_findings)
