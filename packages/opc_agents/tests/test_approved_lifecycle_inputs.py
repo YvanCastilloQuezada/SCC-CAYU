@@ -65,7 +65,7 @@ def _provider(bundle=None, capability_resolver=None):
             "project_id": PROJECT, "resource_type": resource_type,
             "resource_id": resource_id, "revision": 2,
             "content_digest": "c" * 64, "content": {"policy_id": "policy-1"},
-            "approval": {"decision_id": "decision-policy-1", "decision": "APPROVE"},
+            "approval": {"decision_id": "decision-policy-1", "decision": "APPROVE",\n                        "project_id": PROJECT, "resource_type": resource_type,\n                        "resource_id": resource_id, "revision": 2,\n                        "content_digest": "c" * 64, "expires_at": None},
             "resolution": "APPROVED_CURRENT_REVISION_READ_ONLY",
         }
 
