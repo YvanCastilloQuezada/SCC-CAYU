@@ -3321,3 +3321,12 @@ Se añadió `docs/contracts/PROMPT-VALIDATION-POLICY-V1.md`. El contrato toma co
 ## Prompt Validation Policy v1 — implementación SCC parcial
 
 Se implementó el validador de schema cerrado en SCC, el tipo de recurso `prompt_validation_policy_revision` en el mismo GovernanceResourceStore, la migración transaccional de su CHECK SQLite, la admisión del tipo por GovernanceDecisionService (sin permisos por defecto; sigue requiriendo el authorization_resolver del host) y la verificación de provenance por ApprovedGovernanceResourceResolver. Se añadieron pruebas para validación y persistencia. Estado: código y tests authored; ejecución/CI aún no acreditados. Falta evaluator OPC determinista, binding en LifecyclePreparationInputs/Evidence, gate fail-closed de todos los manifests y pruebas integradas de aprobación/revocación/expiración/supersession. No habilitar preparación ni producción.
+
+
+## Incremento siguiente — evaluador determinista OPC
+
+Se añadió `PromptManifestValidator` v1.0.0 para recalcular los nueve checks desde el manifest y exigir la vinculación read-only de la política aprobada por SCC (tipo, proyecto, revisión, digest, decisión APPROVE y vigencia). No usa `PromptTestResult` como evidencia ni concede autoridad.
+
+Auditoría adicional encontró una omisión crítica: `SQLiteStore` tenía su propio CHECK SQL y allowlist para sólo dos resource types, así que la ampliación previa del service/store de recursos no bastaba para guardar y resolver la aprobación del tercer tipo. Se extendió el ledger de decisiones con migración SQLite transaccional y prueba específica de persistencia/resolución exacta. También se cerró la cobertura de policy para exigir los nueve checks.
+
+Pendiente: conectar el evaluador a `GovernedAgentPreparation` y transportar el binding/resultados en Lifecycle Inputs/Evidence; hasta ese gate el readiness no debe cambiar. CI todavía no verificado.
