@@ -3165,3 +3165,10 @@ HEAD de código y pruebas: 3d779901a6c7fe1c32643478a05e9113705717ed. El workflow
 3. Implementar el resolvedor read-only A/B/C usando los stores y bindings existentes, sin crear tabla de progreso ni inferir fase por el último número de transición.
 4. Cubrir evidencia ausente, ambigüedad de versiones, replanificación, reapertura SQLite y aislamiento entre requests.
 5. Mantener bloqueada la publicación del contexto de progreso a Copilot hasta que la fuente autoritativa pueda demostrar la fase.
+
+
+### CI feedback — Route A request binding (2026-12-28)
+
+El run 52277997503 detectó un import json de ámbito local que causaba UnboundLocalError en accept_design_phase(), además de un fixture de recuperación A12 sin request_id. Se corrigió el import a nivel de módulo y se actualizó el fixture para conservar el mismo request_id en A11/A12. La ejecución fallida reportó 19 fallos en scc_governance (848 passed, 48 subtests passed); no se declara verde.
+
+Correcciones: 8b3bb15c0a478400e2581edafd7a88f464038d68 y ad71e0fbe852920337069d1e53f60485747a1d57. Run nuevo 52278280304 sobre el segundo SHA: opc_agents SUCCESS; scc_governance, cayu-app y scc-container seguían en ejecución en la última consulta. Cerrar solo con 4/4.
