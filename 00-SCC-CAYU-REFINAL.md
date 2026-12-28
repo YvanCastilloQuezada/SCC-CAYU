@@ -2846,3 +2846,10 @@ Se incorporaron pruebas positivas y negativas para `build_route_a_stage3_bluepri
 Se implementó `SQLiteBlueprintStore` para persistir el Blueprint de Stage 3 y su revisión en la misma base SQLite que el gobierno SCC. El registro es append-only; valida integridad y digest; conserva identidad de proyecto/solicitud; evita reuso conflictivo de IDs; y liga la revisión a un único Blueprint. El binding con la decisión SCC es inmutable y solo se puede añadir después de comprobar una decisión humana aprobada y la transición durable exacta.
 
 `LifecycleGovernanceService` expone persistencia de Blueprint/revisión, binding de revisión a decisión y recuperación aprobada de Stage 3. La factory canónica Route A compone automáticamente los registros Stage 2 y Stage 3 sobre la misma base. Se agregaron pruebas de persistencia/reapertura, idempotencia, alteración, conflicto, revisión y binding. `funding_authorized` continúa en `false`. **CI de este incremento: pendiente.** PR #1 sigue Draft, sin merge y sin habilitación productiva.
+
+
+## 24.70 — Construcción de Stage 4 desde Stage 3 aprobado
+
+Se añadió `build_route_a_stage4_feasibility` a `LifecycleGovernanceService`. La entrada de Stage 4 debe ser `FeasibilityInput`; el servicio recupera Stage 3 desde SQLite y vuelve a verificar Blueprint, revisión, binding de decisión humana y transición SCC exacta. Los objetos Stage 3 externos se sustituyen por los recuperados. El constructor nativo de factibilidad mantiene la validación de aceptación explícita y digest. Se añadió una prueba que intenta introducir copias manipuladas del Blueprint y revisión, comprobando que el resultado conserva el digest aprobado.
+
+Este incremento solo construye el dossier de factibilidad; no lo persiste ni lo acepta. No autoriza fondos, Snapshot ni ejecución. **CI pendiente para el HEAD de este incremento.** PR #1 permanece Draft y sin merge.
