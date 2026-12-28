@@ -274,7 +274,7 @@ async def run_opportunity_worker(
             query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
             stop=stop,
             concurrency=1,
-            lease_seconds=lease_seconds,
+            lease_seconds=LEASE_SECONDS,
             poll_interval_s=POLL_INTERVAL_SECONDS,
             max_tasks=max_tasks,
             execution_timeout_s=EXECUTION_TIMEOUT_SECONDS,
