@@ -64,19 +64,19 @@ def create_deployment_app(
     if principal_resolver is None and os.environ.get("SCC_DEV_IDP_ENABLED", "").strip().lower() == "true":
         from .dev_identity import build_development_principal_resolver_from_env
         principal_resolver = build_development_principal_resolver_from_env()
+    from .lifecycle_context import LifecycleContextAssembler
+    route_resolver = (
+        lambda project_id, request_id: LifecycleContextAssembler.resolve_preparation_route(
+            database_path, project_id=project_id, request_id=request_id,
+        )
+    ) if lifecycle_preparation_adapter is not None else None
     api = create_app(
         service,
         bearer_token,
         principal_resolver=principal_resolver,
         route_c_application=route_c_application,
         lifecycle_preparation_adapter=lifecycle_preparation_adapter,
-        lifecycle_route_resolver=(
-            lambda project_id, request_id: __import__(
-                "scc_core.lifecycle_context", fromlist=["LifecycleContextAssembler"]
-            ).LifecycleContextAssembler.resolve_preparation_route(
-                database_path, project_id=project_id, request_id=request_id,
-            )
-        ) if lifecycle_preparation_adapter is not None else None,
+        lifecycle_route_resolver=route_resolver,
     )
 
     def app(environ: dict[str, Any], start_response: Callable):
