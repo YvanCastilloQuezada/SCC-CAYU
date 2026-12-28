@@ -206,7 +206,7 @@ def _route_c_c7_input(*, include_bundle_evidence=True):
     workstreams = (
         RouteCWorkstream("workstream-new", "NEW", "owner:new", "New capability scope"),
         RouteCWorkstream("workstream-existing", "EXISTING", "owner:existing",
-                         "Existing asset scope", (), "", ""),
+                         "Existing asset scope", (), "", "", "asset-1"),
     )
     previous = review = None
     for stage in range(1, 7):
