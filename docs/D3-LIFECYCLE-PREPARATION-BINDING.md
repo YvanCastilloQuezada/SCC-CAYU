@@ -270,3 +270,14 @@ For the preparation endpoint, the requested general lifecycle stage is constrain
 **Implementation update (2026-12-28):** the SCC lifecycle context now includes a read-only resolver for the existing `scc_project_intakes` record. It reads from the same canonical SQLite database, requires exactly one project/request match, verifies the canonical content digest, checks the persisted route columns against the digest-bound JSON, requires `ROUTE_SELECTED`, and confirms the mapped stage-8 phase exists in the stored route catalog. The deployment composition root injects this resolver when lifecycle preparation is configured. The resolved `route_id`, `route_phase_id` and enterprise stage 8 are included in the assembled context and therefore in its context digest. Unit tests cover successful resolution, tampered digest rejection and digest sensitivity to route context.
 
 **Still pending:** durable transversal event production after preparation read-back, idempotent enqueue/replay behavior, composition of real OPC/Copilot handlers in a separate worker process, and a controlled-host integration test. This code does not claim that the route phase has been accepted or advanced. Preparation remains pending SCC approval; no authorization, dispatch or productive execution is created. No new route-phase ledger or second database is introduced.
+
+
+### D3-E implementation update — durable transversal preparation event
+
+The preparation API now accepts an injected transversal coordinator only when the trusted route resolver is also configured. Deployment composition creates the event store against the same canonical SCC SQLite file and injects the coordinator without registering handlers or starting a worker.
+
+After lifecycle-preparation evidence is persisted and read back exactly, SCC enqueues `LIFECYCLE_PREPARATION_READY`. The event contains the digest-bound route/phase, enterprise stage 8, general lifecycle ID `PREPARACION_ENCARGO`, authenticated principal, request correlation, context digest and preparation evidence reference. It carries no Snapshot digest and no authorization ID.
+
+The event identity is deterministic from `preparation_id`. Exact preparation replay revalidates the existing context/evidence and repeats the same enqueue operation; the event store's unique idempotency key prevents duplicate event creation. This also allows a retry to repair the gap if preparation persistence succeeded but the first enqueue failed. Six deliveries remain PENDING; the API does not dispatch them.
+
+**Remaining gates:** register real handler adapters in a separate worker composition root, provide a supervised worker entrypoint with explicit recovery policy, and prove the cross-process lifecycle on a controlled host. The current deployment composition deliberately does not start the worker or register empty/simulated successful handlers. CI qualification for the latest implementation head is pending.
