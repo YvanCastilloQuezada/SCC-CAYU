@@ -285,3 +285,10 @@ Se amplió el contrato nativo `ProductRequirement` para representar los campos q
 `adapt_route_a_blueprint()` transfiere ahora estos campos al contrato nativo. `build_product_blueprint()` los conserva en el payload firmado por digest y valida que los requisitos dependan de IDs existentes y que los componentes referidos existan en la arquitectura del blueprint. Las dependencias no se resuelven automáticamente ni se reordenan: solo se preserva y valida la referencia, sin alterar el contenido aprobado por el especialista.
 
 Se añadió aserción de prueba positiva sobre método, componente y dependencias vacías. La validación CI del cambio está pendiente sobre el HEAD actual. Esta ampliación no autoriza financiación ni sustituye revisión SCC.
+
+
+## 23. Integridad nativa del grafo de requisitos Route A
+
+Además de la detección de ciclos en el análisis del bundle compartido, el constructor nativo `build_product_blueprint()` valida por sí mismo el grafo de dependencias de requisitos. Rechaza referencias a IDs inexistentes y ciclos, incluso si el constructor se invoca fuera del coordinador de especificaciones. Esto evita que la validez del dossier dependa exclusivamente de que un flujo previo haya ejecutado el análisis común.
+
+Se añadieron pruebas nativas para dependencia inexistente y ciclo entre requisitos. La validación no reescribe dependencias ni determina el orden de ejecución de tareas; únicamente verifica que el grafo declarado sea resoluble y acíclico. Los resultados de CI de este incremento aún están pendientes.
