@@ -208,3 +208,18 @@ Se añadió `DesignStandardStore.get_artifact()`, que recupera el registro durab
 El coordinador incorpora al recibo el digest canónico del contenido SCC y las referencias esperadas. El servicio de especificaciones recupera el artefacto por su ID y compara identidad, proyecto, tipo, digest, referencias y estado DRAFT. Si la lectura falla o difiere, la operación falla cerrada.
 
 La nueva capacidad requiere conceder explícitamente `design:read` al principal workload de lectura en el deployment; no se amplían permisos existentes automáticamente. Las pruebas de store, transporte y servicio están añadidas. **CI del HEAD que contiene estos cambios pendiente.**
+
+
+## 12. Validación de publicación SCC y replay — 2026-12-28
+
+El commit `4aa5daf5daf641d4e1fa37ccba23fcf8b9bebdf8` pasó el workflow `52317770963` con 4/4 jobs SUCCESS. La prueba multiproceso de `cayu-app/tests/test_specification_contribution_worker.py` valida worker CAYU separado, SCC HTTP separado, dos especialistas, workload HMAC, persistencia SQLite SCC, readback de contenido/digest/evidence refs y replay exacto sin duplicar tareas ni artefactos.
+
+El resultado permanece limitado a la publicación y recuperación de `REQUIREMENTS_SPECIFICATION` en estado DRAFT. No demuestra aprobación, Snapshot, autorización, dispatch ni aceptación.
+
+### Brecha A6/A7 confirmada en código
+
+- A6 (`PRODUCT_DEFINITION`) requiere `requirements`, `scope`, `success_metrics`, `out_of_scope`, `acceptance_criteria`, `prioritization`, `traceability` y `evidence_refs`.
+- A7 (`UX_UI_ARCHITECTURE`) requiere `ux`, `ui`, `architecture`, `adr_refs`, `accessibility`, `usability_validation`, `architecture_quality_attributes`, `design_system_refs` y `evidence_refs`.
+- La API de workload solo permite enviar `REQUIREMENTS_SPECIFICATION`; la API de fases exige un principal SCC con `design:manage`.
+
+El siguiente trabajo no es añadir otro motor. Es identificar el caller que posee el contexto autoritativo del request y especificar una frontera de propuestas para A6/A7 que mantenga la decisión y aceptación bajo SCC. Un workload no puede declarar una fase READY ni aprobarla. No ampliar permisos ni añadir rutas API sin contrato, justificación de seguridad y pruebas de identidad/scope.

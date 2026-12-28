@@ -3370,3 +3370,51 @@ Cobertura añadida:
 Documentación de alcance y aceptación: `docs/contracts/SCC-OPC-PROMPT-POLICY-INTEGRATION-TESTS.md`.
 
 **Límite de la evidencia:** la nueva suite está authored y publicada; su ejecución todavía debe confirmarse en CI. No acredita el E2E SCC → CAYU → SCC, identidad productiva, transporte HTTP concurrente, Snapshot, autorización de ejecución, dispatch, receipts ni QCID. No se activó ningún worker ni se fusionó PR #1.
+
+
+## Cierre CI y replay idempotente Specification Engineering — 2026-12-28
+
+### HEAD validado
+
+Commit: `4aa5daf5daf641d4e1fa37ccba23fcf8b9bebdf8`  
+Workflow: `52317770963` — `SUCCESS`, 4/4 jobs.
+
+- SCC Container: SUCCESS.
+- SCC Governance: 911 passed, 48 subtests passed.
+- OPC Agents: 517 passed, 1 skipped; adaptadores CAYU: 18 passed.
+- CAYU App: `cayu check --fail-on warning` SUCCESS; pytest: 129 passed, 1 warning; adaptadores ArtifactStore: 4 passed.
+
+La advertencia pytest es `StarletteDeprecationWarning` por uso de httpx con `starlette.testclient`; no es un fallo de pruebas ni se ha ocultado. Debe tratarse como deuda de compatibilidad, sin cambiar dependencias a ciegas.
+
+### Replay multiproceso incorporado y validado
+
+`cayu-app/tests/test_specification_contribution_worker.py` ahora repite el mismo plan completo después de publicar y recuperar la especificación desde SCC. Exige:
+- mismo `artifact_id` y digest SCC;
+- mismo digest del bundle;
+- tareas nativas CAYU ya completadas;
+- exactamente un `REQUIREMENTS_SPECIFICATION` persistido en la SQLite canónica SCC.
+
+El test usa worker CAYU y SCC HTTP en procesos separados, workload HMAC, dos especialistas y DesignStandardStore real. El resultado prueba publicación DRAFT y readback; no prueba aprobación SCC, Snapshot, autorización, dispatch ni aceptación. No reabrir esta prueba salvo regresión concreta.
+
+### Hallazgo de integración A6/A7
+
+La revisión del código confirma que A6 y A7 ya tienen campos requeridos en `DesignStandardStore.PHASE_REQUIRED_FIELDS`, registro de evidencia y aceptación request-scoped mediante `SQLiteRouteALedger.accept_design_phase()`, con digest recalculado e independencia entre `recorded_by` y `decided_by`.
+
+Brecha exacta:
+- El endpoint `POST /v1/design/artifacts` para workload solo admite `REQUIREMENTS_SPECIFICATION`, con `design:submit`; el readback exige `design:read`.
+- El endpoint `POST /v1/design/phases` exige principal de `principal_resolver` y permiso `design:manage`; no acepta el token de workload del worker por el camino actual.
+- A6 exige evidencia `PRODUCT_DEFINITION`: requirements, scope, success_metrics, out_of_scope, acceptance_criteria, prioritization, traceability y evidence_refs.
+- A7 exige evidencia `UX_UI_ARCHITECTURE`: ux, ui, architecture, adr_refs, accessibility, usability_validation, architecture_quality_attributes, design_system_refs y evidence_refs.
+- El servicio CAYU de Specification Engineering ya compila y publica DRAFT, pero no se ha encontrado caller de aplicación que recupere el contexto autoritativo y conecte las contribuciones con los registros A6/A7.
+
+No ampliar `design:submit`, no permitir que un workload marque fases READY, no crear otro endpoint, store ni lifecycle, y no invocar `ProjectDirectorEngines` como ejecutor. Esos cambios cruzarían la separación entre propuesta técnica y decisión SCC.
+
+### Siguiente incremento autorizado por arquitectura
+
+1. Localizar el propietario real del request/contexto de Route A y su ciclo de vida de aplicación; no inferirlo desde ProjectDirector read-only ni desde `build_app()`.
+2. Definir el contrato de composición A6/A7: fuente de contexto, artefactos tipados, referencias de evidencia, request_id, digest y actor productor.
+3. Resolver la frontera autenticada para que CAYU pueda presentar propuestas/artefactos tipados sin obtener autoridad de registrar fase READY ni aceptar la fase.
+4. Conectar readback de artefactos con evidencia de fase y aceptación independiente SCC, con pruebas negativas de scope/digest/actor.
+5. Ejecutar E2E multiproceso del handoff A6/A7 y dejar A8–A12 fuera del alcance de este incremento.
+
+PR #1 sigue abierta y Draft. Producción y dispatch permanecen deshabilitados.
