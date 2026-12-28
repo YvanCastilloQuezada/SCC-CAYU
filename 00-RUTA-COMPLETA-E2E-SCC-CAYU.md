@@ -2728,6 +2728,6 @@ La cobertura que falta es recuperación tras interrupción/reinicio de procesos 
 - No fusionar ni cherry-pickear los 101 commits de la rama histórica divergente.
 - No copiar el test: ya es idéntico y está ejecutado en CI sobre la rama actual.
 - Mantener la recuperación tras reinicio como gate independiente.
-- Conservar las secciones anteriores como historial de decisiones; cuando contradigan este estado, prevalece esta sección 14 y el documento `docs/E2E-SEVEN-STAGES-REVIEW-2026-12-28.md`.
+- Conservar las secciones anteriores como historial de decisiones; cuando contradigan este estado, prevalece esta sección 14.
 
 PR #1 permanece abierta, Draft y sin fusionar. No se habilitó ejecución productiva.
