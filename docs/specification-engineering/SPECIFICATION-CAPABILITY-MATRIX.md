@@ -25,7 +25,7 @@
 | Converge / ensamblaje | `assemble_specification_bundle` con digest determinista | `sdlc.solution_architect`, `sdlc.documentation` | PARCIAL | Adaptar el bundle al constructor nativo de cada ruta; no generar valores obligatorios que no estén respaldados. |
 | Revisión independiente | Revisores y gates SCC existentes en contratos de dominio | `sdlc.qa`, `scc.reviewer`, Red Team existente cuando aplique | PARCIAL | Integrar revisión técnica como etapa del workflow; la decisión SCC sigue siendo externa al agente. |
 | Descomposición en encargos | CAYU Task API, `TaskCreate`, TaskStore y worker nativo | Agent Director + especialistas OPC | IMPLEMENTADO INICIAL | Se registra `scc.specification.contribute`; enqueue usa task_id determinista y rechaza colisión de contenido. Falta plan-level batch orchestration. |
-| Trazabilidad requisito → prueba → evidencia | IDs, source refs, acceptance criteria y verification method | `sdlc.qa`, especialistas técnicos | PARCIAL | Persistir relaciones y enlazar resultados reales de pruebas y evidencias de ejecución. |
+| Trazabilidad requisito → prueba → evidencia | `SpecificationVerificationLink`, validación de identidad y digest, resultados PASS/FAIL/BLOCKED | `sdlc.qa`, especialistas técnicos | PARCIAL | Integrar enlaces validados con tareas reales, readback de ArtifactStore y registro durable del expediente; aún no hay cobertura E2E persistida. |
 
 ## 3. Especialización por ruta
 
@@ -137,3 +137,20 @@ Se añadió una prueba contra las funciones nativas `resolve_worker_project` y `
 ## 13. Ajuste del contrato de entry point del worker
 
 CI mostró que el CLI nativo exige una función async con exactamente dos parámetros requeridos: `(app, stop)`. El entry point anterior exponía opciones internas de prueba (`max_tasks`, `recover_abandoned`) y CAYU lo rechazó correctamente. Se separó el runner acotable de test del entry point público de dos argumentos. Ambos usan el mismo TaskStore y `run_task_worker`; no hay runtime paralelo. El nuevo test verifica que el CLI resuelve el callable con la firma admitida.
+
+## 14. Contrato inicial de trazabilidad requisito–prueba–evidencia
+
+Se añadió `packages/opc_agents/src/opc_agents/specification_verification.py` con el contrato `scc.specification.verification-link.v1`.
+
+Cada enlace exige:
+- identidad de proyecto, solicitud y ruta;
+- ID estable del requisito y digest de la contribución;
+- tarea CAYU, caso de prueba y ejecución runtime;
+- artefacto durable y digest SHA-256 de su evidencia;
+- resultado explícito `PASS`, `FAIL` o `BLOCKED`.
+
+El validador rechaza enlaces cruzados de proyecto/solicitud/ruta, requisitos desconocidos, IDs de verificación duplicados y pares tarea/caso duplicados. Solo un enlace `PASS` contribuye a cobertura; ausencia de enlace, `FAIL` o `BLOCKED` no se cuentan como requisito cubierto.
+
+Pruebas unitarias añadidas en `packages/opc_agents/tests/test_specification_verification.py` cubren digest estable, cobertura PASS, no cobertura FAIL/BLOCKED, digests inválidos, identidad cruzada, requisito desconocido y duplicados.
+
+**Límite explícito:** esto implementa el contrato de enlace y su validación pura. Todavía no demuestra que el runner de pruebas genere esos enlaces, que se lean artefactos reales desde ArtifactStore ni que se persistan en el expediente gobernado. Por eso la capacidad permanece PARCIAL y no se declara trazabilidad E2E completa.
