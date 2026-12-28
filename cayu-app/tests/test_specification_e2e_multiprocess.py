@@ -195,7 +195,7 @@ for i, section in enumerate(sorted(ROUTE_A_REQUIRED_SECTIONS)):
         "route": "A",
         "section": section,
         "agent": f"agent-{i}",
-        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}"}],
+        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}", "acceptance_criteria": [f"AC-{section}-1"]}],
     })
 
 bundle = SpecificationBundle.assemble(contributions, plan_digest="plan-restart-123")
@@ -305,7 +305,7 @@ for i, section in enumerate(sorted(ROUTE_A_REQUIRED_SECTIONS)):
         "route": "A",
         "section": section,
         "agent": f"agent-{i}",
-        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}"}],
+        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}", "acceptance_criteria": [f"AC-{section}-1"]}],
     })
 
 bundle = SpecificationBundle.assemble(contributions, plan_digest="plan-idempotent-123")
@@ -380,7 +380,7 @@ for i, section in enumerate(sorted(ROUTE_A_REQUIRED_SECTIONS)):
         "route": "A",
         "section": section,
         "agent": f"agent-{i}",
-        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}"}],
+        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}", "acceptance_criteria": [f"AC-{section}-1"]}],
     })
 
 bundle = SpecificationBundle.assemble(contributions, plan_digest="plan-conflict-123")
@@ -496,7 +496,7 @@ for i, section in enumerate(sorted(sections)):
         "section": section,
         "agent": f"agent-{i}",
         "workstream": workstream if route == "C" else None,
-        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}"}],
+        "requirements": [{"id": f"{section.upper()}-001", "description": f"Req {section}", "acceptance_criteria": [f"AC-{section}-1"]}],
     })
 
 # Filtrar workstream=None para rutas A y B
