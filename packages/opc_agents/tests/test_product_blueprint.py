@@ -6,6 +6,7 @@ from opc_agents.product_blueprint import (
     ProductRequirement, ProductUser, ViabilityAssessment,
     BlueprintValidationError, ReviewDecision, build_product_blueprint, verify_product_blueprint,
     record_blueprint_review, verify_blueprint_review,
+    blueprint_to_dict, verify_product_blueprint_payload,
 )
 
 def sample_input(**overrides):
@@ -207,3 +208,26 @@ def test_requirement_dependencies_must_resolve_to_existing_ids():
     )
     with pytest.raises(BlueprintValidationError, match="depends on unknown requirements"):
         build_product_blueprint(sample_input(requirements=(req,)))
+
+
+def test_serialized_blueprint_payload_readback_verifies_digest_and_traces():
+    bp = build_product_blueprint(sample_input())
+    payload = blueprint_to_dict(bp)
+    assert verify_product_blueprint_payload(payload)
+    assert payload["requirements"][0]["verification_method"] == ""
+    assert payload["requirements"][0]["component_refs"] == []
+    assert payload["requirements"][0]["depends_on"] == []
+
+    for field, value in (
+        ("verification_method", "Manual inspection"),
+        ("component_refs", ["unknown-component"]),
+        ("depends_on", ["REQ-F-999"]),
+    ):
+        changed = dict(payload)
+        changed["requirements"] = [dict(item) for item in payload["requirements"]]
+        changed["requirements"][0][field] = value
+        assert not verify_product_blueprint_payload(changed)
+
+    changed_digest = dict(payload)
+    changed_digest["digest_sha256"] = "0" * 64
+    assert not verify_product_blueprint_payload(changed_digest)
