@@ -258,3 +258,19 @@ La validación A6 del endpoint conserva el payload canónico producido por `buil
 
 **Integración runtime pendiente:** el entrypoint es callable y está exportado desde `cayu-app/app.py`, pero todavía no se ha conectado un caller de ciclo de vida que lo invoque automáticamente al alcanzar A6. Tampoco se ha demostrado la cadena completa de publicación tipada y vinculación a evidencia A6/A7. SCC conserva revisión, decisión y aceptación. La E2E multiproceso sigue pendiente.
 
+
+
+## 13. Impact Analysis: AS-IS/TO-BE, dependencias y regresión — 2026-12-28
+
+Se endureció `specification_analysis.py` para que el análisis de impacto no dependa solo de que un agente declare componentes o dependencias:
+
+- Cada impacto de componente expone el estado **AS-IS** (versión, dependencias e interfaces existentes) y **TO-BE** (dependencias declaradas, interfaces, migración y rollback).
+- En B y C, el activo existente se resuelve contra el baseline aprobado y se incorpora al análisis de sus requisitos; no se confía únicamente en que el especialista repita el `component_ref`.
+- Las referencias de dependencias TO-BE deben existir en el baseline o entre los componentes declarados por el bundle. Las referencias sin resolver bloquean.
+- Una modificación de componente o interfaz existente exige al menos una prueba de regresión de baseline con estado `PASS`, independientemente de que el cambio sea FEATURE, BUGFIX, REFACTOR, HOTFIX o DEPRECATE.
+- Eliminar dependencias requiere pasos de migración explícitos. Un conjunto vacío de dependencias solo significa eliminación cuando `component_dependency_set_declared=true`; si no, el estado TO-BE queda sin declarar y requiere revisión.
+- Los activos del baseline deben tener una correspondencia inequívoca con un componente.
+
+Para conservar compatibilidad del contrato `scc.specification.contribution.v1`, el nuevo indicador opcional se omite del payload canónico cuando es `false`. Así no altera los digests anteriores. Se conserva cuando es `true`, para declarar explícitamente una eliminación.
+
+**Límite que permanece:** la compatibilidad hacia atrás de interfaces sigue en `UNKNOWN` cuando no existe un contrato TO-BE verificable. El analizador no declara compatibilidad por ausencia de evidencia. La construcción del baseline desde lecturas autenticadas de SCC, la comparación real de contratos de interfaz y la ejecución de pruebas todavía requieren integración. La capacidad no se declara completa ni E2E.
