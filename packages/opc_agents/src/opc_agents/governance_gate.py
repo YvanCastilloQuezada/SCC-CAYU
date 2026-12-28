@@ -420,6 +420,7 @@ class SQLiteGovernanceStore:
         self, *, credential: str, transition_id: str, idempotency_key: str,
         decision_id: str, project_id: str, request_id: str, route: str,
         stage: int, dossier_digest_sha256: str,
+        phase_id: str | None = None, sequence_id: str | None = None,
     ) -> dict:
         """Persist a lifecycle transition only after an exact approved decision."""
         principal = self._resolve(_required(credential, "credential"))
@@ -429,6 +430,9 @@ class SQLiteGovernanceStore:
             raise GovernanceError("principal lacks scc.governance.transition")
         transition_id = _required(transition_id, "transition_id")
         idempotency_key = _required(idempotency_key, "idempotency_key")
+        identity = historical_identity(route, stage) if phase_id is None and sequence_id is None else validate_identity(
+            route=route, stage=stage, phase_id=phase_id or "", sequence_id=sequence_id or "",
+        )
         project_id = _required(project_id, "project_id")
         request_id = _required(request_id, "request_id")
         route = _required(route, "route").upper()
@@ -445,6 +449,8 @@ class SQLiteGovernanceStore:
             "dossier_digest_sha256": dossier_digest_sha256,
             "approval_record_digest_sha256": approval.record_digest_sha256,
             "actor_id": principal.principal_id, "created_at": created_at,
+            "phase_id": approval.phase_id, "sequence_id": approval.sequence_id,
+            "digest_version": 2,
         }
         transition_digest = _digest(body)
         with self._connection() as db:
@@ -457,7 +463,7 @@ class SQLiteGovernanceStore:
                 stable_fields = (
                     "transition_id", "idempotency_key", "decision_id", "project_id",
                     "request_id", "route", "stage", "dossier_digest_sha256",
-                    "approval_record_digest_sha256", "actor_id",
+                    "approval_record_digest_sha256", "actor_id", "phase_id", "sequence_id", "digest_version",
                 )
                 existing_item = dict(existing)
                 existing_body = {key: existing_item[key] for key in (
@@ -465,6 +471,12 @@ class SQLiteGovernanceStore:
                     "request_id", "route", "stage", "dossier_digest_sha256",
                     "approval_record_digest_sha256", "actor_id", "created_at",
                 )}
+                if existing_item.get("digest_version", 1) >= 2:
+                    existing_body.update(
+                        phase_id=existing_item["phase_id"],
+                        sequence_id=existing_item["sequence_id"],
+                        digest_version=existing_item["digest_version"],
+                    )
                 if _digest(existing_body) != existing_item["transition_digest_sha256"]:
                     raise GovernanceError("stored lifecycle transition digest is invalid")
                 if not all(existing[key] == body[key] for key in stable_fields):
@@ -523,8 +535,8 @@ class SQLiteGovernanceStore:
                 INSERT INTO lifecycle_transitions (
                     transition_id,idempotency_key,decision_id,project_id,request_id,
                     route,stage,dossier_digest_sha256,approval_record_digest_sha256,
-                    actor_id,created_at,transition_digest_sha256
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                    actor_id,created_at,phase_id,sequence_id,digest_version,transition_digest_sha256
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (*body.values(), transition_digest))
             db.execute("COMMIT")
         return {**body, "transition_digest_sha256": transition_digest}
