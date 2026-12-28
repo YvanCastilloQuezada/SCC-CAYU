@@ -44,7 +44,7 @@ class FakeDesignStandardStore:
         }
 
     def record_phase(self, **kwargs):
-        assert kwargs["phase"] == 10
+        assert kwargs["phase"] == 11
         assert kwargs["status"] == "READY"
         assert kwargs["evidence"]["acceptance_id"] == "acceptance-1"
         return "phase-evidence-1"
@@ -99,7 +99,7 @@ def test_a12_coordinator_is_replayable_and_does_not_reauthorize_or_dispatch(tmp_
     assert a12 is not None
     assert a12.state == "ACCEPTED"
     assert a12.digest_sha256 == first.phase_digest_sha256
-    assert len(ledger.list_for_request(project_id="project-1", request_id="request-1")) == 12
+    assert len(ledger.list_for_request(project_id="project-1", request_id="request-1")) == 11
 
 
 def test_a12_requires_distinct_verifier_and_acceptor(tmp_path):
@@ -222,7 +222,7 @@ def test_a12_recovers_after_restart_at_each_durable_boundary(
     assert recovered.verification_id == "verification-recovery"
     assert recovered.acceptance_id == "acceptance-recovery"
     assert ledger.get(
-        project_id="project-recovery", request_id="request-recovery", phase_id="A12"
+        project_id="project-recovery", request_id="request-recovery", phase_id="A11"
     ).state == "ACCEPTED"
 
 
@@ -233,7 +233,7 @@ def test_a12_cannot_be_accepted_through_the_generic_ledger_entrypoint(tmp_path):
             project_id="project-1", request_id="request-1", phase_id=phase_id,
             digest_sha256="a" * 64, decided_by="scc",
         )
-    with pytest.raises(RouteALedgerError, match="A11 must be accepted through its evidence-bound governance gate"):
+    with pytest.raises(RouteALedgerError, match="A12 must be accepted through its evidence-bound governance gate"):
         ledger.accept(
             project_id="project-1", request_id="request-1", phase_id="A12",
             digest_sha256="b" * 64, decided_by="scc-acceptor",
@@ -502,7 +502,7 @@ def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, 
         )
 
 
-def test_http_acceptance_scope_resolves_from_unique_digest_verified_a11(tmp_path, monkeypatch):
+def test_http_acceptance_scope_resolves_from_unique_digest_verified_a8(tmp_path, monkeypatch):
     import json
     import sqlite3
     from types import SimpleNamespace
@@ -528,7 +528,7 @@ def test_http_acceptance_scope_resolves_from_unique_digest_verified_a11(tmp_path
         )
         conn.execute(
             "INSERT INTO design_phase_evidence VALUES (?, ?, ?, ?, ?, ?)",
-            ("project-http", "A", 10, "READY", json.dumps(a11), a11_digest),
+            ("project-http", "A", 7, "READY", json.dumps(a11), a11_digest),
         )
 
     class PersistedAcceptance:
@@ -580,7 +580,7 @@ def test_http_acceptance_scope_resolves_from_unique_digest_verified_a11(tmp_path
     assert result.phase_evidence_id == "phase-evidence-http"
 
 
-def test_http_acceptance_scope_rejects_tampered_or_ambiguous_a11(tmp_path, monkeypatch):
+def test_http_acceptance_scope_rejects_tampered_or_ambiguous_a8(tmp_path, monkeypatch):
     import json
     import sqlite3
 
@@ -604,7 +604,7 @@ def test_http_acceptance_scope_rejects_tampered_or_ambiguous_a11(tmp_path, monke
         )
         conn.execute(
             "INSERT INTO design_phase_evidence VALUES (?, ?, ?, ?, ?, ?)",
-            ("project-http", "A", 10, "READY", json.dumps(a11), "0" * 64),
+            ("project-http", "A", 7, "READY", json.dumps(a11), "0" * 64),
         )
 
     class PersistedAcceptance:
