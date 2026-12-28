@@ -277,8 +277,15 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(f"{phase_id} requires persisted DesignStandard phase evidence")
         if row["status"] != "READY":
             raise RouteALedgerError(f"{phase_id} DesignStandard evidence must be READY")
-        if row["evidence_digest"] != digest_sha256:
-            raise RouteALedgerError(f"{phase_id} digest does not match persisted DesignStandard evidence")
+        canonical_evidence = json.dumps(
+            evidence, ensure_ascii=False, sort_keys=True,
+            separators=(",", ":"), allow_nan=False,
+        )
+        actual_evidence_digest = hashlib.sha256(canonical_evidence.encode("utf-8")).hexdigest()
+        if row["evidence_digest"] != actual_evidence_digest or digest_sha256 != actual_evidence_digest:
+            raise RouteALedgerError(
+                f"{phase_id} digest does not match persisted DesignStandard evidence content"
+            )
         if row["recorded_by"] == decided_by:
             raise RouteALedgerError(
                 f"{phase_id} evidence recorder and SCC decision actor must be independent"
