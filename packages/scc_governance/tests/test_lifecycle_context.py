@@ -257,6 +257,18 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
                     review_id TEXT PRIMARY KEY, decision_id TEXT UNIQUE,
                     decision_record_digest_sha256 TEXT, created_at TEXT
                 );
+                CREATE TABLE governance_decisions (
+                    decision_id TEXT PRIMARY KEY, idempotency_key TEXT, project_id TEXT,
+                    request_id TEXT, route TEXT, stage INTEGER, dossier_digest_sha256 TEXT,
+                    decision TEXT, rationale TEXT, actor_id TEXT, actor_type TEXT,
+                    created_at TEXT, record_digest_sha256 TEXT
+                );
+                CREATE TABLE lifecycle_transitions (
+                    transition_id TEXT PRIMARY KEY, idempotency_key TEXT, decision_id TEXT,
+                    project_id TEXT, request_id TEXT, route TEXT, stage INTEGER,
+                    dossier_digest_sha256 TEXT, approval_record_digest_sha256 TEXT,
+                    actor_id TEXT, created_at TEXT, transition_digest_sha256 TEXT
+                );
             """)
             db.execute(
                 "INSERT INTO route_b_dossiers VALUES(?,?,?,?,?,?,?)",
@@ -276,9 +288,35 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         self.assertEqual(pending["accepted_count"], 0)
         self.assertEqual(pending["phases"][0]["state"], "PENDING_SCC_ACCEPTANCE")
         with sqlite3.connect(database) as db:
+            decision_body = {
+                "decision_id": "decision-1", "idempotency_key": "decision-key-b1",
+                "project_id": self.project.project_id, "request_id": "request-001",
+                "route": "B", "stage": 1, "dossier_digest_sha256": dossier_digest,
+                "decision": "APPROVED", "rationale": "accept exact B1 dossier",
+                "actor_id": "human-reviewer", "actor_type": "HUMAN",
+                "created_at": "2026-12-28T00:02:00+00:00",
+            }
+            decision_digest = LifecycleContextAssembler._digest(decision_body)
+            db.execute(
+                "INSERT INTO governance_decisions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*decision_body.values(), decision_digest),
+            )
+            transition_body = {
+                "transition_id": "transition-b1", "idempotency_key": "transition-key-b1",
+                "decision_id": "decision-1", "project_id": self.project.project_id,
+                "request_id": "request-001", "route": "B", "stage": 1,
+                "dossier_digest_sha256": dossier_digest,
+                "approval_record_digest_sha256": decision_digest,
+                "actor_id": "human-reviewer", "created_at": "2026-12-28T00:03:00+00:00",
+            }
+            transition_digest = LifecycleContextAssembler._digest(transition_body)
+            db.execute(
+                "INSERT INTO lifecycle_transitions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*transition_body.values(), transition_digest),
+            )
             db.execute(
                 "INSERT INTO route_b_review_decision_bindings VALUES(?,?,?,?)",
-                ("b-review-1", "decision-1", "a" * 64, "2026-12-28T00:02:00+00:00"),
+                ("b-review-1", "decision-1", decision_digest, "2026-12-28T00:02:00+00:00"),
             )
         accepted = self.assembler.resolve_route_progress(
             database, project_id=self.project.project_id,
@@ -347,6 +385,18 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
                     review_id TEXT PRIMARY KEY, decision_id TEXT UNIQUE,
                     decision_record_digest_sha256 TEXT, created_at TEXT
                 );
+                CREATE TABLE governance_decisions (
+                    decision_id TEXT PRIMARY KEY, idempotency_key TEXT, project_id TEXT,
+                    request_id TEXT, route TEXT, stage INTEGER, dossier_digest_sha256 TEXT,
+                    decision TEXT, rationale TEXT, actor_id TEXT, actor_type TEXT,
+                    created_at TEXT, record_digest_sha256 TEXT
+                );
+                CREATE TABLE lifecycle_transitions (
+                    transition_id TEXT PRIMARY KEY, idempotency_key TEXT, decision_id TEXT,
+                    project_id TEXT, request_id TEXT, route TEXT, stage INTEGER,
+                    dossier_digest_sha256 TEXT, approval_record_digest_sha256 TEXT,
+                    actor_id TEXT, created_at TEXT, transition_digest_sha256 TEXT
+                );
             """)
             db.execute(
                 "INSERT INTO route_c_dossiers VALUES(?,?,?,?,?,?,?)",
@@ -359,9 +409,35 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
                  dossier_digest, review_digest,
                  json.dumps(review, sort_keys=True, separators=(",", ":")), "2026-12-28T00:01:00+00:00"),
             )
+            decision_body = {
+                "decision_id": "decision-c-1", "idempotency_key": "decision-key-c1",
+                "project_id": self.project.project_id, "request_id": "request-001",
+                "route": "C", "stage": 1, "dossier_digest_sha256": dossier_digest,
+                "decision": "APPROVED", "rationale": "accept exact C1 dossier",
+                "actor_id": "human-reviewer", "actor_type": "HUMAN",
+                "created_at": "2026-12-28T00:02:00+00:00",
+            }
+            decision_digest = LifecycleContextAssembler._digest(decision_body)
+            db.execute(
+                "INSERT INTO governance_decisions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*decision_body.values(), decision_digest),
+            )
+            transition_body = {
+                "transition_id": "transition-c1", "idempotency_key": "transition-key-c1",
+                "decision_id": "decision-c1", "project_id": self.project.project_id,
+                "request_id": "request-001", "route": "C", "stage": 1,
+                "dossier_digest_sha256": dossier_digest,
+                "approval_record_digest_sha256": decision_digest,
+                "actor_id": "human-reviewer", "created_at": "2026-12-28T00:03:00+00:00",
+            }
+            transition_digest = LifecycleContextAssembler._digest(transition_body)
+            db.execute(
+                "INSERT INTO lifecycle_transitions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                (*transition_body.values(), transition_digest),
+            )
             db.execute(
                 "INSERT INTO route_c_review_decision_bindings VALUES(?,?,?,?)",
-                ("c-review-1", "decision-c-1", "b" * 64, "2026-12-28T00:02:00+00:00"),
+                ("c-review-1", "decision-c-1", decision_digest, "2026-12-28T00:02:00+00:00"),
             )
         progress = self.assembler.resolve_route_progress(
             database, project_id=self.project.project_id,
