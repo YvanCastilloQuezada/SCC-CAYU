@@ -2907,3 +2907,10 @@ PR #1 permanece abierta, Draft y sin merge. El HEAD verificado al inicio de esta
 4. Implementar el proveedor OPC de solo lectura contra revisiones aprobadas y verificar digest, expiración, revocación y referencias.
 5. Identificar el owner real de transición A6/A7 y conectar el servicio de especificaciones existente, conservando salida DRAFT.
 6. Ejecutar CI en el SHA final y luego la aceptación E2E independiente; no activar producción antes de esos gates.
+
+
+### Corrección de seguimiento CI — 2026-12-28
+
+La documentación complementaria quedó incorporada también en `00-SCC-CAYU-REFINAL.md` (sección 24.81). La revisión de PR #1 mostró que el HEAD documental previo `c21b0596bf86ee848346913c7030a4cecae19b34` sí tenía workflow asociado: run #3635 (`52241621829`), inicialmente QUEUED. Ese SHA ya fue superado por el commit posterior de reconciliación documental; por tanto, su estado no acredita el HEAD actual. Consultar Actions para el SHA más reciente antes de declarar CI.
+
+**Regla de cierre:** las notas de auditoría no sustituyen la implementación ni la evidencia. La composición HTTP D3-D y la integración A6/A7 permanecen pendientes por los contratos upstream identificados. No marcar estas capacidades como completadas ni activar ejecución.
