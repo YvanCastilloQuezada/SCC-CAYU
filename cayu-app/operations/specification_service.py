@@ -197,11 +197,20 @@ def _project_context_from_scc_envelope(
 
     intake = envelope.get("intake")
     intake_digest = envelope.get("intake_digest_sha256")
+    expected_route_a_phases = [
+        "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
+        "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+        "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+        "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
+        "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
+        "VERIFICACION_ACEPTACION_OPERACION",
+    ]
     if (
         not isinstance(intake, dict)
         or intake.get("project_id") != project_id
         or intake.get("request_id") != request_id
         or intake.get("lifecycle_route") != "A"
+        or intake.get("lifecycle_phases") != expected_route_a_phases
         or not isinstance(intake_digest, str)
         or _canonical_digest(intake) != intake_digest
     ):
@@ -213,15 +222,22 @@ def _project_context_from_scc_envelope(
     claimed_progress_digest = progress.get("progress_digest")
     progress_payload = dict(progress)
     progress_payload.pop("progress_digest", None)
+    phase_index = {"A6": 5, "A7": 6}.get(target_phase_id)
+    progress_phases = progress.get("phases")
     if (
         progress.get("project_id") != project_id
         or progress.get("request_id") != request_id
         or progress.get("route_id") != "A"
+        or progress.get("status") != "IN_PROGRESS"
         or progress.get("next_phase_id") != target_phase_id
+        or not isinstance(progress_phases, list)
+        or len(progress_phases) != 12
+        or any(item.get("state") != "ACCEPTED" for item in progress_phases[:phase_index])
+        or progress_phases[phase_index].get("state") != "PENDING"
         or not isinstance(claimed_progress_digest, str)
         or _canonical_digest(progress_payload) != claimed_progress_digest
     ):
-        raise SpecificationCoordinationError("SCC route progress identity, phase or digest is invalid")
+        raise SpecificationCoordinationError("SCC route progress identity, phase eligibility or digest is invalid")
 
     lifecycle = envelope.get("lifecycle_context")
     if not isinstance(lifecycle, dict):
@@ -377,7 +393,10 @@ async def compile_and_execute_specification_engineering_from_scc(
             task_id=task_id,
             target_phase_id=target_phase_id,
             copilot_session_id=copilot_session_id,
-            memory_query=memory_query,
+            memory_query=(
+                memory_query or
+                "A6 product definition requirements scope success metrics acceptance criteria traceability"
+            ),
             memory_limit=memory_limit,
         )
     except Exception as exc:
