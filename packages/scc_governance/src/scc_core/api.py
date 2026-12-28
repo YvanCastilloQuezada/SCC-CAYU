@@ -279,6 +279,35 @@ def create_app(
                         "workload contributor artifact type is outside the specification allowlist"
                     )
                 content = body["content"]
+                evidence_refs = body["evidence_refs"]
+                if not isinstance(content, dict) or not content:
+                    raise ValidationError("workload design artifact content must be a non-empty object")
+                if (
+                    not isinstance(evidence_refs, list)
+                    or not evidence_refs
+                    or not all(isinstance(ref, str) and ref.strip() for ref in evidence_refs)
+                ):
+                    raise ValidationError("workload design artifact requires non-empty evidence references")
+                typed_fields = {
+                    "REQUIREMENTS_SPECIFICATION": {
+                        "requirements", "scope", "success_metrics", "out_of_scope",
+                        "acceptance_criteria", "prioritization", "traceability",
+                    },
+                    "UX_UI_DESIGN": {
+                        "ux", "ui", "accessibility", "usability_validation",
+                        "design_system_refs",
+                    },
+                    "ARCHITECTURE_DESIGN": {
+                        "architecture", "architecture_quality_attributes",
+                    },
+                    "ADR_REGISTER": {"adr_refs"},
+                }
+                missing_content = typed_fields[body["artifact_type"]] - set(content)
+                if missing_content:
+                    raise ValidationError(
+                        f"workload {body['artifact_type']} content missing typed fields: "
+                        f"{sorted(missing_content)}"
+                    )
                 source_digest = content.get("source_bundle_digest_sha256")
                 if (
                     not isinstance(source_digest, str)
