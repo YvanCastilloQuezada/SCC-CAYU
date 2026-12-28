@@ -390,13 +390,25 @@ def test_route_b_lifecycle_persists_and_binds_exact_human_scc_decision(tmp_path)
 
 
 def test_route_b_lifecycle_fails_closed_without_canonical_store(tmp_path):
-    from opc_agents.governance_gate import SQLiteGovernanceStore
+    from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
     from opc_agents.lifecycle_service import LifecycleGovernanceService, LifecycleServiceError
 
-    governance = SQLiteGovernanceStore(tmp_path / "scc.sqlite3", lambda _: None)
+    principal = Principal(
+        "human:owner", "HUMAN",
+        frozenset({"scc.governance.approve", "scc.governance.transition"}),
+        frozenset({"PRJ-B"}),
+    )
+    governance = SQLiteGovernanceStore(tmp_path / "scc.sqlite3", lambda credential: principal if credential == "owner" else None)
     service = LifecycleGovernanceService(governance)
     dossier = build_route_b_dossier(stage_input(1))
     review = approve(dossier)
+    governance.record_decision(
+        credential="owner", decision_id="DEC-B-MISSING-STORE",
+        idempotency_key="DEC-B-MISSING-STORE-IDEM", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="B", stage=1,
+        dossier_digest_sha256=dossier.digest_sha256, decision="APPROVED",
+        rationale="Human SCC approval of exact Route B dossier.",
+    )
     with pytest.raises(LifecycleServiceError, match="registry is not configured"):
         service.advance(
             credential="unused", route="B", dossier=dossier, review=review,
