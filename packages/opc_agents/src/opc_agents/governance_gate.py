@@ -15,6 +15,8 @@ import sqlite3
 from contextlib import contextmanager
 from typing import Iterator, Protocol
 
+from .phase_identity import historical_identity, validate_identity
+
 
 class GovernanceError(ValueError):
     """Raised when a governance operation is invalid or unauthorized."""
@@ -47,6 +49,9 @@ class DecisionRecord:
     actor_type: str
     created_at: str
     record_digest_sha256: str
+    phase_id: str = ""
+    sequence_id: str = ""
+    digest_version: int = 1
 
 
 def _required(value: str, field: str) -> str:
@@ -200,6 +205,43 @@ class SQLiteGovernanceStore:
                 CREATE INDEX IF NOT EXISTS idx_lifecycle_transition_scope
                 ON lifecycle_transitions(project_id, request_id, route, stage, created_at)
             """)
+            # Additive, transactional identity migration. Legacy hashes remain
+            # unchanged and continue to be checked using the v1 payload.
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                decision_columns = {row["name"] for row in db.execute("PRAGMA table_info(governance_decisions)")}
+                transition_columns = {row["name"] for row in db.execute("PRAGMA table_info(lifecycle_transitions)")}
+                for column, declaration in (
+                    ("phase_id", "TEXT"), ("sequence_id", "TEXT"),
+                    ("digest_version", "INTEGER NOT NULL DEFAULT 1"),
+                ):
+                    if column not in decision_columns:
+                        db.execute(f"ALTER TABLE governance_decisions ADD COLUMN {column} {declaration}")
+                    if column not in transition_columns:
+                        db.execute(f"ALTER TABLE lifecycle_transitions ADD COLUMN {column} {declaration}")
+                for table in ("governance_decisions", "lifecycle_transitions"):
+                    db.execute(f"DROP TRIGGER IF EXISTS {table}_no_update")
+                    db.execute(f"DROP TRIGGER IF EXISTS {table}_no_delete")
+                    rows = db.execute(
+                        f"SELECT rowid, route, stage FROM {table} WHERE phase_id IS NULL OR sequence_id IS NULL"
+                    ).fetchall()
+                    for row in rows:
+                        identity = historical_identity(row["route"], row["stage"])
+                        db.execute(
+                            f"UPDATE {table} SET phase_id=?, sequence_id=?, digest_version=1 WHERE rowid=?",
+                            (identity.phase_id, identity.sequence_id, row["rowid"]),
+                        )
+                db.execute("CREATE INDEX IF NOT EXISTS idx_governance_sequence ON governance_decisions(project_id,request_id,sequence_id,stage)")
+                db.execute("CREATE INDEX IF NOT EXISTS idx_transition_sequence ON lifecycle_transitions(project_id,request_id,sequence_id,stage)")
+                for table in ("governance_decisions", "lifecycle_transitions"):
+                    db.execute(f"CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT, 'append-only ledger'); END")
+                    db.execute(f"CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT, 'append-only ledger'); END")
+                if db.execute("PRAGMA foreign_key_check").fetchall():
+                    raise GovernanceError("foreign-key validation failed during phase identity migration")
+                db.execute("COMMIT")
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
 
     def record_decision(
         self, *, credential: str, decision_id: str, idempotency_key: str,
