@@ -206,6 +206,7 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                 )
             else:
                 evidence = {"fixture_phase": phase, "evidence_refs": [f"test:{phase}"]}
+            evidence["request_id"] = request_id
             canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
             digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
             conn.execute(
