@@ -41,6 +41,8 @@ La diferencia de tipo no justifica mantener un catálogo de solo diez fases. La 
 | A8 | `delivery_lifecycle.py` / `launch` | Lanzamiento y comercialización. |
 | A9 | `delivery_lifecycle.py` / `operations` | Operación y mantenimiento. |
 | A10 | `delivery_lifecycle.py` / `evolution` | Optimización y evolución. |
+| A11 | `route_a_a11.py` / autorización Snapshot SCC | Autoriza el Snapshot y digest exactos; no es un dossier de entrega genérico. |
+| A12 | `route_a_a12.py` / verificación y aceptación | Verifica ejecución, evidencia QCID independiente y aceptación humana separada. |
 
 ## Hallazgos de correspondencia
 
@@ -48,14 +50,14 @@ La diferencia de tipo no justifica mantener un catálogo de solo diez fases. La 
 2. La fase canónica A5 es una decisión de inversión SCC; no debe confundirse con un artefacto de blueprint ni con la mera recomendación de comité de preinversión.
 3. Las fases canónicas A6–A10 describen definición, diseño, seguridad, revisión formal y baseline. Parte de esa evidencia está distribuida entre los contratos A3, A6 y los servicios de Design Standard, no en cinco contratos equivalentes.
 4. Las fases canónicas A11–A12 abarcan autorización de ejecución y aceptación/operación. No deben inferirse como cubiertas solo porque el lifecycle histórico tenga contratos A7–A10 de implementación, lanzamiento, operación y evolución.
-5. Por tanto, el ledger secuencial A1–A10 actual garantiza el orden de sus diez contratos históricos, pero **no demuestra por sí solo** que las doce fases canónicas del proceso de producto se hayan completado en el orden normativo.
+5. Por tanto, el catálogo contractual y el ledger canónico deben cubrir A1–A12. La existencia de doce slots no demuestra por sí sola que las doce evidencias hayan sido verificadas y aceptadas en orden; cada gate conserva su propia autoridad y prueba.
 
 ## Arquitectura objetivo
 
 Mantener dos identidades explícitas:
 
 - `RoutePhaseId`: A1–A12, identidad estable de la fase canónica de producto.
-- `LifecycleContractId`: contratos históricos A1–A10, identidad estable de los contratos dossier/review.
+- `LifecycleContractId`: slots contractuales A1–A12; A1–A10 son dossier/review y A11/A12 son gates SCC especializados.
 
 Una fase canónica puede requerir varios contratos, servicios y evidencias. Un contrato puede contribuir evidencia a más de una fase. La relación debe expresarse en una matriz versionada de dependencias/evidencias, nunca por igualdad numérica.
 
