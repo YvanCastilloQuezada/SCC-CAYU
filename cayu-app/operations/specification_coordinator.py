@@ -72,7 +72,7 @@ def _typed_contribution(raw: Any) -> SpecificationContribution:
 def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any]:
     analysis = analyze_specification_bundle(bundle)
     if analysis.status == "BLOCKED":
-        raise SpecificationCoordinatorError(
+        raise SpecificationCoordinationError(
             "specification consistency analysis blocked convergence"
         )
     verification_cases = []
