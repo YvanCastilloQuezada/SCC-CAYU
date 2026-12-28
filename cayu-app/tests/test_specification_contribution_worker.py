@@ -372,6 +372,12 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
         }
     }
     environment = os.environ.copy()
+    from pathlib import Path
+    repository_root = Path(__file__).resolve().parents[2]
+    scc_source_root = repository_root / "packages" / "scc_governance" / "src"
+    environment["PYTHONPATH"] = (
+        str(scc_source_root) + os.pathsep + environment.get("PYTHONPATH", "")
+    )
     environment.update({
         "CAYU_DATABASE_URL": f"sqlite:///{cayu_database}",
         "SCC_CAYU_E2E_DATA_DIR": str(data_root),
