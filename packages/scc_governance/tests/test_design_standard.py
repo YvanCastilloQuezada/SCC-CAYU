@@ -786,3 +786,49 @@ def test_exact_design_artifact_retry_reuses_id_and_changed_content_versions(tmp_
         evidence_refs=["evidence:bundle:2"],
     )
     assert revised != first
+
+
+def test_design_artifact_readback_returns_content_and_verifies_persisted_digest(tmp_path):
+    import hashlib
+    import json
+    import sqlite3
+
+    db, project, store = setup(tmp_path)
+    content = {
+        "source_bundle_digest_sha256": "c" * 64,
+        "verification_status": "PLANNED_NOT_EXECUTED",
+        "requirements": [{"requirement_id": "REQ-001"}],
+    }
+    artifact_id = store.record_artifact(
+        project_id=project.project_id,
+        artifact_type="REQUIREMENTS_SPECIFICATION",
+        content=content,
+        owner_id="cayu-integration-principal",
+        evidence_refs=["evidence:bundle:01"],
+    )
+
+    recovered = DesignStandardStore(db).get_artifact(artifact_id=artifact_id)
+    assert recovered["artifact_id"] == artifact_id
+    assert recovered["project_id"] == project.project_id
+    assert recovered["artifact_type"] == "REQUIREMENTS_SPECIFICATION"
+    assert recovered["content"] == content
+    assert recovered["evidence_refs"] == ["evidence:bundle:01"]
+    assert recovered["review_status"] == "DRAFT"
+    assert recovered["content_digest_sha256"] == hashlib.sha256(
+        json.dumps(content, ensure_ascii=False, sort_keys=True,
+                   separators=(",", ":"), allow_nan=False).encode("utf-8")
+    ).hexdigest()
+
+    with sqlite3.connect(db) as conn:
+        conn.execute(
+            "UPDATE design_artifacts SET content_digest=? WHERE artifact_id=?",
+            ("0" * 64, artifact_id),
+        )
+    with pytest.raises(ConflictError, match="content digest verification failed"):
+        DesignStandardStore(db).get_artifact(artifact_id=artifact_id)
+
+
+def test_design_artifact_readback_rejects_unknown_id(tmp_path):
+    _, _, store = setup(tmp_path)
+    with pytest.raises(NotFoundError, match="design artifact not found"):
+        store.get_artifact(artifact_id="missing-artifact")
