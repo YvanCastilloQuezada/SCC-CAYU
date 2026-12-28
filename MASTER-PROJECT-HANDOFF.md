@@ -3437,3 +3437,20 @@ No ampliar `design:submit`, no permitir que un workload marque fases READY, no c
 5. Ejecutar E2E multiproceso del handoff A6/A7 y dejar A8–A12 fuera del alcance de este incremento.
 
 PR #1 sigue abierta y Draft. Producción y dispatch permanecen deshabilitados.
+## Preflight transaccional lógico de aceptación A12 — 2026-12-28
+
+Se cerró la ventana en la que POST /v1/design/acceptance podía persistir ACCEPTED y luego fallar al cerrar A12. Antes de escribir la aceptación, la API ejecuta preflight_route_a_acceptance() en modo read-only para Route A.
+
+El preflight exige:
+- Snapshot Route A existente y digest exacto;
+- evidencia de aceptación ligada al mismo Snapshot;
+- un único A11 persistido, READY y con digest íntegro, que resuelva proyecto/request;
+- A10 y A11 ACCEPTED en el ledger para ese mismo proyecto/request y A11 ligado al Snapshot/autorización exactos;
+- autorización e intent CAYU pertenecientes al proyecto, Snapshot y autorización exactos;
+- verificación persistida para ese mismo ámbito;
+- separación entre verificador de ejecución, aceptador SCC y verificador QCID;
+- QCID persistido con referencia cayu-evidence:<intent_id>, digest válido y evidencia de aceptación exactamente derivada de la verificación.
+
+Si falla cualquier condición, la API rechaza la solicitud antes de llamar DesignStandardStore.accept(). Para rutas distintas de A, el preflight retorna sin aplicar las reglas A12. Después de la escritura se conserva finalize_route_a_acceptance() como cierre durable/readback de A12; el preflight no reemplaza ni autoriza ese cierre.
+
+Se añadió prueba API que inyecta un fallo de preflight y verifica que no se invocan ni la escritura de aceptación ni el finalizador. Los tests se han añadido al branch; el CI del HEAD resultante aún debe verificarse. No declarar A12 cerrado ni habilitar producción hasta confirmar el run.
