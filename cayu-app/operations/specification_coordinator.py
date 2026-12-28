@@ -34,6 +34,10 @@ class SpecificationCoordinationError(RuntimeError):
     """The complete Director plan could not be assembled and durably published."""
 
 
+# Backwards-compatible alias retained for existing coordinator callers/tests.
+SpecificationCoordinatorError = SpecificationCoordinationError
+
+
 def _status(task: Any) -> str:
     value = getattr(task, "status", None)
     return str(getattr(value, "value", value)).lower()
