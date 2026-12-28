@@ -75,6 +75,9 @@ def adapt_route_a_blueprint(
                 else "NON_FUNCTIONAL"
             ),
             evidence_refs=item.source_refs,
+            verification_method=item.verification_method,
+            component_refs=item.component_refs,
+            depends_on=item.depends_on,
         )
         for item in source_requirements
     )
