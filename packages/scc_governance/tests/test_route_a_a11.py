@@ -351,6 +351,30 @@ def test_a8_authorization_succeeds_with_a1_to_a7_accepted():
     )
     assert projection.digest == auth.snapshot_digest_sha256
     assert projection.status == "AUTHORIZED"
+    replay = authorize_route_a_execution(
+        database=database,
+        project_id=ctx["project"].project_id,
+        request_id="route-a-a11-request-001",
+        snapshot_id=ctx["snapshot"]["snapshot_id"],
+        plan_id=ctx["plan"].plan_id,
+        task_id=ctx["task"].task_id,
+        principal_id="scc-owner",
+        idea="Authorize the exact Snapshot for Route A execution.",
+        policy_version="scc-route-a-a11-v1",
+        max_tokens=100000,
+        max_cost_microunits=1000000,
+        allowed_actions=("opportunity.evaluate",),
+        allowed_motor_ids=("cayu",),
+        authorization_idempotency_key="route-a-a11-auth-002",
+    )
+    assert replay.authorization_id == auth.authorization_id
+    import sqlite3
+    with sqlite3.connect(database) as conn:
+        authorization_count = conn.execute(
+            "SELECT COUNT(*) FROM execution_authorizations WHERE project_id=? AND snapshot_id=?",
+            (ctx["project"].project_id, ctx["snapshot"]["snapshot_id"]),
+        ).fetchone()[0]
+    assert authorization_count == 1
 
 
 def test_a8_authorization_rejects_missing_snapshot():
