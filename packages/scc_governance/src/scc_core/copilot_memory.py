@@ -178,11 +178,16 @@ class CopilotMemoryStore:
             ).fetchone() is None:
                 raise NotFoundError("SCC project not found")
             if request_id is not None:
-                row = conn.execute(
-                    """SELECT lifecycle_route,status,content_json,content_digest_sha256
-                       FROM scc_project_intakes WHERE project_id=? AND request_id=?""",
-                    (project_id, request_id.strip()),
-                ).fetchall()
+                try:
+                    row = conn.execute(
+                        """SELECT lifecycle_route,status,content_json,content_digest_sha256
+                           FROM scc_project_intakes WHERE project_id=? AND request_id=?""",
+                        (project_id, request_id.strip()),
+                    ).fetchall()
+                except sqlite3.OperationalError as exc:
+                    if "no such table: scc_project_intakes" in str(exc):
+                        raise NotFoundError("selected SCC project request not found") from None
+                    raise
                 if len(row) != 1:
                     raise NotFoundError("selected SCC project request not found")
                 try:
@@ -468,4 +473,4 @@ class SCCCopilotSessionService:
                 )
             else:
                 self._memory.append_message(session_id=session_id, principal_id=principal_id, role="assistant", content=response.content)
-        return responsee
+        return response
