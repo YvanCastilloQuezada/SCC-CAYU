@@ -392,21 +392,80 @@ def test_worker_readiness_wait_accepts_marker_after_preflight(tmp_path):
 
 def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path):
     """Run one pre-authorized opportunity through independent SCC/CAYU/worker processes."""
+    import json
+    import os
+
+    from scc_core.dev_identity import DevelopmentIdentityProvider
+    from scc_core.e2e_fixture import prepare_governed_e2e_fixture
     from e2e_support.orchestrator import (
         ThreeProcessHarness,
         run_scc_governed_opportunity_http_cycle,
     )
 
-    context = _prepare_three_process_fixture(tmp_path)
-    fixture = context["fixture"]
-    environment = context["environment"]
-    service_token = context["service_token"]
-    human_token = context["human_token"]
-    cayu_token = context["cayu_token"]
-    ready_file = context["ready_file"]
-    scc_database = context["scc_database"]
-    cayu_database = context["cayu_database"]
-    data_root = context["data_root"]
+    scc_database = tmp_path / "scc.sqlite3"
+    cayu_database = tmp_path / "cayu.sqlite3"
+    data_root = tmp_path / "cayu-data"
+    ready_file = tmp_path / "worker.ready"
+    service_token = "three-process-e2e-service-token-32-bytes"
+    workload_secret = "three-process-e2e-workload-secret-32-bytes"
+    cayu_token = "three-process-e2e-cayu-dispatch-token"
+    human_password = "scc-e2e-human-password-2026"
+
+    # Prepare the sole authorization, Snapshot and intent before SCC HTTP starts.
+    fixture = prepare_governed_e2e_fixture(scc_database)
+    password_hash = DevelopmentIdentityProvider.hash_password(human_password)
+    users = {
+        "e2e-owner": {
+            "password_hash": password_hash,
+            "principal_id": "e2e-owner",
+            "permissions": ["execution:dispatch", "execution:reconcile"],
+        }
+    }
+    idp_secret = "three-process-e2e-development-idp-secret-32-bytes"
+    identity_provider = DevelopmentIdentityProvider(
+        secret=idp_secret,
+        users=users,
+        issuer="scc-e2e",
+        audience="scc-e2e-http",
+        token_ttl_seconds=900,
+    )
+    human_token = identity_provider.authenticate("e2e-owner", human_password)
+
+    environment = os.environ.copy()
+    environment.update({
+        "SCC_ENVIRONMENT": "development",
+        "SCC_CAYU_DEBUG_DISPATCH_ERRORS": "true",
+        "SCC_DISPATCH_DEBUG_ERRORS": "true",
+        "SCC_DEV_IDP_ENABLED": "true",
+        "SCC_DEV_IDP_SECRET": idp_secret,
+        "SCC_DEV_IDP_USERS_JSON": json.dumps(users),
+        "SCC_DEV_IDP_ISSUER": "scc-e2e",
+        "SCC_DEV_IDP_AUDIENCE": "scc-e2e-http",
+        "SCC_DEV_IDP_TOKEN_TTL_SECONDS": "900",
+        "SCC_DATABASE_PATH": str(scc_database),
+        "SCC_API_BEARER_TOKEN": service_token,
+        "SCC_WORKLOAD_TOKEN_KEYS": json.dumps({
+            "e2e-key": {
+                "secret": workload_secret,
+                "issuer": "scc-workloads",
+                "principal_id": "cayu-worker",
+                "motor_id": "cayu-028",
+                "permissions": ["execution:worker"],
+            }
+        }),
+        "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
+        "SCC_CAYU_E2E_DATA_DIR": str(data_root),
+        "SCC_CAYU_E2E_WORKER_READY_FILE": str(ready_file),
+        "CAYU_DATABASE_URL": f"sqlite:///{cayu_database}",
+        "CAYU_SCC_DISPATCH_TOKEN": cayu_token,
+        "SCC_API_TIMEOUT_SECONDS": "3",
+        "SCC_WORKLOAD_KEY_ID": "e2e-key",
+        "SCC_WORKLOAD_HMAC_SECRET": workload_secret,
+        "SCC_WORKLOAD_ISSUER": "scc-workloads",
+        "SCC_WORKLOAD_PRINCIPAL_ID": "cayu-worker",
+        "SCC_WORKLOAD_MOTOR_ID": "cayu-028",
+        "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
+    })
 
     with ThreeProcessHarness(environment=environment) as harness:
         environment["SCC_API_BASE_URL"] = f"http://127.0.0.1:{harness.ports['scc']}"
