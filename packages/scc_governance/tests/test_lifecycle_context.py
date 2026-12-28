@@ -424,7 +424,7 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
             )
             transition_body = {
                 "transition_id": "transition-c1", "idempotency_key": "transition-key-c1",
-                "decision_id": "decision-c1", "project_id": self.project.project_id,
+                "decision_id": "decision-c-1", "project_id": self.project.project_id,
                 "request_id": "request-001", "route": "C", "stage": 1,
                 "dossier_digest_sha256": dossier_digest,
                 "approval_record_digest_sha256": decision_digest,
