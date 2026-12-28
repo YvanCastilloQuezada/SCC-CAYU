@@ -187,6 +187,77 @@ def finalize_route_a_execution(
     )
 
 
+
+def finalize_route_a_acceptance(
+    *,
+    database: str,
+    snapshot_id: str,
+    snapshot_digest: str,
+    acceptance_id: str,
+    acceptor_principal: AuthenticatedPrincipal,
+) -> RouteAA12Acceptance:
+    """Resolve Route A request scope from persisted A11 evidence after HTTP acceptance.
+
+    The client does not supply project_id, request_id, authorization_id or
+    intent_id. Those values are recovered from immutable SCC records and then
+    cross-checked by finalize_route_a_execution().
+    """
+    design = DesignStandardStore(database)
+    acceptance = design.get_acceptance(acceptance_id=acceptance_id)
+    if (
+        acceptance["snapshot_id"] != snapshot_id
+        or acceptance["snapshot_digest"] != snapshot_digest
+        or acceptance["result"] != "ACCEPTED"
+        or acceptance["accepted_by"] != acceptor_principal.principal_id
+    ):
+        raise ConflictError("HTTP acceptance readback does not match the authenticated acceptor and Snapshot")
+    evidence = acceptance["evidence"]
+    required = {"authorization_id", "intent_id", "verification_id"}
+    if not isinstance(evidence, dict) or not required.issubset(evidence):
+        raise ValidationError("persisted acceptance evidence lacks A12 execution references")
+
+    # A11 is the authoritative bridge from Snapshot/authorization to the
+    # original Route A request. Resolve it from canonical phase evidence.
+    from contextlib import closing
+    import sqlite3
+    matches = []
+    with closing(sqlite3.connect(database)) as conn:
+        conn.row_factory = sqlite3.Row
+        rows = conn.execute(
+            "SELECT project_id,evidence_json,status FROM design_phase_evidence "
+            "WHERE route='A' AND phase=10"
+        ).fetchall()
+    for row in rows:
+        try:
+            a11 = json.loads(row["evidence_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            continue
+        if (
+            row["status"] == "READY"
+            and a11.get("snapshot_id") == snapshot_id
+            and a11.get("snapshot_digest") == snapshot_digest
+            and a11.get("authorization_id") == evidence["authorization_id"]
+            and isinstance(a11.get("request_id"), str)
+            and a11["request_id"].strip()
+        ):
+            matches.append((row["project_id"], a11["request_id"]))
+    if len(matches) != 1:
+        raise ConflictError("A12 cannot resolve a unique project/request from persisted A11 evidence")
+    project_id, request_id = matches[0]
+    return finalize_route_a_execution(
+        database=database,
+        project_id=project_id,
+        request_id=request_id,
+        snapshot_id=snapshot_id,
+        snapshot_digest=snapshot_digest,
+        authorization_id=evidence["authorization_id"],
+        intent_id=evidence["intent_id"],
+        verification_id=evidence["verification_id"],
+        acceptance_id=acceptance_id,
+        acceptor_principal=acceptor_principal,
+    )
+
+
 def accept_route_a_execution(
     *,
     database: str,
