@@ -1038,3 +1038,7 @@ class LifecycleGovernanceService:
             return transition
         except GovernanceError:
             raise
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(
+                f"lifecycle transition evidence binding requires reconciliation: {exc}"
+            ) from exc
