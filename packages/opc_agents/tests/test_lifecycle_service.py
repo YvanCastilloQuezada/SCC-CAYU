@@ -453,3 +453,84 @@ def test_route_a_lifecycle_factory_wires_stage2_and_stage3_to_one_sqlite_databas
     assert isinstance(lifecycle.route_a_blueprint_store, SQLiteBlueprintStore)
     assert lifecycle.route_a_store.database == lifecycle.route_a_blueprint_store.database
     assert lifecycle.route_a_blueprint_store.database == str(database)
+
+
+def test_route_a_stage3_review_recovers_only_after_exact_human_transition(tmp_path):
+    from dataclasses import replace
+    from test_specification_route_adapters import _bundle
+    from test_product_blueprint import sample_input as blueprint_sample_input
+    from opc_agents.blueprint_store import SQLiteBlueprintStore
+    from opc_agents.product_blueprint import (
+        ArchitectureComponent, GateStatus, ReviewDecision, ViabilityAssessment,
+        record_blueprint_review,
+    )
+
+    stage2_lifecycle, persisted_stage2, stage2_decision, dossier = (
+        _approved_route_a_stage2_for_stage3(tmp_path)
+    )
+    database = stage2_lifecycle.governance_store.database
+    blueprint_store = SQLiteBlueprintStore(database)
+    lifecycle = LifecycleGovernanceService(
+        stage2_lifecycle.governance_store,
+        route_a_store=stage2_lifecycle.route_a_store,
+        route_a_blueprint_store=blueprint_store,
+    )
+    base = blueprint_sample_input()
+    native = replace(
+        base, project_id=dossier.project_id, request_id=dossier.request_id,
+        architecture=base.architecture + (
+            ArchitectureComponent("core", "Specialist requirement target", (), ()),
+        ),
+        preinvestment_dossier=None, preinvestment_review=None,
+        viability=ViabilityAssessment(
+            *(GateStatus(dossier.assessments[key]["status"])
+              for key in ("commercial", "technical", "legal", "financial")),
+            dossier.committee_recommendation, dossier.digest_sha256,
+        ),
+    )
+    blueprint = lifecycle.build_route_a_stage3_blueprint(
+        credential="owner", dossier_id=persisted_stage2["dossier_id"],
+        review_id=persisted_stage2["review_id"],
+        decision_id=stage2_decision.decision_id,
+        bundle=_bundle("A", dossier.project_id, dossier.request_id),
+        native_input=native,
+    )
+    lifecycle.persist_route_a_stage3_blueprint(
+        blueprint_id="BP-LIFECYCLE-STAGE3", blueprint=blueprint,
+    )
+    review = record_blueprint_review(
+        blueprint, review_id="REV-LIFECYCLE-STAGE3",
+        decision=ReviewDecision.ACCEPTED, reviewer_ref="human:owner",
+        reviewed_digest_sha256=blueprint.digest_sha256,
+    )
+    lifecycle.persist_route_a_stage3_review(
+        blueprint_id="BP-LIFECYCLE-STAGE3", review=review,
+    )
+    decision = lifecycle.governance_store.record_decision(
+        credential="owner", decision_id="DEC-LIFECYCLE-STAGE3",
+        idempotency_key="decision-lifecycle-stage3",
+        project_id=blueprint.project_id, request_id=blueprint.request_id,
+        route="A", stage=3, dossier_digest_sha256=blueprint.digest_sha256,
+        decision="APPROVED", rationale="Human SCC approval of the exact Stage 3 blueprint.",
+    )
+    lifecycle.advance(
+        credential="owner", route="A", dossier=blueprint, review=review,
+        decision_id=decision.decision_id, transition_id="TR-LIFECYCLE-STAGE3",
+        idempotency_key="transition-lifecycle-stage3",
+    )
+    lifecycle.bind_route_a_stage3_review_to_decision(
+        credential="owner", review_id=review.review_id,
+        decision_id=decision.decision_id,
+    )
+    reopened = LifecycleGovernanceService(
+        lifecycle.governance_store,
+        route_a_store=lifecycle.route_a_store,
+        route_a_blueprint_store=SQLiteBlueprintStore(database),
+    )
+    recovered_blueprint, recovered_review = reopened.resolve_approved_route_a_stage3(
+        credential="owner", blueprint_id="BP-LIFECYCLE-STAGE3",
+        review_id=review.review_id, decision_id=decision.decision_id,
+    )
+    assert recovered_blueprint == blueprint
+    assert recovered_review == review
+    assert recovered_blueprint.funding_authorized is False
