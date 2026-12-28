@@ -2783,3 +2783,25 @@ Se corrigió el fixture para simular una alteración externa controlada: retirar
 Estado: corrección publicada; no hay todavía un workflow asociado al nuevo HEAD. El run anterior mantiene CAYU App en ejecución en la última consulta; SCC Governance falló por el fixture anterior; OPC Agents y SCC Container pasaron. No atribuir el resultado del run anterior al commit de corrección.
 
 Restricción operativa: el trabajo del proyecto y sus artefactos versionados permanecen en el árbol canónico del repositorio y sus directorios definitivos. No se crean carpetas `TMP`, archivos auxiliares temporales ni entregables fuera de la raíz del proyecto. Los runners administrados de GitHub Actions pueden usar su propio espacio efímero interno; eso no es un directorio ni un artefacto del repositorio.
+
+
+## CI confirmado — readback autenticado de Design Artifact (2026-12-28)
+
+- Commit validado: `72efbd4fad2ee8b48babea3826ec80073b6b28d3`.
+- Workflow: `52238598131` (Tests, run #3617).
+- Resultado: 4/4 jobs SUCCESS: SCC Governance, OPC Agents, SCC Container y CAYU App.
+- CAYU App completó `cayu check`, `pytest` y OPC ArtifactStore adapter tests.
+- La corrección del test de readback inyecta una instancia SCCDispatchClient simulada con `get_design_artifact`; no cambia el contrato productivo ni relaja el readback autenticado.
+- Este resultado acredita CI del commit exacto. No acredita deployment ni E2E del ciclo empresarial.
+
+### Brecha vigente: conexión de Specification Engineering con Route A
+
+La inspección del HEAD confirma:
+
+1. `project_intake.py` define doce fases Route A; A6 es `DEFINICION_PRODUCTO_REQUISITOS`, A7 es `DISENO_UX_UI_ARQUITECTURA`, A8–A10 cubren controles, revisión y baseline.
+2. `LifecycleGovernanceService` mantiene contratos históricos y decisiones SCC; no consume el plan de especificación ni debe convertirse en ejecutor.
+3. `DesignStandardStore.record_phase()` persiste evidencia de un esqueleto de doce fases, pero sus estados READY/BLOCKED/NOT_APPLICABLE no equivalen por sí solos a aceptación empresarial ni a una transición autenticada del ciclo completo.
+4. Los endpoints Project Director observados son read models/gestión de plan. El endpoint `/v1/lifecycle/preparations` está restringido expresamente a `PREPARACION_ENCARGO`; no es el evento de entrada de A6/A7.
+5. `compile_and_execute_specification_engineering()` está disponible en CAYU, pero no se ha identificado un consumidor real de la transición A6/A7 que lo invoque con contexto canónico y evidencia aprobada.
+
+**Decisión:** no añadir un segundo ledger, no ampliar `advance()` con ejecución y no disparar trabajo desde `build_app()`. El siguiente cambio de código debe realizarse en el propietario real de la transición de definición/diseño, con contexto recuperado desde SCC/Project Director y plan compilado por Agent Director; CAYU ejecuta las contribuciones existentes. La salida permanece pendiente de revisión SCC; sin Snapshot, autorización ni dispatch automático.
