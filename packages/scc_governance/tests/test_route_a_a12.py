@@ -458,3 +458,142 @@ def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, 
                 "scc-acceptor", frozenset({"design:accept"}), "trusted-test-issuer"
             ),
         )
+
+
+def test_http_acceptance_scope_resolves_from_unique_digest_verified_a11(tmp_path, monkeypatch):
+    import json
+    import sqlite3
+    from types import SimpleNamespace
+
+    database = str(tmp_path / "http-a12.sqlite3")
+    a11 = {
+        "snapshot_id": "snapshot-http",
+        "snapshot_digest": "c" * 64,
+        "authorization_id": "authorization-http",
+        "request_id": "request-http",
+    }
+    a11_digest = route_a_a12._canonical_digest(a11)
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "CREATE TABLE design_snapshots (snapshot_id TEXT PRIMARY KEY, project_id TEXT, route TEXT, digest TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE design_phase_evidence (project_id TEXT, route TEXT, phase INTEGER, status TEXT, evidence_json TEXT, evidence_digest TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO design_snapshots VALUES (?, ?, ?, ?)",
+            ("snapshot-http", "project-http", "A", "c" * 64),
+        )
+        conn.execute(
+            "INSERT INTO design_phase_evidence VALUES (?, ?, ?, ?, ?, ?)",
+            ("project-http", "A", 10, "READY", json.dumps(a11), a11_digest),
+        )
+
+    class PersistedAcceptance:
+        def __init__(self, database):
+            self.database = database
+
+        def get_acceptance(self, *, acceptance_id):
+            assert acceptance_id == "acceptance-http"
+            return {
+                "snapshot_id": "snapshot-http",
+                "snapshot_digest": "c" * 64,
+                "result": "ACCEPTED",
+                "accepted_by": "scc-acceptor",
+                "evidence": {
+                    "authorization_id": "authorization-http",
+                    "intent_id": "intent-http",
+                    "verification_id": "verification-http",
+                },
+            }
+
+    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedAcceptance)
+    captured = {}
+
+    def capture_finalizer(**kwargs):
+        captured.update(kwargs)
+        return SimpleNamespace(
+            verification_id=kwargs["verification_id"],
+            acceptance_id=kwargs["acceptance_id"],
+            phase_evidence_id="phase-evidence-http",
+            phase_digest_sha256="d" * 64,
+        )
+
+    monkeypatch.setattr(route_a_a12, "finalize_route_a_execution", capture_finalizer)
+    principal = AuthenticatedPrincipal(
+        "scc-acceptor", frozenset({"design:accept"}), "trusted-test-issuer"
+    )
+    result = route_a_a12.finalize_route_a_acceptance(
+        database=database,
+        snapshot_id="snapshot-http",
+        snapshot_digest="c" * 64,
+        acceptance_id="acceptance-http",
+        acceptor_principal=principal,
+    )
+    assert captured["project_id"] == "project-http"
+    assert captured["request_id"] == "request-http"
+    assert captured["authorization_id"] == "authorization-http"
+    assert captured["intent_id"] == "intent-http"
+    assert captured["verification_id"] == "verification-http"
+    assert result.phase_evidence_id == "phase-evidence-http"
+
+
+def test_http_acceptance_scope_rejects_tampered_or_ambiguous_a11(tmp_path, monkeypatch):
+    import json
+    import sqlite3
+
+    database = str(tmp_path / "http-a12-invalid.sqlite3")
+    a11 = {
+        "snapshot_id": "snapshot-http",
+        "snapshot_digest": "c" * 64,
+        "authorization_id": "authorization-http",
+        "request_id": "request-http",
+    }
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "CREATE TABLE design_snapshots (snapshot_id TEXT PRIMARY KEY, project_id TEXT, route TEXT, digest TEXT)"
+        )
+        conn.execute(
+            "CREATE TABLE design_phase_evidence (project_id TEXT, route TEXT, phase INTEGER, status TEXT, evidence_json TEXT, evidence_digest TEXT)"
+        )
+        conn.execute(
+            "INSERT INTO design_snapshots VALUES (?, ?, ?, ?)",
+            ("snapshot-http", "project-http", "A", "c" * 64),
+        )
+        conn.execute(
+            "INSERT INTO design_phase_evidence VALUES (?, ?, ?, ?, ?, ?)",
+            ("project-http", "A", 10, "READY", json.dumps(a11), "0" * 64),
+        )
+
+    class PersistedAcceptance:
+        def __init__(self, database):
+            self.database = database
+
+        def get_acceptance(self, *, acceptance_id):
+            return {
+                "snapshot_id": "snapshot-http",
+                "snapshot_digest": "c" * 64,
+                "result": "ACCEPTED",
+                "accepted_by": "scc-acceptor",
+                "evidence": {
+                    "authorization_id": "authorization-http",
+                    "intent_id": "intent-http",
+                    "verification_id": "verification-http",
+                },
+            }
+
+    monkeypatch.setattr(route_a_a12, "DesignStandardStore", PersistedAcceptance)
+    monkeypatch.setattr(
+        route_a_a12, "finalize_route_a_execution",
+        lambda **kwargs: pytest.fail("must not finalize from tampered A11"),
+    )
+    with pytest.raises(ConflictError, match="unique project/request"):
+        route_a_a12.finalize_route_a_acceptance(
+            database=database,
+            snapshot_id="snapshot-http",
+            snapshot_digest="c" * 64,
+            acceptance_id="acceptance-http",
+            acceptor_principal=AuthenticatedPrincipal(
+                "scc-acceptor", frozenset({"design:accept"}), "trusted-test-issuer"
+            ),
+        )
