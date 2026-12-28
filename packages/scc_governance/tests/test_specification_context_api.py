@@ -250,7 +250,13 @@ def test_workload_cannot_submit_unapproved_artifact_types_or_missing_bundle_dige
     assert result["error"] == "forbidden"
 
     base["artifact_type"] = "UX_UI_DESIGN"
-    base["content"] = {"ux": "No provenance digest"}
+    base["content"] = {
+        "ux": "Task journeys",
+        "ui": "Component system",
+        "accessibility": "WCAG 2.2 AA",
+        "usability_validation": "Moderated test plan",
+        "design_system_refs": ["design-system:v1"],
+    }
     status, result = _request(
         app, base, path="/v1/design/artifacts", permissions={"design:submit"},
     )
