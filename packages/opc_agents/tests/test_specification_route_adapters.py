@@ -18,6 +18,8 @@ def _bundle(route="A", project_id="project-1", request_id="request-1"):
         source_refs=("evidence:source",),
         acceptance_criteria=("An automated test verifies the capability.",),
         verification_method="Automated integration test",
+        component_refs=("core",),
+        depends_on=(),
     )
     contribution = SpecificationContribution(
         contract=SpecificationContribution.CONTRACT,
@@ -322,4 +324,7 @@ def test_route_a_adapter_builds_blueprint_with_approved_native_preinvestment_cha
     assert blueprint.requirements[0]["requirement_id"] == "FR-101"
     assert blueprint.requirements[0]["priority"] == "MUST"
     assert "evidence:source" in blueprint.requirements[0]["evidence_refs"]
+    assert blueprint.requirements[0]["verification_method"] == "Automated integration test"
+    assert blueprint.requirements[0]["component_refs"] == ["core"]
+    assert blueprint.requirements[0]["depends_on"] == []
     assert blueprint.funding_authorized is False
