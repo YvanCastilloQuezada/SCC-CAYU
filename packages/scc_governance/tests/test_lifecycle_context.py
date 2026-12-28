@@ -516,6 +516,13 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
                     ),
                 )
 
+        self.plan = self.director.create_plan_revision(
+            self.objective.objective_id,
+            [PlannedTask(task_id=self.task.task_id, priority=80)],
+            request_id="request-001",
+        )
+        self.plan = self.director.publish_plan_revision(self.plan.plan_id)
+
     def test_assembles_digest_bound_a6_specification_context_from_scc_sources(self):
         self._seed_route_a_specification_scope(accepted_through=5)
         envelope = self.assembler.assemble_specification_context(
@@ -632,6 +639,92 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
                 task_id=self.task.task_id,
                 target_phase_id="A6",
             )
+
+
+    def test_specification_context_rejects_project_plan_reuse_for_another_request(self):
+        self._seed_route_a_specification_scope(accepted_through=5)
+        database = Path(self.temp.name) / "scc.sqlite3"
+        phase_names = [
+            "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
+            "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+            "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
+            "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
+            "VERIFICACION_ACEPTACION_OPERACION",
+        ]
+        intake = {
+            "project_id": self.project.project_id,
+            "request_id": "request-002",
+            "lifecycle_route": "A",
+            "status": "ROUTE_SELECTED",
+            "lifecycle_phases": phase_names,
+        }
+        encoded = json.dumps(intake, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        with sqlite3.connect(database) as db:
+            db.execute(
+                "INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?)",
+                (self.project.project_id, "request-002", "A", "ROUTE_SELECTED", encoded, digest),
+            )
+            for index in range(1, 6):
+                db.execute(
+                    "INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)",
+                    (
+                        self.project.project_id, "request-002", f"A{index}", "ROUTE_A",
+                        "ACCEPTED", f"{index:064x}", "scc-reviewer",
+                        f"2026-12-28T02:{index:02d}:00+00:00",
+                    ),
+                )
+        with self.assertRaisesRegex(
+            LifecycleContextError,
+            "not bound to the exact project/request intake",
+        ):
+            self.assembler.assemble_specification_context(
+                principal_id="principal-owner",
+                project_id=self.project.project_id,
+                request_id="request-002",
+                objective_id=self.objective.objective_id,
+                plan_id=self.plan.plan_id,
+                task_id=self.task.task_id,
+                target_phase_id="A6",
+            )
+
+    def test_project_director_request_scoped_plan_requires_persisted_intake(self):
+        with self.assertRaisesRegex(
+            Exception,
+            "request-scoped plan requires a persisted SCC project intake",
+        ):
+            self.director.create_plan_revision(
+                self.objective.objective_id,
+                [PlannedTask(task_id=self.task.task_id, priority=80)],
+                request_id="missing-request",
+            )
+
+    def test_project_director_schema_v1_migrates_request_binding_column(self):
+        legacy_database = Path(self.temp.name) / "legacy-director.sqlite3"
+        with sqlite3.connect(legacy_database) as db:
+            db.execute("CREATE TABLE director_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)")
+            db.execute("INSERT INTO director_meta VALUES('schema_version','1')")
+            db.execute("""CREATE TABLE plan_revisions (
+                plan_id TEXT PRIMARY KEY,
+                objective_id TEXT NOT NULL,
+                project_id TEXT NOT NULL,
+                revision INTEGER NOT NULL,
+                status TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                published_at TEXT,
+                ordered_task_ids_json TEXT NOT NULL,
+                waves_json TEXT NOT NULL,
+                dependency_count INTEGER NOT NULL
+            )""")
+        ProjectDirectorStore(legacy_database)
+        with sqlite3.connect(legacy_database) as db:
+            columns = {row[1] for row in db.execute("PRAGMA table_info(plan_revisions)")}
+            version = db.execute(
+                "SELECT value FROM director_meta WHERE key='schema_version'"
+            ).fetchone()[0]
+        self.assertIn("request_id", columns)
+        self.assertEqual(version, "2")
 
 
 if __name__ == "__main__":
