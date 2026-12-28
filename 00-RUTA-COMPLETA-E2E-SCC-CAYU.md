@@ -2746,6 +2746,29 @@ Después de completar la corrida SCC HTTP → CAYU HTTP → worker nativo, el te
 
 La segunda corrida exige recuperar las identidades originales de task, intent y autorización; el intent debe continuar `SUCCEEDED`; el recibo de publicación y el digest del artefacto deben coincidir exactamente con la primera corrida. Cualquier nueva identidad o sustitución de evidencia hace fallar el test.
 
-**Límite de la prueba:** esta primera ampliación valida reinicio completo y replay después de una ejecución ya reconciliada. No simula todavía caída abrupta en mitad de una ejecución activa, expiración de lease con worker interrumpido ni recuperación de un acknowledgement perdido entre commit y respuesta. Esos escenarios no deben declararse cubiertos por este test.
+### Corrección de replay terminal
 
-**Estado de aceptación:** pendiente de CI sobre el commit que contiene esta ampliación. No marcar recovery PASS hasta que el test real de tres procesos termine en verde en el mismo SHA.
+La primera ejecución de CI detectó que el harness intentaba reclamar una reconciliación ya completada. SCC rechazaba correctamente el intento porque el intent estaba en estado `SUCCEEDED`, fuera de los estados reclamables.
+
+Se corrigió `cayu-app/e2e_support/orchestrator.py`: cuando el readback confirma `SUCCEEDED`, la segunda corrida conserva el replay exacto y la lectura de la tarea/artefacto, pero no vuelve a invocar `/reconcile` ni solicita un segundo claim. No se relajó la máquina de estados de SCC ni se alteró la autorización.
+
+### Evidencia de CI
+
+- HEAD probado: `c66a416826cfef9e3848a43f633181b93cc07caf`.
+- Push workflow: [52294252752](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52294252752) — **4/4 SUCCESS**.
+- Pull request workflow: [52294263522](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52294263522) — **4/4 SUCCESS**.
+- CAYU App: `cayu check` SUCCESS; pytest **131 passed, 1 warning**; OPC ArtifactStore **4 passed**.
+- SCC Governance, OPC Agents y SCC Container: **SUCCESS** en ambos workflows.
+
+Las dos ejecuciones fueron redundantes para el mismo SHA. Se corrigió la clave de concurrencia del workflow para que push y pull_request del mismo branch compartan grupo y solo una suite permanezca activa. Esa corrección requiere su propia validación CI.
+
+### Límite y siguiente incremento
+
+Esta prueba acredita reinicio completo y replay después de una ejecución ya reconciliada. No acredita todavía:
+- Caída abrupta del worker durante una ejecución activa.
+- Expiración del lease y recuperación del mismo task mediante el mecanismo nativo de CAYU.
+- Recuperación de una interrupción entre publicación del artefacto y confirmación terminal de la tarea.
+
+La inspección del código encontró que el puente crea actualmente `TaskCreate` sin `restartable=True`; CAYU 0.28.0 lo interpreta como no reiniciable por defecto. Aunque el worker tiene habilitada la política de recuperación, esa configuración por sí sola no demuestra que esta tarea concreta pueda reiniciarse. El siguiente incremento debe probar primero el contrato de reinicio de la tarea y su journal de workflow, antes de cambiar la configuración productiva.
+
+PR #1 permanece abierta, Draft y sin fusionar. No se habilita producción.
