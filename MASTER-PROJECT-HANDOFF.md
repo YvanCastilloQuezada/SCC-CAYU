@@ -3002,3 +3002,8 @@ Commits de código y pruebas: `2e344af1bcbc8152991ed51d3ed306a444772fd9`, `6dc75
 ### Corrección de parametrización de pruebas Route A — 2026-12-28
 
 CI del commit `63f65fa7da542a76e8107061b03e7e3b49fd85ad` encontró un error de colección preexistente en `test_route_a_ledger.py`: `@pytest.mark.parametrize("bad_digest", ...)` estaba asociado a la prueba de separación de actores, que no recibe ese argumento, en lugar de la prueba de digest canónico. Se movió el decorador a `test_route_a_rejects_noncanonical_phase_digest`; no se alteró lógica de producción ni el criterio de independencia. Corrección: `fc5f1e7b467160b5e48ebe11bf8d89453b48c9e7`. CI para este HEAD quedó encolado (run 3693) al verificarlo; resultado pendiente.
+
+
+### Correcciones CI: retorno de rutas Design y validación del ledger — 2026-12-28
+
+La ejecución #3697 pasó la colección y reportó 5 fallos (801 tests aprobados, 48 subtests): tres pruebas de validación de identidad invocaban `accept()` genérico con A12, pero ese entrypoint ahora bloquea correctamente A1–A12 antes de validar campos; las pruebas se ajustaron para probar validación de campos en `_accept_verified()`, la primitiva interna usada por gates especializados. Los otros dos fallos mostraron que las rutas `/v1/design/*` y QCID procesaban la operación pero luego caían en el router genérico y terminaban como 404. Se añadió retorno WSGI inmediato tras completar esas rutas, preservando autenticación, permisos y validaciones. Commits de código: `4a8bc59d15cd2cfbd949c9d78f0d1276fa133470` (retorno API) y `9899cee25799c5bb6220acf16fb9aed4c3229614` (prueba de validación). No se relajó el bloqueo A1–A12 ni la separación de actores. CI del HEAD posterior pendiente.
