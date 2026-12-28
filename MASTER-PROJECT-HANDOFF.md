@@ -1,14 +1,25 @@
 ## Estado de integración vigente — 2026-12-28
 
-Las quince capacidades transversales y de plataforma están declaradas **implementadas e integradas** en la línea canónica. La matriz y los límites de aceptación están centralizados en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección “Estado consolidado de capacidades”. No se deben reabrir como diseños pendientes ni duplicar sus motores.
+Las quince capacidades transversales y de plataforma permanecen integradas en la línea canónica. La matriz y sus límites están centralizados en `00-SCC-CAYU-REFINAL.md`. No se deben reconstruir ni duplicar sus motores.
 
-**Recovery ya demostrado:** la E2E gobernada de tres procesos y el reinicio completo con replay exacto pasaron CI 4/4 en el commit `c66a416826cfef9e3848a43f633181b93cc07caf`. CAYU App aprobó `cayu check`, 131 pruebas y 4 pruebas del adaptador ArtifactStore.
+**Recovery después de ejecución completada:** la E2E gobernada de tres procesos y el reinicio completo con replay exacto pasaron CI 4/4 en el commit `c66a416826cfef9e3848a43f633181b93cc07caf`. Esto demuestra recuperación/replay de una ejecución ya terminada, no una caída abrupta de worker durante una ejecución activa.
 
-**Límite contractual de CAYU 0.28.0:** la recuperación de un worker perdido exige una tarea reiniciable, pero el contrato nativo `TaskCreationOperation` rechaza expresamente `restartable=True`. El intento de combinar ambas capacidades fue retirado; no se modificó la creación gobernada ni se introdujo una vía paralela. La recuperación activa sigue pendiente de una extensión upstream compatible con el recibo exacto de creación.
+**Recovery durante ejecución activa:** sigue pendiente. CAYU 0.28.0 rechaza `restartable=True` en `TaskCreationOperation`; no se ha eludido el contrato ni se ha creado una vía paralela. Este gate sigue siendo obligatorio antes de cerrar la E2E empresarial.
 
-**Siguiente gate:** registrar y resolver ese gap en el contrato CAYU 0.28.0; después diseñar una prueba de conformidad aislada en CAYU y solo entonces reintroducir la E2E de pérdida activa. No usar SQL directo, no mutar la tarea después de crearla y no crear una segunda identidad.
+**Continuidad inmediata del expediente 76 — Project Director → A6/A7:** se incorporó el contrato de contexto `scc.specification.context.v1` al `LifecycleContextAssembler` existente y la lectura workload `POST /v1/specification/context`. Verifica el intake request-scoped, el digest, el progreso A1–A12 y que la fase solicitada sea la siguiente fase pendiente con todos sus predecesores aceptados. Usa los stores SCC existentes y no escribe evidencia ni acepta fases.
 
-**Distinción obligatoria:** integración de código no equivale a E2E empresarial aceptada. La Ruta A A1–A12, la convergencia operativa de B/C y la E2E empresarial SCC → CAYU → SCC siguen como gates. Producción permanece deshabilitada.
+**Handoff CAYU:** `SCCDispatchClient.get_specification_context()` consume el endpoint con identidad HMAC. `compile_and_execute_specification_engineering_from_scc()` verifica los digests y el alcance exacto antes de reutilizar Agent Director y el coordinador CAYU. La ejecución desde este entrypoint está limitada a A6 y publica el artefacto actual `REQUIREMENTS_SPECIFICATION` en DRAFT. A7 puede resolver contexto, pero su publicación tipada UX/UI, arquitectura y ADR todavía no está conectada; se rechaza deliberadamente para no etiquetarla como requisitos.
+
+**Permiso de despliegue:** el principal workload debe recibir explícitamente `specification:context:read` en `SCC_WORKLOAD_TOKEN_KEYS`. No se concede automáticamente ni se modifica ningún secreto. El endpoint no crea Snapshot, autorización, dispatch ni aceptación.
+
+**Pendiente de integración runtime:** el entrypoint CAYU está expuesto desde `cayu-app/app.py`, pero todavía falta conectar un caller de ciclo de vida que lo invoque al alcanzar A6. También faltan la publicación de todos los artefactos tipados A6/A7, el binding de sus evidencias a los contratos de fase y la E2E multiproceso de aceptación.
+
+**Siguiente trabajo inmediato:** cerrar CI del HEAD que contiene el contrato/API/cliente/handoff; después conectar el caller real del Project Director, completar el mapeo tipado A6/A7 y la trazabilidad requisito → tarea → verificación → ejecución → evidencia → revisión SCC. Mantener la aceptación independiente.
+
+**Gates antes de producción:** recuperación ante interrupción activa, E2E Ruta A A1–A12, convergencia contractual y operativa B/C y E2E empresarial SCC → CAYU → SCC. Producción permanece deshabilitada.
+
+PR #1 sigue abierta, Draft, mergeable y sin fusionar a `main`.
+
 
 # MASTER PROJECT HANDOFF — SCC-CAYU
 
