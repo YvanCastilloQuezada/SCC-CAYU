@@ -216,3 +216,10 @@ Se incorpora `CopilotMemoryStore.get_turn(session_id, principal_id, idempotency_
 `complete_turn` ahora exige que una repetición de cierre sobre un turno `COMPLETED` aporte exactamente la misma respuesta persistida. Un contenido distinto produce conflicto en lugar de tratarse como éxito silencioso. Esto protege la inmutabilidad del resultado idempotente.
 
 **No equivale a recuperación automática:** el estado `RUNNING` continúa sin mecanismo de takeover. La inspección permite diagnóstico; no prueba que el proveedor de inferencia no haya completado la solicitud. Una futura operación de resolución debe ser explícita, auditada y separada del camino de replay HTTP.
+### 11.2 Resolución del progreso de ciclo para Copilot — bloqueada por evidencia
+
+La auditoría del 2026-12-28 confirma que el intake acredita la ruta seleccionada, no la fase actual. `lifecycle_transitions.stage` acredita una transición aprobada bajo un contrato histórico; no se convierte automáticamente en `RoutePhaseId`. En particular, la cardinalidad A1–A12 del ledger no subsana que `LifecycleGovernanceService` solo componga contratos históricos A1–A10.
+
+`LifecycleContextAssembler.resolve_preparation_route()` es específico de la preparación empresarial en etapa 8 y no debe reutilizarse como resolvedor general.
+
+Por tanto, el sobre `COPILOT_QUERY_REQUESTED` no debe recibir una fase actual inferida. El futuro resolvedor debe distinguir `selected_route_id`, `last_approved_lifecycle_contract_stage`, `current_route_phase_id` y `enterprise_stage`; los dos últimos solo se rellenan cuando la evidencia canónica y el mapping exacto los justifican. Hasta completar la correlación de intake, dossier, review, decisión, transición y replanificación, el productor Copilot permanece pendiente.
