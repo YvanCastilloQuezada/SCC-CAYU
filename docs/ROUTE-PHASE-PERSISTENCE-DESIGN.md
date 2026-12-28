@@ -204,3 +204,35 @@ La implementación reutiliza el límite de identidad existente: SCC valida un to
 La adaptación de autorización CAYU ahora exige ese `claim_owner` en el intent canónico y lo expone como `workload_identity_ref`. El recibo v2 transporta el valor; el verificador SCC no confía en él aisladamente, sino que lo coteja con `submission_worker_id` recuperado del evento inmutable de runtime submission. El digest de evidencia incorpora esa identidad. La verificación falla cerrada ante ausencia o formato inválido del owner y ante receipt con identidad distinta.
 
 Esto cierra la correlación lógica del recibo con el workload autenticado que reclamó el intent, bajo el supuesto de que las credenciales HMAC y el servicio SCC están desplegados en un entorno confiable. No demuestra protección de secretos en el host, rotación/revocación operativa de claves ni ejecución E2E cross-process en el entorno de destino. Mantener esos gates abiertos hasta disponer de evidencia real.
+
+
+## 11. Auditoría de fuente de progreso para contexto Copilot (2026-12-28)
+
+Se inspeccionó el HEAD de `feature/opc-agent-catalog-v1` antes de proponer un resolvedor general de fase. La evidencia encontrada establece:
+
+- `lifecycle_transitions` es un ledger append-only con `project_id`, `request_id`, `route`, `stage`, `decision_id`, digest del dossier, digest de aprobación, actor y digest de transición. Su lectura por proyecto está expuesta por `LifecycleGovernanceStore.list_transitions()`.
+- `LifecycleGovernanceService` valida contratos históricos de transición. Su constructor exige contratos A1–A10 para Ruta A, B1–B7 para Ruta B y C1–C12 para Ruta C cuando C está configurada. El ledger admite cardinalidad 1–12 para A/B/C, pero esa capacidad de almacenamiento no demuestra que cada número sea una `RoutePhaseId` canónica.
+- `project_intake.py` conserva el catálogo seleccionado de fases A/B/C dentro del intake inmutable y digest-verificado. El intake no contiene un cursor de fase actual ni un estado por fase.
+- `LifecycleContextAssembler.resolve_preparation_route()` solo resuelve la fase de preparación de etapa empresarial 8: `ESPECIFICACION_LINEA_BASE` (A), `ARQUITECTURA_PLAN_OBJETIVO` (B) o `DESIGN_PACKAGE_BASELINE_INTEGRADA` (C). El método declara expresamente que no infiere progreso desde el catálogo.
+- Los dossiers/reviews de Route A, Route B y Route C conservan evidencia por contrato de dominio, pero la inspección no demuestra un único registro transversal que permita resolver sin ambigüedad la fase actual de las tres rutas, especialmente para las doce fases canónicas A frente a los diez contratos históricos A.
+
+### 11.1 Conclusión normativa
+
+**No existe todavía una fuente única y suficiente para responder `current_route_phase_id` de forma autoritativa en A/B/C.** El último `lifecycle_transitions.stage` no se debe convertir directamente en RoutePhaseId, ni el mayor dossier stage debe tratarse como fase vigente sin comprobar review, transición SCC, digest, solicitud, ruta y eventuales replanificaciones.
+
+Para el contexto de Copilot se deben mantener separados, si se exponen, estos datos:
+
+- `selected_route_id`: ruta seleccionada y verificada desde intake.
+- `last_approved_lifecycle_contract_stage`: número y referencia de la última transición aprobada recuperada del ledger, etiquetado explícitamente como contrato histórico y no como RoutePhaseId.
+- `current_route_phase_id`: solo se podrá emitir cuando una fuente de progreso canónica demuestre la fase vigente con evidencia exacta; mientras tanto debe ser `null`/no resuelta.
+- `enterprise_stage` y `lifecycle_stage_id`: dimensiones distintas, resueltas únicamente por evidencia y mapping normativo; no derivarlas del número de contrato.
+
+### 11.2 Trabajo requerido antes de publicar COPILOT_QUERY_REQUESTED
+
+1. Definir, con los propietarios de Route A/B/C, qué registro existente representa el estado de fase vigente y qué evidencia permite considerarlo aceptado, reabierto o reemplazado.
+2. Resolver A1–A12 sin fingir que los diez contratos históricos A cubren A11/A12. Mantener B1–B7 y C1–C12 con sus respectivos contratos.
+3. Correlacionar intake, dossier, review, decisión SCC y transición por `project_id`, `request_id`, ruta, fase/contrato y digests. Incorporar la replanificación formal para invalidar o preservar fases explícitamente.
+4. Implementar una consulta read-only sobre la base SQLite canónica, con pruebas de solicitud cruzada, rutas incompatibles, transición ausente, digest alterado, fase reabierta, replanificación, historial incompleto y lectura tras reabrir SQLite.
+5. Hasta que exista esa evidencia, Copilot puede recibir la ruta seleccionada y el progreso histórico etiquetado, pero no se le debe atribuir una fase actual. El productor `COPILOT_QUERY_REQUESTED` permanece bloqueado para evitar contexto inventado.
+
+Esta auditoría es estática sobre los archivos de la rama; no afirma que se haya ejecutado una prueba E2E ni que la persistencia canónica de progreso esté implementada.
