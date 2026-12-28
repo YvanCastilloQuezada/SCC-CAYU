@@ -2939,3 +2939,6 @@ Commits:
 - Prueba negativa: `ab8ba02e7d48a4ba1614582c95baf6d57bf5f510`.
 
 **Validación pendiente:** al consultar el HEAD `ab8ba02...`, GitHub no devolvió workflows asociados. No se declara el test aprobado ni CI verde hasta disponer del resultado para el HEAD que contiene ambos cambios.
+
+ 
+**Límite de seguridad que permanece:** la comparación de actor vincula la aceptación al autor registrado, pero no autentica por sí sola a ese actor ni prueba separación de funciones. `RouteAGovernanceService` aún no está compuesto en la API HTTP de SCC. La identidad confiable y la autorización de la operación deben imponerse en el host antes de exponer esta puerta; no se debe interpretar el nuevo chequeo como aprobación productiva habilitada.
