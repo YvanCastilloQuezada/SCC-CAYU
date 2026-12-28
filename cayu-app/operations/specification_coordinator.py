@@ -23,6 +23,7 @@ from opc_agents.specification_contribution import (
 )
 from opc_agents.specification_prompt_plan import SpecificationPromptPlan
 from opc_agents.specification_test_cases import derive_specification_test_cases
+from opc_agents.specification_analysis import analyze_specification_bundle
 
 from operations.specification_tasks import create_specification_contribution_task
 
@@ -69,6 +70,11 @@ def _typed_contribution(raw: Any) -> SpecificationContribution:
 
 
 def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any]:
+    analysis = analyze_specification_bundle(bundle)
+    if analysis.status == "BLOCKED":
+        raise SpecificationCoordinatorError(
+            "specification consistency analysis blocked convergence"
+        )
     verification_cases = []
     for contribution in bundle.contributions:
         verification_cases.extend(
@@ -95,6 +101,9 @@ def _bundle_payload(bundle: Any, plan: SpecificationPromptPlan) -> dict[str, Any
         "verification_plan_contract": "scc.specification.verification-plan.v1",
         "verification_cases": verification_cases,
         "verification_case_count": len(verification_cases),
+        "consistency_analysis": asdict(analysis),
+        "consistency_status": analysis.status,
+        "consistency_digest_sha256": analysis.digest_sha256,
         "bundle_digest_sha256": bundle.digest_sha256,
         "governance_status": "PENDING_SCC_REVIEW",
         "approval_granted": False,
@@ -300,6 +309,8 @@ async def execute_specification_plan(
         "requirement_count": len(bundle.requirement_ids),
         "verification_case_count": len(payload["verification_cases"]),
         "verification_plan_contract": payload["verification_plan_contract"],
+        "consistency_status": payload["consistency_status"],
+        "consistency_digest_sha256": payload["consistency_digest_sha256"],
         "readback_verified": True,
         "governance_status": "PENDING_SCC_REVIEW",
         "approval_granted": False,
