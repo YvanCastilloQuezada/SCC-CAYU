@@ -354,3 +354,11 @@ La lectura de `advance()` confirma que el único branch que persiste dossier/rev
 **Consecuencia:** la transición del ledger por sí sola no permite reconstruir evidencia Route A. Antes de una interfaz común hay que inventariar los stores de dominio A y confirmar cuáles cubren realmente A1-A12, incluidas las fases que reutilizan contratos históricos A5-A10. No añadir un `RouteADeliveryStore` ni una tabla nueva hasta revisar si `delivery_lifecycle.py`, `design_package` u otros módulos ya ofrecen persistencia canónica reutilizable. El resolvedor debe devolver `UNRESOLVED` ante ausencia de evidencia y jamás inferir aceptación por stage o timestamp.
 
 **CI actualizado:** run `52274743449` para HEAD `c9881b2d3501fe6d0c11545fea0d6352b62734d7`: `opc_agents` SUCCESS, `scc_governance` SUCCESS, `scc-container` SUCCESS; `cayu-app` seguía IN_PROGRESS en la última consulta. Este run no cubre cambios posteriores a ese HEAD.
+
+### 14.5 Corrección de cardinalidad contractual Route A A1-A12 (2026-12-28)
+
+Se corrige el catálogo de LifecycleGovernanceService: ahora exige exactamente doce slots contractuales A1-A12, alineados con las doce fases canónicas de Route A. A1-A10 conservan sus verificadores dossier/review y sus decisiones aceptadas actuales. A11 y A12 se registran como slots especializados (SCC_EXECUTION_AUTHORIZATION e INDEPENDENT_VERIFICATION_ACCEPTANCE).
+
+Los slots especializados no aceptan dossiers/reviews genéricos: advance() los rechaza expresamente. A11 debe pasar por la puerta SCC que comprueba Snapshot y autorización exactos; A12 por la finalización que verifica ejecución, QCID independiente y aceptación humana separada. Así la cardinalidad es doce sin crear una vía de bypass ni simular validación.
+
+Se añadieron pruebas para la cardinalidad exacta y para impedir que A11/A12 utilicen advance() genérico. La corrección del test multiproceso de SpecificationBundle también ajusta la expectativa: tras la manipulación intencional del proceso 2, el proceso 3 debe rechazar el replay y la fila debe permanecer única y alterada, no restaurarse mágicamente al payload original.
