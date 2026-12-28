@@ -29,7 +29,10 @@ from knowledge.retrieval import build_knowledge_scope
 from operations.completion import register_verified_work
 from operations.opportunity_tasks import register_opportunity_evaluation_task_type
 from operations.specification_tasks import register_specification_contribution_task_type
-from operations.specification_service import execute_specification_engineering
+from operations.specification_service import (
+    compile_and_execute_specification_engineering,
+    execute_specification_engineering,
+)
 from policies.context import build_tool_result_projection_policy
 
 
