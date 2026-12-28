@@ -284,7 +284,16 @@ class SQLiteRouteALedger:
                 f"{phase_id} evidence recorder and SCC decision actor must be independent"
             )
         import json
-        evidence = json.loads(row["evidence_json"])
+        try:
+            evidence = json.loads(row["evidence_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence is malformed") from None
+        if not isinstance(evidence, dict):
+            raise RouteALedgerError(f"{phase_id} persisted DesignStandard evidence has invalid shape")
+        if evidence.get("request_id") != request_id:
+            raise RouteALedgerError(
+                f"{phase_id} evidence request_id does not match the canonical Route A request"
+            )
         if index == 7:
             required = {"threat_model", "integration_contracts", "test_strategy",
                         "data_classification", "security_controls", "privacy_assessment",
