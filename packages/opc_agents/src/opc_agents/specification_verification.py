@@ -40,6 +40,9 @@ class SpecificationVerificationLink:
     runtime_execution_id: str
     artifact_id: str
     evidence_digest_sha256: str
+    execution_identity_verified: bool
+    terminal_status: str
+    artifact_readback_verified: bool
     result: str
 
     CONTRACT = "scc.specification.verification-link.v1"
@@ -58,13 +61,24 @@ class SpecificationVerificationLink:
             value = _required(getattr(self, field), field)
             if not _SHA256.fullmatch(value):
                 raise SpecificationVerificationError(f"{field} must be a lowercase SHA-256 hex digest")
+        if type(self.execution_identity_verified) is not bool:
+            raise SpecificationVerificationError("execution_identity_verified must be boolean")
+        if type(self.artifact_readback_verified) is not bool:
+            raise SpecificationVerificationError("artifact_readback_verified must be boolean")
+        if self.terminal_status not in {"SUCCEEDED", "FAILED", "CANCELLED"}:
+            raise SpecificationVerificationError("terminal_status must be a recognized terminal status")
         if self.result not in {"PASS", "FAIL", "BLOCKED"}:
             raise SpecificationVerificationError("result must be PASS, FAIL or BLOCKED")
 
     @property
     def satisfies_requirement(self) -> bool:
-        """Only a PASS with a complete immutable identity chain is satisfying."""
-        return self.result == "PASS"
+        """Coverage requires a PASS, verified execution identity, success and readback."""
+        return (
+            self.result == "PASS"
+            and self.execution_identity_verified
+            and self.terminal_status == "SUCCEEDED"
+            and self.artifact_readback_verified
+        )
 
     def canonical_payload(self) -> dict:
         return asdict(self)
