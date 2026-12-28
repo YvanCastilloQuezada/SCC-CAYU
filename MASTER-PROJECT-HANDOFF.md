@@ -2856,3 +2856,28 @@ La ruta `POST /v1/route-decisions` y los endpoints de discovery/prefactibilidad/
 La nueva base `GovernanceDecisionService` sí exige `AuthenticatedPrincipal`, resolver canónico de recurso y callback de autorización inyectado, y `SQLiteStore.resolve_governance_approval()` resuelve la aprobación exacta. Sin embargo, el API `create_app()` inspeccionado todavía no compone ni expone ese servicio. El bearer token global autentica al servicio llamante, no a una persona; no convierte el campo `signed_by` en identidad confiable.
 
 **Decisión de integración:** conservar la ruta histórica para su propósito actual y no usarla para perfil/bundle. La futura API de recursos D3-D deberá usar exclusivamente la identidad verificada de `principal_resolver`, permisos separados por tipo de recurso y scope de proyecto, y el servicio de decisiones existente. No modificar ni activar endpoints de aprobación en esta etapa.
+
+
+## Reconciliación de auditorías D3-D históricas y verificación de API (2026-12-28)
+
+Se inspeccionaron `test_governance_decision_service.py`, `test_governance_decisions_store.py`, `test_scc_api.py`, `governance_decision_service.py`, `store.py` y `api.py`.
+
+### Fundamento interno ya probado en tests
+
+- El servicio exige `AuthenticatedPrincipal` y un resolver de recurso canónico y otro de autorización inyectados por el host.
+- Comprueba que la decisión corresponde al proyecto, tipo, ID, revisión y digest exactos antes de invocar autorización.
+- Rechaza principal no tipado, recurso inexistente, digest/revisión divergente y campos de identidad/policy enviados por el caller.
+- Los tests cubren autorización denegada, replay idempotente sin duplicar evento, reutilización del request ID con contenido cambiado, persistencia append-only, digest, rechazo y revocación con scope exacto.
+- La factory comparte el SQLiteStore canónico entre GovernanceResourceStore y GovernanceDecisionService.
+
+### Brecha real en la API
+
+La inspección de `create_app()` confirma que aún no compone `build_governance_decision_service()` ni publica endpoints de decisión para `project_profile_revision` y `preparation_bundle_revision`. Los endpoints `/v1/human-decisions`, `/v1/route-decisions`, discovery, prefactibilidad y factibilidad usan directamente sus stores; en particular, `/v1/human-decisions` recibe `signed_by` del body y no llama al `principal_resolver`. Ninguno debe utilizarse como aprobación D3-D.
+
+### Decisión de implementación
+
+No añadir todavía endpoints ni permisos por defecto. La API necesita un resolver confiable de identidad humana y un callback de autorización de deployment, con issuer/audience/claims verificados, distinción human/service y scope de proyecto/recurso. La implementación de endpoints antes de ese contrato expondría una falsa autoridad basada en bearer de servicio o datos del body. Una vez resuelto el trust contract, la composición debe reutilizar la factory/servicio actual y el principal_resolver existente; sin segundo store, policy engine ni identidad paralela.
+
+Se añadieron notas de supersesión a `docs/D3-D-SCC-DECISION-APPROVAL-AUDIT.md` y `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md` para que las conclusiones pre-PR #26/#34 no se lean como estado actual.
+
+No se habilitó ningún endpoint, permiso, aprobación, Snapshot, preparación productiva ni dispatch.
