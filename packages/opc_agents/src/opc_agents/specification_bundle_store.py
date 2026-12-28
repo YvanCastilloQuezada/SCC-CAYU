@@ -116,8 +116,13 @@ class SpecificationBundleStore:
                         import hashlib
                         return hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
-                    stored_digest = calculated_digest(stored_data)
-                    incoming_digest = calculated_digest(incoming_data)
+                    try:
+                        stored_digest = calculated_digest(stored_data)
+                        incoming_digest = calculated_digest(incoming_data)
+                    except (KeyError, TypeError, ValueError) as exc:
+                        raise SpecificationBundleStoreError(
+                            "El payload no contiene la estructura válida de un bundle"
+                        ) from exc
                     if stored_digest != bundle.bundle_digest or incoming_digest != bundle.bundle_digest:
                         raise SpecificationBundleStoreError(
                             "El contenido no corresponde al bundle_digest registrado"
