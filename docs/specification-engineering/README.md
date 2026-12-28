@@ -220,7 +220,7 @@ El resultado permanece limitado a la publicación y recuperación de `REQUIREMEN
 
 - A6 (`PRODUCT_DEFINITION`) requiere `requirements`, `scope`, `success_metrics`, `out_of_scope`, `acceptance_criteria`, `prioritization`, `traceability` y `evidence_refs`.
 - A7 (`UX_UI_ARCHITECTURE`) requiere `ux`, `ui`, `architecture`, `adr_refs`, `accessibility`, `usability_validation`, `architecture_quality_attributes`, `design_system_refs` y `evidence_refs`.
-- La API de contribución de workload sigue limitada a `REQUIREMENTS_SPECIFICATION`; la API de fases conserva los permisos SCC especializados. No se amplía la autoridad de los agentes.
+- La API de contribución workload permite `REQUIREMENTS_SPECIFICATION` para A6 y `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN`, `ADR_REGISTER` para A7. Los demás tipos siguen fuera del allowlist; la API de fases conserva los permisos SCC especializados. No se amplía la autoridad de los agentes.
 
 Se incorporó el contrato de lectura `scc.specification.context.v1` en el `LifecycleContextAssembler` existente:
 
@@ -250,9 +250,11 @@ El endpoint `POST /v1/design/artifacts` valida en servidor el tipo permitido, lo
 
 CAYU expone `publish_a7_specification_artifacts_from_scc()`. Esta frontera exige los tres artefactos tipados y evidencia no vacía, recupera el contexto A7 desde SCC, verifica su digest y la vinculación exacta proyecto/solicitud/objetivo/plan/tarea, calcula un digest común de bundle y publica los tres artefactos en DRAFT. La operación no crea registro de fase, no marca A7 READY, no acepta la fase y no crea Snapshot ni autorización.
 
+La validación A6 del endpoint conserva el payload canónico producido por `build_requirements_artifact_payload()` (`scc.design-package.requirements-from-opc.v1`), en lugar de exigir campos de dominio en el nivel superior que el adaptador no publica. La validación A7 se aplica por tipo y exige el conjunto de campos correspondiente.
+
 **Límite que permanece:** este incremento implementa el contrato de publicación tipada, no la generación de los tres contenidos. El caller debe entregar resultados reales de los especialistas. La conexión automática del caller al ciclo de vida y la generación mediante Agent Director siguen pendientes; no se debe rellenar contenido con valores de ejemplo para aparentar una E2E.
 
-**Alcance todavía parcial:** la entrada de ejecución está habilitada para A6, cuyo artefacto de salida actual es `REQUIREMENTS_SPECIFICATION`. SCC puede resolver el contexto A7, pero CAYU rechaza deliberadamente ejecutarlo por esta entrada hasta conectar sus artefactos tipados `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` y `ADR_REGISTER`. No se etiqueta A7 como una especificación de requisitos.
+**Alcance todavía parcial:** la entrada de ejecución de especialistas y publicación de `REQUIREMENTS_SPECIFICATION` está habilitada para A6. Para A7 ya existe una frontera de publicación tipada DRAFT para `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` y `ADR_REGISTER`, pero todavía no está conectada a la generación de los contenidos por Agent Director. No se etiqueta A7 como una especificación de requisitos.
 
 **Integración runtime pendiente:** el entrypoint es callable y está exportado desde `cayu-app/app.py`, pero todavía no se ha conectado un caller de ciclo de vida que lo invoque automáticamente al alcanzar A6. Tampoco se ha demostrado la cadena completa de publicación tipada y vinculación a evidencia A6/A7. SCC conserva revisión, decisión y aceptación. La E2E multiproceso sigue pendiente.
 
