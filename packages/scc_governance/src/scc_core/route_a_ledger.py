@@ -301,6 +301,79 @@ class SQLiteRouteALedger:
             raise RouteALedgerError(
                 f"{phase_id} evidence recorder and SCC decision actor must be independent"
             )
+        if index == 4:
+            decision_ref = evidence.get("decision_ref")
+            if not isinstance(decision_ref, str) or not decision_ref.strip():
+                raise RouteALedgerError("A5 requires a persisted SCC investment decision_ref")
+            try:
+                with self._connect() as conn:
+                    decision_row = conn.execute(
+                        "SELECT * FROM governance_decisions WHERE decision_id=?",
+                        (decision_ref,),
+                    ).fetchone()
+                    transition_rows = conn.execute(
+                        """SELECT * FROM lifecycle_transitions
+                           WHERE decision_id=? AND project_id=? AND request_id=?
+                             AND route='A' AND stage=5 AND dossier_digest_sha256=?""",
+                        (decision_ref, project_id, request_id, actual_evidence_digest),
+                    ).fetchall()
+            except sqlite3.OperationalError as exc:
+                if "no such table" in str(exc):
+                    raise RouteALedgerError(
+                        "A5 requires the canonical SCC governance decision and lifecycle transition ledgers"
+                    ) from None
+                raise
+            if decision_row is None or len(transition_rows) != 1:
+                raise RouteALedgerError(
+                    "A5 decision_ref must resolve to one exact persisted SCC decision and transition"
+                )
+            decision = dict(decision_row)
+            decision_body = {
+                key: decision[key] for key in (
+                    "decision_id", "idempotency_key", "project_id", "request_id",
+                    "route", "stage", "dossier_digest_sha256", "decision",
+                    "rationale", "actor_id", "actor_type", "created_at",
+                )
+            }
+            decision_digest = hashlib.sha256(json.dumps(
+                decision_body, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
+            if (
+                decision_digest != decision["record_digest_sha256"]
+                or decision["decision"] != "APPROVED"
+                or decision["actor_type"] != "HUMAN"
+                or decision["project_id"] != project_id
+                or decision["request_id"] != request_id
+                or decision["route"] != "A"
+                or decision["stage"] != 5
+                or decision["dossier_digest_sha256"] != actual_evidence_digest
+                or decision["actor_id"] != decided_by
+            ):
+                raise RouteALedgerError(
+                    "A5 SCC investment decision integrity, human authority or scope is invalid"
+                )
+            transition = dict(transition_rows[0])
+            transition_body = {
+                key: transition[key] for key in (
+                    "transition_id", "idempotency_key", "decision_id",
+                    "project_id", "request_id", "route", "stage",
+                    "dossier_digest_sha256", "approval_record_digest_sha256",
+                    "actor_id", "created_at",
+                )
+            }
+            transition_digest = hashlib.sha256(json.dumps(
+                transition_body, ensure_ascii=False, sort_keys=True,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")).hexdigest()
+            if (
+                transition_digest != transition["transition_digest_sha256"]
+                or transition["approval_record_digest_sha256"] != decision["record_digest_sha256"]
+                or transition["actor_id"] != decision["actor_id"]
+            ):
+                raise RouteALedgerError(
+                    "A5 SCC lifecycle transition integrity does not match the investment decision"
+                )
         if index == 7:
             required = {"threat_model", "integration_contracts", "test_strategy",
                         "data_classification", "security_controls", "privacy_assessment",
