@@ -222,6 +222,19 @@ def test_route_a_a1_to_a7_acceptance_requires_exact_persisted_design_evidence(ph
     assert accepted.digest_sha256 == digest
 
 
+def test_route_a_phase_evidence_cannot_be_replayed_across_requests():
+    ledger = SQLiteRouteALedger(str(REAL_DB))
+    digest = _seed_design_phase(0, project_id="p1", request_id="request-original")
+    with pytest.raises(RouteALedgerError, match="request_id does not match"):
+        ledger.accept_design_phase(
+            project_id="p1", request_id="request-replay", phase_id="A1",
+            digest_sha256=digest, decided_by="scc",
+        )
+    assert ledger.get(
+        project_id="p1", request_id="request-replay", phase_id="A1"
+    ) is None
+
+
 def test_route_a_a1_to_a7_rejects_orphan_or_mismatched_evidence():
     ledger = SQLiteRouteALedger(str(REAL_DB))
     with pytest.raises(RouteALedgerError, match="persisted DesignStandard phase evidence"):
