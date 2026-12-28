@@ -234,3 +234,64 @@ def test_reject_empty_plan_digest():
 
     with pytest.raises(ValueError, match="plan_digest es obligatorio"):
         SpecificationBundle.assemble(contributions, plan_digest="")
+
+
+def _store_bundle():
+    contributions = [
+        {
+            "project_id": "proj-store",
+            "request_id": "req-store",
+            "route": "A",
+            "section": "functional",
+            "agent": "agent-1",
+            "requirements": [{"id": "FR-STORE-001", "description": "Persist safely"}],
+        }
+    ]
+    return SpecificationBundle.assemble(contributions, plan_digest="store-plan-v1")
+
+
+def test_bundle_store_idempotency_preserves_original_row(tmp_path):
+    """La repetición semántica conserva una fila aunque assembled_at cambie."""
+    import sqlite3
+
+    from opc_agents.specification_bundle_store import SpecificationBundleStore
+
+    database = tmp_path / "bundle-idempotency.sqlite3"
+    store = SpecificationBundleStore(str(database))
+    first = _store_bundle()
+    repeated = _store_bundle()
+
+    assert first.bundle_digest == repeated.bundle_digest
+    assert first.assembled_at != repeated.assembled_at
+    assert store.persist(first) == first.bundle_digest
+    assert store.persist(repeated) == first.bundle_digest
+
+    with sqlite3.connect(database) as connection:
+        count = connection.execute(
+            "SELECT COUNT(*) FROM specification_bundles"
+        ).fetchone()[0]
+    assert count == 1
+
+
+def test_bundle_store_rejects_tampered_payload_on_idempotent_retry(tmp_path):
+    """El mismo digest no permite aceptar payload SQLite alterado."""
+    import sqlite3
+
+    from opc_agents.specification_bundle_store import (
+        SpecificationBundleStore,
+        SpecificationBundleStoreError,
+    )
+
+    database = tmp_path / "bundle-tamper.sqlite3"
+    store = SpecificationBundleStore(str(database))
+    bundle = _store_bundle()
+    store.persist(bundle)
+
+    with sqlite3.connect(database) as connection:
+        connection.execute(
+            "UPDATE specification_bundles SET payload_json = ? WHERE bundle_digest = ?",
+            ('{"tampered": true}', bundle.bundle_digest),
+        )
+
+    with pytest.raises(SpecificationBundleStoreError, match="payload persistido|contenido no corresponde"):
+        store.persist(bundle)
