@@ -5,6 +5,8 @@ system instructions and tool protocol messages are reconstructed at runtime.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -23,6 +25,7 @@ class CopilotSession:
     session_id: str
     principal_id: str
     project_id: str | None
+    request_id: str | None
     title: str
     status: str
     created_at: str
@@ -75,6 +78,7 @@ class CopilotMemoryStore:
                     session_id TEXT PRIMARY KEY,
                     principal_id TEXT NOT NULL,
                     project_id TEXT REFERENCES projects(project_id),
+                    request_id TEXT,
                     title TEXT NOT NULL,
                     status TEXT NOT NULL CHECK(status IN ('ACTIVE','ARCHIVED')),
                     created_at TEXT NOT NULL,
@@ -104,6 +108,9 @@ class CopilotMemoryStore:
                     SELECT RAISE(ABORT, 'Copilot messages are append-only');
                 END;
             """)
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(copilot_sessions)")}
+            if "request_id" not in columns:
+                conn.execute("ALTER TABLE copilot_sessions ADD COLUMN request_id TEXT")
             conn.execute(
                 "INSERT OR IGNORE INTO copilot_memory_meta(key,value) VALUES('schema_version',?)",
                 (str(self.SCHEMA_VERSION),),
@@ -127,7 +134,7 @@ class CopilotMemoryStore:
     def _session(row: sqlite3.Row) -> CopilotSession:
         return CopilotSession(
             row["session_id"], row["principal_id"], row["project_id"],
-            row["title"], row["status"], row["created_at"], row["updated_at"],
+            row["request_id"], row["title"], row["status"], row["created_at"], row["updated_at"],
         )
 
     def create_session(
@@ -140,9 +147,16 @@ class CopilotMemoryStore:
             not isinstance(project_id, str) or not project_id.strip()
         ):
             raise ValidationError("project_id must be None or a non-empty string")
+        if request_id is not None and (
+            not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128
+        ):
+            raise ValidationError("request_id must be None or a non-empty string")
+        if request_id is not None and project_id is None:
+            raise ValidationError("request_id requires project_id")
         now = utc_now()
         session = CopilotSession(
-            new_id("cps"), owner, project_id, title.strip(), "ACTIVE", now, now
+            new_id("cps"), owner, project_id, request_id.strip() if request_id else None,
+            title.strip(), "ACTIVE", now, now
         )
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -150,9 +164,36 @@ class CopilotMemoryStore:
                 "SELECT 1 FROM projects WHERE project_id=?", (project_id,)
             ).fetchone() is None:
                 raise NotFoundError("SCC project not found")
+            if request_id is not None:
+                row = conn.execute(
+                    """SELECT lifecycle_route,status,content_json,content_digest_sha256
+                       FROM scc_project_intakes WHERE project_id=? AND request_id=?""",
+                    (project_id, request_id.strip()),
+                ).fetchall()
+                if len(row) != 1:
+                    raise NotFoundError("selected SCC project request not found")
+                try:
+                    intake = json.loads(row[0]["content_json"])
+                    digest = hashlib.sha256(json.dumps(
+                        intake, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                    ).encode("utf-8")).hexdigest()
+                except (TypeError, json.JSONDecodeError):
+                    raise ValidationError("persisted SCC project request is malformed") from None
+                if (
+                    digest != row[0]["content_digest_sha256"]
+                    or row[0]["status"] != "ROUTE_SELECTED"
+                    or row[0]["lifecycle_route"] not in {"A", "B", "C"}
+                    or intake.get("project_id") != project_id
+                    or intake.get("request_id") != request_id.strip()
+                    or intake.get("status") != "ROUTE_SELECTED"
+                    or intake.get("lifecycle_route") != row[0]["lifecycle_route"]
+                ):
+                    raise ValidationError("selected SCC project request failed integrity or scope validation")
             conn.execute(
-                "INSERT INTO copilot_sessions VALUES(?,?,?,?,?,?,?)",
-                (session.session_id, session.principal_id, session.project_id,
+                """INSERT INTO copilot_sessions
+                   (session_id,principal_id,project_id,request_id,title,status,created_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (session.session_id, session.principal_id, session.project_id, session.request_id,
                  session.title, session.status, session.created_at, session.updated_at),
             )
             conn.commit()
@@ -319,7 +360,8 @@ class SCCCopilotSessionService:
         self._memory = memory
 
     def create_session(
-        self, *, principal_id: str, title: str, project_id: str | None = None
+        self, *, principal_id: str, title: str, project_id: str | None = None,
+        request_id: str | None = None,
     ):
         return self._memory.create_session(
             principal_id=principal_id, title=title, project_id=project_id
