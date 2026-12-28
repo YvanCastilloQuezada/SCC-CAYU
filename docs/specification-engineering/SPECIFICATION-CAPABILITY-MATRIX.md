@@ -333,3 +333,10 @@ Se añadieron pruebas de publicación y readback, replay idempotente del mismo b
 Se añadió además una prueba de integración que usa el ArtifactStore real del runtime E2E, cierra la aplicación, vuelve a abrirla sobre el mismo directorio SQLite y recupera el artefacto para verificar digest, proyecto, solicitud y metadatos. Esta prueba aporta evidencia de persistencia entre reaperturas del runtime de pruebas.
 
 **Límite:** la publicación no aprueba el blueprint ni crea Snapshot. La nueva prueba y el helper deben superar CI sobre el HEAD final; después todavía debe demostrarse su encadenamiento con la decisión SCC, Snapshot, autorización y dispatch.
+
+
+### Corrección de aislamiento de fixture para CI — 2026-12-28
+
+El primer CI del helper de publicación falló durante la colección de tests porque el nuevo test en `cayu-app/tests` importaba `lifecycle_fixtures`, un módulo que pertenece a `packages/opc_agents/tests` y no está en el path de importación de la suite CAYU. No era un fallo de ArtifactStore ni de SQLite: era una dependencia de fixture fuera del paquete de pruebas.
+
+Se eliminó esa dependencia cruzada y se incorporó `cayu-app/tests/blueprint_fixture.py`, con un expediente mínimo Route A construido mediante los contratos nativos. El test de publicación usa ahora ese fixture local. El resultado debe confirmarse con el siguiente CI; no se considera corregido hasta que la suite `cayu-app` termine en SUCCESS.
