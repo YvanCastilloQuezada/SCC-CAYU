@@ -585,3 +585,80 @@ def accept_route_a_execution(
         verification_id=verification_id, acceptance_id=acceptance_id,
         phase_evidence_id=phase_evidence_id, phase_digest_sha256=phase_digest,
     )
+
+
+@dataclass(frozen=True)
+class RouteAA12Continuity:
+    continuity_decision: str
+    phase_evidence_id: str
+    phase_digest_sha256: str
+
+
+def finalize_route_a_continuity(
+    *,
+    database: str,
+    project_id: str,
+    request_id: str,
+    continuity_decision: str,
+    evidence_refs: list[str],
+    actor_principal: AuthenticatedPrincipal,
+) -> RouteAA12Continuity:
+    """Close A12 from the immutable A11 acceptance; never reauthorize or redispatch."""
+    if not isinstance(actor_principal, AuthenticatedPrincipal):
+        raise AuthorizationError("A12 requires a trusted authenticated continuity principal")
+    if not ({"lifecycle:continue", "lifecycle:replan"} & set(actor_principal.permissions)):
+        raise AuthorizationError("A12 principal lacks lifecycle:continue or lifecycle:replan permission")
+    if continuity_decision not in {"CONTINUE", "REPLAN", "CLOSE"}:
+        raise ValidationError("A12 continuity_decision must be CONTINUE, REPLAN or CLOSE")
+    if not isinstance(evidence_refs, list) or not evidence_refs or any(
+        not isinstance(item, str) or not item.strip() for item in evidence_refs
+    ):
+        raise ValidationError("A12 evidence_refs must be a non-empty list of references")
+    if any(not isinstance(value, str) or not value.strip()
+           for value in (database, project_id, request_id)):
+        raise ValidationError("A12 database, project_id and request_id are required")
+
+    ledger = SQLiteRouteALedger(database)
+    accepted_a11 = ledger.get(
+        project_id=project_id, request_id=request_id, phase_id="A11"
+    )
+    if accepted_a11 is None or accepted_a11.state != "ACCEPTED":
+        raise ConflictError("A12 requires the accepted A11 QCID and SCC acceptance record")
+    evidence = {
+        "request_id": request_id,
+        "continuity_decision": continuity_decision,
+        "evidence_refs": list(evidence_refs),
+        "previous_phase_digest": accepted_a11.digest_sha256,
+    }
+    design = DesignStandardStore(database)
+    phase_evidence_id = design.record_phase(
+        project_id=project_id,
+        route="A",
+        phase=11,
+        status="READY",
+        evidence=evidence,
+        recorded_by=actor_principal.principal_id,
+        a12_governance_finalization=True,
+    )
+    phase_payload = {
+        "project_id": project_id,
+        "request_id": request_id,
+        "phase_id": "A12",
+        "continuity_decision": continuity_decision,
+        "evidence_refs": list(evidence_refs),
+        "previous_phase_digest": accepted_a11.digest_sha256,
+        "phase_evidence_id": phase_evidence_id,
+    }
+    phase_digest = _canonical_digest(phase_payload)
+    ledger._accept_verified(
+        project_id=project_id,
+        request_id=request_id,
+        phase_id="A12",
+        digest_sha256=phase_digest,
+        decided_by=actor_principal.principal_id,
+    )
+    return RouteAA12Continuity(
+        continuity_decision=continuity_decision,
+        phase_evidence_id=phase_evidence_id,
+        phase_digest_sha256=phase_digest,
+    )
