@@ -574,7 +574,7 @@ def test_a7_publication_rejects_incomplete_typed_proposal_before_scc_call():
     )
     with pytest.raises(
         specification_service.SpecificationCoordinationError,
-        match="ADR_REGISTER proposal is missing typed fields",
+        match="ADR_REGISTER proposal fields differ from its typed contract",
     ):
         asyncio.run(
             specification_service.publish_a7_specification_artifacts_from_scc(
