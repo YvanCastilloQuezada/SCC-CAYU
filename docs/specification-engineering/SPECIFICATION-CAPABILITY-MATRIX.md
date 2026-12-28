@@ -359,3 +359,38 @@ Se añadió una prueba de integración que construye un bundle Route A con un re
 **Límite:** el llamador debe proporcionar un `BlueprintInput` real con expediente y revisión SCC de etapa 2 aprobados y viabilidades coincidentes. El adaptador no fabrica estos datos. Esta operación no ejecuta la revisión SCC de etapa 3, no crea Snapshot ni autoriza ejecución. Tampoco se declara todavía integrado el paso completo del coordinador de especificaciones al workflow de etapa 3: esta función establece el contrato de encadenamiento y la persistencia verificable, pero la invocación desde el orquestador de ciclo de vida requiere conectar la fuente nativa de contexto aprobado.
 
 **Estado:** implementación y prueba añadidas al PR #1; CI del nuevo HEAD pendiente.
+
+
+## 28. Resolución durable del bundle Route A antes de publicar el blueprint — 2026-12-28
+
+Se incorpora `adapt_and_publish_route_a_blueprint_from_artifact()` en `cayu-app/operations/product_blueprint_artifacts.py`.
+
+### Qué hace
+
+1. Recibe el `artifact_id` y el `bundle_digest_sha256` del recibo de publicación del coordinador.
+2. Recupera el artefacto desde el ArtifactStore del entorno CAYU configurado; no confía en un bundle en memoria suministrado por el llamador.
+3. Verifica el ID del artefacto, contrato, proyecto, solicitud, ruta A, digest de contenido, digest del bundle y estado de gobierno pendiente.
+4. Reconstruye las contribuciones y requisitos tipados y vuelve a ensamblar el bundle.
+5. Compara el digest reconstruido y la identidad contra el recibo esperado.
+6. Solo entonces adapta el bundle al blueprint nativo y publica el blueprint con el digest del bundle como metadato, seguido de readback.
+
+### Por qué
+
+La función anterior `adapt_and_publish_route_a_blueprint()` aceptaba un objeto bundle en memoria. Eso permitía probar el vínculo de digest, pero no obligaba a consumir el artefacto durable emitido por el coordinador. La nueva entrada cierra esa brecha y permite una continuidad verificable entre recibo del coordinador, ArtifactStore y blueprint.
+
+### Límites preservados
+
+- El `BlueprintInput` debe proceder del expediente y revisión SCC reales de etapa 2, junto con la viabilidad coincidente; no se sintetiza desde el bundle.
+- Esta operación no ejecuta la revisión SCC de etapa 3 ni registra su decisión.
+- No crea Snapshot, no autoriza ejecución ni crea una segunda autorización.
+- No altera el contrato de persistencia SQLite ni incorpora un almacén paralelo.
+
+### Pruebas añadidas
+
+- Resolución de bundle Route A desde artefacto durable, reconstrucción tipada, digest exacto y publicación del blueprint vinculado.
+- Rechazo de referencia durable inexistente.
+- La aceptación final de este incremento queda condicionada al CI completo del HEAD que contiene estos cambios. Las pruebas locales no se declaran ejecutadas en esta intervención.
+
+### Integración pendiente
+
+La nueva función es una operación explícita y probada por contrato, pero todavía debe ser llamada desde el composition root/orquestador real de Route A. Ese wiring debe obtener el recibo del coordinador y el `BlueprintInput` desde fuentes autoritativas de etapa 2; no debe construir datos sustitutivos ni saltar el gate SCC.
