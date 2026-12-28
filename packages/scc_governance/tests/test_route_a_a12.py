@@ -44,7 +44,7 @@ class FakeDesignStandardStore:
         }
 
     def record_phase(self, **kwargs):
-        assert kwargs["phase"] == 11
+        assert kwargs["phase"] == 10
         assert kwargs["status"] == "READY"
         assert kwargs["evidence"]["acceptance_id"] == "acceptance-1"
         return "phase-evidence-1"
@@ -82,7 +82,7 @@ def test_a12_coordinator_is_replayable_and_does_not_reauthorize_or_dispatch(tmp_
     first = route_a_a12.accept_route_a_execution(**args)
     replay = route_a_a12.accept_route_a_execution(**args)
     assert replay == first
-    a12 = ledger.get(project_id="project-1", request_id="request-1", phase_id="A12")
+    a12 = ledger.get(project_id="project-1", request_id="request-1", phase_id="A11")
     assert a12 is not None
     assert a12.state == "ACCEPTED"
     assert a12.digest_sha256 == first.phase_digest_sha256
@@ -207,7 +207,7 @@ def test_a12_cannot_be_accepted_through_the_generic_ledger_entrypoint(tmp_path):
             project_id="project-1", request_id="request-1", phase_id=phase_id,
             digest_sha256="a" * 64, decided_by="scc",
         )
-    with pytest.raises(RouteALedgerError, match="A12 must be accepted through its evidence-bound governance gate"):
+    with pytest.raises(RouteALedgerError, match="A11 must be accepted through its evidence-bound governance gate"):
         ledger.accept(
             project_id="project-1", request_id="request-1", phase_id="A12",
             digest_sha256="b" * 64, decided_by="scc-acceptor",
@@ -272,7 +272,7 @@ def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_pat
         "request_id": "request-finalize",
     }
     ledger._accept_verified(
-        project_id="project-finalize", request_id="request-finalize", phase_id="A11",
+        project_id="project-finalize", request_id="request-finalize", phase_id="A8",
         digest_sha256=route_a_a12._canonical_digest(a11_evidence), decided_by="scc",
     )
     verification_evidence = {
@@ -326,7 +326,7 @@ def test_a12_finalizes_from_separately_persisted_authenticated_decisions(tmp_pat
             }
 
         def record_phase(self, **kwargs):
-            assert kwargs["phase"] == 11
+            assert kwargs["phase"] == 10
             assert kwargs["recorded_by"] == "scc-acceptor"
             return "phase-evidence-finalize"
 
@@ -518,7 +518,7 @@ def test_a12_finalization_rejects_acceptor_other_than_persisted_actor(tmp_path, 
         "authorization_id": "auth", "request_id": "r",
     }
     ledger._accept_verified(
-        project_id="p", request_id="r", phase_id="A11",
+        project_id="p", request_id="r", phase_id="A8",
         digest_sha256=route_a_a12._canonical_digest(a11_evidence), decided_by="scc",
     )
 
