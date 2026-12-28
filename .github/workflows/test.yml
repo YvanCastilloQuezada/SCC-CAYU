@@ -3,7 +3,7 @@ name: Tests
 # A PR branch push also emits a pull_request event. Keep only one active suite
 # for that PR/ref instead of running the same four jobs twice.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
   cancel-in-progress: true
 
 on:
