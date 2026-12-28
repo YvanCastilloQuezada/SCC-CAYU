@@ -44,6 +44,7 @@ def build_route_a_lifecycle_service(
 ) -> "LifecycleGovernanceService":
     """Compose Route A lifecycle and Stage 2 dossier persistence on one SCC SQLite DB."""
     from .preinvestment_store import SQLitePreinvestmentStore
+    from .blueprint_store import SQLiteBlueprintStore
 
     database = getattr(governance_store, "database", None)
     if not isinstance(database, str) or database == ":memory:":
@@ -53,6 +54,7 @@ def build_route_a_lifecycle_service(
         route_a_contracts=route_a_contracts,
         route_b_contracts=route_b_contracts,
         route_a_store=SQLitePreinvestmentStore(database),
+        route_a_blueprint_store=SQLiteBlueprintStore(database),
     )
 
 
