@@ -46,6 +46,7 @@ def build_route_a_lifecycle_service(
     from .preinvestment_store import SQLitePreinvestmentStore
     from .blueprint_store import SQLiteBlueprintStore
     from .feasibility_store import SQLiteFeasibilityStore
+    from .route_a_prefeasibility_store import SQLiteRouteAPrefeasibilityStore
 
     database = getattr(governance_store, "database", None)
     if not isinstance(database, str) or database == ":memory:":
@@ -57,6 +58,7 @@ def build_route_a_lifecycle_service(
         route_a_store=SQLitePreinvestmentStore(database),
         route_a_blueprint_store=SQLiteBlueprintStore(database),
         route_a_feasibility_store=SQLiteFeasibilityStore(database),
+        route_a_prefeasibility_store=SQLiteRouteAPrefeasibilityStore(database),
     )
 
 
@@ -173,6 +175,7 @@ class LifecycleGovernanceService:
         route_a_store: Any | None = None,
         route_a_blueprint_store: Any | None = None,
         route_a_feasibility_store: Any | None = None,
+        route_a_prefeasibility_store: Any | None = None,
     ) -> None:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
@@ -189,6 +192,7 @@ class LifecycleGovernanceService:
         self.route_a_store = route_a_store
         self.route_a_blueprint_store = route_a_blueprint_store
         self.route_a_feasibility_store = route_a_feasibility_store
+        self.route_a_prefeasibility_store = route_a_prefeasibility_store
         if route_a_store is not None:
             from pathlib import Path
             route_a_database = getattr(route_a_store, "database", None)
@@ -528,6 +532,112 @@ class LifecycleGovernanceService:
                 f"Route A Stage 4 native feasibility construction failed: {exc}"
             ) from exc
 
+
+    def persist_route_a_a3_prefeasibility(self, *, dossier_id: str, dossier: Any) -> str:
+        """Persist the enterprise A3 pref feasibility dossier after contract verification."""
+        if self.route_a_prefeasibility_store is None:
+            raise LifecycleServiceError("Route A A3 durable registry is not configured; fail closed")
+        from .route_a_prefeasibility import verify_route_a_prefeasibility_dossier
+        if not verify_route_a_prefeasibility_dossier(dossier):
+            raise LifecycleServiceError("only a verified enterprise A3 pref feasibility dossier can be persisted")
+        try:
+            return self.route_a_prefeasibility_store.put_dossier(dossier_id, dossier)
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A A3 persistence failed: {exc}") from exc
+
+    def persist_route_a_a3_review(self, *, dossier_id: str, review: Any) -> str:
+        """Persist an A3 review against its exact durable dossier."""
+        if self.route_a_prefeasibility_store is None:
+            raise LifecycleServiceError("Route A A3 durable registry is not configured; fail closed")
+        try:
+            return self.route_a_prefeasibility_store.put_review(dossier_id, review)
+        except (ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A A3 review persistence failed: {exc}") from exc
+
+    def bind_route_a_a3_review_to_decision(
+        self, *, credential: str, review_id: str, decision_id: str,
+    ) -> None:
+        """Bind A3 review to an exact human SCC approval and A3 lifecycle transition."""
+        if self.route_a_prefeasibility_store is None:
+            raise LifecycleServiceError("Route A A3 durable registry is not configured; fail closed")
+        from .route_a_prefeasibility import verify_route_a_prefeasibility_review
+        try:
+            dossier = self.route_a_prefeasibility_store.get_dossier_for_review(review_id)
+            review = self.route_a_prefeasibility_store.get_review(review_id)
+            if not verify_route_a_prefeasibility_review(review, dossier):
+                raise LifecycleServiceError("A3 review does not match its stored dossier")
+            if review.decision not in {"APPROVED", "APPROVED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("A3 binding requires an approved review")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=dossier.project_id, request_id=dossier.request_id,
+                route="A", stage=3, dossier_digest_sha256=dossier.digest_sha256,
+            )
+            if approval.decision != "APPROVED" or approval.actor_type != "HUMAN":
+                raise LifecycleServiceError("A3 binding requires an approved human SCC decision")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=dossier.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A" and item.get("stage") == 3
+                and item.get("request_id") == dossier.request_id
+                and item.get("dossier_digest_sha256") == dossier.digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("A3 binding requires the exact persisted SCC transition")
+            self.route_a_prefeasibility_store.bind_review_decision(
+                review_id=review.review_id, decision_id=approval.decision_id,
+                decision_record_digest_sha256=approval.record_digest_sha256,
+                created_at=approval.created_at,
+            )
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"Route A A3 review/decision binding failed: {exc}") from exc
+
+    def resolve_approved_route_a_a3(
+        self, *, credential: str, dossier_id: str, review_id: str, decision_id: str,
+    ) -> tuple[Any, Any]:
+        """Recover A3 only when dossier, review, human approval and transition agree."""
+        if self.route_a_prefeasibility_store is None:
+            raise LifecycleServiceError("Route A A3 durable registry is not configured; fail closed")
+        from .route_a_prefeasibility import verify_route_a_prefeasibility_review
+        try:
+            dossier = self.route_a_prefeasibility_store.get_dossier(dossier_id)
+            review = self.route_a_prefeasibility_store.get_review(review_id)
+            if self.route_a_prefeasibility_store.get_dossier_for_review(review_id) != dossier:
+                raise LifecycleServiceError("A3 review is bound to a different dossier")
+            if not verify_route_a_prefeasibility_review(review, dossier):
+                raise LifecycleServiceError("A3 review integrity verification failed")
+            if review.decision not in {"APPROVED", "APPROVED_WITH_CONDITIONS"}:
+                raise LifecycleServiceError("A3 review is not approved")
+            binding = self.route_a_prefeasibility_store.get_review_decision_binding(review_id)
+            if binding.get("decision_id") != decision_id:
+                raise LifecycleServiceError("A3 review is not bound to the supplied SCC decision")
+            approval = self.governance_store.authorize_transition(
+                credential=credential, decision_id=decision_id,
+                project_id=dossier.project_id, request_id=dossier.request_id,
+                route="A", stage=3, dossier_digest_sha256=dossier.digest_sha256,
+            )
+            if approval.decision != "APPROVED" or approval.actor_type != "HUMAN":
+                raise LifecycleServiceError("A3 recovery requires the exact approved human SCC decision")
+            transitions = self.governance_store.list_transitions(
+                credential=credential, project_id=dossier.project_id,
+            )
+            if not any(
+                item.get("decision_id") == approval.decision_id
+                and item.get("route") == "A" and item.get("stage") == 3
+                and item.get("request_id") == dossier.request_id
+                and item.get("dossier_digest_sha256") == dossier.digest_sha256
+                and item.get("approval_record_digest_sha256") == approval.record_digest_sha256
+                for item in transitions
+            ):
+                raise LifecycleServiceError("approved A3 transition is not durably recorded")
+            if binding.get("decision_record_digest_sha256") != approval.record_digest_sha256:
+                raise LifecycleServiceError("A3 binding digest differs from SCC decision")
+            return dossier, review
+        except (GovernanceError, ValueError, TypeError) as exc:
+            raise LifecycleServiceError(f"approved Route A A3 recovery failed: {exc}") from exc
 
     def persist_route_a_stage4_feasibility(self, *, dossier_id: str, dossier: Any) -> str:
         """Persist verified Stage 4 feasibility evidence before SCC review."""
