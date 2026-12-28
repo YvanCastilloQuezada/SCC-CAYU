@@ -2765,3 +2765,10 @@ Se amplió el servicio de especificaciones con `compile_and_execute_specificatio
 Esto elimina la necesidad de que el caller compile el plan por separado y evita reconstruirlo en la frontera de ejecución. No crea otro Director, agente, worker, cola, store, API ni autoridad.
 
 **No confundir:** el handoff ya es invocable, pero el caller automático del ciclo de vida todavía no está conectado. El readback autenticado del artefacto desde SCC SQLite también sigue pendiente. El CI del nuevo HEAD debe cerrar antes de validar este incremento. EE12 continúa siendo baseline y no se reabre.
+
+
+## 2026-12-28 — Readback autenticado SCC del Design Package
+
+Se añadió lectura por ID del artefacto Design Package sobre la SQLite SCC existente. El store verifica el digest del contenido al recuperar; la API expone GET protegido por `design:read`; el cliente OPC/CAYU adjunta workload token fresco. El servicio verifica el ID, proyecto, tipo, digest, referencias y estado DRAFT comparándolos con metadatos generados por el coordinador.
+
+El permiso `design:read` debe otorgarse explícitamente al principal workload correspondiente en el deployment. No se reutiliza `design:manage` para lectura ni se conceden permisos de forma implícita. Las pruebas focalizadas se añadieron; CI del nuevo HEAD y una prueba HTTP integrada siguen pendientes. Esto cierra la implementación de readback en código, no acredita todavía el deployment ni la ejecución E2E.
