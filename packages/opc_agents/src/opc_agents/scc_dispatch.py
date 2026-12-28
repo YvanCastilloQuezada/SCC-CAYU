@@ -279,8 +279,13 @@ class SCCDispatchClient:
         required = {"project_id", "artifact_type", "content", "evidence_refs"}
         if set(payload) != required:
             raise SCCDispatchAPIError("SCC design artifact payload fields do not match the API contract")
-        if payload.get("artifact_type") != "REQUIREMENTS_SPECIFICATION":
-            raise SCCDispatchAPIError("Only REQUIREMENTS_SPECIFICATION is accepted from OPC")
+        if payload.get("artifact_type") not in {
+            "REQUIREMENTS_SPECIFICATION",
+            "UX_UI_DESIGN",
+            "ARCHITECTURE_DESIGN",
+            "ADR_REGISTER",
+        }:
+            raise SCCDispatchAPIError("Artifact type is outside the SCC specification allowlist")
         content = payload.get("content")
         if not isinstance(content, dict):
             raise SCCDispatchAPIError("SCC design artifact content must be an object")
@@ -288,5 +293,5 @@ class SCCDispatchClient:
         if not isinstance(source_digest, str) or len(source_digest) != 64 or any(
             char not in "0123456789abcdef" for char in source_digest
         ):
-            raise SCCDispatchAPIError("SCC design artifact requires a lowercase bundle SHA-256")
+            raise SCCDispatchAPIError("SCC design artifact requires a lowercase source bundle SHA-256")
         return await self._async_request("POST", "/v1/design/artifacts", payload)
