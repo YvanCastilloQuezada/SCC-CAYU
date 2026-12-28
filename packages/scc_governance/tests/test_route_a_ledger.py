@@ -227,13 +227,15 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
                     decision_id TEXT PRIMARY KEY, idempotency_key TEXT, project_id TEXT,
                     request_id TEXT, route TEXT, stage INTEGER, dossier_digest_sha256 TEXT,
                     decision TEXT, rationale TEXT, actor_id TEXT, actor_type TEXT,
-                    created_at TEXT, record_digest_sha256 TEXT
+                    created_at TEXT, phase_id TEXT, sequence_id TEXT, digest_version INTEGER,
+                    record_digest_sha256 TEXT
                 );
                 CREATE TABLE IF NOT EXISTS lifecycle_transitions (
                     transition_id TEXT PRIMARY KEY, idempotency_key TEXT, decision_id TEXT,
                     project_id TEXT, request_id TEXT, route TEXT, stage INTEGER,
                     dossier_digest_sha256 TEXT, approval_record_digest_sha256 TEXT,
-                    actor_id TEXT, created_at TEXT, transition_digest_sha256 TEXT
+                    actor_id TEXT, created_at TEXT, phase_id TEXT, sequence_id TEXT,
+                    digest_version INTEGER, transition_digest_sha256 TEXT
                 );
             """)
             decision_body = {
@@ -244,13 +246,15 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
                 "decision": "APPROVED", "rationale": "human SCC investment approval",
                 "actor_id": "scc", "actor_type": "HUMAN",
                 "created_at": "2026-12-27T00:01:00+00:00",
+                "phase_id": "route_a.canonical.a5.v1",
+                "sequence_id": "route_a.canonical.v1", "digest_version": 2,
             }
             decision_digest = hashlib.sha256(json.dumps(
                 decision_body, ensure_ascii=False, sort_keys=True,
                 separators=(",", ":"), allow_nan=False,
             ).encode("utf-8")).hexdigest()
             conn.execute(
-                "INSERT INTO governance_decisions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO governance_decisions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (*decision_body.values(), decision_digest),
             )
             transition_body = {
@@ -261,13 +265,15 @@ def _seed_design_phase(phase: int, *, project_id: str = "p1", request_id: str = 
                 "dossier_digest_sha256": value,
                 "approval_record_digest_sha256": decision_digest,
                 "actor_id": "scc", "created_at": "2026-12-27T00:02:00+00:00",
+                "phase_id": "route_a.canonical.a5.v1",
+                "sequence_id": "route_a.canonical.v1", "digest_version": 2,
             }
             transition_digest = hashlib.sha256(json.dumps(
                 transition_body, ensure_ascii=False, sort_keys=True,
                 separators=(",", ":"), allow_nan=False,
             ).encode("utf-8")).hexdigest()
             conn.execute(
-                "INSERT INTO lifecycle_transitions VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO lifecycle_transitions VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (*transition_body.values(), transition_digest),
             )
     return value
