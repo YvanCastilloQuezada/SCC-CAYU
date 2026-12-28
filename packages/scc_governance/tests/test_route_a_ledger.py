@@ -186,7 +186,7 @@ def test_route_a_concurrent_exact_replays_serialize_to_one_immutable_record():
 
 
 def _seed_design_phase(phase: int, *, project_id: str = "p1", status: str = "READY",
-                      digest: str | None = None, recorded_by: str = "scc") -> str:
+                      digest: str | None = None, recorded_by: str = "evidence-author") -> str:
     import sqlite3
     value = digest or _digest()
     with sqlite3.connect(REAL_DB) as conn:
