@@ -210,6 +210,54 @@ def test_project_director_api_persists_request_id_on_plan_revision(tmp_path):
     assert result["project_id"] == project.project_id
 
 
+def test_workload_can_submit_only_typed_a7_artifacts_as_draft(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    content = {
+        "ux": "Task-focused interaction model",
+        "ui": "Accessible component system",
+        "accessibility": "WCAG 2.2 AA",
+        "usability_validation": "Moderated usability test plan",
+        "design_system_refs": ["design-system:v1"],
+        "source_bundle_digest_sha256": "a" * 64,
+    }
+    status, result = _request(
+        app,
+        {
+            "project_id": project.project_id,
+            "artifact_type": "UX_UI_DESIGN",
+            "content": content,
+            "evidence_refs": ["evidence:a7:ux"],
+        },
+        path="/v1/design/artifacts",
+        permissions={"design:submit"},
+    )
+    assert status["status"] == "201 Created"
+    assert result["artifact_id"]
+
+
+def test_workload_cannot_submit_unapproved_artifact_types_or_missing_bundle_digest(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    base = {
+        "project_id": project.project_id,
+        "artifact_type": "THREAT_MODEL",
+        "content": {"source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": ["evidence:a7:security"],
+    }
+    status, result = _request(
+        app, base, path="/v1/design/artifacts", permissions={"design:submit"},
+    )
+    assert status["status"] == "403 Forbidden"
+    assert result["error"] == "forbidden"
+
+    base["artifact_type"] = "UX_UI_DESIGN"
+    base["content"] = {"ux": "No provenance digest"}
+    status, result = _request(
+        app, base, path="/v1/design/artifacts", permissions={"design:submit"},
+    )
+    assert status["status"] == "400 Bad Request"
+    assert "source bundle SHA-256" in result["error"]
+
+
 def test_specification_context_rejects_non_next_phase_and_unsupported_body_fields(tmp_path):
     app, project, objective, plan, task = _setup(tmp_path)
     body = _body(project, objective, plan, task)
