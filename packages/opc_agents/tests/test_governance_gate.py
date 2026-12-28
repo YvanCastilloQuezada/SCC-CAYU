@@ -598,3 +598,81 @@ def test_phase_identity_survives_store_reopen_and_digest_readback(tmp_path, prin
         credential="human-approve", project_id="PRJ-001"
     )
     assert loaded == (original,)
+
+
+
+def test_legacy_ledger_migration_preserves_v1_digests_and_assigns_historical_identity(tmp_path, principals):
+    import hashlib
+    import json
+
+    database = tmp_path / "legacy-ledger.sqlite3"
+    decision_body = {
+        "decision_id": "DEC-LEGACY", "idempotency_key": "idem-LEGACY",
+        "project_id": "PRJ-001", "request_id": "REQ-001", "route": "A",
+        "stage": 5, "dossier_digest_sha256": "a" * 64, "decision": "APPROVED",
+        "rationale": "Historical A5 decision retained without digest mutation.",
+        "actor_id": "human:owner", "actor_type": "HUMAN",
+        "created_at": "2026-01-01T00:00:00+00:00",
+    }
+    decision_digest = hashlib.sha256(json.dumps(
+        decision_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    transition_body = {
+        "transition_id": "TR-LEGACY", "idempotency_key": "transition-LEGACY",
+        "decision_id": "DEC-LEGACY", "project_id": "PRJ-001",
+        "request_id": "REQ-001", "route": "A", "stage": 5,
+        "dossier_digest_sha256": "a" * 64,
+        "approval_record_digest_sha256": decision_digest,
+        "actor_id": "human:owner", "created_at": "2026-01-01T00:01:00+00:00",
+    }
+    transition_digest = hashlib.sha256(json.dumps(
+        transition_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    with sqlite3.connect(database) as db:
+        db.execute("""CREATE TABLE governance_decisions (
+            decision_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+            project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+            route TEXT NOT NULL CHECK(route IN ('A','B','C')),
+            stage INTEGER NOT NULL, dossier_digest_sha256 TEXT NOT NULL,
+            decision TEXT NOT NULL, rationale TEXT NOT NULL, actor_id TEXT NOT NULL,
+            actor_type TEXT NOT NULL, created_at TEXT NOT NULL,
+            record_digest_sha256 TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE lifecycle_transitions (
+            transition_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+            decision_id TEXT NOT NULL REFERENCES governance_decisions(decision_id),
+            project_id TEXT NOT NULL, request_id TEXT NOT NULL, route TEXT NOT NULL,
+            stage INTEGER NOT NULL, dossier_digest_sha256 TEXT NOT NULL,
+            approval_record_digest_sha256 TEXT NOT NULL, actor_id TEXT NOT NULL,
+            created_at TEXT NOT NULL, transition_digest_sha256 TEXT NOT NULL)""")
+        db.execute(
+            "INSERT INTO governance_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (*decision_body.values(), decision_digest),
+        )
+        db.execute(
+            "INSERT INTO lifecycle_transitions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (*transition_body.values(), transition_digest),
+        )
+
+    migrated = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    loaded = migrated.authorize_transition(
+        credential="human-approve", decision_id="DEC-LEGACY",
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=5,
+        dossier_digest_sha256="a" * 64,
+    )
+    assert loaded.record_digest_sha256 == decision_digest
+    assert loaded.digest_version == 1
+    assert loaded.phase_id == "route_a.historical.stage_delivery_05.v1"
+    transitions = migrated.list_transitions(
+        credential="human-approve", project_id="PRJ-001",
+    )
+    assert transitions[0]["transition_digest_sha256"] == transition_digest
+    assert transitions[0]["digest_version"] == 1
+    assert transitions[0]["sequence_id"] == "route_a.historical.v1"
+    reopened = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    assert reopened.list_transitions(
+        credential="human-approve", project_id="PRJ-001",
+    )[0]["transition_digest_sha256"] == transition_digest
