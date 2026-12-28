@@ -62,3 +62,93 @@ def test_factory_rejects_store_without_required_owner_api():
         build_transversal_read_handlers(
             project_director=object(), project_memory=Memory(), quality_director=QCID(),
         )
+
+
+
+class OpcDirector:
+    def recommend_agents(self, context, task_description, *, requested_agents=()):
+        return {
+            "project_id": context["project_id"],
+            "request_id": context["request_id"],
+            "task_description": task_description,
+            "selected_agents": list(requested_agents) or ["sdlc.business_analyst"],
+        }
+
+
+def opc_handlers():
+    from scc_core.transversal_agent_handlers import build_opc_transversal_handlers
+
+    def context_factory(**values):
+        return values
+
+    def section_factory(**values):
+        return values
+
+    def compile_plan(context, route, sections, **refs):
+        return {
+            "project_id": context["project_id"],
+            "request_id": context["request_id"],
+            "route": route,
+            "sections": list(sections),
+            "refs": refs,
+            "contract": "scc.specification.prompt_plan.v1",
+        }
+
+    return build_opc_transversal_handlers(
+        agent_director=OpcDirector(),
+        project_context_factory=context_factory,
+        section_request_factory=section_factory,
+        compile_prompt_plan=compile_plan,
+    )
+
+
+def opc_context():
+    return {"project_id": "project-1", "request_id": "request-1", "domain": "software"}
+
+
+def test_opc_selector_and_prompt_handlers_reuse_injected_owner_apis():
+    built = opc_handlers()
+    selector = built["AGENT_SELECTOR"](
+        event(project_context=opc_context(), task_description="Define API requirements")
+    )
+    assert selector["decision"]["selected_agents"] == ["sdlc.business_analyst"]
+    assert selector["mode"] == "RECOMMENDATION_ONLY"
+    assert selector["authority"] == "NO_ASSIGNMENT_NO_AUTHORIZATION_SCC_RETAINS_CONTROL"
+
+    prompt = built["PROMPT_DIRECTOR"](
+        event(
+            project_context=opc_context(),
+            sections=[{"section_id": "api", "agent_id": "sdlc.business_analyst"}],
+            model_profile_ref="model-profile:approved-local",
+            policy_ref="scc-policy:project-scoped",
+            tools_ref="cayu-tools:specification",
+        )
+    )
+    assert prompt["plan"]["contract"] == "scc.specification.prompt_plan.v1"
+    assert prompt["plan"]["route"] == "A"
+    assert prompt["mode"] == "PROMPT_PLAN_ONLY"
+    assert prompt["authority"] == "NO_TASK_DISPATCH_NO_AUTHORIZATION_SCC_RETAINS_CONTROL"
+
+
+def test_opc_handlers_reject_project_scope_mismatch():
+    built = opc_handlers()
+    with pytest.raises(TransversalAgentError, match="scope must match"):
+        built["AGENT_SELECTOR"](
+            event(
+                project_context={"project_id": "another-project", "request_id": "request-1"},
+                task_description="Define requirements",
+            )
+        )
+
+
+def test_opc_prompt_director_requires_all_authoritative_references():
+    built = opc_handlers()
+    with pytest.raises(TransversalAgentError, match="tools_ref"):
+        built["PROMPT_DIRECTOR"](
+            event(
+                project_context=opc_context(),
+                sections=[{"section_id": "api"}],
+                model_profile_ref="model-profile:approved-local",
+                policy_ref="scc-policy:project-scoped",
+            )
+        )
