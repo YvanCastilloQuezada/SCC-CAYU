@@ -104,12 +104,30 @@ class PromptManifestValidator:
         policy_digest = _nonempty(approved_policy.get("content_digest"), "policy content digest")
         if not re.fullmatch(r"[0-9a-f]{64}", policy_digest):
             raise PromptValidationError("policy content digest must be lowercase SHA-256")
+        resource_id = _nonempty(approved_policy.get("resource_id"), "policy resource_id")
         approval = approved_policy.get("approval")
         if not isinstance(approval, Mapping):
             raise PromptValidationError("exact SCC approval decision is missing")
         decision_id = _nonempty(approval.get("decision_id"), "approval decision_id")
         if approval.get("decision") != "APPROVE":
             raise PromptValidationError("policy approval is not APPROVE")
+        exact_binding = {
+            "project_id": project_id,
+            "resource_type": "prompt_validation_policy_revision",
+            "resource_id": resource_id,
+            "revision": revision,
+            "content_digest": policy_digest,
+        }
+        if any(approval.get(key) != value for key, value in exact_binding.items()):
+            raise PromptValidationError("SCC approval does not bind the exact policy revision and digest")
+        expires_at = approval.get("expires_at")
+        if expires_at is not None:
+            try:
+                expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise PromptValidationError("SCC approval expiry is invalid") from exc
+            if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+                raise PromptValidationError("SCC policy approval is expired")
 
         policy = approved_policy.get("content")
         if not isinstance(policy, Mapping):
@@ -185,7 +203,7 @@ class PromptManifestValidator:
             "schema_version": 1, "evaluator_id": self.evaluator_id,
             "evaluator_version": self.evaluator_version,
             "project_id": project_id, "request_id": request_id, "agent_id": agent_id,
-            "policy_resource_id": approved_policy.get("resource_id"),
+            "policy_resource_id": resource_id,
             "policy_revision": revision, "policy_digest": policy_digest,
             "approval_decision_id": decision_id, "manifest_id": manifest_id,
             "manifest_digest": manifest_digest, "outcomes": [asdict(x) for x in outcomes],
