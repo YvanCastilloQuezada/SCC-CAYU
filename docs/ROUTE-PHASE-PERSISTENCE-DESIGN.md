@@ -362,3 +362,19 @@ Se corrige el catálogo de LifecycleGovernanceService: ahora exige exactamente d
 Los slots especializados no aceptan dossiers/reviews genéricos: advance() los rechaza expresamente. A11 debe pasar por la puerta SCC que comprueba Snapshot y autorización exactos; A12 por la finalización que verifica ejecución, QCID independiente y aceptación humana separada. Así la cardinalidad es doce sin crear una vía de bypass ni simular validación.
 
 Se añadieron pruebas para la cardinalidad exacta y para impedir que A11/A12 utilicen advance() genérico. La corrección del test multiproceso de SpecificationBundle también ajusta la expectativa: tras la manipulación intencional del proceso 2, el proceso 3 debe rechazar el replay y la fila debe permanecer única y alterada, no restaurarse mágicamente al payload original.
+
+## 14.6 Vinculación de evidencia canónica Route A al request exacto (2026-12-28)
+
+La revisión de la frontera entre design_phase_evidence y route_a_phase_records detectó una asimetría de scope: el ledger canónico identifica cada fase por project_id + request_id + phase_id, mientras que design_phase_evidence identifica el registro por project_id + route + phase. Sin un vínculo explícito dentro del payload, una evidencia de otra solicitud del mismo proyecto podía ser presentada al ledger con un request_id distinto.
+
+Se endureció la frontera sin añadir columnas, tablas ni almacenes paralelos:
+
+- DesignStandardStore.record_phase() exige request_id dentro de la evidencia para todas las fases de Route A. El valor forma parte del JSON canónico y de su SHA-256.
+- SQLiteRouteALedger.accept_design_phase() recupera el payload, comprueba que su request_id coincide con el de la fase canónica y recalcula el digest del contenido persistido antes de aceptar.
+- El coordinador A12 incluye request_id en la evidencia de fase que persiste después del readback de aceptación.
+- A11 ya conserva request_id en su evidencia canónica.
+- Las pruebas incorporan rechazo de replay entre solicitudes y rechazo de contenido alterado sin digest correspondiente.
+
+La clave de persistencia existente de DesignStandard continúa siendo por proyecto/ruta/fase; por ello no se declara que el sistema admita múltiples revisiones simultáneas de evidencia de fase para el mismo proyecto. La política existente de revisión de proyecto se mantiene; el nuevo control impide reutilizar silenciosamente esa evidencia para otro request_id.
+
+**Estado de validación:** cambios de código y pruebas publicados en el HEAD 3d779901a6c7fe1c32643478a05e9113705717ed. El workflow 52277997503 estaba QUEUED al registrar esta nota. No se declara validación CI hasta que el workflow termine sobre el SHA exacto. El resolvedor global A/B/C continúa pendiente y no se habilita COPILOT_QUERY_REQUESTED.
