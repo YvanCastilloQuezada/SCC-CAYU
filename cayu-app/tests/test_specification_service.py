@@ -415,7 +415,10 @@ async def _async_return(value):
 
 
 def test_scc_handoff_does_not_mislabel_a7_as_requirements_specification():
-    with pytest.raises(specification_service.SpecificationCoordinationError, match="A7 typed artifact mapping"):
+    with pytest.raises(
+        specification_service.SpecificationCoordinationError,
+        match="A7 typed artifact mapping",
+    ):
         asyncio.run(
             specification_service.compile_and_execute_specification_engineering_from_scc(
                 object(),
