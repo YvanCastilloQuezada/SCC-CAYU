@@ -208,7 +208,7 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                     "VALUES(?,?,'A',1,?,?,'FROZEN','scc','2026-12-27T00:00:00+00:00')",
                     (f"design-snapshot-{project_id}", project_id, snapshot_digest, manifest_json),
                 )
-            elif index == 4:
+            elif index == 5:
                 evidence = {
                     "decision_ref": f"decision:{project_id}:{request_id}",
                     "decision": "GO",
@@ -224,7 +224,7 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
             evidence["request_id"] = request_id
             canonical = json.dumps(evidence, ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False)
             digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-            if index == 4:
+            if index == 5:
                 conn.executescript("""
                     CREATE TABLE IF NOT EXISTS governance_decisions (
                         decision_id TEXT PRIMARY KEY, idempotency_key TEXT, project_id TEXT,
@@ -245,11 +245,11 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                     "decision_id": evidence["decision_ref"],
                     "idempotency_key": f"decision-key:{project_id}:{request_id}",
                     "project_id": project_id, "request_id": request_id,
-                    "route": "A", "stage": 5, "dossier_digest_sha256": digest,
+                    "route": "A", "stage": 6, "dossier_digest_sha256": digest,
                     "decision": "APPROVED", "rationale": "human SCC investment approval",
                     "actor_id": "scc", "actor_type": "HUMAN",
                     "created_at": "2026-12-27T00:01:00+00:00",
-                    "phase_id": "route_a.canonical.a5.v1",
+                    "phase_id": "route_a.canonical.a6.v1",
                     "sequence_id": "route_a.canonical.v1", "digest_version": 2,
                 }
                 decision_digest = hashlib.sha256(json.dumps(
@@ -264,7 +264,7 @@ def _accept_phases(database: str, *, project_id: str, request_id: str, phases: t
                     "transition_id": f"transition:{project_id}:{request_id}",
                     "idempotency_key": f"transition-key:{project_id}:{request_id}",
                     "decision_id": evidence["decision_ref"], "project_id": project_id,
-                    "request_id": request_id, "route": "A", "stage": 5,
+                    "request_id": request_id, "route": "A", "stage": 6,
                     "dossier_digest_sha256": digest,
                     "approval_record_digest_sha256": decision_digest,
                     "actor_id": "scc", "created_at": "2026-12-27T00:02:00+00:00",
