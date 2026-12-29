@@ -286,6 +286,8 @@ def test_coordinator_worker_artifact_store_and_receipt_integrate_end_to_end(tmp_
             assert receipt["execution_authorized"] is False
             link = receipt["verification_links"][0]
             assert link["executor_id"].startswith("scc-specification-verification-")
+            worker_pid = int(link["executor_id"].rsplit("-", 1)[1])
+            assert worker_pid != os.getpid(), "verification must execute outside the coordinator process"
             assert link["runtime_execution_id"] == link["task_id"]
             assert link["artifact_readback_verified"] is True
             assert link["artifact_store_id"] == artifacts.id
