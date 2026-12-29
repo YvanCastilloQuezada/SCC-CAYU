@@ -3815,3 +3815,5 @@ Commits adicionales:
 - `730b24ec8547fe2bbea1605b17ba7b4f54033a2d` — path/status hardening.
 
 La validación CI sigue pendiente; estos cambios no se han ejecutado contra un servicio real.
+
+Prueba adicional incorporada: rechazo de path traversal codificado como `%2e%2e` en `cayu-app/tests/test_specification_verification_tasks.py`. Commit `95dcab27a491babfe1895e11b5bfe7edd8f0b4a2`. Continúa pendiente ejecutar el workflow `test.yml`; no hay runs push ni pull_request asociados al HEAD `95dcab2`.
