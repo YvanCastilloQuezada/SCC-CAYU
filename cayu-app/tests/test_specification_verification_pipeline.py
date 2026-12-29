@@ -173,3 +173,59 @@ def test_runner_registry_rejects_unregistered_runner_before_probe_execution():
     with pytest.raises(SpecificationTestCaseError, match="not allowlisted"):
         registry.resolve("scc.verification.runner.untrusted.v1")
     assert calls == []
+
+
+def test_persist_verification_evidence_rejects_corrupt_readback(tmp_path):
+    """The CAYU adapter must reject bytes that differ from the published evidence."""
+    from types import SimpleNamespace
+    from opc_agents.specification_verification import (
+        SpecificationVerificationError,
+        persist_specification_verification_evidence,
+    )
+
+    task_result = {
+        "contract": "scc.specification.verification-task-result.v1",
+        "project_id": "PROJECT-VERIFY-E2E",
+        "request_id": "REQUEST-VERIFY-E2E",
+        "route": "A",
+        "requirement_id": "FR-001",
+        "contribution_digest_sha256": "a" * 64,
+        "task_id": "verification-task-corrupt-readback",
+        "test_case_id": "SPEC-FR-001-001-0123456789abcdef",
+        "runtime_execution_id": "verification-task-corrupt-readback",
+        "executor_id": "cayu-worker-test",
+        "claim_generation": 1,
+        "terminal_status": "SUCCEEDED",
+        "result": "PASS",
+    }
+
+    class CorruptArtifactStore:
+        id = "artifact-store-corrupt-readback"
+
+        async def put_bytes(self, payload, **kwargs):
+            self.metadata = SimpleNamespace(
+                id=kwargs["artifact_id"],
+                size_bytes=len(payload),
+                metadata=kwargs["metadata"],
+            )
+            return self.metadata
+
+        async def read_bytes(self, artifact_id, *, max_bytes):
+            return SimpleNamespace(
+                truncated=False,
+                content=b"corrupted",
+                metadata=self.metadata,
+            )
+
+    async def exercise():
+        with pytest.raises(SpecificationVerificationError, match="readback differs"):
+            await persist_specification_verification_evidence(
+                CorruptArtifactStore(),
+                task_result=task_result,
+                evidence_content=b"valid evidence",
+                evidence_content_type="application/octet-stream",
+                environment_name="test",
+            )
+
+    asyncio.run(exercise())
+
