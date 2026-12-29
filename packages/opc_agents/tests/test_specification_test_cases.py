@@ -168,7 +168,6 @@ def test_runner_outcome_enforces_evidence_size_limit():
         SpecificationVerificationOutcome(
             contract=SpecificationVerificationOutcome.CONTRACT,
             test_case_id=case.test_case_id,
-            runtime_execution_id="runtime-001",
             terminal_status="SUCCEEDED",
             result="PASS",
             evidence_content=b"x" * (1_048_577),
