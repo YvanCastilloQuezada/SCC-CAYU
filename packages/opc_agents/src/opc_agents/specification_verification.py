@@ -11,6 +11,7 @@ from dataclasses import asdict, dataclass
 import hashlib
 import json
 import re
+from collections.abc import Mapping
 
 
 class SpecificationVerificationError(ValueError):
@@ -214,3 +215,113 @@ def covered_requirement_ids(
         for requirement_id, links in grouped_links.items()
         if any(link.satisfies_requirement for link in links)
     ))
+
+
+
+def build_specification_verification_link(
+    *,
+    verification_id: str,
+    planned_case: object,
+    task_result: Mapping[str, object],
+    artifact_readback: Mapping[str, object],
+) -> SpecificationVerificationLink:
+    """Build a link only from a durable CAYU result and verified ArtifactStore readback.
+
+    This adapter deliberately consumes an explicit verification-task result
+    contract. A specialist contribution result is not a test execution result
+    and must never be passed here. The runner must persist the task result and
+    evidence artifact before this function can produce a PASS-capable link.
+    """
+    from .specification_test_cases import SpecificationTestCase
+
+    if not isinstance(planned_case, SpecificationTestCase):
+        raise SpecificationVerificationError("planned_case must use SpecificationTestCase")
+    if not isinstance(task_result, Mapping):
+        raise SpecificationVerificationError("task_result must be an object")
+    if task_result.get("contract") != "scc.specification.verification-task-result.v1":
+        raise SpecificationVerificationError("task_result contract is not a verification execution result")
+
+    task_fields = (
+        "project_id", "request_id", "route", "requirement_id",
+        "contribution_digest_sha256", "task_id", "test_case_id",
+        "runtime_execution_id", "executor_id", "claim_generation",
+        "terminal_status", "result",
+    )
+    missing = [field for field in task_fields if field not in task_result]
+    if missing:
+        raise SpecificationVerificationError(
+            "task_result is missing authoritative fields: " + ", ".join(missing)
+        )
+    expected = {
+        "project_id": planned_case.project_id,
+        "request_id": planned_case.request_id,
+        "route": planned_case.route,
+        "requirement_id": planned_case.requirement_id,
+        "contribution_digest_sha256": planned_case.contribution_digest_sha256,
+        "test_case_id": planned_case.test_case_id,
+    }
+    for field, value in expected.items():
+        if task_result.get(field) != value:
+            raise SpecificationVerificationError(
+                f"task_result {field} differs from the immutable planned case"
+            )
+
+    if not isinstance(artifact_readback, Mapping):
+        raise SpecificationVerificationError("artifact_readback must be an object")
+    if artifact_readback.get("contract") != "scc.specification.verification-readback.v1":
+        raise SpecificationVerificationError("artifact_readback contract is not verified evidence readback")
+    content = artifact_readback.get("content")
+    if not isinstance(content, bytes) or not content:
+        raise SpecificationVerificationError("artifact_readback content must be non-empty bytes")
+    evidence_digest = hashlib.sha256(content).hexdigest()
+    metadata = artifact_readback.get("metadata")
+    if not isinstance(metadata, Mapping):
+        raise SpecificationVerificationError("artifact_readback metadata must be an object")
+
+    readback_fields = {
+        "project_id": expected["project_id"],
+        "request_id": expected["request_id"],
+        "route": expected["route"],
+        "requirement_id": expected["requirement_id"],
+        "contribution_digest_sha256": expected["contribution_digest_sha256"],
+        "task_id": task_result["task_id"],
+        "test_case_id": expected["test_case_id"],
+        "runtime_execution_id": task_result["runtime_execution_id"],
+        "executor_id": task_result["executor_id"],
+        "claim_generation": task_result["claim_generation"],
+        "terminal_status": task_result["terminal_status"],
+        "result": task_result["result"],
+        "evidence_digest_sha256": evidence_digest,
+    }
+    for field, value in readback_fields.items():
+        if metadata.get(field) != value:
+            raise SpecificationVerificationError(
+                f"ArtifactStore readback metadata {field} does not match durable task result"
+            )
+
+    artifact_store_id = _required(
+        artifact_readback.get("artifact_store_id"), "artifact_store_id"
+    )
+    artifact_id = _required(artifact_readback.get("artifact_id"), "artifact_id")
+    return SpecificationVerificationLink(
+        verification_id=verification_id,
+        project_id=planned_case.project_id,
+        request_id=planned_case.request_id,
+        route=planned_case.route,
+        requirement_id=planned_case.requirement_id,
+        contribution_digest_sha256=planned_case.contribution_digest_sha256,
+        task_id=_required(task_result.get("task_id"), "task_id"),
+        test_case_id=planned_case.test_case_id,
+        runtime_execution_id=_required(
+            task_result.get("runtime_execution_id"), "runtime_execution_id"
+        ),
+        executor_id=_required(task_result.get("executor_id"), "executor_id"),
+        claim_generation=task_result.get("claim_generation"),
+        artifact_store_id=artifact_store_id,
+        artifact_id=artifact_id,
+        evidence_digest_sha256=evidence_digest,
+        execution_identity_verified=True,
+        terminal_status=task_result.get("terminal_status"),
+        artifact_readback_verified=True,
+        result=task_result.get("result"),
+    )
