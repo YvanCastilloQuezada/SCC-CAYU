@@ -127,6 +127,136 @@ def derive_specification_test_cases(
     return tuple(cases)
 
 
+def build_service_contract_runner_registry_from_environment(
+    *, environ=None, opener=None
+) -> SpecificationVerificationRunnerRegistry:
+    """Build a fail-closed HTTP contract runner from trusted process config.
+
+    The task payload selects a runner only. Base URL, host allowlist, probe
+    paths, methods and expected responses are supplied by the CAYU process
+    environment and are never accepted from task input.
+    """
+    import json
+    import os
+    import hashlib
+    import urllib.error
+    import urllib.request
+    from urllib.parse import urlsplit
+
+    source = os.environ if environ is None else environ
+    raw = source.get("SCC_SPECIFICATION_VERIFICATION_PROBES_JSON", "")
+    if not raw:
+        raise SpecificationTestCaseError(
+            "SCC_SPECIFICATION_VERIFICATION_PROBES_JSON is required; verification worker fails closed"
+        )
+    try:
+        config = json.loads(raw)
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise SpecificationTestCaseError("verification probe configuration is invalid JSON") from exc
+    if not isinstance(config, dict) or set(config) != {"base_url", "allowed_hosts", "probes"}:
+        raise SpecificationTestCaseError("verification probe configuration has an invalid shape")
+    base_url = config["base_url"]
+    allowed_hosts = config["allowed_hosts"]
+    probes = config["probes"]
+    if not isinstance(base_url, str) or not isinstance(allowed_hosts, list) or not allowed_hosts:
+        raise SpecificationTestCaseError("base_url and non-empty allowed_hosts are required")
+    parsed_base = urlsplit(base_url)
+    if parsed_base.scheme != "https" or not parsed_base.hostname or parsed_base.username or parsed_base.password:
+        raise SpecificationTestCaseError("verification base_url must be HTTPS without embedded credentials")
+    if parsed_base.hostname.lower() not in {h.lower() for h in allowed_hosts if isinstance(h, str)}:
+        raise SpecificationTestCaseError("verification base_url host is not allowlisted")
+    if parsed_base.query or parsed_base.fragment:
+        raise SpecificationTestCaseError("verification base_url cannot contain query or fragment")
+    if not isinstance(probes, dict) or not probes:
+        raise SpecificationTestCaseError("at least one trusted probe is required")
+    timeout = float(source.get("SCC_SPECIFICATION_VERIFICATION_TIMEOUT_SECONDS", "5"))
+    if not 0 < timeout <= 30:
+        raise SpecificationTestCaseError("verification timeout must be between 0 and 30 seconds")
+    max_body = int(source.get("SCC_SPECIFICATION_VERIFICATION_MAX_BODY_BYTES", "65536"))
+    if not 1 <= max_body <= 1_048_576:
+        raise SpecificationTestCaseError("verification response limit must be between 1 and 1 MiB")
+
+    class NoRedirect(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, headers, newurl):
+            return None
+
+    trusted_opener = opener or urllib.request.build_opener(NoRedirect())
+
+    def make_runner(probe):
+        if not isinstance(probe, dict) or set(probe) != {
+            "method", "path", "expected_status", "expected_body_sha256"
+        }:
+            raise SpecificationTestCaseError("each trusted probe has an invalid shape")
+        method, path = probe["method"], probe["path"]
+        expected_status, expected_digest = probe["expected_status"], probe["expected_body_sha256"]
+        if method not in {"GET", "HEAD"}:
+            raise SpecificationTestCaseError("only GET and HEAD probes are permitted")
+        if not isinstance(path, str) or not path.startswith("/") or path.startswith("//") or "?" in path or "#" in path:
+            raise SpecificationTestCaseError("probe path must be an absolute path without query or fragment")
+        if ".." in path.split("/") or "\\\\" in path or any(ord(ch) < 32 for ch in path):
+            raise SpecificationTestCaseError("probe path contains forbidden traversal or control characters")
+        if type(expected_status) is not int or not 100 <= expected_status <= 599:
+            raise SpecificationTestCaseError("expected_status must be an HTTP status code")
+        if method == "GET":
+            if not isinstance(expected_digest, str) or not _SHA256.fullmatch(expected_digest):
+                raise SpecificationTestCaseError("GET probes require an expected SHA-256 response digest")
+        elif expected_digest is not None:
+            raise SpecificationTestCaseError("HEAD probes must set expected_body_sha256 to null")
+
+        def run(case: SpecificationTestCase) -> SpecificationVerificationOutcome:
+            evidence = {
+                "contract": "scc.specification.http-probe-evidence.v1",
+                "test_case_id": case.test_case_id,
+                "requirement_id": case.requirement_id,
+                "probe_method": method,
+                "probe_path": path,
+                "expected_status": expected_status,
+                "base_host": parsed_base.hostname,
+            }
+            url = base_url.rstrip("/") + path
+            request = urllib.request.Request(url, method=method, headers={"Accept": "application/octet-stream"})
+            try:
+                with trusted_opener.open(request, timeout=timeout) as response:
+                    status = response.status
+                    body = response.read(max_body + 1) if method == "GET" else b""
+                if len(body) > max_body:
+                    raise SpecificationTestCaseError("verification response exceeded configured byte limit")
+                actual_digest = hashlib.sha256(body).hexdigest() if method == "GET" else None
+                passed = status == expected_status and (
+                    method == "HEAD" or actual_digest == expected_digest
+                )
+                evidence.update({
+                    "actual_status": status,
+                    "actual_body_sha256": actual_digest,
+                    "response_bytes": len(body),
+                    "result": "PASS" if passed else "FAIL",
+                })
+                result = "PASS" if passed else "FAIL"
+            except urllib.error.HTTPError as exc:
+                evidence.update({"actual_status": exc.code, "error": "http_status"})
+                result = "FAIL" if exc.code == expected_status else "FAIL"
+            except Exception as exc:
+                evidence.update({"error_type": type(exc).__name__, "error": str(exc)[:300]})
+                result = "BLOCKED"
+            content = json.dumps(evidence, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            return SpecificationVerificationOutcome(
+                contract=SpecificationVerificationOutcome.CONTRACT,
+                test_case_id=case.test_case_id,
+                terminal_status="SUCCEEDED" if result in {"PASS", "FAIL"} else "FAILED",
+                result=result,
+                evidence_content=content,
+                evidence_content_type="application/json",
+            )
+        return run
+
+    runners = {}
+    for case_id, probe in probes.items():
+        if not isinstance(case_id, str) or not case_id.strip():
+            raise SpecificationTestCaseError("probe keys must be non-empty test_case_id values")
+        runners[f"scc.verification.runner.service-contract.{case_id}"] = make_runner(probe)
+    return SpecificationVerificationRunnerRegistry(runners)
+
+
 __all__ = [
     "SpecificationTestCase",
     "SpecificationTestCaseError",
