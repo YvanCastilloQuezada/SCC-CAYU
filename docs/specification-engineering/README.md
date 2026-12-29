@@ -331,3 +331,10 @@ El validador sigue siendo deliberadamente pasivo: no ejecuta el runner ni crea e
 
 
 La vinculación de evidencia se endureció con tres identidades adicionales obligatorias: `executor_id`, `claim_generation` y `artifact_store_id`. El enlace de verificación debe conservar el worker CAYU y su generación de claim, además del almacén exacto donde se leyó el artefacto. Se rechazan generaciones booleanas, no enteras, cero o negativas. Los valores deben proceder del resultado durable de CAYU y de los metadatos de readback; no deben derivarse del contenido de la prueba.
+
+
+### Adaptador de evidencia de verificación — 2026-12-29
+
+Se añadió `build_specification_verification_link()` al módulo de contrato existente `packages/opc_agents/src/opc_agents/specification_verification.py`; no se creó un segundo módulo ni un segundo worker. El adaptador exige un resultado durable tipado `scc.specification.verification-task-result.v1` y un readback tipado `scc.specification.verification-readback.v1`. Comprueba que proyecto, request, ruta, requisito, digest de contribución y test case coincidan con el `SpecificationTestCase` planificado; comprueba además task ID, runtime execution ID, executor ID, claim generation, estado terminal y resultado contra los metadatos del artefacto; finalmente calcula SHA-256 sobre los bytes efectivamente leídos.
+
+El resultado de contribución de especialistas `scc.specification.execution-result.v1` se rechaza expresamente: completar una contribución no demuestra ejecutar un caso de prueba. El adaptador tampoco crea tareas, ejecuta comandos, persiste enlaces, atesta criptográficamente el host ni aprueba el expediente. Es la frontera de construcción del enlace una vez que un runner real haya producido resultado y evidencia durable con esos contratos. **Pendiente:** definir/implementar el runner de casos, su task type CAYU y la publicación/readback de cada evidencia; integrar luego los enlaces al bundle de evidencia técnica sin reutilizar `POST /v1/design/verifications`, que sigue reservado a la verificación SCC del dispatch autorizado.
