@@ -3906,3 +3906,36 @@ El workflow #4712 (`52592362023`), asociado al HEAD `c1c90dc95166390910deaef5cb0
 El workflow #4711 (`52592306007`) terminó cancelado; no se usa como evidencia de aprobación. El workflow #4712 es la ejecución posterior y válida para el estado CI de este HEAD.
 
 Este resultado valida CI, no el despliegue ni la ejecución multiproceso real del worker de verificación. Sigue pendiente la prueba operativa contra el TaskStore, ArtifactStore y probes HTTPS configurados en el entorno CAYU desplegado. No se habilita producción, Snapshot, autorización ni aceptación por el resultado de CI.
+
+### Verificación operativa real del worker de especificaciones — 2026-12-29
+
+Se ejecutó la verificación operativa real del worker de especificaciones en el host local Arki-001, con almacenes persistentes reales (SCC `scc-app/data/scc.sqlite3`, CAYU `cayu-app/data/cayu.db`, ArtifactStore `standard-local-artifacts`) y endpoint HTTPS real (`https://127.0.0.1:8443/health`) con certificado de `mkcert`.
+
+**Resultado:**
+
+- **Task ID:** `specv_24ce0f9c831fcc8cba2a3e28cdd113f5`
+- **Test case ID:** `SPEC-FR-001-001-3333333333333333333333333333`
+- **Runner ID:** `scc.verification.runner.service-contract.dfed6d50868c8ca63e35baa1d944ae2d`
+- **Artifact ID:** `art_81889b30a9ee3726eae08f99c8bb2399`
+- **Evidence digest:** `863cdc0b54750fdd8ce9ad182ef011ba204d7b1372ffb5e08645901e77379c50`
+- **Verification ID:** `specvl_81889b30a9ee3726eae08f99c8bb2399`
+- **Result:** `PASS`
+- **Terminal status:** `SUCCEEDED`
+- **execution_identity_verified:** `true`
+- **artifact_readback_verified:** `true`
+- **all_cases_passed_with_verified_evidence:** `true`
+- **covered_requirement_ids:** `["FR-001"]`
+- **uncovered_requirement_ids:** `[]`
+- **scc_review_status:** `PENDING_SCC_REVIEW`
+- **approval_granted:** `false`
+- **snapshot_created:** `false`
+- **execution_authorized:** `false`
+
+**Límites:**
+
+- La verificación operativa real no aprueba la especificación ni autoriza ejecución. Aprobación SCC, Snapshot y autorización son pasos separados con decisión humana/SCC.
+- `scc_review_status: PENDING_SCC_REVIEW`. No se creó Snapshot ni se autorizó ejecución.
+
+**Lecciones:**
+
+- Primer `BLOCKED`: `Connection refused`. Segundo: `SSLCertVerificationError`. Corregido con `mkcert` (CA local en el almacén de confianza del sistema). No se usó HTTP ni un opener sin verificación de certificado.

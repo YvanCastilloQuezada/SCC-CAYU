@@ -2789,3 +2789,80 @@ No se declara aprobada la recuperación activa. El test multiproceso de reinicio
 
 **Siguiente paso:** abrir/registrar el gap contractual contra CAYU 0.28.0, evaluar una extensión upstream compatible con `TaskCreationOperation` y diseñar una prueba de conformidad aislada en CAYU antes de reintroducir el escenario E2E. No tocar producción, no cambiar el digest de operación y no adoptar una segunda vía de creación.
 
+---
+
+## Sección 16 — Verificación operativa real del worker de especificaciones (2026-12-29)
+
+Fecha: 2026-12-29T22:48:13.989696+00:00
+
+### Entorno
+
+- Host: `Arki-001` (local, no productivo).
+- CAYU 0.28.0 desde el HEAD `5af17fe6` de `feature/opc-agent-catalog-v1`.
+- Base de SCC: `scc-app/data/scc.sqlite3` (`SCC_DATABASE_PATH`).
+- Base de CAYU: `cayu-app/data/cayu.db` (`CAYU_DATABASE_URL`).
+- ArtifactStore: `standard-local-artifacts`.
+- Probe server: `https://127.0.0.1:8443/health` con certificado de `mkcert` (CA local en el almacén de confianza del sistema).
+- Worker: `scc-specification-verification-2928545`.
+
+### Configuración de probes
+
+```json
+{
+  "base_url": "https://127.0.0.1:8443",
+  "allowed_hosts": ["127.0.0.1"],
+  "probes": {
+    "SPEC-FR-001-001-3333333333333333333333333333": {
+      "method": "GET",
+      "path": "/health",
+      "expected_status": 200,
+      "expected_body_sha256": "a29ee2b15c494311c52521766e44af56a3ad2248e7a8ab465e5206463c13d288"
+    }
+  }
+}
+```
+
+### Evidencia
+
+- **Task ID:** `specv_24ce0f9c831fcc8cba2a3e28cdd113f5`
+- **Test case ID:** `SPEC-FR-001-001-3333333333333333333333333333`
+- **Runner ID:** `scc.verification.runner.service-contract.dfed6d50868c8ca63e35baa1d944ae2d`
+- **Artifact ID:** `art_81889b30a9ee3726eae08f99c8bb2399`
+- **Evidence digest:** `863cdc0b54750fdd8ce9ad182ef011ba204d7b1372ffb5e08645901e77379c50`
+- **Verification ID:** `specvl_81889b30a9ee3726eae08f99c8bb2399`
+- **Result:** `PASS`
+- **Terminal status:** `SUCCEEDED`
+- **execution_identity_verified:** `true`
+- **artifact_readback_verified:** `true`
+- **all_cases_passed_with_verified_evidence:** `true`
+- **covered_requirement_ids:** `["FR-001"]`
+- **uncovered_requirement_ids:** `[]`
+- **scc_review_status:** `PENDING_SCC_REVIEW`
+- **approval_granted:** `false`
+- **snapshot_created:** `false`
+- **execution_authorized:** `false`
+
+### Límites
+
+- La verificación operativa real no aprueba la especificación ni autoriza ejecución. La aprobación SCC, el Snapshot y la autorización son pasos separados con decisión humana/SCC.
+- `scc_review_status: PENDING_SCC_REVIEW` indica revisión SCC pendiente.
+- No se creó Snapshot ni se autorizó ejecución.
+
+### Lecciones
+
+- Primer `BLOCKED`: `Connection refused` (probe server apagado).
+- Segundo `BLOCKED`: `SSLCertVerificationError` (certificado autofirmado no confiado por urllib).
+- Corregido con `mkcert` (CA local en el almacén de confianza del sistema, certificado firmado para `127.0.0.1`).
+- No se usó HTTP ni un opener sin verificación de certificado (violaría el contrato de seguridad del runbook).
+- `execute_planned_specification_verifications` es idempotente por `test_case_id`; para forzar una nueva corrida con el probe arreglado se usó un nuevo `test_case_id`.
+
+### Criterios de aceptación cumplidos
+
+- Verificación operativa real en host desplegado, almacenes persistentes reales y endpoints HTTPS reales.
+- Probe HTTPS real con certificado confiable (`mkcert`).
+- Worker `specification_verification` real, registry desde `SCC_SPECIFICATION_VERIFICATION_PROBES_JSON`.
+- Task ID determinista, terminal `SUCCEEDED`, result `PASS`.
+- Evidencia persistida en ArtifactStore y leída de nuevo; digest SHA-256 verificado.
+- Link de verificación vinculado a proyecto, request, ruta, requisito, contribution digest y test_case_id exactos.
+- Receipt recuperable en segunda lectura sin duplicar la tarea.
+- `approval_granted=false`, `snapshot_created=false`, `execution_authorized=false`.
