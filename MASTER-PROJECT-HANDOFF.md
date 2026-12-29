@@ -3855,3 +3855,23 @@ Commits in this increment:
 - `13ee75a493bcb74229b26ba83b7bfc4d98e066ed` — coordinator assignment tests.
 - `3d7aac8dbf5cc2004c28cffeffcd3dee85967a26` — accurate CAYU worker launch documentation.
 - `3d63f0d891264025e683f326133aefac84fba625` — FAIL/BLOCKED runner tests.
+
+
+## 2026-12-29 — CI diagnosis and correction for specification verification tests
+
+The pull-request workflow for commit `98cfc3d81ffad9c9fad5ddc58303b92496262f9d` completed with one failing job. Evidence: workflow run `52490771905` (run 4691).
+
+- `scc_governance`: SUCCESS.
+- `scc-container`: SUCCESS.
+- `cayu-app`: SUCCESS, including `cayu check`, full pytest and OPC ArtifactStore adapter tests.
+- `opc_agents`: FAILURE, 593 passed, 1 skipped, 5 failed.
+
+Failure analysis from the job log:
+1. Two stale tests still passed `runtime_execution_id` into `SpecificationVerificationOutcome`. That field is deliberately derived from the native CAYU task at the durable task-result boundary, not supplied by a runner. The obsolete constructor arguments were removed from those tests; the assertion remains on `build_specification_verification_task_result()`.
+2. Three asynchronous ArtifactStore persistence tests used `pytest.mark.asyncio`, but the workflow installed pytest without an async plugin. The workflow now installs `pytest-asyncio` explicitly in the OPC Agents job. The async tests remain real async tests rather than being rewritten into weaker synchronous substitutes.
+
+Correction commits:
+- `cc879c6e10a8f0b243333fbe500a5d9fd4927d8b` — remove obsolete runner-supplied runtime identity from tests.
+- `640eb36f607b82d49c56b65738804346a6a0ab18` — install pytest-asyncio in OPC Agents CI.
+
+Validation is pending for the corrected HEAD. The earlier failed run is not evidence of a green branch. No E2E or production execution is claimed.
