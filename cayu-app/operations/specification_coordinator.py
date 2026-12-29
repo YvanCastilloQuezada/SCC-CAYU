@@ -617,7 +617,6 @@ async def execute_planned_specification_verifications(
         await asyncio.sleep(poll_interval_seconds)
 
     links: list[SpecificationVerificationLink] = []
-    expected_by_case = {case.test_case_id: case for case in planned_cases}
     link_fields = {item.name for item in fields(SpecificationVerificationLink)}
     for case_id, task in sorted(completed.items()):
         result = getattr(task, "result", None)
@@ -654,7 +653,6 @@ async def execute_planned_specification_verifications(
         raise SpecificationCoordinationError(
             f"verification evidence does not cover the exact immutable plan: {exc}"
         ) from exc
-    results = {link.test_case_id: link.result for link in links}
     execution_status = (
         "SUCCEEDED" if all(link.satisfies_requirement for link in links)
         else "COMPLETED_WITH_FAILURES"
