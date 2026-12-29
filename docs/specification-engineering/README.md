@@ -297,3 +297,12 @@ El recibo de publicación devuelve la cardinalidad y el digest determinista del 
 El normalizador de trazabilidad del coordinador CAYU valida ahora la relación exacta entre cada tarea Director y su contribución especialista: digest de contribución conocido y único, contribution_id coincidente, conjunto completo (sin omisiones ni duplicados) de requisitos de esa contribución, identidad no vacía de sección/agente/manifiesto y al menos un caso planificado asociado al digest y requisito correctos. La cardinalidad final debe cubrir cada contribución exactamente una vez.
 
 Las pruebas añadidas ejercitan el resultado normalizado y rechazan cobertura parcial de requisitos y sustitución de identidad de contribución. Esta capa sigue siendo planificación; no declara ejecución de casos. El contrato scc.specification.verification-link.v1 existente exige por separado identidad de ejecución verificada, estado terminal, digest y readback del artefacto para que un requisito cuente como cubierto. La persistencia y reconciliación de esos enlaces con SCC todavía no queda implementada por este incremento.
+
+
+### Identidad del worker CAYU en la trazabilidad — 2026-12-28
+
+El resultado durable de la tarea nativa ya contiene executor_id y claim_generation. El coordinador ahora exige ambos campos antes de aceptar la contribución y los incorpora al registro scc.specification.task-traceability.v1. El normalizador vuelve a validar que executor_id sea no vacío y que claim_generation sea un entero positivo (no booleano). Así queda registrado qué identidad de worker CAYU declaró el resultado y bajo qué generación de claim se completó la tarea.
+
+La prueba del worker verifica que el resultado persistido incluya la identidad scc-specification-* y la primera generación de claim; las pruebas del coordinador verifican el binding y rechazan generaciones inválidas.
+
+**Límite de confianza:** estos campos proceden del resultado de tarea persistido por CAYU y de su worker nativo. No equivalen a una atestación criptográfica externa de proceso/host. Tampoco representan la ejecución de los casos de verificación del producto: verification_execution_status permanece NOT_EXECUTED hasta que exista un runner de pruebas real, resultado terminal y artefacto con readback verificado.
