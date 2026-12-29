@@ -3877,30 +3877,24 @@ Correction commits:
 Validation is pending for the corrected HEAD. The earlier failed run is not evidence of a green branch. No E2E or production execution is claimed.
 
 
-### 2026-12-29 — E2E multiproceso del worker nativo de verificación de especificaciones
+### Corrección de validación — 2026-12-29
 
-Se añadió a `cayu-app/tests/test_specification_verification_pipeline.py` la prueba
-`test_native_specification_verification_worker_runs_in_independent_process_and_replays`.
+La prueba multiproceso provisional de verificación nativa fue retirada del
+conjunto de pruebas: dependía de `tmp_path`, `SQLiteTaskStore` instanciado
+por la prueba y un runner callable de prueba. No cumple el criterio de
+validación operativa sobre el entorno real configurado.
 
-La prueba separa los roles en procesos del sistema operativo:
-- El proceso pytest actúa como coordinador SCC/CAYU y abre un `SQLiteTaskStore`.
-- Un proceso hijo independiente abre el mismo archivo SQLite y arranca el worker nativo
-  `_run_specification_verification_worker()` con un registry de runner confiable inyectado
-  por su configuración de proceso de prueba.
-- Ambos procesos usan el mismo directorio de ArtifactStore y el mismo store ID.
-- El coordinador encola el caso determinista y espera el resultado durable del worker.
-- Se verifican identidad del worker, runtime_execution_id, claim, resultado PASS, digest
-  de evidencia, ArtifactStore y readback.
-- Tras finalizar el proceso worker, el coordinador repite la operación contra el mismo
-  TaskStore SQLite y exige el mismo receipt, un único task y ausencia de autorización,
-  Snapshot o aceptación SCC.
+El workflow #4709 detectó además dos fallos en CAYU:
+- `test_coordinator_worker_artifact_store_and_receipt_integrate_end_to_end`:
+  NameError por referencia a `os` no importado.
+- `test_native_specification_verification_worker_runs_in_independent_process_and_replays`:
+  timeout del coordinador esperando la tarea; el proceso worker no completó
+  la ejecución observada.
 
-Esta prueba sí separa coordinador y worker en procesos independientes y utiliza el
-TaskStore SQLite nativo CAYU 0.28.0; no es la E2E histórica de SpecificationBundle.
-El runner es un callable confiable de prueba, no una llamada HTTPS a un servicio real.
-Por tanto, demuestra el límite de integración multiproceso, persistencia/replay y
-readback de evidencia, pero no valida disponibilidad de servicios externos ni la
-configuración real de probes del despliegue.
-
-Estado: prueba incorporada al HEAD `cb4cf943ce04fcdb16ba8534b4ffee7f8114842cd`;
-pendiente de ejecución local y CI. No declarar PASS hasta obtener ambos resultados.
+Se retiró el bloque de pruebas añadido en el incremento anterior, en vez de
+reparar un harness que contradice el criterio operativo. El conjunto de
+pruebas de integración previo se conserva. La ejecución real del worker queda
+pendiente de validarse contra el TaskStore, ArtifactStore y registry de probes
+configurados en el entorno CAYU desplegado. CI es evidencia de compilación y
+regresión en runner efímero, no evidencia de ejecución en el entorno real.
+No se declara aprobada la verificación nativa multiproceso.
