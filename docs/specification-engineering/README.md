@@ -368,3 +368,22 @@ pendientes. La evidencia publicada solo podrá vincularse mediante
 `build_specification_verification_link()` cuando exista un resultado real
 producido por esa tarea. No se reutiliza el worker de contribuciones ni el
 endpoint SCC de verificación del dispatch.
+
+
+### Autoridad de identidad de ejecución — 2026-12-29
+
+Se corrigió la frontera del resultado: `SpecificationVerificationOutcome`
+ya no acepta `runtime_execution_id`. El nuevo
+`build_specification_verification_task_result()` construye el contrato durable
+`scc.specification.verification-task-result.v1` usando el caso planificado,
+el resultado del runner y el contexto confiable del worker CAYU. El campo
+`runtime_execution_id` queda ligado a `task.id`; `executor_id` y
+`claim_generation` proceden del claim activo. La evidencia binaria no se
+incluye en el JSON persistido de la tarea: se mantiene separada para su
+publicación en ArtifactStore y readback.
+
+Se añadieron pruebas para comprobar que el runner no puede elegir la identidad
+de ejecución, que el ID coincide con la tarea CAYU y que la generación de claim
+inválida se rechaza. Esto corrige la autoridad del contrato, pero no implementa
+todavía el worker: este deberá llamar al constructor con `task.id`,
+`worker_id` y `task.claim_generation` reales.
