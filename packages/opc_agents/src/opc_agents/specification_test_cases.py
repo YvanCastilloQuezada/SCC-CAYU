@@ -261,6 +261,4 @@ def build_specification_verification_task_result(
         "claim_generation": claim_generation,
         "terminal_status": outcome.terminal_status,
         "result": outcome.result,
-        "evidence_content": outcome.evidence_content,
-        "evidence_content_type": outcome.evidence_content_type,
     }
