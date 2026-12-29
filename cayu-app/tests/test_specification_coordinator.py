@@ -79,6 +79,8 @@ def _traceability_fixture():
     )
     link = {
         "task_id": "task-001",
+        "executor_id": "scc-specification-1234",
+        "claim_generation": 2,
         "section_id": "section-001",
         "agent_id": "agent-001",
         "manifest_id": "manifest-001",
@@ -97,6 +99,8 @@ def test_task_traceability_normalization_requires_exact_contribution_requirement
 
     assert result == [{
         "task_id": "task-001",
+        "executor_id": "scc-specification-1234",
+        "claim_generation": 2,
         "section_id": "section-001",
         "agent_id": "agent-001",
         "manifest_id": "manifest-001",
@@ -138,5 +142,19 @@ def test_task_traceability_rejects_contribution_identity_substitution():
     with pytest.raises(
         SpecificationCoordinationError,
         match="detached from its contribution",
+    ):
+        normalize(bundle, cases, [link])
+
+
+def test_task_traceability_rejects_missing_or_invalid_executor_claim_identity():
+    import pytest
+    from operations.specification_coordinator import SpecificationCoordinationError
+
+    normalize, bundle, cases, link = _traceability_fixture()
+    link["claim_generation"] = True
+
+    with pytest.raises(
+        SpecificationCoordinationError,
+        match="executor identity or claim generation is invalid",
     ):
         normalize(bundle, cases, [link])
