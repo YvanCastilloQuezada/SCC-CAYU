@@ -238,3 +238,8 @@ This is a validation contract, not a runner. It does not launch tests, provision
 
 
 The verification-link contract also requires the exact CAYU `executor_id`, positive `claim_generation` and `artifact_store_id`. A boolean assertion that execution identity was checked is not sufficient on its own: the durable worker claim identity and the ArtifactStore namespace must be retained in the link. These fields must be copied from trusted CAYU task/result and ArtifactStore readback metadata, never generated from test input.
+
+
+### Verification evidence adapter
+
+`specification_verification.py` exposes `build_specification_verification_link()`. It accepts only the explicit `scc.specification.verification-task-result.v1` durable result and `scc.specification.verification-readback.v1` ArtifactStore readback. It binds the immutable planned case to task, runtime execution, CAYU executor/claim generation, ArtifactStore namespace/artifact ID and the SHA-256 of the bytes read back. A specialist contribution result (`scc.specification.execution-result.v1`) is rejected: contribution completion is not test execution. This is a contract adapter, not a runner, task type, API persistence path, cryptographic host attestation or SCC approval. No existing worker is relabeled as a verification runner.
