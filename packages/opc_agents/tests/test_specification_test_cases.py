@@ -140,7 +140,6 @@ def test_runner_outcome_rejects_detached_case_and_invalid_pass_state():
             SpecificationVerificationOutcome(
                 contract=SpecificationVerificationOutcome.CONTRACT,
                 test_case_id="another-case",
-                runtime_execution_id="runtime-001",
                 terminal_status="SUCCEEDED",
                 result="PASS",
                 evidence_content=b"ok",
@@ -156,7 +155,6 @@ def test_runner_outcome_rejects_detached_case_and_invalid_pass_state():
         SpecificationVerificationOutcome(
             contract=SpecificationVerificationOutcome.CONTRACT,
             test_case_id=case.test_case_id,
-            runtime_execution_id="runtime-001",
             terminal_status="FAILED",
             result="PASS",
             evidence_content=b"failure",
