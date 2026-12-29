@@ -138,6 +138,8 @@ def test_specification_contribution_executes_through_cayu_worker_and_validates()
             assert isinstance(stored.result["contribution"]["requirements"][0]["source_refs"], list)
             assert stored.result["contribution"]["requirements"][0]["requirement_id"] == "FR-001"
             assert stored.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
+            assert stored.result["executor_id"].startswith("scc-specification-")
+            assert stored.result["claim_generation"] == 1
             assert len(provider.requests) == 1
         finally:
             await app.aclose()
