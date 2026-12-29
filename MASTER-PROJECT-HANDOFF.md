@@ -3749,3 +3749,6 @@ El recibo `scc.specification.verification-execution-receipt.v1` distingue ejecuc
 Se añadieron pruebas focalizadas para exigir asignación exacta de runners antes de tocar TaskStore, separación del flujo de contribución/dispatch y contrato async explícito. Commit de implementación `669115cdf5fdd4798d9131ecf88ac36c54350d4b`; commit de tests `4c64f06d8add87b699c014f01a69f45394e562b4`.
 
 Límite: el sistema todavía necesita que el supervisor arranque el worker de verificación con un `SpecificationVerificationRunnerRegistry` confiable y que la capa de orquestación proporcione la asignación de runner aprobada. No hay runner de dominio integrado por defecto. No se han ejecutado estos tests ni CI para el HEAD actual.
+
+
+Ajuste posterior de calidad: se retiraron variables locales no utilizadas del coordinador de verificación para evitar ruido y posibles fallos de lint. Commit `9482ad55697ee27999cdb2c4ecfacbd37ea5c124`.
