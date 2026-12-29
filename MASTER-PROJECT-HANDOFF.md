@@ -3678,3 +3678,23 @@ usar `scc.specification.contribute` para esta ejecución ni confundir estos
 artefactos con `POST /v1/design/verifications`, reservado a la verificación
 del dispatch autorizado del Snapshot. No se habilita producción ni se declara
 aceptación SCC.
+
+
+### 2026-12-29 — identidad autoritativa del runtime de verificación
+
+Se retiró `runtime_execution_id` del contrato de salida del runner. El runner
+solo devuelve el resultado técnico, estado terminal y bytes de evidencia. El
+nuevo constructor `build_specification_verification_task_result()` recibe
+`task_id`, `executor_id` y `claim_generation` desde el contexto confiable
+del worker CAYU y fija `runtime_execution_id = task_id`. Así el runner no
+puede autodeclarar ni sustituir su identidad de ejecución.
+
+La evidencia binaria se mantiene fuera del resultado JSON durable de CAYU;
+se entrega separadamente a `persist_specification_verification_evidence()`.
+Se agregaron pruebas para el binding task/runtime, identidad de worker,
+claim_generation y ausencia de bytes binarios en el payload de tarea.
+
+**Pendiente:** implementar el task type y worker nativos de verificación,
+registrar un runner concreto con configuración confiable y conectar el ciclo
+runner → ArtifactStore/readback → resultado durable → enlace de verificación.
+No se ha ejecutado CI para estos commits ni se declara ejecución real de casos.
