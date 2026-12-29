@@ -3698,3 +3698,18 @@ claim_generation y ausencia de bytes binarios en el payload de tarea.
 registrar un runner concreto con configuración confiable y conectar el ciclo
 runner → ArtifactStore/readback → resultado durable → enlace de verificación.
 No se ha ejecutado CI para estos commits ni se declara ejecución real de casos.
+
+
+## 2026-12-29 — Reconciliación de fallos CI del HEAD 552e792
+
+El workflow PR asociado a `552e792b8b872abe46d6a8c7f3c9f6df6ce6e4c0` terminó con dos jobs fallidos:
+- `cayu-app`: 138 passed, 1 failed. La prueba de trazabilidad esperaba `planned_verification_case_ids`, `verification_execution_status` y `scc_review_status` en el payload raíz del bundle; estaban únicamente dentro de cada registro de tarea.
+- `opc_agents`: 569 passed, 1 skipped, 2 failed. `unknown_compatibility` se inicializaba solo al encontrar interfaces existentes, provocando `UnboundLocalError` en bundles limpios y Route C sin esa rama.
+
+Correcciones aplicadas en la rama `feature/opc-agent-catalog-v1`:
+- `packages/opc_agents/src/opc_agents/specification_analysis.py`: inicialización determinista de `unknown_compatibility = False` dentro del análisis de impacto y antes de recorrer contribuciones.
+- `cayu-app/operations/specification_coordinator.py`: el bundle raíz publica `planned_verification_case_ids`, `verification_execution_status=NOT_EXECUTED` y `scc_review_status=PENDING_SCC_REVIEW`, manteniendo la trazabilidad detallada por tarea.
+
+Commits correctivos: `978ba0daefeea53d12ef846b757bf3548a6df30a` y `02cf5b0bc79009438092fb22e0feebdba2e8b343`.
+
+**Validación posterior:** pendiente de workflow CI en el nuevo HEAD. No se reutiliza el resultado fallido ni se declara verde. Los casos de verificación siguen sin ejecutarse; no existe todavía runner concreto conectado a task type/worker CAYU ni enlaces durables de evidencia. PR #1 permanece Draft, sin merge y sin habilitación productiva.
