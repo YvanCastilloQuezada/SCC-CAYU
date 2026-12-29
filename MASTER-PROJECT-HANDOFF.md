@@ -3575,3 +3575,24 @@ Se añadieron dos pruebas focalizadas en `packages/scc_governance/tests/test_rou
 - digest de Snapshot distinto: rechazo previo a persistencia.
 
 **Estado:** código existente confirmado y pruebas añadidas. CI del HEAD que contiene estas pruebas pendiente. No se declara A11/A12 E2E cerrado ni se modifica el contrato canónico de doce fases.
+
+
+## Incremento 2026-12-28 — Trazabilidad de Specification Engineering
+
+Se incorporó al bundle persistido en ArtifactStore el contrato `scc.specification.task-traceability.v1`. Cada asignación real de Agent Director queda vinculada a su task_id CAYU, sección, especialista, manifest/digest, contribución/digest, requisitos y casos de verificación planificados. El recibo devuelve cardinalidad y digest determinista.
+
+La validación bloquea asignaciones duplicadas, entradas mal formadas, contribuciones sin casos de verificación vinculados y mapas que no cubran todas las contribuciones. Los estados quedan explícitamente como `NOT_EXECUTED` y `PENDING_SCC_REVIEW`: esto no se presenta como ejecución de pruebas ni como aceptación SCC.
+
+Archivos:
+- `cayu-app/operations/specification_coordinator.py`
+- `cayu-app/tests/test_specification_coordinator.py`
+- `docs/specification-engineering/README.md`
+
+**Commits de esta continuación:**
+- `17996780e188d62278619ddce7a93fa5dcc34161` — pruebas del preflight A11.
+- `b35918e23c2a0fdffc3943830496d0088af0fd5b` — corrección del estado A12 y documentación.
+- `012f6b380bba0400a31cbbb0a0065dbe94183de7` — trazabilidad task → requisito → caso planificado.
+- `0a3b86343a2c8bc299cab719e3d1ff5e4f994ea1` — prueba del contrato de trazabilidad.
+- `3b3b830a58714d525e010327561ee703bc92057a` — documentación de trazabilidad.
+
+**Validación:** no hay todavía ejecuciones GitHub Actions asociadas al HEAD final de esta continuación. Los commits anteriores con CI verde no se reutilizan como evidencia de este código nuevo.
