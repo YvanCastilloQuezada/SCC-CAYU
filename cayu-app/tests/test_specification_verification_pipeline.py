@@ -1,11 +1,12 @@
-"""Single-file integration suite for the native CAYU specification-verification pipeline.
+"""Integration suite for the native CAYU specification-verification pipeline.
 
 Run from cayu-app:
     uv run --no-sync python -m pytest -q tests/test_specification_verification_pipeline.py
 
-The suite uses the real CAYU task store, task registration, worker loop, OPC
-contracts and ArtifactStore API. Only the external service probe and binary
-ArtifactStore backend are deterministic test doubles.
+The suite uses the real CAYU task store, worker loop, OPC contracts and
+filesystem-backed ArtifactStore. Only the external service probe is a test
+double; evidence is written to an isolated pytest temporary directory and
+read back through CAYU's public ArtifactStore API.
 """
 from __future__ import annotations
 
@@ -14,6 +15,7 @@ import hashlib
 from types import SimpleNamespace
 
 import pytest
+from cayu.artifacts import LocalArtifactStore
 from cayu.tasks import InMemoryTaskStore, TaskStatus
 
 from app import build_app
@@ -32,33 +34,6 @@ from opc_agents.specification_test_cases import (
     SpecificationVerificationRunnerRegistry,
     service_contract_runner_id,
 )
-
-
-class MemoryArtifactStore:
-    """ArtifactStore test double preserving bytes and metadata on readback."""
-
-    id = "artifact-store-specification-pipeline-test"
-
-    def __init__(self):
-        self._items = {}
-
-    async def put_bytes(self, payload, **kwargs):
-        artifact_id = kwargs["artifact_id"]
-        metadata = SimpleNamespace(
-            id=artifact_id,
-            size_bytes=len(payload),
-            metadata=dict(kwargs["metadata"]),
-        )
-        self._items[artifact_id] = (bytes(payload), metadata)
-        return metadata
-
-    async def read_bytes(self, artifact_id, *, max_bytes):
-        payload, metadata = self._items[artifact_id]
-        return SimpleNamespace(
-            truncated=len(payload) > max_bytes,
-            content=payload[:max_bytes],
-            metadata=metadata,
-        )
 
 
 def planned_case() -> SpecificationTestCase:
@@ -82,7 +57,7 @@ def planned_case() -> SpecificationTestCase:
     ],
 )
 def test_native_cayu_worker_executes_verification_and_persists_verified_evidence(
-    result, body
+    result, body, tmp_path
 ):
     """Exercise enqueue -> claim -> trusted runner -> ArtifactStore -> durable result."""
     case = planned_case()
@@ -101,7 +76,10 @@ def test_native_cayu_worker_executes_verification_and_persists_verified_evidence
         )
 
     registry = SpecificationVerificationRunnerRegistry({runner_id: trusted_runner})
-    artifacts = MemoryArtifactStore()
+    artifacts = LocalArtifactStore(
+        root=tmp_path / "artifact-store",
+        store_id="artifact-store-specification-pipeline-test",
+    )
 
     async def exercise():
         app = build_app(
@@ -151,12 +129,19 @@ def test_native_cayu_worker_executes_verification_and_persists_verified_evidence
             assert durable.get("snapshot_created") is not True
             assert durable.get("execution_authorized") is not True
 
-            # The binary evidence exists in the ArtifactStore backend and is
-            # byte-for-byte identical to the runner output.
+            # Readback is performed through the real filesystem-backed
+            # ArtifactStore API, not through test-double internals.
             artifact_id = durable["artifact_id"]
-            stored_bytes, metadata = artifacts._items[artifact_id]
-            assert stored_bytes == body
-            assert metadata.metadata["evidence_digest_sha256"] == hashlib.sha256(body).hexdigest()
+            artifact_read = await artifacts.read_bytes(
+                artifact_id, max_bytes=len(body)
+            )
+            assert artifact_read.content == body
+            assert artifact_read.total_bytes == len(body)
+            assert artifact_read.truncated is False
+            assert (
+                artifact_read.metadata.metadata["evidence_digest_sha256"]
+                == hashlib.sha256(body).hexdigest()
+            )
         finally:
             await app.aclose()
 
