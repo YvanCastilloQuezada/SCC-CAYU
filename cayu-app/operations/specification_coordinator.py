@@ -79,6 +79,7 @@ def _bundle_payload(
     bundle: Any,
     plan: SpecificationPromptPlan,
     *,
+    task_traceability: list[dict[str, Any]] | None = None,
     baseline: SpecificationBaseline | None = None,
     change_intent: str | None = None,
 ) -> dict[str, Any]:
@@ -101,6 +102,56 @@ def _bundle_payload(
             )
         )
     verification_cases = [asdict(case) for case in typed_verification_cases]
+    cases_by_requirement: dict[tuple[str, str], list[str]] = {}
+    for case in typed_verification_cases:
+        cases_by_requirement.setdefault(
+            (case.contribution_digest_sha256, case.requirement_id), []
+        ).append(case.test_case_id)
+
+    normalized_traceability: list[dict[str, Any]] = []
+    seen_task_ids: set[str] = set()
+    for link in task_traceability or []:
+        if not isinstance(link, dict):
+            raise SpecificationCoordinationError("task traceability entry must be an object")
+        task_id = link.get("task_id")
+        contribution_digest = link.get("contribution_digest_sha256")
+        requirement_ids = link.get("requirement_ids")
+        if (
+            not isinstance(task_id, str) or not task_id.strip()
+            or task_id in seen_task_ids
+            or not isinstance(contribution_digest, str)
+            or not isinstance(requirement_ids, list)
+            or not all(isinstance(item, str) and item.strip() for item in requirement_ids)
+        ):
+            raise SpecificationCoordinationError("task traceability identity is invalid or duplicated")
+        seen_task_ids.add(task_id)
+        planned_case_ids = [
+            case_id
+            for requirement_id in requirement_ids
+            for case_id in cases_by_requirement.get((contribution_digest, requirement_id), [])
+        ]
+        if not planned_case_ids:
+            raise SpecificationCoordinationError(
+                f"task {task_id} has no requirement-to-verification-case traceability"
+            )
+        normalized_traceability.append({
+            "task_id": task_id,
+            "section_id": link["section_id"],
+            "agent_id": link["agent_id"],
+            "manifest_id": link["manifest_id"],
+            "manifest_digest_sha256": link["manifest_digest_sha256"],
+            "contribution_id": link["contribution_id"],
+            "contribution_digest_sha256": contribution_digest,
+            "requirement_ids": sorted(set(requirement_ids)),
+            "planned_verification_case_ids": sorted(planned_case_ids),
+            "verification_execution_status": "NOT_EXECUTED",
+            "scc_review_status": "PENDING_SCC_REVIEW",
+        })
+    if task_traceability is not None and len(normalized_traceability) != len(bundle.contributions):
+        raise SpecificationCoordinationError(
+            "task traceability does not cover every specialist contribution exactly once"
+        )
+
     design_artifact = build_requirements_artifact_payload(
         bundle, analysis, tuple(typed_verification_cases)
     )
@@ -119,6 +170,9 @@ def _bundle_payload(
         "verification_plan_contract": "scc.specification.verification-plan.v1",
         "verification_cases": verification_cases,
         "verification_case_count": len(verification_cases),
+        "task_traceability_contract": "scc.specification.task-traceability.v1",
+        "task_traceability": normalized_traceability,
+        "task_traceability_count": len(normalized_traceability),
         "scc_design_artifact_request": design_artifact_request,
         "consistency_analysis": asdict(analysis),
         "consistency_status": analysis.status,
@@ -221,6 +275,7 @@ async def execute_specification_plan(
         await asyncio.sleep(poll_interval_seconds)
 
     contributions: list[SpecificationContribution] = []
+    task_traceability: list[dict[str, Any]] = []
     for task_id in sorted(expected_ids):
         task = completed[task_id]
         result = getattr(task, "result", None)
@@ -254,6 +309,16 @@ async def execute_specification_plan(
                 f"task {task_id} contribution identity differs from its Director assignment"
             )
         contributions.append(contribution)
+        task_traceability.append({
+            "task_id": task_id,
+            "section_id": entry.section_id,
+            "agent_id": entry.agent_id,
+            "manifest_id": entry.manifest.manifest_id,
+            "manifest_digest_sha256": entry.manifest.digest_sha256,
+            "contribution_id": contribution.contribution_id,
+            "contribution_digest_sha256": contribution.digest_sha256,
+            "requirement_ids": [item.requirement_id for item in contribution.requirements],
+        })
 
     try:
         bundle = assemble_specification_bundle(contributions)
@@ -261,7 +326,8 @@ async def execute_specification_plan(
         raise SpecificationCoordinationError(f"specialist bundle validation failed: {exc}") from exc
 
     payload = _bundle_payload(
-        bundle, plan, baseline=baseline, change_intent=change_intent,
+        bundle, plan, task_traceability=task_traceability,
+        baseline=baseline, change_intent=change_intent,
     )
     content = json.dumps(
         payload, ensure_ascii=False, sort_keys=True,
@@ -376,6 +442,12 @@ async def execute_specification_plan(
         "contribution_count": len(contributions),
         "requirement_count": len(bundle.requirement_ids),
         "verification_case_count": len(payload["verification_cases"]),
+        "task_traceability_contract": payload["task_traceability_contract"],
+        "task_traceability_count": payload["task_traceability_count"],
+        "task_traceability_digest_sha256": hashlib.sha256(json.dumps(
+            payload["task_traceability"], ensure_ascii=False,
+            sort_keys=True, separators=(",", ":"), allow_nan=False,
+        ).encode("utf-8")).hexdigest(),
         "verification_plan_contract": payload["verification_plan_contract"],
         "consistency_status": payload["consistency_status"],
         "consistency_digest_sha256": payload["consistency_digest_sha256"],
