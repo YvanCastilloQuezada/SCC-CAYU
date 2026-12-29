@@ -248,3 +248,20 @@ The verification-link contract also requires the exact CAYU `executor_id`, posit
 ### Trusted verification runner boundary
 
 `specification_test_cases.py` now defines `SpecificationVerificationRunnerRegistry`, `SpecificationVerificationOutcome` and `execute_specification_test_case()`. A caller must inject an explicitly registered callable under the `scc.verification.runner.*` namespace. The case's acceptance criterion and verification method remain data; the registry does not evaluate them as code, import arbitrary modules or launch a shell. Outcomes are typed, tied to the exact planned case, bounded to 1 MiB of evidence and require a runtime execution ID. This is a runner boundary, not a production runner implementation: no concrete API/database/browser runner is registered by default, and no CAYU task/worker invokes it yet.
+
+
+### Durable verification evidence publication
+
+The existing `specification_verification.py` module now also exposes
+`persist_specification_verification_evidence()`. It accepts only the durable
+`scc.specification.verification-task-result.v1` contract, bounded evidence bytes
+(up to 1 MiB), a content type and a trusted environment name. It derives a
+stable artifact ID from the CAYU task/test-case pair, writes the evidence to the
+CAYU ArtifactStore with task, case, scope, worker-claim and digest metadata, then
+reads the exact artifact back and verifies bytes, identity and metadata before
+returning the `scc.specification.verification-readback.v1` projection.
+
+This helper closes only the ArtifactStore publication/readback seam. It does not
+create a CAYU verification task, run a test, establish the task result or
+authenticate a worker process. A dedicated verification task type/worker and a
+trusted concrete runner are still pending; no production runner is registered.
