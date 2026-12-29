@@ -69,15 +69,33 @@ def specification_verification_task_handler(app: CayuApp, registry: Specificatio
             runner_id=runner_id,result=outcome.result,evidence_digest_sha256=link.evidence_digest_sha256)
     return handle
 
-async def run_specification_verification_worker(app: CayuApp, stop, *,
-    registry: SpecificationVerificationRunnerRegistry, max_tasks: int | None = None) -> int:
+async def _run_specification_verification_worker(
+    app: CayuApp, stop, *, registry: SpecificationVerificationRunnerRegistry,
+    max_tasks: int | None = None,
+) -> int:
     if app.task_store is None:
         raise RuntimeError("CAYU TaskStore is unavailable")
-    if not isinstance(registry,SpecificationVerificationRunnerRegistry):
+    if not isinstance(registry, SpecificationVerificationRunnerRegistry):
         raise TypeError("trusted verification runner registry is required")
-    worker_id=f"scc-specification-verification-{os.getpid()}"
-    return await run_task_worker(app,app.task_store,specification_verification_task_handler(app,registry),
-        worker_id=worker_id,query=TaskQuery(type=SPECIFICATION_VERIFICATION_TASK),
-        stop=stop,concurrency=1,lease_seconds=1800,poll_interval_s=1.0,max_tasks=max_tasks,
-        execution_timeout_s=3600,reconcile_abandoned_after_s=120,restart_abandoned=True,
-        max_abandoned_restarts=2)
+    worker_id = f"scc-specification-verification-{os.getpid()}"
+    _log("worker_starting", worker_id=worker_id, task_type=SPECIFICATION_VERIFICATION_TASK,
+         runner_ids=registry.runner_ids(), max_tasks=max_tasks)
+    completed = await run_task_worker(
+        app, app.task_store, specification_verification_task_handler(app, registry),
+        worker_id=worker_id, query=TaskQuery(type=SPECIFICATION_VERIFICATION_TASK),
+        stop=stop, concurrency=1, lease_seconds=1800, poll_interval_s=1.0,
+        max_tasks=max_tasks, execution_timeout_s=3600,
+        reconcile_abandoned_after_s=120, restart_abandoned=True,
+        max_abandoned_restarts=2,
+    )
+    _log("worker_stopped", worker_id=worker_id, completed_tasks=completed)
+    return completed
+
+
+async def run_specification_verification_worker(app: CayuApp, stop) -> int:
+    """CAYU process entrypoint; trusted probes come only from process config."""
+    from opc_agents.specification_test_cases import (
+        build_service_contract_runner_registry_from_environment,
+    )
+    registry = build_service_contract_runner_registry_from_environment()
+    return await _run_specification_verification_worker(app, stop, registry=registry)
