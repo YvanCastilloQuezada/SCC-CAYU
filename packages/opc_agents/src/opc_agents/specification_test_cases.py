@@ -148,7 +148,7 @@ def build_service_contract_runner_registry_from_environment(
     import hashlib
     import urllib.error
     import urllib.request
-    from urllib.parse import urlsplit
+    from urllib.parse import unquote, urlsplit
 
     source = os.environ if environ is None else environ
     raw = source.get("SCC_SPECIFICATION_VERIFICATION_PROBES_JSON", "")
@@ -200,10 +200,11 @@ def build_service_contract_runner_registry_from_environment(
             raise SpecificationTestCaseError("only GET and HEAD probes are permitted")
         if not isinstance(path, str) or not path.startswith("/") or path.startswith("//") or "?" in path or "#" in path:
             raise SpecificationTestCaseError("probe path must be an absolute path without query or fragment")
-        if ".." in path.split("/") or "\\\\" in path or any(ord(ch) < 32 for ch in path):
+        decoded_path = unquote(path)
+        if ".." in decoded_path.split("/") or "\\\\" in decoded_path or any(ord(ch) < 32 for ch in decoded_path):
             raise SpecificationTestCaseError("probe path contains forbidden traversal or control characters")
-        if type(expected_status) is not int or not 100 <= expected_status <= 599:
-            raise SpecificationTestCaseError("expected_status must be an HTTP status code")
+        if type(expected_status) is not int or not 200 <= expected_status <= 299:
+            raise SpecificationTestCaseError("expected_status must be a successful 2xx HTTP status")
         if method == "GET":
             if not isinstance(expected_digest, str) or not _SHA256.fullmatch(expected_digest):
                 raise SpecificationTestCaseError("GET probes require an expected SHA-256 response digest")
@@ -241,7 +242,7 @@ def build_service_contract_runner_registry_from_environment(
                 result = "PASS" if passed else "FAIL"
             except urllib.error.HTTPError as exc:
                 evidence.update({"actual_status": exc.code, "error": "http_status"})
-                result = "FAIL" if exc.code == expected_status else "FAIL"
+                result = "FAIL"
             except Exception as exc:
                 evidence.update({"error_type": type(exc).__name__, "error": str(exc)[:300]})
                 result = "BLOCKED"
