@@ -20,6 +20,9 @@ def link(**overrides):
         "task_id": "task-001",
         "test_case_id": "test-001",
         "runtime_execution_id": "execution-001",
+        "executor_id": "scc-specification-1234",
+        "claim_generation": 2,
+        "artifact_store_id": "artifact-store-local",
         "artifact_id": "artifact-001",
         "evidence_digest_sha256": "b" * 64,
         "execution_identity_verified": True,
@@ -208,3 +211,16 @@ def test_verification_links_reject_unplanned_case_even_for_known_requirement():
             [link(test_case_id="invented-case")], planned_cases=[case],
             project_id="project-001", request_id="request-001", route="A",
         )
+
+
+@pytest.mark.parametrize("generation", [True, 0, -1, "2"])
+def test_verification_link_rejects_invalid_cayu_claim_generation(generation):
+    with pytest.raises(SpecificationVerificationError, match="claim_generation"):
+        link(claim_generation=generation)
+
+
+def test_verification_link_requires_executor_and_artifact_store_identity():
+    with pytest.raises(SpecificationVerificationError, match="executor_id"):
+        link(executor_id=" ")
+    with pytest.raises(SpecificationVerificationError, match="artifact_store_id"):
+        link(artifact_store_id="")
