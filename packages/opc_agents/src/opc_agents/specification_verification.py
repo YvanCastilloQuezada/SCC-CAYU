@@ -140,6 +140,65 @@ def validate_verification_links(
     return {key: tuple(value) for key, value in grouped.items()}
 
 
+
+def validate_verification_case_links(
+    links: tuple[SpecificationVerificationLink, ...] | list[SpecificationVerificationLink],
+    *,
+    planned_cases: tuple[object, ...] | list[object],
+    project_id: str,
+    request_id: str,
+    route: str,
+) -> dict[str, tuple[SpecificationVerificationLink, ...]]:
+    """Validate exact planned-case coverage and bind each result to its source digest.
+
+    Unlike requirement-level grouping, this gate requires one and only one
+    verification link for every deterministic test_case_id in the published
+    plan. A matching requirement ID alone is insufficient: contribution digest
+    and project/request/route must also match the exact planned case.
+    """
+    from .specification_test_cases import SpecificationTestCase
+
+    if not isinstance(planned_cases, (tuple, list)) or not planned_cases:
+        raise SpecificationVerificationError("planned_cases must be a non-empty list or tuple")
+    if any(not isinstance(case, SpecificationTestCase) for case in planned_cases):
+        raise SpecificationVerificationError("planned_cases must use SpecificationTestCase")
+    case_ids = [case.test_case_id for case in planned_cases]
+    if len(case_ids) != len(set(case_ids)):
+        raise SpecificationVerificationError("planned test_case_id values must be unique")
+    requirement_ids = sorted({case.requirement_id for case in planned_cases})
+    grouped = validate_verification_links(
+        links,
+        project_id=project_id,
+        request_id=request_id,
+        route=route,
+        requirement_ids=requirement_ids,
+    )
+    links_by_case = {item.test_case_id: item for item in links}
+    if len(links_by_case) != len(links):
+        raise SpecificationVerificationError("each planned test case must have exactly one verification link")
+    expected_ids = set(case_ids)
+    actual_ids = set(links_by_case)
+    if actual_ids != expected_ids:
+        missing = sorted(expected_ids - actual_ids)
+        unexpected = sorted(actual_ids - expected_ids)
+        raise SpecificationVerificationError(
+            f"verification case coverage is not exact; missing={missing}, unexpected={unexpected}"
+        )
+    cases_by_id = {case.test_case_id: case for case in planned_cases}
+    for test_case_id, item in links_by_case.items():
+        case = cases_by_id[test_case_id]
+        if (
+            item.requirement_id != case.requirement_id
+            or item.contribution_digest_sha256 != case.contribution_digest_sha256
+            or (item.project_id, item.request_id, item.route)
+            != (case.project_id, case.request_id, case.route)
+        ):
+            raise SpecificationVerificationError(
+                f"verification link {test_case_id} is detached from its immutable planned case"
+            )
+    return grouped
+
+
 def covered_requirement_ids(
     grouped_links: dict[str, tuple[SpecificationVerificationLink, ...]],
 ) -> tuple[str, ...]:
