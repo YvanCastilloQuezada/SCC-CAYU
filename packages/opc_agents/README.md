@@ -226,3 +226,12 @@ Both are seams, not a complete runtime workflow. Product-specification persisten
 CAYU task orchestration, route-native dossier adaptation and end-to-end
 requirement-to-test evidence traceability remain pending. Tests are in
 tests/test_specification_contribution.py and tests/test_specification_prompt_plan.py.
+
+
+## Exact requirement-verification evidence binding
+
+`specification_verification.py` defines the immutable `scc.specification.verification-link.v1` record. It binds one requirement result to project/request/route, contribution digest, CAYU task, planned test case, runtime execution, durable artifact identity/digest, execution-identity verification, terminal status and artifact readback.
+
+`validate_verification_case_links()` is the stricter gate for a published verification plan: it requires exactly one link per planned `test_case_id`, rejects missing/unplanned/duplicate cases and verifies the contribution digest and full scope against the immutable `SpecificationTestCase`. Requirement-level coverage remains PASS-only and also requires verified execution identity, terminal SUCCEEDED and verified artifact readback.
+
+This is a validation contract, not a runner. It does not launch tests, provision a sandbox, authenticate a process, create ArtifactStore records or submit SCC dispatch verification. Those integrations remain separate implementation work.
