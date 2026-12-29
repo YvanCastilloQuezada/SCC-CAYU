@@ -394,6 +394,7 @@ async def test_persist_verification_evidence_writes_artifact_and_verifies_readba
     )
     assert link_item.satisfies_requirement is True
     assert readback["artifact_id"] == store.metadata.id
+    assert __import__("re").fullmatch(r"art_[0-9a-f]{32}", readback["artifact_id"])
     assert readback["content"] == content
     assert store.kwargs["metadata"]["test_case_id"] == case.test_case_id
 
