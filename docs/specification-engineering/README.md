@@ -274,3 +274,19 @@ Se endureció `specification_analysis.py` para que el análisis de impacto no de
 Para conservar compatibilidad del contrato `scc.specification.contribution.v1`, el nuevo indicador opcional se omite del payload canónico cuando es `false`. Así no altera los digests anteriores. Se conserva cuando es `true`, para declarar explícitamente una eliminación.
 
 **Límite que permanece:** la compatibilidad hacia atrás de interfaces sigue en `UNKNOWN` cuando no existe un contrato TO-BE verificable. El analizador no declara compatibilidad por ausencia de evidencia. La construcción del baseline desde lecturas autenticadas de SCC, la comparación real de contratos de interfaz y la ejecución de pruebas todavía requieren integración. La capacidad no se declara completa ni E2E.
+
+
+## 14. Trazabilidad durable de asignación a verificación planificada — 2026-12-28
+
+El coordinador nativo CAYU conserva ahora, dentro del bundle publicado en ArtifactStore, un mapa `scc.specification.task-traceability.v1` por asignación real del Agent Director:
+
+- task_id de CAYU;
+- section_id y agent_id asignados;
+- manifest_id y manifest_digest_sha256;
+- contribution_id y contribution_digest_sha256;
+- requirement_ids producidos por esa contribución;
+- planned_verification_case_ids derivados de los criterios de aceptación de esos requisitos.
+
+El recibo de publicación devuelve la cardinalidad y el digest determinista del mapa. El ensamblador falla si una asignación no tiene requisitos vinculados a casos de verificación o si el mapa no cubre exactamente todas las contribuciones.
+
+**Límite deliberado:** los casos son planificación de verificación, no pruebas ejecutadas. El estado se registra explícitamente como `NOT_EXECUTED`; la revisión SCC permanece `PENDING_SCC_REVIEW`. No se atribuyen ejecución, evidencia runtime ni aceptación. El siguiente enlace debe incorporar el resultado real del runner y su evidencia durable, conservando la identidad de task, requisito y caso.
