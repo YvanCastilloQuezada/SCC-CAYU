@@ -325,3 +325,103 @@ def build_specification_verification_link(
         artifact_readback_verified=True,
         result=task_result.get("result"),
     )
+
+
+
+async def persist_specification_verification_evidence(
+    artifact_store: object,
+    *,
+    task_result: Mapping[str, object],
+    evidence_content: bytes,
+    evidence_content_type: str,
+    environment_name: str,
+) -> dict[str, object]:
+    """Persist one completed verification result and return verified readback.
+
+    Artifact identity is deterministic for the CAYU task and planned test case.
+    The helper does not create task results or assert worker identity; those
+    values must already come from the durable CAYU task result.
+    """
+    from cayu.artifacts import ArtifactScope
+
+    if artifact_store is None:
+        raise SpecificationVerificationError("ArtifactStore is required")
+    if not isinstance(task_result, Mapping):
+        raise SpecificationVerificationError("task_result must be an object")
+    required_fields = (
+        "project_id", "request_id", "route", "requirement_id",
+        "contribution_digest_sha256", "task_id", "test_case_id",
+        "runtime_execution_id", "executor_id", "claim_generation",
+        "terminal_status", "result",
+    )
+    if task_result.get("contract") != "scc.specification.verification-task-result.v1":
+        raise SpecificationVerificationError("task_result is not a durable verification task result")
+    missing = [field for field in required_fields if field not in task_result]
+    if missing:
+        raise SpecificationVerificationError(
+            "task_result is missing authoritative fields: " + ", ".join(missing)
+        )
+    if not isinstance(evidence_content, bytes) or not evidence_content:
+        raise SpecificationVerificationError("evidence_content must be non-empty bytes")
+    if len(evidence_content) > 1_048_576:
+        raise SpecificationVerificationError("verification evidence exceeds 1 MiB")
+    content_type = _required(evidence_content_type, "evidence_content_type")
+    environment = _required(environment_name, "environment_name")
+    if not all(isinstance(task_result[field], str) and task_result[field].strip()
+               for field in required_fields if field not in {"claim_generation"}):
+        raise SpecificationVerificationError("task_result identity/status fields must be non-empty strings")
+    generation = task_result["claim_generation"]
+    if isinstance(generation, bool) or not isinstance(generation, int) or generation < 1:
+        raise SpecificationVerificationError("task_result claim_generation must be a positive integer")
+    if task_result["route"] not in {"A", "B", "C"}:
+        raise SpecificationVerificationError("task_result route is invalid")
+    if task_result["terminal_status"] not in {"SUCCEEDED", "FAILED", "CANCELLED"}:
+        raise SpecificationVerificationError("task_result terminal_status is invalid")
+    if task_result["result"] not in {"PASS", "FAIL", "BLOCKED"}:
+        raise SpecificationVerificationError("task_result result is invalid")
+    if task_result["result"] in {"PASS", "FAIL"} and task_result["terminal_status"] != "SUCCEEDED":
+        raise SpecificationVerificationError("PASS/FAIL require a completed verification run")
+
+    evidence_digest = hashlib.sha256(evidence_content).hexdigest()
+    identity = f"{task_result['task_id']}:{task_result['test_case_id']}".encode("utf-8")
+    artifact_id = "art_specv_" + hashlib.sha256(identity).hexdigest()[:32]
+    metadata_payload = {
+        field: task_result[field] for field in required_fields
+    }
+    metadata_payload["evidence_digest_sha256"] = evidence_digest
+    stored = await artifact_store.put_bytes(
+        evidence_content,
+        artifact_id=artifact_id,
+        filename=f"{task_result['test_case_id']}.evidence",
+        content_type=content_type,
+        scope=ArtifactScope.ENVIRONMENT,
+        environment_name=environment,
+        agent_name="scc-specification-verification",
+        metadata={
+            "contract": "scc.specification.verification-readback.v1",
+            **metadata_payload,
+        },
+    )
+    if stored.id != artifact_id or stored.size_bytes != len(evidence_content):
+        raise SpecificationVerificationError("ArtifactStore returned inconsistent evidence metadata")
+
+    readback = await artifact_store.read_bytes(artifact_id, max_bytes=len(evidence_content) + 1)
+    if readback.truncated or readback.content != evidence_content:
+        raise SpecificationVerificationError("ArtifactStore evidence readback differs from published bytes")
+    if hashlib.sha256(readback.content).hexdigest() != evidence_digest:
+        raise SpecificationVerificationError("ArtifactStore evidence readback digest mismatch")
+    if readback.metadata.id != artifact_id:
+        raise SpecificationVerificationError("ArtifactStore evidence readback identity mismatch")
+    stored_metadata = readback.metadata.metadata
+    for field, expected_value in metadata_payload.items():
+        if stored_metadata.get(field) != expected_value:
+            raise SpecificationVerificationError(
+                f"ArtifactStore evidence metadata {field} mismatch"
+            )
+    return {
+        "contract": "scc.specification.verification-readback.v1",
+        "artifact_store_id": artifact_store.id,
+        "artifact_id": artifact_id,
+        "content": readback.content,
+        "metadata": dict(stored_metadata),
+    }
