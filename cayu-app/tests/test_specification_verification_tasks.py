@@ -9,6 +9,7 @@ from jsonschema import ValidationError, validate
 from opc_agents.specification_test_cases import (
     SpecificationTestCase, SpecificationVerificationOutcome,
     SpecificationVerificationRunnerRegistry,
+    service_contract_runner_id,
 )
 from operations.specification_verification_tasks import (
     SPECIFICATION_VERIFICATION_INPUT_SCHEMA,
