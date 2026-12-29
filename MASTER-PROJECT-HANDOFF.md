@@ -3817,3 +3817,41 @@ Commits adicionales:
 La validación CI sigue pendiente; estos cambios no se han ejecutado contra un servicio real.
 
 Prueba adicional incorporada: rechazo de path traversal codificado como `%2e%2e` en `cayu-app/tests/test_specification_verification_tasks.py`. Commit `95dcab27a491babfe1895e11b5bfe7edd8f0b4a2`. Continúa pendiente ejecutar el workflow `test.yml`; no hay runs push ni pull_request asociados al HEAD `95dcab2`.
+
+
+## 2026-12-29 — CAYU verification worker launch contract and runner assignment
+
+### Integration validation against CAYU 0.28.0 CLI contract
+
+The upstream CAYU worker implementation and project-worker documentation were inspected. The project configuration keys used here are supported: named entrypoints are declared in `[tool.cayu.workers]` and process counts in `[tool.cayu.worker_processes]`. The configured name is a CLI-discoverable worker; declaration alone does not launch a background process. The deployment must run the named worker command and supervise its process lifecycle.
+
+Canonical launch command:
+
+```bash
+uv run --no-sync cayu worker specification_verification --processes 1
+```
+
+The explicit single-process setting matches the worker's abandoned-task reconciliation contract. The deployment supervisor, not `build_app()` or the HTTP server, owns restart policy, environment injection, signal delivery and health/log monitoring. The previous wording that implied CAYU automatically starts the process was corrected in `cayu-app/operations/TASKS.md`.
+
+### Orchestration improvement
+
+Added `build_service_contract_runner_assignments(planned_cases)` to `cayu-app/operations/specification_coordinator.py`. It validates a non-empty unique set of typed `SpecificationTestCase` records and derives deterministic `test_case_id -> service_contract_runner_id` assignments. This removes manual ID construction and ensures the coordinator uses the same deterministic identity function as the trusted OPC Agents registry.
+
+Important boundary: the helper does not fabricate or infer HTTP probes. The CAYU process must still supply the exact configured probe for every planned case through `SCC_SPECIFICATION_VERIFICATION_PROBES_JSON`. Missing configuration remains fail-closed; no runner assignment alone establishes coverage.
+
+### Additional tests authored
+
+- Deterministic assignment generation, including invalid, empty and duplicate case rejection.
+- HTTP status/body digest mismatch produces a completed FAIL outcome.
+- Transport timeout and response-size overflow produce BLOCKED outcomes with failed terminal status.
+- Existing coverage continues to exercise allowlist enforcement, HTTPS target selection, path traversal (including percent-encoded traversal), and missing process configuration.
+
+### Validation status
+
+These are source changes and test additions only. No local test execution is available through the GitHub source-edit workflow, and no CI result has yet been observed for the resulting branch head. Therefore no tests are claimed green. No real service endpoint or expected response digest was invented. No live probe, production process, Snapshot, authorization or dispatch was executed. PR #1 remains Draft and unmerged.
+
+Commits in this increment:
+- `caf1b6d57dfaa9460c0250fd24e533991c3c9f82` — deterministic runner assignment helper.
+- `13ee75a493bcb74229b26ba83b7bfc4d98e066ed` — coordinator assignment tests.
+- `3d7aac8dbf5cc2004c28cffeffcd3dee85967a26` — accurate CAYU worker launch documentation.
+- `3d63f0d891264025e683f326133aefac84fba625` — FAIL/BLOCKED runner tests.
