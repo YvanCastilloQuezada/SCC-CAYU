@@ -689,3 +689,67 @@ def test_a12_continuity_rejects_missing_a11_acceptance(tmp_path):
             actor_principal=principal,
         )
 
+
+
+def test_a11_preflight_rejects_incomplete_route_a_evidence_without_writing(tmp_path):
+    import sqlite3
+
+    database = str(tmp_path / "a11-preflight.sqlite3")
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "CREATE TABLE design_snapshots (snapshot_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, route TEXT NOT NULL, digest TEXT NOT NULL)"
+        )
+        conn.execute(
+            "INSERT INTO design_snapshots VALUES(?,?,?,?)",
+            ("snapshot-preflight", "project-preflight", "A", "a" * 64),
+        )
+
+    acceptor = AuthenticatedPrincipal(
+        "scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+    )
+    with pytest.raises(ValidationError, match="lacks exact execution references"):
+        route_a_a12.preflight_route_a_acceptance(
+            database=database,
+            snapshot_id="snapshot-preflight",
+            snapshot_digest="a" * 64,
+            evidence={"verification_id": "verification-preflight"},
+            acceptor_principal=acceptor,
+        )
+
+    with sqlite3.connect(database) as conn:
+        assert conn.execute(
+            "SELECT COUNT(*) FROM design_snapshots WHERE snapshot_id=?",
+            ("snapshot-preflight",),
+        ).fetchone()[0] == 1
+        tables = {
+            row[0] for row in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type='table'"
+            )
+        }
+    assert "design_acceptance" not in tables
+
+
+def test_a11_preflight_rejects_snapshot_digest_mismatch_before_any_acceptance_write(tmp_path):
+    import sqlite3
+
+    database = str(tmp_path / "a11-preflight-digest.sqlite3")
+    with sqlite3.connect(database) as conn:
+        conn.execute(
+            "CREATE TABLE design_snapshots (snapshot_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, route TEXT NOT NULL, digest TEXT NOT NULL)"
+        )
+        conn.execute(
+            "INSERT INTO design_snapshots VALUES(?,?,?,?)",
+            ("snapshot-preflight", "project-preflight", "A", "a" * 64),
+        )
+
+    acceptor = AuthenticatedPrincipal(
+        "scc-acceptor", frozenset({"design:accept"}), "test-issuer"
+    )
+    with pytest.raises(ConflictError, match="exact persisted digest"):
+        route_a_a12.preflight_route_a_acceptance(
+            database=database,
+            snapshot_id="snapshot-preflight",
+            snapshot_digest="b" * 64,
+            evidence={},
+            acceptor_principal=acceptor,
+        )
