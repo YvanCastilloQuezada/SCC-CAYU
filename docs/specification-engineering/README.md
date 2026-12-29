@@ -306,3 +306,10 @@ El resultado durable de la tarea nativa ya contiene executor_id y claim_generati
 La prueba del worker verifica que el resultado persistido incluya la identidad scc-specification-* y la primera generación de claim; las pruebas del coordinador verifican el binding y rechazan generaciones inválidas.
 
 **Límite de confianza:** estos campos proceden del resultado de tarea persistido por CAYU y de su worker nativo. No equivalen a una atestación criptográfica externa de proceso/host. Tampoco representan la ejecución de los casos de verificación del producto: verification_execution_status permanece NOT_EXECUTED hasta que exista un runner de pruebas real, resultado terminal y artefacto con readback verificado.
+
+
+### Separación de verificación de requisitos y verificación de dispatch SCC — 2026-12-28
+
+La inspección del contrato vigente de SCC confirma que POST /v1/design/verifications y la tabla design_verifications verifican la ejecución gobernada del Snapshot: enlazan snapshot_id/digest, authorization_id, intent_id y evidencia del dispatch CAYU. No son un almacén genérico para cada test_case_id de la especificación.
+
+Por tanto, no se reutiliza ni se amplía esa tabla para almacenar resultados de pruebas de requisitos. Hacerlo mezclaría dos niveles de control distintos: (1) verificación técnica de requisito/caso y (2) verificación SCC de que el dispatch autorizado del Snapshot terminó correctamente. La integración futura debe persistir los enlaces de verificación de requisitos como evidencia/artefactos del expediente y después referenciarlos en las fases SCC correspondientes, manteniendo intacto el contrato de verificación de dispatch y el gate de aceptación.
