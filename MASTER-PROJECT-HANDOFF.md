@@ -3621,3 +3621,12 @@ CI del nuevo HEAD debe confirmar las pruebas; no se transfieren estados verdes d
 Se inspeccionaron DesignStandardStore, el esquema design_verifications, el handler POST /v1/design/verifications y docs/DESIGN_STANDARD_ENFORCEMENT.md. Ese endpoint/tabla enlaza Snapshot y digest exactos con autorización, intent y evidencia de dispatch CAYU. No representa la ejecución de cada test_case_id derivado de requisitos.
 
 No se debe reutilizar design_verifications como tabla genérica de pruebas. La verificación técnica de requisitos debe producir artefactos/evidencias propios, con task/test-case/run identity y digest/readback; después sus referencias se incorporan al expediente de fases SCC. La verificación de dispatch del Snapshot permanece como control separado y previo a aceptación. Esta separación evita duplicar o debilitar el gate A11/A12.
+
+
+## Incremento de código — cobertura exacta de casos de verificación (2026-12-28)
+
+Se inspeccionó el contrato ya existente `packages/opc_agents/src/opc_agents/specification_verification.py` y sus pruebas. No se creó un segundo contrato paralelo. Se añadió `validate_verification_case_links()`, que valida el conjunto de enlaces frente a los `SpecificationTestCase` inmutables.
+
+La nueva validación requiere exactamente un enlace por `test_case_id`, rechaza faltantes, casos no planificados y duplicados, y compara requisito, digest de contribución y scope project/request/route. Se ampliaron `test_specification_verification.py` con cuatro escenarios positivos/negativos.
+
+**Límite actual:** todavía no existe conexión demostrada de un runner real de casos de requisito con ArtifactStore para producir esos enlaces. El cambio endurece el contrato de aceptación de evidencia, pero no afirma que las pruebas de producto se hayan ejecutado. Tampoco reemplaza `POST /v1/design/verifications`, que conserva su función de verificación del dispatch SCC/CAYU.
