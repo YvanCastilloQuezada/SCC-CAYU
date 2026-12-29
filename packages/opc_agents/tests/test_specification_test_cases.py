@@ -3,6 +3,9 @@ import pytest
 from opc_agents.specification_test_cases import (
     SpecificationTestCaseError,
     derive_specification_test_cases,
+    SpecificationVerificationOutcome,
+    SpecificationVerificationRunnerRegistry,
+    execute_specification_test_case,
 )
 
 
@@ -78,4 +81,99 @@ def test_rejects_invalid_route_and_digest():
         derive_specification_test_cases(
             [requirement], project_id="p", request_id="r", route="A",
             contribution_digest_sha256="not-a-digest",
+        )
+
+
+
+def _planned_case():
+    return derive_specification_test_cases(
+        [{
+            "requirement_id": "FR-101",
+            "acceptance_criteria": ["The API returns 200"],
+            "verification_method": "Automated integration test",
+        }],
+        project_id="project-1", request_id="request-1", route="A",
+        contribution_digest_sha256=DIGEST,
+    )[0]
+
+
+def test_allowlisted_runner_executes_typed_case_and_returns_validated_evidence():
+    case = _planned_case()
+    calls = []
+
+    def runner(received):
+        calls.append(received.test_case_id)
+        return SpecificationVerificationOutcome(
+            contract=SpecificationVerificationOutcome.CONTRACT,
+            test_case_id=received.test_case_id,
+            runtime_execution_id="runtime-001",
+            terminal_status="SUCCEEDED",
+            result="PASS",
+            evidence_content=b'{"assertions":1,"passed":1}',
+            evidence_content_type="application/json",
+        )
+
+    registry = SpecificationVerificationRunnerRegistry({
+        "scc.verification.runner.api-contract.v1": runner,
+    })
+    outcome = execute_specification_test_case(
+        case, runner_id="scc.verification.runner.api-contract.v1",
+        registry=registry,
+    )
+    assert calls == [case.test_case_id]
+    assert outcome.result == "PASS"
+    assert registry.runner_ids() == ("scc.verification.runner.api-contract.v1",)
+
+
+def test_runner_registry_rejects_unregistered_runner_and_dynamic_code_strings():
+    registry = SpecificationVerificationRunnerRegistry()
+    case = _planned_case()
+    with pytest.raises(SpecificationTestCaseError, match="not allowlisted"):
+        execute_specification_test_case(
+            case, runner_id="__import__('os').system('id')", registry=registry,
+        )
+
+
+def test_runner_outcome_rejects_detached_case_and_invalid_pass_state():
+    case = _planned_case()
+    registry = SpecificationVerificationRunnerRegistry({
+        "scc.verification.runner.api-contract.v1": lambda _case:
+            SpecificationVerificationOutcome(
+                contract=SpecificationVerificationOutcome.CONTRACT,
+                test_case_id="another-case",
+                runtime_execution_id="runtime-001",
+                terminal_status="SUCCEEDED",
+                result="PASS",
+                evidence_content=b"ok",
+                evidence_content_type="text/plain",
+            )
+    })
+    with pytest.raises(SpecificationTestCaseError, match="detached"):
+        execute_specification_test_case(
+            case, runner_id="scc.verification.runner.api-contract.v1",
+            registry=registry,
+        )
+    with pytest.raises(SpecificationTestCaseError, match="PASS requires"):
+        SpecificationVerificationOutcome(
+            contract=SpecificationVerificationOutcome.CONTRACT,
+            test_case_id=case.test_case_id,
+            runtime_execution_id="runtime-001",
+            terminal_status="FAILED",
+            result="PASS",
+            evidence_content=b"failure",
+            evidence_content_type="text/plain",
+        )
+
+
+def test_runner_outcome_enforces_evidence_size_limit():
+    case = _planned_case()
+    with pytest.raises(SpecificationTestCaseError, match="1 MiB"):
+        SpecificationVerificationOutcome(
+            contract=SpecificationVerificationOutcome.CONTRACT,
+            test_case_id=case.test_case_id,
+            runtime_execution_id="runtime-001",
+            terminal_status="SUCCEEDED",
+            result="PASS",
+            evidence_content=b"x" * (1_048_577),
+            evidence_content_type="application/octet-stream",
         )
