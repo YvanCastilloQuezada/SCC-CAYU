@@ -56,8 +56,14 @@ exit status and logs.
 
 The independent worker process for `scc.specification.verify` is registered as
 `specification_verification` in `[tool.cayu.workers]` and has one process in
-`[tool.cayu.worker_processes]`. It is not started by `build_app()` or the
-HTTP server. CAYU's process supervisor starts and monitors it separately.
+`[tool.cayu.worker_processes]`. These declarations make it discoverable to the
+CAYU worker CLI; they do not start it automatically. It is not started by
+`build_app()` or the HTTP server. Start it as a distinct long-running process
+under the deployment's process supervisor:
+
+```bash
+uv run --no-sync cayu worker specification_verification --processes 1
+```
 
 The worker constructs its trusted runner registry from
 `SCC_SPECIFICATION_VERIFICATION_PROBES_JSON`. The JSON is process configuration,
@@ -79,8 +85,11 @@ not task input. Its exact shape is:
 ```
 
 For each configured case, the registry exposes the deterministic runner ID
-`service_contract_runner_id(test_case_id)` from OPC Agents. The orchestration
-layer must assign that exact ID to the exact planned case. No task may choose
+`service_contract_runner_id(test_case_id)` from OPC Agents. The coordinator helper
+`build_service_contract_runner_assignments(planned_cases)` produces the exact
+`test_case_id -> runner_id` map for a planned case set. This helper selects the
+adapter identity only; it does not fabricate probe configuration. The trusted
+process configuration must still contain a probe for every planned case. No task may choose
 its own host, URL, path, HTTP method, headers, credentials, expected response,
 Python module or command.
 
@@ -104,3 +113,20 @@ generator. A requirement is PASS only when its preconfigured probe returns the
 expected status and, for GET, the expected body digest. An unconfigured case
 cannot be assigned this runner. The worker persists evidence through CAYU
 ArtifactStore and validates readback before completing the task.
+
+
+### Verification worker launch and assignment contract
+
+The worker CLI command above is the supported CAYU entrypoint. The explicit
+`--processes 1` agrees with the worker's abandoned-task reconciliation settings
+and avoids relying on the host CPU count. The deployment supervisor (systemd,
+container orchestrator or equivalent) is responsible for restart policy,
+shutdown signaling, environment injection and health/log monitoring.
+
+Before calling `execute_planned_specification_verifications()`, trusted
+orchestration may build its exact runner map with
+`build_service_contract_runner_assignments(planned_cases)`. This produces
+stable service-contract runner IDs, but does not assert that a probe exists.
+The registry is authoritative: missing or invalid probe configuration blocks
+worker startup or runner resolution; it never turns an unconfigured case into
+PASS. No real service URL or expected digest is committed in this repository.
