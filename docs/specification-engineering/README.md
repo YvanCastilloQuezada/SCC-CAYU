@@ -290,3 +290,10 @@ El coordinador nativo CAYU conserva ahora, dentro del bundle publicado en Artifa
 El recibo de publicación devuelve la cardinalidad y el digest determinista del mapa. El ensamblador falla si una asignación no tiene requisitos vinculados a casos de verificación o si el mapa no cubre exactamente todas las contribuciones.
 
 **Límite deliberado:** los casos son planificación de verificación, no pruebas ejecutadas. El estado se registra explícitamente como `NOT_EXECUTED`; la revisión SCC permanece `PENDING_SCC_REVIEW`. No se atribuyen ejecución, evidencia runtime ni aceptación. El siguiente enlace debe incorporar el resultado real del runner y su evidencia durable, conservando la identidad de task, requisito y caso.
+
+
+### Endurecimiento de trazabilidad exacta — 2026-12-28
+
+El normalizador de trazabilidad del coordinador CAYU valida ahora la relación exacta entre cada tarea Director y su contribución especialista: digest de contribución conocido y único, contribution_id coincidente, conjunto completo (sin omisiones ni duplicados) de requisitos de esa contribución, identidad no vacía de sección/agente/manifiesto y al menos un caso planificado asociado al digest y requisito correctos. La cardinalidad final debe cubrir cada contribución exactamente una vez.
+
+Las pruebas añadidas ejercitan el resultado normalizado y rechazan cobertura parcial de requisitos y sustitución de identidad de contribución. Esta capa sigue siendo planificación; no declara ejecución de casos. El contrato scc.specification.verification-link.v1 existente exige por separado identidad de ejecución verificada, estado terminal, digest y readback del artefacto para que un requisito cuente como cubierto. La persistencia y reconciliación de esos enlaces con SCC todavía no queda implementada por este incremento.
