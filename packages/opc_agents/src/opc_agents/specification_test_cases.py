@@ -268,6 +268,12 @@ __all__ = [
     "SpecificationTestCase",
     "SpecificationTestCaseError",
     "derive_specification_test_cases",
+    "SpecificationVerificationOutcome",
+    "SpecificationVerificationRunnerRegistry",
+    "execute_specification_test_case",
+    "build_specification_verification_task_result",
+    "service_contract_runner_id",
+    "build_service_contract_runner_registry_from_environment",
 ]
 
 
