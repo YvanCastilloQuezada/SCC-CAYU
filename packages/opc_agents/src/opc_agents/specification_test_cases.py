@@ -127,6 +127,13 @@ def derive_specification_test_cases(
     return tuple(cases)
 
 
+def service_contract_runner_id(test_case_id: str) -> str:
+    """Return the stable schema-safe runner ID for one configured test case."""
+    case_id = _required(test_case_id, "test_case_id")
+    suffix = hashlib.sha256(case_id.encode("utf-8")).hexdigest()[:32]
+    return f"scc.verification.runner.service-contract.{suffix}"
+
+
 def build_service_contract_runner_registry_from_environment(
     *, environ=None, opener=None
 ) -> SpecificationVerificationRunnerRegistry:
@@ -253,7 +260,7 @@ def build_service_contract_runner_registry_from_environment(
     for case_id, probe in probes.items():
         if not isinstance(case_id, str) or not case_id.strip():
             raise SpecificationTestCaseError("probe keys must be non-empty test_case_id values")
-        runners[f"scc.verification.runner.service-contract.{case_id}"] = make_runner(probe)
+        runners[service_contract_runner_id(case_id)] = make_runner(probe)
     return SpecificationVerificationRunnerRegistry(runners)
 
 
