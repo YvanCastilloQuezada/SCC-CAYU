@@ -402,3 +402,26 @@ Correcciones aplicadas en la rama `feature/opc-agent-catalog-v1`:
 Commits correctivos: `978ba0daefeea53d12ef846b757bf3548a6df30a` y `02cf5b0bc79009438092fb22e0feebdba2e8b343`.
 
 **Validación posterior:** pendiente de workflow CI en el nuevo HEAD. No se reutiliza el resultado fallido ni se declara verde. Los casos de verificación siguen sin ejecutarse; no existe todavía runner concreto conectado a task type/worker CAYU ni enlaces durables de evidencia. PR #1 permanece Draft, sin merge y sin habilitación productiva.
+
+
+## 2026-12-29 — Native CAYU verification task boundary
+
+Se añadió el primer flujo de ejecución aislado para casos de verificación de especificaciones:
+
+- Contrato CAYU `scc.specification.verify` en `cayu-app/operations/specification_verification_tasks.py`. El schema es cerrado (`additionalProperties=false`) y limita la entrada a identidad de proyecto/solicitud/ruta/requisito, digest de contribución, caso planificado, criterio/método descriptivos y `runner_id`.
+- El payload no admite comandos, scripts, URLs, módulos ni credenciales. No se interpreta `acceptance_criterion` ni `verification_method` como código.
+- Enqueue idempotente con ID determinista ligado a proyecto, solicitud, ruta y `test_case_id`. Reusar el mismo ID con contenido distinto falla.
+- Worker separado en `cayu-app/operations/specification_verification_worker.py`. Exige lease, worker owner y claim generation; resuelve el runner solo desde `SpecificationVerificationRunnerRegistry` inyectado por composición confiable; persiste bytes en ArtifactStore, valida readback y construye `SpecificationVerificationLink` antes de completar la tarea.
+- `app.py` registra el nuevo task type. No reemplaza ni reutiliza `scc.specification.contribute`.
+- Tests añadidos para schema cerrado, separación del task type, enqueue idempotente y allowlist.
+
+Commits: `2f92b51003115cd59754d169bdb56c9e104daa52` (task contract), `da196c194255b78a8e0e7e7f1b8a65de90040e2f` (worker), `34730e49cf817425374572809fde349b737ddd62` (app registration), `455ce954097b78cf8808e63a53f489986bff6ad7` (focused tests).
+
+### Límites que siguen abiertos
+
+1. No se ha registrado un runner de dominio concreto en la composición del worker. El worker requiere un registry confiable inyectado; no hay fallback permisivo ni carga dinámica. Por ello, el task type está registrado, pero la ejecución productiva permanece deliberadamente cerrada hasta que se configure un runner validado.
+2. El coordinador aún no encola automáticamente cada `verification_case` del bundle ni recoge sus links. La integración debe enlazar el plan publicado con una asignación explícita de runner por caso/requisito y correlacionar resultados durables.
+3. Los tests añadidos no se han ejecutado localmente ni en CI en este incremento. No se afirma estado verde.
+4. Esto no constituye aceptación QCID, aprobación SCC, Snapshot, autorización, dispatch ni E2E empresarial.
+
+No habilitar producción ni fusionar PR #1.
