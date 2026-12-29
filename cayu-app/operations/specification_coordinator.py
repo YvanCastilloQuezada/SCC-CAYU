@@ -128,6 +128,16 @@ def _normalize_task_traceability(
             raise SpecificationCoordinationError(
                 f"task {task_id} requirement traceability does not exactly cover its contribution"
             )
+        executor_id = link.get("executor_id")
+        claim_generation = link.get("claim_generation")
+        if (
+            not isinstance(executor_id, str) or not executor_id.strip()
+            or isinstance(claim_generation, bool)
+            or not isinstance(claim_generation, int) or claim_generation < 1
+        ):
+            raise SpecificationCoordinationError(
+                f"task {task_id} traceability executor identity or claim generation is invalid"
+            )
         for field in ("section_id", "agent_id", "manifest_id", "manifest_digest_sha256"):
             value = link.get(field)
             if not isinstance(value, str) or not value.strip():
@@ -147,6 +157,8 @@ def _normalize_task_traceability(
         seen_contribution_digests.add(contribution_digest)
         normalized.append({
             "task_id": task_id,
+            "executor_id": executor_id,
+            "claim_generation": claim_generation,
             "section_id": link["section_id"],
             "agent_id": link["agent_id"],
             "manifest_id": link["manifest_id"],
@@ -351,9 +363,21 @@ async def execute_specification_plan(
             raise SpecificationCoordinationError(
                 f"task {task_id} contribution identity differs from its Director assignment"
             )
+        executor_id = result.get("executor_id")
+        claim_generation = result.get("claim_generation")
+        if (
+            not isinstance(executor_id, str) or not executor_id.strip()
+            or isinstance(claim_generation, bool)
+            or not isinstance(claim_generation, int) or claim_generation < 1
+        ):
+            raise SpecificationCoordinationError(
+                f"task {task_id} result lacks a valid CAYU executor identity and claim generation"
+            )
         contributions.append(contribution)
         task_traceability.append({
             "task_id": task_id,
+            "executor_id": executor_id,
+            "claim_generation": claim_generation,
             "section_id": entry.section_id,
             "agent_id": entry.agent_id,
             "manifest_id": entry.manifest.manifest_id,
