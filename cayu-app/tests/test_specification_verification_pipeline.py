@@ -105,7 +105,10 @@ def test_native_cayu_worker_executes_verification_and_persists_verified_evidence
             stored = await app.task_store.load_task(task.id)
 
             assert completed == 1
-            assert stored.status is TaskStatus.COMPLETED
+            assert stored.status is TaskStatus.COMPLETED, (
+                "CAYU worker task failed before durable completion; "
+                f"task={stored!r}; task_fields={vars(stored)!r}"
+            )
             assert calls == [case.test_case_id]
 
             durable = stored.result
