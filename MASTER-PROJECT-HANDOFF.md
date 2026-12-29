@@ -3875,3 +3875,32 @@ Correction commits:
 - `640eb36f607b82d49c56b65738804346a6a0ab18` — install pytest-asyncio in OPC Agents CI.
 
 Validation is pending for the corrected HEAD. The earlier failed run is not evidence of a green branch. No E2E or production execution is claimed.
+
+
+### 2026-12-29 — E2E multiproceso del worker nativo de verificación de especificaciones
+
+Se añadió a `cayu-app/tests/test_specification_verification_pipeline.py` la prueba
+`test_native_specification_verification_worker_runs_in_independent_process_and_replays`.
+
+La prueba separa los roles en procesos del sistema operativo:
+- El proceso pytest actúa como coordinador SCC/CAYU y abre un `SQLiteTaskStore`.
+- Un proceso hijo independiente abre el mismo archivo SQLite y arranca el worker nativo
+  `_run_specification_verification_worker()` con un registry de runner confiable inyectado
+  por su configuración de proceso de prueba.
+- Ambos procesos usan el mismo directorio de ArtifactStore y el mismo store ID.
+- El coordinador encola el caso determinista y espera el resultado durable del worker.
+- Se verifican identidad del worker, runtime_execution_id, claim, resultado PASS, digest
+  de evidencia, ArtifactStore y readback.
+- Tras finalizar el proceso worker, el coordinador repite la operación contra el mismo
+  TaskStore SQLite y exige el mismo receipt, un único task y ausencia de autorización,
+  Snapshot o aceptación SCC.
+
+Esta prueba sí separa coordinador y worker en procesos independientes y utiliza el
+TaskStore SQLite nativo CAYU 0.28.0; no es la E2E histórica de SpecificationBundle.
+El runner es un callable confiable de prueba, no una llamada HTTPS a un servicio real.
+Por tanto, demuestra el límite de integración multiproceso, persistencia/replay y
+readback de evidencia, pero no valida disponibilidad de servicios externos ni la
+configuración real de probes del despliegue.
+
+Estado: prueba incorporada al HEAD `cb4cf943ce04fcdb16ba8534b4ffee7f8114842cd`;
+pendiente de ejecución local y CI. No declarar PASS hasta obtener ambos resultados.
