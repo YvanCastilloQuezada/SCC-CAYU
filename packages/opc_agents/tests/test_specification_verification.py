@@ -345,3 +345,104 @@ def test_build_verification_link_rejects_readback_content_digest_mismatch():
 def test_verification_link_rejects_unhashable_status_values(overrides):
     with pytest.raises(SpecificationVerificationError):
         link(**overrides)
+
+
+
+@pytest.mark.asyncio
+async def test_persist_verification_evidence_writes_artifact_and_verifies_readback():
+    from types import SimpleNamespace
+    from opc_agents.specification_verification import (
+        persist_specification_verification_evidence,
+    )
+
+    case = planned_case()
+    result = verification_task_result(case)
+    content = b'{"assertions":2,"passed":2}'
+
+    class FakeArtifactStore:
+        id = "artifact-store-test"
+
+        async def put_bytes(self, payload, **kwargs):
+            self.payload = payload
+            self.kwargs = kwargs
+            self.metadata = SimpleNamespace(
+                id=kwargs["artifact_id"],
+                size_bytes=len(payload),
+                filename=kwargs["filename"],
+                content_type=kwargs["content_type"],
+                metadata=kwargs["metadata"],
+            )
+            return self.metadata
+
+        async def read_bytes(self, artifact_id, *, max_bytes):
+            assert artifact_id == self.metadata.id
+            assert max_bytes > len(self.payload)
+            return SimpleNamespace(
+                truncated=False,
+                content=self.payload,
+                metadata=self.metadata,
+            )
+
+    store = FakeArtifactStore()
+    readback = await persist_specification_verification_evidence(
+        store, task_result=result, evidence_content=content,
+        evidence_content_type="application/json", environment_name="test",
+    )
+    link_item = build_specification_verification_link(
+        verification_id="verification-persisted-001",
+        planned_case=case, task_result=result, artifact_readback=readback,
+    )
+    assert link_item.satisfies_requirement is True
+    assert readback["artifact_id"] == store.metadata.id
+    assert readback["content"] == content
+    assert store.kwargs["metadata"]["test_case_id"] == case.test_case_id
+
+
+@pytest.mark.asyncio
+async def test_persist_verification_evidence_rejects_readback_byte_mismatch():
+    from types import SimpleNamespace
+    from opc_agents.specification_verification import (
+        persist_specification_verification_evidence,
+    )
+
+    case = planned_case()
+    result = verification_task_result(case)
+
+    class CorruptArtifactStore:
+        id = "artifact-store-test"
+
+        async def put_bytes(self, payload, **kwargs):
+            self.metadata = SimpleNamespace(
+                id=kwargs["artifact_id"], size_bytes=len(payload),
+                metadata=kwargs["metadata"],
+            )
+            return self.metadata
+
+        async def read_bytes(self, artifact_id, *, max_bytes):
+            return SimpleNamespace(
+                truncated=False, content=b"corrupted",
+                metadata=self.metadata,
+            )
+
+    with pytest.raises(SpecificationVerificationError, match="readback differs"):
+        await persist_specification_verification_evidence(
+            CorruptArtifactStore(), task_result=result,
+            evidence_content=b"valid evidence",
+            evidence_content_type="application/octet-stream",
+            environment_name="test",
+        )
+
+
+@pytest.mark.asyncio
+async def test_persist_verification_evidence_rejects_contribution_result_contract():
+    from opc_agents.specification_verification import (
+        persist_specification_verification_evidence,
+    )
+
+    with pytest.raises(SpecificationVerificationError, match="durable verification"):
+        await persist_specification_verification_evidence(
+            object(), task_result={"contract": "scc.specification.execution-result.v1"},
+            evidence_content=b"evidence",
+            evidence_content_type="application/octet-stream",
+            environment_name="test",
+        )
