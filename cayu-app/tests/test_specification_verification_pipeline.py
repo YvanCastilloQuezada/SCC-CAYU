@@ -229,3 +229,133 @@ def test_persist_verification_evidence_rejects_corrupt_readback(tmp_path):
 
     asyncio.run(exercise())
 
+
+
+
+def test_coordinator_worker_artifact_store_and_receipt_integrate_end_to_end(tmp_path):
+    """Exercise coordinator -> native CAYU worker -> ArtifactStore -> receipt."""
+    from operations.specification_coordinator import (
+        execute_planned_specification_verifications,
+    )
+
+    case = planned_case()
+    runner_id = service_contract_runner_id(case.test_case_id)
+    body = b'{"status":"ready","verified":true}'
+
+    def trusted_runner(received_case):
+        return SpecificationVerificationOutcome(
+            contract=SpecificationVerificationOutcome.CONTRACT,
+            test_case_id=received_case.test_case_id,
+            terminal_status="SUCCEEDED",
+            result="PASS",
+            evidence_content=body,
+            evidence_content_type="application/json",
+        )
+
+    registry = SpecificationVerificationRunnerRegistry({runner_id: trusted_runner})
+    artifacts = LocalArtifactStore(
+        root=tmp_path / "coordinator-artifacts",
+        store_id="artifact-store-coordinator-e2e",
+    )
+
+    async def exercise():
+        app = build_app(task_store=InMemoryTaskStore(), artifact_store=artifacts)
+        stop = asyncio.Event()
+        worker = None
+        try:
+            worker = asyncio.create_task(
+                _run_specification_verification_worker(
+                    app, stop, registry=registry, max_tasks=1,
+                )
+            )
+            receipt = await execute_planned_specification_verifications(
+                app, [case], runner_ids_by_case={case.test_case_id: runner_id},
+                timeout_seconds=10, poll_interval_seconds=0.01,
+            )
+            assert await worker == 1
+            assert receipt["contract"] == "scc.specification.verification-execution-receipt.v1"
+            assert receipt["planned_case_count"] == 1
+            assert receipt["completed_case_count"] == 1
+            assert receipt["verification_execution_status"] == "SUCCEEDED"
+            assert receipt["covered_requirement_ids"] == ["FR-001"]
+            assert receipt["uncovered_requirement_ids"] == []
+            assert receipt["all_cases_passed_with_verified_evidence"] is True
+            assert receipt["scc_review_status"] == "PENDING_SCC_REVIEW"
+            assert receipt["approval_granted"] is False
+            assert receipt["snapshot_created"] is False
+            assert receipt["execution_authorized"] is False
+            link = receipt["verification_links"][0]
+            assert link["executor_id"].startswith("scc-specification-verification-")
+            assert link["runtime_execution_id"] == link["task_id"]
+            assert link["artifact_readback_verified"] is True
+            assert link["artifact_store_id"] == artifacts.id
+            assert link["evidence_digest_sha256"] == hashlib.sha256(body).hexdigest()
+        finally:
+            stop.set()
+            if worker is not None and not worker.done():
+                await worker
+            await app.aclose()
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize(
+    ("result", "expected_status", "covered"),
+    [
+        ("FAIL", "COMPLETED_WITH_FAILURES", []),
+        ("BLOCKED", "COMPLETED_WITH_FAILURES", []),
+    ],
+)
+def test_coordinator_receipt_preserves_non_passing_verification_without_acceptance(
+    result, expected_status, covered, tmp_path
+):
+    """FAIL/BLOCKED are durable evidence states, never automatic acceptance."""
+    from operations.specification_coordinator import (
+        execute_planned_specification_verifications,
+    )
+
+    case = planned_case()
+    runner_id = service_contract_runner_id(case.test_case_id)
+    body = (result + ": service did not satisfy the criterion").encode()
+
+    def trusted_runner(received_case):
+        return SpecificationVerificationOutcome(
+            contract=SpecificationVerificationOutcome.CONTRACT,
+            test_case_id=received_case.test_case_id,
+            terminal_status="FAILED" if result == "BLOCKED" else "SUCCEEDED",
+            result=result,
+            evidence_content=body,
+            evidence_content_type="text/plain",
+        )
+
+    registry = SpecificationVerificationRunnerRegistry({runner_id: trusted_runner})
+    artifacts = LocalArtifactStore(
+        root=tmp_path / "negative-artifacts",
+        store_id="artifact-store-negative-e2e",
+    )
+
+    async def exercise():
+        app = build_app(task_store=InMemoryTaskStore(), artifact_store=artifacts)
+        try:
+            stop = asyncio.Event()
+            worker = asyncio.create_task(
+                _run_specification_verification_worker(
+                    app, stop, registry=registry, max_tasks=1,
+                )
+            )
+            receipt = await execute_planned_specification_verifications(
+                app, [case], runner_ids_by_case={case.test_case_id: runner_id},
+                timeout_seconds=10, poll_interval_seconds=0.01,
+            )
+            assert await worker == 1
+            assert receipt["verification_execution_status"] == expected_status
+            assert receipt["covered_requirement_ids"] == covered
+            assert receipt["uncovered_requirement_ids"] == ["FR-001"]
+            assert receipt["all_cases_passed_with_verified_evidence"] is False
+            assert receipt["approval_granted"] is False
+            assert receipt["snapshot_created"] is False
+            assert receipt["execution_authorized"] is False
+        finally:
+            await app.aclose()
+
+    asyncio.run(exercise())
