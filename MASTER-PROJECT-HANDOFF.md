@@ -3898,3 +3898,11 @@ pendiente de validarse contra el TaskStore, ArtifactStore y registry de probes
 configurados en el entorno CAYU desplegado. CI es evidencia de compilación y
 regresión en runner efímero, no evidencia de ejecución en el entorno real.
 No se declara aprobada la verificación nativa multiproceso.
+
+### Actualización de CI — 2026-12-29
+
+El workflow #4712 (`52592362023`), asociado al HEAD `c1c90dc95166390910deaef5cb06ae1295237764`, terminó con conclusión `success`. Los cuatro jobs fueron SUCCESS: SCC Container, OPC Agents, SCC Governance y CAYU.
+
+El workflow #4711 (`52592306007`) terminó cancelado; no se usa como evidencia de aprobación. El workflow #4712 es la ejecución posterior y válida para el estado CI de este HEAD.
+
+Este resultado valida CI, no el despliegue ni la ejecución multiproceso real del worker de verificación. Sigue pendiente la prueba operativa contra el TaskStore, ArtifactStore y probes HTTPS configurados en el entorno CAYU desplegado. No se habilita producción, Snapshot, autorización ni aceptación por el resultado de CI.
