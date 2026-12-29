@@ -359,3 +359,142 @@ def test_coordinator_receipt_preserves_non_passing_verification_without_acceptan
             await app.aclose()
 
     asyncio.run(exercise())
+
+
+def test_native_specification_verification_worker_runs_in_independent_process_and_replays(
+    tmp_path,
+):
+    """Prove coordinator and native CAYU verification worker use shared durable stores.
+
+    The coordinator remains in the pytest process. The registered CAYU worker
+    opens the same SQLite TaskStore and filesystem ArtifactStore in a separate
+    operating-system process. The second coordinator call verifies durable
+    replay without scheduling a second execution.
+    """
+    import os
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from operations.specification_coordinator import (
+        execute_planned_specification_verifications,
+    )
+
+    case = planned_case()
+    runner_id = service_contract_runner_id(case.test_case_id)
+    body = b'{"status":"ready","verified":true}'
+    database = tmp_path / "verification-tasks.sqlite3"
+    artifact_root = tmp_path / "verification-artifacts"
+    worker_script = tmp_path / "native_verification_worker.py"
+    worker_script.write_text(
+        """
+import asyncio
+import sys
+from pathlib import Path
+
+from cayu.artifacts import LocalArtifactStore
+from cayu.storage.sqlite import SQLiteTaskStore
+from app import build_app
+from operations.specification_verification_worker import _run_specification_verification_worker
+from opc_agents.specification_test_cases import (
+    SpecificationVerificationOutcome,
+    SpecificationVerificationRunnerRegistry,
+)
+
+database, artifact_root, test_case_id, runner_id = sys.argv[1:]
+
+def trusted_runner(case):
+    return SpecificationVerificationOutcome(
+        contract=SpecificationVerificationOutcome.CONTRACT,
+        test_case_id=case.test_case_id,
+        terminal_status="SUCCEEDED",
+        result="PASS",
+        evidence_content=b'{"status":"ready","verified":true}',
+        evidence_content_type="application/json",
+    )
+
+async def main():
+    app = build_app(
+        task_store=SQLiteTaskStore(database),
+        artifact_store=LocalArtifactStore(
+            root=Path(artifact_root),
+            store_id="artifact-store-multiprocess-verification",
+        ),
+    )
+    try:
+        registry = SpecificationVerificationRunnerRegistry({runner_id: trusted_runner})
+        completed = await _run_specification_verification_worker(
+            app, asyncio.Event(), registry=registry, max_tasks=1,
+        )
+        if completed != 1:
+            raise AssertionError(f"expected one completed task, received {completed}")
+    finally:
+        await app.aclose()
+
+asyncio.run(main())
+""".lstrip(),
+        encoding="utf-8",
+    )
+
+    async def exercise():
+        artifacts = LocalArtifactStore(
+            root=artifact_root,
+            store_id="artifact-store-multiprocess-verification",
+        )
+        app = build_app(
+            task_store=SQLiteTaskStore(database),
+            artifact_store=artifacts,
+        )
+        process = None
+        try:
+            process = subprocess.Popen(
+                [
+                    sys.executable, str(worker_script), str(database),
+                    str(artifact_root), case.test_case_id, runner_id,
+                ],
+                cwd=Path(__file__).resolve().parents[1],
+                env={**os.environ, "PYTHONUNBUFFERED": "1"},
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            receipt = await execute_planned_specification_verifications(
+                app, [case], runner_ids_by_case={case.test_case_id: runner_id},
+                timeout_seconds=30, poll_interval_seconds=0.05,
+            )
+            stdout, stderr = await asyncio.to_thread(process.communicate, timeout=30)
+            assert process.returncode == 0, (
+                f"native worker subprocess failed: stdout={stdout!r}; stderr={stderr!r}"
+            )
+            assert "verification_task_completed" in stderr
+            assert receipt["verification_execution_status"] == "SUCCEEDED"
+            assert receipt["completed_case_count"] == 1
+            assert receipt["covered_requirement_ids"] == ["FR-001"]
+            link = receipt["verification_links"][0]
+            assert link["executor_id"].startswith("scc-specification-verification-")
+            assert link["runtime_execution_id"] == link["task_id"]
+            assert link["artifact_readback_verified"] is True
+            assert link["artifact_store_id"] == artifacts.id
+            assert link["evidence_digest_sha256"] == hashlib.sha256(body).hexdigest()
+
+            # Re-open the same durable task store after the worker process exits.
+            # The deterministic task ID and completed receipt must replay exactly.
+            replay = await execute_planned_specification_verifications(
+                app, [case], runner_ids_by_case={case.test_case_id: runner_id},
+                timeout_seconds=5, poll_interval_seconds=0.01,
+            )
+            assert replay == receipt
+            tasks = await app.task_store.list_tasks()
+            assert len([item for item in tasks if item.type == SPECIFICATION_VERIFICATION_TASK]) == 1
+
+            assert receipt["approval_granted"] is False
+            assert receipt["snapshot_created"] is False
+            assert receipt["execution_authorized"] is False
+        finally:
+            if process is not None and process.poll() is None:
+                process.kill()
+                await asyncio.to_thread(process.wait)
+            await app.aclose()
+
+    asyncio.run(exercise())
