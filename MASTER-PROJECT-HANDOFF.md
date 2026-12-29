@@ -3752,3 +3752,55 @@ Límite: el sistema todavía necesita que el supervisor arranque el worker de ve
 
 
 Ajuste posterior de calidad: se retiraron variables locales no utilizadas del coordinador de verificación para evitar ruido y posibles fallos de lint. Commit `9482ad55697ee27999cdb2c4ecfacbd37ea5c124`.
+
+## 2026-12-29 — Runner HTTP de contrato y proceso CAYU supervisado
+
+Se cerró la integración estructural que faltaba para ejecutar verificaciones técnicas con un adaptador concreto, sin permitir que el contenido de una tarea defina qué código o destino ejecutar.
+
+### Implementación
+
+- `packages/opc_agents/src/opc_agents/specification_test_cases.py`:
+  - Añadido `build_service_contract_runner_registry_from_environment()`.
+  - Añadido `service_contract_runner_id(test_case_id)`, que genera IDs estables compatibles con el schema cerrado de CAYU.
+  - El registry se construye desde configuración confiable del proceso, no desde la tarea.
+  - Cada probe queda ligado a un test_case_id exacto y contiene método, path, status esperado y digest esperado.
+- `cayu-app/operations/specification_verification_worker.py`:
+  - Añadido entrypoint de proceso compatible con CAYU: `run_specification_verification_worker(app, stop)`.
+  - El entrypoint construye el registry desde variables de entorno y delega en el worker nativo existente.
+  - Se mantiene el aislamiento: lease, worker ownership, claim generation, ArtifactStore, readback y enlace durable.
+- `cayu-app/pyproject.toml`:
+  - Registrado `specification_verification` en `[tool.cayu.workers]`.
+  - Configurada una instancia en `[tool.cayu.worker_processes]`.
+- `cayu-app/tests/test_specification_verification_tasks.py`:
+  - Añadidos tests para respuesta HTTP verificada por status/digest, rechazo de host fuera de allowlist, rechazo de path traversal y ausencia de configuración.
+- `cayu-app/operations/TASKS.md`:
+  - Documentada configuración, operación supervisada, límites y seguridad.
+
+### Contrato de seguridad del runner
+
+- HTTPS obligatorio; host exacto incluido en allowlist.
+- Sin credenciales embebidas, query ni fragment en base URL.
+- Solo GET/HEAD; redirects deshabilitados.
+- Paths absolutos, sin traversal, query, fragment ni caracteres de control.
+- Timeout configurable con máximo de 30 segundos.
+- Respuesta limitada por defecto a 64 KiB y máximo 1 MiB.
+- GET requiere SHA-256 esperado configurado fuera de la tarea.
+- La tarea no puede suministrar URL, host, path, método, headers, secretos, comandos ni módulos.
+- La configuración ausente o inválida bloquea el arranque del worker.
+
+### Configuración operativa pendiente
+
+La implementación no inventa el endpoint de la aplicación bajo prueba ni sus respuestas esperadas. El despliegue debe proporcionar `SCC_SPECIFICATION_VERIFICATION_PROBES_JSON` con probes por cada test_case_id planificado, y el orquestador debe asignar el ID generado por `service_contract_runner_id(test_case_id)`. Hasta que exista esa configuración real, el worker falla cerrado y no se declara ninguna cobertura PASS.
+
+### Estado de validación y gobierno
+
+Los tests nuevos están escritos, pero no se declaran ejecutados en este incremento. Se debe verificar CI en el HEAD resultante. No se ha ejecutado un probe contra un servicio real. No se concede aprobación SCC, no se crea Snapshot, no se autoriza dispatch, no se modifica producción y no se fusiona PR.
+
+Commits de esta continuación:
+- `b894fd23fa7eec23be67f2ffdd4caefb950fee24` — runner HTTPS allowlisted.
+- `71a58131ab10e49f22f417077c37adb1f134e5ce` — entrypoint de worker supervisado.
+- `0ab74f07a5aa84bceb8c719713442377f054071d` — registro de worker CAYU.
+- `601cca092562b16c1861fc5f7a3f10a13cd21adc` — pruebas iniciales del runner.
+- `1f3b82c3a7e25e0b194295777563174d4d8348d7` — ID estable compatible con schema.
+- `44232548817f0b233174228f85013c975851a146` — corrección del import de test.
+- `598055d9d35c31ff8bc656d1b7232ce9b1bb1533` — documentación operativa del worker.
