@@ -358,6 +358,7 @@ def analyze_specification_bundle(
                 "Route C specification must preserve NEW, EXISTING and SHARED as distinct workstreams.",
             )
 
+        unknown_compatibility = False
         for contribution in bundle.contributions:
             existing_asset_component = None
             if bundle.route == "B":
