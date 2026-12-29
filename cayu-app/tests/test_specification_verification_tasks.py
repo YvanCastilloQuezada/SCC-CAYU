@@ -193,3 +193,71 @@ def test_service_contract_runner_requires_explicit_process_configuration():
     )
     with pytest.raises(SpecificationTestCaseError, match="is required"):
         build_service_contract_runner_registry_from_environment(environ={})
+
+
+def test_service_contract_runner_marks_digest_and_status_mismatches_as_failures():
+    import hashlib, json
+    from opc_agents.specification_test_cases import (
+        build_service_contract_runner_registry_from_environment,
+        execute_specification_test_case,
+    )
+    body = b"actual response"
+    class Response:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, limit): return body
+    class Opener:
+        def open(self, request, timeout): return Response()
+    config = {
+        "base_url": "https://service.example.test",
+        "allowed_hosts": ["service.example.test"],
+        "probes": {_case().test_case_id: {
+            "method": "GET", "path": "/health", "expected_status": 201,
+            "expected_body_sha256": hashlib.sha256(b"different").hexdigest(),
+        }},
+    }
+    registry = build_service_contract_runner_registry_from_environment(
+        environ={"SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(config)},
+        opener=Opener(),
+    )
+    outcome = execute_specification_test_case(
+        _case(), runner_id=service_contract_runner_id(_case().test_case_id), registry=registry)
+    evidence = json.loads(outcome.evidence_content)
+    assert outcome.result == "FAIL"
+    assert outcome.terminal_status == "SUCCEEDED"
+    assert evidence["actual_body_sha256"] == hashlib.sha256(body).hexdigest()
+
+
+def test_service_contract_runner_marks_transport_and_oversized_responses_blocked():
+    import json
+    from opc_agents.specification_test_cases import (
+        build_service_contract_runner_registry_from_environment,
+        execute_specification_test_case,
+    )
+    class Response:
+        status = 200
+        def __enter__(self): return self
+        def __exit__(self, *args): return False
+        def read(self, limit): return b"x" * limit
+    class OversizedOpener:
+        def open(self, request, timeout): return Response()
+    class TimeoutOpener:
+        def open(self, request, timeout): raise TimeoutError("probe timeout")
+    config = {
+        "base_url": "https://service.example.test",
+        "allowed_hosts": ["service.example.test"],
+        "probes": {_case().test_case_id: {
+            "method": "GET", "path": "/health", "expected_status": 200,
+            "expected_body_sha256": "a" * 64,
+        }},
+    }
+    env = {"SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(config),
+           "SCC_SPECIFICATION_VERIFICATION_MAX_BODY_BYTES": "32"}
+    for opener in (OversizedOpener(), TimeoutOpener()):
+        registry = build_service_contract_runner_registry_from_environment(
+            environ=env, opener=opener)
+        outcome = execute_specification_test_case(
+            _case(), runner_id=service_contract_runner_id(_case().test_case_id), registry=registry)
+        assert outcome.result == "BLOCKED"
+        assert outcome.terminal_status == "FAILED"
