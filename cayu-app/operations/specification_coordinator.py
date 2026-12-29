@@ -23,7 +23,10 @@ from opc_agents.specification_contribution import (
     assemble_specification_bundle,
 )
 from opc_agents.specification_prompt_plan import SpecificationPromptPlan
-from opc_agents.specification_test_cases import SpecificationTestCase, derive_specification_test_cases
+from opc_agents.specification_test_cases import (
+    SpecificationTestCase, derive_specification_test_cases,
+    service_contract_runner_id,
+)
 from opc_agents.specification_verification import (
     SpecificationVerificationLink,
     SpecificationVerificationError,
@@ -538,6 +541,27 @@ async def execute_specification_plan(
         "execution_authorized": False,
     }
 
+
+
+def build_service_contract_runner_assignments(
+    planned_cases: list[SpecificationTestCase] | tuple[SpecificationTestCase, ...],
+) -> dict[str, str]:
+    """Build the deterministic runner assignment for each planned case.
+
+    This selects only the service-contract adapter identity. It does not create
+    or validate probe configuration; the worker's trusted process registry
+    must contain a matching probe for every case or execution fails closed.
+    """
+    if not isinstance(planned_cases, (list, tuple)) or not planned_cases:
+        raise SpecificationCoordinationError("a non-empty immutable verification plan is required")
+    assignments: dict[str, str] = {}
+    for case in planned_cases:
+        if not isinstance(case, SpecificationTestCase):
+            raise SpecificationCoordinationError("all planned cases must use SpecificationTestCase")
+        if case.test_case_id in assignments:
+            raise SpecificationCoordinationError("planned verification case IDs must be unique")
+        assignments[case.test_case_id] = service_contract_runner_id(case.test_case_id)
+    return assignments
 
 
 async def execute_planned_specification_verifications(
