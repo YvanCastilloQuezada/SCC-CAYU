@@ -3647,3 +3647,34 @@ Se agregaron pruebas unitarias de construcción válida y rechazos por tipo de r
 Se añadió en `packages/opc_agents/src/opc_agents/specification_test_cases.py` un registro allowlist de runners confiables, un contrato tipado de resultado y `execute_specification_test_case()`. La invocación solo resuelve callables previamente inyectados bajo `scc.verification.runner.*`; los criterios y métodos del caso siguen siendo datos y nunca se ejecutan como shell, Python o imports dinámicos. El resultado queda ligado al `test_case_id` exacto, exige `runtime_execution_id` y limita evidencia a 1 MiB.
 
 Se añadieron pruebas unitarias para runner allowlisted, rechazo de identificadores dinámicos/no registrados, caso desvinculado, estado PASS inválido y límite de evidencia. No se ha registrado un runner concreto ni se ha creado aún el task type/worker CAYU de verificación. El adaptador no se debe confundir con ejecución real: la siguiente fase es implementar un runner de dominio confiable, su tarea nativa CAYU, la publicación/readback ArtifactStore y la construcción del enlace. No se habilita producción.
+
+
+### 2026-12-29 — persistencia y readback de evidencia de verificación
+
+Se implementó en el módulo existente
+`packages/opc_agents/src/opc_agents/specification_verification.py` la función
+`persist_specification_verification_evidence()`. La publicación requiere un
+resultado durable `scc.specification.verification-task-result.v1`, evidencia
+binaria no vacía de hasta 1 MiB, content type y environment confiable. El
+artifact_id se deriva determinísticamente de task_id/test_case_id. ArtifactStore
+recibe metadatos vinculados a proyecto, request, ruta, requisito, digest de
+contribución, tarea, caso, runtime_execution_id, executor_id, claim_generation,
+estado terminal, resultado y digest de evidencia. La función exige metadata de
+escritura coherente y readback íntegro de bytes, SHA-256, ID y metadatos antes
+de devolver `scc.specification.verification-readback.v1`.
+
+Se agregaron tres pruebas: publicación/readback válido y construcción posterior
+del enlace; rechazo de bytes alterados en readback; y rechazo del resultado de
+contribución como resultado de verificación. Las pruebas están incorporadas,
+pero no se han ejecutado en este entorno ni existe CI confirmado para estos
+commits.
+
+**Estado real:** queda cerrada la utilidad de persistencia/readback, no la
+ejecución de casos. Continúan pendientes el task type CAYU separado,
+su worker nativo, un runner de dominio concreto con configuración allowlist,
+el suministro de runtime_execution_id autoritativo desde el runtime y la
+integración de enlaces de verificación al expediente de evidencia. No se debe
+usar `scc.specification.contribute` para esta ejecución ni confundir estos
+artefactos con `POST /v1/design/verifications`, reservado a la verificación
+del dispatch autorizado del Snapshot. No se habilita producción ni se declara
+aceptación SCC.
