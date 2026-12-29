@@ -3614,3 +3614,10 @@ El worker nativo CAYU ya persistía executor_id y claim_generation en scc.specif
 La identidad queda asociada a la tarea y contribución que produjo el resultado. Su fuente es el resultado durable de CAYU; no se presenta como una atestación criptográfica externa. Tampoco implica ejecución de los casos de verificación de requisitos: estos continúan NOT_EXECUTED hasta integrar runner, resultado terminal, artefacto y readback.
 
 CI del nuevo HEAD debe confirmar las pruebas; no se transfieren estados verdes de commits anteriores.
+
+
+## Decisión de contrato — no confundir verificación de requisitos con verificación de dispatch (2026-12-28)
+
+Se inspeccionaron DesignStandardStore, el esquema design_verifications, el handler POST /v1/design/verifications y docs/DESIGN_STANDARD_ENFORCEMENT.md. Ese endpoint/tabla enlaza Snapshot y digest exactos con autorización, intent y evidencia de dispatch CAYU. No representa la ejecución de cada test_case_id derivado de requisitos.
+
+No se debe reutilizar design_verifications como tabla genérica de pruebas. La verificación técnica de requisitos debe producir artefactos/evidencias propios, con task/test-case/run identity y digest/readback; después sus referencias se incorporan al expediente de fases SCC. La verificación de dispatch del Snapshot permanece como control separado y previo a aceptación. Esta separación evita duplicar o debilitar el gate A11/A12.
