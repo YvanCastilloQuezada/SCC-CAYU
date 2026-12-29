@@ -265,3 +265,16 @@ This helper closes only the ArtifactStore publication/readback seam. It does not
 create a CAYU verification task, run a test, establish the task result or
 authenticate a worker process. A dedicated verification task type/worker and a
 trusted concrete runner are still pending; no production runner is registered.
+
+
+### CAYU-owned verification execution identity
+
+The runner outcome no longer accepts or declares `runtime_execution_id`.
+`build_specification_verification_task_result()` creates the durable
+`scc.specification.verification-task-result.v1` envelope from the immutable
+planned case, runner outcome and trusted CAYU worker context. It binds
+`runtime_execution_id` to the native `task.id`, and takes `executor_id` and
+`claim_generation` from the active CAYU claim. Binary evidence remains outside
+the JSON task result and is passed separately to ArtifactStore publication.
+This helper is a contract boundary; the native verification task/worker still
+needs implementation and must supply those values from the actual leased Task.
