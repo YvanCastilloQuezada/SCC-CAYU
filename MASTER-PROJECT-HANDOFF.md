@@ -14,7 +14,9 @@ Las quince capacidades transversales y de plataforma permanecen integradas en la
 
 **A12 bypass hardening:** `DesignStandardStore.record_phase()` now rejects generic Route A phase 11 writes unless invoked through the evidence-bound A12 finalizer. The finalizer passes the internal-only flag after validating the persisted verification, acceptance, A10/A11 request ledger, exact Snapshot/authorization/intent and independent QCID PASS. Generic `/v1/design/phases` does not expose this flag. Regression tests were updated for the finalizer-owned write and direct-store rejection.
 
-**A12 audit item still open:** the HTTP acceptance handler persists `DesignStandardStore.accept()` before calling `finalize_route_a_acceptance()`. If the post-write A11/request-scope finalizer rejects, the Snapshot/acceptance may already be terminal while A12 ledger closure failed. Add a Route A preflight before persisting acceptance (and retain post-write readback/finalization) so invalid A10/A11 scope is rejected before the irreversible acceptance write. Do not solve this by weakening the finalizer or by bypassing the Route A ledger.
+**A12 preflight status corrected after source inspection:** the current `api.py` already invokes `preflight_route_a_acceptance()` before `DesignStandardStore.accept()` for persistent databases and then retains the mandatory post-write `finalize_route_a_acceptance()`. The preflight is read-only and checks exact Snapshot/digest, unique A8 request binding, accepted A8/A10 ledger records, authorization/intent scope, persisted verification, independent QCID PASS, actor separation and exact acceptance-evidence binding. The previous statement that this preflight was missing was stale and has been removed.
+
+**A12 preflight regression coverage added:** two focused tests now verify fail-closed rejection of incomplete Route A execution evidence and rejection of a Snapshot digest mismatch before acceptance persistence. These tests are authored in `packages/scc_governance/tests/test_route_a_a12.py`; they are not yet CI-validated on the new HEAD. This does not claim that active-execution interruption recovery is complete.
 
 **CI checkpoint:** workflow `52333163462` passed 4/4 for the prior request-scoped Project Director increment. The subsequent A7 allowlist, publication adapter, tests and documentation are newer commits and have not yet been verified by a corresponding CI run. Do not carry forward the earlier green status as validation of this newer HEAD.
 
@@ -3562,3 +3564,14 @@ La diferencia es semántica, no cosmética. Afecta el identificador de fase, las
 Criterio de salida: A5 debe verificar la decisión SCC real por proyecto, solicitud, scope y digest; A6/A7 deben consumir sus evidencias históricas correctas; A11 debe conservar la autorización exacta; A12 debe verificar ejecución, QCID y aceptación independiente. La continuidad posterior no se debe presentar como una fase canónica adicional sin decisión documental expresa.
 
 **CI:** el último HEAD con CI comprobado sigue siendo `f85fbee` (4/4 SUCCESS). Los commits posteriores de código todavía no tienen un run asociado; no se transfiere el resultado verde a los SHA nuevos.
+
+
+## Incremento 2026-12-28 — A12 preflight de aceptación
+
+Se reconcilió la documentación con el código vigente. El preflight ya estaba conectado en `packages/scc_governance/src/scc_core/api.py`: para aceptación ACCEPTED sobre SQLite persistente, se ejecuta antes de `DesignStandardStore.accept()`. El finalizador posterior sigue siendo obligatorio y cierra la evidencia A11 en el ledger.
+
+Se añadieron dos pruebas focalizadas en `packages/scc_governance/tests/test_route_a_a12.py`:
+- evidencia Route A incompleta: rechazo previo a persistencia;
+- digest de Snapshot distinto: rechazo previo a persistencia.
+
+**Estado:** código existente confirmado y pruebas añadidas. CI del HEAD que contiene estas pruebas pendiente. No se declara A11/A12 E2E cerrado ni se modifica el contrato canónico de doce fases.
