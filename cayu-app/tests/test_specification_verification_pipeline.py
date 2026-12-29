@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 import pytest
 from cayu.artifacts import LocalArtifactStore
-from cayu.tasks import InMemoryTaskStore, TaskStatus
+from cayu.tasks import InMemoryTaskStore, TaskQuery, TaskStatus
 
 from app import build_app
 from operations.specification_verification_tasks import (
@@ -485,8 +485,8 @@ asyncio.run(main())
                 timeout_seconds=5, poll_interval_seconds=0.01,
             )
             assert replay == receipt
-            tasks = await app.task_store.list_tasks()
-            assert len([item for item in tasks if item.type == SPECIFICATION_VERIFICATION_TASK]) == 1
+            tasks = await app.task_store.list_tasks(TaskQuery(type=SPECIFICATION_VERIFICATION_TASK))
+            assert len(tasks) == 1
 
             assert receipt["approval_granted"] is False
             assert receipt["snapshot_created"] is False
