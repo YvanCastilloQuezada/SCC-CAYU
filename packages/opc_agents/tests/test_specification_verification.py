@@ -5,6 +5,7 @@ from opc_agents.specification_verification import (
     SpecificationVerificationLink,
     covered_requirement_ids,
     validate_verification_links,
+    validate_verification_case_links,
 )
 
 
@@ -153,3 +154,57 @@ def test_verification_link_rejects_non_boolean_verification_flags():
 def test_verification_link_rejects_non_terminal_execution_status():
     with pytest.raises(SpecificationVerificationError, match="terminal status"):
         link(terminal_status="RUNNING")
+
+
+def planned_case():
+    from opc_agents.specification_test_cases import derive_specification_test_cases
+
+    return derive_specification_test_cases(
+        [{
+            "requirement_id": "FR-001",
+            "acceptance_criteria": ["The endpoint returns a stable identifier"],
+            "verification_method": "Automated integration test",
+        }],
+        project_id="project-001",
+        request_id="request-001",
+        route="A",
+        contribution_digest_sha256="a" * 64,
+    )[0]
+
+
+def test_verification_links_must_match_exact_planned_case_and_contribution_digest():
+    case = planned_case()
+    item = link(test_case_id=case.test_case_id)
+    grouped = validate_verification_case_links(
+        [item], planned_cases=[case],
+        project_id="project-001", request_id="request-001", route="A",
+    )
+    assert covered_requirement_ids(grouped) == ("FR-001",)
+
+    detached = link(
+        test_case_id=case.test_case_id,
+        contribution_digest_sha256="c" * 64,
+    )
+    with pytest.raises(SpecificationVerificationError, match="detached"):
+        validate_verification_case_links(
+            [detached], planned_cases=[case],
+            project_id="project-001", request_id="request-001", route="A",
+        )
+
+
+def test_verification_links_require_exact_case_coverage():
+    case = planned_case()
+    with pytest.raises(SpecificationVerificationError, match="not exact"):
+        validate_verification_case_links(
+            [], planned_cases=[case],
+            project_id="project-001", request_id="request-001", route="A",
+        )
+
+
+def test_verification_links_reject_unplanned_case_even_for_known_requirement():
+    case = planned_case()
+    with pytest.raises(SpecificationVerificationError, match="not exact"):
+        validate_verification_case_links(
+            [link(test_case_id="invented-case")], planned_cases=[case],
+            project_id="project-001", request_id="request-001", route="A",
+        )
