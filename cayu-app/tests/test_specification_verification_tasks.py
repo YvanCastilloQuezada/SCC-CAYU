@@ -98,3 +98,91 @@ def test_runner_registry_rejects_unknown_runner_and_accepts_only_registered_call
     assert registry.runner_ids() == ("scc.verification.runner.service-contract.v1",)
     with pytest.raises(Exception, match="not allowlisted"):
         registry.resolve("scc.verification.runner.unregistered.v1")
+
+
+def test_service_contract_runner_uses_only_trusted_config_and_verifies_https_response():
+    import hashlib
+    import json
+    from opc_agents.specification_test_cases import (
+        build_service_contract_runner_registry_from_environment,
+        execute_specification_test_case,
+    )
+
+    body = b'{"status":"ready"}'
+
+    class Response:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+        def read(self, limit):
+            return body
+
+    class Opener:
+        def open(self, request, timeout):
+            assert request.full_url == "https://service.example.test/health"
+            assert request.get_method() == "GET"
+            assert timeout == 3
+            return Response()
+
+    config = {
+        "base_url": "https://service.example.test",
+        "allowed_hosts": ["service.example.test"],
+        "probes": {
+            _case().test_case_id: {
+                "method": "GET", "path": "/health", "expected_status": 200,
+                "expected_body_sha256": hashlib.sha256(body).hexdigest(),
+            }
+        },
+    }
+    registry = build_service_contract_runner_registry_from_environment(
+        environ={"SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(config),
+                 "SCC_SPECIFICATION_VERIFICATION_TIMEOUT_SECONDS": "3"},
+        opener=Opener(),
+    )
+    runner_id = "scc.verification.runner.service-contract." + _case().test_case_id
+    outcome = execute_specification_test_case(_case(), runner_id=runner_id, registry=registry)
+    evidence = json.loads(outcome.evidence_content)
+    assert outcome.result == "PASS"
+    assert outcome.terminal_status == "SUCCEEDED"
+    assert evidence["actual_body_sha256"] == hashlib.sha256(body).hexdigest()
+
+
+def test_service_contract_runner_fails_closed_for_untrusted_target_and_probe():
+    import json
+    from opc_agents.specification_test_cases import (
+        SpecificationTestCaseError,
+        build_service_contract_runner_registry_from_environment,
+    )
+
+    base = {
+        "base_url": "https://service.example.test",
+        "allowed_hosts": ["service.example.test"],
+        "probes": {
+            _case().test_case_id: {
+                "method": "GET", "path": "/health", "expected_status": 200,
+                "expected_body_sha256": "a" * 64,
+            }
+        },
+    }
+    untrusted = {**base, "base_url": "https://attacker.example.test"}
+    with pytest.raises(SpecificationTestCaseError, match="not allowlisted"):
+        build_service_contract_runner_registry_from_environment(
+            environ={"SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(untrusted)}
+        )
+    traversal = json.loads(json.dumps(base))
+    traversal["probes"][_case().test_case_id]["path"] = "/health/../admin"
+    with pytest.raises(SpecificationTestCaseError, match="traversal"):
+        build_service_contract_runner_registry_from_environment(
+            environ={"SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(traversal)}
+        )
+
+
+def test_service_contract_runner_requires_explicit_process_configuration():
+    from opc_agents.specification_test_cases import (
+        SpecificationTestCaseError,
+        build_service_contract_runner_registry_from_environment,
+    )
+    with pytest.raises(SpecificationTestCaseError, match="is required"):
+        build_service_contract_runner_registry_from_environment(environ={})
