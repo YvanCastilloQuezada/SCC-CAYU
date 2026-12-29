@@ -60,7 +60,7 @@ def specification_verification_task_handler(app: CayuApp, registry: Specificatio
         verification_id="specvl_"+hashlib.sha256(f"{task.id}:{case.test_case_id}".encode()).hexdigest()[:32]
         link=build_specification_verification_link(
             verification_id=verification_id,planned_case=case,task_result=task_result,artifact_readback=readback)
-        durable=_json_value({**task_result,"verification_link":link.canonical_payload(),
+        durable=_json_value({**task_result,"verification_link":{"contract":link.CONTRACT,**link.canonical_payload()},
             "verification_link_digest_sha256":link.digest_sha256,"artifact_id":readback["artifact_id"],
             "artifact_store_id":readback["artifact_store_id"],
             "evidence_digest_sha256":link.evidence_digest_sha256,"artifact_readback_verified":True})
