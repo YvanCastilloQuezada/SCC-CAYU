@@ -345,3 +345,26 @@ El resultado de contribución de especialistas `scc.specification.execution-resu
 Se amplió el módulo existente `specification_test_cases.py` con `SpecificationVerificationRunnerRegistry`, `SpecificationVerificationOutcome` y `execute_specification_test_case()`. El registro solo acepta callables inyectados explícitamente con identificadores `scc.verification.runner.*`; no hace imports dinámicos, no ejecuta shell y no interpreta el criterio de aceptación ni el método de verificación como código. El resultado exige el ID exacto del caso planificado, un `runtime_execution_id`, estado terminal, resultado tipado y evidencia binaria no vacía limitada a 1 MiB.
 
 Esta es una frontera segura para conectar implementaciones confiables, no un runner productivo ya disponible. No se registra ningún ejecutor por defecto, no se ha añadido una tarea CAYU de verificación ni se ha conectado el ArtifactStore. El siguiente paso requiere implementar un runner concreto con interfaz de dominio explícita (por ejemplo, contrato HTTP o pruebas de componente), inyectarlo desde configuración confiable y ejecutarlo mediante una tarea CAYU nativa separada de la tarea de contribución. No se debe convertir texto natural de agentes en comandos ejecutables.
+
+
+### Publicación y readback de evidencia por caso — 2026-12-29
+
+Se añadió `persist_specification_verification_evidence()` al módulo de contrato
+existente `specification_verification.py`. La función recibe un resultado
+durable tipado de tarea de verificación CAYU, bytes de evidencia acotados a
+1 MiB, content type y entorno confiable. Deriva un artifact_id determinista
+del par task_id/test_case_id, publica en ArtifactStore con metadatos de scope,
+requisito, contribución, ejecución y claim del worker, y realiza readback del
+artefacto exacto. Solo devuelve `scc.specification.verification-readback.v1`
+si coinciden bytes, SHA-256, identidad del artefacto y todos los metadatos
+relevantes.
+
+Se añadieron pruebas de publicación/readback correcto, alteración de bytes y
+rechazo del contrato de contribución como resultado de verificación.
+
+**Límite:** esto no ejecuta pruebas ni crea el resultado durable de CAYU. El
+task type/worker nativo de verificación y un runner concreto confiable siguen
+pendientes. La evidencia publicada solo podrá vincularse mediante
+`build_specification_verification_link()` cuando exista un resultado real
+producido por esa tarea. No se reutiliza el worker de contribuciones ni el
+endpoint SCC de verificación del dispatch.
