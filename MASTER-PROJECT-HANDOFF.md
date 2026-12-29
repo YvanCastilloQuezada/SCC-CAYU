@@ -3596,3 +3596,12 @@ Archivos:
 - `3b3b830a58714d525e010327561ee703bc92057a` — documentación de trazabilidad.
 
 **Validación:** no hay todavía ejecuciones GitHub Actions asociadas al HEAD final de esta continuación. Los commits anteriores con CI verde no se reutilizan como evidencia de este código nuevo.
+
+
+## Incremento de continuidad — endurecimiento exacto de trazabilidad (2026-12-28)
+
+En cayu-app/operations/specification_coordinator.py se extrajo _normalize_task_traceability() y se reforzó el contrato scc.specification.task-traceability.v1. Cada asignación debe apuntar a una contribución existente y única por digest; contribution_id debe coincidir; los requirement IDs deben cubrir exactamente todos los requisitos de esa contribución, sin omisiones ni duplicados; sección, agente y manifiesto deben estar identificados; y los casos planificados deben pertenecer al par digest/requisito correspondiente. La cardinalidad cubre cada contribución exactamente una vez.
+
+Se añadieron pruebas comportamentales en cayu-app/tests/test_specification_coordinator.py para normalización correcta, cobertura parcial y sustitución de identidad. Esto reemplaza parcialmente la dependencia de inspección de código como única evidencia de la trazabilidad.
+
+**Límite no superado:** los casos continúan en NOT_EXECUTED. El contrato scc.specification.verification-link.v1 en OPC ya modela ejecución real, identidad verificada, estado terminal, artefacto y digest/readback, pero el coordinador aún no consume resultados de runner ni persiste/reconcilia esos enlaces en SCC. No se declara cobertura verificada ni aceptación. Los nuevos tests requieren CI en el HEAD resultante.
