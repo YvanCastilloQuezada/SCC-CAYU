@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import inspect
+from types import SimpleNamespace
 
 from operations.specification_coordinator import (
     SpecificationCoordinationError,
@@ -58,3 +59,84 @@ def test_specification_bundle_persists_task_requirement_and_planned_case_traceab
     assert '"task_id": task_id' in coordinator_source
     assert '"contribution_digest_sha256": contribution.digest_sha256' in coordinator_source
     assert 'task_traceability=task_traceability' in coordinator_source
+
+
+
+def _traceability_fixture():
+    from operations.specification_coordinator import _normalize_task_traceability
+
+    requirement = SimpleNamespace(requirement_id="FR-001")
+    contribution = SimpleNamespace(
+        digest_sha256="a" * 64,
+        contribution_id="contribution-001",
+        requirements=(requirement,),
+    )
+    bundle = SimpleNamespace(contributions=(contribution,))
+    case = SimpleNamespace(
+        contribution_digest_sha256="a" * 64,
+        requirement_id="FR-001",
+        test_case_id="SPEC-FR-001-001-abcdef0123456789",
+    )
+    link = {
+        "task_id": "task-001",
+        "section_id": "section-001",
+        "agent_id": "agent-001",
+        "manifest_id": "manifest-001",
+        "manifest_digest_sha256": "b" * 64,
+        "contribution_id": "contribution-001",
+        "contribution_digest_sha256": "a" * 64,
+        "requirement_ids": ["FR-001"],
+    }
+    return _normalize_task_traceability, bundle, [case], link
+
+
+def test_task_traceability_normalization_requires_exact_contribution_requirement_coverage():
+    normalize, bundle, cases, link = _traceability_fixture()
+
+    result = normalize(bundle, cases, [link])
+
+    assert result == [{
+        "task_id": "task-001",
+        "section_id": "section-001",
+        "agent_id": "agent-001",
+        "manifest_id": "manifest-001",
+        "manifest_digest_sha256": "b" * 64,
+        "contribution_id": "contribution-001",
+        "contribution_digest_sha256": "a" * 64,
+        "requirement_ids": ["FR-001"],
+        "planned_verification_case_ids": ["SPEC-FR-001-001-abcdef0123456789"],
+        "verification_execution_status": "NOT_EXECUTED",
+        "scc_review_status": "PENDING_SCC_REVIEW",
+    }]
+
+
+def test_task_traceability_rejects_partial_requirement_coverage():
+    import pytest
+    from operations.specification_coordinator import (
+        SpecificationCoordinationError,
+    )
+
+    normalize, bundle, cases, link = _traceability_fixture()
+    link["requirement_ids"] = []
+
+    with pytest.raises(
+        SpecificationCoordinationError,
+        match="does not exactly cover its contribution",
+    ):
+        normalize(bundle, cases, [link])
+
+
+def test_task_traceability_rejects_contribution_identity_substitution():
+    import pytest
+    from operations.specification_coordinator import (
+        SpecificationCoordinationError,
+    )
+
+    normalize, bundle, cases, link = _traceability_fixture()
+    link["contribution_id"] = "different-contribution"
+
+    with pytest.raises(
+        SpecificationCoordinationError,
+        match="detached from its contribution",
+    ):
+        normalize(bundle, cases, [link])
