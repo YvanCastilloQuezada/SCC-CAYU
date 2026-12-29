@@ -243,3 +243,8 @@ The verification-link contract also requires the exact CAYU `executor_id`, posit
 ### Verification evidence adapter
 
 `specification_verification.py` exposes `build_specification_verification_link()`. It accepts only the explicit `scc.specification.verification-task-result.v1` durable result and `scc.specification.verification-readback.v1` ArtifactStore readback. It binds the immutable planned case to task, runtime execution, CAYU executor/claim generation, ArtifactStore namespace/artifact ID and the SHA-256 of the bytes read back. A specialist contribution result (`scc.specification.execution-result.v1`) is rejected: contribution completion is not test execution. This is a contract adapter, not a runner, task type, API persistence path, cryptographic host attestation or SCC approval. No existing worker is relabeled as a verification runner.
+
+
+### Trusted verification runner boundary
+
+`specification_test_cases.py` now defines `SpecificationVerificationRunnerRegistry`, `SpecificationVerificationOutcome` and `execute_specification_test_case()`. A caller must inject an explicitly registered callable under the `scc.verification.runner.*` namespace. The case's acceptance criterion and verification method remain data; the registry does not evaluate them as code, import arbitrary modules or launch a shell. Outcomes are typed, tied to the exact planned case, bounded to 1 MiB of evidence and require a runtime execution ID. This is a runner boundary, not a production runner implementation: no concrete API/database/browser runner is registered by default, and no CAYU task/worker invokes it yet.
