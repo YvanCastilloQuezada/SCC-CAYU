@@ -235,3 +235,6 @@ tests/test_specification_contribution.py and tests/test_specification_prompt_pla
 `validate_verification_case_links()` is the stricter gate for a published verification plan: it requires exactly one link per planned `test_case_id`, rejects missing/unplanned/duplicate cases and verifies the contribution digest and full scope against the immutable `SpecificationTestCase`. Requirement-level coverage remains PASS-only and also requires verified execution identity, terminal SUCCEEDED and verified artifact readback.
 
 This is a validation contract, not a runner. It does not launch tests, provision a sandbox, authenticate a process, create ArtifactStore records or submit SCC dispatch verification. Those integrations remain separate implementation work.
+
+
+The verification-link contract also requires the exact CAYU `executor_id`, positive `claim_generation` and `artifact_store_id`. A boolean assertion that execution identity was checked is not sufficient on its own: the durable worker claim identity and the ArtifactStore namespace must be retained in the link. These fields must be copied from trusted CAYU task/result and ArtifactStore readback metadata, never generated from test input.
