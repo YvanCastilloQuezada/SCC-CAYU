@@ -3736,3 +3736,6 @@ Commits: `2f92b51003115cd59754d169bdb56c9e104daa52` (task contract), `da196c1942
 4. Esto no constituye aceptación QCID, aprobación SCC, Snapshot, autorización, dispatch ni E2E empresarial.
 
 No habilitar producción ni fusionar PR #1.
+
+
+Corrección adicional del worker: el resultado durable incluye ahora explícitamente `contract: scc.specification.verification-link.v1` dentro de `verification_link`; el payload canónico de la dataclass por sí solo no serializa el identificador del contrato. Commit `33d2f96efe42bc6dd06bc3080ef549c3f2a4aea5`.
