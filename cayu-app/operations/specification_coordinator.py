@@ -75,6 +75,95 @@ def _typed_contribution(raw: Any) -> SpecificationContribution:
         ) from exc
 
 
+
+def _normalize_task_traceability(
+    bundle: Any,
+    verification_cases: list[Any],
+    task_traceability: list[dict[str, Any]] | None,
+) -> list[dict[str, Any]]:
+    """Validate exact task→contribution→requirement→planned-case coverage.
+
+    This records planning only. Runtime execution evidence is accepted through
+    the separate verification-link contract after a real runner and artifact
+    readback have supplied their authoritative identities.
+    """
+    contributions_by_digest = {
+        item.digest_sha256: item for item in bundle.contributions
+    }
+    if len(contributions_by_digest) != len(bundle.contributions):
+        raise SpecificationCoordinationError("specialist contribution digests must be unique")
+    cases_by_requirement: dict[tuple[str, str], list[str]] = {}
+    for case in verification_cases:
+        key = (case.contribution_digest_sha256, case.requirement_id)
+        cases_by_requirement.setdefault(key, []).append(case.test_case_id)
+
+    normalized: list[dict[str, Any]] = []
+    seen_task_ids: set[str] = set()
+    seen_contribution_digests: set[str] = set()
+    for link in task_traceability or []:
+        if not isinstance(link, dict):
+            raise SpecificationCoordinationError("task traceability entry must be an object")
+        task_id = link.get("task_id")
+        contribution_digest = link.get("contribution_digest_sha256")
+        contribution = contributions_by_digest.get(contribution_digest)
+        requirement_ids = link.get("requirement_ids")
+        if (
+            not isinstance(task_id, str) or not task_id.strip()
+            or task_id in seen_task_ids
+            or contribution is None
+            or contribution_digest in seen_contribution_digests
+            or link.get("contribution_id") != contribution.contribution_id
+            or not isinstance(requirement_ids, list)
+            or not all(isinstance(item, str) and item.strip() for item in requirement_ids)
+        ):
+            raise SpecificationCoordinationError(
+                "task traceability identity is invalid, duplicated or detached from its contribution"
+            )
+        expected_requirement_ids = {item.requirement_id for item in contribution.requirements}
+        supplied_requirement_ids = set(requirement_ids)
+        if (
+            len(supplied_requirement_ids) != len(requirement_ids)
+            or supplied_requirement_ids != expected_requirement_ids
+        ):
+            raise SpecificationCoordinationError(
+                f"task {task_id} requirement traceability does not exactly cover its contribution"
+            )
+        for field in ("section_id", "agent_id", "manifest_id", "manifest_digest_sha256"):
+            value = link.get(field)
+            if not isinstance(value, str) or not value.strip():
+                raise SpecificationCoordinationError(
+                    f"task {task_id} traceability {field} must be non-empty"
+                )
+        planned_case_ids = sorted(
+            case_id
+            for requirement_id in sorted(supplied_requirement_ids)
+            for case_id in cases_by_requirement.get((contribution_digest, requirement_id), [])
+        )
+        if not planned_case_ids:
+            raise SpecificationCoordinationError(
+                f"task {task_id} has no requirement-to-verification-case traceability"
+            )
+        seen_task_ids.add(task_id)
+        seen_contribution_digests.add(contribution_digest)
+        normalized.append({
+            "task_id": task_id,
+            "section_id": link["section_id"],
+            "agent_id": link["agent_id"],
+            "manifest_id": link["manifest_id"],
+            "manifest_digest_sha256": link["manifest_digest_sha256"],
+            "contribution_id": contribution.contribution_id,
+            "contribution_digest_sha256": contribution_digest,
+            "requirement_ids": sorted(supplied_requirement_ids),
+            "planned_verification_case_ids": planned_case_ids,
+            "verification_execution_status": "NOT_EXECUTED",
+            "scc_review_status": "PENDING_SCC_REVIEW",
+        })
+    if task_traceability is not None and len(normalized) != len(bundle.contributions):
+        raise SpecificationCoordinationError(
+            "task traceability does not cover every specialist contribution exactly once"
+        )
+    return normalized
+
 def _bundle_payload(
     bundle: Any,
     plan: SpecificationPromptPlan,
@@ -102,55 +191,9 @@ def _bundle_payload(
             )
         )
     verification_cases = [asdict(case) for case in typed_verification_cases]
-    cases_by_requirement: dict[tuple[str, str], list[str]] = {}
-    for case in typed_verification_cases:
-        cases_by_requirement.setdefault(
-            (case.contribution_digest_sha256, case.requirement_id), []
-        ).append(case.test_case_id)
-
-    normalized_traceability: list[dict[str, Any]] = []
-    seen_task_ids: set[str] = set()
-    for link in task_traceability or []:
-        if not isinstance(link, dict):
-            raise SpecificationCoordinationError("task traceability entry must be an object")
-        task_id = link.get("task_id")
-        contribution_digest = link.get("contribution_digest_sha256")
-        requirement_ids = link.get("requirement_ids")
-        if (
-            not isinstance(task_id, str) or not task_id.strip()
-            or task_id in seen_task_ids
-            or not isinstance(contribution_digest, str)
-            or not isinstance(requirement_ids, list)
-            or not all(isinstance(item, str) and item.strip() for item in requirement_ids)
-        ):
-            raise SpecificationCoordinationError("task traceability identity is invalid or duplicated")
-        seen_task_ids.add(task_id)
-        planned_case_ids = [
-            case_id
-            for requirement_id in requirement_ids
-            for case_id in cases_by_requirement.get((contribution_digest, requirement_id), [])
-        ]
-        if not planned_case_ids:
-            raise SpecificationCoordinationError(
-                f"task {task_id} has no requirement-to-verification-case traceability"
-            )
-        normalized_traceability.append({
-            "task_id": task_id,
-            "section_id": link["section_id"],
-            "agent_id": link["agent_id"],
-            "manifest_id": link["manifest_id"],
-            "manifest_digest_sha256": link["manifest_digest_sha256"],
-            "contribution_id": link["contribution_id"],
-            "contribution_digest_sha256": contribution_digest,
-            "requirement_ids": sorted(set(requirement_ids)),
-            "planned_verification_case_ids": sorted(planned_case_ids),
-            "verification_execution_status": "NOT_EXECUTED",
-            "scc_review_status": "PENDING_SCC_REVIEW",
-        })
-    if task_traceability is not None and len(normalized_traceability) != len(bundle.contributions):
-        raise SpecificationCoordinationError(
-            "task traceability does not cover every specialist contribution exactly once"
-        )
+    normalized_traceability = _normalize_task_traceability(
+        bundle, typed_verification_cases, task_traceability,
+    )
 
     design_artifact = build_requirements_artifact_payload(
         bundle, analysis, tuple(typed_verification_cases)
