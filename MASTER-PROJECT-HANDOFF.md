@@ -3605,3 +3605,12 @@ En cayu-app/operations/specification_coordinator.py se extrajo _normalize_task_t
 Se añadieron pruebas comportamentales en cayu-app/tests/test_specification_coordinator.py para normalización correcta, cobertura parcial y sustitución de identidad. Esto reemplaza parcialmente la dependencia de inspección de código como única evidencia de la trazabilidad.
 
 **Límite no superado:** los casos continúan en NOT_EXECUTED. El contrato scc.specification.verification-link.v1 en OPC ya modela ejecución real, identidad verificada, estado terminal, artefacto y digest/readback, pero el coordinador aún no consume resultados de runner ni persiste/reconcilia esos enlaces en SCC. No se declara cobertura verificada ni aceptación. Los nuevos tests requieren CI en el HEAD resultante.
+
+
+## Incremento de continuidad — identidad de ejecución de worker en trazabilidad (2026-12-28)
+
+El worker nativo CAYU ya persistía executor_id y claim_generation en scc.specification.execution-result.v1. El coordinador ahora exige esos campos como parte del resultado completado y los agrega a scc.specification.task-traceability.v1. El normalizador valida identidad no vacía y generación entera positiva, excluyendo booleanos. Se actualizaron las pruebas del coordinador y del worker para comprobar el binding y rechazar generaciones inválidas.
+
+La identidad queda asociada a la tarea y contribución que produjo el resultado. Su fuente es el resultado durable de CAYU; no se presenta como una atestación criptográfica externa. Tampoco implica ejecución de los casos de verificación de requisitos: estos continúan NOT_EXECUTED hasta integrar runner, resultado terminal, artefacto y readback.
+
+CI del nuevo HEAD debe confirmar las pruebas; no se transfieren estados verdes de commits anteriores.
