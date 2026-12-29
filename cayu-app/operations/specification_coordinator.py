@@ -11,7 +11,7 @@ import hashlib
 import json
 import time
 from collections.abc import Mapping
-from dataclasses import asdict
+from dataclasses import asdict, fields
 from typing import Any
 
 from cayu.artifacts import ArtifactScope
@@ -23,7 +23,14 @@ from opc_agents.specification_contribution import (
     assemble_specification_bundle,
 )
 from opc_agents.specification_prompt_plan import SpecificationPromptPlan
-from opc_agents.specification_test_cases import derive_specification_test_cases
+from opc_agents.specification_test_cases import SpecificationTestCase, derive_specification_test_cases
+from opc_agents.specification_verification import (
+    SpecificationVerificationLink,
+    SpecificationVerificationError,
+    validate_verification_case_links,
+    covered_requirement_ids,
+)
+from operations.specification_verification_tasks import create_specification_verification_task
 from opc_agents.specification_analysis import analyze_specification_bundle
 from opc_agents.design_package_bridge import build_requirements_artifact_payload
 
@@ -526,6 +533,150 @@ async def execute_specification_plan(
         "baseline_digest_sha256": payload["baseline_digest_sha256"],
         "readback_verified": True,
         "governance_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False,
+        "snapshot_created": False,
+        "execution_authorized": False,
+    }
+
+
+
+async def execute_planned_specification_verifications(
+    app: Any,
+    planned_cases: list[SpecificationTestCase] | tuple[SpecificationTestCase, ...],
+    *,
+    runner_ids_by_case: Mapping[str, str],
+    timeout_seconds: float = 3600.0,
+    poll_interval_seconds: float = 0.25,
+) -> dict[str, Any]:
+    """Enqueue and collect exact planned verification cases through native CAYU.
+
+    This is a separate post-publication operation: it never mutates the
+    specification bundle, grants SCC approval, creates a Snapshot or dispatches
+    work. Runner IDs must be assigned explicitly by trusted orchestration.
+    """
+    if app.task_store is None:
+        raise SpecificationCoordinationError("CAYU TaskStore is unavailable")
+    if not isinstance(planned_cases, (list, tuple)) or not planned_cases:
+        raise SpecificationCoordinationError("a non-empty immutable verification plan is required")
+    if any(not isinstance(case, SpecificationTestCase) for case in planned_cases):
+        raise SpecificationCoordinationError("all planned cases must use SpecificationTestCase")
+    if timeout_seconds <= 0 or poll_interval_seconds <= 0:
+        raise ValueError("timeout and poll interval must be positive")
+    case_ids = [case.test_case_id for case in planned_cases]
+    if len(case_ids) != len(set(case_ids)):
+        raise SpecificationCoordinationError("planned verification case IDs must be unique")
+    if not isinstance(runner_ids_by_case, Mapping):
+        raise SpecificationCoordinationError("runner assignment must be an explicit mapping")
+    if set(runner_ids_by_case) != set(case_ids):
+        missing = sorted(set(case_ids) - set(runner_ids_by_case))
+        unexpected = sorted(set(runner_ids_by_case) - set(case_ids))
+        raise SpecificationCoordinationError(
+            f"runner assignment must cover the exact planned case set; missing={missing}, unexpected={unexpected}"
+        )
+    for case_id, runner_id in runner_ids_by_case.items():
+        if not isinstance(runner_id, str) or not runner_id.startswith("scc.verification.runner."):
+            raise SpecificationCoordinationError(f"case {case_id} has an invalid trusted runner identifier")
+
+    task_by_case: dict[str, str] = {}
+    for case in planned_cases:
+        task = await create_specification_verification_task(
+            app, case=case, runner_id=runner_ids_by_case[case.test_case_id],
+        )
+        task_by_case[case.test_case_id] = task.id
+
+    deadline = time.monotonic() + timeout_seconds
+    completed: dict[str, Any] = {}
+    while len(completed) != len(task_by_case):
+        for case_id, task_id in sorted(task_by_case.items()):
+            if case_id in completed:
+                continue
+            task = await app.task_store.load_task(task_id)
+            if task is None:
+                raise SpecificationCoordinationError(f"verification task disappeared: {task_id}")
+            status = _status(task)
+            if status in {"failed", "cancelled", "canceled", "rejected"}:
+                detail = (
+                    getattr(task, "error", None)
+                    or getattr(task, "failure_reason", None)
+                    or getattr(task, "last_error", None)
+                )
+                if not isinstance(detail, str) or not detail.strip():
+                    detail = "no durable failure detail exposed by TaskStore"
+                raise SpecificationCoordinationError(
+                    f"verification task {task_id} ended with status {status}: {detail[:500]}"
+                )
+            if status in {"completed", "succeeded", "success"}:
+                completed[case_id] = task
+        if len(completed) == len(task_by_case):
+            break
+        if time.monotonic() >= deadline:
+            missing = sorted(set(task_by_case) - set(completed))
+            raise SpecificationCoordinationError(
+                "timed out waiting for verification tasks: " + ", ".join(missing)
+            )
+        await asyncio.sleep(poll_interval_seconds)
+
+    links: list[SpecificationVerificationLink] = []
+    expected_by_case = {case.test_case_id: case for case in planned_cases}
+    link_fields = {item.name for item in fields(SpecificationVerificationLink)}
+    for case_id, task in sorted(completed.items()):
+        result = getattr(task, "result", None)
+        if not isinstance(result, Mapping):
+            raise SpecificationCoordinationError(f"completed verification task {task.id} has no result object")
+        if (
+            result.get("contract") != "scc.specification.verification-task-result.v1"
+            or result.get("task_id") != task.id
+            or result.get("test_case_id") != case_id
+            or result.get("artifact_readback_verified") is not True
+        ):
+            raise SpecificationCoordinationError(
+                f"verification task {task.id} result is not bound to its durable CAYU execution"
+            )
+        raw_link = result.get("verification_link")
+        if not isinstance(raw_link, Mapping) or raw_link.get("contract") != SpecificationVerificationLink.CONTRACT:
+            raise SpecificationCoordinationError(f"verification task {task.id} has no typed verification link")
+        try:
+            links.append(SpecificationVerificationLink(**{
+                key: raw_link[key] for key in link_fields
+            }))
+        except (KeyError, TypeError, ValueError) as exc:
+            raise SpecificationCoordinationError(
+                f"verification task {task.id} link violates its contract: {exc}"
+            ) from exc
+
+    first = planned_cases[0]
+    try:
+        grouped = validate_verification_case_links(
+            links, planned_cases=planned_cases, project_id=first.project_id,
+            request_id=first.request_id, route=first.route,
+        )
+    except SpecificationVerificationError as exc:
+        raise SpecificationCoordinationError(
+            f"verification evidence does not cover the exact immutable plan: {exc}"
+        ) from exc
+    results = {link.test_case_id: link.result for link in links}
+    execution_status = (
+        "SUCCEEDED" if all(link.satisfies_requirement for link in links)
+        else "COMPLETED_WITH_FAILURES"
+    )
+    return {
+        "contract": "scc.specification.verification-execution-receipt.v1",
+        "project_id": first.project_id,
+        "request_id": first.request_id,
+        "route": first.route,
+        "planned_case_count": len(planned_cases),
+        "completed_case_count": len(links),
+        "verification_execution_status": execution_status,
+        "verification_links": [
+            {"contract": link.CONTRACT, **link.canonical_payload()}
+            for link in sorted(links, key=lambda item: item.test_case_id)
+        ],
+        "covered_requirement_ids": list(covered_requirement_ids(grouped)),
+        "uncovered_requirement_ids": sorted(
+            set(grouped) - set(covered_requirement_ids(grouped))
+        ),
+        "all_cases_passed_with_verified_evidence": execution_status == "SUCCEEDED",
+        "scc_review_status": "PENDING_SCC_REVIEW",
         "approval_granted": False,
         "snapshot_created": False,
         "execution_authorized": False,
