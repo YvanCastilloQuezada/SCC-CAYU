@@ -8,6 +8,7 @@ from operations.specification_coordinator import (
     SpecificationCoordinatorError,
     execute_specification_plan,
     execute_planned_specification_verifications,
+    build_service_contract_runner_assignments,
 )
 
 
@@ -210,3 +211,45 @@ def test_verification_coordinator_has_explicit_runner_and_timeout_contract():
     assert tuple(parameters) == (
         "app", "planned_cases", "runner_ids_by_case", "timeout_seconds", "poll_interval_seconds",
     )
+
+
+def test_service_contract_runner_assignments_are_deterministic_and_exact():
+    from opc_agents.specification_test_cases import SpecificationTestCase, service_contract_runner_id
+    case_a = SpecificationTestCase(
+        test_case_id="SPEC-FR-001-001-abcdef0123456789", project_id="P1",
+        request_id="R1", route="A", requirement_id="FR-001",
+        contribution_digest_sha256="a" * 64, acceptance_criterion="returns ready",
+        verification_method="trusted HTTPS service contract",
+    )
+    case_b = SpecificationTestCase(
+        test_case_id="SPEC-FR-002-001-abcdef0123456789", project_id="P1",
+        request_id="R1", route="A", requirement_id="FR-002",
+        contribution_digest_sha256="b" * 64, acceptance_criterion="returns healthy",
+        verification_method="trusted HTTPS service contract",
+    )
+    assignments = build_service_contract_runner_assignments((case_a, case_b))
+    assert assignments == {
+        case_a.test_case_id: service_contract_runner_id(case_a.test_case_id),
+        case_b.test_case_id: service_contract_runner_id(case_b.test_case_id),
+    }
+    assert build_service_contract_runner_assignments((case_a,)) == {
+        case_a.test_case_id: service_contract_runner_id(case_a.test_case_id),
+    }
+
+
+def test_service_contract_runner_assignments_reject_empty_invalid_and_duplicate_cases():
+    import pytest
+    from operations.specification_coordinator import SpecificationCoordinationError
+    from opc_agents.specification_test_cases import SpecificationTestCase
+    case = SpecificationTestCase(
+        test_case_id="SPEC-FR-001-001-abcdef0123456789", project_id="P1",
+        request_id="R1", route="A", requirement_id="FR-001",
+        contribution_digest_sha256="a" * 64, acceptance_criterion="returns ready",
+        verification_method="trusted HTTPS service contract",
+    )
+    with pytest.raises(SpecificationCoordinationError, match="non-empty"):
+        build_service_contract_runner_assignments(())
+    with pytest.raises(SpecificationCoordinationError, match="unique"):
+        build_service_contract_runner_assignments((case, case))
+    with pytest.raises(SpecificationCoordinationError, match="SpecificationTestCase"):
+        build_service_contract_runner_assignments((object(),))
