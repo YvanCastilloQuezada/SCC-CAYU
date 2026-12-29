@@ -106,7 +106,6 @@ def test_allowlisted_runner_executes_typed_case_and_returns_validated_evidence()
         return SpecificationVerificationOutcome(
             contract=SpecificationVerificationOutcome.CONTRACT,
             test_case_id=received.test_case_id,
-            runtime_execution_id="runtime-001",
             terminal_status="SUCCEEDED",
             result="PASS",
             evidence_content=b'{"assertions":1,"passed":1}',
@@ -176,4 +175,50 @@ def test_runner_outcome_enforces_evidence_size_limit():
             result="PASS",
             evidence_content=b"x" * (1_048_577),
             evidence_content_type="application/octet-stream",
+        )
+
+
+def test_runtime_execution_identity_is_derived_from_native_cayu_task_not_runner():
+    from opc_agents.specification_test_cases import (
+        build_specification_verification_task_result,
+    )
+
+    case = _planned_case()
+    outcome = SpecificationVerificationOutcome(
+        contract=SpecificationVerificationOutcome.CONTRACT,
+        test_case_id=case.test_case_id,
+        terminal_status="SUCCEEDED",
+        result="PASS",
+        evidence_content=b'{"assertions":1,"passed":1}',
+        evidence_content_type="application/json",
+    )
+    result = build_specification_verification_task_result(
+        case, outcome, task_id="cayu-task-900",
+        executor_id="cayu-worker-17", claim_generation=4,
+    )
+    assert result["runtime_execution_id"] == "cayu-task-900"
+    assert result["task_id"] == "cayu-task-900"
+    assert result["executor_id"] == "cayu-worker-17"
+    assert result["claim_generation"] == 4
+
+
+@pytest.mark.parametrize("generation", [True, 0, -1, "4"])
+def test_verification_task_result_rejects_invalid_claim_generation(generation):
+    from opc_agents.specification_test_cases import (
+        build_specification_verification_task_result,
+    )
+
+    case = _planned_case()
+    outcome = SpecificationVerificationOutcome(
+        contract=SpecificationVerificationOutcome.CONTRACT,
+        test_case_id=case.test_case_id,
+        terminal_status="SUCCEEDED",
+        result="PASS",
+        evidence_content=b"ok",
+        evidence_content_type="text/plain",
+    )
+    with pytest.raises(SpecificationTestCaseError, match="claim_generation"):
+        build_specification_verification_task_result(
+            case, outcome, task_id="task-1", executor_id="worker-1",
+            claim_generation=generation,
         )
