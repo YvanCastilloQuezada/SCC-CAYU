@@ -132,3 +132,91 @@ __all__ = [
     "SpecificationTestCaseError",
     "derive_specification_test_cases",
 ]
+
+
+
+@dataclass(frozen=True, slots=True)
+class SpecificationVerificationOutcome:
+    """Output contract of one trusted, pre-registered verification runner."""
+
+    contract: str
+    test_case_id: str
+    runtime_execution_id: str
+    terminal_status: str
+    result: str
+    evidence_content: bytes
+    evidence_content_type: str
+
+    CONTRACT = "scc.specification.verification-runner-outcome.v1"
+
+    def __post_init__(self) -> None:
+        for field in ("test_case_id", "runtime_execution_id", "evidence_content_type"):
+            object.__setattr__(self, field, _required(getattr(self, field), field))
+        if self.contract != self.CONTRACT:
+            raise SpecificationTestCaseError("verification runner outcome contract mismatch")
+        if self.terminal_status not in {"SUCCEEDED", "FAILED", "CANCELLED"}:
+            raise SpecificationTestCaseError("verification runner terminal_status is invalid")
+        if self.result not in {"PASS", "FAIL", "BLOCKED"}:
+            raise SpecificationTestCaseError("verification runner result is invalid")
+        if not isinstance(self.evidence_content, bytes) or not self.evidence_content:
+            raise SpecificationTestCaseError("verification runner must return non-empty evidence bytes")
+        if len(self.evidence_content) > 1_048_576:
+            raise SpecificationTestCaseError("verification evidence exceeds the 1 MiB contract limit")
+        if self.result == "PASS" and self.terminal_status != "SUCCEEDED":
+            raise SpecificationTestCaseError("PASS requires SUCCEEDED terminal status")
+        if self.result == "FAIL" and self.terminal_status != "SUCCEEDED":
+            raise SpecificationTestCaseError("FAIL requires a completed verification run")
+
+
+class SpecificationVerificationRunnerRegistry:
+    """Allowlist of trusted in-process runners; never interprets case text as code."""
+
+    def __init__(self, runners: dict[str, object] | None = None) -> None:
+        self._runners: dict[str, object] = {}
+        for runner_id, runner in (runners or {}).items():
+            self.register(runner_id, runner)
+
+    def register(self, runner_id: str, runner: object) -> None:
+        key = _required(runner_id, "runner_id")
+        if not key.startswith("scc.verification.runner."):
+            raise SpecificationTestCaseError("runner_id must use the scc.verification.runner namespace")
+        if not callable(runner):
+            raise SpecificationTestCaseError("verification runner must be callable")
+        if key in self._runners:
+            raise SpecificationTestCaseError(f"verification runner already registered: {key}")
+        self._runners[key] = runner
+
+    def resolve(self, runner_id: str):
+        key = _required(runner_id, "runner_id")
+        try:
+            return self._runners[key]
+        except KeyError as exc:
+            raise SpecificationTestCaseError(f"verification runner is not allowlisted: {key}") from exc
+
+    def runner_ids(self) -> tuple[str, ...]:
+        return tuple(sorted(self._runners))
+
+
+def execute_specification_test_case(
+    case: SpecificationTestCase,
+    *,
+    runner_id: str,
+    registry: SpecificationVerificationRunnerRegistry,
+) -> SpecificationVerificationOutcome:
+    """Invoke only a trusted registered runner and validate its typed outcome.
+
+    The acceptance criterion and verification method remain descriptive data.
+    They are passed to the selected trusted runner as a typed case; they are
+    never evaluated as Python, shell, SQL or dynamically imported code.
+    """
+    if not isinstance(case, SpecificationTestCase):
+        raise SpecificationTestCaseError("case must use SpecificationTestCase")
+    if not isinstance(registry, SpecificationVerificationRunnerRegistry):
+        raise SpecificationTestCaseError("registry must use SpecificationVerificationRunnerRegistry")
+    runner = registry.resolve(runner_id)
+    outcome = runner(case)
+    if not isinstance(outcome, SpecificationVerificationOutcome):
+        raise SpecificationTestCaseError("trusted runner returned an invalid outcome type")
+    if outcome.test_case_id != case.test_case_id:
+        raise SpecificationTestCaseError("runner outcome is detached from the planned test case")
+    return outcome
