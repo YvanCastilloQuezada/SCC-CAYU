@@ -7,6 +7,7 @@ from operations.specification_coordinator import (
     SpecificationCoordinationError,
     SpecificationCoordinatorError,
     execute_specification_plan,
+    execute_planned_specification_verifications,
 )
 
 
@@ -158,3 +159,54 @@ def test_task_traceability_rejects_missing_or_invalid_executor_claim_identity():
         match="executor identity or claim generation is invalid",
     ):
         normalize(bundle, cases, [link])
+
+
+
+def test_verification_coordinator_requires_exact_runner_assignment_before_enqueue():
+    import asyncio
+    import pytest
+    from opc_agents.specification_test_cases import SpecificationTestCase
+
+    case = SpecificationTestCase(
+        test_case_id="SPEC-FR-001-001-0123456789abcdef",
+        project_id="PROJECT-1", request_id="REQUEST-1", route="A",
+        requirement_id="FR-001", contribution_digest_sha256="a" * 64,
+        acceptance_criterion="A declared service contract is met.",
+        verification_method="Run the trusted service contract check.",
+    )
+
+    class Store:
+        async def load_task(self, task_id):
+            raise AssertionError("must validate runner assignment before TaskStore access")
+
+    class App:
+        task_store = Store()
+
+    with pytest.raises(
+        SpecificationCoordinationError,
+        match="runner assignment must cover the exact planned case set",
+    ):
+        asyncio.run(execute_planned_specification_verifications(
+            App(), [case], runner_ids_by_case={},
+        ))
+
+
+def test_verification_coordinator_is_separate_from_specification_contribution_and_dispatch():
+    import inspect
+
+    source = inspect.getsource(execute_planned_specification_verifications)
+    assert "create_specification_verification_task" in source
+    assert "validate_verification_case_links" in source
+    assert "complete_managed_task" not in source
+    assert "execution_authorized" in source
+    assert '"execution_authorized": False' in source
+
+
+def test_verification_coordinator_has_explicit_runner_and_timeout_contract():
+    import inspect
+
+    assert inspect.iscoroutinefunction(execute_planned_specification_verifications)
+    parameters = inspect.signature(execute_planned_specification_verifications).parameters
+    assert tuple(parameters) == (
+        "app", "planned_cases", "runner_ids_by_case", "timeout_seconds", "poll_interval_seconds",
+    )
