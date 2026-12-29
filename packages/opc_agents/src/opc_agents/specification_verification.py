@@ -342,8 +342,6 @@ async def persist_specification_verification_evidence(
     The helper does not create task results or assert worker identity; those
     values must already come from the durable CAYU task result.
     """
-    from cayu.artifacts import ArtifactScope
-
     if artifact_store is None:
         raise SpecificationVerificationError("ArtifactStore is required")
     if not isinstance(task_result, Mapping):
@@ -381,6 +379,9 @@ async def persist_specification_verification_evidence(
         raise SpecificationVerificationError("task_result result is invalid")
     if task_result["result"] in {"PASS", "FAIL"} and task_result["terminal_status"] != "SUCCEEDED":
         raise SpecificationVerificationError("PASS/FAIL require a completed verification run")
+
+    # Load the CAYU adapter only after validating the package-level contract.
+    from cayu.artifacts import ArtifactScope
 
     evidence_digest = hashlib.sha256(evidence_content).hexdigest()
     identity = f"{task_result['task_id']}:{task_result['test_case_id']}".encode("utf-8")
