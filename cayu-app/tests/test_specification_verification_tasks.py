@@ -178,6 +178,12 @@ def test_service_contract_runner_fails_closed_for_untrusted_target_and_probe():
         build_service_contract_runner_registry_from_environment(
             environ={"SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(traversal)}
         )
+    encoded_traversal = json.loads(json.dumps(base))
+    encoded_traversal["probes"][_case().test_case_id]["path"] = "/health/%2e%2e/admin"
+    with pytest.raises(SpecificationTestCaseError, match="traversal"):
+        build_service_contract_runner_registry_from_environment(
+            environ={"SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(encoded_traversal)}
+        )
 
 
 def test_service_contract_runner_requires_explicit_process_configuration():
