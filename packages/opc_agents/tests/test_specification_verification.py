@@ -225,3 +225,23 @@ def test_verification_link_requires_executor_and_artifact_store_identity():
         link(executor_id=" ")
     with pytest.raises(SpecificationVerificationError, match="artifact_store_id"):
         link(artifact_store_id="")
+
+
+def test_persist_verification_evidence_rejects_contribution_result_contract():
+    import asyncio
+    from opc_agents.specification_verification import (
+        persist_specification_verification_evidence,
+    )
+
+    async def exercise():
+        with pytest.raises(SpecificationVerificationError, match="durable verification"):
+            await persist_specification_verification_evidence(
+                object(),
+                task_result={"contract": "scc.specification.execution-result.v1"},
+                evidence_content=b"evidence",
+                evidence_content_type="application/octet-stream",
+                environment_name="test",
+            )
+
+    asyncio.run(exercise())
+
