@@ -331,3 +331,17 @@ def test_build_verification_link_rejects_readback_content_digest_mismatch():
             task_result=result,
             artifact_readback=readback,
         )
+
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"route": ["A"]},
+        {"terminal_status": ["SUCCEEDED"]},
+        {"result": ["PASS"]},
+    ],
+)
+def test_verification_link_rejects_unhashable_status_values(overrides):
+    with pytest.raises(SpecificationVerificationError):
+        link(**overrides)
