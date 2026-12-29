@@ -58,7 +58,7 @@ class SpecificationVerificationLink:
             "artifact_store_id", "artifact_id",
         ):
             object.__setattr__(self, field, _required(getattr(self, field), field))
-        if self.route not in {"A", "B", "C"}:
+        if not isinstance(self.route, str) or self.route not in {"A", "B", "C"}:
             raise SpecificationVerificationError("route must be A, B or C")
         if not _REQUIREMENT_ID.fullmatch(self.requirement_id):
             raise SpecificationVerificationError("requirement_id is not a stable typed ID")
@@ -72,9 +72,9 @@ class SpecificationVerificationLink:
             raise SpecificationVerificationError("execution_identity_verified must be boolean")
         if type(self.artifact_readback_verified) is not bool:
             raise SpecificationVerificationError("artifact_readback_verified must be boolean")
-        if self.terminal_status not in {"SUCCEEDED", "FAILED", "CANCELLED"}:
+        if not isinstance(self.terminal_status, str) or self.terminal_status not in {"SUCCEEDED", "FAILED", "CANCELLED"}:
             raise SpecificationVerificationError("terminal_status must be a recognized terminal status")
-        if self.result not in {"PASS", "FAIL", "BLOCKED"}:
+        if not isinstance(self.result, str) or self.result not in {"PASS", "FAIL", "BLOCKED"}:
             raise SpecificationVerificationError("result must be PASS, FAIL or BLOCKED")
 
     @property
