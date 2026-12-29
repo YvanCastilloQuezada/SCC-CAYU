@@ -3804,3 +3804,14 @@ Commits de esta continuación:
 - `1f3b82c3a7e25e0b194295777563174d4d8348d7` — ID estable compatible con schema.
 - `44232548817f0b233174228f85013c975851a146` — corrección del import de test.
 - `598055d9d35c31ff8bc656d1b7232ce9b1bb1533` — documentación operativa del worker.
+
+
+### Endurecimiento posterior del runner
+
+Se normalizó el identificador de runner con SHA-256 del test_case_id para cumplir el patrón cerrado de runner_id (minúsculas y longitud limitada), sin perder la correspondencia determinista. Se exportaron los contratos/factory del runner desde OPC Agents. La validación del path ahora decodifica percent-encoding antes de rechazar traversal y el status esperado se limita a respuestas HTTP 2xx; así no se puede declarar PASS ante un error HTTP que urllib representa como excepción.
+
+Commits adicionales:
+- `f8d1379669cb7fa63d00476a163818761418ec21` — exports OPC Agents.
+- `730b24ec8547fe2bbea1605b17ba7b4f54033a2d` — path/status hardening.
+
+La validación CI sigue pendiente; estos cambios no se han ejecutado contra un servicio real.
