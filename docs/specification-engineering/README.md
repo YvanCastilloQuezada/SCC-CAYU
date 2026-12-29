@@ -328,3 +328,6 @@ Se añadieron pruebas para:
 - rechazo de un caso inventado aunque apunte a un requisito válido.
 
 El validador sigue siendo deliberadamente pasivo: no ejecuta el runner ni crea evidencia. Los enlaces solo podrán construirse después de obtener identidades reales del runner, resultado terminal, ArtifactStore y readback. La verificación SCC del dispatch del Snapshot continúa separada.
+
+
+La vinculación de evidencia se endureció con tres identidades adicionales obligatorias: `executor_id`, `claim_generation` y `artifact_store_id`. El enlace de verificación debe conservar el worker CAYU y su generación de claim, además del almacén exacto donde se leyó el artefacto. Se rechazan generaciones booleanas, no enteras, cero o negativas. Los valores deben proceder del resultado durable de CAYU y de los metadatos de readback; no deben derivarse del contenido de la prueba.
