@@ -141,7 +141,6 @@ class SpecificationVerificationOutcome:
 
     contract: str
     test_case_id: str
-    runtime_execution_id: str
     terminal_status: str
     result: str
     evidence_content: bytes
@@ -150,7 +149,7 @@ class SpecificationVerificationOutcome:
     CONTRACT = "scc.specification.verification-runner-outcome.v1"
 
     def __post_init__(self) -> None:
-        for field in ("test_case_id", "runtime_execution_id", "evidence_content_type"):
+        for field in ("test_case_id", "evidence_content_type"):
             object.__setattr__(self, field, _required(getattr(self, field), field))
         if self.contract != self.CONTRACT:
             raise SpecificationTestCaseError("verification runner outcome contract mismatch")
@@ -220,3 +219,48 @@ def execute_specification_test_case(
     if outcome.test_case_id != case.test_case_id:
         raise SpecificationTestCaseError("runner outcome is detached from the planned test case")
     return outcome
+
+
+def build_specification_verification_task_result(
+    case: SpecificationTestCase,
+    outcome: SpecificationVerificationOutcome,
+    *,
+    task_id: str,
+    executor_id: str,
+    claim_generation: int,
+) -> dict[str, object]:
+    """Bind runner output to authoritative CAYU task/claim identity.
+
+    runtime_execution_id is the native CAYU task ID, never runner-supplied.
+    The worker must pass task.id, its authenticated worker_id and the active
+    claim_generation from the leased Task object.
+    """
+    if not isinstance(case, SpecificationTestCase):
+        raise SpecificationTestCaseError("case must use SpecificationTestCase")
+    if not isinstance(outcome, SpecificationVerificationOutcome):
+        raise SpecificationTestCaseError("outcome must use SpecificationVerificationOutcome")
+    if outcome.test_case_id != case.test_case_id:
+        raise SpecificationTestCaseError("runner outcome is detached from planned case")
+    task_identity = _required(task_id, "task_id")
+    executor_identity = _required(executor_id, "executor_id")
+    if isinstance(claim_generation, bool) or not isinstance(claim_generation, int) or claim_generation < 1:
+        raise SpecificationTestCaseError("claim_generation must be a positive integer")
+    if outcome.result in {"PASS", "FAIL"} and outcome.terminal_status != "SUCCEEDED":
+        raise SpecificationTestCaseError("PASS/FAIL require SUCCEEDED terminal status")
+    return {
+        "contract": "scc.specification.verification-task-result.v1",
+        "project_id": case.project_id,
+        "request_id": case.request_id,
+        "route": case.route,
+        "requirement_id": case.requirement_id,
+        "contribution_digest_sha256": case.contribution_digest_sha256,
+        "task_id": task_identity,
+        "test_case_id": case.test_case_id,
+        "runtime_execution_id": task_identity,
+        "executor_id": executor_identity,
+        "claim_generation": claim_generation,
+        "terminal_status": outcome.terminal_status,
+        "result": outcome.result,
+        "evidence_content": outcome.evidence_content,
+        "evidence_content_type": outcome.evidence_content_type,
+    }
