@@ -3739,3 +3739,13 @@ No habilitar producción ni fusionar PR #1.
 
 
 Corrección adicional del worker: el resultado durable incluye ahora explícitamente `contract: scc.specification.verification-link.v1` dentro de `verification_link`; el payload canónico de la dataclass por sí solo no serializa el identificador del contrato. Commit `33d2f96efe42bc6dd06bc3080ef549c3f2a4aea5`.
+
+## 2026-12-29 — Orquestación de verificación por plan exacto
+
+Se añadió `execute_planned_specification_verifications()` en `cayu-app/operations/specification_coordinator.py` como operación posterior y separada de la publicación del bundle. Recibe los casos tipados del plan inmutable y un mapa explícito `test_case_id -> runner_id`; rechaza asignaciones incompletas o con claves adicionales antes de acceder al TaskStore; encola tareas idempotentes `scc.specification.verify`; espera sus resultados durables; reconstruye enlaces tipados y exige cobertura exacta mediante `validate_verification_case_links()`.
+
+El recibo `scc.specification.verification-execution-receipt.v1` distingue ejecución satisfactoria de ejecución completada con fallos, identifica requisitos cubiertos/no cubiertos y mantiene `PENDING_SCC_REVIEW`, `approval_granted=false`, `snapshot_created=false` y `execution_authorized=false`. No modifica retroactivamente el bundle publicado ni convierte una ejecución técnica en aprobación de gobierno.
+
+Se añadieron pruebas focalizadas para exigir asignación exacta de runners antes de tocar TaskStore, separación del flujo de contribución/dispatch y contrato async explícito. Commit de implementación `669115cdf5fdd4798d9131ecf88ac36c54350d4b`; commit de tests `4c64f06d8add87b699c014f01a69f45394e562b4`.
+
+Límite: el sistema todavía necesita que el supervisor arranque el worker de verificación con un `SpecificationVerificationRunnerRegistry` confiable y que la capa de orquestación proporcione la asignación de runner aprobada. No hay runner de dominio integrado por defecto. No se han ejecutado estos tests ni CI para el HEAD actual.
