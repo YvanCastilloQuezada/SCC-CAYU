@@ -38,6 +38,9 @@ class SpecificationVerificationLink:
     task_id: str
     test_case_id: str
     runtime_execution_id: str
+    executor_id: str
+    claim_generation: int
+    artifact_store_id: str
     artifact_id: str
     evidence_digest_sha256: str
     execution_identity_verified: bool
@@ -50,7 +53,8 @@ class SpecificationVerificationLink:
     def __post_init__(self) -> None:
         for field in (
             "verification_id", "project_id", "request_id", "requirement_id",
-            "task_id", "test_case_id", "runtime_execution_id", "artifact_id",
+            "task_id", "test_case_id", "runtime_execution_id", "executor_id",
+            "artifact_store_id", "artifact_id",
         ):
             object.__setattr__(self, field, _required(getattr(self, field), field))
         if self.route not in {"A", "B", "C"}:
@@ -61,6 +65,8 @@ class SpecificationVerificationLink:
             value = _required(getattr(self, field), field)
             if not _SHA256.fullmatch(value):
                 raise SpecificationVerificationError(f"{field} must be a lowercase SHA-256 hex digest")
+        if isinstance(self.claim_generation, bool) or not isinstance(self.claim_generation, int) or self.claim_generation < 1:
+            raise SpecificationVerificationError("claim_generation must be a positive integer")
         if type(self.execution_identity_verified) is not bool:
             raise SpecificationVerificationError("execution_identity_verified must be boolean")
         if type(self.artifact_readback_verified) is not bool:
