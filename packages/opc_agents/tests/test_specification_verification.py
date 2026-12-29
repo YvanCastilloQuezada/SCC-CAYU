@@ -6,6 +6,7 @@ from opc_agents.specification_verification import (
     covered_requirement_ids,
     validate_verification_links,
     validate_verification_case_links,
+    build_specification_verification_link,
 )
 
 
@@ -224,3 +225,109 @@ def test_verification_link_requires_executor_and_artifact_store_identity():
         link(executor_id=" ")
     with pytest.raises(SpecificationVerificationError, match="artifact_store_id"):
         link(artifact_store_id="")
+
+
+
+def verification_task_result(case, **overrides):
+    result = {
+        "contract": "scc.specification.verification-task-result.v1",
+        "project_id": case.project_id,
+        "request_id": case.request_id,
+        "route": case.route,
+        "requirement_id": case.requirement_id,
+        "contribution_digest_sha256": case.contribution_digest_sha256,
+        "task_id": "verification-task-001",
+        "test_case_id": case.test_case_id,
+        "runtime_execution_id": "runtime-execution-001",
+        "executor_id": "cayu-worker-001",
+        "claim_generation": 3,
+        "terminal_status": "SUCCEEDED",
+        "result": "PASS",
+    }
+    result.update(overrides)
+    return result
+
+
+def verification_readback(case, task_result, **metadata_overrides):
+    import hashlib
+
+    content = b'{"test":"passed","assertions":4}'
+    metadata = {
+        "project_id": case.project_id,
+        "request_id": case.request_id,
+        "route": case.route,
+        "requirement_id": case.requirement_id,
+        "contribution_digest_sha256": case.contribution_digest_sha256,
+        "task_id": task_result["task_id"],
+        "test_case_id": case.test_case_id,
+        "runtime_execution_id": task_result["runtime_execution_id"],
+        "executor_id": task_result["executor_id"],
+        "claim_generation": task_result["claim_generation"],
+        "terminal_status": task_result["terminal_status"],
+        "result": task_result["result"],
+        "evidence_digest_sha256": hashlib.sha256(content).hexdigest(),
+    }
+    metadata.update(metadata_overrides)
+    return {
+        "contract": "scc.specification.verification-readback.v1",
+        "artifact_store_id": "cayu-artifact-store-01",
+        "artifact_id": "artifact-verification-001",
+        "content": content,
+        "metadata": metadata,
+    }
+
+
+def test_build_verification_link_from_durable_task_result_and_artifact_readback():
+    case = planned_case()
+    result = verification_task_result(case)
+    readback = verification_readback(case, result)
+    item = build_specification_verification_link(
+        verification_id="verification-001",
+        planned_case=case,
+        task_result=result,
+        artifact_readback=readback,
+    )
+    assert item.satisfies_requirement is True
+    assert item.task_id == result["task_id"]
+    assert item.executor_id == result["executor_id"]
+    assert item.claim_generation == result["claim_generation"]
+    assert item.artifact_store_id == readback["artifact_store_id"]
+    assert item.artifact_id == readback["artifact_id"]
+
+
+def test_build_verification_link_rejects_specialist_contribution_as_test_result():
+    case = planned_case()
+    with pytest.raises(SpecificationVerificationError, match="verification execution result"):
+        build_specification_verification_link(
+            verification_id="verification-001",
+            planned_case=case,
+            task_result={"contract": "scc.specification.execution-result.v1"},
+            artifact_readback={},
+        )
+
+
+def test_build_verification_link_rejects_artifact_readback_identity_mismatch():
+    case = planned_case()
+    result = verification_task_result(case)
+    readback = verification_readback(case, result, executor_id="unrelated-worker")
+    with pytest.raises(SpecificationVerificationError, match="executor_id"):
+        build_specification_verification_link(
+            verification_id="verification-001",
+            planned_case=case,
+            task_result=result,
+            artifact_readback=readback,
+        )
+
+
+def test_build_verification_link_rejects_readback_content_digest_mismatch():
+    case = planned_case()
+    result = verification_task_result(case)
+    readback = verification_readback(case, result)
+    readback["content"] = b"changed after readback"
+    with pytest.raises(SpecificationVerificationError, match="evidence_digest_sha256"):
+        build_specification_verification_link(
+            verification_id="verification-001",
+            planned_case=case,
+            task_result=result,
+            artifact_readback=readback,
+        )
