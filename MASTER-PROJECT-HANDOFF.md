@@ -3630,3 +3630,6 @@ Se inspeccionó el contrato ya existente `packages/opc_agents/src/opc_agents/spe
 La nueva validación requiere exactamente un enlace por `test_case_id`, rechaza faltantes, casos no planificados y duplicados, y compara requisito, digest de contribución y scope project/request/route. Se ampliaron `test_specification_verification.py` con cuatro escenarios positivos/negativos.
 
 **Límite actual:** todavía no existe conexión demostrada de un runner real de casos de requisito con ArtifactStore para producir esos enlaces. El cambio endurece el contrato de aceptación de evidencia, pero no afirma que las pruebas de producto se hayan ejecutado. Tampoco reemplaza `POST /v1/design/verifications`, que conserva su función de verificación del dispatch SCC/CAYU.
+
+
+El contrato `scc.specification.verification-link.v1` ahora requiere `executor_id`, `claim_generation` positiva y `artifact_store_id`, además de task/test/runtime/artifact/digest y flags de verificación. Así el enlace conserva el worker CAYU y su claim junto con el namespace del ArtifactStore. Se ampliaron las pruebas para rechazar generación inválida e identidades vacías. Estos datos deben venir de TaskStore/resultado durable y del readback del ArtifactStore; no son una atestación criptográfica del host.
