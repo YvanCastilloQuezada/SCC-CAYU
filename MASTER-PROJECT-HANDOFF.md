@@ -3633,3 +3633,10 @@ La nueva validación requiere exactamente un enlace por `test_case_id`, rechaza 
 
 
 El contrato `scc.specification.verification-link.v1` ahora requiere `executor_id`, `claim_generation` positiva y `artifact_store_id`, además de task/test/runtime/artifact/digest y flags de verificación. Así el enlace conserva el worker CAYU y su claim junto con el namespace del ArtifactStore. Se ampliaron las pruebas para rechazar generación inválida e identidades vacías. Estos datos deben venir de TaskStore/resultado durable y del readback del ArtifactStore; no son una atestación criptográfica del host.
+
+
+### 2026-12-29 — adaptador de enlaces de verificación
+
+En la rama `feature/opc-agent-catalog-v1` se añadió `build_specification_verification_link()` al módulo existente `specification_verification.py`. El adaptador solo acepta el contrato de resultado durable de una tarea de verificación y el readback tipado del ArtifactStore; valida el caso planificado exacto, el scope, la identidad del worker/claim, la ejecución, el digest de contribución y el SHA-256 del contenido leído. Rechaza el resultado de contribución especialista como sustituto de ejecución de pruebas.
+
+Se agregaron pruebas unitarias de construcción válida y rechazos por tipo de resultado incorrecto, identidad del readback divergente y digest de contenido divergente. Estas pruebas fueron incorporadas al repositorio, pero **no se declaran ejecutadas localmente**. El adaptador no es todavía un runner ni está conectado a una tarea CAYU que ejecute casos de aceptación; tampoco persiste enlaces ni sustituye la verificación SCC del dispatch. El siguiente incremento debe implementar el runner/contrato de tarea y ArtifactStore evidence readback, sin reutilizar el worker de contribuciones ni crear otro orquestador. CI del HEAD final debe verificarse antes de declarar validación.
