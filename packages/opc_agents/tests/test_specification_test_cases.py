@@ -200,6 +200,8 @@ def test_runtime_execution_identity_is_derived_from_native_cayu_task_not_runner(
     assert result["task_id"] == "cayu-task-900"
     assert result["executor_id"] == "cayu-worker-17"
     assert result["claim_generation"] == 4
+    assert "evidence_content" not in result
+    assert "evidence_content_type" not in result
 
 
 @pytest.mark.parametrize("generation", [True, 0, -1, "4"])
