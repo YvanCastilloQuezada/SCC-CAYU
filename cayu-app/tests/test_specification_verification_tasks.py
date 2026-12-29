@@ -141,7 +141,7 @@ def test_service_contract_runner_uses_only_trusted_config_and_verifies_https_res
                  "SCC_SPECIFICATION_VERIFICATION_TIMEOUT_SECONDS": "3"},
         opener=Opener(),
     )
-    runner_id = "scc.verification.runner.service-contract." + _case().test_case_id
+    runner_id = service_contract_runner_id(_case().test_case_id)
     outcome = execute_specification_test_case(_case(), runner_id=runner_id, registry=registry)
     evidence = json.loads(outcome.evidence_content)
     assert outcome.result == "PASS"
