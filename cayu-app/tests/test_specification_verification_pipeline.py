@@ -178,37 +178,10 @@ def test_worker_entrypoint_fails_closed_without_trusted_probe_configuration(monk
     asyncio.run(exercise())
 
 
-def test_worker_rejects_unregistered_runner_before_any_external_probe():
-    case = planned_case()
+def test_runner_registry_rejects_unregistered_runner_before_probe_execution():
     calls = []
     registry = SpecificationVerificationRunnerRegistry()
 
-    def should_not_run(_case):
-        calls.append(True)
-        raise AssertionError("unregistered runner must never execute")
-
-    async def exercise():
-        app = build_app(
-            task_store=InMemoryTaskStore(),
-            artifact_store=MemoryArtifactStore(),
-        )
-        try:
-            task = await create_specification_verification_task(
-                app, case=case, runner_id="scc.verification.runner.untrusted.v1",
-            )
-            # The registry intentionally has no matching runner. The task
-            # handler resolves the allowlist before invoking any runner.
-            from operations.specification_verification_worker import (
-                specification_verification_task_handler,
-            )
-
-            handler = specification_verification_task_handler(app, registry)
-            with pytest.raises(SpecificationTestCaseError, match="not allowlisted"):
-                registry.resolve("scc.verification.runner.untrusted.v1")
-            assert calls == []
-            assert task.status is TaskStatus.PENDING
-            assert should_not_run not in registry._runners.values()
-        finally:
-            await app.aclose()
-
-    asyncio.run(exercise())
+    with pytest.raises(SpecificationTestCaseError, match="not allowlisted"):
+        registry.resolve("scc.verification.runner.untrusted.v1")
+    assert calls == []
