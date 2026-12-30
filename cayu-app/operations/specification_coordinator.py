@@ -37,6 +37,32 @@ from operations.specification_verification_tasks import create_specification_ver
 from opc_agents.specification_analysis import analyze_specification_bundle
 from opc_agents.design_package_bridge import build_requirements_artifact_payload
 from opc_agents.traceability import TraceabilityBuilder
+from opc_agents.route_a_adapter import RouteAAdapter
+from opc_agents.route_b_adapter import RouteBAdapter
+from opc_agents.route_c_adapter import RouteCAdapter
+
+
+
+def _validate_bundle_for_route(bundle: Any, route: str) -> None:
+    """Validate bundle against route-specific adapter.
+    
+    Raises SpecificationCoordinationError if validation fails.
+    """
+    if route == "A":
+        adapter = RouteAAdapter()
+    elif route == "B":
+        adapter = RouteBAdapter()
+    elif route == "C":
+        adapter = RouteCAdapter()
+    else:
+        raise SpecificationCoordinationError(f"Unknown route: {route}")
+    
+    result = adapter.validate(bundle)
+    if not result.is_valid:
+        errors = "; ".join(result.validation_errors)
+        raise SpecificationCoordinationError(
+            f"Route {route} validation failed: {errors}"
+        )
 
 from operations.specification_tasks import create_specification_contribution_task
 
@@ -404,6 +430,7 @@ async def execute_specification_plan(
 
     try:
         bundle = assemble_specification_bundle(contributions)
+        _validate_bundle_for_route(bundle, plan.route)
         bundle_traceability = TraceabilityBuilder.from_bundle(bundle)
         bundle_traceability_dict = {
             "contract": "scc.specification.bundle-traceability.v1",
