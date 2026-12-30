@@ -65,3 +65,36 @@ SCC gobierna, CAYU ejecuta. El productor A6/A7 vive en CAYU:
 - No reutilizar POST /v1/design/verifications para receipts de verificacion (es el contrato de dispatch A11)
 - No aprobar, no Snapshot, no autorizar desde el productor
 - No fusionar PR #1 ni habilitar produccion
+
+## 8. Hallazgo: incompatibilidad TraceabilityBuilder ↔ SpecificationContribution (2026-12-30)
+
+**Intento**: integrar `BundleTraceability` en el receipt de `execute_specification_plan`
+(coordinator) para producir trazabilidad automática requisito → evidencia.
+
+**Resultado**: revertido tras 2 fallos en CI.
+
+**Causa raíz**: `TraceabilityBuilder.from_bundle` asume que `bundle.contributions`
+es una lista de **dicts** (usa `contribution.get("section", "unknown")` en línea 107
+de `packages/opc_agents/src/opc_agents/traceability.py`). Pero en el flujo real,
+`SpecificationBundle.contributions` contiene objetos **`SpecificationContribution`**
+(dataclass con atributos, no `.get()`).
+
+**Evidencia**:
+- `AttributeError: 'SpecificationContribution' object has no attribute 'get'`
+- Reproducido en `test_specification_worker_executes_task_in_independent_process_and_reopens_sqlite`
+  y `test_project_director_specification_is_published_and_read_back_from_real_scc_process`
+
+**Fallo pre-existente no relacionado**:
+- `test_specification_contribution_executes_through_cayu_worker_and_validates`
+  falla con `assert 0 == 1` en `provider.requests` también en HEAD sin cambios.
+  No es causado por la integración de TraceabilityBuilder.
+
+**Resolución correcta** (pendiente):
+- Adaptar `TraceabilityBuilder.from_bundle` para aceptar tanto dicts como
+  `SpecificationContribution` objects (vía `asdict()` o acceso por atributos).
+- Alternativa: construir el bundle desde dicts en el coordinator antes de pasar
+  a `TraceabilityBuilder`, pero esto duplica la conversión.
+
+**Lección**: los tests unitarios de `traceability.py` usan dicts (vía
+`SpecificationBundle.assemble()` que acepta dicts), pero el flujo de producción
+usa `SpecificationContribution` objects. La brecha no se detectó hasta CI.
