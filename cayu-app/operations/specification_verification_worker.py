@@ -72,6 +72,10 @@ def specification_verification_task_handler(app: CayuApp, registry: Specificatio
 async def _run_specification_verification_worker(
     app: CayuApp, stop, *, registry: SpecificationVerificationRunnerRegistry,
     max_tasks: int | None = None,
+    lease_seconds: int = 1800,
+    reconcile_abandoned_after_s: float = 120,
+    restart_abandoned: bool = True,
+    max_abandoned_restarts: int = 2,
 ) -> int:
     if app.task_store is None:
         raise RuntimeError("CAYU TaskStore is unavailable")
@@ -83,10 +87,10 @@ async def _run_specification_verification_worker(
     completed = await run_task_worker(
         app, app.task_store, specification_verification_task_handler(app, registry),
         worker_id=worker_id, query=TaskQuery(type=SPECIFICATION_VERIFICATION_TASK),
-        stop=stop, concurrency=1, lease_seconds=1800, poll_interval_s=1.0,
+        stop=stop, concurrency=1, lease_seconds=lease_seconds, poll_interval_s=1.0,
         max_tasks=max_tasks, execution_timeout_s=3600,
-        reconcile_abandoned_after_s=120, restart_abandoned=True,
-        max_abandoned_restarts=2,
+        reconcile_abandoned_after_s=reconcile_abandoned_after_s, restart_abandoned=restart_abandoned,
+        max_abandoned_restarts=max_abandoned_restarts,
     )
     _log("worker_stopped", worker_id=worker_id, completed_tasks=completed)
     return completed
