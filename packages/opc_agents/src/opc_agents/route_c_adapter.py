@@ -61,6 +61,11 @@ class RouteCAdapter:
     def __init__(self, required_sections: Optional[Set[str]] = None):
         self.required_sections = required_sections or ROUTE_C_REQUIRED_SECTIONS
 
+
+    def _get_normalized_contributions(self, bundle: SpecificationBundle) -> list:
+        """Devuelve una lista de contribuciones normalizadas como dicts."""
+        return [_normalize_contribution(c) for c in bundle.contributions]
+
     def validate(self, bundle: SpecificationBundle) -> RouteCAdaptationResult:
         """Valida precondiciones de Ruta C."""
         errors: List[str] = []
@@ -112,7 +117,7 @@ class RouteCAdapter:
         self, bundle: SpecificationBundle, section: str
     ) -> Optional[Dict]:
         """Busca una contribución por sección."""
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             if _normalize_contribution(c).get("section") == section:
                 return c
         return None
@@ -120,7 +125,7 @@ class RouteCAdapter:
     def _extract_workstreams(self, bundle: SpecificationBundle) -> Set[str]:
         """Extrae workstreams definidos en el bundle."""
         workstreams = set()
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             normalized = _normalize_contribution(c)
             ws = normalized.get("workstream")
             if ws and ws in VALID_WORKSTREAMS:
@@ -135,7 +140,7 @@ class RouteCAdapter:
             raise ValueError(f"Workstream inválido: {workstream}")
         
         result = []
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             if c.get("workstream") == workstream:
                 result.append(c)
         return result

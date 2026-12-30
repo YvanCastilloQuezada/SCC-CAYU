@@ -40,13 +40,21 @@ def _normalize_contribution(contribution) -> dict:
     if isinstance(contribution, dict):
         return contribution
     # SpecificationContribution dataclass: map scope -> section
-    return {
+    result = {
         "section": getattr(contribution, "scope", "unknown"),
         "requirements": [
             _normalize_requirement(req)
             for req in getattr(contribution, "requirements", ())
         ],
     }
+    # Preserve workstream if present (used by RouteCAdapter)
+    workstream = getattr(contribution, "workstream_id", "") or getattr(contribution, "workstream_kind", "")
+    if workstream:
+        result["workstream"] = workstream
+    # Also copy workstream from dict-like attribute if present
+    if hasattr(contribution, "workstream_id") and contribution.workstream_id:
+        result["workstream"] = contribution.workstream_id
+    return result
 
 from datetime import datetime, timezone
 

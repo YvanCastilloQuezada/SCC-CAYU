@@ -58,6 +58,11 @@ class RouteBAdapter:
     def __init__(self, required_sections: Optional[Set[str]] = None):
         self.required_sections = required_sections or ROUTE_B_REQUIRED_SECTIONS
 
+
+    def _get_normalized_contributions(self, bundle: SpecificationBundle) -> list:
+        """Devuelve una lista de contribuciones normalizadas como dicts."""
+        return [_normalize_contribution(c) for c in bundle.contributions]
+
     def validate(self, bundle: SpecificationBundle) -> RouteBAdaptationResult:
         """Valida precondiciones de Ruta B."""
         errors: List[str] = []
@@ -112,7 +117,7 @@ class RouteBAdapter:
         self, bundle: SpecificationBundle, section: str
     ) -> Optional[Dict]:
         """Busca una contribución por sección."""
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             if _normalize_contribution(c).get("section") == section:
                 return c
         return None

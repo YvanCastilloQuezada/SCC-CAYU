@@ -59,6 +59,11 @@ class RouteAAdapter:
     def __init__(self, required_sections: Optional[Set[str]] = None):
         self.required_sections = required_sections or ROUTE_A_REQUIRED_SECTIONS
 
+
+    def _get_normalized_contributions(self, bundle: SpecificationBundle) -> list:
+        """Devuelve una lista de contribuciones normalizadas como dicts."""
+        return [_normalize_contribution(c) for c in bundle.contributions]
+
     def validate(self, bundle: SpecificationBundle) -> RouteAAdaptationResult:
         """
         Valida que el bundle cumpla precondiciones de Ruta A.
@@ -84,7 +89,7 @@ class RouteAAdapter:
             errors.append(f"Secciones faltantes: {missing}")
 
         # Validación 3: cada sección tiene requisitos
-        for contribution in bundle.contributions:
+        for contribution in self._get_normalized_contributions(bundle):
             section = _normalize_contribution(contribution).get("section", "unknown")
             requirements = _normalize_contribution(contribution).get("requirements", [])
             if not requirements:
@@ -114,14 +119,14 @@ class RouteAAdapter:
     def _count_requirements(self, bundle: SpecificationBundle) -> int:
         """Cuenta total de requisitos en el bundle."""
         total = 0
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             total += len(c.get("requirements", []))
         return total
 
     def _count_acceptance_criteria(self, bundle: SpecificationBundle) -> int:
         """Cuenta criterios de aceptación en el bundle."""
         total = 0
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             for req in c.get("requirements", []):
                 if isinstance(req, dict):
                     criteria = req.get("acceptance_criteria", [])
@@ -139,7 +144,7 @@ class RouteAAdapter:
         Útil para generar el expediente A1-A12.
         """
         result: Dict[str, List[Dict]] = {}
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             section = c.get("section", "unknown")
             result[section] = c.get("requirements", [])
         return result
