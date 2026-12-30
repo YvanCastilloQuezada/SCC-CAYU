@@ -16,6 +16,7 @@ Reglas (expediente 70):
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
+from opc_agents.traceability import _normalize_contribution, _normalize_requirement
 
 
 # Secciones requeridas por Ruta A (según plantilla ROUTE-A-TEMPLATE.md)
@@ -77,15 +78,15 @@ class RouteAAdapter:
 
         # Validación 2: secciones requeridas
         missing = self.required_sections - set(
-            c.get("section") for c in bundle.contributions
+            _normalize_contribution(c).get("section") for c in bundle.contributions
         )
         if missing:
             errors.append(f"Secciones faltantes: {missing}")
 
         # Validación 3: cada sección tiene requisitos
         for contribution in bundle.contributions:
-            section = contribution.get("section", "unknown")
-            requirements = contribution.get("requirements", [])
+            section = _normalize_contribution(contribution).get("section", "unknown")
+            requirements = _normalize_contribution(contribution).get("requirements", [])
             if not requirements:
                 errors.append(f"Sección '{section}' no tiene requisitos")
 
@@ -158,7 +159,7 @@ class RouteAAdapter:
             "route": bundle.route,
             "bundle_digest": bundle.bundle_digest,
             "sections_received": sorted(
-                c.get("section") for c in bundle.contributions
+                _normalize_contribution(c).get("section") for c in bundle.contributions
             ),
             "requirements_count": self._count_requirements(bundle),
             "status": "READY",

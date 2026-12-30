@@ -15,6 +15,7 @@ Reglas (expediente 70):
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
+from opc_agents.traceability import _normalize_contribution, _normalize_requirement
 
 
 # Secciones requeridas por Ruta C
@@ -70,7 +71,7 @@ class RouteCAdapter:
 
         # Validación 2: secciones requeridas
         missing = self.required_sections - set(
-            c.get("section") for c in bundle.contributions
+            _normalize_contribution(c).get("section") for c in bundle.contributions
         )
         if missing:
             errors.append(f"Secciones faltantes: {missing}")
@@ -112,7 +113,7 @@ class RouteCAdapter:
     ) -> Optional[Dict]:
         """Busca una contribución por sección."""
         for c in bundle.contributions:
-            if c.get("section") == section:
+            if _normalize_contribution(c).get("section") == section:
                 return c
         return None
 
@@ -120,7 +121,8 @@ class RouteCAdapter:
         """Extrae workstreams definidos en el bundle."""
         workstreams = set()
         for c in bundle.contributions:
-            ws = c.get("workstream")
+            normalized = _normalize_contribution(c)
+            ws = normalized.get("workstream")
             if ws and ws in VALID_WORKSTREAMS:
                 workstreams.add(ws)
         return workstreams
@@ -148,7 +150,7 @@ class RouteCAdapter:
             "route": bundle.route,
             "bundle_digest": bundle.bundle_digest,
             "sections_received": sorted(
-                c.get("section") for c in bundle.contributions
+                _normalize_contribution(c).get("section") for c in bundle.contributions
             ),
             "workstreams": sorted(self._extract_workstreams(bundle)),
             "status": "READY",
