@@ -89,7 +89,11 @@ de `packages/opc_agents/src/opc_agents/traceability.py`). Pero en el flujo real,
   falla con `assert 0 == 1` en `provider.requests` también en HEAD sin cambios.
   No es causado por la integración de TraceabilityBuilder.
 
-**Resolución correcta** (pendiente):
+### Resolución aplicada (PR #78):
+- Adapted `TraceabilityBuilder.from_bundle` with `_normalize_contribution` and `_normalize_requirement` helpers.
+- Now accepts both dict (legacy/test) and `SpecificationContribution` dataclass objects (production flow).
+- Maps `scope` -> `section` and `requirement_id` -> `id` transparently.
+- 3 new tests added, 10 existing tests still pass.
 - Adaptar `TraceabilityBuilder.from_bundle` para aceptar tanto dicts como
   `SpecificationContribution` objects (vía `asdict()` o acceso por atributos).
 - Alternativa: construir el bundle desde dicts en el coordinator antes de pasar
