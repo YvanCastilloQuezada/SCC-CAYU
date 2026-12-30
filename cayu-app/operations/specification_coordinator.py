@@ -254,7 +254,6 @@ def _bundle_payload(
         "change_intent": analysis.change_intent,
         "consistency_digest_sha256": analysis.digest_sha256,
         "bundle_digest_sha256": bundle.digest_sha256,
-        "bundle_traceability": bundle_traceability_dict,
         "governance_status": "PENDING_SCC_REVIEW",
         "approval_granted": False,
         "snapshot_created": False,
@@ -403,21 +402,6 @@ async def execute_specification_plan(
 
     try:
         bundle = assemble_specification_bundle(contributions)
-        bundle_traceability = TraceabilityBuilder.from_bundle(bundle)
-        bundle_traceability_dict = {
-            "contract": "scc.specification.bundle-traceability.v1",
-            "bundle_digest": bundle_traceability.bundle_digest,
-            "project_id": bundle_traceability.project_id,
-            "request_id": bundle_traceability.request_id,
-            "route": bundle_traceability.route,
-            "trace_count": len(bundle_traceability.traces),
-            "fully_traced": bundle_traceability.is_fully_traced(),
-            "status_summary": bundle_traceability.get_status_summary(),
-            "traceability_digest": bundle_traceability.traceability_digest,
-            "incomplete_requirement_ids": [
-                t.requirement_id for t in bundle_traceability.get_incomplete_traces()
-            ],
-        }
     except Exception as exc:
         raise SpecificationCoordinationError(f"specialist bundle validation failed: {exc}") from exc
 
