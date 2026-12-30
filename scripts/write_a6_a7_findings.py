@@ -1,0 +1,77 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+ROOT = Path.home() / "SCC-CAYU"
+OUT = ROOT / "docs" / "A6-A7-INTEGRATION-FINDINGS.md"
+
+DOC = """# Hallazgos de integracion A6/A7 - 2026-12-30
+
+Consolida lo verificado con greps reales en la rama canonica
+feature/opc-agent-catalog-v1 (HEAD b2bd20aa, PR #75 fusionada)
+para no volver a investigar lo mismo.
+
+## 1. Componentes VERIFICADOS en produccion (grep real)
+
+| Componente | Archivo | Linea |
+|---|---|---|
+| AgentDirector | packages/opc_agents/src/opc_agents/agent_director/__init__.py | 171 |
+| SQLiteProjectIntakeStore | packages/opc_agents/src/opc_agents/project_intake_store.py | 37 |
+| LifecycleContextAssembler | packages/scc_governance/src/scc_core/lifecycle_context.py | 77 |
+| assemble_specification_context | mismo archivo | 413 |
+| DesignStandardStore.record_artifact | packages/scc_governance/src/scc_core/design_standard.py | 407 |
+| compile_specification_prompt_plan | packages/opc_agents/src/opc_agents/specification_prompt_plan.py | 78 |
+| execute_specification_plan | cayu-app/operations/specification_coordinator.py | 264 |
+| execute_specification_engineering | cayu-app/operations/specification_service.py | 28 |
+| compile_and_execute_specification_engineering_from_scc | mismo archivo | 354 |
+| publish_a7_specification_artifacts_from_scc | mismo archivo | 445 |
+| SCCDispatchClient | packages/opc_agents/src/opc_agents/scc_dispatch.py | 22 |
+| worker specification_verification | cayu-app/pyproject.toml | 27 |
+
+## 2. Lo que NO existe (grep real, sin maquillaje)
+
+| Elemento | Verificacion | Nota |
+|---|---|---|
+| build_trusted_a6_a7_producer_context | grep vacio en todo el repo | No existe con ese nombre. Su funcion la cumple compile_and_execute_specification_engineering_from_scc (linea 354), que lee contexto A6 desde SCC via get_specification_context y rechaza target_phase_id != A6 |
+| Endpoint SCC que dispare CAYU | grep vacio en scc_core | No existe y NO debe existir: la arquitectura es pull (PDF 77) |
+| create_deployment_app() compone A6/A7 | confirmado | server.py compone preparacion, Route C y transversales, no el productor |
+
+## 3. Resuelto en PR #75 (b2bd20aa)
+
+- POST /internal/scc/specification-engineering en cayu-app/integrations/http/specification_engineering.py
+- Reutiliza compile_and_execute_specification_engineering_from_scc sin nuevo motor
+- Auth espejo del endpoint de oportunidad: CAYU_SCC_DISPATCH_TOKEN + hmac.compare_digest + fail-closed 503
+- 7 boundary tests (503/401/422 x4/happy) + regresion specification_service 11/11
+- Governance intacta: approval_granted=false, snapshot_created=false, execution_authorized=false, scc_review_status=PENDING_SCC_REVIEW
+
+## 4. CI PR #75: 7 successful + 1 cancelled
+
+El run cancelado es la duplicacion push+pull_request que concurrency.cancel-in-progress ya cancela. Esto CONFIRMA que la consolidacion del disparador (pendiente del PDF 75) funciona en la practica. Cerrar ese pendiente documental.
+
+## 5. Arquitectura correcta (PDF 77, paginas 17-18)
+
+SCC gobierna, CAYU ejecuta. El productor A6/A7 vive en CAYU:
+1. Caller (SCC o script) invoca POST /internal/scc/specification-engineering en CAYU
+2. CAYU lee contexto A6 desde SCC (GET /v1/specification/context, ya implementado)
+3. CAYU compila plan con AgentDirector y ejecuta especialistas
+4. CAYU publica REQUIREMENTS_SPECIFICATION DRAFT en SCC (DesignStandardStore)
+5. SCC revisa, aprueba, Snapshot, autoriza (separado, no automatico)
+
+## 6. Orden pendiente segun expediente 77
+
+1. Caller real del ciclo de vida (quien invoca el endpoint y cuando)
+2. Vincular evidencias A6/A7 (binding blueprint/review)
+3. A7: publicacion tipada existe (publish_a7...) pero la generacion por agentes sigue pendiente
+4. Trazabilidad requisito-prueba-evidencia con ejecucion real
+5. E2E empresarial completa
+6. Recovery tras interrupcion activa (PDF 75: escenario distinto al replay post-ejecucion)
+
+## 7. Reglas no vulnerables
+
+- No crear segundo motor ni segundo ledger
+- No reutilizar POST /v1/design/verifications para receipts de verificacion (es el contrato de dispatch A11)
+- No aprobar, no Snapshot, no autorizar desde el productor
+- No fusionar PR #1 ni habilitar produccion
+"""
+
+OUT.write_text(DOC)
+print("[OK]", OUT, len(DOC.splitlines()), "lineas")
