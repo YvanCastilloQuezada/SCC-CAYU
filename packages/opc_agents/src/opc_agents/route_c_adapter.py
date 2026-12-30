@@ -15,6 +15,7 @@ Reglas (expediente 70):
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
+from opc_agents.traceability import _normalize_contribution, _normalize_requirement
 
 
 # Secciones requeridas por Ruta C
@@ -60,6 +61,11 @@ class RouteCAdapter:
     def __init__(self, required_sections: Optional[Set[str]] = None):
         self.required_sections = required_sections or ROUTE_C_REQUIRED_SECTIONS
 
+
+    def _get_normalized_contributions(self, bundle: SpecificationBundle) -> list:
+        """Devuelve una lista de contribuciones normalizadas como dicts."""
+        return [_normalize_contribution(c) for c in bundle.contributions]
+
     def validate(self, bundle: SpecificationBundle) -> RouteCAdaptationResult:
         """Valida precondiciones de Ruta C."""
         errors: List[str] = []
@@ -70,7 +76,7 @@ class RouteCAdapter:
 
         # Validación 2: secciones requeridas
         missing = self.required_sections - set(
-            c.get("section") for c in bundle.contributions
+            _normalize_contribution(c).get("section") for c in bundle.contributions
         )
         if missing:
             errors.append(f"Secciones faltantes: {missing}")
@@ -95,7 +101,7 @@ class RouteCAdapter:
                 errors.append("Plan de integración está vacío")
 
         return RouteCAdaptationResult(
-            bundle_digest=bundle.bundle_digest,
+            bundle_digest=getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             project_id=bundle.project_id,
             request_id=bundle.request_id,
             route=bundle.route,
@@ -111,16 +117,17 @@ class RouteCAdapter:
         self, bundle: SpecificationBundle, section: str
     ) -> Optional[Dict]:
         """Busca una contribución por sección."""
-        for c in bundle.contributions:
-            if c.get("section") == section:
+        for c in self._get_normalized_contributions(bundle):
+            if _normalize_contribution(c).get("section") == section:
                 return c
         return None
 
     def _extract_workstreams(self, bundle: SpecificationBundle) -> Set[str]:
         """Extrae workstreams definidos en el bundle."""
         workstreams = set()
-        for c in bundle.contributions:
-            ws = c.get("workstream")
+        for c in self._get_normalized_contributions(bundle):
+            normalized = _normalize_contribution(c)
+            ws = normalized.get("workstream")
             if ws and ws in VALID_WORKSTREAMS:
                 workstreams.add(ws)
         return workstreams
@@ -133,7 +140,7 @@ class RouteCAdapter:
             raise ValueError(f"Workstream inválido: {workstream}")
         
         result = []
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             if c.get("workstream") == workstream:
                 result.append(c)
         return result
@@ -146,9 +153,9 @@ class RouteCAdapter:
             "project_id": bundle.project_id,
             "request_id": bundle.request_id,
             "route": bundle.route,
-            "bundle_digest": bundle.bundle_digest,
+            "bundle_digest": getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             "sections_received": sorted(
-                c.get("section") for c in bundle.contributions
+                _normalize_contribution(c).get("section") for c in bundle.contributions
             ),
             "workstreams": sorted(self._extract_workstreams(bundle)),
             "status": "READY",

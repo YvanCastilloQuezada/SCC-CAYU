@@ -15,6 +15,7 @@ Reglas (expediente 70):
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
+from opc_agents.traceability import _normalize_contribution, _normalize_requirement
 
 
 # Secciones requeridas por Ruta B
@@ -57,6 +58,11 @@ class RouteBAdapter:
     def __init__(self, required_sections: Optional[Set[str]] = None):
         self.required_sections = required_sections or ROUTE_B_REQUIRED_SECTIONS
 
+
+    def _get_normalized_contributions(self, bundle: SpecificationBundle) -> list:
+        """Devuelve una lista de contribuciones normalizadas como dicts."""
+        return [_normalize_contribution(c) for c in bundle.contributions]
+
     def validate(self, bundle: SpecificationBundle) -> RouteBAdaptationResult:
         """Valida precondiciones de Ruta B."""
         errors: List[str] = []
@@ -67,7 +73,7 @@ class RouteBAdapter:
 
         # Validación 2: secciones requeridas
         missing = self.required_sections - set(
-            c.get("section") for c in bundle.contributions
+            _normalize_contribution(c).get("section") for c in bundle.contributions
         )
         if missing:
             errors.append(f"Secciones faltantes: {missing}")
@@ -94,7 +100,7 @@ class RouteBAdapter:
                 errors.append("Plan de migración no tiene pasos")
 
         return RouteBAdaptationResult(
-            bundle_digest=bundle.bundle_digest,
+            bundle_digest=getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             project_id=bundle.project_id,
             request_id=bundle.request_id,
             route=bundle.route,
@@ -111,8 +117,8 @@ class RouteBAdapter:
         self, bundle: SpecificationBundle, section: str
     ) -> Optional[Dict]:
         """Busca una contribución por sección."""
-        for c in bundle.contributions:
-            if c.get("section") == section:
+        for c in self._get_normalized_contributions(bundle):
+            if _normalize_contribution(c).get("section") == section:
                 return c
         return None
 
@@ -142,9 +148,9 @@ class RouteBAdapter:
             "project_id": bundle.project_id,
             "request_id": bundle.request_id,
             "route": bundle.route,
-            "bundle_digest": bundle.bundle_digest,
+            "bundle_digest": getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             "sections_received": sorted(
-                c.get("section") for c in bundle.contributions
+                _normalize_contribution(c).get("section") for c in bundle.contributions
             ),
             "baseline_modules": self.extract_baseline_modules(bundle),
             "status": "READY",

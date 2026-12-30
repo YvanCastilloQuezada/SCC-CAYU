@@ -16,6 +16,7 @@ Reglas (expediente 70):
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
+from opc_agents.traceability import _normalize_contribution, _normalize_requirement
 
 
 # Secciones requeridas por Ruta A (según plantilla ROUTE-A-TEMPLATE.md)
@@ -58,6 +59,11 @@ class RouteAAdapter:
     def __init__(self, required_sections: Optional[Set[str]] = None):
         self.required_sections = required_sections or ROUTE_A_REQUIRED_SECTIONS
 
+
+    def _get_normalized_contributions(self, bundle: SpecificationBundle) -> list:
+        """Devuelve una lista de contribuciones normalizadas como dicts."""
+        return [_normalize_contribution(c) for c in bundle.contributions]
+
     def validate(self, bundle: SpecificationBundle) -> RouteAAdaptationResult:
         """
         Valida que el bundle cumpla precondiciones de Ruta A.
@@ -77,15 +83,15 @@ class RouteAAdapter:
 
         # Validación 2: secciones requeridas
         missing = self.required_sections - set(
-            c.get("section") for c in bundle.contributions
+            _normalize_contribution(c).get("section") for c in bundle.contributions
         )
         if missing:
             errors.append(f"Secciones faltantes: {missing}")
 
         # Validación 3: cada sección tiene requisitos
-        for contribution in bundle.contributions:
-            section = contribution.get("section", "unknown")
-            requirements = contribution.get("requirements", [])
+        for contribution in self._get_normalized_contributions(bundle):
+            section = _normalize_contribution(contribution).get("section", "unknown")
+            requirements = _normalize_contribution(contribution).get("requirements", [])
             if not requirements:
                 errors.append(f"Sección '{section}' no tiene requisitos")
 
@@ -98,7 +104,7 @@ class RouteAAdapter:
         # El SpecificationBundle.assemble() ya rechaza dependencias rotas
 
         return RouteAAdaptationResult(
-            bundle_digest=bundle.bundle_digest,
+            bundle_digest=getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             project_id=bundle.project_id,
             request_id=bundle.request_id,
             route=bundle.route,
@@ -113,14 +119,14 @@ class RouteAAdapter:
     def _count_requirements(self, bundle: SpecificationBundle) -> int:
         """Cuenta total de requisitos en el bundle."""
         total = 0
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             total += len(c.get("requirements", []))
         return total
 
     def _count_acceptance_criteria(self, bundle: SpecificationBundle) -> int:
         """Cuenta criterios de aceptación en el bundle."""
         total = 0
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             for req in c.get("requirements", []):
                 if isinstance(req, dict):
                     criteria = req.get("acceptance_criteria", [])
@@ -138,7 +144,7 @@ class RouteAAdapter:
         Útil para generar el expediente A1-A12.
         """
         result: Dict[str, List[Dict]] = {}
-        for c in bundle.contributions:
+        for c in self._get_normalized_contributions(bundle):
             section = c.get("section", "unknown")
             result[section] = c.get("requirements", [])
         return result
@@ -156,9 +162,9 @@ class RouteAAdapter:
             "project_id": bundle.project_id,
             "request_id": bundle.request_id,
             "route": bundle.route,
-            "bundle_digest": bundle.bundle_digest,
+            "bundle_digest": getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             "sections_received": sorted(
-                c.get("section") for c in bundle.contributions
+                _normalize_contribution(c).get("section") for c in bundle.contributions
             ),
             "requirements_count": self._count_requirements(bundle),
             "status": "READY",
