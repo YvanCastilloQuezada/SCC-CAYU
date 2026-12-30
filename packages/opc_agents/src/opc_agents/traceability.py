@@ -158,7 +158,7 @@ class TraceabilityBuilder:
         
         # Calcular digest determinista (incluye estado completo)
         canonical = json.dumps({
-            "bundle_digest": bundle.bundle_digest,
+            "bundle_digest": getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             "traces": sorted([
                 {
                     "requirement_id": t.requirement_id,
@@ -176,7 +176,7 @@ class TraceabilityBuilder:
         traceability_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
         
         return BundleTraceability(
-            bundle_digest=bundle.bundle_digest,
+            bundle_digest=getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             project_id=bundle.project_id,
             request_id=bundle.request_id,
             route=bundle.route,
