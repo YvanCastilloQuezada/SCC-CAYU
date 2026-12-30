@@ -17,6 +17,37 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
 import hashlib
 import json
+
+
+def _normalize_requirement(req) -> dict:
+    """Normalize a requirement dict or SpecificationRequirement to a common dict."""
+    if isinstance(req, dict):
+        return {
+            "id": req.get("id", ""),
+            "description": req.get("description", ""),
+            "acceptance_criteria": req.get("acceptance_criteria", []),
+        }
+    # SpecificationRequirement dataclass
+    return {
+        "id": getattr(req, "requirement_id", ""),
+        "description": getattr(req, "statement", ""),
+        "acceptance_criteria": list(getattr(req, "acceptance_criteria", ())),
+    }
+
+
+def _normalize_contribution(contribution) -> dict:
+    """Normalize a contribution dict or SpecificationContribution to a common dict."""
+    if isinstance(contribution, dict):
+        return contribution
+    # SpecificationContribution dataclass: map scope -> section
+    return {
+        "section": getattr(contribution, "scope", "unknown"),
+        "requirements": [
+            _normalize_requirement(req)
+            for req in getattr(contribution, "requirements", ())
+        ],
+    }
+
 from datetime import datetime, timezone
 
 
@@ -104,14 +135,16 @@ class TraceabilityBuilder:
         """
         traces = []
         for contribution in bundle.contributions:
-            section = contribution.get("section", "unknown")
-            for req in contribution.get("requirements", []):
-                if isinstance(req, dict) and "id" in req:
+            normalized = _normalize_contribution(contribution)
+            section = normalized.get("section", "unknown")
+            for req in normalized.get("requirements", []):
+                normalized_req = _normalize_requirement(req)
+                if normalized_req.get("id"):
                     traces.append(RequirementTrace(
-                        requirement_id=req["id"],
+                        requirement_id=normalized_req["id"],
                         section=section,
-                        description=req.get("description", ""),
-                        acceptance_criteria=req.get("acceptance_criteria", []),
+                        description=normalized_req.get("description", ""),
+                        acceptance_criteria=normalized_req.get("acceptance_criteria", []),
                         status="PENDING",
                     ))
         
