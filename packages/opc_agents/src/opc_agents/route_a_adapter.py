@@ -104,7 +104,7 @@ class RouteAAdapter:
         # El SpecificationBundle.assemble() ya rechaza dependencias rotas
 
         return RouteAAdaptationResult(
-            bundle_digest=bundle.bundle_digest,
+            bundle_digest=getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             project_id=bundle.project_id,
             request_id=bundle.request_id,
             route=bundle.route,
@@ -162,7 +162,7 @@ class RouteAAdapter:
             "project_id": bundle.project_id,
             "request_id": bundle.request_id,
             "route": bundle.route,
-            "bundle_digest": bundle.bundle_digest,
+            "bundle_digest": getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             "sections_received": sorted(
                 _normalize_contribution(c).get("section") for c in bundle.contributions
             ),
