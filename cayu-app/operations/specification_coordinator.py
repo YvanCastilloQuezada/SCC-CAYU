@@ -255,6 +255,24 @@ def _bundle_payload(
         bundle, analysis, tuple(typed_verification_cases)
     )
     design_artifact_request = design_artifact.api_body(bundle.project_id)
+
+    # Construir bundle_traceability_dict en este scope (era NameError)
+    bundle_traceability = TraceabilityBuilder.from_bundle(bundle)
+    bundle_traceability_dict = {
+        "contract": "scc.specification.bundle-traceability.v1",
+        "bundle_digest": bundle_traceability.bundle_digest,
+        "project_id": bundle_traceability.project_id,
+        "request_id": bundle_traceability.request_id,
+        "route": bundle_traceability.route,
+        "trace_count": len(bundle_traceability.traces),
+        "fully_traced": bundle_traceability.is_fully_traced(),
+        "status_summary": bundle_traceability.get_status_summary(),
+        "traceability_digest": bundle_traceability.traceability_digest,
+        "incomplete_requirement_ids": [
+            t.requirement_id for t in bundle_traceability.get_incomplete_traces()
+        ],
+    }
+
     return {
         "contract": "scc.specification.bundle.v1",
         "project_id": bundle.project_id,
