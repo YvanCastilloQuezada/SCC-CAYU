@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any, Iterable
 
+from scc_core.errors import SCCError
 from scc_core.project_context_snapshot import verify_snapshot_digest
 
 from .impact_analysis import (
@@ -167,7 +168,7 @@ def _approved_baseline_input(
         approved = get_approved_impact_inventory(
             director, project_id=project_id, baseline_id=baseline_id,
         )
-    except (ValueError, TypeError) as exc:
+    except (SCCError, ValueError, TypeError) as exc:
         raise ImpactAssessmentError(f"SCC approved impact baseline is invalid: {exc}") from None
 
     assets = tuple(ImpactAsset(
