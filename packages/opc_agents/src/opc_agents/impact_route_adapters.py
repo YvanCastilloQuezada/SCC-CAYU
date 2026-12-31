@@ -152,3 +152,80 @@ def impact_input_from_route_c(
         assets=assets, changes=tuple(changes),
         snapshot_id=snapshot_id, snapshot_digest_sha256=snapshot_digest,
     )
+
+def _approved_baseline_input(
+    *, director: Any, project_id: str, baseline_id: str,
+    request_id: str, snapshot: dict[str, Any] | None,
+) -> tuple[str, str, tuple[ImpactAsset, ...]]:
+    """Resolve asset facts from SCC's approved baseline, never caller inventory."""
+    from scc_core.impact_inventory import get_approved_impact_inventory
+    from scc_core.project_director import ProjectDirectorStore
+
+    if not isinstance(director, ProjectDirectorStore):
+        raise ImpactAssessmentError("an SCC ProjectDirectorStore is required")
+    try:
+        approved = get_approved_impact_inventory(
+            director, project_id=project_id, baseline_id=baseline_id,
+        )
+    except (ValueError, TypeError) as exc:
+        raise ImpactAssessmentError(f"SCC approved impact baseline is invalid: {exc}") from None
+
+    assets = tuple(ImpactAsset(
+        asset_id=item["asset_id"],
+        asset_type=item["asset_type"],
+        version=item["version"],
+        criticality=item["criticality"],
+        depends_on=tuple(item["dependency_asset_ids"]),
+        owner_ref=item["owner_ref"],
+        evidence_refs=tuple(item["evidence_refs"]),
+    ) for item in approved.assets)
+
+    if snapshot is not None:
+        snapshot_id, _ = _snapshot_binding(
+            project_id=project_id, request_id=request_id, snapshot=snapshot,
+        )
+        project = snapshot["project"]
+        if (
+            project.get("baseline_id") != approved.baseline_id
+            or project.get("baseline_revision") != approved.baseline_revision
+            or project.get("baseline_digest") != approved.baseline_digest_sha256
+        ):
+            raise ImpactAssessmentError("Snapshot baseline identity/revision/digest does not match the approved P3 inventory")
+    return f"{approved.baseline_id}:{approved.baseline_revision}", approved.baseline_digest_sha256, assets
+
+
+def impact_input_from_approved_route_b(
+    dossier: RouteBDossier, review: RouteBReview, *,
+    director: Any, baseline_id: str,
+    snapshot: dict[str, Any] | None = None,
+) -> ImpactAssessmentInput:
+    """Build Route B impact input using only SCC's exact approved baseline."""
+    if not verify_route_b_dossier(dossier) or dossier.stage != 5:
+        raise ImpactAssessmentError("a valid Route B stage 5 dossier is required")
+    version, digest, assets = _approved_baseline_input(
+        director=director, project_id=dossier.project_id, baseline_id=baseline_id,
+        request_id=dossier.request_id, snapshot=snapshot,
+    )
+    return impact_input_from_route_b(
+        dossier, review, baseline_version=version,
+        baseline_digest_sha256=digest, baseline_assets=assets, snapshot=snapshot,
+    )
+
+
+def impact_input_from_approved_route_c(
+    dossier: RouteCStageDossier, review: RouteCStageReview, *,
+    director: Any, baseline_id: str,
+    snapshot: dict[str, Any] | None = None,
+) -> ImpactAssessmentInput:
+    """Build Route C impact input using only SCC's exact approved baseline."""
+    if not verify_route_c_dossier(dossier):
+        raise ImpactAssessmentError("a valid Route C dossier is required")
+    version, digest, assets = _approved_baseline_input(
+        director=director, project_id=dossier.project_id, baseline_id=baseline_id,
+        request_id=dossier.request_id, snapshot=snapshot,
+    )
+    return impact_input_from_route_c(
+        dossier, review, baseline_version=version,
+        baseline_digest_sha256=digest, baseline_assets=assets, snapshot=snapshot,
+    )
+
