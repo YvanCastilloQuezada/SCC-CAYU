@@ -1973,6 +1973,7 @@ class CockpitReadModelAPITests(unittest.TestCase):
         self.assertEqual(body["freshness"], "FRESH")
         self.assertEqual(body["data"]["project"]["project_id"], self.project.project_id)
         self.assertEqual(body["data"]["tasks"], [])
+        self.assertEqual(body["data"]["operations"], [])
 
     def test_project_read_rejects_out_of_scope_project(self):
         other = self.store.create_project("Out of scope")
@@ -1991,3 +1992,12 @@ class CockpitReadModelAPITests(unittest.TestCase):
         )
         self.assertEqual(status, "400 Bad Request")
         self.assertIn("between 1 and 100", body["error"])
+
+    def test_project_read_enforces_bounded_operation_limit(self):
+        status, body = self.request(
+            f"/v1/cockpit/projects/{self.project.project_id}",
+            principal="operator-1",
+            query="operation_limit=101",
+        )
+        self.assertEqual(status, "400 Bad Request")
+        self.assertIn("operation_limit must be between 1 and 100", body["error"])
