@@ -139,3 +139,38 @@ Decisión: P7 permanece parcial. No añadir otro runtime de observabilidad. El s
 ### Estado de validación
 
 Los cambios P6 y sus pruebas se encuentran en la rama de la PR #82. La ejecución de CI asociada al HEAD anterior estaba pendiente; no se debe presentar como verde. Esta revisión P5/P7 es análisis estático de los archivos citados y no sustituye ejecución de pruebas.
+
+## 11. CI evidence update — 2026-12-31
+
+PR #82 HEAD `527bd64933eae430ad62f4f0484de4e24ef6de57` was evaluated by
+workflow run `52920409699` (attempt/run 4997). The run completed with failure:
+
+| Job | Result | Evidence |
+|---|---|---|
+| `cayu-app (tests + check + OPC ArtifactStore)` | FAILURE | `cayu check` passed; pytest: 2 failed, 175 passed |
+| `opc_agents (unit tests; adapter tests in cayu-app)` | SUCCESS | test step passed |
+| `scc-container (build + isolated liveness smoke)` | SUCCESS | compose validation, image build and liveness passed |
+| `scc_governance (imported SCC core tests)` | SUCCESS | complete governance suite passed |
+
+The two failing tests were:
+- `test_specification_worker_executes_task_in_independent_process_and_reopens_sqlite`
+- `test_project_director_specification_is_published_and_read_back_from_real_scc_process`
+
+Both reached native CAYU worker completion and failed when the coordinator
+applied the full Route A adapter to a two-contribution phase specification.
+The adapter rejected the missing eight-section dossier. Neither test reached
+SCC artifact publication/readback. Therefore this run does **not** demonstrate
+the enterprise publication E2E.
+
+The corrective contract is recorded in
+`docs/SPECIFICATION_VALIDATION_SCOPE_CONTRACT.md`. It separates
+phase-scoped specification validation from complete-route dossier validation,
+preserves the strict eight-section Route A gate, and permits two distinct
+specialists to cover multiple sections only through typed per-requirement
+section identity. Implementation and same-HEAD CI remain pending.
+
+The stale coordinator docstring was corrected in commit
+`0ad2556cc17ed685d9fe8943d03e90461bf14a2c`. The validation-scope contract
+was added in commit `db933c365b5bd26366a4bc09509211e3f664ef97`.
+These commits are newer than the failed run and have not yet been validated
+by CI. Do not reuse the earlier run as evidence for the newer HEAD.
