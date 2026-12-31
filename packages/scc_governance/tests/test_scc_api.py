@@ -1909,3 +1909,83 @@ class SCCAPITests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CockpitReadModelAPITests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.store = SQLiteStore(Path(self.temp.name) / "cockpit.sqlite3")
+        self.project = self.store.create_project("Cockpit read model project")
+        self.service = SCCService(self.store, NoopRuntime(), AllowAuthorizer())
+
+        def resolver(environ):
+            principal_id = environ.get("scc.authenticated_principal")
+            if not isinstance(principal_id, str) or not principal_id.strip():
+                return None
+            return AuthenticatedPrincipal(
+                principal_id,
+                frozenset({f"cockpit:project:{self.project.project_id}:read"}),
+                "test-operator-issuer",
+            )
+
+        self.app = create_app(
+            self.service, "unit-test-token", principal_resolver=resolver
+        )
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def request(self, path, *, principal=None, query=""):
+        environ = {
+            "REQUEST_METHOD": "GET",
+            "PATH_INFO": path,
+            "QUERY_STRING": query,
+            "CONTENT_LENGTH": "0",
+            "wsgi.input": io.BytesIO(b""),
+            "HTTP_AUTHORIZATION": "Bearer unit-test-token",
+            "scc.authenticated_principal": principal,
+        }
+        captured = {}
+
+        def start_response(status, headers):
+            captured["status"] = status
+
+        payload = b"".join(self.app(environ, start_response))
+        return captured["status"], json.loads(payload)
+
+    def test_project_read_requires_verified_project_scoped_principal(self):
+        status, body = self.request(
+            f"/v1/cockpit/projects/{self.project.project_id}"
+        )
+        self.assertEqual(status, "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+    def test_project_read_returns_canonical_scc_projection(self):
+        status, body = self.request(
+            f"/v1/cockpit/projects/{self.project.project_id}",
+            principal="operator-1",
+        )
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(body["source_system"], "SCC")
+        self.assertEqual(body["resource_id"], self.project.project_id)
+        self.assertEqual(body["freshness"], "FRESH")
+        self.assertEqual(body["data"]["project"]["project_id"], self.project.project_id)
+        self.assertEqual(body["data"]["tasks"], [])
+
+    def test_project_read_rejects_out_of_scope_project(self):
+        other = self.store.create_project("Out of scope")
+        status, body = self.request(
+            f"/v1/cockpit/projects/{other.project_id}",
+            principal="operator-1",
+        )
+        self.assertEqual(status, "403 Forbidden")
+        self.assertEqual(body["error"], "forbidden")
+
+    def test_project_read_enforces_bounded_task_limit(self):
+        status, body = self.request(
+            f"/v1/cockpit/projects/{self.project.project_id}",
+            principal="operator-1",
+            query="task_limit=101",
+        )
+        self.assertEqual(status, "400 Bad Request")
+        self.assertIn("between 1 and 100", body["error"])
