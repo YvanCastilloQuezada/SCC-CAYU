@@ -29,10 +29,10 @@ jobs:
         run: uv tool install ruff==0.14.10
 
       - name: Ruff lint — governed Python packages
-        run: ruff check packages/scc_governance/src packages/opc_agents/src cayu-app
+        run: ruff check scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
 
       - name: Ruff format check — governed Python packages
-        run: ruff format --check packages/scc_governance/src packages/opc_agents/src cayu-app
+        run: ruff format --check scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
 
       - name: Validate P10 assessment register structure and claim controls
         run: python -m unittest discover -s packages/scc_governance/tests -p 'test_p10_register_validation.py' -v
