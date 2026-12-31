@@ -71,9 +71,14 @@ class RouteBAdapter:
             errors.append(f"Ruta incorrecta: {bundle.route} (debe ser B)")
 
         # Validación 2: secciones requeridas
-        missing = self.required_sections - set(
-            _normalize_contribution(c).get("section") for c in bundle.contributions
-        )
+        covered_sections = {
+            requirement.get("section_id") or normalized.get("section")
+            for contribution in bundle.contributions
+            for normalized in [_normalize_contribution(contribution)]
+            for requirement in normalized.get("requirements", [])
+            if requirement.get("section_id") or normalized.get("section")
+        }
+        missing = self.required_sections - covered_sections
         if missing:
             errors.append(f"Secciones faltantes: {missing}")
 
@@ -116,9 +121,14 @@ class RouteBAdapter:
         self, bundle: SpecificationBundle, section: str
     ) -> dict | None:
         """Busca una contribución por sección."""
-        for c in self._get_normalized_contributions(bundle):
-            if _normalize_contribution(c).get("section") == section:
-                return c
+        for contribution in self._get_normalized_contributions(bundle):
+            normalized = _normalize_contribution(contribution)
+            requirements = [
+                requirement for requirement in normalized.get("requirements", [])
+                if (requirement.get("section_id") or normalized.get("section")) == section
+            ]
+            if requirements:
+                return {**normalized, "section": section, "requirements": requirements}
         return None
 
     def extract_baseline_modules(
