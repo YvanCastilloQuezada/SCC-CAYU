@@ -79,7 +79,9 @@ def _required_text(value: Any, field: str) -> str:
 
 
 def _validate_digest(value: Any, field: str) -> str:
-    digest = _required_text(value, field).lower()
+    if not isinstance(value, str) or not value.strip():
+        raise CanonicalRouteAAdapterError(f"{field} must be a 64-character SHA-256 hex digest")
+    digest = value.strip().lower()
     if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
         raise CanonicalRouteAAdapterError(f"{field} must be a 64-character SHA-256 hex digest")
     return digest
