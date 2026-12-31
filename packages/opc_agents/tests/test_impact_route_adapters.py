@@ -165,3 +165,23 @@ def test_route_b_adapter_rejects_non_accepted_review():
             dossier, conditional, baseline_version="baseline-7",
             baseline_digest_sha256=BASELINE_DIGEST, baseline_assets=BASELINE,
         )
+
+
+def test_route_b_adapter_rejects_valid_change_target_missing_from_baseline():
+    dossier, review = _accepted_b5()
+    with pytest.raises(ImpactAssessmentError, match="absent from the supplied baseline"):
+        impact_input_from_route_b(
+            dossier, review, baseline_version="baseline-7",
+            baseline_digest_sha256=BASELINE_DIGEST,
+            baseline_assets=(ImpactAsset("different-asset", "service", "v1", "LOW"),),
+        )
+
+
+def test_route_c_adapter_rejects_existing_asset_missing_from_baseline():
+    dossier, review = _accepted_c1()
+    with pytest.raises(ImpactAssessmentError, match="absent from the supplied baseline"):
+        impact_input_from_route_c(
+            dossier, review, baseline_version="baseline-7",
+            baseline_digest_sha256=BASELINE_DIGEST,
+            baseline_assets=(ImpactAsset("different-asset", "service", "v1", "LOW"),),
+        )
