@@ -53,6 +53,9 @@ def compute_verification_plan_digest(
 ) -> str:
     if not isinstance(planned_cases, list) or not planned_cases:
         raise SpecificationVerificationReceiptError("planned verification cases must be non-empty")
+    artifact_digest = _sha(specification_artifact_content_digest_sha256, "specification_artifact_content_digest_sha256")
+    bundle_digest = _sha(source_bundle_digest_sha256, "source_bundle_digest_sha256")
+    spec_plan_digest = _sha(specification_plan_digest_sha256, "specification_plan_digest_sha256")
     case_ids = []
     normalized_cases = []
     for case in planned_cases:
@@ -85,9 +88,9 @@ def compute_verification_plan_digest(
         "request_id": request_id,
         "route": route,
         "specification_artifact_id": specification_artifact_id,
-        "specification_artifact_content_digest_sha256": specification_artifact_content_digest_sha256,
-        "source_bundle_digest_sha256": source_bundle_digest_sha256,
-        "specification_plan_digest_sha256": specification_plan_digest_sha256,
+        "specification_artifact_content_digest_sha256": artifact_digest,
+        "source_bundle_digest_sha256": bundle_digest,
+        "specification_plan_digest_sha256": spec_plan_digest,
         "planned_cases": normalized_cases,
         "runner_assignments": assignments,
     })
@@ -96,6 +99,8 @@ def compute_verification_plan_digest(
 def validate_specification_verification_receipt(receipt: Mapping[str, Any], *, artifact: Mapping[str, Any]) -> dict[str, Any]:
     if not isinstance(receipt, Mapping) or set(receipt) != _RECEIPT_FIELDS:
         raise SpecificationVerificationReceiptError("receipt fields do not match verification-execution-receipt.v1")
+    if receipt.get("contract") != RECEIPT_CONTRACT:
+        raise SpecificationVerificationReceiptError("receipt contract version is invalid")
     if not isinstance(artifact, Mapping):
         raise SpecificationVerificationReceiptError("source specification artifact is required")
     artifact_id = _text(artifact.get("artifact_id"), "artifact.artifact_id")

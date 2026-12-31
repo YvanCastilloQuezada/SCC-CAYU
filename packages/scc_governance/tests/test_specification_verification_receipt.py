@@ -123,3 +123,12 @@ def test_receipt_rejects_wrong_artifact_plan_identity(tmp_path):
     receipt["specification_plan_digest_sha256"] = "f" * 64
     with pytest.raises(ValidationError, match="specification plan digest"):
         store.record_specification_verification_receipt(receipt=receipt, submitted_by="cayu-specification")
+
+
+def test_receipt_rejects_wrong_contract_version(tmp_path):
+    store, receipt = _fixture(tmp_path)
+    receipt["contract"] = "scc.specification.verification-execution-receipt.v0"
+    with pytest.raises(ValidationError, match="contract version"):
+        store.record_specification_verification_receipt(
+            receipt=receipt, submitted_by="cayu-specification"
+        )
