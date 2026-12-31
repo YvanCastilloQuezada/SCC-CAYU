@@ -644,3 +644,5 @@ El Design Package tipado contiene exactamente los once tipos persistibles de Des
 Se incorpora publish_design_package_artifacts_from_scc: exige los once tipos y sus campos mínimos antes de escribir, calcula un digest común, publica mediante identidad workload, verifica readback y digest individual, y devuelve un manifiesto correlacionado. La API SCC permite los once tipos bajo design:submit y mantiene DRAFT como único estado de creación. El registro DESIGN_REVIEW_RECORD permanece PENDING; la revisión independiente y decisión SCC siguen separadas.
 
 Esto cierra el contrato de publicación del paquete completo cuando existan propuestas reales y evidencias. No declara generación automática de datos que todavía no hayan sido producidos por especialistas.
+
+El artefacto DESIGN_REVIEW_RECORD se publica al final y conserva dentro de su contenido el inventario/digest de los otros diez artefactos. Así, el manifiesto de composición queda persistido en SCC y puede recuperarse mediante readback; su estado sigue siendo PENDING y no representa una revisión independiente ya realizada.

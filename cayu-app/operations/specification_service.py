@@ -842,11 +842,25 @@ async def publish_design_package_artifacts_from_scc(*, project_id: str, request_
     submit, readback = getattr(client, "record_design_artifact", None), getattr(client, "get_design_artifact", None)
     if not callable(submit) or not callable(readback): raise SpecificationCoordinationError("SCC client must support typed design artifact submission and readback")
     published: list[dict[str, Any]] = []
-    for artifact_type in DESIGN_PACKAGE_ARTIFACT_FIELDS:
+    publication_order = [
+        artifact_type for artifact_type in DESIGN_PACKAGE_ARTIFACT_FIELDS
+        if artifact_type != "DESIGN_REVIEW_RECORD"
+    ] + ["DESIGN_REVIEW_RECORD"]
+    for artifact_type in publication_order:
         content = {**normalized[artifact_type],
             "project_id": project_id, "request_id": request_id, "route": route,
             "source_bundle_digest_sha256": bundle_digest,
             "design_package_contract": "cayu.specification.design-package.v1"}
+        if artifact_type == "DESIGN_REVIEW_RECORD":
+            content["package_manifest"] = {
+                "contract": "cayu.specification.design-package-manifest.v1",
+                "project_id": project_id,
+                "request_id": request_id,
+                "route": route,
+                "source_bundle_digest_sha256": bundle_digest,
+                "artifacts": list(published),
+            }
+            content["package_manifest_digest_sha256"] = _canonical_digest(content["package_manifest"])
         try:
             response = await submit({"project_id": project_id, "artifact_type": artifact_type, "content": content, "evidence_refs": normalized_refs})
             artifact_id = response.get("artifact_id") if isinstance(response, dict) else None

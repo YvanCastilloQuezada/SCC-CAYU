@@ -579,6 +579,12 @@ def test_full_design_package_publishes_eleven_typed_artifacts_and_verifies_readb
     assert receipt["independent_review_completed"] is False
     assert receipt["approval_granted"] is False and receipt["snapshot_created"] is False
     assert receipt["execution_authorized"] is False
+    review_record = next(item for item in receipt["artifacts"] if item["artifact_type"] == "DESIGN_REVIEW_RECORD")
+    persisted_review = client.artifacts[review_record["artifact_id"]]
+    assert len(persisted_review["content"]["package_manifest"]["artifacts"]) == 10
+    assert persisted_review["content"]["package_manifest_digest_sha256"] == _digest(
+        persisted_review["content"]["package_manifest"]
+    )
 
 
 def test_full_design_package_rejects_missing_type_before_first_write():
