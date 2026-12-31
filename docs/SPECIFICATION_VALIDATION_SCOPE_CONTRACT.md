@@ -165,3 +165,45 @@ complete-route adapters remain fail-closed. The next required increment is to
 bind the exact required section set and phase identity into the immutable
 Director plan and its digest, then validate the returned contribution against
 that plan before assembly/publication.
+
+
+## 9. Canonical Route A phase reconciliation — blocking correction
+
+A cross-check against `docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md` and
+`packages/opc_agents/src/opc_agents/phase_identity.py` found that the
+specification-context implementation's A6/A7 labels do not match the canonical
+12-phase route:
+
+- Canonical A6 is `scc_decision` / **Decisión SCC**.
+- Canonical A7 is `definition_planning` / **Definición y planificación**.
+- The current specification context assembler and service instead label A6
+  `DEFINICION_PRODUCTO_REQUISITOS` and A7
+  `DISENO_UX_UI_ARQUITECTURA`.
+
+This is a phase-ownership mismatch, not a naming-only discrepancy. A6 is the
+human SCC decision gate and must not be used as a CAYU requirements-production
+phase. Requirements, scope, UX/UI, architecture, ADRs and planning belong to
+the canonical A7 definition/planning package, subject to SCC's existing
+predecessor and review gates.
+
+Consequences:
+
+1. Do not implement or accept a phase-scoped A6 specification plan.
+2. Reconcile the SCC context envelope, lifecycle phase catalog, service,
+   artifact types and tests so the canonical A7 owns definition/planning work.
+3. Keep the A6 decision as an SCC-owned decision artifact/gate; CAYU specialist
+   output cannot substitute for or approve it.
+4. The A7 context contract must bind the canonical identity
+   `route_a.canonical.a7.v1` and `route_a.canonical.v1`, not infer phase
+   identity from ordinal alone.
+5. A7's allowed section set must be supplied by an authoritative SCC phase
+   contract. The current envelope does not contain a typed required-section
+   contract, so no A7 section set is asserted by this increment.
+6. Keep A8 Snapshot/authorization closed until A7's full definition package is
+   accepted by SCC.
+
+This finding supersedes the earlier assumption in sections 2–5 that the
+requirements specification could be treated as A6. No implementation status
+should describe A6 requirements publication as canonical Route A conformance.
+
+**Status:** confirmed source-level mismatch; code reconciliation pending.
