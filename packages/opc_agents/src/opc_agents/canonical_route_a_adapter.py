@@ -149,6 +149,50 @@ def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
     raise CanonicalRouteAAdapterError("canonical Route A adapter supports A1-A7 only")
 
 
+
+def resolve_canonical_route_a_decision(
+    governance_store: Any,
+    *,
+    credential: str,
+    decision_id: str,
+    project_id: str,
+    request_id: str,
+    dossier_digest_sha256: str,
+) -> CanonicalRouteAEvidence:
+    """Resolve A6 from SCC's authoritative decision store, never caller claims.
+
+    SQLiteGovernanceStore.authorize_transition authenticates the human principal,
+    verifies the stored decision digest, and matches the exact route/stage/scope.
+    The canonical A6 identity is passed explicitly so historical A6 decisions
+    cannot be mistaken for this semantic phase.
+    """
+    if governance_store is None or not callable(
+        getattr(governance_store, "authorize_transition", None)
+    ):
+        raise CanonicalRouteAAdapterError("A6 requires the authoritative SCC governance store")
+    try:
+        identity = canonical_route_a(6)
+        record = governance_store.authorize_transition(
+            credential=_required_text(credential, "credential"),
+            decision_id=_required_text(decision_id, "decision_id"),
+            project_id=_required_text(project_id, "project_id"),
+            request_id=_required_text(request_id, "request_id"),
+            route="A", stage=6,
+            dossier_digest_sha256=_validate_digest(
+                dossier_digest_sha256, "dossier_digest_sha256"
+            ),
+            phase_id=identity.phase_id,
+            sequence_id=identity.sequence_id,
+        )
+    except Exception as exc:
+        raise CanonicalRouteAAdapterError(
+            f"A6 SCC authoritative decision resolution failed: {exc}"
+        ) from exc
+    if getattr(record, "actor_type", None) != "HUMAN" or getattr(record, "decision", None) != "APPROVED":
+        raise CanonicalRouteAAdapterError("A6 requires an approved human SCC decision")
+    return adapt_canonical_route_a_phase(6, record)
+
+
 def adapt_canonical_route_a_phase(stage: int, evidence: Any) -> CanonicalRouteAEvidence:
     """Validate and bind typed evidence to the semantic canonical phase identity."""
     if isinstance(stage, bool) or not isinstance(stage, int) or stage not in _BINDING_BY_STAGE:
