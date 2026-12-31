@@ -77,21 +77,24 @@ def test_e2e_tampered_dossier_detection():
     """
     dossier_original = {
         'dossier_id': 'E2E-TAMPER-001',
+        'project_id': 'PRJ-TAMPER',
         'content': 'Original secure content'
     }
-    
+
     service = DossierIntegrityService(operator_id='e2e:auditor')
-    seal1 = service.seal_dossier(dossier_original, 'PRJ-TAMPER')
-    
-    # Manipular el contenido
+    seal = service.seal_dossier(dossier_original, 'PRJ-TAMPER')
+
+    # El contenido original debe verificar contra el sello conservado.
+    assert service.verify_seal(dossier_original, seal) is True
+
+    # Manipular el contenido después del sellado, sin generar un sello nuevo.
     dossier_tampered = {
         'dossier_id': 'E2E-TAMPER-001',
+        'project_id': 'PRJ-TAMPER',
         'content': 'TAMPERED MALICIOUS CONTENT'
     }
-    
-    seal2 = service.seal_dossier(dossier_tampered, 'PRJ-TAMPER', previous_dossier_id=seal1.dossier_id)
-    
-    # El hash de contenido DEBE ser diferente
-    assert seal1.content_digest_sha256 != seal2.content_digest_sha256, "El hash de contenido debe cambiar al manipular"
-    # La cadena criptográfica DEBE ser diferente
-    assert seal1.chain_digest_sha256 != seal2.chain_digest_sha256, "La cadena debe romperse al manipular"
+
+    # La verificación debe detectar la alteración contra el sello original.
+    assert service.verify_seal(dossier_tampered, seal) is False
+    assert service.compute_content_digest(dossier_original) == seal.content_digest_sha256
+    assert service.compute_content_digest(dossier_tampered) != seal.content_digest_sha256
