@@ -3,8 +3,8 @@ name: Tests
 # A PR branch push also emits a pull_request event. Keep only one active suite
 # for that PR/ref instead of running the same four jobs twice.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: false
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
 
 on:
   pull_request:
@@ -15,7 +15,9 @@ on:
   push:
     paths-ignore:
       - '**/*.md'
-    branches: [main, feature/cayu-app-e2e, 'integration/**', 'architecture/**', 'feat/**']
+    # Feature branches with an open PR are validated by pull_request only.
+    # Keep push CI for main and the standalone CAYU E2E branch.
+    branches: [main, feature/cayu-app-e2e]
 
 jobs:
   opc-agents:
