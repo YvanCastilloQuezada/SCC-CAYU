@@ -203,6 +203,8 @@ def create_app(
                     raise NotFoundError("Cockpit project route not found")
                 if f"cockpit:project:{project_id}:read" not in principal.permissions:
                     raise AuthorizationError("principal lacks read permission for this project")
+                if any(len(values) != 1 for values in query.values()):
+                    raise ValidationError("duplicate cockpit query parameter")
                 if query and set(query) - {"task_limit", "operation_limit"}:
                     raise ValidationError("unsupported cockpit query parameter")
                 raw_limit = query.get("task_limit", ["50"])[0]
