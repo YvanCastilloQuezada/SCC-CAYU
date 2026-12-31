@@ -11,8 +11,10 @@ PLAN_CONTRACT = "scc.specification.verification-plan.v1"
 LINK_CONTRACT = "scc.specification.verification-link.v1"
 _SHA = re.compile(r"[0-9a-f]{64}")
 _REQ = re.compile(r"[A-Z][A-Z0-9]*-[0-9]{3,}")
-_CASE_FIELDS = {"test_case_id","project_id","request_id","route","requirement_id","contribution_digest_sha256","acceptance_criterion","verification_method"}
-_LINK_FIELDS = {"contract","verification_id","project_id","request_id","route","requirement_id","contribution_digest_sha256","task_id","test_case_id","runtime_execution_id","executor_id","claim_generation","artifact_store_id","artifact_id","evidence_digest_sha256","execution_identity_verified","terminal_status","artifact_readback_verified","result","verification_link_digest_sha256"}
+_CASE_REQUIRED_FIELDS = {"test_case_id","project_id","request_id","route","requirement_id","contribution_digest_sha256","acceptance_criterion","verification_method"}
+_CASE_OPTIONAL_FIELDS = {"section_id"}
+_LINK_REQUIRED_FIELDS = {"contract","verification_id","project_id","request_id","route","requirement_id","contribution_digest_sha256","task_id","test_case_id","runtime_execution_id","executor_id","claim_generation","artifact_store_id","artifact_id","evidence_digest_sha256","execution_identity_verified","terminal_status","artifact_readback_verified","result","verification_link_digest_sha256"}
+_LINK_OPTIONAL_FIELDS = {"section_id"}
 _RECEIPT_FIELDS = {"contract","project_id","request_id","route","specification_artifact_id","specification_artifact_content_digest_sha256","source_bundle_digest_sha256","specification_plan_digest_sha256","verification_plan_digest_sha256","runner_assignments","planned_case_count","completed_case_count","verification_execution_status","verification_links","covered_requirement_ids","uncovered_requirement_ids","all_cases_passed_with_verified_evidence","scc_review_status","approval_granted","snapshot_created","execution_authorized"}
 
 
@@ -42,7 +44,10 @@ def _sha(value: Any, field: str) -> str:
 
 
 def compute_verification_link_digest(link: Mapping[str, Any]) -> str:
-    return sha256_digest({key: value for key, value in link.items() if key != "verification_link_digest_sha256"})
+    payload = {key: value for key, value in link.items() if key != "verification_link_digest_sha256"}
+    if payload.get("section_id") in (None, ""):
+        payload.pop("section_id", None)
+    return sha256_digest(payload)
 
 
 def compute_verification_plan_digest(
@@ -59,9 +64,16 @@ def compute_verification_plan_digest(
     case_ids = []
     normalized_cases = []
     for case in planned_cases:
-        if not isinstance(case, Mapping) or set(case) != _CASE_FIELDS:
+        if (
+            not isinstance(case, Mapping)
+            or not _CASE_REQUIRED_FIELDS.issubset(case)
+            or set(case) - _CASE_REQUIRED_FIELDS - _CASE_OPTIONAL_FIELDS
+        ):
             raise SpecificationVerificationReceiptError("planned case fields do not match test-case.v1")
-        item = dict(case)
+        item = {key: case[key] for key in _CASE_REQUIRED_FIELDS}
+        section_id = case.get("section_id", "")
+        if section_id not in (None, ""):
+            item["section_id"] = _text(section_id, "case.section_id")
         for field in ("test_case_id","project_id","request_id","route","requirement_id","acceptance_criterion","verification_method"):
             item[field] = _text(item[field], f"case.{field}")
         item["contribution_digest_sha256"] = _sha(item["contribution_digest_sha256"], "case.contribution_digest_sha256")
@@ -144,9 +156,17 @@ def validate_specification_verification_receipt(receipt: Mapping[str, Any], *, a
         raise SpecificationVerificationReceiptError("verification links must cover every planned case")
     normalized_links = []
     for raw in links:
-        if not isinstance(raw,Mapping) or set(raw) != _LINK_FIELDS or raw.get("contract") != LINK_CONTRACT:
+        if (
+            not isinstance(raw, Mapping)
+            or not _LINK_REQUIRED_FIELDS.issubset(raw)
+            or set(raw) - _LINK_REQUIRED_FIELDS - _LINK_OPTIONAL_FIELDS
+            or raw.get("contract") != LINK_CONTRACT
+        ):
             raise SpecificationVerificationReceiptError("verification link contract/fields are invalid")
-        link = dict(raw)
+        link = {key: raw[key] for key in _LINK_REQUIRED_FIELDS}
+        section_id = raw.get("section_id", "")
+        if section_id not in (None, ""):
+            link["section_id"] = _text(section_id, "link.section_id")
         for field in ("verification_id","project_id","request_id","route","requirement_id","task_id","test_case_id","runtime_execution_id","executor_id","artifact_store_id","artifact_id"):
             link[field] = _text(link[field],f"link.{field}")
         for field in ("contribution_digest_sha256","evidence_digest_sha256","verification_link_digest_sha256"):
@@ -166,8 +186,14 @@ def validate_specification_verification_receipt(receipt: Mapping[str, Any], *, a
         if compute_verification_link_digest(link) != link["verification_link_digest_sha256"]:
             raise SpecificationVerificationReceiptError("verification link digest mismatch")
         case = case_by_id.get(link["test_case_id"])
-        if case is None or (link["project_id"],link["request_id"],link["route"],link["requirement_id"],link["contribution_digest_sha256"]) != (
-            project_id,request_id,route,case["requirement_id"],case["contribution_digest_sha256"]
+        if case is None or (
+            link["project_id"], link["request_id"], link["route"],
+            link["requirement_id"], link["contribution_digest_sha256"],
+            link.get("section_id", ""),
+        ) != (
+            project_id, request_id, route,
+            case["requirement_id"], case["contribution_digest_sha256"],
+            case.get("section_id", ""),
         ):
             raise SpecificationVerificationReceiptError("verification link is detached from its planned case")
         normalized_links.append(link)

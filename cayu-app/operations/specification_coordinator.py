@@ -245,9 +245,10 @@ def _bundle_payload(
                 request_id=contribution.request_id,
                 route=contribution.route,
                 contribution_digest_sha256=contribution.digest_sha256,
+                default_section_id=contribution.scope,
             )
         )
-    verification_cases = [asdict(case) for case in typed_verification_cases]
+    verification_cases = [case.canonical_payload() for case in typed_verification_cases]
     normalized_traceability = _normalize_task_traceability(
         bundle, typed_verification_cases, task_traceability,
     )
@@ -735,7 +736,7 @@ async def execute_planned_specification_verifications(
         if runner_id != service_contract_runner_id(case_id):
             raise SpecificationCoordinationError(f"runner assignment is not deterministic for {case_id}")
 
-    planned_case_payloads = [asdict(case) for case in planned_cases]
+    planned_case_payloads = [case.canonical_payload() for case in planned_cases]
     try:
         verification_plan_digest = compute_verification_plan_digest(
             project_id=project_id,
@@ -793,7 +794,11 @@ async def execute_planned_specification_verifications(
                 f"verification task {task_id} did not complete successfully"
             )
         task_input = getattr(task, "input", None)
-        if not isinstance(task_input, Mapping) or task_input.get("runner_id") != runner_assignments[case.test_case_id]:
+        if (
+            not isinstance(task_input, Mapping)
+            or task_input.get("runner_id") != runner_assignments[case.test_case_id]
+            or task_input.get("section_id", "") != case.section_id
+        ):
             raise SpecificationCoordinationError(
                 f"verification task {task_id} did not retain its approved runner assignment"
             )
@@ -808,6 +813,7 @@ async def execute_planned_specification_verifications(
             or result.get("request_id") != request_id
             or result.get("route") != route
             or result.get("requirement_id") != case.requirement_id
+            or result.get("section_id", "") != case.section_id
             or result.get("contribution_digest_sha256") != case.contribution_digest_sha256
             or result.get("artifact_readback_verified") is not True
         ):
@@ -822,7 +828,7 @@ async def execute_planned_specification_verifications(
         link_fields = {field.name for field in fields(SpecificationVerificationLink)}
         try:
             link = SpecificationVerificationLink(**{
-                name: raw_link[name] for name in link_fields
+                name: raw_link[name] for name in link_fields if name in raw_link
             })
         except Exception as exc:
             raise SpecificationCoordinationError(
@@ -835,6 +841,7 @@ async def execute_planned_specification_verifications(
             or link.request_id != request_id
             or link.route != route
             or link.requirement_id != case.requirement_id
+            or link.section_id != case.section_id
             or link.contribution_digest_sha256 != case.contribution_digest_sha256
             or result.get("verification_link_digest_sha256") != link.digest_sha256
         ):

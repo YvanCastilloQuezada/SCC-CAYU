@@ -27,6 +27,7 @@ def _case_from_input(raw: Mapping[str, Any]) -> SpecificationTestCase:
         route=raw["route"],requirement_id=raw["requirement_id"],
         contribution_digest_sha256=raw["contribution_digest_sha256"],
         acceptance_criterion=raw["acceptance_criterion"],verification_method=raw["verification_method"],
+        section_id=raw.get("section_id", ""),
     )
 
 def specification_verification_task_handler(app: CayuApp, registry: SpecificationVerificationRunnerRegistry):

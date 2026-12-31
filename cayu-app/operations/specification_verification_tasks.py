@@ -16,6 +16,7 @@ SPECIFICATION_VERIFICATION_INPUT_SCHEMA: dict[str, Any] = {
         "request_id":{"type":"string","minLength":1,"maxLength":256},
         "route":{"type":"string","enum":["A","B","C"]},
         "requirement_id":{"type":"string","pattern":"^[A-Z][A-Z0-9]*-[0-9]{3,}$"},
+        "section_id":{"type":"string","minLength":1,"maxLength":128},
         "contribution_digest_sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"},
         "test_case_id":{"type":"string","minLength":1,"maxLength":256},
         "acceptance_criterion":{"type":"string","minLength":1,"maxLength":8192},
@@ -44,6 +45,8 @@ async def create_specification_verification_task(app: CayuApp, *, case: Specific
         "test_case_id":case.test_case_id,"acceptance_criterion":case.acceptance_criterion,
         "verification_method":case.verification_method,"runner_id":runner_id,
     }
+    if case.section_id:
+        task_input["section_id"] = case.section_id
     task_id = "specv_" + hashlib.sha256(f"{case.project_id}:{case.request_id}:{case.route}:{case.test_case_id}".encode()).hexdigest()[:32]
     existing = await app.task_store.load_task(task_id)
     if existing is not None:

@@ -6,7 +6,7 @@ acceptance criterion and verification method.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 import hashlib
 import json
 import re
@@ -37,6 +37,7 @@ class SpecificationTestCase:
     contribution_digest_sha256: str
     acceptance_criterion: str
     verification_method: str
+    section_id: str = ""
 
     CONTRACT = "scc.specification.test-case.v1"
 
@@ -54,6 +55,16 @@ class SpecificationTestCase:
             self.contribution_digest_sha256
         ):
             raise SpecificationTestCaseError("contribution_digest_sha256 must be lowercase SHA-256")
+        if not isinstance(self.section_id, str):
+            raise SpecificationTestCaseError("section_id must be a string")
+        object.__setattr__(self, "section_id", self.section_id.strip())
+
+    def canonical_payload(self) -> dict[str, object]:
+        payload = asdict(self)
+        if not payload["section_id"]:
+            payload.pop("section_id")
+        return payload
+
 
 
 def derive_specification_test_cases(
@@ -63,6 +74,7 @@ def derive_specification_test_cases(
     request_id: str,
     route: str,
     contribution_digest_sha256: str,
+    default_section_id: str | None = None,
 ) -> tuple[SpecificationTestCase, ...]:
     """Derive one deterministic case per acceptance criterion; fail closed.
 
@@ -77,6 +89,10 @@ def derive_specification_test_cases(
         contribution_digest_sha256
     ):
         raise SpecificationTestCaseError("contribution_digest_sha256 must be lowercase SHA-256")
+    default_section = (
+        _required(default_section_id, "default_section_id")
+        if default_section_id is not None else ""
+    )
 
     cases: list[SpecificationTestCase] = []
     seen: set[str] = set()
@@ -89,6 +105,12 @@ def derive_specification_test_cases(
         if not _REQUIREMENT_ID.fullmatch(requirement_id):
             raise SpecificationTestCaseError("requirement_id is not a stable typed ID")
         method = _required(get("verification_method"), f"{requirement_id}.verification_method")
+        raw_section_id = get("section_id")
+        section_id = (
+            _required(raw_section_id, f"{requirement_id}.section_id")
+            if isinstance(raw_section_id, str) and raw_section_id.strip()
+            else default_section
+        )
         criteria = get("acceptance_criteria")
         if not isinstance(criteria, (list, tuple)) or not criteria:
             raise SpecificationTestCaseError(
@@ -106,6 +128,8 @@ def derive_specification_test_cases(
                 "acceptance_criterion": criterion,
                 "verification_method": method,
             }
+            if section_id:
+                identity["section_id"] = section_id
             canonical = json.dumps(identity, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
             suffix = hashlib.sha256(canonical.encode("utf-8")).hexdigest()[:16]
             case_id = f"SPEC-{requirement_id}-{index:03d}-{suffix}"
@@ -121,6 +145,7 @@ def derive_specification_test_cases(
                 contribution_digest_sha256=contribution_digest_sha256,
                 acceptance_criterion=criterion,
                 verification_method=method,
+                section_id=section_id,
             ))
     if not cases:
         raise SpecificationTestCaseError("no verification cases could be derived")
@@ -221,6 +246,8 @@ def build_service_contract_runner_registry_from_environment(
                 "expected_status": expected_status,
                 "base_host": parsed_base.hostname,
             }
+            if case.section_id:
+                evidence["section_id"] = case.section_id
             url = base_url.rstrip("/") + path
             request = urllib.request.Request(url, method=method, headers={"Accept": "application/octet-stream"})
             try:
@@ -391,7 +418,7 @@ def build_specification_verification_task_result(
         raise SpecificationTestCaseError("claim_generation must be a positive integer")
     if outcome.result in {"PASS", "FAIL"} and outcome.terminal_status != "SUCCEEDED":
         raise SpecificationTestCaseError("PASS/FAIL require SUCCEEDED terminal status")
-    return {
+    result = {
         "contract": "scc.specification.verification-task-result.v1",
         "project_id": case.project_id,
         "request_id": case.request_id,
@@ -406,3 +433,6 @@ def build_specification_verification_task_result(
         "terminal_status": outcome.terminal_status,
         "result": outcome.result,
     }
+    if case.section_id:
+        result["section_id"] = case.section_id
+    return result

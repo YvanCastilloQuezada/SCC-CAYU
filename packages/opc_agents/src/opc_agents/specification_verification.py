@@ -48,6 +48,7 @@ class SpecificationVerificationLink:
     terminal_status: str
     artifact_readback_verified: bool
     result: str
+    section_id: str = ""
 
     CONTRACT = "scc.specification.verification-link.v1"
 
@@ -76,6 +77,9 @@ class SpecificationVerificationLink:
             raise SpecificationVerificationError("terminal_status must be a recognized terminal status")
         if not isinstance(self.result, str) or self.result not in {"PASS", "FAIL", "BLOCKED"}:
             raise SpecificationVerificationError("result must be PASS, FAIL or BLOCKED")
+        if not isinstance(self.section_id, str):
+            raise SpecificationVerificationError("section_id must be a string")
+        object.__setattr__(self, "section_id", self.section_id.strip())
 
     @property
     def satisfies_requirement(self) -> bool:
@@ -88,7 +92,10 @@ class SpecificationVerificationLink:
         )
 
     def canonical_payload(self) -> dict:
-        return asdict(self)
+        payload = asdict(self)
+        if not payload["section_id"]:
+            payload.pop("section_id")
+        return payload
 
     @property
     def digest_sha256(self) -> str:
@@ -196,6 +203,7 @@ def validate_verification_case_links(
         case = cases_by_id[test_case_id]
         if (
             item.requirement_id != case.requirement_id
+            or item.section_id != case.section_id
             or item.contribution_digest_sha256 != case.contribution_digest_sha256
             or (item.project_id, item.request_id, item.route)
             != (case.project_id, case.request_id, case.route)
@@ -293,6 +301,10 @@ def build_specification_verification_link(
         "result": task_result["result"],
         "evidence_digest_sha256": evidence_digest,
     }
+    if planned_case.section_id:
+        readback_fields["section_id"] = planned_case.section_id
+        if task_result.get("section_id") != planned_case.section_id:
+            raise SpecificationVerificationError("task_result section_id differs from the immutable planned case")
     for field, value in readback_fields.items():
         if metadata.get(field) != value:
             raise SpecificationVerificationError(
@@ -324,6 +336,7 @@ def build_specification_verification_link(
         terminal_status=task_result.get("terminal_status"),
         artifact_readback_verified=True,
         result=task_result.get("result"),
+        section_id=planned_case.section_id,
     )
 
 
@@ -389,6 +402,8 @@ async def persist_specification_verification_evidence(
     metadata_payload = {
         field: task_result[field] for field in required_fields
     }
+    if task_result.get("section_id"):
+        metadata_payload["section_id"] = _required(task_result["section_id"], "section_id")
     metadata_payload["evidence_digest_sha256"] = evidence_digest
     stored = await artifact_store.put_bytes(
         evidence_content,
