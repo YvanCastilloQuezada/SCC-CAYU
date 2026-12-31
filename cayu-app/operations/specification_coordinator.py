@@ -761,6 +761,8 @@ async def execute_planned_specification_verifications(
         if not isinstance(task_id, str) or not task_id.strip():
             raise SpecificationCoordinationError("CAYU verification task creation returned no task ID")
         task_by_case[case.test_case_id] = task_id
+    if len(set(task_by_case.values())) != len(task_by_case):
+        raise SpecificationCoordinationError("CAYU returned duplicate verification task IDs")
 
     deadline = time.monotonic() + timeout_seconds
     pending = set(task_by_case.values())
@@ -778,7 +780,6 @@ async def execute_planned_specification_verifications(
             await asyncio.sleep(poll_interval_seconds)
 
     links: list[SpecificationVerificationLink] = []
-    tasks_by_id = {task_id: case_id for case_id, task_id in task_by_case.items()}
     for case in planned_cases:
         task_id = task_by_case[case.test_case_id]
         task = await app.task_store.load_task(task_id)
