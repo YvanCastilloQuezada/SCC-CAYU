@@ -111,3 +111,20 @@ Pruebas añadidas en `packages/opc_agents/tests/test_impact_artifacts.py`:
 Estado: código y pruebas publicados; ejecución local/CI pendiente. No declarar
 P3 completo hasta que las pruebas específicas pasen y el registro QCID quede
 integrado con el flujo real de revisión.
+
+
+### Registro de publicación en QCID
+
+Se añadió `record_impact_assessment_qcid`, que registra la publicación
+verificada en el `QualityDirectorStore` ya existente de SCC. Solo acepta un
+resultado de publicación con `readback_verified=true` y comprueba que los
+digests del informe y del baseline coincidan con el informe P3 entregado.
+
+Este registro es evidencia append-only de que el informe se publicó y se leyó
+de vuelta. **No es** una verificación independiente de las evidencias de origen,
+ni una aprobación del análisis, ni una aceptación de la fase. No se ha añadido
+un nuevo store ni una tabla específica para P3.
+
+Se añadió una prueba que crea el proyecto en SQLite SCC, publica el informe en
+ArtifactStore y registra el resultado en QCID. La ejecución de esta prueba
+también permanece pendiente de CI/local.
