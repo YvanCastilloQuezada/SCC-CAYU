@@ -1,0 +1,135 @@
+"""Durable ArtifactStore publication and exact read-back for P3 reports.
+
+The ArtifactStore remains CAYU-owned. This adapter creates no SCC database,
+artifact registry, or alternate persistence layer.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from typing import Any
+
+from cayu.artifacts import ArtifactScope
+
+from .impact_analysis import ImpactAssessment, ImpactAssessmentError, verify_impact_assessment
+
+
+class ImpactArtifactError(RuntimeError):
+    """Raised when a P3 report cannot be durably published or verified."""
+
+
+async def persist_impact_assessment(
+    artifact_store: Any,
+    assessment: ImpactAssessment,
+    *,
+    environment_name: str,
+) -> dict[str, Any]:
+    """Publish one deterministic P3 report and verify exact ArtifactStore read-back.
+
+    Artifact identity is stable for project/request/baseline. A changed report
+    for that identity must conflict rather than overwrite the prior evidence.
+    """
+    if artifact_store is None:
+        raise ImpactArtifactError("CAYU ArtifactStore is required")
+    if not isinstance(environment_name, str) or not environment_name.strip():
+        raise ValueError("environment_name must be a non-empty string")
+    if not verify_impact_assessment(assessment):
+        raise ImpactAssessmentError("impact assessment digest or structure is invalid")
+
+    payload = {
+        "contract": assessment.contract,
+        "contract_version": assessment.contract_version,
+        "project_id": assessment.project_id,
+        "request_id": assessment.request_id,
+        "baseline_version": assessment.baseline_version,
+        "baseline_digest_sha256": assessment.baseline_digest_sha256,
+        "snapshot_id": assessment.snapshot_id,
+        "snapshot_digest_sha256": assessment.snapshot_digest_sha256,
+        "direct_asset_ids": list(assessment.direct_asset_ids),
+        "impacted_asset_ids": list(assessment.impacted_asset_ids),
+        "change_impacts": list(assessment.change_impacts),
+        "dependency_edges": [list(edge) for edge in assessment.dependency_edges],
+        "evidence_refs": list(assessment.evidence_refs),
+        "evidence_status": assessment.evidence_status,
+        "risk_level": assessment.risk_level,
+        "risk_flags": list(assessment.risk_flags),
+        "human_review_required": assessment.human_review_required,
+        "execution_authorized": assessment.execution_authorized,
+        "funding_authorized": assessment.funding_authorized,
+        "external_actions_authorized": assessment.external_actions_authorized,
+        "digest_sha256": assessment.digest_sha256,
+    }
+    content = json.dumps(
+        payload, ensure_ascii=False, sort_keys=True,
+        separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")
+    content_digest = hashlib.sha256(content).hexdigest()
+    identity = (
+        f"{assessment.project_id}:{assessment.request_id}:"
+        f"{assessment.baseline_version}:{assessment.baseline_digest_sha256}"
+    ).encode("utf-8")
+    artifact_id = "p3_" + hashlib.sha256(identity).hexdigest()[:32]
+
+    metadata = await artifact_store.put_bytes(
+        content,
+        artifact_id=artifact_id,
+        filename="impact-assessment.json",
+        content_type="application/json",
+        scope=ArtifactScope.ENVIRONMENT,
+        environment_name=environment_name,
+        agent_name="scc-native-impact-assessment",
+        metadata={
+            "contract": assessment.contract,
+            "project_id": assessment.project_id,
+            "request_id": assessment.request_id,
+            "baseline_version": assessment.baseline_version,
+            "baseline_digest_sha256": assessment.baseline_digest_sha256,
+            "snapshot_id": assessment.snapshot_id,
+            "snapshot_digest_sha256": assessment.snapshot_digest_sha256,
+            "impact_digest_sha256": assessment.digest_sha256,
+            "content_digest_sha256": content_digest,
+            "evidence_status": assessment.evidence_status,
+            "human_review_required": True,
+            "execution_authorized": False,
+            "funding_authorized": False,
+            "external_actions_authorized": False,
+        },
+    )
+    if metadata.id != artifact_id or metadata.size_bytes != len(content):
+        raise ImpactArtifactError("ArtifactStore returned inconsistent P3 metadata")
+
+    readback = await artifact_store.read_bytes(artifact_id, max_bytes=len(content) + 1)
+    if readback.truncated or readback.content != content:
+        raise ImpactArtifactError("P3 ArtifactStore read-back differs from published bytes")
+    if hashlib.sha256(readback.content).hexdigest() != content_digest:
+        raise ImpactArtifactError("P3 ArtifactStore read-back content digest mismatch")
+    stored = readback.metadata
+    if stored.id != artifact_id or stored.metadata.get("impact_digest_sha256") != assessment.digest_sha256:
+        raise ImpactArtifactError("P3 ArtifactStore read-back identity or report digest mismatch")
+    if stored.metadata.get("baseline_digest_sha256") != assessment.baseline_digest_sha256:
+        raise ImpactArtifactError("P3 ArtifactStore read-back baseline binding mismatch")
+
+    return {
+        "artifact_id": artifact_id,
+        "store_id": artifact_store.id,
+        "storage_kind": getattr(artifact_store, "storage_kind", "unknown"),
+        "filename": metadata.filename,
+        "content_type": metadata.content_type,
+        "size_bytes": metadata.size_bytes,
+        "content_digest_sha256": content_digest,
+        "impact_digest_sha256": assessment.digest_sha256,
+        "baseline_digest_sha256": assessment.baseline_digest_sha256,
+        "snapshot_id": assessment.snapshot_id,
+        "snapshot_digest_sha256": assessment.snapshot_digest_sha256,
+        "scope": ArtifactScope.ENVIRONMENT.value,
+        "environment_name": environment_name,
+        "readback_verified": True,
+        "evidence_status": assessment.evidence_status,
+        "human_review_required": True,
+        "execution_authorized": False,
+        "funding_authorized": False,
+        "external_actions_authorized": False,
+    }
+
+
+__all__ = ["ImpactArtifactError", "persist_impact_assessment"]
