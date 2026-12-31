@@ -71,3 +71,17 @@ Initial routes may be mounted under the existing SCC server only after canonical
 The existing cockpit/app.js contains browser-local state and explicit No conectado source indicators. cockpit/README.md states that project creation and copilot intent are local-only. No live adapter is claimed by this contract.
 
 **P9 acceptance remains open** until server-side authenticated adapters, negative tests, readback against canonical sources and UI freshness/error states are implemented and demonstrated on the same commit.
+ 
+## 8. Implemented server boundary increment — 2026-12-31
+
+The SCC API now exposes `GET /v1/cockpit/projects/{project_id}` as a read-only project workspace projection. It:
+- requires the existing trusted `principal_resolver`;
+- requires the exact project-scoped permission `cockpit:project:{project_id}:read`;
+- reads project and bounded task data from the canonical SCC SQLiteStore;
+- returns contract version, source system, resource identity, observation time and freshness;
+- rejects unknown query parameters and task limits outside 1–100;
+- performs no writes and does not create approvals, snapshots or execution authorizations.
+
+Regression tests cover missing principal, project-scope denial, successful canonical readback and bounded pagination.
+
+**Remaining P9 work:** the browser cockpit is not yet wired to this endpoint; the current deployment does not establish a browser session-to-SCC trusted principal bridge. CAYU task/worker, artifact/receipt, audit and telemetry projections are not yet exposed through this read model. Do not deploy the browser UI with a privileged bearer token or store such a token in browser storage. P9 remains PARTIAL until the existing operator identity boundary can safely call this API and remaining source projections are implemented and tested.
