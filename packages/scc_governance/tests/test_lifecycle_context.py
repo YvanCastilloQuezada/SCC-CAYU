@@ -458,7 +458,7 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         progress["progress_digest"] = self.assembler._digest(progress)
         with self.assertRaisesRegex(LifecycleContextError, "scope is invalid"):
             self.assemble(
-                route_context={"route_id": "A", "route_phase_id": "ESPECIFICACION_LINEA_BASE", "enterprise_stage": 8},
+                route_context={"route_id": "A", "route_phase_id": "SNAPSHOT_AUTORIZACION", "enterprise_stage": 8},
                 route_progress=progress,
             )
 
