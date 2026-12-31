@@ -3939,3 +3939,45 @@ Se ejecutó la verificación operativa real del worker de especificaciones en el
 **Lecciones:**
 
 - Primer `BLOCKED`: `Connection refused`. Segundo: `SSLCertVerificationError`. Corregido con `mkcert` (CA local en el almacén de confianza del sistema). No se usó HTTP ni un opener sin verificación de certificado.
+
+
+## 2026-12-31 — CI exact-head cerrado y endurecimiento P9
+
+### Identidad de la revisión
+
+- PR: [#82](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/82), abierta, Draft, no fusionada.
+- Rama: `feat/p1-p10-world-class-foundation`.
+- SHA validado: `d730e011835c76d304d948add9086e1f9d351b10`.
+
+### CI asociado al SHA exacto
+
+Los tres workflows `pull_request` asociados a este SHA finalizaron con conclusión `success`:
+
+| Workflow | Run ID | Resultado |
+|---|---:|---|
+| Tests | 53044102367 | SUCCESS |
+| P8 Continuous Quality Gates | 53044102350 | SUCCESS |
+| Security checks | 53044102404 | SUCCESS |
+
+En Tests finalizaron correctamente los jobs SCC Governance, CAYU App (incluidos `pytest`, `cayu check` y pruebas OPC ArtifactStore), SCC Container y OPC Agents. P8 completó Ruff lint/format, controles estructurales P10, pruebas de contratos de prompts, generación CycloneDX y validación contra el esquema oficial. Security completó Bandit de alta severidad y auditoría de dependencias bloqueadas.
+
+**Alcance:** esto acredita CI automatizado en el SHA indicado. No acredita E2E empresarial SCC HTTP → CAYU HTTP → worker nativo → recibo/ArtifactStore → readback/reconciliación, ni inferencia real con los nueve especialistas.
+
+### P9 — endurecimiento de lectura
+
+Se añadió rechazo explícito de parámetros query duplicados en el endpoint de lectura de cockpit. La regresión usa `task_limit=10&task_limit=100` y espera `400 Bad Request`. Esto evita que una petición ambigua sea interpretada usando silenciosamente un único valor.
+
+- Implementación: commit `ab6f3432edb73061d17eeae83071389413965d5f`.
+- Prueba: commit `d730e011835c76d304d948add9086e1f9d351b10`.
+- La suite completa SCC Governance y el workflow Tests terminaron SUCCESS en el SHA validado.
+
+**Límite P9 preservado:** `cockpit/app.js` sigue siendo prototipo local. El despliegue no proporciona un proveedor/verificador de identidad humana ni un puente confiable de sesión de navegador a `AuthenticatedPrincipal`. No se debe conectar el navegador con tokens privilegiados ni aceptar un principal declarado por el cliente. Las proyecciones CAYU de workers, recibos, artefactos y telemetría tampoco se consideran expuestas por el endpoint SCC de proyecto.
+
+### Estado de aceptación
+
+- P8: gates CI validados en este SHA; la cobertura/umbrales y la evidencia de ejecución productiva siguen sujetas a sus contratos de aceptación.
+- P9: PARTIAL; endpoint SCC de lectura validado, integración de navegador bloqueada por identidad humana confiable y proyecciones adicionales pendientes.
+- P7: PARTIAL; no existe en esta evidencia una corrida live completa de nueve especialistas y once artefactos.
+- P10: PREPARED / NOT ASSESSED; no existe evaluación independiente firmada.
+- E2E empresarial: pendiente. No habilitar producción, Snapshot, autorización adicional ni merge por este resultado.
+
