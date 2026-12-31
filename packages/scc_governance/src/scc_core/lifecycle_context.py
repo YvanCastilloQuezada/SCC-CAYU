@@ -21,6 +21,7 @@ from .project_director import ProjectDirectorStore
 from .project_memory import ProjectMemoryStore
 from .store import SQLiteStore
 from .lifecycle_stages import LIFECYCLE_STAGE_IDS, require_lifecycle_stage_id
+from .phase_identity import canonical_route_a
 
 
 class LifecycleContextError(ValueError):
@@ -40,6 +41,7 @@ class SpecificationContextEnvelope:
     route_phase_id: str
     route_phase_name: str
     lifecycle_stage_id: str
+    phase_identity: dict[str, Any]
     intake: dict[str, Any]
     intake_digest_sha256: str
     route_progress: dict[str, Any]
@@ -431,8 +433,8 @@ class LifecycleContextAssembler:
         freeze a Snapshot, authorize execution or enqueue CAYU work.
         """
         phase_names = {
-            "A6": "DEFINICION_PRODUCTO_REQUISITOS",
-            "A7": "DISENO_UX_UI_ARQUITECTURA",
+            "A6": "DECISION_INVERSION_SCC",
+            "A7": "DEFINICION_PRODUCTO_REQUISITOS",
         }
         if target_phase_id not in phase_names:
             raise LifecycleContextError(
@@ -503,6 +505,14 @@ class LifecycleContextAssembler:
             raise LifecycleContextError(
                 "Project Director plan revision is not bound to the exact project/request intake"
             )
+        phase_identity = canonical_route_a(int(target_phase_id[1:]))
+        phase_identity_payload = {
+            "phase_id": phase_identity.phase_id,
+            "sequence_id": phase_identity.sequence_id,
+            "route": phase_identity.route,
+            "stage": phase_identity.stage,
+            "generation": phase_identity.generation,
+        }
         payload = {
             "contract": "scc.specification.context.v1",
             "schema_version": 1,
@@ -513,6 +523,7 @@ class LifecycleContextAssembler:
             "route_phase_id": target_phase_id,
             "route_phase_name": phase_names[target_phase_id],
             "lifecycle_stage_id": "DEFINICION",
+            "phase_identity": phase_identity_payload,
             "intake": intake["intake"],
             "intake_digest_sha256": intake["intake_digest_sha256"],
             "route_progress": progress,
@@ -528,6 +539,7 @@ class LifecycleContextAssembler:
             route_phase_id=target_phase_id,
             route_phase_name=phase_names[target_phase_id],
             lifecycle_stage_id="DEFINICION",
+            phase_identity=phase_identity_payload,
             intake=intake["intake"],
             intake_digest_sha256=intake["intake_digest_sha256"],
             route_progress=progress,
