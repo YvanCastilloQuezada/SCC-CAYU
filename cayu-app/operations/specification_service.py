@@ -373,15 +373,16 @@ async def compile_and_execute_specification_engineering_from_scc(
     timeout_seconds: float = 3600.0,
     poll_interval_seconds: float = 0.25,
 ) -> dict[str, Any]:
-    """Resolve A6 context from SCC before invoking the existing CAYU/Agent Director path.
+    """Resolve canonical A7 definition/planning context from SCC before execution.
 
-    A7 context is available from SCC, but its UX/UI, architecture and ADR artifact
-    publication is a separate typed increment; it is deliberately not mislabeled
-    as REQUIREMENTS_SPECIFICATION here.
+    Canonical Route A A6 is the SCC-owned human decision gate. It must never be
+    treated as a CAYU requirements-production phase. A7 owns definition and
+    planning outputs; A7 typed artifact publication is handled by its dedicated
+    publication boundary until the complete phase contract is implemented here.
     """
-    if target_phase_id != "A6":
+    if target_phase_id != "A7":
         raise SpecificationCoordinationError(
-            "CAYU publication currently supports A6 only; A7 typed artifact mapping remains pending"
+            "CAYU specification production is not permitted in A6: canonical A6 is the SCC decision gate; use the A7 definition/planning contract"
         )
     client = (
         scc_design_client
