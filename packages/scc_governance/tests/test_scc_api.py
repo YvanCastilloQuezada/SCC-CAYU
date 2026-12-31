@@ -1469,6 +1469,53 @@ class SCCAPITests(unittest.TestCase):
             self.assertEqual(stored["artifact_type"], artifact_type)
             self.assertEqual(stored["review_status"], "DRAFT")
 
+        route_cases = {
+            "A": {"new_product_case": {"need": "new capability"}},
+            "B": {"existing_product_assessment": {"asset_id": "asset-001"}},
+            "C": {"hybrid_workstreams": [{"workstream_id": "new-001", "kind": "NEW"}]},
+        }
+        for route, route_case in route_cases.items():
+            brief = {
+                "project_id": project.project_id,
+                "artifact_type": "PRODUCT_BRIEF",
+                "content": {
+                    "mandate": "Governed product brief",
+                    "sponsor": "Project sponsor",
+                    "problem_statement": "Documented problem",
+                    "route": route,
+                    "request_id": f"request-{route}",
+                    "source_bundle_digest_sha256": "d" * 64,
+                    **route_case,
+                },
+                "evidence_refs": ["evidence:product-brief:001"],
+            }
+            accepted, accepted_body = self.request(
+                "POST", "/v1/design/artifacts", brief,
+                principal="cayu-specification", workload_token=f"product-brief-{route}",
+            )
+            self.assertEqual(accepted["status"], "201 Created", route)
+            stored = design_store.get_artifact(artifact_id=accepted_body["artifact_id"])
+            self.assertEqual(stored["content"]["route"], route)
+            self.assertEqual(stored["review_status"], "DRAFT")
+
+        incomplete_brief = {
+            "project_id": project.project_id,
+            "artifact_type": "PRODUCT_BRIEF",
+            "content": {
+                "mandate": "Governed product brief",
+                "sponsor": "Project sponsor",
+                "problem_statement": "Documented problem",
+                "route": "B",
+                "source_bundle_digest_sha256": "e" * 64,
+            },
+            "evidence_refs": ["evidence:product-brief:missing-route-case"],
+        }
+        rejected_brief, _ = self.request(
+            "POST", "/v1/design/artifacts", incomplete_brief,
+            principal="cayu-specification", workload_token="product-brief-incomplete",
+        )
+        self.assertEqual(rejected_brief["status"], "400 Bad Request")
+
         denied_submit, _ = self.request(
             "POST", "/v1/design/artifacts", payload,
             principal="cayu-read-only", workload_token="read-only-token",
