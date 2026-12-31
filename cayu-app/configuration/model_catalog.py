@@ -29,7 +29,6 @@ def model_catalog_for_agent(*, provider_name: str, model: str) -> ModelCatalog |
         max_output_tokens=LOCAL_IK_LLAMA_OUTPUT_CAP,
         modalities_in=("text",),
         modalities_out=("text",),
-        tool_calling=True,
         provenance=Provenance(
             source="SCC-CAYU local runtime inspection and application output cap",
             url="https://github.com/YvanCastilloQuezada/SCC-CAYU",
