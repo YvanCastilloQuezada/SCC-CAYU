@@ -206,7 +206,7 @@ Los estados iniciales son `PLANNED`. No marcar ningún P como `IMPLEMENTED` por 
 | P | Estado inicial | Próximo resultado |
 |---|---|---|
 | P1 | PLANNED | Contrato de intake + registro/readback idempotente |
-| P2 | PLANNED | Resolver/adaptadores y pruebas de conformidad A/B/C |
+| P2 | IN_PROGRESS | Catálogo y conformidad B/C, gates A8–A12; falta puente semántico canónico A1–A7 y evidencia de pruebas |
 | P3 | PLANNED | Baseline e impacto versionados |
 | P4 | PLANNED | Recuperación activa con fault injection |
 | P5 | PLANNED | Matriz Zero Trust y pruebas negativas |
