@@ -295,3 +295,68 @@ the canonical twelve-phase intake catalog and asserts the A8 mapping.
 **Validation status:** source and fixture changes are committed; CI for the
 resulting PR head has not yet produced a workflow run. This increment is not
 claimed as test-green.
+
+## 13. A7 scope authority and artifact boundary
+
+The canonical A7 outcome is defined by
+`docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md`: requirements, scope, UX/UI,
+architecture, ADRs, plan, acceptance criteria and a reviewed design package.
+The existing SCC `DesignStandardStore` is the persistence and review authority
+for that package. Its `DESIGN_ARTIFACTS` tuple currently defines eleven
+artifact types:
+
+- `PRODUCT_BRIEF`
+- `REQUIREMENTS_SPECIFICATION`
+- `UX_UI_DESIGN`
+- `ARCHITECTURE_DESIGN`
+- `ADR_REGISTER`
+- `THREAT_MODEL`
+- `INTEGRATION_CONTRACTS`
+- `TEST_STRATEGY`
+- `OPERATIONAL_DESIGN`
+- `DESIGN_REVIEW_RECORD`
+- `IMPLEMENTATION_BASELINE`
+
+The existing A7 publisher currently accepts only three caller-produced
+proposals: `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` and `ADR_REGISTER`.
+That is a partial artifact publication operation, not proof that the canonical
+A7 outcome is complete. It must not be used as the A7 acceptance gate.
+
+**Scope decision:** retain the existing eleven-artifact Design Package as the
+SCC-controlled package boundary. Do not invent a parallel A7 artifact catalog
+or alter the historical DesignStandard phase indexes, which are also used by
+other routes. A7 completion must be proven by the canonical Route A phase
+ledger and the existing DesignStandard records, joined by exact
+project/request identity and digests. The legacy DesignStandard phase index is
+not itself the canonical A1–A12 sequence.
+
+**Required A7 gate evidence:**
+
+1. A7 canonical identity `route_a.canonical.a7.v1` and sequence
+   `route_a.canonical.v1`, bound to the SCC context digest.
+2. The complete eleven-type artifact manifest, with persisted artifact IDs,
+   versions, content digests and evidence references.
+3. Exact project/request scope on every artifact or its digest-bound package
+   manifest. A project-only artifact record cannot independently establish
+   request ownership.
+4. Independent review of every artifact; the formal design reviewer must be
+   independent from artifact owners and artifact reviewers.
+5. A formal design review decision of `APPROVED`, bound to the exact manifest
+   digest. Conditional, rework, rejected or deferred review does not satisfy A7.
+6. Evidence that the required A7 planning outputs (implementation plan,
+   acceptance criteria, scope, measurable success criteria and traceability)
+   are represented in the persisted artifact package, not merely in a prompt
+   or worker receipt.
+
+**Implementation constraint:** the current `record_artifact` schema persists
+project scope but not a first-class request ID. Until the exact request binding
+is enforced through the existing SCC phase evidence/manifest path, A7 must
+remain blocked from acceptance. Do not retrofit a second package store or
+pretend a caller-supplied `request_id` inside artifact JSON is an independently
+verified ownership constraint.
+
+**Current status:** the source contracts establish the artifact types and
+independent review behavior, but this increment has not yet demonstrated an
+end-to-end A7 manifest that joins all eleven persisted artifacts to the
+canonical A7 request and phase digests. The three-artifact publisher remains a
+draft publication helper only. No A7 completion or A8 eligibility is claimed.
