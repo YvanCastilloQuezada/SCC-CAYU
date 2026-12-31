@@ -48,7 +48,8 @@ class GlobalResolver:
             raise ValueError("route must be a non-empty string")
         if not project_id or not isinstance(project_id, str):
             raise ValueError("project_id must be a non-empty string")
-        if not target_stage or not isinstance(target_stage, str):
+        target_stage = str(target_stage) if not isinstance(target_stage, str) else target_stage
+        if not target_stage:
             raise ValueError("target_stage must be a non-empty string")
 
     def scan_project(self, route: str, project_id: str, target_stage: str, 

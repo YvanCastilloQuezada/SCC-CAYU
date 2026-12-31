@@ -73,6 +73,17 @@ async def persist_impact_assessment(
     ).encode("utf-8")
     artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
+    # Idempotencia: rechazar si existe con digest diferente
+    try:
+        existing = await artifact_store.read_bytes(artifact_id, max_bytes=1)
+        if existing.metadata.metadata.get('impact_digest_sha256') != assessment.digest_sha256:
+            raise ImpactArtifactError(
+                f'Artifact {artifact_id} already exists with different impact digest'
+            )
+    except ImpactArtifactError:
+        raise
+    except Exception:
+        pass  # artifact no existe, continuar
     metadata = await artifact_store.put_bytes(
         content,
         artifact_id=artifact_id,
