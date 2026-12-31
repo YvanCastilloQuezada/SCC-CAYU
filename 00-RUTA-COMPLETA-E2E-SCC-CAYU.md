@@ -2949,3 +2949,28 @@ No activar `restartable=True` en `TaskCreationOperation`, no reemplazar la creac
 4. La versión fijada en `cayu-app/uv.lock` debe mantenerse en 0.28.0 hasta ejecutar una actualización deliberada de versión, compatibilidad y CI; no cambiarla como atajo.
 
 **Estado:** capacidad general upstream confirmada; incompatibilidad entre recuperación activa y creación declarada idempotente confirmada en upstream 0.37.0. No se ha modificado el repositorio upstream.
+
+ 
+### Corrección de la sección 18 — mecanismo upstream ya existente en CAYU 0.37.0
+
+La inspección posterior del contrato completo de CAYU 0.37.0 identificó un mecanismo soportado que cambia la conclusión anterior: `TaskTypeSpec.creation` acepta `TaskCreationDefaults(restartable=True, max_restarts=N)`. `creation_operation_digest()` rechaza que el caller ponga `request.restartable=True`, pero `prepare_creation_operation()` aplica los defaults declarados después de validar y cubrir la declaración completa dentro del digest de `TaskCreationOperation`. Por tanto, **la política restartable puede ser parte de la declaración tipada e idempotente, sin que el caller la inyecte en TaskCreate**.
+
+Evidencia inspeccionada en upstream commit `91812190ec5058a1548cf55b998fc50c682669f3`:
+- `src/cayu/tasks/types.py`: `TaskCreationDefaults.restartable`, `max_restarts`, `TaskTypeSpec.creation` y `apply_creation_defaults()`.
+- `src/cayu/tasks/operations.py`: el digest cubre `operation.model_dump(...)`; `prepare_creation_operation()` aplica los defaults declarados.
+- `src/cayu/tasks/memory.py`: `CayuApp.create_task_operation()` delega al camino de creación declarada.
+- `tests/core/test_task_creation_operations.py`: cobertura de replay, conflicto, cancelación de respuesta y persistencia SQLite del recibo.
+- `docs/control-plane.md`: documenta explícitamente que la request no puede configurar restartable; solo la declaración puede hacerlo.
+
+Esta capacidad no está en la etiqueta CAYU 0.28.0 fijada actualmente: el `TaskTypeSpec` de `v0.28.0` no incluye `TaskCreationDefaults`, ni `creation`. Por ello, la decisión correcta no es pedir una nueva capacidad upstream, sino **evaluar y migrar de forma controlada a una versión que ya contiene el contrato**, o mantener 0.28.0 y aceptar que el recovery active no está disponible mediante TaskCreationOperation.
+
+### Acción técnica obligatoria antes de cambiar el pin
+
+1. No cambiar todavía `cayu-app/uv.lock`.
+2. Identificar la primera release que contiene conjuntamente `TaskCreationDefaults`, `TaskCreationOperation` y persistencia atómica del recibo.
+3. Revisar migraciones de esquema y compatibilidad de stores entre 0.28.0 y esa release.
+4. Probar la declaración de tarea de oportunidad con `creation.restartable=True`, `max_restarts` acotado y digest/replay exactos, sin alterar el request caller.
+5. Verificar fencing y reconciliación de worker perdido con evidencia de proceso, en la misma versión.
+6. Solo entonces actualizar lockfile y adaptar el dispatcher; ejecutar toda la suite CI exacta y E2E en entorno no productivo persistente.
+
+La sección 17 queda supersedida en cuanto afirmaba que era necesario crear un nuevo contrato upstream. El gap real es la versión fijada en SCC-CAYU, no la ausencia de la capacidad en el upstream actual.
