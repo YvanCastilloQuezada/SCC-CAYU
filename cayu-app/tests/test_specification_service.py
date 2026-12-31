@@ -305,93 +305,15 @@ def _valid_a6_scc_envelope():
     return {**envelope_body, "context_digest": _digest(envelope_body)}
 
 
-def test_scc_a6_handoff_verifies_context_and_uses_existing_agent_director_cayu_path(monkeypatch):
-    envelope = _valid_a6_scc_envelope()
-    calls = {}
-    client = SimpleNamespace()
-
-    async def read_context(**kwargs):
-        calls["read_context"] = kwargs
-        return envelope
-
-    client.get_specification_context = read_context
-
-    def fake_compile(context, route, sections, **kwargs):
-        calls["compile"] = (context, route, sections, kwargs)
-        return object()
-
-    async def fake_execute(app, plan, **kwargs):
-        calls["execute"] = (app, plan, kwargs)
-        return {
-            "scc_design_artifact_id": "artifact-a6",
-            "scc_design_artifact_persisted": True,
-            "approval_granted": False,
-            "snapshot_created": False,
-            "execution_authorized": False,
-        }
-
-    monkeypatch.setattr(
-        specification_service, "compile_specification_prompt_plan", fake_compile
-    )
-    monkeypatch.setattr(
-        specification_service, "execute_specification_engineering", fake_execute
-    )
-    app, sections, director = object(), (object(),), object()
-
-    receipt = asyncio.run(
-        specification_service.compile_and_execute_specification_engineering_from_scc(
-            app,
-            project_id="project-a6",
-            request_id="request-a6",
-            objective_id="objective-a6",
-            plan_id="plan-a6",
-            task_id="task-a6",
-            target_phase_id="A6",
-            sections=sections,
-            model_profile_ref="model-profile:v1",
-            policy_ref="policy:v1",
-            tools_ref="tools:v1",
-            director=director,
-            scc_design_client=client,
-        )
-    )
-
-    assert calls["read_context"]["target_phase_id"] == "A6"
-    compiled_context, route, actual_sections, compile_kwargs = calls["compile"]
-    assert route == "A"
-    assert actual_sections is sections
-    assert compiled_context.project_id == "project-a6"
-    assert compiled_context.request_id == "request-a6"
-    assert compiled_context.project_phase == "DEFINICION_PRODUCTO_REQUISITOS"
-    assert compiled_context.domain == "UNSPECIFIED"
-    assert "domain is not recorded in the authoritative SCC context" in compiled_context.unknowns
-    assert compiled_context.objectives[0] == "Define product requirements"
-    assert compiled_context.lifecycle_context_digest == envelope["context_digest"]
-    assert any("scc:route-progress:sha256:" in item for item in compiled_context.authoritative_sources)
-    assert compile_kwargs["director"] is director
-    assert calls["execute"][0] is app
-    assert calls["execute"][2]["scc_design_client"] is client
-    assert receipt["scc_specification_context_verified"] is True
-    assert receipt["scc_specification_context_phase_id"] == "A6"
-    assert receipt["scc_specification_context_digest_sha256"] == envelope["context_digest"]
-    assert receipt["approval_granted"] is False
-    assert receipt["snapshot_created"] is False
-    assert receipt["execution_authorized"] is False
-
-
-def test_scc_a6_handoff_rejects_tampered_context_digest_before_agent_director(monkeypatch):
-    envelope = _valid_a6_scc_envelope()
-    envelope["intake"]["description"] = "Tampered intake"
+def test_canonical_a6_handoff_is_blocked_before_scc_context_or_cayu_execution():
+    calls = []
     client = SimpleNamespace(
-        get_specification_context=lambda **kwargs: _async_return(envelope)
+        get_specification_context=lambda **kwargs: calls.append(kwargs)
     )
-    compiled = []
-    monkeypatch.setattr(
-        specification_service, "compile_specification_prompt_plan",
-        lambda *args, **kwargs: compiled.append(args),
-    )
-
-    with pytest.raises(specification_service.SpecificationCoordinationError, match="contract or digest"):
+    with pytest.raises(
+        specification_service.SpecificationCoordinationError,
+        match="canonical A6 is the SCC-owned decision gate",
+    ):
         asyncio.run(
             specification_service.compile_and_execute_specification_engineering_from_scc(
                 object(),
@@ -408,17 +330,17 @@ def test_scc_a6_handoff_rejects_tampered_context_digest_before_agent_director(mo
                 scc_design_client=client,
             )
         )
-    assert compiled == []
+    assert calls == []
 
 
-async def _async_return(value):
-    return value
-
-
-def test_scc_handoff_does_not_mislabel_a7_as_requirements_specification():
+def test_requirements_only_handoff_cannot_be_used_as_a7_definition_package():
+    calls = []
+    client = SimpleNamespace(
+        get_specification_context=lambda **kwargs: calls.append(kwargs)
+    )
     with pytest.raises(
         specification_service.SpecificationCoordinationError,
-        match="A7 typed artifact mapping",
+        match="A7 publication requires the complete definition/planning package",
     ):
         asyncio.run(
             specification_service.compile_and_execute_specification_engineering_from_scc(
@@ -433,42 +355,30 @@ def test_scc_handoff_does_not_mislabel_a7_as_requirements_specification():
                 model_profile_ref="model-profile:v1",
                 policy_ref="policy:v1",
                 tools_ref="tools:v1",
+                scc_design_client=client,
             )
         )
+    assert calls == []
 
 
-def test_scc_a6_handoff_rejects_a_different_task_even_with_recomputed_envelope_digests():
-    envelope = _valid_a6_scc_envelope()
-    lifecycle = envelope["lifecycle_context"]
-    lifecycle["current_task"]["task_id"] = "task-from-another-plan"
-    lifecycle_payload = dict(lifecycle)
-    lifecycle_payload.pop("context_digest")
-    lifecycle["context_digest"] = _digest(lifecycle_payload)
-    envelope_payload = dict(envelope)
-    envelope_payload.pop("context_digest")
-    envelope["context_digest"] = _digest(envelope_payload)
-    client = SimpleNamespace(
-        get_specification_context=lambda **kwargs: _async_return(envelope)
-    )
-
+def test_scc_handoff_rejects_unknown_or_historical_phase_scope():
     with pytest.raises(
         specification_service.SpecificationCoordinationError,
-        match="Project Director records do not share one published project scope",
+        match="explicitly supported canonical Route A phase",
     ):
         asyncio.run(
             specification_service.compile_and_execute_specification_engineering_from_scc(
                 object(),
-                project_id="project-a6",
-                request_id="request-a6",
-                objective_id="objective-a6",
-                plan_id="plan-a6",
-                task_id="task-a6",
-                target_phase_id="A6",
+                project_id="project-x",
+                request_id="request-x",
+                objective_id="objective-x",
+                plan_id="plan-x",
+                task_id="task-x",
+                target_phase_id="A8",
                 sections=(),
                 model_profile_ref="model-profile:v1",
                 policy_ref="policy:v1",
                 tools_ref="tools:v1",
-                scc_design_client=client,
             )
         )
 
