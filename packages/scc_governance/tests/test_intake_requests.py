@@ -79,3 +79,20 @@ def test_request_id_collision_does_not_overwrite_existing_record(tmp_path) -> No
             request(request_id="req-001", idempotency_key="client-002")
         )
     assert store.get_intake_request("req-001")["idempotency_key"] == "client-001"
+
+def test_concurrent_exact_retries_create_one_request_and_one_event(tmp_path) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    database = tmp_path / "scc.sqlite3"
+    SQLiteStore(database)
+
+    def submit():
+        return SQLiteStore(database).receive_intake_request(request())
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda _: submit(), range(8)))
+
+    assert sum(1 for _, created in results if created) == 1
+    assert len({record["request_id"] for record, _ in results}) == 1
+    events = SQLiteStore(database).get_events("intake_request", "req-001")
+    assert len(events) == 1
