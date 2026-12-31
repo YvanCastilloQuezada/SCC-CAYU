@@ -13,10 +13,10 @@ from opc_agents.impact_analysis import (
 from opc_agents.impact_artifacts import persist_impact_assessment
 
 
-def _assessment(*, request_id="REQ-P3-ARTIFACT"):
+def _assessment(*, description="Update API"):
     return build_impact_assessment(ImpactAssessmentInput(
         project_id="PROJECT-P3-ARTIFACT",
-        request_id=request_id,
+        request_id="REQ-P3-ARTIFACT",
         baseline_version="baseline-p3:1",
         baseline_digest_sha256="a" * 64,
         snapshot_id="snapshot-p3",
@@ -30,7 +30,7 @@ def _assessment(*, request_id="REQ-P3-ARTIFACT"):
                         ("artifact://inventory/database",)),
         ),
         changes=(
-            ImpactChange("change-api", "Update API", ("service-api",),
+            ImpactChange("change-api", description, ("service-api",),
                          "ROUTE_B_CHANGE", ("artifact://tests/api",)),
         ),
     ))
@@ -71,7 +71,7 @@ def test_changed_p3_report_for_same_baseline_is_not_overwritten(tmp_path):
         await persist_impact_assessment(store, _assessment(), environment_name="local")
         with pytest.raises(Exception):
             await persist_impact_assessment(
-                store, _assessment(request_id="REQ-P3-ARTIFACT-CHANGED"),
+                store, _assessment(description="Change API contract"),
                 environment_name="local",
             )
     asyncio.run(scenario())
