@@ -224,3 +224,71 @@ def test_verification_execution_endpoint_maps_missing_real_probe_configuration_t
         asyncio.run(handle_scc_specification_verification_execution(
             object(), _verification_payload(), _request("Bearer secret-token")))
     assert exc.value.status_code == 503
+
+
+
+def _design_package_payload(**overrides):
+    payload = {
+        "project_id": "project-001",
+        "request_id": "request-001",
+        "route": "A",
+        "artifact_proposals": {"stub": {"content": "must be rejected by the service"}},
+        "evidence_refs": ["evidence:design-package:001"],
+    }
+    payload.update(overrides)
+    return payload
+
+
+def test_design_package_publication_endpoint_requires_machine_token(monkeypatch):
+    from integrations.http.specification_engineering import handle_scc_design_package_publication
+    monkeypatch.delenv("CAYU_SCC_DISPATCH_TOKEN", raising=False)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(handle_scc_design_package_publication(
+            object(), _design_package_payload(), _request("Bearer x")))
+    assert exc.value.status_code == 503
+
+
+def test_design_package_publication_endpoint_rejects_unsupported_payload_fields(monkeypatch):
+    from integrations.http.specification_engineering import handle_scc_design_package_publication
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "secret-token")
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(handle_scc_design_package_publication(
+            object(), _design_package_payload(extra="not-allowed"), _request("Bearer secret-token")))
+    assert exc.value.status_code == 422
+    assert "extra" in exc.value.detail
+
+
+def test_design_package_publication_endpoint_delegates_to_canonical_service(monkeypatch):
+    import operations.specification_service as service
+    import opc_agents.scc_dispatch as dispatch
+    from integrations.http.specification_engineering import handle_scc_design_package_publication
+
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "secret-token")
+    fake_client = object()
+    monkeypatch.setattr(
+        dispatch.SCCDispatchClient, "from_environment",
+        classmethod(lambda cls: fake_client),
+    )
+    calls = {}
+    async def fake_publish(**kwargs):
+        calls.update(kwargs)
+        return {
+            "contract": "cayu.specification.design-package-manifest.v1",
+            "artifact_count": 11,
+            "publication_status": "DRAFT_COMPLETE_PENDING_INDEPENDENT_REVIEW",
+            "approval_granted": False,
+            "snapshot_created": False,
+            "execution_authorized": False,
+        }
+    monkeypatch.setattr(service, "publish_design_package_artifacts_from_scc", fake_publish)
+    app = object()
+    payload = _design_package_payload()
+    result = asyncio.run(handle_scc_design_package_publication(
+        app, payload, _request("Bearer secret-token")))
+    assert result["artifact_count"] == 11
+    assert calls["project_id"] == payload["project_id"]
+    assert calls["request_id"] == payload["request_id"]
+    assert calls["route"] == "A"
+    assert calls["artifact_proposals"] is payload["artifact_proposals"]
+    assert calls["evidence_refs"] is payload["evidence_refs"]
+    assert calls["scc_design_client"] is fake_client

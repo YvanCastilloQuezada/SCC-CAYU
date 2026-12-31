@@ -646,3 +646,10 @@ Se incorpora publish_design_package_artifacts_from_scc: exige los once tipos y s
 Esto cierra el contrato de publicación del paquete completo cuando existan propuestas reales y evidencias. No declara generación automática de datos que todavía no hayan sido producidos por especialistas.
 
 El artefacto DESIGN_REVIEW_RECORD se publica al final y conserva dentro de su contenido el inventario/digest de los otros diez artefactos. Así, el manifiesto de composición queda persistido en SCC y puede recuperarse mediante readback; su estado sigue siendo PENDING y no representa una revisión independiente ya realizada.
+
+
+## Endpoint de publicación del Design Package completo
+
+La frontera HTTP de CAYU expone `POST /app/internal/scc/design-package-publications`, protegida por el token máquina `CAYU_SCC_DISPATCH_TOKEN`. El cuerpo acepta exactamente `project_id`, `request_id`, `route`, `artifact_proposals` y `evidence_refs`. La operación delega en `publish_design_package_artifacts_from_scc`, que exige once propuestas tipadas, valida evidencia y realiza publicación/readback por la identidad de workload SCC existente.
+
+Este endpoint recibe contenido ya producido por especialistas; no lo inventa ni afirma que la orquestación multiagente de los once tipos esté completa. Su recibo permanece DRAFT y no concede revisión, aprobación, Snapshot ni autorización. La ejecución E2E empresarial debe demostrar que el productor real construye el payload y que SCC devuelve los once registros persistidos.

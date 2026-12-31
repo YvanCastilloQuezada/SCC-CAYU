@@ -38,6 +38,7 @@ from integrations.http.generated import Person, build_generated_router
 from integrations.http.generated.knowledge import operator_knowledge
 from integrations.http.generated.knowledge import router as knowledge_router
 from integrations.http.specification_engineering import (
+    handle_scc_design_package_publication,
     handle_scc_specification_engineering,
     handle_scc_specification_verification_execution,
 )
@@ -395,6 +396,14 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
     ) -> dict[str, Any]:
         """Machine-to-machine SCC dispatch for the A6/A7 specification producer."""
         return await handle_scc_specification_engineering(app, payload, request)
+
+    @router.post("/internal/scc/design-package-publications")
+    async def submit_scc_design_package_publication(
+        payload: dict[str, Any],
+        request: Request,
+    ) -> dict[str, Any]:
+        """Machine-to-machine publication of the complete eleven-type Design Package."""
+        return await handle_scc_design_package_publication(app, payload, request)
 
     @router.post("/internal/scc/specification-verification-executions")
     async def submit_scc_specification_verification_execution(

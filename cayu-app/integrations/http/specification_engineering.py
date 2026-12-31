@@ -168,3 +168,64 @@ async def handle_scc_specification_verification_execution(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=f"invalid verification request: {type(exc).__name__}") from None
+
+
+
+async def handle_scc_design_package_publication(
+    app: Any,
+    payload: dict[str, Any],
+    request: Any,
+) -> dict[str, Any]:
+    """Publish an already specialist-produced eleven-type Design Package to SCC.
+
+    This boundary validates dispatch identity and delegates typed validation,
+    digesting, persistence and readback to the canonical service. It does not
+    generate specialist content or grant review/approval/Snapshot/authorization.
+    """
+    from opc_agents.scc_dispatch import SCCDispatchAPIError, SCCDispatchClient
+    from operations.specification_coordinator import SpecificationCoordinationError
+    from operations.specification_service import publish_design_package_artifacts_from_scc
+
+    expected_token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+    supplied = request.headers.get("authorization", "")
+    if not expected_token:
+        raise HTTPException(status_code=503, detail="SCC design package endpoint is not configured")
+    if not hmac.compare_digest(supplied, f"Bearer {expected_token}"):
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+    required = {"project_id", "request_id", "route", "artifact_proposals", "evidence_refs"}
+    fields = set(payload)
+    missing, extra = required - fields, fields - required
+    if missing or extra:
+        raise HTTPException(
+            status_code=422,
+            detail=f"invalid design package fields; missing={sorted(missing)}, unsupported={sorted(extra)}",
+        )
+    for field in ("project_id", "request_id"):
+        value = payload.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise HTTPException(status_code=422, detail=f"{field} must be non-empty")
+    if payload.get("route") not in {"A", "B", "C"}:
+        raise HTTPException(status_code=422, detail="route must be A, B or C")
+    if not isinstance(payload.get("artifact_proposals"), dict):
+        raise HTTPException(status_code=422, detail="artifact_proposals must be an object")
+    if not isinstance(payload.get("evidence_refs"), list):
+        raise HTTPException(status_code=422, detail="evidence_refs must be a list")
+
+    try:
+        client = SCCDispatchClient.from_environment()
+    except (TypeError, ValueError):
+        raise HTTPException(status_code=503, detail="SCC workload client is not configured correctly") from None
+    try:
+        return await publish_design_package_artifacts_from_scc(
+            project_id=payload["project_id"],
+            request_id=payload["request_id"],
+            route=payload["route"],
+            artifact_proposals=payload["artifact_proposals"],
+            evidence_refs=payload["evidence_refs"],
+            scc_design_client=client,
+        )
+    except SCCDispatchAPIError:
+        raise HTTPException(status_code=503, detail="SCC Design Package service is unavailable") from None
+    except SpecificationCoordinationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
