@@ -1,0 +1,141 @@
+"""Canonical Route A A1-A7 adapter.
+
+This adapter binds semantic canonical phases to existing domain contracts. It
+does not create a lifecycle ledger, persist decisions, authorize execution or
+reinterpret historical ordinal slots. SCC remains the only transition and
+decision authority.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Callable
+
+from .phase_identity import canonical_route_a
+from .preliminary_study import PreliminaryStudyDossier, verify_preliminary_study_dossier
+from .project_intake import ProjectIntake, IntakeStatus
+from .route_a_prefeasibility import (
+    RouteAPrefeasibilityDossier, verify_route_a_prefeasibility_dossier,
+)
+from .feasibility import FeasibilityDossier, verify_feasibility_dossier
+from .product_blueprint import ProductBlueprint
+
+
+class CanonicalRouteAAdapterError(ValueError):
+    """Canonical Route A phase evidence is incomplete or inconsistent."""
+
+
+@dataclass(frozen=True, slots=True)
+class CanonicalRouteAPhaseBinding:
+    stage: int
+    phase_id: str
+    name: str
+    source_contract: str
+    evidence_type: str
+    verifier_ref: str
+
+
+@dataclass(frozen=True, slots=True)
+class CanonicalRouteAEvidence:
+    project_id: str
+    request_id: str
+    stage: int
+    phase_id: str
+    source_contract: str
+    evidence_digest: str
+    evidence: Any
+
+
+_BINDINGS = (
+    CanonicalRouteAPhaseBinding(1, "route_a.canonical.a1.v1", "reception_continuity",
+        "scc.intake_request.v1", "IntakeRequestRecord", "SQLiteStore.get_intake_request"),
+    CanonicalRouteAPhaseBinding(2, "route_a.canonical.a2.v1", "research_classification",
+        "opc_agents.project_intake.v1", "ProjectIntake", "build_project_intake"),
+    CanonicalRouteAPhaseBinding(3, "route_a.canonical.a3.v1", "discovery",
+        "scc.preliminary_study.stage1.v1", "PreliminaryStudyDossier", "verify_preliminary_study_dossier"),
+    CanonicalRouteAPhaseBinding(4, "route_a.canonical.a4.v1", "prefeasibility",
+        "scc.route_a.prefeasibility.enterprise_stage4.v1", "RouteAPrefeasibilityDossier",
+        "verify_route_a_prefeasibility_dossier"),
+    CanonicalRouteAPhaseBinding(5, "route_a.canonical.a5.v1", "feasibility",
+        "scc.feasibility.stage4.v1", "FeasibilityDossier", "verify_feasibility_dossier"),
+    CanonicalRouteAPhaseBinding(6, "route_a.canonical.a6.v1", "scc_decision",
+        "scc.governance.decision.v1", "HumanSCCDecision", "SCCGovernanceStore.authorize_transition"),
+    CanonicalRouteAPhaseBinding(7, "route_a.canonical.a7.v1", "definition_planning",
+        "scc.product_blueprint.stage3.v1", "ProductBlueprint", "build_product_blueprint"),
+)
+_BINDING_BY_STAGE = {item.stage: item for item in _BINDINGS}
+
+
+def canonical_route_a_bindings() -> tuple[CanonicalRouteAPhaseBinding, ...]:
+    """Return immutable canonical A1-A7 bindings."""
+    return _BINDINGS
+
+
+def _required_text(value: Any, field: str) -> str:
+    if not isinstance(value, str) or not value.strip():
+        raise CanonicalRouteAAdapterError(f"{field} is required")
+    return value.strip()
+
+
+def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
+    if stage == 1:
+        if not isinstance(evidence, dict):
+            raise CanonicalRouteAAdapterError("A1 requires the durable SCC intake request record")
+        project_id = evidence.get("project_id") or "UNASSIGNED"
+        request_id = _required_text(evidence.get("request_id"), "request_id")
+        digest = _required_text(evidence.get("payload_digest"), "payload_digest")
+        if evidence.get("status") != "RECEIVED" or evidence.get("execution_authorized") is not False:
+            raise CanonicalRouteAAdapterError("A1 requires RECEIVED intake with execution_authorized=false")
+        return _required_text(project_id, "project_id"), request_id, digest
+    if stage == 2:
+        if not isinstance(evidence, ProjectIntake) or evidence.status is not IntakeStatus.ROUTE_SELECTED:
+            raise CanonicalRouteAAdapterError("A2 requires an unambiguous classified ProjectIntake")
+        return evidence.project_id, evidence.request_id, f"intake:{evidence.lifecycle_route}:{evidence.project_kind.value}"
+    if stage == 3:
+        if not isinstance(evidence, PreliminaryStudyDossier) or not verify_preliminary_study_dossier(evidence):
+            raise CanonicalRouteAAdapterError("A3 requires a valid preliminary discovery dossier")
+        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+    if stage == 4:
+        if not isinstance(evidence, RouteAPrefeasibilityDossier) or not verify_route_a_prefeasibility_dossier(evidence):
+            raise CanonicalRouteAAdapterError("A4 requires a valid Route A prefeasibility dossier")
+        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+    if stage == 5:
+        if not isinstance(evidence, FeasibilityDossier) or not verify_feasibility_dossier(evidence):
+            raise CanonicalRouteAAdapterError("A5 requires a valid feasibility dossier")
+        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+    if stage == 6:
+        if isinstance(evidence, dict):
+            get = evidence.get
+        else:
+            get = lambda key: getattr(evidence, key, None)
+        project_id = _required_text(get("project_id"), "project_id")
+        request_id = _required_text(get("request_id"), "request_id")
+        digest = _required_text(get("dossier_digest_sha256"), "dossier_digest_sha256")
+        if get("actor_type") != "HUMAN" or get("decision") != "APPROVED":
+            raise CanonicalRouteAAdapterError("A6 requires an exact APPROVED human SCC decision")
+        _required_text(get("decision_id"), "decision_id")
+        return project_id, request_id, digest
+    if stage == 7:
+        if not isinstance(evidence, ProductBlueprint):
+            raise CanonicalRouteAAdapterError("A7 requires a typed ProductBlueprint")
+        if evidence.status not in {"READY_FOR_SCC_REVIEW", "ACCEPTED"}:
+            raise CanonicalRouteAAdapterError("A7 blueprint is not ready for SCC review")
+        if evidence.funding_authorized is not False:
+            raise CanonicalRouteAAdapterError("A7 cannot authorize funding or execution")
+        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+    raise CanonicalRouteAAdapterError("canonical Route A adapter supports A1-A7 only")
+
+
+def adapt_canonical_route_a_phase(stage: int, evidence: Any) -> CanonicalRouteAEvidence:
+    """Validate and bind typed evidence to the semantic canonical phase identity."""
+    if isinstance(stage, bool) or not isinstance(stage, int) or stage not in _BINDING_BY_STAGE:
+        raise CanonicalRouteAAdapterError("canonical Route A adapter supports stages 1 through 7")
+    project_id, request_id, digest = _validate(stage, evidence)
+    binding = _BINDING_BY_STAGE[stage]
+    identity = canonical_route_a(stage)
+    if binding.phase_id != identity.phase_id:
+        raise CanonicalRouteAAdapterError("canonical phase binding identity mismatch")
+    return CanonicalRouteAEvidence(
+        project_id=project_id, request_id=request_id, stage=stage,
+        phase_id=identity.phase_id, source_contract=binding.source_contract,
+        evidence_digest=digest, evidence=evidence,
+    )
