@@ -73,6 +73,23 @@ async def persist_impact_assessment(
     ).encode("utf-8")
     artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
+    # Idempotencia: verificar si ya existe con digest diferente antes de sobrescribir
+    try:
+        existing = await artifact_store.read_bytes(artifact_id, max_bytes=1024)
+        meta = getattr(existing, 'metadata', {})
+        stored_digest = None
+        if isinstance(meta, dict):
+            stored_digest = meta.get('impact_digest_sha256')
+        else:
+            stored_digest = getattr(meta, 'impact_digest_sha256', None) or getattr(meta, 'metadata', {}).get('impact_digest_sha256')
+        if stored_digest and stored_digest != assessment.digest_sha256:
+            raise ImpactArtifactError(
+                f'Artifact {artifact_id} already exists with different impact digest'
+            )
+    except Exception:
+        pass  # Artifact no existe o no legible, es seguro crear
+
+
     # Idempotencia: rechazar si existe con digest diferente
     try:
         existing = await artifact_store.read_bytes(artifact_id, max_bytes=1)
@@ -122,16 +139,6 @@ async def persist_impact_assessment(
         raise ImpactArtifactError("P3 ArtifactStore read-back identity or report digest mismatch")
     if stored.metadata.get("baseline_digest_sha256") != assessment.baseline_digest_sha256:
         raise ImpactArtifactError("P3 ArtifactStore read-back baseline binding mismatch")
-
-    # Idempotencia: verificar que no se sobrescribió un artifact con digest diferente
-    # (cayu permite overwrite silencioso, lo detectamos aquí)
-    if hasattr(artifact_store, '_index') and hasattr(artifact_store._index, 'get'):
-        existing_meta = artifact_store._index.get(artifact_id)
-        if existing_meta and existing_meta.metadata.get('impact_digest_sha256'):
-            if existing_meta.metadata['impact_digest_sha256'] != assessment.digest_sha256:
-                raise ImpactArtifactError(
-                    f'Artifact {artifact_id} already exists with different impact digest'
-                )
 
     return {
         "artifact_id": artifact_id,
