@@ -1,0 +1,141 @@
+# Specification validation scope contract
+
+**Status:** implementation decision recorded; code migration pending  
+**Branch:** `feat/p1-p10-world-class-foundation`  
+**Authority:** SCC route/phase contracts  
+**Execution:** native CAYU 0.28.0 tasks and worker  
+**Persistence:** existing CAYU ArtifactStore and SCC DesignStandardStore
+
+## 1. Incident evidence
+
+At PR #82 HEAD `527bd64933eae430ad62f4f0484de4e24ef6de57`, GitHub Actions run
+`52920409699` completed with:
+
+- `cayu-app`: 2 failed, 175 passed.
+- `opc_agents`: passed.
+- `scc-container`: passed.
+- `scc_governance`: passed.
+
+Both CAYU failures were real process-boundary specification tests. Their two
+Director assignments produced two contributions, while
+`_validate_bundle_for_route()` applied the complete Route A dossier adapter.
+The adapter correctly rejected the absence of all eight mandatory Route A
+sections. This is not a worker, SQLite, SCC publication or readback failure:
+the test never reached publication.
+
+## 2. Root cause
+
+The current model conflates three different scopes:
+
+1. **Phase specification:** the deliverables required by one lifecycle phase
+   (for example A6).
+2. **Complete route dossier:** the aggregate deliverables required to satisfy
+   the full Route A/B/C dossier contract.
+3. **Specialist assignment:** the work assigned to one catalog agent.
+
+Current contracts encode a single `section_id` on each
+`SpecificationSectionRequest` and `SpecificationPromptEntry`, and a single
+`scope` string on each `SpecificationContribution`. The Route A adapter
+derives section coverage from that contribution scope. The coordinator then
+unconditionally applies the complete route adapter to every plan.
+
+The enterprise E2E uses two specialist roles (business analyst and solution
+architect). It is valid to preserve those two distinct specialists; it is not
+valid to claim that two single-scope contributions satisfy eight sections.
+
+## 3. Binding design decision
+
+Do not weaken the full-route adapter and do not fabricate contributions.
+
+Introduce an explicit, digest-bound validation scope on the immutable
+specification plan:
+
+- `PHASE_SPECIFICATION`: validate only the exact section set authorized by
+  the SCC phase contract and recorded in the plan.
+- `COMPLETE_ROUTE_DOSSIER`: apply the existing strict Route A/B/C adapter,
+  including all mandatory sections.
+
+The scope must be supplied by the trusted SCC lifecycle context. It must not
+be inferred from a test name, environment variable, free-form prompt, route
+alone, or a caller-controlled boolean.
+
+For a complete Route A dossier, retain the eight required sections:
+`functional`, `technical`, `data`, `security`, `ux`, `operations`,
+`testing`, and `acceptance`.
+
+For a phase specification, required section IDs must come from the authoritative
+SCC phase contract. The current two-section fixture is not itself proof that
+those two sections are the correct complete A6 scope. A6 and A7 must remain
+distinct phase identities and artifact types.
+
+## 4. Preserve two specialists without losing section traceability
+
+The target model distinguishes:
+
+- distinct specialist identities;
+- task assignments;
+- contributions;
+- section coverage;
+- requirement ownership.
+
+A specialist may contribute requirements to more than one section only when
+each requirement carries an explicit, validated `section_id`. The aggregate
+bundle must prove exact coverage of the required section set, with at least one
+typed requirement and acceptance criterion in each required section.
+
+A contribution's broad `scope` must not be overloaded as a multi-section
+delimiter. Section identity belongs on each requirement (or an equivalent
+typed section record), and must be included in canonical serialization and
+digest computation. Existing v1 digest compatibility must be preserved for
+legacy records that do not carry the additive field.
+
+Task traceability must bind every contribution to its CAYU task, executor,
+claim generation, agent, manifest digest, requirement IDs and section IDs.
+No requirement may be counted toward a section merely because its contributor
+has a particular role.
+
+## 5. Required implementation sequence
+
+1. Add the typed validation-scope contract to the prompt plan and include it in
+   the plan digest.
+2. Resolve the allowed phase section set from the trusted SCC phase envelope;
+   reject missing, extra, duplicated or mismatched phase identities.
+3. Add additive per-requirement section identity with backward-compatible
+   canonical serialization.
+4. Update bundle validation and traceability to derive section coverage from
+   typed requirement records.
+5. Keep complete-route validation strict and unchanged in effect.
+6. Add negative tests for absent sections, invented phase scope, cross-phase
+   section substitution, duplicate section assignments, detached requirement
+   identity and digest tampering.
+7. Update the two-specialist, independent-process E2E to publish only after
+   phase-scope validation succeeds. Preserve the exact two specialist roles
+   and count; do not create six synthetic agents or eight fake contributions.
+8. Verify SCC artifact persistence and authenticated readback, including
+   project/request identity, artifact type, content digest, evidence references
+   and `PENDING_SCC_REVIEW`. Keep approval, Snapshot and execution authorization
+   false.
+9. Add a separate A7 artifact contract and E2E before claiming A7 support.
+10. Run CI and report results against the exact resulting HEAD SHA.
+
+## 6. Acceptance criteria
+
+- A phase-scoped bundle is accepted only for the exact phase contract in its
+  verified SCC envelope.
+- A complete Route A dossier is rejected unless all eight mandatory sections
+  have typed requirement coverage.
+- Two specialist identities can cover multiple sections without synthetic
+  specialist identities or untyped scope strings.
+- Every section claim is traceable to actual requirement records and evidence.
+- The bundle, plan and published artifact digests are reproducible.
+- Publication never grants SCC approval, creates a Snapshot or authorizes
+  execution.
+- A6 and A7 artifacts cannot be interchanged.
+- All critical negative tests fail closed.
+
+## 7. Explicit non-goals
+
+This change does not create another worker, queue, store, registry, runtime,
+governance authority or authorization path. It does not change Route A's
+eight-section completeness requirement, and it does not turn phase publication
+into approval or dispatch.
