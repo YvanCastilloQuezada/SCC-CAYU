@@ -726,3 +726,68 @@ def test_route_a_dedicated_gates_cannot_be_bypassed_through_generic_advance(
             transition_id=f"TR-A{stage}",
             idempotency_key=f"transition-a{stage}",
         )
+
+
+def test_route_c_advance_persists_dossier_review_and_binds_exact_scc_decision(tmp_path, principals):
+    database = tmp_path / "route-c-advance.sqlite3"
+    governance = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential)
+    )
+
+    class RecordingRouteCStore:
+        def __init__(self, database_path):
+            self.database = str(database_path)
+            self.dossiers = {}
+            self.reviews = {}
+            self.bindings = {}
+
+        def put_dossier(self, dossier_id, dossier):
+            self.dossiers[dossier_id] = dossier
+            return dossier_id
+
+        def put_review(self, dossier_id, review):
+            self.reviews[review.review_id] = (dossier_id, review)
+            return review.review_id
+
+        def bind_review_decision(
+            self, *, review_id, decision_id,
+            decision_record_digest_sha256, created_at,
+        ):
+            self.bindings[review_id] = {
+                "decision_id": decision_id,
+                "decision_record_digest_sha256": decision_record_digest_sha256,
+                "created_at": created_at,
+            }
+
+    route_c_store = RecordingRouteCStore(database)
+    contract = LifecycleContract(
+        lambda dossier: dossier.valid,
+        lambda review, dossier: review.valid,
+        frozenset({"APPROVED"}),
+    )
+    lifecycle = LifecycleGovernanceService(
+        governance,
+        route_c_contracts={stage: contract for stage in range(1, 13)},
+        route_c_store=route_c_store,
+    )
+    dossier = Dossier(stage=1)
+    review = Review()
+    decision = governance.record_decision(
+        credential="owner", decision_id="DEC-C-PERSIST",
+        idempotency_key="decision-c-persist", project_id="PRJ-001",
+        request_id="REQ-001", route="C", stage=1,
+        dossier_digest_sha256=dossier.digest_sha256, decision="APPROVED",
+        rationale="Human SCC approval binds the exact Route C dossier.",
+    )
+
+    result = lifecycle.advance(
+        credential="owner", route="C", dossier=dossier, review=review,
+        decision_id=decision.decision_id, transition_id="TR-C-PERSIST",
+        idempotency_key="transition-c-persist",
+    )
+
+    assert result["route"] == "C"
+    assert len(route_c_store.dossiers) == 1
+    assert route_c_store.reviews
+    binding = route_c_store.bindings[""]
+    assert binding["decision_id"] == decision.decision_id
