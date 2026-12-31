@@ -13,6 +13,9 @@ import os
 import tempfile
 import traceback
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cayu-app"))
 
 from cayu.tasks import TaskQuery
 
