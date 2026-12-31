@@ -259,10 +259,24 @@ def test_a7_assembler_derives_requirements_and_requires_all_nine_specialist_type
 
 def test_a7_assembler_rejects_missing_specialist_types_before_publication():
     from operations.specification_service import assemble_a7_design_package_proposals, SpecificationCoordinationError
+    content = {
+        "contract": "scc.design-package.requirements-from-opc.v1",
+        "project_id": "project-a7", "request_id": "request-a7", "route": "A",
+        "analysis": {"status": "REVIEW_REQUIRED"},
+        "contributions": [{"contribution_id": "contrib-a7"}],
+        "planned_verification_cases": [{"test_case_id": "case-a7"}],
+        "verification_status": "PLANNED_NOT_EXECUTED",
+        "source_bundle_digest_sha256": "a" * 64,
+        "specification_plan_digest_sha256": "b" * 64,
+    }
+    artifact = {
+        "artifact_id": "requirements-a7", "artifact_type": "REQUIREMENTS_SPECIFICATION",
+        "project_id": "project-a7", "content": content, "content_digest_sha256": _digest(content),
+    }
     with pytest.raises(SpecificationCoordinationError, match="specialist outputs incomplete"):
         assemble_a7_design_package_proposals(
             project_id="project-a7", request_id="request-a7",
-            requirements_artifact={}, specialist_artifacts={},
+            requirements_artifact=artifact, specialist_artifacts={},
             review_context={"context_digest_sha256": "c" * 64},
         )
 
