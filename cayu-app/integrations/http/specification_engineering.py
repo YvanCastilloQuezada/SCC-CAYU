@@ -87,3 +87,84 @@ async def handle_scc_specification_engineering(
         )
     except SpecificationCoordinationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+async def handle_scc_specification_verification_execution(
+    app: Any,
+    payload: dict[str, Any],
+    request: Any,
+) -> dict[str, Any]:
+    """Execute only the verification plan recovered from an authenticated SCC artifact."""
+    from opc_agents.scc_dispatch import SCCDispatchAPIError, SCCDispatchClient
+    from operations.specification_coordinator import SpecificationCoordinationError
+    from operations.specification_service import (
+        SpecificationVerificationConfigurationError,
+        execute_and_reconcile_specification_verifications_from_scc,
+    )
+
+    expected_token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
+    supplied = request.headers.get("authorization", "")
+    if not expected_token:
+        raise HTTPException(
+            status_code=503, detail="SCC specification verification endpoint is not configured"
+        )
+    if not hmac.compare_digest(supplied, f"Bearer {expected_token}"):
+        raise HTTPException(status_code=401, detail="unauthorized")
+
+    required = {"project_id", "request_id", "route", "specification_artifact_id"}
+    optional = {"timeout_seconds", "poll_interval_seconds"}
+    fields = set(payload)
+    missing = required - fields
+    extra = fields - required - optional
+    if missing:
+        raise HTTPException(
+            status_code=422, detail=f"missing required fields: {sorted(missing)}"
+        )
+    if extra:
+        raise HTTPException(
+            status_code=422, detail=f"unsupported fields: {sorted(extra)}"
+        )
+    for field in ("project_id", "request_id", "specification_artifact_id"):
+        value = payload.get(field)
+        if not isinstance(value, str) or not value.strip():
+            raise HTTPException(status_code=422, detail=f"{field} must be non-empty")
+    if payload.get("route") not in {"A", "B", "C"}:
+        raise HTTPException(status_code=422, detail="route must be A, B or C")
+
+    timeout_seconds = payload.get("timeout_seconds", 3600.0)
+    poll_interval_seconds = payload.get("poll_interval_seconds", 0.25)
+    if (
+        type(timeout_seconds) not in {int, float}
+        or timeout_seconds <= 0
+        or type(poll_interval_seconds) not in {int, float}
+        or poll_interval_seconds <= 0
+    ):
+        raise HTTPException(status_code=422, detail="verification timeout and poll interval must be positive numbers")
+
+    try:
+        client = SCCDispatchClient.from_environment()
+    except (TypeError, ValueError):
+        raise HTTPException(
+            status_code=503, detail="SCC workload client is not configured correctly"
+        ) from None
+    try:
+        return await execute_and_reconcile_specification_verifications_from_scc(
+            app,
+            project_id=payload["project_id"],
+            request_id=payload["request_id"],
+            route=payload["route"],
+            specification_artifact_id=payload["specification_artifact_id"],
+            scc_client=client,
+            timeout_seconds=float(timeout_seconds),
+            poll_interval_seconds=float(poll_interval_seconds),
+        )
+    except SCCDispatchAPIError:
+        raise HTTPException(
+            status_code=503, detail="SCC artifact or verification receipt service is unavailable"
+        ) from None
+    except SpecificationVerificationConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from None
+    except SpecificationCoordinationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"invalid verification request: {type(exc).__name__}") from None
