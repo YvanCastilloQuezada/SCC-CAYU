@@ -107,3 +107,10 @@ usa `SpecificationContribution` objects. La brecha no se detectó hasta CI.
 ## 9. Expediente de once tipos — incremento de contrato 2026-12-31
 
 Se añadió el publicador completo de los once tipos, con validación de campos tipados y evidencia previa a la primera escritura, digest de bundle, publicación por identidad workload, readback y digest individual. El manifiesto final correlaciona los once artefactos. El endpoint de SCC amplía su allowlist autenticada a los once tipos, conservando design:submit y DRAFT. No se infiere generación automática de contenidos ni revisión independiente: ambos siguen siendo gates separados, al igual que aprobación, Snapshot y autorización.
+
+
+## 10. A7 eleven-type assembly boundary — implementation increment
+
+The phase-scoped A7 publisher for UX/UI, architecture and ADR remains a compatibility path, not the complete eleven-type design package. The new `assemble_a7_design_package_proposals` seam derives REQUIREMENTS_SPECIFICATION from the canonical persisted OPC requirements artifact, then requires actual producer payloads for the other nine specialist-owned artifact types. It rejects missing/unsupported types, wrong identity/scope and digest drift before publication. DESIGN_REVIEW_RECORD is generated only as a pending review record bound to the verified SCC context and source requirements digest; it never claims an independent review has occurred. Approval, Snapshot and execution authorization remain false.
+
+This is the fail-closed assembly contract, not a claim of automatic specialist generation. A caller must invoke the existing OPC specialists and provide their actual validated outputs. The next integration step is connecting that call sequence to the A7 lifecycle caller and proving the complete eleven-artifact publication/readback in an independent-process E2E.

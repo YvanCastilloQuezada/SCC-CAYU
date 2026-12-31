@@ -795,6 +795,113 @@ async def publish_a7_specification_artifacts_from_scc(
     }
 
 
+
+A7_SPECIALIST_ARTIFACT_TYPES: tuple[str, ...] = (
+    "PRODUCT_BRIEF", "UX_UI_DESIGN", "ARCHITECTURE_DESIGN", "ADR_REGISTER",
+    "THREAT_MODEL", "INTEGRATION_CONTRACTS", "TEST_STRATEGY",
+    "OPERATIONAL_DESIGN", "IMPLEMENTATION_BASELINE",
+)
+
+
+def assemble_a7_design_package_proposals(
+    *,
+    project_id: str,
+    request_id: str,
+    requirements_artifact: Mapping[str, Any],
+    specialist_artifacts: Mapping[str, Mapping[str, Any]],
+    review_context: Mapping[str, Any],
+) -> dict[str, dict[str, Any]]:
+    """Assemble eleven A7 proposal types from verified upstream records.
+
+    REQUIREMENTS_SPECIFICATION is derived from the canonical coordinator
+    artifact. Nine specialist-owned types must be supplied by their producers.
+    DESIGN_REVIEW_RECORD is generated only as a pending independent review.
+    """
+    if not isinstance(project_id, str) or not project_id.strip():
+        raise SpecificationCoordinationError("A7 project_id is required")
+    if not isinstance(request_id, str) or not request_id.strip():
+        raise SpecificationCoordinationError("A7 request_id is required")
+    if not isinstance(requirements_artifact, Mapping):
+        raise SpecificationCoordinationError("A7 canonical requirements artifact is required")
+    if requirements_artifact.get("artifact_type") != "REQUIREMENTS_SPECIFICATION":
+        raise SpecificationCoordinationError("A7 source must be REQUIREMENTS_SPECIFICATION")
+    if requirements_artifact.get("project_id") != project_id:
+        raise SpecificationCoordinationError("A7 requirements project identity differs")
+    content = requirements_artifact.get("content")
+    digest = requirements_artifact.get("content_digest_sha256")
+    if (
+        not isinstance(content, Mapping)
+        or content.get("contract") != "scc.design-package.requirements-from-opc.v1"
+        or (content.get("project_id"), content.get("request_id"), content.get("route")) != (project_id, request_id, "A")
+        or not isinstance(digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        or _canonical_digest(dict(content)) != digest
+    ):
+        raise SpecificationCoordinationError("A7 source requirements identity, scope or content digest is invalid")
+    if content.get("verification_status") != "PLANNED_NOT_EXECUTED":
+        raise SpecificationCoordinationError("A7 requirements must preserve PLANNED_NOT_EXECUTED")
+
+    expected = set(DESIGN_PACKAGE_ARTIFACT_FIELDS) - {"REQUIREMENTS_SPECIFICATION", "DESIGN_REVIEW_RECORD"}
+    if not isinstance(specialist_artifacts, Mapping):
+        raise SpecificationCoordinationError("A7 specialist artifact map is required")
+    missing, unsupported = expected - set(specialist_artifacts), set(specialist_artifacts) - expected
+    if missing or unsupported:
+        raise SpecificationCoordinationError(
+            f"A7 specialist outputs incomplete; missing={sorted(missing)}, unsupported={sorted(unsupported)}"
+        )
+
+    proposals: dict[str, dict[str, Any]] = {
+        "REQUIREMENTS_SPECIFICATION": {
+            "contract": content["contract"], "project_id": project_id,
+            "request_id": request_id, "route": "A",
+            "analysis": content.get("analysis"),
+            "contributions": content.get("contributions"),
+            "planned_verification_cases": content.get("planned_verification_cases"),
+            "verification_status": "PLANNED_NOT_EXECUTED",
+            "source_requirements_artifact_id": requirements_artifact.get("artifact_id"),
+            "source_requirements_content_digest_sha256": digest,
+            "source_bundle_digest_sha256": content.get("source_bundle_digest_sha256"),
+            "specification_plan_digest_sha256": content.get("specification_plan_digest_sha256"),
+        }
+    }
+    for artifact_type in expected:
+        proposal = specialist_artifacts[artifact_type]
+        if not isinstance(proposal, Mapping):
+            raise SpecificationCoordinationError(f"{artifact_type} specialist output must be an object")
+        required = DESIGN_PACKAGE_ARTIFACT_FIELDS[artifact_type]
+        absent = required - set(proposal)
+        if absent or any(proposal.get(field) in (None, "", [], {}) for field in required):
+            raise SpecificationCoordinationError(
+                f"{artifact_type} specialist output incomplete; missing={sorted(absent)}"
+            )
+        proposals[artifact_type] = dict(proposal)
+
+    if not isinstance(review_context, Mapping):
+        raise SpecificationCoordinationError("A7 review context is required")
+    context_digest = review_context.get("context_digest_sha256")
+    if not isinstance(context_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", context_digest):
+        raise SpecificationCoordinationError("A7 review context must be bound to a verified SCC context digest")
+    reviewer_id = review_context.get("independent_reviewer_id")
+    if reviewer_id is not None and (not isinstance(reviewer_id, str) or not reviewer_id.strip()):
+        raise SpecificationCoordinationError("independent reviewer identity is invalid")
+    proposals["DESIGN_REVIEW_RECORD"] = {
+        "review_id": "a7-review-" + hashlib.sha256(
+            f"{project_id}:{request_id}:{digest}".encode("utf-8")
+        ).hexdigest()[:24],
+        "review_scope": "independent review of the exact eleven-type A7 package",
+        "findings": [],
+        "conditions": ["Independent reviewer must inspect the exact manifest and digest."],
+        "review_status": "PENDING",
+        "source_requirements_content_digest_sha256": digest,
+        "scc_context_digest_sha256": context_digest,
+        "independent_reviewer_assigned": bool(reviewer_id),
+        "independent_reviewer_id": reviewer_id,
+    }
+    if set(proposals) != set(DESIGN_PACKAGE_ARTIFACT_FIELDS):
+        raise SpecificationCoordinationError("A7 assembly did not produce exactly eleven artifact types")
+    return proposals
+
+
 DESIGN_PACKAGE_ARTIFACT_FIELDS: dict[str, frozenset[str]] = {
     "PRODUCT_BRIEF": frozenset({"mandate", "sponsor", "problem_statement"}),
     "REQUIREMENTS_SPECIFICATION": frozenset({"contract", "project_id", "request_id", "route", "analysis", "contributions", "planned_verification_cases", "verification_status"}),
@@ -893,6 +1000,8 @@ __all__ = [
     "load_specification_publication_receipt_from_scc",
     "SpecificationVerificationConfigurationError",
     "publish_a7_specification_artifacts_from_scc",
+    "assemble_a7_design_package_proposals",
+    "A7_SPECIALIST_ARTIFACT_TYPES",
     "publish_design_package_artifacts_from_scc",
     "DESIGN_PACKAGE_ARTIFACT_FIELDS",
 ]

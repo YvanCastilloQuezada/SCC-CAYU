@@ -217,6 +217,70 @@ def _digest(payload):
     ).encode("utf-8")).hexdigest()
 
 
+
+def test_a7_assembler_derives_requirements_and_requires_all_nine_specialist_types():
+    from operations.specification_service import assemble_a7_design_package_proposals
+
+    content = {
+        "contract": "scc.design-package.requirements-from-opc.v1",
+        "project_id": "project-a7", "request_id": "request-a7", "route": "A",
+        "analysis": {"status": "REVIEW_REQUIRED"},
+        "contributions": [{"contribution_id": "contrib-a7"}],
+        "planned_verification_cases": [{"test_case_id": "case-a7"}],
+        "verification_status": "PLANNED_NOT_EXECUTED",
+        "source_bundle_digest_sha256": "a" * 64,
+        "specification_plan_digest_sha256": "b" * 64,
+    }
+    artifact = {
+        "artifact_id": "requirements-a7", "artifact_type": "REQUIREMENTS_SPECIFICATION",
+        "project_id": "project-a7", "content": content, "content_digest_sha256": _digest(content),
+    }
+    specialists = {
+        "PRODUCT_BRIEF": {"mandate": "Build service", "sponsor": "Sponsor", "problem_statement": "Problem"},
+        "UX_UI_DESIGN": {"ux": {"journey": ["start"]}, "ui": {"states": ["ready"]}, "accessibility": {"target": "WCAG"}, "usability_validation": {"method": "test"}, "design_system_refs": ["ds:v1"]},
+        "ARCHITECTURE_DESIGN": {"architecture": {"components": ["SCC", "CAYU"]}, "architecture_quality_attributes": {"integrity": "required"}},
+        "ADR_REGISTER": {"adr_refs": [{"id": "ADR-001"}]},
+        "THREAT_MODEL": {"threat_model": {"threats": ["unauthorized access"]}, "data_classification": {"scope": "internal"}, "security_controls": ["workload identity"], "privacy_assessment": {"status": "pending"}, "failure_modes": ["SCC unavailable"], "observability": {"correlation": "request"}},
+        "INTEGRATION_CONTRACTS": {"integration_contracts": [{"id": "contract-1"}]},
+        "TEST_STRATEGY": {"test_strategy": {"approach": "risk-based"}},
+        "OPERATIONAL_DESIGN": {"operational_model": {"owner": "pending"}, "observability": {"metrics": ["availability"]}, "backup_restore": {"restore_test": "required"}, "continuity_recovery": {"status": "planned"}, "support_runbooks": ["runbook:1"]},
+        "IMPLEMENTATION_BASELINE": {"technical_specification": {"status": "draft"}, "implementation_plan": {"workstreams": ["build"]}, "baseline_acceptance_criteria": ["review"], "release_strategy": {"strategy": "staged"}, "rollback_strategy": {"strategy": "revert"}, "resource_baseline": {"status": "estimate"}, "change_control": {"approval_required": True}},
+    }
+    proposals = assemble_a7_design_package_proposals(
+        project_id="project-a7", request_id="request-a7",
+        requirements_artifact=artifact, specialist_artifacts=specialists,
+        review_context={"context_digest_sha256": "c" * 64},
+    )
+    assert len(proposals) == 11
+    assert proposals["REQUIREMENTS_SPECIFICATION"]["verification_status"] == "PLANNED_NOT_EXECUTED"
+    assert proposals["DESIGN_REVIEW_RECORD"]["review_status"] == "PENDING"
+    assert proposals["DESIGN_REVIEW_RECORD"]["independent_reviewer_assigned"] is False
+
+
+def test_a7_assembler_rejects_missing_specialist_types_before_publication():
+    from operations.specification_service import assemble_a7_design_package_proposals, SpecificationCoordinationError
+    with pytest.raises(SpecificationCoordinationError, match="specialist outputs incomplete"):
+        assemble_a7_design_package_proposals(
+            project_id="project-a7", request_id="request-a7",
+            requirements_artifact={}, specialist_artifacts={},
+            review_context={"context_digest_sha256": "c" * 64},
+        )
+
+
+def test_a7_assembler_rejects_requirements_digest_or_scope_drift():
+    from operations.specification_service import assemble_a7_design_package_proposals, SpecificationCoordinationError
+    content = {"contract": "scc.design-package.requirements-from-opc.v1",
+        "project_id": "project-a7", "request_id": "request-a7", "route": "A",
+        "verification_status": "PLANNED_NOT_EXECUTED"}
+    artifact = {"artifact_id": "requirements-a7", "artifact_type": "REQUIREMENTS_SPECIFICATION",
+        "project_id": "project-a7", "content": content, "content_digest_sha256": "0" * 64}
+    with pytest.raises(SpecificationCoordinationError, match="digest"):
+        assemble_a7_design_package_proposals(
+            project_id="project-a7", request_id="request-a7",
+            requirements_artifact=artifact, specialist_artifacts={},
+            review_context={"context_digest_sha256": "c" * 64},
+        )
+
 def _valid_a6_scc_envelope():
     project_id, request_id = "project-a6", "request-a6"
     objective_id, plan_id, task_id = "objective-a6", "plan-a6", "task-a6"
