@@ -15,6 +15,8 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
+from opentelemetry import propagate
+
 
 class SCCDispatchAPIError(RuntimeError):
     """SCC dispatch lifecycle API rejected or could not complete a request."""
@@ -132,6 +134,10 @@ class SCCDispatchClient:
             headers["X-SCC-Workload-Token"] = self._workload_token()
         if data is not None:
             headers["Content-Type"] = "application/json"
+        # Preserve the active W3C trace context across the SCC HTTP boundary.
+        # Propagation is metadata only; SCC workload identity remains the
+        # authorization mechanism and is never derived from trace attributes.
+        propagate.inject(headers)
         request = Request(
             f"{self.base_url}{path}", data=data, headers=headers, method=method
         )
