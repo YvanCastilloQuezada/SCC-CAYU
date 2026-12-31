@@ -360,3 +360,26 @@ independent review behavior, but this increment has not yet demonstrated an
 end-to-end A7 manifest that joins all eleven persisted artifacts to the
 canonical A7 request and phase digests. The three-artifact publisher remains a
 draft publication helper only. No A7 completion or A8 eligibility is claimed.
+
+## 14. A7 draft publication receipt is explicitly non-complete
+
+The CAYU helper `publish_a7_specification_artifacts_from_scc()` currently
+publishes only `UX_UI_DESIGN`, `ARCHITECTURE_DESIGN` and `ADR_REGISTER`.
+Its receipt now explicitly reports:
+
+- `publication_status: DRAFT_PARTIAL`
+- `design_package_complete: false`
+- `a7_accepted: false`
+- `approval_granted: false`
+- `snapshot_created: false`
+- `execution_authorized: false`
+
+This is an anti-overclaim contract. A successful persistence/readback of those
+three drafts proves only that those three draft artifacts were persisted and
+their digests verified. It does not satisfy the eleven-artifact Design Package,
+independent artifact reviews, formal APPROVED review, or the canonical A7
+request-scoped phase gate.
+
+The service test now asserts these negative completion fields. This is not an
+A7 completion increment; it makes the existing partial operation accurately
+describe its status.
