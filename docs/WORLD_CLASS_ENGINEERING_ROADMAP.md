@@ -217,3 +217,13 @@ The following repository changes have been made in the current engineering branc
 | Operations | Recovery procedure documented in `docs/runbooks/RECOVERY_AND_RESTORE.md` | Controlled restore drill and measured RTO/RPO |
 
 Current CI runs must be checked against the exact current head SHA. Earlier runs cancelled by newer commits are not evidence of a pass. No coverage threshold, SLO target, DORA value or MER value is invented in this delta.
+
+## 10. CI integrity correction — 2026-12-31
+
+The first exact-head security run exposed a tooling integration defect: Bandit completed successfully, dependency exports completed, but pip-audit failed while pip attempted to build local editable workspace entries from the monorepo root. This was a packaging-input failure, not a confirmed vulnerability finding.
+
+The workflow has been corrected to remove only local editable workspace entries from the pip-audit input. Third-party dependency pins remain exported from the lockfiles and are still audited. Local first-party source remains in Bandit's scan scope. Audit reports are retained as artifacts.
+
+The test workflow has also been changed to be read-only with respect to the PR branch: it verifies lockfile freshness with `uv lock --check` and no longer regenerates, commits or pushes lockfiles during validation. This prevents a test job from moving the PR head while parallel checks are running and preserves exact-SHA evidence attribution.
+
+**Acceptance remains open until** a new run on the resulting exact PR head completes all test jobs and all three pip-audit invocations successfully. A successful SCA run does not by itself establish secret scanning, SBOM validation, runtime Vault adoption or production readiness.
