@@ -15,6 +15,7 @@ import warnings
 from agents.agent import AGENT
 from configuration import resolve_configured_agent
 from memory.context import build_context_policy
+from configuration.model_catalog import model_catalog_for_agent
 from policies.context import build_compaction_policy
 from policies.tools import build_tool_exposure_policy, build_tool_policy
 from tools.registration import build_agent_tools, external_effect_tool_names
@@ -77,7 +78,12 @@ def build_context_overflow_policy(
     provider = app.get_provider(agent.provider_name)
     try:
         budgeting = AdaptiveCompactionContextPolicy(
-            compactor=ModelCompactor(provider=provider, model=agent.model)
+            compactor=ModelCompactor(
+                provider=provider, model=agent.model, options=agent.provider_options
+            ),
+            model_catalog=model_catalog_for_agent(
+                provider_name=agent.provider_name, model=agent.model
+            ),
         )
         budget = budgeting.resolve_agent_budget(agent, provider)
     except ValueError as error:
