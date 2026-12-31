@@ -2016,3 +2016,12 @@ class CockpitReadModelAPITests(unittest.TestCase):
         )
         self.assertEqual(status, "400 Bad Request")
         self.assertIn("operation_limit must be between 1 and 100", body["error"])
+
+    def test_project_read_rejects_duplicate_query_parameters(self):
+        status, body = self.request(
+            f"/v1/cockpit/projects/{self.project.project_id}",
+            principal="operator-1",
+            query="task_limit=10&task_limit=100",
+        )
+        self.assertEqual(status, "400 Bad Request")
+        self.assertIn("duplicate cockpit query parameter", body["error"])
