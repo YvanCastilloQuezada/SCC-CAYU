@@ -123,3 +123,12 @@ The common SpecificationContribution interchange contract now has an additive, o
 extract_a7_specialist_artifacts_from_requirements_artifact is the strict extraction boundary: it accepts only explicit specialist-produced payloads carried by the persisted requirements artifact, requires exactly the nine specialist-owned A7 types, rejects duplicates, omissions and empty required fields, and does not infer design content from generic requirement statements.
 
 This connects the typed payload through OPC → native CAYU worker → coordinator → persisted requirements artifact → A7 extractor. It does not yet activate A7 lifecycle orchestration or publish the final package automatically; that caller still needs to compile the nine typed assignments from the verified SCC A7 context and invoke extraction, assembly and the eleven-type publisher. No approval, Snapshot or execution authorization is granted.
+
+
+## 12. A7 orchestration and eleven-artifact package integration
+
+A7 now builds nine specialist assignments from registered OPC catalog roles: Product Manager, UX/UI Designer, Solution Architect (architecture, ADR and integration contracts), Security Reviewer, QA Engineer, SRE and DevOps Engineer. The SCC entrypoint resolves the canonical A7 context and runs the exact assignment set through Agent Director and native CAYU contribution workers.
+
+The specialist workflow schema accepts optional typed artifact_type and artifact_payload fields. The coordinator requires exactly the nine A7 specialist types, preserves their payloads in the persisted REQUIREMENTS_SPECIFICATION, and rejects missing or duplicate outputs. The strict extractor and assembler then create the eleven-type proposal set and call the existing SCC publisher, which verifies persisted readbacks and a final manifest.
+
+The package remains DRAFT_COMPLETE_PENDING_INDEPENDENT_REVIEW. This is not an independent design review, SCC approval, Snapshot or execution authorization. A full independent-process runtime E2E is still required before claiming operational completion.
