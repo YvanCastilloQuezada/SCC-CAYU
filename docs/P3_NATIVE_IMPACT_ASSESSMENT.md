@@ -37,3 +37,16 @@ Focused tests cover transitive dependency closure, deterministic digest, critica
 ## Known integration boundary
 
 This increment defines and tests the native analysis contract. A future lifecycle integration must map authoritative Route B/C and SCC baseline records into this input without inventing missing asset relationships or treating evidence references as verified evidence. Persisting the report must use an already-owned canonical artifact/evidence path; this module does not create a parallel store.
+
+
+## Governed Route B/C adapters
+
+The next increment adds `impact_input_from_route_b` and `impact_input_from_route_c` in `opc_agents.impact_route_adapters`.
+
+- Route B accepts only a digest-valid B5 dossier with its exact digest-bound SCC review decision `ACCEPTED`. Each change maps its declared `affected_assets`, test-evidence references and external-effect flag. Every target must exist in the caller-supplied baseline inventory.
+- Route C accepts only a digest-valid dossier with its exact digest-bound SCC review decision `ACCEPTED`. NEW workstreams are excluded from existing-asset impact. EXISTING and SHARED workstreams map only their declared `existing_asset_id`. Workstream dependency IDs are deliberately not converted into asset dependency edges.
+- Both adapters require the explicit baseline version, SHA-256 digest and asset inventory. Neither adapter fabricates missing assets or dependencies.
+- An optional Snapshot must pass SCC Snapshot digest verification and match the exact project/request identity. Its SCC-prefixed digest is normalized to the raw SHA-256 expected by the impact contract.
+- The adapters are pure. They do not persist reports, change dossiers, authorize execution or verify evidence bytes. Evidence remains `REFERENCED_NOT_VERIFIED`.
+
+Focused adapter tests cover accepted B5 mapping, exact SCC review gating, Route C existing/shared mapping, transitive closure from supplied baseline edges, and fail-closed behavior for tampered dossiers. Execution evidence is pending until the focused test file runs against the resulting branch HEAD.
