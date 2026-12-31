@@ -40,6 +40,7 @@ async def execute_specification_engineering(
     environment_name: str = "local",
     timeout_seconds: float = 3600.0,
     poll_interval_seconds: float = 0.25,
+    required_artifact_types: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Execute an already compiled immutable Director plan and publish it to SCC."""
     client = (
@@ -54,6 +55,7 @@ async def execute_specification_engineering(
         timeout_seconds=timeout_seconds,
         poll_interval_seconds=poll_interval_seconds,
         scc_design_client=client,
+        required_artifact_types=required_artifact_types,
     )
     if (
         receipt.get("scc_design_artifact_persisted") is not True
@@ -199,6 +201,7 @@ async def execute_and_reconcile_specification_verifications(
     scc_client: Any | None = None,
     timeout_seconds: float = 3600.0,
     poll_interval_seconds: float = 0.25,
+    required_artifact_types: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Execute the exact persisted case plan and reconcile its evidence receipt with SCC.
 
@@ -243,6 +246,7 @@ async def execute_and_reconcile_specification_verifications(
         scc_client=client,
         timeout_seconds=timeout_seconds,
         poll_interval_seconds=poll_interval_seconds,
+        required_artifact_types=required_artifact_types,
     )
 
 

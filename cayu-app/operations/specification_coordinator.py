@@ -331,6 +331,7 @@ async def execute_specification_plan(
     scc_design_client: Any | None = None,
     baseline: SpecificationBaseline | None = None,
     change_intent: str | None = None,
+    required_artifact_types: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Enqueue every Director assignment, collect exact results and publish one bundle.
 
@@ -462,7 +463,18 @@ async def execute_specification_plan(
 
     try:
         bundle = assemble_specification_bundle(contributions)
-        _validate_bundle_for_route(bundle, plan.route)
+        if required_artifact_types is None:
+            _validate_bundle_for_route(bundle, plan.route)
+        else:
+            expected_types = set(required_artifact_types)
+            actual_types = [item.artifact_type for item in bundle.contributions if item.artifact_type]
+            if (plan.route != "A" or len(expected_types) != len(required_artifact_types)
+                    or set(actual_types) != expected_types or len(actual_types) != len(expected_types)
+                    or any(not isinstance(item.artifact_payload, dict) or not item.artifact_payload
+                           for item in bundle.contributions)):
+                raise SpecificationCoordinationError(
+                    "A7 specialist contributions do not cover the exact nine-type producer contract"
+                )
         bundle_traceability = TraceabilityBuilder.from_bundle(bundle)
         bundle_traceability_dict = {
             "contract": "scc.specification.bundle-traceability.v1",
