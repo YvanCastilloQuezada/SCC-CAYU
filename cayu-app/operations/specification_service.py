@@ -315,6 +315,41 @@ async def compile_and_execute_specification_engineering(
     )
 
 
+
+def build_a7_specialist_section_requests() -> tuple[SpecificationSectionRequest, ...]:
+    """Build nine A7 specialist assignments from the existing OPC catalog."""
+    specs = (
+        ("PRODUCT_BRIEF", "sdlc.product_manager", "Product brief", ("mandate", "sponsor", "problem_statement")),
+        ("UX_UI_DESIGN", "sdlc.ux_ui", "UX/UI design", ("ux", "ui", "accessibility", "usability_validation", "design_system_refs")),
+        ("ARCHITECTURE_DESIGN", "sdlc.solution_architect", "Architecture design", ("architecture", "architecture_quality_attributes")),
+        ("ADR_REGISTER", "sdlc.solution_architect", "Architecture decisions", ("adr_refs",)),
+        ("THREAT_MODEL", "sdlc.security", "Threat and privacy model", ("threat_model", "data_classification", "security_controls", "privacy_assessment", "failure_modes", "observability")),
+        ("INTEGRATION_CONTRACTS", "sdlc.solution_architect", "Integration contracts", ("integration_contracts",)),
+        ("TEST_STRATEGY", "sdlc.qa", "Test strategy", ("test_strategy",)),
+        ("OPERATIONAL_DESIGN", "sdlc.reliability", "Operational design", ("operational_model", "observability", "backup_restore", "continuity_recovery", "support_runbooks")),
+        ("IMPLEMENTATION_BASELINE", "sdlc.devops", "Implementation baseline", ("technical_specification", "implementation_plan", "baseline_acceptance_criteria", "release_strategy", "rollback_strategy", "resource_baseline", "change_control")),
+    )
+    return tuple(SpecificationSectionRequest(
+        section_id="a7." + artifact_type.lower(),
+        title=title,
+        description=(
+            "Produce exactly one " + artifact_type + " artifact. Return artifact_type=" + artifact_type +
+            " and artifact_payload as a complete object with fields: " + ", ".join(fields) +
+            ". Use only verified SCC project context and cited source evidence. Mark unknowns; do not fabricate."
+        ),
+        agent_id=agent_id,
+        deliverables=("artifact_type=" + artifact_type, "artifact_payload with all required typed fields"),
+        acceptance_criteria=(
+            "artifact_type matches the assigned type",
+            "all required fields are populated with evidenced information or explicit unknowns",
+            "no SCC approval, Snapshot or execution authorization is claimed",
+        ),
+        mandatory_requirements=(
+            "Do not invent facts, stakeholders, metrics, costs, legal conclusions or evidence.",
+            "Do not create approvals, baselines or execution permissions.",
+        ),
+    ) for artifact_type, agent_id, title, fields in specs)
+
 def _canonical_digest(payload: dict[str, Any]) -> str:
     encoded = json.dumps(
         payload, ensure_ascii=False, sort_keys=True,
@@ -558,13 +593,10 @@ async def compile_and_execute_specification_engineering_from_scc(
         raise SpecificationCoordinationError(
             "canonical A6 is the SCC-owned decision gate; CAYU specification production is not permitted"
         )
-    if target_phase_id == "A7":
+    if target_phase_id != "A7":
         raise SpecificationCoordinationError(
-            "A7 publication requires the complete definition/planning package; this requirements-only handoff is not the canonical A7 artifact contract"
+            "specification production requires the canonical Route A A7 phase"
         )
-    raise SpecificationCoordinationError(
-        "specification production requires an explicitly supported canonical Route A phase"
-    )
     client = (
         scc_design_client
         if scc_design_client is not None
@@ -1049,6 +1081,7 @@ __all__ = [
     "assemble_a7_design_package_proposals",
     "extract_a7_specialist_artifacts_from_requirements_artifact",
     "A7_SPECIALIST_ARTIFACT_TYPES",
+    "build_a7_specialist_section_requests",
     "publish_design_package_artifacts_from_scc",
     "DESIGN_PACKAGE_ARTIFACT_FIELDS",
 ]
