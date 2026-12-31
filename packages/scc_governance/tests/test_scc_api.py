@@ -1975,6 +1975,21 @@ class CockpitReadModelAPITests(unittest.TestCase):
         self.assertEqual(body["data"]["tasks"], [])
         self.assertEqual(body["data"]["operations"], [])
 
+    def test_project_read_returns_canonical_task_projection(self):
+        task = self.store.create_task(
+            self.project.project_id, "Verify cockpit task projection"
+        )
+        status, body = self.request(
+            f"/v1/cockpit/projects/{self.project.project_id}",
+            principal="operator-1",
+        )
+        self.assertEqual(status, "200 OK")
+        self.assertEqual(
+            [item["task_id"] for item in body["data"]["tasks"]],
+            [task.task_id],
+        )
+        self.assertEqual(body["data"]["tasks"][0]["title"], task.title)
+
     def test_project_read_rejects_out_of_scope_project(self):
         other = self.store.create_project("Out of scope")
         status, body = self.request(
