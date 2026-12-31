@@ -126,3 +126,29 @@ def test_requirement_source_must_be_in_contribution_evidence_register():
 def test_version_must_be_semver():
     with pytest.raises(SpecificationContributionError, match="semantic version"):
         replace(contribution(), version="v1")
+
+
+def test_requirement_section_identity_is_typed_and_legacy_digest_is_preserved():
+    legacy = requirement("FR-001")
+    assert "section_id" not in legacy.__dict__ or legacy.section_id == ""
+    legacy_payload = contribution(requirements=(legacy,)).canonical_payload()
+    assert "section_id" not in legacy_payload["requirements"][0]
+
+    functional = replace(legacy, section_id="functional")
+    technical = replace(requirement("FR-002"), section_id="technical")
+    multi_section = contribution(
+        contribution_id="two-sections",
+        requirements=(functional, technical),
+    )
+    payload = multi_section.canonical_payload()
+    assert payload["requirements"][0]["section_id"] == "functional"
+    assert payload["requirements"][1]["section_id"] == "technical"
+    assert multi_section.digest_sha256 != contribution(
+        contribution_id="two-sections",
+        requirements=(legacy, requirement("FR-002")),
+    ).digest_sha256
+
+
+def test_requirement_section_identity_rejects_non_string_values():
+    with pytest.raises(SpecificationContributionError, match="section_id must be a string"):
+        replace(requirement(), section_id=42)
