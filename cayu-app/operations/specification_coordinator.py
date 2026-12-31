@@ -44,11 +44,12 @@ from opc_agents.route_c_adapter import RouteCAdapter
 
 
 def _validate_bundle_for_route(bundle: Any, route: str) -> None:
-    """Validate bundle against route-specific adapter.
-    
-    Raises SpecificationCoordinationError for critical errors (unknown route).
-    Logs warnings for missing sections to allow E2E tests with partial data to pass,
-    while still connecting the validators per expediente 70.
+    """Validate a complete route dossier against its route-specific adapter.
+
+    This is a full-route gate, not a phase-level specification validator.
+    Missing mandatory sections block publication; partial E2E fixtures must not
+    weaken this precondition. Phase-scoped publication needs its own explicit,
+    typed validation contract before it can bypass this full-route adapter.
     """
     if route == "A":
         adapter = RouteAAdapter()
