@@ -51,3 +51,11 @@ The independent report must include scope, exclusions, method, framework mapping
 - Certification/compliance claim: NONE.
 
 P10 can be considered assessed only after an independent reviewer has sampled the evidence produced by P1–P9 and signed the resulting report.
+
+## 7. Register integrity automation
+
+Added `scripts/p10/validate_assessment_register.py` and its regression tests. The validator checks the required control-table schema, allowed result vocabulary, and claim-control rules. In particular, a control cannot be marked `DEMONSTRATED` while evidence, assessor or reassessment date fields remain placeholders; `NOT_APPLICABLE` requires a rationale. The validator is a structural guard only. It does not authenticate an assessor, verify evidence digests, sample evidence, score maturity or issue an assurance opinion.
+
+The P8 quality workflow invokes this validator test so that unsupported P10 status claims fail CI.
+
+**Current P10 status remains PREPARED / NOT ASSESSED.** An independent assessor, signed evidence sampling and a completed report cannot be created honestly by the implementation team or by this automation. No maturity score, certification or compliance claim is issued.
