@@ -253,3 +253,26 @@ def test_service_contract_runner_assignments_reject_empty_invalid_and_duplicate_
         build_service_contract_runner_assignments((case, case))
     with pytest.raises(SpecificationCoordinationError, match="SpecificationTestCase"):
         build_service_contract_runner_assignments((object(),))
+
+def test_route_adapter_rejection_blocks_incomplete_specification_bundle(monkeypatch):
+    import pytest
+    from types import SimpleNamespace
+    from operations import specification_coordinator as coordinator
+
+    class RejectingAdapter:
+        def validate(self, bundle):
+            return SimpleNamespace(
+                is_valid=False,
+                validation_errors=["Secciones faltantes: {'security'}"],
+            )
+
+    monkeypatch.setattr(coordinator, "RouteAAdapter", RejectingAdapter)
+    with pytest.raises(
+        coordinator.SpecificationCoordinationError,
+        match="Route A validation failed",
+    ):
+        coordinator._validate_bundle_for_route(
+            SimpleNamespace(route="A"),
+            "A",
+        )
+
