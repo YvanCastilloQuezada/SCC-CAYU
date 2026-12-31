@@ -82,10 +82,14 @@ async def persist_impact_assessment(
         meta = getattr(existing, 'metadata', None)
         stored_digest = None
         if meta is not None:
-            # Intentar acceder al diccionario de metadata anidado
-            inner_meta = getattr(meta, 'metadata', {})
-            if isinstance(inner_meta, dict):
-                stored_digest = inner_meta.get('impact_digest_sha256')
+            inner_meta = getattr(meta, 'metadata', None)
+            if inner_meta is not None:
+                # Agnóstico al tipo: funciona con dict, FrozenJsonDict, o objetos
+                if hasattr(inner_meta, 'get'):
+                    stored_digest = inner_meta.get('impact_digest_sha256')
+                else:
+                    stored_digest = getattr(inner_meta, 'impact_digest_sha256', None)
+        
         if stored_digest and stored_digest != assessment.digest_sha256:
             raise ImpactArtifactError(
                 f'Artifact {artifact_id} already exists with different impact digest'
