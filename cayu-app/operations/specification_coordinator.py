@@ -63,13 +63,14 @@ def _validate_bundle_for_route(bundle: Any, route: str) -> None:
     
     result = adapter.validate(bundle)
     
-    # Critical error: wrong route
-    if any("Ruta incorrecta" in err for err in result.validation_errors):
-        raise SpecificationCoordinationError(f"Route validation failed: {'; '.join(result.validation_errors)}")
-    
-    # Non-critical: missing sections (log warning, do not fail)
+    # Route adapters define mandatory preconditions. Missing sections or
+    # incomplete route evidence must block publication; treating them as
+    # warnings would let an incomplete bundle cross the specification gate.
     if not result.is_valid:
-        logging.warning(f"Route {route} validation warnings (non-blocking): {'; '.join(result.validation_errors)}")
+        details = "; ".join(result.validation_errors) or "adapter rejected bundle"
+        raise SpecificationCoordinationError(
+            f"Route {route} validation failed: {details}"
+        )
 
 from operations.specification_tasks import create_specification_contribution_task
 
