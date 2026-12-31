@@ -174,6 +174,41 @@ def test_design_artifact_submission_uses_authenticated_workload_transport():
     assert captured["timeout"] == client.timeout_seconds
 
 
+
+@pytest.mark.parametrize("artifact_type", [
+    "PRODUCT_BRIEF", "REQUIREMENTS_SPECIFICATION", "UX_UI_DESIGN",
+    "ARCHITECTURE_DESIGN", "ADR_REGISTER", "THREAT_MODEL",
+    "INTEGRATION_CONTRACTS", "TEST_STRATEGY", "OPERATIONAL_DESIGN",
+    "DESIGN_REVIEW_RECORD", "IMPLEMENTATION_BASELINE",
+])
+def test_design_artifact_client_accepts_each_canonical_design_package_type(artifact_type):
+    import asyncio
+
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 201
+        def __enter__(self): return self
+        def __exit__(self, *_args): return False
+        def read(self): return b'{"artifact_id":"design-artifact-01"}'
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return Response()
+
+    payload = {
+        "project_id": "PROJECT-01",
+        "artifact_type": artifact_type,
+        "content": {"source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": ["evidence:design-package:001"],
+    }
+    with patch("opc_agents.scc_dispatch.urlopen", fake_urlopen):
+        result = asyncio.run(client.record_design_artifact(payload))
+    assert result["artifact_id"] == "design-artifact-01"
+    assert captured["body"] == payload
+
+
 def test_design_artifact_submission_rejects_payload_outside_opc_contract():
     import asyncio
 

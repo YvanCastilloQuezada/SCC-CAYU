@@ -311,12 +311,19 @@ class SCCDispatchClient:
         if set(payload) != required:
             raise SCCDispatchAPIError("SCC design artifact payload fields do not match the API contract")
         if payload.get("artifact_type") not in {
+            "PRODUCT_BRIEF",
             "REQUIREMENTS_SPECIFICATION",
             "UX_UI_DESIGN",
             "ARCHITECTURE_DESIGN",
             "ADR_REGISTER",
+            "THREAT_MODEL",
+            "INTEGRATION_CONTRACTS",
+            "TEST_STRATEGY",
+            "OPERATIONAL_DESIGN",
+            "DESIGN_REVIEW_RECORD",
+            "IMPLEMENTATION_BASELINE",
         }:
-            raise SCCDispatchAPIError("Artifact type is outside the SCC specification allowlist")
+            raise SCCDispatchAPIError("Artifact type is outside the SCC eleven-type Design Package allowlist")
         content = payload.get("content")
         if not isinstance(content, dict):
             raise SCCDispatchAPIError("SCC design artifact content must be an object")
