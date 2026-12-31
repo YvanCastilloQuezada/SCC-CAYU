@@ -1,7 +1,7 @@
 # Specification Engineering — matriz de capacidades y brechas
 
 **Estado:** matriz de integración; no declara ejecución runtime no demostrada.  
-**Rama de referencia:** `feature/opc-agent-catalog-v1`  
+**Rama de referencia:** `feat/p1-p10-world-class-foundation`  
 **Base:** contrato común `scc.specification.contribution.v1`, planificador `scc.specification.prompt_plan.v1`, contratos nativos de A/B/C y catálogo OPC existente.
 
 ## 1. Criterio de lectura
@@ -605,3 +605,34 @@ Reglas de convergencia:
 4. Dependencias existentes sin conjunto TO-BE declarado: REVIEW_REQUIRED.
 5. Compatibilidad de interfaz UNKNOWN: REVIEW_REQUIRED; nunca se interpreta como compatible.
 6. Los cinco patrones GitHub continúan absorbidos en OPC Agents, Project Director/CAYU, validación de entornos y QCID. No se añaden plataformas, motores, almacenes ni coordinadores paralelos.
+
+## 9. Reconciliación de implementación en la rama P1–P10 — 2026-12-31
+
+Esta sección prevalece sobre las descripciones históricas de brechas de las secciones 6–8 cuando el código de la rama ya demuestra el incremento. No convierte pruebas no ejecutadas en evidencia de CI.
+
+### Capacidades ya conectadas en código
+
+| Capacidad | Implementación comprobable en la rama | Límite que permanece |
+|---|---|---|
+| Specify | cayu-app/operations/specification_service.py compila el plan con el Project Director existente y ejecuta el plan inmutable mediante el coordinador CAYU. | La calidad semántica depende de entradas, especialistas y evidencias reales; el plan no inventa contexto. |
+| Descomposición y ejecución | cayu-app/operations/specification_tasks.py, operations/specification_worker.py y el registro de CAYU crean y ejecutan contribuciones con identidad de asignación y worker nativo. | La recuperación activa segura continúa condicionada al contrato nativo de restartability/fencing de CAYU. |
+| Converge / publicación | cayu-app/operations/specification_coordinator.py reúne contribuciones, valida identidad y trazabilidad, ensambla el bundle y lo publica en el ArtifactStore existente con readback de bytes y digest. | El bundle durable no equivale a aceptación de ruta ni a autorización de ejecución. |
+| Analyze / impacto | packages/opc_agents/src/opc_agents/specification_analysis.py exige baseline aprobado/aceptado ligado a proyecto, solicitud, ruta y digest; analiza estructura, impacto, compatibilidad y regresión. | La cobertura depende de que el baseline real y sus fuentes verificadas estén disponibles; no se infiere un baseline desde texto del agente. |
+| Checklist / verificación | specification_test_cases.py, specification_verification.py y las tareas nativas de verificación derivan casos, exigen asignación explícita de runner y validan enlaces de ejecución y readback. | El plan de verificación no equivale a que todos los casos hayan sido ejecutados con evidencia válida. |
+| Trazabilidad | El coordinador persiste trazabilidad de tareas, contribuciones y requisitos en el bundle; la verificación posterior produce enlaces con identidad y evidencia. | La cobertura E2E solo se demuestra cuando los runners reales completan y el resultado se recupera desde el almacén correspondiente. |
+| Clarify / baseline | Los contratos de baseline, assumptions, unknowns y estados de evidencia permiten representar incertidumbre y fuentes. | No se demuestra todavía un ciclo universal de preguntas al solicitante, corrección de respuesta y revalidación para las tres rutas. |
+| Revisión independiente | El artefacto publicado en SCC queda en DRAFT / PENDING_SCC_REVIEW; el servicio realiza readback autenticado y verifica identidad/digest. | La decisión de SCC permanece separada; no se declara revisión independiente automática ni aprobación. |
+
+### Corrección de gate de ruta
+
+El coordinador no debe convertir errores de los adaptadores A/B/C en advertencias no bloqueantes. Desde este incremento, cualquier validation_errors o is_valid=false produce SpecificationCoordinationError y detiene la publicación. La prueba test_route_adapter_rejection_blocks_incomplete_specification_bundle cubre explícitamente el rechazo de un bundle incompleto.
+
+Esta corrección alinea el comportamiento del coordinador con los criterios de las plantillas: los campos y secciones obligatorios son precondiciones, no avisos. No cambia los contratos A/B/C ni concede aprobación SCC.
+
+### Estado P6
+
+**P6: PARCIAL AVANZADO — no cerrado.** Las cinco referencias están traducidas a componentes y contratos existentes, y el flujo de contribución → ensamblaje → análisis/verificación → publicación SCC está conectado en código. Aún falta demostrar en CI/E2E, sobre el mismo HEAD, que las capacidades se consumen con datos reales, que los gates de ruta bloquean correctamente y que la evidencia completa puede recuperarse. El patrón Docker Sandbox Kit permanece como contrato/conformidad; no existe ni se debe introducir un sandbox runtime paralelo.
+
+**Evidencia de código:** cayu-app/operations/specification_service.py, cayu-app/operations/specification_coordinator.py, cayu-app/operations/specification_tasks.py, cayu-app/operations/specification_worker.py, packages/opc_agents/src/opc_agents/specification_analysis.py, packages/opc_agents/src/opc_agents/specification_test_cases.py y packages/opc_agents/src/opc_agents/specification_verification.py.
+
+**Validación pendiente:** ejecutar las pruebas focalizadas y el E2E empresarial sobre el HEAD resultante. Hasta entonces, el estado es implementación revisada por código, no certificación de ejecución.
