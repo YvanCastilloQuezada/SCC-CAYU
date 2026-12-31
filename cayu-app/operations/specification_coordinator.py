@@ -848,7 +848,7 @@ async def execute_planned_specification_verifications(
         project_id=project_id,
         request_id=request_id,
         route=route,
-        requirement_ids=tuple(case.requirement_id for case in planned_cases),
+        planned_cases=planned_cases,
     )
     links.sort(key=lambda item: item.test_case_id)
     covered = sorted(covered_requirement_ids(grouped))

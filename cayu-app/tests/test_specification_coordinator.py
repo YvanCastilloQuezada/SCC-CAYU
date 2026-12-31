@@ -185,10 +185,28 @@ def test_verification_coordinator_requires_exact_runner_assignment_before_enqueu
 
     with pytest.raises(
         SpecificationCoordinationError,
-        match="runner assignment must cover the exact planned case set",
+        match="runner assignments must cover every planned case exactly once",
     ):
         asyncio.run(execute_planned_specification_verifications(
-            App(), [case], runner_ids_by_case={},
+            App(),
+            [case],
+            runner_ids_by_case={},
+            publication_receipt={
+                "contract": "scc.specification.publication-receipt.v1",
+                "project_id": "PROJECT-1",
+                "request_id": "REQUEST-1",
+                "route": "A",
+                "plan_digest_sha256": "b" * 64,
+                "bundle_digest_sha256": "c" * 64,
+                "scc_design_artifact_id": "artifact-01",
+                "scc_design_artifact_content_digest_sha256": "d" * 64,
+                "scc_design_artifact_persisted": True,
+                "scc_design_artifact_readback_verified": True,
+            },
+            scc_client=SimpleNamespace(
+                record_specification_verification_receipt=lambda receipt: None,
+                get_specification_verification_receipt=lambda receipt_id: None,
+            ),
         ))
 
 
@@ -209,7 +227,8 @@ def test_verification_coordinator_has_explicit_runner_and_timeout_contract():
     assert inspect.iscoroutinefunction(execute_planned_specification_verifications)
     parameters = inspect.signature(execute_planned_specification_verifications).parameters
     assert tuple(parameters) == (
-        "app", "planned_cases", "runner_ids_by_case", "timeout_seconds", "poll_interval_seconds",
+        "app", "planned_cases", "runner_ids_by_case", "publication_receipt", "scc_client",
+        "timeout_seconds", "poll_interval_seconds",
     )
 
 

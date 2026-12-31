@@ -36,6 +36,7 @@ def test_application_entrypoint_uses_environment_workload_client_and_existing_co
             "contract": "scc.specification.publication-receipt.v1",
             "scc_design_artifact_id": "design-artifact-01",
             "scc_design_artifact_persisted": True,
+            "scc_design_artifact_readback_verified": True,
             "project_id": "project-01",
             "scc_design_artifact_content_digest_sha256": "a" * 64,
             "scc_design_artifact_evidence_refs": ["evidence:bundle:01"],
