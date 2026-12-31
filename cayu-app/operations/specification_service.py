@@ -1148,7 +1148,6 @@ __all__ = [
     "publish_a7_specification_artifacts_from_scc",
     "assemble_a7_design_package_proposals",
     "extract_a7_specialist_artifacts_from_requirements_artifact",
-    "extract_a7_specialist_artifacts_from_requirements_artifact",
     "A7_SPECIALIST_ARTIFACT_TYPES",
     "build_a7_specialist_section_requests",
     "publish_design_package_artifacts_from_scc",
