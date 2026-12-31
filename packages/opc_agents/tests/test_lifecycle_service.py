@@ -771,7 +771,9 @@ def test_route_c_advance_persists_dossier_review_and_binds_exact_scc_decision(tm
         route_c_store=route_c_store,
     )
     dossier = Dossier(stage=1)
-    review = Review()
+    review = type("RouteCReview", (), {
+        "decision": "APPROVED", "valid": True, "review_id": "REV-C-PERSIST"
+    })()
     decision = governance.record_decision(
         credential="owner", decision_id="DEC-C-PERSIST",
         idempotency_key="decision-c-persist", project_id="PRJ-001",
@@ -789,5 +791,5 @@ def test_route_c_advance_persists_dossier_review_and_binds_exact_scc_decision(tm
     assert result["route"] == "C"
     assert len(route_c_store.dossiers) == 1
     assert route_c_store.reviews
-    binding = route_c_store.bindings[""]
+    binding = route_c_store.bindings["REV-C-PERSIST"]
     assert binding["decision_id"] == decision.decision_id
