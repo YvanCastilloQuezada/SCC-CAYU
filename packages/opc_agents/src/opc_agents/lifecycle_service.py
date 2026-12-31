@@ -1027,8 +1027,8 @@ class LifecycleGovernanceService:
         if not isinstance(digest, str) or len(digest) != 64:
             raise LifecycleServiceError("dossier digest is missing or malformed")
 
-        route_b_dossier_id = route_b_review_id = None
-        if normalized_route == "B":
+        route_b_review_id = route_c_review_id = None
+        if normalized_route in {"B", "C"}:
             # Validate the exact human decision before persisting domain records.
             # commit_transition repeats this check under its own transaction.
             self.governance_store.authorize_transition(
@@ -1037,17 +1037,34 @@ class LifecycleGovernanceService:
                 route=normalized_route, stage=stage,
                 dossier_digest_sha256=digest,
             )
-            if self.route_b_store is None:
-                raise LifecycleServiceError("Route B durable registry is not configured; fail closed")
             if not hasattr(dossier, "digest_sha256") or not hasattr(review, "review_id"):
-                raise LifecycleServiceError("Route B dossier and review identities are required")
-            route_b_dossier_id = f"route-b:{project_id}:{request_id}:B{stage}:{digest}"
-            route_b_review_id = review.review_id
-            try:
-                self.route_b_store.put_dossier(route_b_dossier_id, dossier)
-                self.route_b_store.put_review(route_b_dossier_id, review)
-            except (ValueError, TypeError) as exc:
-                raise LifecycleServiceError(f"Route B durable evidence persistence failed: {exc}") from exc
+                raise LifecycleServiceError(
+                    f"Route {normalized_route} dossier and review identities are required"
+                )
+            if normalized_route == "B":
+                if self.route_b_store is None:
+                    raise LifecycleServiceError("Route B durable registry is not configured; fail closed")
+                route_b_dossier_id = f"route-b:{project_id}:{request_id}:B{stage}:{digest}"
+                route_b_review_id = review.review_id
+                try:
+                    self.route_b_store.put_dossier(route_b_dossier_id, dossier)
+                    self.route_b_store.put_review(route_b_dossier_id, review)
+                except (ValueError, TypeError) as exc:
+                    raise LifecycleServiceError(
+                        f"Route B durable evidence persistence failed: {exc}"
+                    ) from exc
+            else:
+                if self.route_c_store is None:
+                    raise LifecycleServiceError("Route C durable registry is not configured; fail closed")
+                route_c_dossier_id = f"route-c:{project_id}:{request_id}:C{stage}:{digest}"
+                route_c_review_id = review.review_id
+                try:
+                    self.route_c_store.put_dossier(route_c_dossier_id, dossier)
+                    self.route_c_store.put_review(route_c_dossier_id, review)
+                except (ValueError, TypeError) as exc:
+                    raise LifecycleServiceError(
+                        f"Route C durable evidence persistence failed: {exc}"
+                    ) from exc
 
         try:
             transition = self.governance_store.commit_transition(
@@ -1066,6 +1083,13 @@ class LifecycleGovernanceService:
             if normalized_route == "B":
                 self.route_b_store.bind_review_decision(
                     review_id=route_b_review_id,
+                    decision_id=decision_id,
+                    decision_record_digest_sha256=transition["approval_record_digest_sha256"],
+                    created_at=transition["created_at"],
+                )
+            elif normalized_route == "C":
+                self.route_c_store.bind_review_decision(
+                    review_id=route_c_review_id,
                     decision_id=decision_id,
                     decision_record_digest_sha256=transition["approval_record_digest_sha256"],
                     created_at=transition["created_at"],
