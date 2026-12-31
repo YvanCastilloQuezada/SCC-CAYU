@@ -191,7 +191,7 @@ def test_c11_authorization_preparation_fails_closed_without_injected_scc_service
         )
 
 
-def test_route_c_advances_only_with_explicit_contracts(tmp_path, principals):
+def test_route_c_requires_durable_registry_before_advancing(tmp_path, principals):
     store = SQLiteGovernanceStore(
         tmp_path / "route-c.sqlite3",
         lambda credential: principals.get(credential),
@@ -212,13 +212,15 @@ def test_route_c_advances_only_with_explicit_contracts(tmp_path, principals):
         dossier_digest_sha256="a" * 64, decision="APPROVED",
         rationale="Human approval for the exact hybrid workstream dossier.",
     )
-    result = lifecycle.advance(
-        credential="owner", route="C", dossier=Dossier(), review=Review(),
-        decision_id=decision.decision_id, transition_id="TR-C1",
-        idempotency_key="transition-c1",
-    )
-    assert result["route"] == "C"
-    assert result["stage"] == 1
+    with pytest.raises(LifecycleServiceError, match="Route C durable registry is not configured"):
+        lifecycle.advance(
+            credential="owner", route="C", dossier=Dossier(), review=Review(),
+            decision_id=decision.decision_id, transition_id="TR-C1",
+            idempotency_key="transition-c1",
+        )
+    assert store.list_transitions(
+        credential="owner", project_id="PRJ-001"
+    ) == ()
 
 
 
