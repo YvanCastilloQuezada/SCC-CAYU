@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from typing import Any
 
@@ -76,7 +77,7 @@ class VaultClient:
             raise VaultClientError(f"Secret is missing in Vault: {path}/{key}")
 
         if self.allow_environment_fallback:
-            env_key = f"{path.replace('/', '_').upper()}_{key.upper()}"
+            env_key = f"{re.sub(r"[^A-Za-z0-9]+", "_", path).strip("_").upper()}_{key.upper()}"
             value = os.getenv(env_key)
             if value:
                 return SecretResult(value=value, source="env", path=env_key)
