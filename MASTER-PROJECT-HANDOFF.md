@@ -3992,3 +3992,8 @@ La E2E debe dividirse en dos gates, sin degradar el criterio:
 - **Gate de recuperación activa:** crash abrupto y reanudación con el mismo contrato de creación idempotente. Sigue bloqueado por la incompatibilidad upstream indicada; no simularlo ni sustituirlo por mocks.
 
 CI del commit `813cf638a08cb9424304f676ee599517fa066116`: Security checks y P8 Continuous Quality Gates SUCCESS; Tests seguía IN_PROGRESS al último sondeo, con SCC governance, OPC agents y SCC container en SUCCESS y cayu-app aún IN_PROGRESS. No declarar CI completa hasta que el job finalice.
+
+ 
+### Corrección técnica — TaskCreationDefaults upstream
+
+La inspección de CAYU 0.37.0 encontró que `TaskTypeSpec.creation` puede declarar `TaskCreationDefaults(restartable=True, max_restarts=N)`; `TaskCreationOperation` cubre esa declaración en su digest y `prepare_creation_operation()` aplica los defaults sin permitir que el caller los inyecte en `TaskCreate`. CAYU 0.28.0 no contiene ese campo. La sección 18 de `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` fue corregida: no falta una capacidad upstream, falta evaluar una actualización compatible del pin 0.28.0 y sus migraciones. No cambiar el lock hasta completar esa evaluación.
