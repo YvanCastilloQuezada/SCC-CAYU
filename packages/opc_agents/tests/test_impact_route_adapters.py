@@ -244,3 +244,81 @@ def test_approved_route_b_resolves_only_scc_approved_inventory(tmp_path):
     assert {asset.asset_id for asset in data.assets} == {
         "asset-legacy-core", "asset-shared-auth",
     }
+
+
+
+def test_approved_route_c_resolves_only_scc_approved_inventory(tmp_path):
+    from opc_agents.impact_route_adapters import impact_input_from_approved_route_c
+
+    database = tmp_path / "scc-route-c.sqlite3"
+    core = SQLiteStore(database)
+    project = core.create_project("Governed P3 Route C project")
+    director = ProjectDirectorStore(database)
+    content = {
+        "impact_inventory": {
+            "contract": "scc.project.impact_inventory",
+            "version": 1,
+            "assets": [
+                {
+                    "asset_id": "asset-legacy-core",
+                    "asset_type": "service",
+                    "version": "v2",
+                    "criticality": "HIGH",
+                    "dependency_asset_ids": [],
+                    "owner_ref": "team:core",
+                    "evidence_refs": ["artifact://core/inventory"],
+                },
+                {
+                    "asset_id": "asset-shared-auth",
+                    "asset_type": "service",
+                    "version": "v4",
+                    "criticality": "MEDIUM",
+                    "dependency_asset_ids": ["asset-legacy-core"],
+                    "owner_ref": "team:platform",
+                    "evidence_refs": ["artifact://auth/inventory"],
+                },
+            ],
+        }
+    }
+    baseline = director.create_baseline_revision(
+        project_id=project.project_id, content=content, created_by="author",
+    )
+    dossier, review = _accepted_c1()
+    dossier = replace(dossier, project_id=project.project_id)
+    # Rebuild the signed dossier/review under the actual SCC project scope.
+    stage_data = RouteCStageInput(
+        stage=1, project_id=project.project_id, request_id="REQ-X",
+        workstreams=WORKSTREAMS,
+        deliverables={
+            key: f"Documented output for {key}, with owner and acceptance evidence."
+            for key in C_STAGES[1]["deliverables"]
+        },
+        evidence_refs={
+            key: (f"evidence://C1/{key}",) for key in C_STAGES[1]["deliverables"]
+        },
+    )
+    dossier = build_route_c_dossier(stage_data)
+    review = record_route_c_review(
+        dossier, review_id="REV-C1-GOV", decision="ACCEPTED",
+        reviewer_ref="scc:reviewer", reviewed_digest_sha256=dossier.digest_sha256,
+    )
+    with pytest.raises(ImpactAssessmentError, match="SCC approved impact baseline is invalid"):
+        impact_input_from_approved_route_c(
+            dossier, review, director=director, baseline_id=baseline.baseline_id,
+        )
+    director.approve_baseline_revision(
+        project_id=project.project_id, baseline_id=baseline.baseline_id, approved_by="owner",
+    )
+    data = impact_input_from_approved_route_c(
+        dossier, review, director=director, baseline_id=baseline.baseline_id,
+    )
+    assert data.baseline_version.endswith(":1")
+    assert data.baseline_digest_sha256 == director.get_approved_baseline(
+        project_id=project.project_id, baseline_id=baseline.baseline_id,
+    ).content_digest
+    assert {asset.asset_id for asset in data.assets} == {
+        "asset-legacy-core", "asset-shared-auth",
+    }
+    assert {change.change_type for change in data.changes} == {
+        "ROUTE_C_EXISTING", "ROUTE_C_SHARED",
+    }
