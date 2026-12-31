@@ -7,11 +7,13 @@ decision authority.
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+import hashlib
+import json
 from typing import Any, Callable
 
 from .phase_identity import canonical_route_a
-from .preliminary_study import PreliminaryStudyDossier, verify_preliminary_study_dossier
+from .preliminary_study import PreliminaryStudyDossier, verify_preliminary_study
 from .project_intake import ProjectIntake, IntakeStatus
 from .route_a_prefeasibility import (
     RouteAPrefeasibilityDossier, verify_route_a_prefeasibility_dossier,
@@ -89,9 +91,9 @@ def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
     if stage == 2:
         if not isinstance(evidence, ProjectIntake) or evidence.status is not IntakeStatus.ROUTE_SELECTED:
             raise CanonicalRouteAAdapterError("A2 requires an unambiguous classified ProjectIntake")
-        return evidence.project_id, evidence.request_id, f"intake:{evidence.lifecycle_route}:{evidence.project_kind.value}"
+        encoded = json.dumps(asdict(evidence), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)\n        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()\n        return evidence.project_id, evidence.request_id, digest
     if stage == 3:
-        if not isinstance(evidence, PreliminaryStudyDossier) or not verify_preliminary_study_dossier(evidence):
+        if not isinstance(evidence, PreliminaryStudyDossier) or not verify_preliminary_study(evidence):
             raise CanonicalRouteAAdapterError("A3 requires a valid preliminary discovery dossier")
         return evidence.project_id, evidence.request_id, evidence.digest_sha256
     if stage == 4:
