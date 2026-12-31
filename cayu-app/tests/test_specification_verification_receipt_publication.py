@@ -138,6 +138,9 @@ def _fixture(monkeypatch, *, corrupt_readback=False):
         "scc_design_artifact_content_digest_sha256": "e" * 64,
         "scc_design_artifact_persisted": True,
         "scc_design_artifact_readback_verified": True,
+        "planned_verification_cases": [
+            {"section_id": "requirements_specification", "requirement_id": "FR-101", "status": "PLANNED"}
+        ],
     }
     client = FakeSCCClient(corrupt_readback=corrupt_readback)
     return app, case, {case.test_case_id: runner_id}, publication_receipt, client

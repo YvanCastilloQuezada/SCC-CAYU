@@ -830,7 +830,7 @@ async def publish_design_package_artifacts_from_scc(*, project_id: str, request_
         if not isinstance(proposal, dict): raise SpecificationCoordinationError(f"{artifact_type} proposal must be an object")
         missing = required - set(proposal)
         if missing: raise SpecificationCoordinationError(f"{artifact_type} proposal missing typed fields: {sorted(missing)}")
-        if not all(proposal.get(field) not in (None, "", [], {}) for field in required): raise SpecificationCoordinationError(f"{artifact_type} proposal contains empty typed fields")
+        if not all(proposal.get(field) not in (None, "", {}) for field in required): raise SpecificationCoordinationError(f"{artifact_type} proposal contains empty typed fields")
         normalized[artifact_type] = dict(proposal)
     bundle_body = {
         "contract": "cayu.specification.design-package.v1", "project_id": project_id,
