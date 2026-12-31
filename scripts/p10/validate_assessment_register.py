@@ -39,24 +39,18 @@ def validate_register(markdown: str) -> list[str]:
     )
     if header_index is None:
         return ["control table header is missing"]
-    header = [
-        value.strip() for value in lines[header_index].strip("|").split("|")
-    ]
+    header = [value.strip() for value in lines[header_index].strip("|").split("|")]
     if tuple(header) != REQUIRED_COLUMNS:
         errors.append("control table columns do not match the P10 schema")
         return errors
 
     controls = 0
-    for line_number, line in enumerate(
-        lines[header_index + 2 :], header_index + 3
-    ):
+    for line_number, line in enumerate(lines[header_index + 2 :], header_index + 3):
         if not line.startswith("| P10-"):
             continue
         cells = [value.strip() for value in line.strip("|").split("|")]
         if len(cells) != len(REQUIRED_COLUMNS):
-            errors.append(
-                f"line {line_number}: expected {len(REQUIRED_COLUMNS)} cells"
-            )
+            errors.append(f"line {line_number}: expected {len(REQUIRED_COLUMNS)} cells")
             continue
         controls += 1
         record = dict(zip(REQUIRED_COLUMNS, cells, strict=True))
