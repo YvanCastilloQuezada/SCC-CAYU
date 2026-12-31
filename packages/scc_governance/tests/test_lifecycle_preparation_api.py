@@ -249,12 +249,11 @@ class TestLifecyclePreparationAPI:
         from scc_core.lifecycle_context import LifecycleContextAssembler
         from scc_core.transversal_agents import TransversalAgentCoordinator, TransversalAgentEventStore
         phases = [
-            "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
-            "FACTIBILIDAD", "DECISION_INVERSION_SCC",
-            "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
-            "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
-            "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
-            "VERIFICACION_ACEPTACION_OPERACION",
+            "RECEPCION_CONTINUIDAD", "INVESTIGACION_CLASIFICACION", "DISCOVERY",
+            "PREFACTIBILIDAD", "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "SNAPSHOT_AUTORIZACION",
+            "DISPATCH_EJECUCION", "RESULTADOS_EVIDENCIA",
+            "QCID_ACEPTACION", "REPLANIFICACION_CONTINUIDAD",
         ]
         intake = {
             "project_id": self.project.project_id, "request_id": "req-1",
@@ -280,10 +279,14 @@ class TestLifecyclePreparationAPI:
                 decided_by TEXT NOT NULL, decided_at TEXT NOT NULL,
                 PRIMARY KEY(project_id, request_id, phase_id)
             )""")
-            db.execute("INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)", (
-                self.project.project_id, "req-1", "A1", "ROUTE_A", "ACCEPTED",
-                "a" * 64, "scc-reviewer", "2026-12-28T00:01:00+00:00",
-            ))
+            db.executemany("INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)", [
+                (
+                    self.project.project_id, "req-1", f"A{phase}", "ROUTE_A", "ACCEPTED",
+                    hashlib.sha256(f"route-a-phase-A{phase}".encode("utf-8")).hexdigest(),
+                    "scc-reviewer", "2026-12-28T00:01:00+00:00",
+                )
+                for phase in range(1, 8)
+            ])
         route_resolver = lambda project_id, request_id: LifecycleContextAssembler.resolve_preparation_route(
             self.database, project_id=project_id, request_id=request_id,
         )
@@ -297,9 +300,9 @@ class TestLifecyclePreparationAPI:
         def adapter(context):
             calls.append(context.context_digest)
             assert context.route_id == "A"
-            assert context.route_phase_id == "ESPECIFICACION_LINEA_BASE"
-            assert context.route_progress["accepted_count"] == 1
-            assert context.route_progress["next_phase_id"] == "A2"
+            assert context.route_phase_id == "SNAPSHOT_AUTORIZACION"
+            assert context.route_progress["accepted_count"] == 7
+            assert context.route_progress["next_phase_id"] == "A8"
             return FakePreparationResult(FakeEvidence(evidence_for(context)))
 
         app = create_app(
