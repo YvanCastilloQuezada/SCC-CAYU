@@ -9,6 +9,7 @@ import json
 import os
 import secrets
 import time
+from collections.abc import Mapping
 from typing import Any
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
@@ -236,7 +237,9 @@ class SCCDispatchClient:
     async def get_specification_verification_receipt(
         self, receipt_id: str
     ) -> dict[str, Any]:
-        identifier = _required_nonblank(receipt_id, "receipt_id")
+        if not isinstance(receipt_id, str) or not receipt_id.strip():
+            raise SCCDispatchAPIError("receipt_id must be non-empty")
+        identifier = receipt_id.strip()
         return await self._async_request(
             "GET",
             f"/v1/specification/verification-receipts/{quote(identifier, safe='')}",
