@@ -11,7 +11,6 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Any, Mapping
 
-from .delivery_lifecycle import STAGE_DEFINITIONS as ROUTE_A_DELIVERY_STAGES
 from .phase_identity import canonical_route_a, historical_identity
 from .route_b import STAGE_DEFINITIONS as ROUTE_B_STAGES
 from .route_c import STAGE_DEFINITIONS as ROUTE_C_STAGES
