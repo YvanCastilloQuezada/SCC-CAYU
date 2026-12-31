@@ -75,7 +75,7 @@ This is a targeted verification script. It does not run the full repository suit
 - B contract catalogue and lifecycle conformance: implemented in this increment; tests pending.
 - C contract catalogue and lifecycle conformance: implemented in this increment; Route C durable persistence/binding gap patched; tests pending.
 - A canonical A8–A12 dedicated gate catalogue and protection: present; tests pending.
-- A canonical A1–A7 adapter to historical A dossier/review slots: **OPEN GAP**.
+- A canonical A1–A7 semantic adapter: implementation delivered; representative positive-path runtime coverage and governance-store-backed A6 verification remain open.
 - P2 overall: **IN PROGRESS — NOT ACCEPTED** until the A1–A7 semantic bridge, targeted tests and required CI are complete.
 
 
@@ -111,3 +111,17 @@ catalogue now marks A1-A7 as bound to the canonical adapter rather than
 branch. Runtime tests and CI for the resulting HEAD must pass before P2 can be
 accepted. In particular, the A1-A7 typed evidence adapters must be exercised
 against representative valid domain objects, not only their catalogue entries.
+
+
+## A1-A7 hardening increment
+
+The adapter now applies common fail-closed checks to the evidence envelope:
+- A1 requires a durable RECEIVED record, a valid 64-character SHA-256 payload digest, a request identity, and the explicit non-authorizing flag. An unassigned project is represented as `UNASSIGNED` only for intake before project binding.
+- A2 rejects clarification-required intake and computes a deterministic digest from the typed ProjectIntake value; project/request scope is mandatory.
+- A3-A5 invoke their existing domain integrity verifiers and additionally require non-empty project/request scope and syntactically valid SHA-256 dossier digests.
+- A6 requires decision identity, HUMAN actor, APPROVED decision, project/request scope and a valid digest. **This adapter-level check does not prove that the decision was read from the authoritative SCC governance store or remains active/non-revoked.** The caller must supply an authenticated decision read-back; a dedicated read-only governance-store resolver is still required before treating A6 as an end-to-end trusted gate.
+- A7 requires a typed ProductBlueprint, a review-ready/accepted state, valid scope/digest, and `funding_authorized=false`.
+
+Additional negative tests cover malformed A1/A6 digests and missing decision/request identity. The targeted verification script now treats adapter-test failures as blocking failures.
+
+**Not yet proven:** valid positive-path runtime construction for A2-A5/A7, trusted SCC-store read-back for A6, cross-phase project/request/digest continuity, and CI execution for the final branch HEAD. Therefore A1-A7 are hardened at the adapter boundary but are **not accepted as a complete lifecycle implementation**.
