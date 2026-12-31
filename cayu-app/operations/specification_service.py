@@ -1014,6 +1014,40 @@ def extract_a7_specialist_artifacts_from_requirements_artifact(
     return extracted
 
 
+def extract_a7_specialist_artifacts_from_requirements_artifact(requirements_artifact: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    """Extract only explicit typed specialist payloads persisted by OPC/CAYU."""
+    if not isinstance(requirements_artifact, Mapping):
+        raise SpecificationCoordinationError("A7 requirements artifact must be an object")
+    content = requirements_artifact.get("content")
+    contributions = content.get("contributions") if isinstance(content, Mapping) else None
+    if not isinstance(contributions, list):
+        raise SpecificationCoordinationError("A7 requirements artifact has no contribution list")
+    expected = set(A7_SPECIALIST_ARTIFACT_TYPES)
+    extracted: dict[str, dict[str, Any]] = {}
+    for item in contributions:
+        if not isinstance(item, Mapping):
+            raise SpecificationCoordinationError("A7 specialist contribution must be an object")
+        artifact_type, payload = item.get("artifact_type"), item.get("artifact_payload")
+        if artifact_type is None and payload is None:
+            continue
+        if artifact_type not in expected:
+            raise SpecificationCoordinationError("A7 contribution declares an unsupported artifact type")
+        if artifact_type in extracted:
+            raise SpecificationCoordinationError("duplicate A7 specialist artifact type: " + artifact_type)
+        if not isinstance(payload, Mapping):
+            raise SpecificationCoordinationError(artifact_type + " has no typed artifact_payload")
+        extracted[artifact_type] = dict(payload)
+    missing = expected - set(extracted)
+    if missing:
+        raise SpecificationCoordinationError("A7 specialist outputs incomplete; missing=" + str(sorted(missing)))
+    for artifact_type, payload in extracted.items():
+        required = DESIGN_PACKAGE_ARTIFACT_FIELDS[artifact_type]
+        missing_fields = required - set(payload)
+        if missing_fields or any(payload.get(key) in (None, "", [], {}) for key in required):
+            raise SpecificationCoordinationError(artifact_type + " specialist payload incomplete: " + str(sorted(missing_fields)))
+    return extracted
+
+
 DESIGN_PACKAGE_ARTIFACT_FIELDS: dict[str, frozenset[str]] = {
     "PRODUCT_BRIEF": frozenset({"mandate", "sponsor", "problem_statement"}),
     "REQUIREMENTS_SPECIFICATION": frozenset({"contract", "project_id", "request_id", "route", "analysis", "contributions", "planned_verification_cases", "verification_status"}),
@@ -1113,6 +1147,7 @@ __all__ = [
     "SpecificationVerificationConfigurationError",
     "publish_a7_specification_artifacts_from_scc",
     "assemble_a7_design_package_proposals",
+    "extract_a7_specialist_artifacts_from_requirements_artifact",
     "extract_a7_specialist_artifacts_from_requirements_artifact",
     "A7_SPECIALIST_ARTIFACT_TYPES",
     "build_a7_specialist_section_requests",
