@@ -317,7 +317,7 @@ async def compile_and_execute_specification_engineering(
         environment_name=environment_name,
         timeout_seconds=timeout_seconds,
         poll_interval_seconds=poll_interval_seconds,
-        required_artifact_types=required_artifact_types,
+        **({"required_artifact_types": required_artifact_types} if required_artifact_types is not None else {}),
     )
 
 
@@ -601,7 +601,12 @@ async def compile_and_execute_specification_engineering_from_scc(
         )
     if target_phase_id != "A7":
         raise SpecificationCoordinationError(
-            "specification production requires the canonical Route A A7 phase"
+            "specification production requires an explicitly supported canonical Route A phase; A7 is the only production phase"
+        )
+    selected_sections = tuple(sections) if sections is not None else build_a7_specialist_section_requests()
+    if len(selected_sections) != len(A7_SPECIALIST_ARTIFACT_TYPES):
+        raise SpecificationCoordinationError(
+            "A7 publication requires the complete definition/planning package: exactly nine specialist assignments"
         )
     client = (
         scc_design_client
@@ -641,9 +646,6 @@ async def compile_and_execute_specification_engineering_from_scc(
         task_id=task_id,
         target_phase_id=target_phase_id,
     )
-    selected_sections = tuple(sections) if sections is not None else build_a7_specialist_section_requests()
-    if len(selected_sections) != len(A7_SPECIALIST_ARTIFACT_TYPES):
-        raise SpecificationCoordinationError("A7 requires exactly nine specialist assignments")
     receipt = await compile_and_execute_specification_engineering(
         app,
         context=context,
