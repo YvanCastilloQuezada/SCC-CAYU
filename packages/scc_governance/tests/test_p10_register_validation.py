@@ -9,7 +9,9 @@ from validate_assessment_register import validate_register  # noqa: E402
 
 class P10RegisterValidationTests(unittest.TestCase):
     def setUp(self):
-        self.register = (ROOT / "docs" / "P10_INDEPENDENT_MATURITY_ASSESSMENT_REGISTER.md").read_text(encoding="utf-8")
+        self.register = (
+            ROOT / "docs" / "P10_INDEPENDENT_MATURITY_ASSESSMENT_REGISTER.md"
+        ).read_text(encoding="utf-8")
 
     def test_current_register_is_structurally_valid_but_not_assessed(self):
         self.assertEqual(validate_register(self.register), [])
@@ -21,11 +23,19 @@ class P10RegisterValidationTests(unittest.TestCase):
             "| P10-GOV-01 | SCC authority, separation of duties and authorization boundaries | ISO/IEC 27001; NIST SSDF | SCC governance | PENDING | NOT_ASSIGNED | DEMONSTRATED |",
         )
         errors = validate_register(invalid)
-        self.assertTrue(any("DEMONSTRATED requires non-placeholder" in error for error in errors))
+        self.assertTrue(
+            any("DEMONSTRATED requires non-placeholder" in error for error in errors)
+        )
 
     def test_invalid_result_is_rejected(self):
-        invalid = self.register.replace("| P10-GOV-01 | SCC authority, separation of duties and authorization boundaries | ISO/IEC 27001; NIST SSDF | SCC governance | PENDING | NOT_ASSIGNED | NOT_DEMONSTRATED |", "| P10-GOV-01 | SCC authority, separation of duties and authorization boundaries | ISO/IEC 27001; NIST SSDF | SCC governance | PENDING | NOT_ASSIGNED | PASS |", 1)
-        self.assertTrue(any("invalid result" in error for error in validate_register(invalid)))
+        invalid = self.register.replace(
+            "| P10-GOV-01 | SCC authority, separation of duties and authorization boundaries | ISO/IEC 27001; NIST SSDF | SCC governance | PENDING | NOT_ASSIGNED | NOT_DEMONSTRATED |",
+            "| P10-GOV-01 | SCC authority, separation of duties and authorization boundaries | ISO/IEC 27001; NIST SSDF | SCC governance | PENDING | NOT_ASSIGNED | PASS |",
+            1,
+        )
+        self.assertTrue(
+            any("invalid result" in error for error in validate_register(invalid))
+        )
 
 
 if __name__ == "__main__":
