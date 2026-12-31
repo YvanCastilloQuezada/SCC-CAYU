@@ -3,14 +3,15 @@ name: Tests
 # A PR branch push also emits a pull_request event. Keep only one active suite
 # for that PR/ref instead of running the same four jobs twice.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: false
 
 on:
   pull_request:
     paths-ignore:
       - '**/*.md'
     branches: [main, feature/opc-agent-catalog-v1, 'integration/**', 'architecture/**', 'feat/**']
+  workflow_dispatch:
   push:
     paths-ignore:
       - '**/*.md'
