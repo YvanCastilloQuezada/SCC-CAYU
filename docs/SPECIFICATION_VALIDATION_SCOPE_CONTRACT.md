@@ -255,3 +255,38 @@ boundary. It does **not** define A7's required section set, complete its
 artifact bundle, or prove the E2E readback. Those remain separate blockers.
 
 Commits: `4f8b8e7`, `8c4b464`, `bdc6883`, `e8c6c71`.
+
+## 12. Canonical Route A intake catalog aligned
+
+The Route A intake producer and its tests now emit the same twelve-phase
+semantic sequence defined by the canonical route contract:
+
+1. `RECEPCION_CONTINUIDAD`
+2. `INVESTIGACION_CLASIFICACION`
+3. `DISCOVERY`
+4. `PREFACTIBILIDAD`
+5. `FACTIBILIDAD`
+6. `DECISION_INVERSION_SCC`
+7. `DEFINICION_PRODUCTO_REQUISITOS`
+8. `SNAPSHOT_AUTORIZACION`
+9. `DISPATCH_EJECUCION`
+10. `RESULTADOS_EVIDENCIA`
+11. `QCID_ACEPTACION`
+12. `REPLANIFICACION_CONTINUIDAD`
+
+This removes the previous intake sequence that placed the SCC investment
+decision at A5, requirements at A6, and UX/UI design at A7. A6 and A7 now
+match the canonical phase identity and the specification-context ownership
+guard. Route B and Route C catalogs are unchanged.
+
+**Compatibility boundary:** this change updates newly generated Route A
+intakes and test fixtures. It does not rewrite persisted historical intake
+records or reinterpret their phase ordinals. A historical intake whose
+phase catalog does not match the canonical A1–A12 sequence remains ineligible
+for the canonical A6/A7 specification-context endpoint until an explicit,
+governed re-intake or replan produces a new digest-bound canonical intake.
+No silent migration or automatic acceptance is performed.
+
+**Validation status:** source and fixture changes are committed; CI for the
+resulting PR head has not yet produced a workflow run. This increment is not
+claimed as test-green.
