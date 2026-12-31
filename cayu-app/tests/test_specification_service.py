@@ -334,6 +334,31 @@ def test_canonical_a6_handoff_is_blocked_before_scc_context_or_cayu_execution():
     assert calls == []
 
 
+def test_scc_context_rejects_noncanonical_phase_identity_even_with_recomputed_digest():
+    envelope = _valid_a6_scc_envelope()
+    envelope["phase_identity"] = {
+        "phase_id": "route_a.historical.stage_delivery_06.v1",
+        "sequence_id": "route_a.historical.v1",
+        "route": "A", "stage": 6, "generation": "historical",
+    }
+    body = dict(envelope)
+    body.pop("context_digest")
+    envelope["context_digest"] = _digest(body)
+    with pytest.raises(
+        specification_service.SpecificationCoordinationError,
+        match="identity or phase scope differs",
+    ):
+        specification_service._project_context_from_scc_envelope(
+            envelope,
+            project_id="project-a6",
+            request_id="request-a6",
+            objective_id="objective-a6",
+            plan_id="plan-a6",
+            task_id="task-a6",
+            target_phase_id="A6",
+        )
+
+
 def test_requirements_only_handoff_cannot_be_used_as_a7_definition_package():
     calls = []
     client = SimpleNamespace(
