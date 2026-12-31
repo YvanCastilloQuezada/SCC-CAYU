@@ -78,24 +78,38 @@ def _required_text(value: Any, field: str) -> str:
     return value.strip()
 
 
+def _validate_digest(value: Any, field: str) -> str:
+    digest = _required_text(value, field).lower()
+    if len(digest) != 64 or any(char not in "0123456789abcdef" for char in digest):
+        raise CanonicalRouteAAdapterError(f"{field} must be a 64-character SHA-256 hex digest")
+    return digest
+
+
+def _validate_scope(project_id: Any, request_id: Any) -> tuple[str, str]:
+    return _required_text(project_id, "project_id"), _required_text(request_id, "request_id")
+
+
 def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
     if stage == 1:
         if not isinstance(evidence, dict):
             raise CanonicalRouteAAdapterError("A1 requires the durable SCC intake request record")
         project_id = evidence.get("project_id") or "UNASSIGNED"
         request_id = _required_text(evidence.get("request_id"), "request_id")
-        digest = _required_text(evidence.get("payload_digest"), "payload_digest")
+        digest = _validate_digest(evidence.get("payload_digest"), "payload_digest")
         if evidence.get("status") != "RECEIVED" or evidence.get("execution_authorized") is not False:
             raise CanonicalRouteAAdapterError("A1 requires RECEIVED intake with execution_authorized=false")
         return _required_text(project_id, "project_id"), request_id, digest
     if stage == 2:
         if not isinstance(evidence, ProjectIntake) or evidence.status is not IntakeStatus.ROUTE_SELECTED:
             raise CanonicalRouteAAdapterError("A2 requires an unambiguous classified ProjectIntake")
-        encoded = json.dumps(asdict(evidence), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)\n        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()\n        return evidence.project_id, evidence.request_id, digest
+        encoded = json.dumps(asdict(evidence), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()\n        project_id, request_id, digest
     if stage == 3:
         if not isinstance(evidence, PreliminaryStudyDossier) or not verify_preliminary_study(evidence):
             raise CanonicalRouteAAdapterError("A3 requires a valid preliminary discovery dossier")
-        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+        project_id, request_id = _validate_scope(evidence.project_id, evidence.request_id)
+        digest = _validate_digest(evidence.digest_sha256, "digest_sha256")
+        return project_id, request_id, digest
     if stage == 4:
         if not isinstance(evidence, RouteAPrefeasibilityDossier) or not verify_route_a_prefeasibility_dossier(evidence):
             raise CanonicalRouteAAdapterError("A4 requires a valid Route A prefeasibility dossier")
@@ -111,7 +125,7 @@ def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
             get = lambda key: getattr(evidence, key, None)
         project_id = _required_text(get("project_id"), "project_id")
         request_id = _required_text(get("request_id"), "request_id")
-        digest = _required_text(get("dossier_digest_sha256"), "dossier_digest_sha256")
+        digest = _validate_digest(get("dossier_digest_sha256"), "dossier_digest_sha256")
         if get("actor_type") != "HUMAN" or get("decision") != "APPROVED":
             raise CanonicalRouteAAdapterError("A6 requires an exact APPROVED human SCC decision")
         _required_text(get("decision_id"), "decision_id")
