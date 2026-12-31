@@ -91,5 +91,5 @@ if __name__ == "__main__":
         result = run_preflight()
     except RuntimeError as error:
         print(f"P7_LIVE_MODEL_PREFLIGHT=BLOCKED reason={error}", file=sys.stderr)
-        raise SystemExit(2) from error
+        raise RuntimeError("P7 live model preflight is blocked") from error
     print("P7_LIVE_MODEL_PREFLIGHT=PASS " + json.dumps(result, sort_keys=True))
