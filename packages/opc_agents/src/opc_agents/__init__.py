@@ -336,3 +336,8 @@ __all__ += [
     "impact_input_from_route_b", "impact_input_from_route_c",
     "impact_input_from_approved_route_b", "impact_input_from_approved_route_c",
 ]
+
+
+from .impact_artifacts import ImpactArtifactError, persist_impact_assessment
+
+__all__ += ["ImpactArtifactError", "persist_impact_assessment"]
