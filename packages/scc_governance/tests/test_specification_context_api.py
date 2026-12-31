@@ -11,6 +11,12 @@ from scc_core.planning import PlannedTask
 from scc_core.project_director import ProjectDirectorStore
 from scc_core.service import SCCService
 from scc_core.store import SQLiteStore
+from scc_core.design_standard import DesignStandardStore
+from scc_core.specification_verification_receipt import (
+    compute_verification_link_digest,
+    compute_verification_plan_digest,
+)
+import hashlib
 
 
 class NoopRuntime:
@@ -28,18 +34,19 @@ def _workload_resolver(environ):
         return None
     permissions = frozenset(environ.get("test.permissions", {"specification:context:read"}))
     motor_id = environ.get("test.motor_id", "motor-spec-test")
+    principal_id = environ.get("test.principal_id", "cayu-spec-worker")
     return AuthenticatedPrincipal(
-        "cayu-spec-worker", permissions, "test-issuer", motor_id,
+        principal_id, permissions, "test-issuer", motor_id,
     )
 
 
 def _request(
-    app, body, *, path="/v1/specification/context",
-    workload_token=True, permissions=None, motor_id=None,
+    app, body=None, *, path="/v1/specification/context", method="POST",
+    workload_token=True, permissions=None, motor_id=None, principal_id=None,
 ):
-    raw = json.dumps(body).encode("utf-8")
+    raw = b"" if body is None else json.dumps(body).encode("utf-8")
     environ = {
-        "REQUEST_METHOD": "POST",
+        "REQUEST_METHOD": method,
         "PATH_INFO": path,
         "QUERY_STRING": "",
         "CONTENT_LENGTH": str(len(raw)),
@@ -52,6 +59,8 @@ def _request(
         environ["test.permissions"] = permissions
     if motor_id is not None:
         environ["test.motor_id"] = motor_id
+    if principal_id is not None:
+        environ["test.principal_id"] = principal_id
     captured = {}
 
     def start_response(status, headers):
@@ -277,3 +286,169 @@ def test_specification_context_rejects_non_next_phase_and_unsupported_body_field
     status, result = _request(app, body)
     assert status["status"] == "400 Bad Request"
     assert "unsupported fields" in result["error"]
+
+
+def _verification_receipt_fixture(database, project_id):
+    store = DesignStandardStore(database)
+    request_id = "request-verification-receipt"
+    case_id = "case-verification-001"
+    contribution_digest = "c" * 64
+    case = {
+        "test_case_id": case_id,
+        "project_id": project_id,
+        "request_id": request_id,
+        "route": "A",
+        "requirement_id": "FR-101",
+        "contribution_digest_sha256": contribution_digest,
+        "acceptance_criterion": "The published requirement is verified.",
+        "verification_method": "Automated integration test",
+    }
+    content = {
+        "contract": "scc.design-package.requirements-from-opc.v1",
+        "project_id": project_id,
+        "request_id": request_id,
+        "route": "A",
+        "source_bundle_digest_sha256": "a" * 64,
+        "specification_plan_digest_sha256": "b" * 64,
+        "analysis": {"status": "REVIEW_REQUIRED"},
+        "contributions": [],
+        "planned_verification_cases": [case],
+        "verification_status": "PLANNED_NOT_EXECUTED",
+    }
+    artifact_id = store.record_artifact(
+        project_id=project_id,
+        artifact_type="REQUIREMENTS_SPECIFICATION",
+        content=content,
+        evidence_refs=["discovery:source-1"],
+        owner_id="cayu-specification",
+    )
+    artifact = store.get_artifact(artifact_id=artifact_id)
+    assignments = {
+        case_id: "scc.verification.runner.service-contract."
+        + hashlib.sha256(case_id.encode()).hexdigest()[:32]
+    }
+    plan_digest = compute_verification_plan_digest(
+        project_id=project_id, request_id=request_id, route="A",
+        specification_artifact_id=artifact_id,
+        specification_artifact_content_digest_sha256=artifact["content_digest_sha256"],
+        source_bundle_digest_sha256="a" * 64,
+        specification_plan_digest_sha256="b" * 64,
+        planned_cases=[case], runner_assignments=assignments,
+    )
+    link = {
+        "contract": "scc.specification.verification-link.v1",
+        "verification_id": "verification-001",
+        "project_id": project_id,
+        "request_id": request_id,
+        "route": "A",
+        "requirement_id": "FR-101",
+        "contribution_digest_sha256": contribution_digest,
+        "task_id": "task-verification-001",
+        "test_case_id": case_id,
+        "runtime_execution_id": "runtime-execution-001",
+        "executor_id": "cayu-spec-worker",
+        "claim_generation": 1,
+        "artifact_store_id": "artifact-store-test",
+        "artifact_id": "artifact-verification-001",
+        "evidence_digest_sha256": "d" * 64,
+        "execution_identity_verified": True,
+        "terminal_status": "SUCCEEDED",
+        "artifact_readback_verified": True,
+        "result": "PASS",
+    }
+    link["verification_link_digest_sha256"] = compute_verification_link_digest(link)
+    return {
+        "contract": "scc.specification.verification-execution-receipt.v1",
+        "project_id": project_id,
+        "request_id": request_id,
+        "route": "A",
+        "specification_artifact_id": artifact_id,
+        "specification_artifact_content_digest_sha256": artifact["content_digest_sha256"],
+        "source_bundle_digest_sha256": "a" * 64,
+        "specification_plan_digest_sha256": "b" * 64,
+        "verification_plan_digest_sha256": plan_digest,
+        "runner_assignments": assignments,
+        "planned_case_count": 1,
+        "completed_case_count": 1,
+        "verification_execution_status": "SUCCEEDED",
+        "verification_links": [link],
+        "covered_requirement_ids": ["FR-101"],
+        "uncovered_requirement_ids": [],
+        "all_cases_passed_with_verified_evidence": True,
+        "scc_review_status": "PENDING_SCC_REVIEW",
+        "approval_granted": False,
+        "snapshot_created": False,
+        "execution_authorized": False,
+    }
+
+
+def test_workload_persists_and_reads_back_verification_receipt(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    receipt = _verification_receipt_fixture(tmp_path / "scc.sqlite3", project.project_id)
+    status, submitted = _request(
+        app, {"receipt": receipt}, path="/v1/specification/verification-receipts",
+        permissions={"design:submit"},
+    )
+    assert status["status"] == "201 Created"
+    assert submitted["receipt_id"].startswith("svr_")
+    assert submitted["idempotent_replay"] is False
+    receipt_id = submitted["receipt_id"]
+
+    replay_status, replay = _request(
+        app, {"receipt": receipt}, path="/v1/specification/verification-receipts",
+        permissions={"design:submit"},
+    )
+    assert replay_status["status"] == "200 OK"
+    assert replay["idempotent_replay"] is True
+    assert replay["receipt_id"] == receipt_id
+
+    read_status, readback = _request(
+        app, None, method="GET",
+        path=f"/v1/specification/verification-receipts/{receipt_id}",
+        permissions={"design:read"},
+    )
+    assert read_status["status"] == "200 OK"
+    assert readback["receipt_digest_sha256"] == submitted["receipt_digest_sha256"]
+    assert readback["receipt"]["receipt_digest_sha256"] == submitted["receipt_digest_sha256"]
+    assert readback["receipt"]["approval_granted"] is False
+
+
+def test_verification_receipt_readback_is_limited_to_submitter_or_scc_reviewer(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    receipt = _verification_receipt_fixture(tmp_path / "scc.sqlite3", project.project_id)
+    submitted_status, submitted = _request(
+        app, {"receipt": receipt}, path="/v1/specification/verification-receipts",
+        permissions={"design:submit"},
+    )
+    assert submitted_status["status"] == "201 Created"
+
+    registry = MotorRegistry(tmp_path / "scc.sqlite3")
+    registry.bind_principal(
+        "test-issuer", "other-spec-worker", "motor-spec-test", created_by="test-operator",
+    )
+    denied_status, denied = _request(
+        app, None, method="GET",
+        path=f"/v1/specification/verification-receipts/{submitted['receipt_id']}",
+        permissions={"design:read"}, principal_id="other-spec-worker",
+    )
+    assert denied_status["status"] == "403 Forbidden"
+    assert denied["error"] == "forbidden"
+
+    reviewer_status, reviewer = _request(
+        app, None, method="GET",
+        path=f"/v1/specification/verification-receipts/{submitted['receipt_id']}",
+        permissions={"design:read", "design:review"}, principal_id="other-spec-worker",
+    )
+    assert reviewer_status["status"] == "200 OK"
+    assert reviewer["receipt"]["receipt_id"] == submitted["receipt_id"]
+
+
+def test_verification_receipt_submission_requires_design_submit_permission(tmp_path):
+    app, project, objective, plan, task = _setup(tmp_path)
+    receipt = _verification_receipt_fixture(tmp_path / "scc.sqlite3", project.project_id)
+    status, result = _request(
+        app, {"receipt": receipt}, path="/v1/specification/verification-receipts",
+        permissions={"design:read"},
+    )
+    assert status["status"] == "403 Forbidden"
+    assert result["error"] == "forbidden"

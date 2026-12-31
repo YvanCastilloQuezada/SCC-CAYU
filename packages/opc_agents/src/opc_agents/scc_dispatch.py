@@ -125,6 +125,8 @@ class SCCDispatchClient:
             ))
             or path.startswith("/v1/design/artifacts/")
             or path == "/v1/specification/context"
+            or path == "/v1/specification/verification-receipts"
+            or path.startswith("/v1/specification/verification-receipts/")
         ):
             headers["X-SCC-Workload-Token"] = self._workload_token()
         if data is not None:
@@ -219,6 +221,26 @@ class SCCDispatchClient:
             },
         )
 
+
+    async def record_specification_verification_receipt(
+        self, receipt: Mapping[str, Any]
+    ) -> dict[str, Any]:
+        if not isinstance(receipt, Mapping) or receipt.get("contract") != "scc.specification.verification-execution-receipt.v1":
+            raise SCCDispatchAPIError("specification verification receipt contract is invalid")
+        return await self._async_request(
+            "POST",
+            "/v1/specification/verification-receipts",
+            {"receipt": dict(receipt)},
+        )
+
+    async def get_specification_verification_receipt(
+        self, receipt_id: str
+    ) -> dict[str, Any]:
+        identifier = _required_nonblank(receipt_id, "receipt_id")
+        return await self._async_request(
+            "GET",
+            f"/v1/specification/verification-receipts/{quote(identifier, safe='')}",
+        )
 
     async def get_specification_context(
         self,

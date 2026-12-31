@@ -572,6 +572,58 @@ def create_app(
                 )
                 result = envelope.to_dict()
                 status = "200 OK"
+            elif path == "/v1/specification/verification-receipts" or path.startswith("/v1/specification/verification-receipts/"):
+                if not environ.get("HTTP_X_SCC_WORKLOAD_TOKEN", ""):
+                    raise AuthorizationError("verified SCC workload identity is required")
+                if workload_principal_resolver is None:
+                    raise AuthorizationError("trusted workload identity resolver is required")
+                principal = workload_principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified specification workload is missing")
+                from .motor_registry import MotorRegistry
+                MotorRegistry(service.store.database).assert_principal_binding(principal)
+                if design_standard_store is None:
+                    raise RuntimeUnavailableError("DesignStandardStore is not configured")
+                if path == "/v1/specification/verification-receipts":
+                    if method != "POST":
+                        raise NotFoundError("Specification verification receipt route not found")
+                    if "design:submit" not in principal.permissions:
+                        raise AuthorizationError("workload lacks design:submit permission")
+                    if set(body) != {"receipt"}:
+                        raise ValidationError("verification receipt request must contain only the receipt field")
+                    persisted = design_standard_store.record_specification_verification_receipt(
+                        receipt=body["receipt"], submitted_by=principal.principal_id,
+                    )
+                    result = {
+                        "receipt_id": persisted["receipt_id"],
+                        "receipt_digest_sha256": persisted["receipt_digest_sha256"],
+                        "idempotent_replay": persisted["idempotent_replay"],
+                        "receipt": persisted["receipt"],
+                    }
+                    status = "200 OK" if persisted["idempotent_replay"] else "201 Created"
+                else:
+                    if method != "GET":
+                        raise NotFoundError("Specification verification receipt route not found")
+                    if body:
+                        raise ValidationError("verification receipt readback does not accept a request body")
+                    if "design:read" not in principal.permissions:
+                        raise AuthorizationError("workload lacks design:read permission")
+                    receipt_id = path[len("/v1/specification/verification-receipts/"):]
+                    if not receipt_id or "/" in receipt_id:
+                        raise NotFoundError("Specification verification receipt not found")
+                    persisted = design_standard_store.get_specification_verification_receipt(
+                        receipt_id=receipt_id,
+                    )
+                    if (
+                        principal.principal_id != persisted["submitted_by"]
+                        and not ({"design:review", "design:manage"} & set(principal.permissions))
+                    ):
+                        raise AuthorizationError("workload cannot read another principal's verification receipt")
+                    result = {
+                        "receipt": persisted,
+                        "receipt_digest_sha256": persisted["receipt_digest_sha256"],
+                    }
+                    status = "200 OK"
             elif path.startswith("/v1/lifecycle/preparations"):
                 if method != "POST" or path != "/v1/lifecycle/preparations":
                     raise NotFoundError("Lifecycle preparation route not found")
