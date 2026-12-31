@@ -589,6 +589,7 @@ async def execute_specification_plan(
                 f"SCC Design Package readback failed: {type(exc).__name__}"
             ) from exc
         expected_content = payload["scc_design_artifact_request"]["content"]
+        expected_evidence_refs = payload["scc_design_artifact_request"]["evidence_refs"]
         if (
             not isinstance(scc_readback, Mapping)
             or scc_readback.get("artifact_id") != design_artifact_id
@@ -596,8 +597,10 @@ async def execute_specification_plan(
             or scc_readback.get("artifact_type") != "REQUIREMENTS_SPECIFICATION"
             or scc_readback.get("content_digest_sha256") != scc_design_artifact_content_digest_sha256
             or scc_readback.get("content") != expected_content
+            or scc_readback.get("evidence_refs") != expected_evidence_refs
+            or scc_readback.get("review_status") != "DRAFT"
         ):
-            raise SpecificationCoordinationError("SCC Design Package readback identity/content/digest mismatch")
+            raise SpecificationCoordinationError("SCC Design Package readback identity/content/digest/evidence mismatch")
         scc_design_artifact_readback_verified = True
 
     return {
@@ -620,6 +623,8 @@ async def execute_specification_plan(
         "contribution_count": len(contributions),
         "requirement_count": len(bundle.requirement_ids),
         "verification_case_count": len(payload["verification_cases"]),
+        "planned_verification_cases": payload["verification_cases"],
+        "runner_assignments": build_service_contract_runner_assignments(typed_verification_cases),
         "task_traceability_contract": payload["task_traceability_contract"],
         "task_traceability_count": payload["task_traceability_count"],
         "task_traceability_digest_sha256": hashlib.sha256(json.dumps(

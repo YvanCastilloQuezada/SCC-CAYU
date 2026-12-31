@@ -6,7 +6,7 @@ It does not create a second worker, queue, store, approval, Snapshot or dispatch
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 import hashlib
 import json
 from typing import Any
@@ -18,9 +18,15 @@ from opc_agents.specification_prompt_plan import (
     SpecificationSectionRequest,
     compile_specification_prompt_plan,
 )
+from opc_agents.specification_test_cases import (
+    SpecificationTestCase,
+    build_service_contract_runner_registry_from_environment,
+)
 
 from operations.specification_coordinator import (
     SpecificationCoordinationError,
+    build_service_contract_runner_assignments,
+    execute_planned_specification_verifications,
     execute_specification_plan,
 )
 
@@ -64,48 +70,77 @@ async def execute_specification_engineering(
         raise SpecificationCoordinationError(
             "specification publication crossed the SCC review/authorization boundary"
         )
-    read_artifact = getattr(client, "get_design_artifact", None)
-    if not callable(read_artifact):
+    if receipt.get("scc_design_artifact_readback_verified") is not True:
         raise SpecificationCoordinationError(
-            "SCC design client does not implement authenticated artifact readback"
+            "SCC specification artifact readback was not verified by the coordinator"
         )
-    try:
-        persisted = await read_artifact(receipt["scc_design_artifact_id"])
-    except Exception as exc:
-        raise SpecificationCoordinationError(
-            f"SCC design artifact readback failed: {type(exc).__name__}"
-        ) from exc
-    if not isinstance(persisted, dict):
-        raise SpecificationCoordinationError("SCC design artifact readback must be an object")
     expected_digest = receipt.get("scc_design_artifact_content_digest_sha256")
     expected_refs = receipt.get("scc_design_artifact_evidence_refs")
-    expected_project = receipt.get("project_id")
     if (
         not isinstance(expected_digest, str)
         or len(expected_digest) != 64
         or not isinstance(expected_refs, list)
+        or not expected_refs
         or not all(isinstance(item, str) and item.strip() for item in expected_refs)
-        or not isinstance(expected_project, str)
     ):
         raise SpecificationCoordinationError(
-            "coordinator receipt omitted SCC artifact digest, project or evidence references"
+            "coordinator receipt omitted verified SCC artifact digest or evidence references"
         )
-    if (
-        persisted.get("artifact_id") != receipt["scc_design_artifact_id"]
-        or persisted.get("project_id") != expected_project
-        or persisted.get("artifact_type") != "REQUIREMENTS_SPECIFICATION"
-        or persisted.get("evidence_refs") != expected_refs
-        or persisted.get("content_digest_sha256") != expected_digest
-        or persisted.get("review_status") != "DRAFT"
-        or not isinstance(persisted.get("content"), dict)
-    ):
-        raise SpecificationCoordinationError(
-            "SCC persisted artifact identity, content digest or evidence references differs"
-        )
-    receipt = dict(receipt)
-    receipt["scc_design_artifact_readback_verified"] = True
-    receipt["scc_design_artifact_content_digest_sha256"] = expected_digest
     return receipt
+
+
+async def execute_and_reconcile_specification_verifications(
+    app: Any,
+    publication_receipt: Mapping[str, Any],
+    *,
+    scc_client: Any | None = None,
+    timeout_seconds: float = 3600.0,
+    poll_interval_seconds: float = 0.25,
+) -> dict[str, Any]:
+    """Execute the exact persisted case plan and reconcile its evidence receipt with SCC.
+
+    This entrypoint refuses to enqueue verification tasks until a real,
+    process-configured service-contract probe exists for every deterministic
+    runner assignment. It does not invent URLs or use test-only probe data.
+    """
+    if not isinstance(publication_receipt, Mapping):
+        raise SpecificationCoordinationError("canonical specification publication receipt is required")
+    if publication_receipt.get("scc_design_artifact_readback_verified") is not True:
+        raise SpecificationCoordinationError("SCC specification artifact readback must be verified first")
+    raw_cases = publication_receipt.get("planned_verification_cases")
+    if not isinstance(raw_cases, list) or not raw_cases:
+        raise SpecificationCoordinationError("publication receipt has no immutable planned verification cases")
+    try:
+        planned_cases = tuple(SpecificationTestCase(**item) for item in raw_cases)
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"publication receipt verification cases are invalid: {type(exc).__name__}"
+        ) from exc
+    expected_assignments = build_service_contract_runner_assignments(planned_cases)
+    runner_assignments = publication_receipt.get("runner_assignments")
+    if not isinstance(runner_assignments, Mapping) or dict(runner_assignments) != expected_assignments:
+        raise SpecificationCoordinationError("publication receipt runner assignments differ from deterministic plan")
+
+    try:
+        registry = build_service_contract_runner_registry_from_environment()
+        for runner_id in expected_assignments.values():
+            registry.resolve(runner_id)
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            "real SCC_SPECIFICATION_VERIFICATION_PROBES_JSON configuration is required "
+            "for every planned runner; no verification tasks were enqueued"
+        ) from exc
+
+    client = scc_client if scc_client is not None else SCCDispatchClient.from_environment()
+    return await execute_planned_specification_verifications(
+        app,
+        planned_cases,
+        runner_ids_by_case=expected_assignments,
+        publication_receipt=publication_receipt,
+        scc_client=client,
+        timeout_seconds=timeout_seconds,
+        poll_interval_seconds=poll_interval_seconds,
+    )
 
 
 async def compile_and_execute_specification_engineering(
@@ -632,5 +667,6 @@ __all__ = [
     "compile_and_execute_specification_engineering",
     "compile_and_execute_specification_engineering_from_scc",
     "execute_specification_engineering",
+    "execute_and_reconcile_specification_verifications",
     "publish_a7_specification_artifacts_from_scc",
 ]
