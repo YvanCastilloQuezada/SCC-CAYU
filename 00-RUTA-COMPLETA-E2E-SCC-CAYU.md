@@ -2866,3 +2866,56 @@ Fecha: 2026-12-29T22:48:13.989696+00:00
 - Link de verificación vinculado a proyecto, request, ruta, requisito, contribution digest y test_case_id exactos.
 - Receipt recuperable en segunda lectura sin duplicar la tarea.
 - `approval_granted=false`, `snapshot_created=false`, `execution_authorized=false`.
+
+
+## 17. Contrato requerido para recuperación activa sin romper creación idempotente — 2026-12-31
+
+### Decisión
+
+No se habilita `restartable=True` en el `TaskCreate` de la operación gobernada mientras CAYU 0.28.0 lo rechace en `creation_operation_digest()`. Tampoco se modifica el digest ni se adopta una segunda ruta de creación. La creación nativa exacta mediante `TaskCreationOperation` sigue siendo la única vía válida.
+
+La E2E de tres procesos y el replay después de reinicio completo con intent ya `SUCCEEDED` se conservan como evidencia histórica válida en el SHA y CI que los ejecutaron. No se extiende esa evidencia a caída del worker durante ejecución activa.
+
+### Contrato mínimo que debe resolver CAYU
+
+La extensión upstream debe permitir que una operación de creación idempotente declare una política de recuperación de ejecución sin cambiar la identidad ni el contenido inmutable de la creación. Como mínimo:
+
+1. **Separación de semánticas:** el digest de creación representa identidad y contenido inmutable de la tarea; la política de ejecución/recovery se declara mediante un campo contractual tipado y versionado. No se debe excluir silenciosamente un campo mutable del digest.
+2. **Persistencia atómica:** el recibo de `TaskCreationOperation`, la tarea y la política de recuperación se confirman en una única transacción durable. No puede existir una tarea reiniciable sin recibo ni un recibo que no permita recuperar la tarea.
+3. **Identidad estable:** el replay exacto conserva `operation_id`, `task_id`, tipo, input y metadata. Un payload distinto para la misma operación produce conflicto.
+4. **Generaciones y fencing:** cada reclaim incrementa una generación monotónica. Un worker anterior no puede completar, publicar ni modificar el resultado tras perder el lease.
+5. **Journal recuperable:** el estado de ejecución y el checkpoint/journal necesario para reanudar o reiniciar se persisten en CAYU. Si el workflow no es reanudable, la política debe declarar reinicio desde cero y hacer idempotentes sus efectos/artifact publication.
+6. **Publicación idempotente:** el ArtifactStore y el recibo deben distinguir publicación repetida del mismo contenido de una publicación conflictiva. La recuperación no crea un segundo recibo lógico ni sustituye un artefacto con digest distinto.
+7. **Compatibilidad explícita:** la API debe versionar la nueva capacidad, rechazar combinaciones no soportadas y mantener el comportamiento actual para operaciones que no la soliciten.
+
+### Pruebas de conformidad obligatorias en CAYU antes de reactivar E2E
+
+- Creación exacta con política de recuperación: un recibo y una tarea.
+- Replay exacto después de cerrar y reabrir TaskStore: misma tarea y mismo recibo.
+- Mismo `operation_id` con input o política incompatible: conflicto.
+- Worker A reclama; se simula muerte; vence lease; worker B reclama con generación superior.
+- Worker A intenta completar/publicar después del reclaim: rechazo por fencing.
+- Caída después de persistir artefacto y antes de completar tarea: recuperación sin duplicar artefacto ni recibo.
+- Repetición del escenario con almacenamiento SQLite real, no solo dobles en memoria.
+
+### Integración SCC-CAYU posterior a conformidad upstream
+
+Solo después de que CAYU 0.28.x exponga y pruebe ese contrato:
+
+1. Actualizar la dependencia fijada y lockfile a una versión que incluya la capacidad.
+2. Extender `TaskCreationOperation` mediante el campo contractual upstream, sin cambiar el payload autorizado por SCC.
+3. Mantener el ID determinista derivado del intent y el mismo recibo nativo de creación.
+4. Reintroducir la prueba de caída activa en el harness `ThreeProcessHarness` existente; no crear un segundo harness.
+5. Verificar autorización, intent, digest, task ID, executor identity, claim generation, recibo y artifact digest antes y después del reinicio.
+6. Ejecutar CI sobre el SHA exacto y conservar los logs de la corrida multiproceso.
+
+### No objetivos / límites
+
+- No implementar un wrapper SCC que simule restartability.
+- No modificar tablas internas de CAYU desde SCC.
+- No crear un task store, journal, dispatcher o cola paralelos.
+- No permitir que un worker anterior complete una ejecución recuperada.
+- No marcar recuperación activa como PASS hasta ejecutar las pruebas de conformidad y la E2E de tres procesos.
+- No habilitar producción, Snapshot, autorización ni aceptación SCC como consecuencia de esta extensión.
+
+**Estado:** GAP CONTRACTUAL UPSTREAM — abierto. No hay evidencia en esta revisión de que CAYU 0.28.0 proporcione el contrato requerido. El siguiente trabajo de implementación debe realizarse en el repositorio upstream de CAYU o en una versión contractual compatible; SCC-CAYU debe consumirla, no parchear su semántica desde el adaptador.
