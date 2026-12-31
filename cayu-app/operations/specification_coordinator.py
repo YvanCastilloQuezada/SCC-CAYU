@@ -428,6 +428,16 @@ async def execute_specification_plan(
                     f"task {task_id} result {key} does not match the immutable Director plan"
                 )
         contribution = _typed_contribution(result.get("contribution"))
+        if required_artifact_types is not None:
+            expected_type_by_section = {
+                "a7." + artifact_type.lower(): artifact_type
+                for artifact_type in required_artifact_types
+            }
+            expected_artifact_type = expected_type_by_section.get(entry.section_id)
+            if expected_artifact_type is None or contribution.artifact_type != expected_artifact_type:
+                raise SpecificationCoordinationError(
+                    f"task {task_id} artifact type does not match its immutable A7 section assignment"
+                )
         if (
             contribution.project_id != plan.project_id
             or contribution.request_id != plan.request_id
