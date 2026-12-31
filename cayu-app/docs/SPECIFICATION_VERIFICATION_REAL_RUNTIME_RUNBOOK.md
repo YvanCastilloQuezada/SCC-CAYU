@@ -144,3 +144,28 @@ del mismo entorno. No se deben inventar esos resultados desde CI.
 - The previous operational-evidence recorder was retired. Its historical evidence remains in the handoff/route documentation; the script itself contained hard-coded IDs and pushed a branch, so it was not a verifier and must not be rerun.
 - The local HTTPS probe server now requires explicit PROBE_CERT and PROBE_KEY paths. Use a locally trusted certificate (for example, mkcert), keep the private key outside the repository, and restrict it to mode 0600.
 - Historical worker evidence from 2026-12-29 does not close the SCC receipt circuit. The operational chain remains incomplete until SCC receives, persists and authenticates the exact verification-execution receipt and the A10 ledger gate is demonstrated.
+
+
+## 9. P7 live-model preflight (non-destructive)
+
+Before submitting any of the nine specialist assignments, the operator can
+verify the explicitly selected OpenAI-compatible provider and model without
+creating a CAYU task or writing to SCC/CAYU stores:
+
+```bash
+uv run --no-sync python scripts/p7_live_model_preflight.py
+```
+
+The process requires `CAYU_PROVIDER` and `CAYU_MODEL`. For the local
+IK-llama endpoint, it also requires `IK_LLAMA_BASE_URL` and optionally
+`IK_LLAMA_API_KEY`. The script checks that the configured model is actually
+listed by `/v1/models`, then performs one minimal chat completion and expects
+the exact sentinel `P7_LIVE_MODEL_PREFLIGHT_OK`. It never prints credentials.
+
+A PASS proves only endpoint reachability, model selection and one live inference.
+It does **not** prove that nine specialist prompts execute correctly, that their
+typed contributions validate, or that A7 assembles/publishes eleven artifacts.
+Those claims still require the governed nine-assignment E2E with persisted
+TaskStore/ArtifactStore evidence and SCC readback. A BLOCKED result must be
+resolved at the provider configuration boundary; do not substitute a simulated
+provider and label it a live-model pass.
