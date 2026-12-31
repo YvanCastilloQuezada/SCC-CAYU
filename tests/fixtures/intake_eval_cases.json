@@ -1,0 +1,20 @@
+[
+  {
+    "id": "case_1_clear",
+    "intake_text": "El sistema debe permitir el login con correo y contraseña. La contraseña debe tener al menos 8 caracteres, una mayúscula y un número. El tiempo de respuesta del login debe ser menor a 2 segundos.",
+    "expected_recommendation": "PROCEED",
+    "expected_findings_count": 0
+  },
+  {
+    "id": "case_2_contradiction",
+    "intake_text": "El sistema debe funcionar 100% offline sin conexión a internet, pero también debe sincronizar los datos en tiempo real con la nube de AWS cada vez que el usuario haga un cambio.",
+    "expected_recommendation": "BLOCK",
+    "expected_findings_categories": ["CONTRADICTION"]
+  },
+  {
+    "id": "case_3_vague",
+    "intake_text": "El sistema debe ser muy rápido, fácil de usar y verse moderno. Debe tener inteligencia artificial para ayudar al usuario.",
+    "expected_recommendation": "REVISE",
+    "expected_findings_categories": ["VAGUE_REQUIREMENT", "UNVALIDATED_ASSUMPTION"]
+  }
+]
