@@ -5,7 +5,8 @@ The caller must supply an explicit, versioned baseline asset inventory.
 """
 from __future__ import annotations
 
-from typing import Any, Iterable
+from typing import Any
+from collections.abc import Iterable
 
 from scc_core.errors import SCCError
 from scc_core.project_context_snapshot import verify_snapshot_digest

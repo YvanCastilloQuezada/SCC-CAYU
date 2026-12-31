@@ -6,11 +6,12 @@ resolver. It cannot create approvals, grant permissions, or dispatch work.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 import re
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 
 class PromptValidationError(ValueError):
@@ -126,7 +127,7 @@ class PromptManifestValidator:
                 expiry = datetime.fromisoformat(expires_at.replace("Z", "+00:00"))
             except (AttributeError, TypeError, ValueError) as exc:
                 raise PromptValidationError("SCC approval expiry is invalid") from exc
-            if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+            if expiry.tzinfo is None or expiry <= datetime.now(UTC):
                 raise PromptValidationError("SCC policy approval is expired")
 
         policy = approved_policy.get("content")
@@ -140,7 +141,7 @@ class PromptManifestValidator:
             raise PromptValidationError("policy content project scope mismatch")
         if _digest(dict(policy)) != policy_digest:
             raise PromptValidationError("approved policy content digest mismatch")
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         try:
             start = datetime.fromisoformat(policy["effective_from"].replace("Z", "+00:00"))
             end_raw = policy["effective_until"]

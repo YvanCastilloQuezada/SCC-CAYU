@@ -23,7 +23,7 @@ async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dic
         "cached_input_tokens", "total_tokens", "model_calls",
         "unmeasured_model_calls",
     )
-    totals = {field: 0 for field in fields}
+    totals = dict.fromkeys(fields, 0)
     steps: dict[str, dict[str, Any]] = {}
     all_measured = True
     for role, session_id in session_refs.items():

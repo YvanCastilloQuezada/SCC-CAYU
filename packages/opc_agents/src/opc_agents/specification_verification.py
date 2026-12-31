@@ -384,7 +384,7 @@ async def persist_specification_verification_evidence(
     from cayu.artifacts import ArtifactScope
 
     evidence_digest = hashlib.sha256(evidence_content).hexdigest()
-    identity = f"{task_result['task_id']}:{task_result['test_case_id']}".encode("utf-8")
+    identity = f"{task_result['task_id']}:{task_result['test_case_id']}".encode()
     artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
     metadata_payload = {
         field: task_result[field] for field in required_fields

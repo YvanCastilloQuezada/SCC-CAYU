@@ -1,9 +1,11 @@
-import hashlib, json
+from typing import Any
+import hashlib
+import json
 from datetime import datetime, timedelta
-from typing import Any, Callable
+from collections.abc import Callable
 from functools import wraps
 
-_idempotency_store = {}
+_idempotency_store: dict[str, Any] = {}
 
 def idempotent(ttl_seconds: int = 3600):
     def decorator(func: Callable):

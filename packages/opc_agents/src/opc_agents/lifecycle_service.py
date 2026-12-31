@@ -6,7 +6,8 @@ This service does not execute CAYU tasks or authorize external side effects.
 from __future__ import annotations
 
 from dataclasses import dataclass, replace
-from typing import Any, Callable, Mapping
+from typing import Any
+from collections.abc import Callable, Mapping
 
 from .delivery_lifecycle import (
     verify_stage_delivery_dossier, verify_stage_delivery_review,
@@ -44,7 +45,7 @@ def build_route_a_lifecycle_service(
     governance_store: SQLiteGovernanceStore,
     route_a_contracts: Mapping[int, LifecycleContract] | None = None,
     route_b_contracts: Mapping[int, LifecycleContract] | None = None,
-) -> "LifecycleGovernanceService":
+) -> LifecycleGovernanceService:
     """Compose Route A lifecycle and all durable Route A registries on one SCC SQLite DB."""
     from .preinvestment_store import SQLitePreinvestmentStore
     from .blueprint_store import SQLiteBlueprintStore
@@ -72,7 +73,7 @@ def build_route_b_lifecycle_service(
     route_a_contracts: Mapping[int, LifecycleContract] | None = None,
     route_b_contracts: Mapping[int, LifecycleContract] | None = None,
     route_c_contracts: Mapping[int, LifecycleContract] | None = None,
-) -> "LifecycleGovernanceService":
+) -> LifecycleGovernanceService:
     """Compose Route B's immutable dossier/review registry on SCC's canonical database."""
     from .route_b_store import SQLiteRouteBStore
 
@@ -168,7 +169,7 @@ def build_route_c_lifecycle_service(
     route_a_contracts: Mapping[int, LifecycleContract] | None = None,
     route_b_contracts: Mapping[int, LifecycleContract] | None = None,
     route_c_contracts: Mapping[int, LifecycleContract] | None = None,
-) -> "LifecycleGovernanceService":
+) -> LifecycleGovernanceService:
     """Compose the canonical Route C lifecycle and SCC authorization services.
 
     This is the supported application composition seam. Both governance

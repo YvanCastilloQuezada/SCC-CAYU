@@ -9,7 +9,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import StrEnum
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from .phase_identity import canonical_route_a, historical_identity
 from .route_b import STAGE_DEFINITIONS as ROUTE_B_STAGES

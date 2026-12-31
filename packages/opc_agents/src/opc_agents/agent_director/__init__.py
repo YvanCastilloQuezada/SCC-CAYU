@@ -6,11 +6,12 @@ CAYU remains the execution runtime and SCC remains the authority/policy boundary
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from datetime import datetime, timezone, UTC
 import hashlib
 import json
 import re
-from typing import Any, Iterable, Mapping
+from typing import Any
+from collections.abc import Iterable, Mapping
 
 from ..registry import AgentRegistry
 from ..dynamic_agents import AgentDefinition, AgentDefinitionFactory, AgentDefinitionRecord
@@ -287,7 +288,7 @@ class AgentDirector:
             catalog_version=self.registry.version, context_version=context.context_version,
             overlay_version=overlay.overlay_version, model_profile_ref=model_profile_ref,
             layers=layers, prompt_text=prompt_text, digest_sha256=digest,
-            created_at=datetime.now(timezone.utc).isoformat(),
+            created_at=datetime.now(UTC).isoformat(),
         )
         checks = (
             "identity_layer_present", "project_context_present", "specialized_directives_present",

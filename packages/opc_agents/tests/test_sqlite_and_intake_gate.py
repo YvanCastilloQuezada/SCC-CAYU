@@ -13,6 +13,10 @@ from opc_agents.intake_analyzer import IntakeAnalyzer, IntakeAnalysisResult, Amb
 
 
 class TestSQLiteUnifiedAdapter:
+    def teardown_method(self):
+        if hasattr(self, "adapter") and self.adapter:
+            self.adapter.conn.close()
+
     """Tests del adaptador SQLite real."""
     
     @pytest.fixture

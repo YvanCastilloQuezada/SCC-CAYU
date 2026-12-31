@@ -13,13 +13,12 @@ Reglas (expediente 70):
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
-from opc_agents.traceability import _normalize_contribution, _normalize_requirement
+from opc_agents.traceability import _normalize_contribution
 
 
 # Secciones requeridas por Ruta B
-ROUTE_B_REQUIRED_SECTIONS: Set[str] = {
+ROUTE_B_REQUIRED_SECTIONS: set[str] = {
     "baseline_as_is",      # Estado actual del producto
     "impact_analysis",     # Análisis de impacto
     "dependencies",        # Mapa de dependencias
@@ -38,10 +37,10 @@ class RouteBAdaptationResult:
     project_id: str
     request_id: str
     route: str
-    required_sections: Set[str]
-    missing_sections: Set[str]
+    required_sections: set[str]
+    missing_sections: set[str]
     is_valid: bool
-    validation_errors: List[str]
+    validation_errors: list[str]
     baseline_modules_count: int
     impact_items_count: int
     migration_steps_count: int
@@ -55,7 +54,7 @@ class RouteBAdapter:
     No ejecuta fases. Solo valida precondiciones.
     """
 
-    def __init__(self, required_sections: Optional[Set[str]] = None):
+    def __init__(self, required_sections: set[str] | None = None):
         self.required_sections = required_sections or ROUTE_B_REQUIRED_SECTIONS
 
 
@@ -65,7 +64,7 @@ class RouteBAdapter:
 
     def validate(self, bundle: SpecificationBundle) -> RouteBAdaptationResult:
         """Valida precondiciones de Ruta B."""
-        errors: List[str] = []
+        errors: list[str] = []
 
         # Validación 1: ruta correcta
         if bundle.route != "B":
@@ -115,7 +114,7 @@ class RouteBAdapter:
 
     def _get_contribution(
         self, bundle: SpecificationBundle, section: str
-    ) -> Optional[Dict]:
+    ) -> dict | None:
         """Busca una contribución por sección."""
         for c in self._get_normalized_contributions(bundle):
             if _normalize_contribution(c).get("section") == section:
@@ -124,7 +123,7 @@ class RouteBAdapter:
 
     def extract_baseline_modules(
         self, bundle: SpecificationBundle
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Extrae módulos del baseline AS-IS."""
         baseline = self._get_contribution(bundle, "baseline_as_is")
         if baseline:
@@ -133,14 +132,14 @@ class RouteBAdapter:
 
     def extract_impact_analysis(
         self, bundle: SpecificationBundle
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Extrae items del análisis de impacto."""
         impact = self._get_contribution(bundle, "impact_analysis")
         if impact:
             return impact.get("requirements", [])
         return []
 
-    def generate_b1_evidence(self, bundle: SpecificationBundle) -> Dict:
+    def generate_b1_evidence(self, bundle: SpecificationBundle) -> dict:
         """Genera evidencia para fase B1 (Identificación e inventario)."""
         return {
             "phase": "B1",

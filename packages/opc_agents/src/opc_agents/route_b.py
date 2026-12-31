@@ -7,9 +7,10 @@ migrate data, deploy software or authenticate SCC reviewers.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from enum import Enum
-from typing import Any, Mapping, Sequence
+from typing import Any
+from collections.abc import Mapping, Sequence
 import hashlib
 import json
 
@@ -412,7 +413,7 @@ def build_route_b_dossier(data: RouteBInput) -> RouteBDossier:
         "human_authorization_refs": _strings(data.human_authorization_refs, "human_authorization_refs"),
         "read_only_diagnosis": data.stage == 1, "funding_authorized": False,
         "external_actions_authorized": False, "human_decision_required": True,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     return RouteBDossier(**body, digest_sha256=_digest(body))
 
@@ -613,7 +614,7 @@ def record_route_b_review(
         "dossier_digest_sha256": dossier.digest_sha256, "decision": decision.value,
         "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
         "comments": comments_list, "conditions": conditions_list,
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "reviewed_at": datetime.now(UTC).isoformat(),
         "funding_authorized": False, "external_actions_authorized": False,
     }
     return RouteBReview(**body, digest_sha256=_digest(body))

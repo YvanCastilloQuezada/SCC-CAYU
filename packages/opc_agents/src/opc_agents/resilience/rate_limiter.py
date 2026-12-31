@@ -1,5 +1,4 @@
 import time
-from typing import Dict
 from dataclasses import dataclass
 
 @dataclass
@@ -22,7 +21,7 @@ class TokenBucket:
         return False
 
 class RateLimiter:
-    def __init__(self): self.buckets: Dict[str, TokenBucket] = {}
+    def __init__(self): self.buckets: dict[str, TokenBucket] = {}
     def add_bucket(self, key: str, config: RateLimitConfig): self.buckets[key] = TokenBucket(config)
     def allow(self, key: str, tokens: int = 1) -> bool:
         return self.buckets[key].consume(tokens) if key in self.buckets else True

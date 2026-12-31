@@ -6,7 +6,8 @@ task/agent orchestration extension point after that exact interface is
 inspected.
 """
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 COMMITTEE_INTENTS = {
     "evaluate_idea", "investment_review", "prefeasibility",

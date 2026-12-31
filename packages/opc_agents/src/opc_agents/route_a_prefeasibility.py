@@ -6,9 +6,10 @@ viability gate, not full feasibility, an SCC approval, funding, or execution.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from enum import Enum
-from typing import Any, Sequence
+from typing import Any
+from collections.abc import Sequence
 import hashlib
 import json
 
@@ -275,7 +276,7 @@ def build_route_a_prefeasibility_dossier(
         "decision_conditions": conditions,
         "human_decision_required": True,
         "funding_authorized": False,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     return RouteAPrefeasibilityDossier(**body, digest_sha256=_digest(body))
 
@@ -316,7 +317,7 @@ def record_route_a_prefeasibility_review(
         "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
         "comments": normalized_comments,
         "conditions": normalized_conditions,
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "reviewed_at": datetime.now(UTC).isoformat(),
         "funding_authorized": False,
     }
     return RouteAPrefeasibilityReview(**body, digest_sha256=_digest(body))

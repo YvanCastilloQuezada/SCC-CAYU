@@ -13,8 +13,6 @@ Reglas (expediente 70):
 
 import sqlite3
 import json
-from typing import Optional, Dict, List
-from pathlib import Path
 from opc_agents.specification_bundle import SpecificationBundle
 
 
@@ -91,7 +89,7 @@ class SpecificationBundleStore:
 
                     incoming_data = bundle.to_dict()
 
-                    def semantic_content(data: Dict) -> Dict:
+                    def semantic_content(data: dict) -> dict:
                         return {
                             "project_id": data.get("project_id"),
                             "request_id": data.get("request_id"),
@@ -105,7 +103,7 @@ class SpecificationBundleStore:
                             "missing_sections": sorted(data.get("missing_sections", [])),
                         }
 
-                    def calculated_digest(data: Dict) -> str:
+                    def calculated_digest(data: dict) -> str:
                         canonical = json.dumps(
                             {
                                 "plan_digest": data["plan_digest"],
@@ -175,7 +173,7 @@ class SpecificationBundleStore:
 
         return bundle.bundle_digest
 
-    def read(self, bundle_digest: str) -> Optional[SpecificationBundle]:
+    def read(self, bundle_digest: str) -> SpecificationBundle | None:
         """Lee un bundle por digest. Retorna None si no existe."""
         with self._connect() as conn:
             row = conn.execute(
@@ -192,7 +190,7 @@ class SpecificationBundleStore:
 
     def list_for_request(
         self, project_id: str, request_id: str
-    ) -> List[SpecificationBundle]:
+    ) -> list[SpecificationBundle]:
         """Lista todos los bundles de un proyecto/solicitud."""
         with self._connect() as conn:
             rows = conn.execute(

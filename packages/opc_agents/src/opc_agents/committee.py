@@ -7,8 +7,9 @@ an undocumented 0.28.0 API.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from typing import Any, Callable, Mapping, Protocol, Sequence
+from datetime import datetime, UTC
+from typing import Any, Protocol
+from collections.abc import Mapping
 import hashlib
 import json
 
@@ -310,7 +311,7 @@ class OpportunityCommittee:
             "risks": synthesis_risks,
             "unresolved_questions": synthesis_questions,
             "human_decision_required": True,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
         }
         digest = _canonical_digest(body)
         return CommitteeResult(**body, digest_sha256=digest)

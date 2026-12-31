@@ -65,3 +65,19 @@ class TestSBOM:
         with open('sbom/scc-cayu-cyclonedx.json') as f:
             d = json.load(f)
         assert d['bomFormat'] == 'CycloneDX'
+
+
+class TestVaultClientErrorPaths:
+    """Tests para cubrir ramas de error de VaultClient de forma segura."""
+    
+    def test_set_secret_fails_when_not_configured(self):
+        # Cuando no hay VAULT_ADDR/VAULT_TOKEN, set_secret lanza VaultClientError
+        c = VaultClient()
+        with pytest.raises(VaultClientError, match="Vault is not configured"):
+            c.set_secret('valid/path', {'k': 'v'})
+            
+    def test_get_secret_fails_when_not_configured(self):
+        # Cuando no hay VAULT_ADDR/VAULT_TOKEN, get_secret lanza VaultClientError
+        c = VaultClient()
+        with pytest.raises(VaultClientError, match="Secret unavailable"):
+            c.get_secret('valid/path', 'key')

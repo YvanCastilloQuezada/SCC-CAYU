@@ -7,10 +7,9 @@ inmutable de solicitudes de reapertura de fases del ciclo de vida.
 import hashlib
 import json
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from dataclasses import dataclass
-from typing import Any, Optional
-from enum import Enum
+from typing import Any
 
 class ResolverError(Exception):
     """Error específico del dominio del Resolvedor."""
@@ -33,37 +32,37 @@ class ReopeningRequest:
 
 class ReopeningManager:
     """Gestiona el ciclo de vida seguro de una reapertura."""
-    
+
     VALID_REOPEN_TARGETS = {"REJECTED", "APPROVED", "ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}
-    
+
     def __init__(self, governance_store: Any):
         self.governance_store = governance_store
 
-    def validate_and_build_request(self, route: str, project_id: str, stage: str, 
+    def validate_and_build_request(self, route: str, project_id: str, stage: str,
                                    reason: str, authorized_by: str, credential: str) -> ReopeningRequest:
         """Valida precondiciones y construye la solicitud con auditoría criptográfica."""
         if not reason or not reason.strip():
             raise ResolverError("La razón de la reapertura no puede estar vacía")
         if not authorized_by or not authorized_by.strip():
             raise ResolverError("El autorizado por no puede estar vacío")
-            
+
         transitions = self.governance_store.list_transitions(credential=credential, project_id=project_id)
         relevant = [t for t in transitions if str(t.get("stage", "")) == str(stage) and t.get("route", "").upper() == route.upper()]
-        
+
         if not relevant:
             raise ResolverError(f"No se puede reabrir la fase {stage}: no existe historial de transiciones")
-            
+
         last_decision = relevant[-1].get("decision")
         if last_decision == "REOPENED":
             raise ResolverError(f"La fase {stage} ya está en estado REOPENED. No se permiten reaperturas anidadas sin una nueva decisión intermedia.")
-            
+
         if last_decision not in self.VALID_REOPEN_TARGETS:
             raise ResolverError(f"No se puede reabrir una fase con decisión '{last_decision}'. Solo se permiten: {self.VALID_REOPEN_TARGETS}")
 
         # Generación de auditoría criptográfica
-        timestamp = datetime.now(timezone.utc).isoformat()
+        timestamp = datetime.now(UTC).isoformat()
         nonce = secrets.token_hex(16)
-        
+
         audit_payload = {
             "route": route,
             "project_id": project_id,
@@ -75,13 +74,13 @@ class ReopeningManager:
             "timestamp": timestamp,
             "nonce": nonce
         }
-        
+
         audit_digest = hashlib.sha256(
             json.dumps(audit_payload, sort_keys=True).encode('utf-8')
         ).hexdigest()
-        
+
         reopening_id = f"REOPEN-{route}-{project_id}-{stage}-{audit_digest[:12]}"
-        
+
         return ReopeningRequest(
             route=route, project_id=project_id, stage=stage, reason=reason,
             authorized_by=authorized_by, credential=credential, previous_decision=last_decision,
@@ -101,14 +100,14 @@ class ReopeningManager:
             "nonce": request.nonce,
             "audit_digest_sha256": request.audit_digest_sha256
         }
-        
+
         reopening_review = {
             "decision": "REOPENED",
             "reopening_id": request.reopening_id,
             "authorized_by": request.authorized_by,
             "reason": request.reason
         }
-        
+
         try:
             result = self.governance_store.commit_transition(
                 credential=request.credential,

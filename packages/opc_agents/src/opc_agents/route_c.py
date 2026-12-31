@@ -8,9 +8,10 @@ A/B verifiers remain authoritative for their own source dossiers.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 import hashlib
 import json
 import re
@@ -333,7 +334,7 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
         "authorization_ref": authorization_ref, "dispatch_intent_ref": intent_ref,
         "previous_stage": previous_stage,
         "previous_dossier_digest_sha256": previous_digest,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     return RouteCStageDossier(**body, digest_sha256=_digest(body))
 
@@ -416,7 +417,7 @@ def record_route_c_review(
         "decision": decision_value, "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
         "comments": _strings(comments, "comments"),
         "conditions": condition_list,
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "reviewed_at": datetime.now(UTC).isoformat(),
     }
     return RouteCStageReview(**body, digest_sha256=_digest(body))
 

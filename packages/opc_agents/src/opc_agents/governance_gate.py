@@ -7,13 +7,14 @@ at the SCC API boundary and return the authoritative principal and project grant
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 from pathlib import Path
 import sqlite3
 from contextlib import contextmanager
-from typing import Iterator, Protocol
+from typing import Protocol
+from collections.abc import Iterator
 
 from .phase_identity import historical_identity, validate_identity
 
@@ -276,7 +277,7 @@ class SQLiteGovernanceStore:
         identity = historical_identity(route, stage) if phase_id is None and sequence_id is None else validate_identity(
             route=route, stage=stage, phase_id=phase_id or "", sequence_id=sequence_id or "",
         )
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(UTC).isoformat()
         body = {
             "decision_id": decision_id, "idempotency_key": idempotency_key,
             "project_id": project_id, "request_id": request_id, "route": route,
@@ -444,7 +445,7 @@ class SQLiteGovernanceStore:
             dossier_digest_sha256=dossier_digest_sha256,
             phase_id=identity.phase_id, sequence_id=identity.sequence_id,
         )
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(UTC).isoformat()
         body = {
             "transition_id": transition_id, "idempotency_key": idempotency_key,
             "decision_id": approval.decision_id, "project_id": project_id,

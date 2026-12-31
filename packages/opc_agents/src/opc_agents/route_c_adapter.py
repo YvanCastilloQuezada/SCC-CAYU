@@ -13,13 +13,12 @@ Reglas (expediente 70):
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
-from opc_agents.traceability import _normalize_contribution, _normalize_requirement
+from opc_agents.traceability import _normalize_contribution
 
 
 # Secciones requeridas por Ruta C
-ROUTE_C_REQUIRED_SECTIONS: Set[str] = {
+ROUTE_C_REQUIRED_SECTIONS: set[str] = {
     "new_capability",      # Capacidad nueva
     "existing_assets",     # Activos existentes
     "shared_interfaces",   # Interfaces compartidas
@@ -32,7 +31,7 @@ ROUTE_C_REQUIRED_SECTIONS: Set[str] = {
 
 
 # Workstreams válidos
-VALID_WORKSTREAMS: Set[str] = {"NEW", "EXISTING", "SHARED"}
+VALID_WORKSTREAMS: set[str] = {"NEW", "EXISTING", "SHARED"}
 
 
 @dataclass(frozen=True)
@@ -42,11 +41,11 @@ class RouteCAdaptationResult:
     project_id: str
     request_id: str
     route: str
-    required_sections: Set[str]
-    missing_sections: Set[str]
+    required_sections: set[str]
+    missing_sections: set[str]
     is_valid: bool
-    validation_errors: List[str]
-    workstreams_defined: Set[str]
+    validation_errors: list[str]
+    workstreams_defined: set[str]
     interfaces_count: int
 
 
@@ -58,7 +57,7 @@ class RouteCAdapter:
     No ejecuta fases. Solo valida precondiciones.
     """
 
-    def __init__(self, required_sections: Optional[Set[str]] = None):
+    def __init__(self, required_sections: set[str] | None = None):
         self.required_sections = required_sections or ROUTE_C_REQUIRED_SECTIONS
 
 
@@ -68,7 +67,7 @@ class RouteCAdapter:
 
     def validate(self, bundle: SpecificationBundle) -> RouteCAdaptationResult:
         """Valida precondiciones de Ruta C."""
-        errors: List[str] = []
+        errors: list[str] = []
 
         # Validación 1: ruta correcta
         if bundle.route != "C":
@@ -115,14 +114,14 @@ class RouteCAdapter:
 
     def _get_contribution(
         self, bundle: SpecificationBundle, section: str
-    ) -> Optional[Dict]:
+    ) -> dict | None:
         """Busca una contribución por sección."""
         for c in self._get_normalized_contributions(bundle):
             if _normalize_contribution(c).get("section") == section:
                 return c
         return None
 
-    def _extract_workstreams(self, bundle: SpecificationBundle) -> Set[str]:
+    def _extract_workstreams(self, bundle: SpecificationBundle) -> set[str]:
         """Extrae workstreams definidos en el bundle."""
         workstreams = set()
         for c in self._get_normalized_contributions(bundle):
@@ -134,18 +133,18 @@ class RouteCAdapter:
 
     def extract_by_workstream(
         self, bundle: SpecificationBundle, workstream: str
-    ) -> List[Dict]:
+    ) -> list[dict]:
         """Extrae contribuciones de un workstream específico."""
         if workstream not in VALID_WORKSTREAMS:
             raise ValueError(f"Workstream inválido: {workstream}")
-        
+
         result = []
         for c in self._get_normalized_contributions(bundle):
             if c.get("workstream") == workstream:
                 result.append(c)
         return result
 
-    def generate_c1_evidence(self, bundle: SpecificationBundle) -> Dict:
+    def generate_c1_evidence(self, bundle: SpecificationBundle) -> dict:
         """Genera evidencia para fase C1 (Intake híbrido)."""
         return {
             "phase": "C1",

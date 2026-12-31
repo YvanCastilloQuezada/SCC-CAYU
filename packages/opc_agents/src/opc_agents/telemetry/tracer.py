@@ -1,11 +1,10 @@
 from opentelemetry import trace
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor, ConsoleSpanExporter
-from typing import Optional
 
-_tracer_provider: Optional[TracerProvider] = None
+_tracer_provider: TracerProvider | None = None
 
-def setup_tracer(service_name: str = "scc-cayu", environment: str = "development", jaeger_endpoint: Optional[str] = None) -> TracerProvider:
+def setup_tracer(service_name: str = "scc-cayu", environment: str = "development", jaeger_endpoint: str | None = None) -> TracerProvider:
     global _tracer_provider
     if _tracer_provider is not None: return _tracer_provider
     provider = TracerProvider()

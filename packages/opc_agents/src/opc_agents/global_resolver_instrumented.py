@@ -3,7 +3,7 @@ GlobalResolver instrumentado con OpenTelemetry.
 
 Envuelve las operaciones críticas en spans para trazabilidad.
 """
-from typing import List, Dict, Any, Optional
+from typing import Any
 from dataclasses import dataclass
 from enum import Enum
 from opentelemetry import trace
@@ -24,7 +24,7 @@ class AnomalyReport:
     anomaly_type: AnomalyType
     route: str
     project_id: str
-    stage: Optional[str]
+    stage: str | None
     description: str
     severity: str
     suggested_action: str
@@ -35,13 +35,13 @@ class GlobalResolver:
     
     Detecta anomalías en el ciclo de vida del proyecto.
     """
-    
-    def __init__(self, governance_store: Any, route_a_ledger: Optional[Any] = None):
+
+    def __init__(self, governance_store: Any, route_a_ledger: Any | None = None):
         self.governance_store = governance_store
         self.route_a_ledger = route_a_ledger
-    
+
     @tracer.start_as_current_span("resolve_project")
-    def resolve_project(self, project_id: str, route: str = "A") -> List[AnomalyReport]:
+    def resolve_project(self, project_id: str, route: str = "A") -> list[AnomalyReport]:
         """
         Resuelve anomalías en el proyecto.
         
@@ -62,15 +62,15 @@ class GlobalResolver:
         span = trace.get_current_span()
         span.set_attribute("project.id", project_id)
         span.set_attribute("project.route", route)
-        
+
         anomalies = []
-        
+
         # Span para validación de evidencia
         with tracer.start_as_current_span("validate_evidence") as evidence_span:
             evidence = self._validate_evidence(project_id, route)
             evidence_span.set_attribute("evidence.stages_checked", len(evidence))
             evidence_span.set_attribute("evidence.valid", all(evidence.values()))
-            
+
             if not all(evidence.values()):
                 anomalies.append(AnomalyReport(
                     anomaly_type=AnomalyType.MISSING_EVIDENCE,
@@ -81,29 +81,29 @@ class GlobalResolver:
                     severity="HIGH",
                     suggested_action="Completar las etapas faltantes"
                 ))
-        
+
         # Span para detección de anomalías
         with tracer.start_as_current_span("detect_anomalies") as anomaly_span:
             detected = self._detect_anomalies(project_id, route)
             anomalies.extend(detected)
-            
+
             anomaly_span.set_attribute("anomalies.found", len(detected))
             anomaly_span.set_attribute("anomalies.types", [a.anomaly_type.value for a in detected])
-        
+
         # Span para detección de duplicados
         with tracer.start_as_current_span("detect_duplicates") as duplicate_span:
             duplicates = self._detect_duplicates(project_id, route)
             anomalies.extend(duplicates)
-            
+
             duplicate_span.set_attribute("duplicates.found", len(duplicates))
-        
+
         # Agregar atributos finales
         span.set_attribute("anomalies.total", len(anomalies))
         span.set_attribute("resolution.completed", True)
-        
+
         return anomalies
-    
-    def _validate_evidence(self, project_id: str, route: str) -> Dict[str, bool]:
+
+    def _validate_evidence(self, project_id: str, route: str) -> dict[str, bool]:
         """
         Valida que exista evidencia para todas las etapas.
         
@@ -116,8 +116,8 @@ class GlobalResolver:
             "A3": True,
             "A4": True
         }
-    
-    def _detect_anomalies(self, project_id: str, route: str) -> List[AnomalyReport]:
+
+    def _detect_anomalies(self, project_id: str, route: str) -> list[AnomalyReport]:
         """
         Detecta anomalías en el proyecto.
         
@@ -125,8 +125,8 @@ class GlobalResolver:
         """
         # Simulación
         return []
-    
-    def _detect_duplicates(self, project_id: str, route: str) -> List[AnomalyReport]:
+
+    def _detect_duplicates(self, project_id: str, route: str) -> list[AnomalyReport]:
         """
         Detecta requisitos duplicados.
         

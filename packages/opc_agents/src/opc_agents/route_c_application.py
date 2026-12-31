@@ -6,7 +6,8 @@ identity are resolved by trusted server-side components.
 """
 from __future__ import annotations
 
-from typing import Any, Callable, Mapping
+from typing import Any
+from collections.abc import Callable, Mapping
 
 from scc_core.identity import AuthenticatedPrincipal
 

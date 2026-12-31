@@ -4,7 +4,7 @@ Adaptador de Lectura Unificado (Endurecido v2 - Preserva Historial)
 Correlaciona la evidencia de las 12 fases del ciclo de vida (Ruta A) 
 preservando el historial completo de decisiones para detectar conflictos.
 """
-from typing import Any, List, Dict, Optional
+from typing import Any
 from dataclasses import dataclass
 from enum import Enum
 
@@ -29,15 +29,15 @@ class PhaseEvidence:
     dossier_digest: str
     decision: str
     timestamp: str
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
     is_complete: bool
 
 @dataclass(frozen=True)
 class PhaseHistory:
     """Historial completo de una fase (última evidencia + todas las decisiones)."""
     latest: PhaseEvidence
-    all_decisions: List[str]
-    all_transitions: List[Dict[str, Any]]
+    all_decisions: list[str]
+    all_transitions: list[dict[str, Any]]
 
 class UnifiedReaderAdapter:
     """
@@ -48,24 +48,24 @@ class UnifiedReaderAdapter:
         self.governance_store = governance_store
         self.route_a_ledger = route_a_ledger
 
-    def get_correlated_evidence(self, project_id: str, route: str = "A") -> Dict[str, PhaseEvidence]:
+    def get_correlated_evidence(self, project_id: str, route: str = "A") -> dict[str, PhaseEvidence]:
         """Retorna la última evidencia de cada fase (compatibilidad hacia atrás)."""
         history = self.get_full_history(project_id, route)
         return {stage: ph.latest for stage, ph in history.items()}
 
-    def get_full_history(self, project_id: str, route: str = "A") -> Dict[str, PhaseHistory]:
+    def get_full_history(self, project_id: str, route: str = "A") -> dict[str, PhaseHistory]:
         """
         Retorna el historial COMPLETO de cada fase, incluyendo todas las decisiones.
         Esto permite al Resolvedor detectar conflictos de decisión.
         """
         history_chain = {}
-        
+
         try:
             transitions = self.governance_store.list_transitions(
                 credential="system:unified_reader",
                 project_id=project_id
             )
-            
+
             # Agrupar transiciones por etapa
             stage_transitions = {}
             for t in transitions:
@@ -74,12 +74,12 @@ class UnifiedReaderAdapter:
                     if stage not in stage_transitions:
                         stage_transitions[stage] = []
                     stage_transitions[stage].append(t)
-            
+
             # Construir historial completo para cada etapa
             for stage, trans_list in stage_transitions.items():
                 latest = trans_list[-1]
                 all_decisions = [t.get("decision", "UNKNOWN") for t in trans_list]
-                
+
                 phase_evidence = PhaseEvidence(
                     stage=stage,
                     dossier_digest=latest.get("dossier_digest_sha256", ""),
@@ -88,19 +88,19 @@ class UnifiedReaderAdapter:
                     metadata=latest.get("metadata", {}),
                     is_complete=latest.get("decision") in {"APPROVED", "ACCEPTED", "ACCEPTED_WITH_CONDITIONS", "REOPENED"}
                 )
-                
+
                 history_chain[stage] = PhaseHistory(
                     latest=phase_evidence,
                     all_decisions=all_decisions,
                     all_transitions=trans_list
                 )
-                
+
         except Exception as e:
             print(f"[UnifiedReaderAdapter] Error al correlacionar evidencia: {e}")
-            
+
         return history_chain
 
-    def get_requirements_for_project(self, project_id: str) -> List[Dict[str, Any]]:
+    def get_requirements_for_project(self, project_id: str) -> list[dict[str, Any]]:
         """Expone los requisitos normalizados para detección de duplicados."""
         try:
             if hasattr(self.route_a_ledger, 'get_requirements'):

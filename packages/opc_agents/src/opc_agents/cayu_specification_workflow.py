@@ -6,7 +6,8 @@ remain separate boundaries; it never creates a route dossier or Snapshot.
 from __future__ import annotations
 
 import json
-from typing import Any, AsyncIterator, Mapping
+from typing import Any
+from collections.abc import AsyncIterator, Mapping
 
 from cayu.workflows import WorkflowBase, WorkflowSpec, step
 

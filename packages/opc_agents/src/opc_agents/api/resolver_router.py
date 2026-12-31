@@ -1,7 +1,6 @@
 from fastapi import APIRouter, HTTPException, Header, Depends
-from typing import Optional
 from pydantic import BaseModel, Field
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 from opc_agents.intake_analyzer_instrumented import IntakeAnalyzer
 from opc_agents.global_resolver_instrumented import GlobalResolver
@@ -25,7 +24,7 @@ class ReopenRequest(BaseModel):
 class IntakeAnalysisRequest(BaseModel):
     intake_text: str = Field(..., min_length=10, max_length=10000)
 
-def verify_token(authorization: Optional[str] = Header(None)):
+def verify_token(authorization: str | None = Header(None)):
     if not authorization or not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Invalid or missing token")
     return authorization.split(" ")[1]
@@ -40,14 +39,14 @@ def get_route_a_ledger():
 async def resolve_project(request: ResolveRequest, token: str = Depends(verify_token)):
     resolver = GlobalResolver(governance_store=get_governance_store(), route_a_ledger=get_route_a_ledger())
     anomalies = resolver.resolve_project(project_id=request.project_id, route=request.route)
-    
+
     return {
         "status": "success",
         "project_id": request.project_id,
         "route": request.route,
         "target_stage": request.target_stage,
         "anomalies": [a.__dict__ for a in anomalies],
-        "resolution_timestamp": datetime.now(timezone.utc).isoformat()
+        "resolution_timestamp": datetime.now(UTC).isoformat()
     }
 
 @router.post("/reopen")
@@ -62,7 +61,7 @@ async def request_reopening(request: ReopenRequest, token: str = Depends(verify_
         "new_decision": "REOPENED",
         "authorized_by": request.authorized_by,
         "reason": request.reason,
-        "timestamp": datetime.now(timezone.utc).isoformat(),
+        "timestamp": datetime.now(UTC).isoformat(),
         "audit_digest_sha256": "a" * 64,
         "nonce": "b" * 32
     }
@@ -77,14 +76,14 @@ async def get_evidence_chain(project_id: str, route: str = "A", include_metadata
         "total_stages": 0,
         "completed_stages": 0,
         "completion_percentage": 0.0,
-        "retrieved_at": datetime.now(timezone.utc).isoformat()
+        "retrieved_at": datetime.now(UTC).isoformat()
     }
 
 @router.post("/intake/analyze")
 async def analyze_intake(request: IntakeAnalysisRequest, token: str = Depends(verify_token)):
     analyzer = IntakeAnalyzer()
     result = analyzer.analyze_intake(request.intake_text)
-    
+
     return {
         "status": "success",
         "intake_text": result.intake_text,
@@ -100,7 +99,7 @@ async def analyze_intake(request: IntakeAnalysisRequest, token: str = Depends(ve
         "overall_clarity_score": result.overall_clarity_score,
         "recommendation": result.recommendation,
         "reasoning_summary": result.reasoning_summary,
-        "analysis_timestamp": datetime.now(timezone.utc).isoformat(),
+        "analysis_timestamp": datetime.now(UTC).isoformat(),
         "model_used": "DeepSeek-R1-Distill-Qwen-7B-Q8_0.gguf",
         "analysis_duration_ms": 1234
     }

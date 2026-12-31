@@ -6,9 +6,10 @@ authenticate reviewers, authorize spending, or prove external evidence.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, timezone
+from datetime import date, datetime, UTC
 from enum import Enum
-from typing import Any, Mapping, Sequence
+from typing import Any
+from collections.abc import Mapping, Sequence
 import hashlib
 import json
 
@@ -343,7 +344,7 @@ def build_stage_delivery_dossier(data: StageDeliveryInput) -> StageDeliveryDossi
         "evidence_refs": evidence, "unresolved_questions": unresolved,
         "decision_conditions": conditions, "human_decision_required": True,
         "funding_authorized": False, "external_actions_authorized": False,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     return StageDeliveryDossier(**body, digest_sha256=_digest(body))
 
@@ -457,7 +458,7 @@ def record_stage_delivery_review(
         "stage": dossier.stage, "dossier_digest_sha256": dossier.digest_sha256,
         "decision": decision.value, "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
         "comments": normalized_comments, "conditions": normalized_conditions,
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "reviewed_at": datetime.now(UTC).isoformat(),
         "funding_authorized": False, "external_actions_authorized": False,
     }
     return StageDeliveryReview(**body, digest_sha256=_digest(body))

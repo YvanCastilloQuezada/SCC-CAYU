@@ -70,7 +70,7 @@ async def persist_impact_assessment(
     identity = (
         f"{assessment.project_id}:{assessment.request_id}:"
         f"{assessment.baseline_version}:{assessment.baseline_digest_sha256}"
-    ).encode("utf-8")
+    ).encode()
     artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
     # Idempotencia: verificar si ya existe con digest diferente antes de sobrescribir
@@ -89,7 +89,7 @@ async def persist_impact_assessment(
                     stored_digest = inner_meta.get('impact_digest_sha256')
                 else:
                     stored_digest = getattr(inner_meta, 'impact_digest_sha256', None)
-        
+
         print(f"DEBUG: stored_digest={stored_digest}, expected={assessment.digest_sha256}")
         print(f"DEBUG: stored_digest={stored_digest}, expected={assessment.digest_sha256}")
         if stored_digest and stored_digest != assessment.digest_sha256:

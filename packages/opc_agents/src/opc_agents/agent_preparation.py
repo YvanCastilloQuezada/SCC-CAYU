@@ -6,7 +6,7 @@ It never dispatches work or grants authority; SCC approval remains mandatory.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Mapping, Iterable
+from collections.abc import Mapping, Iterable
 
 from .agent_director import (
     AgentAssignment,

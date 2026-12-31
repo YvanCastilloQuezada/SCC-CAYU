@@ -7,7 +7,7 @@ permitir su registro en el store. Combina:
 - Validación de reglas de negocio
 - Sellado criptográfico con trazabilidad
 """
-from typing import Any, Dict, Optional
+from typing import Any
 from dataclasses import dataclass
 
 from opc_agents.dossier_schemas import DossierType, DossierSchemaRegistry
@@ -19,18 +19,18 @@ class PreinvestmentGateResult:
     """Resultado del gate de pre-inversión."""
     approved: bool
     validation_result: ValidationResult
-    integrity_seal: Optional[IntegritySeal]
+    integrity_seal: IntegritySeal | None
     reason: str
 
 class PreinvestmentGate:
     """Gate de clase mundial para dossiers de anteproyecto."""
-    
-    def __init__(self, integrity_service: Optional[DossierIntegrityService] = None):
+
+    def __init__(self, integrity_service: DossierIntegrityService | None = None):
         self.validator = DossierValidator(DossierSchemaRegistry.get_preproject_schema())
         self.integrity_service = integrity_service or DossierIntegrityService()
-    
-    def evaluate(self, dossier: Dict[str, Any], project_id: str,
-                previous_dossier_id: Optional[str] = None) -> PreinvestmentGateResult:
+
+    def evaluate(self, dossier: dict[str, Any], project_id: str,
+                previous_dossier_id: str | None = None) -> PreinvestmentGateResult:
         """
         Evalúa un dossier de anteproyecto.
         
@@ -44,7 +44,7 @@ class PreinvestmentGate:
         """
         # 1. Validar esquema y reglas de negocio
         validation = self.validator.validate(dossier, DossierType.PREPROJECT)
-        
+
         if not validation.is_valid:
             error_summary = f"{len(validation.errors)} errores de validación"
             return PreinvestmentGateResult(
@@ -53,7 +53,7 @@ class PreinvestmentGate:
                 integrity_seal=None,
                 reason=f"Dossier rechazado: {error_summary}. Primer error: {validation.errors[0].message if validation.errors else 'N/A'}"
             )
-        
+
         # 2. Sellar criptográficamente
         try:
             seal = self.integrity_service.seal_dossier(dossier, project_id, previous_dossier_id)
@@ -64,7 +64,7 @@ class PreinvestmentGate:
                 integrity_seal=None,
                 reason=f"Error al sellar criptográficamente: {str(e)}"
             )
-        
+
         # 3. Aprobar con sello
         warning_msg = f" ({len(validation.warnings)} advertencias)" if validation.warnings else ""
         return PreinvestmentGateResult(

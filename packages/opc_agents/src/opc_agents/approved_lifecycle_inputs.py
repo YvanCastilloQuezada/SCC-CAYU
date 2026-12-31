@@ -6,8 +6,9 @@ create revisions, approvals, identities, model profiles, policies or tool grants
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, Callable
+from datetime import datetime, UTC
+from typing import Any
+from collections.abc import Callable
 
 from scc_core.approved_governance_resource_resolver import ApprovedGovernanceResourceResolver
 from .agent_director import AgentDirector, ContextOverlay, ProjectContext
@@ -22,7 +23,7 @@ def _utc(value: str, field: str) -> datetime:
         raise LifecyclePreparationError(f"{field} must be an ISO-8601 timestamp") from exc
     if parsed.tzinfo is None:
         raise LifecyclePreparationError(f"{field} must include a timezone")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def build_approved_lifecycle_input_provider(
@@ -91,7 +92,7 @@ def build_approved_lifecycle_input_provider(
         profile_content = profile["content"]
         bundle_content = bundle["content"]
 
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
         effective_from = _utc(bundle_content["effective_from"], "bundle.effective_from")
         effective_until = bundle_content.get("effective_until")
         if now < effective_from:

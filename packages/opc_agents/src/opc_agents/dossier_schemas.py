@@ -10,10 +10,8 @@ Define contratos inmutables para cada tipo de dossier del ciclo de vida:
 Cada esquema tiene validación de tipos, rangos, campos obligatorios y
 restricciones de negocio.
 """
-from typing import Any, Dict, List, Optional
 from dataclasses import dataclass
 from enum import Enum
-from datetime import datetime
 
 class DossierType(Enum):
     PROFILE = "PROFILE"              # Stage 1
@@ -38,24 +36,24 @@ class FieldSchema:
     name: str
     field_type: str  # "string", "number", "integer", "boolean", "array", "object", "date", "enum"
     required: bool
-    min_value: Optional[float] = None
-    max_value: Optional[float] = None
-    min_length: Optional[int] = None
-    max_length: Optional[int] = None
-    enum_values: Optional[List[str]] = None
-    pattern: Optional[str] = None  # Regex pattern
+    min_value: float | None = None
+    max_value: float | None = None
+    min_length: int | None = None
+    max_length: int | None = None
+    enum_values: list[str] | None = None
+    pattern: str | None = None  # Regex pattern
 
 @dataclass(frozen=True)
 class DossierSchema:
     """Esquema completo de un tipo de dossier."""
     dossier_type: DossierType
-    required_fields: List[FieldSchema]
-    optional_fields: List[FieldSchema]
-    business_rules: List[str]  # Reglas de negocio documentadas
+    required_fields: list[FieldSchema]
+    optional_fields: list[FieldSchema]
+    business_rules: list[str]  # Reglas de negocio documentadas
 
 class DossierSchemaRegistry:
     """Registro de esquemas para cada tipo de dossier."""
-    
+
     @staticmethod
     def get_profile_schema() -> DossierSchema:
         """Esquema del Perfil (Stage 1)."""
@@ -81,7 +79,7 @@ class DossierSchemaRegistry:
                 "BR-P03: El responsable debe ser una entidad válida registrada",
             ]
         )
-    
+
     @staticmethod
     def get_preproject_schema() -> DossierSchema:
         """Esquema del Anteproyecto (Stage 2 - Preinvestment)."""
@@ -112,7 +110,7 @@ class DossierSchemaRegistry:
                 "BR-PP04: Las dependencias críticas deben tener plan de mitigación",
             ]
         )
-    
+
     @staticmethod
     def get_pre_feasibility_schema() -> DossierSchema:
         """Esquema de Pre-factibilidad (Stage 3)."""
@@ -128,7 +126,7 @@ class DossierSchemaRegistry:
                 FieldSchema("payback_period_years", "number", False, min_value=0, max_value=100),
                 FieldSchema("break_even_analysis", "object", True),
                 FieldSchema("sensitivity_analysis", "object", True),
-                FieldSchema("preliminary_recommendation", "enum", True, 
+                FieldSchema("preliminary_recommendation", "enum", True,
                           enum_values=["PROCEED_TO_FEASIBILITY", "REVISE", "REJECT"]),
                 FieldSchema("created_at", "date", True),
             ],
@@ -143,7 +141,7 @@ class DossierSchemaRegistry:
                 "BR-PF04: La recomendación debe estar soportada por el modelo financiero",
             ]
         )
-    
+
     @staticmethod
     def get_feasibility_schema() -> DossierSchema:
         """Esquema de Factibilidad (Stage 4) - El más estricto."""
@@ -180,7 +178,7 @@ class DossierSchemaRegistry:
                 "BR-F05: Los planes de contingencia son obligatorios si hay riesgos HIGH o CRITICAL",
             ]
         )
-    
+
     @classmethod
     def get_schema(cls, dossier_type: DossierType) -> DossierSchema:
         """Retorna el esquema correspondiente al tipo de dossier."""

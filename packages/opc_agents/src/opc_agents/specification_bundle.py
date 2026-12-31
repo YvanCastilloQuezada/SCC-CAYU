@@ -1,10 +1,9 @@
 """Specification bundle assembler for multi-agent contributions."""
 
 from dataclasses import dataclass, field
-from typing import List, Dict, Optional, Set
 import hashlib
 import json
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 
 @dataclass(frozen=True)
@@ -15,18 +14,18 @@ class SpecificationBundle:
     request_id: str
     route: str
     plan_digest: str
-    contributions: List[Dict]
+    contributions: list[dict]
     assembled_at: str
     bundle_digest: str
-    required_sections: Set[str] = field(default_factory=set)
-    missing_sections: Set[str] = field(default_factory=set)
+    required_sections: set[str] = field(default_factory=set)
+    missing_sections: set[str] = field(default_factory=set)
 
     @classmethod
     def assemble(
         cls,
-        contributions: List[Dict],
+        contributions: list[dict],
         plan_digest: str,
-        required_sections: Optional[Set[str]] = None,
+        required_sections: set[str] | None = None,
     ) -> "SpecificationBundle":
         """
         Ensambla contribuciones de múltiples especialistas en un bundle verificable.
@@ -110,7 +109,7 @@ class SpecificationBundle:
             route=route,
             plan_digest=plan_digest,
             contributions=contributions,
-            assembled_at=datetime.now(timezone.utc).isoformat(),
+            assembled_at=datetime.now(UTC).isoformat(),
             bundle_digest=bundle_digest,
             required_sections=required_sections or set(),
             missing_sections=missing_sections,
@@ -120,7 +119,7 @@ class SpecificationBundle:
         """Verifica si el bundle tiene todas las secciones requeridas."""
         return len(self.missing_sections) == 0
 
-    def to_dict(self) -> Dict:
+    def to_dict(self) -> dict:
         """Serializa el bundle para persistencia."""
         return {
             "project_id": self.project_id,
@@ -136,7 +135,7 @@ class SpecificationBundle:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict) -> "SpecificationBundle":
+    def from_dict(cls, data: dict) -> "SpecificationBundle":
         """Deserializa el bundle desde persistencia."""
         return cls(
             project_id=data["project_id"],

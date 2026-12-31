@@ -10,7 +10,7 @@ from dataclasses import asdict, dataclass
 import hashlib
 import json
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 
 class SpecificationContributionError(ValueError):

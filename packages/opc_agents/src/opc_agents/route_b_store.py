@@ -6,7 +6,6 @@ from contextlib import closing
 import json
 from pathlib import Path
 import sqlite3
-from typing import Any
 
 from .route_b import RouteBDossier, RouteBReview, verify_route_b_dossier, verify_route_b_review
 

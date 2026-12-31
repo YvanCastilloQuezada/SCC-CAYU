@@ -14,13 +14,12 @@ Reglas (expediente 70):
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Set
 from opc_agents.specification_bundle import SpecificationBundle
-from opc_agents.traceability import _normalize_contribution, _normalize_requirement
+from opc_agents.traceability import _normalize_contribution
 
 
 # Secciones requeridas por Ruta A (según plantilla ROUTE-A-TEMPLATE.md)
-ROUTE_A_REQUIRED_SECTIONS: Set[str] = {
+ROUTE_A_REQUIRED_SECTIONS: set[str] = {
     "functional",        # Requisitos funcionales
     "technical",         # Arquitectura técnica
     "data",              # Modelo de datos
@@ -39,10 +38,10 @@ class RouteAAdaptationResult:
     project_id: str
     request_id: str
     route: str
-    required_sections: Set[str]
-    missing_sections: Set[str]
+    required_sections: set[str]
+    missing_sections: set[str]
     is_valid: bool
-    validation_errors: List[str]
+    validation_errors: list[str]
     requirements_count: int
     acceptance_criteria_count: int
 
@@ -56,7 +55,7 @@ class RouteAAdapter:
     La ejecución de A1-A12 sigue siendo responsabilidad de SCC.
     """
 
-    def __init__(self, required_sections: Optional[Set[str]] = None):
+    def __init__(self, required_sections: set[str] | None = None):
         self.required_sections = required_sections or ROUTE_A_REQUIRED_SECTIONS
 
 
@@ -75,7 +74,7 @@ class RouteAAdapter:
         4. Debe haber criterios de aceptación definidos
         5. No debe haber dependencias rotas
         """
-        errors: List[str] = []
+        errors: list[str] = []
 
         # Validación 1: ruta correcta
         if bundle.route != "A":
@@ -138,18 +137,18 @@ class RouteAAdapter:
 
     def extract_requirements_by_section(
         self, bundle: SpecificationBundle
-    ) -> Dict[str, List[Dict]]:
+    ) -> dict[str, list[dict]]:
         """
         Extrae requisitos organizados por sección.
         Útil para generar el expediente A1-A12.
         """
-        result: Dict[str, List[Dict]] = {}
+        result: dict[str, list[dict]] = {}
         for c in self._get_normalized_contributions(bundle):
             section = c.get("section", "unknown")
             result[section] = c.get("requirements", [])
         return result
 
-    def generate_a1_evidence(self, bundle: SpecificationBundle) -> Dict:
+    def generate_a1_evidence(self, bundle: SpecificationBundle) -> dict:
         """
         Genera evidencia para fase A1 (Recepción).
         

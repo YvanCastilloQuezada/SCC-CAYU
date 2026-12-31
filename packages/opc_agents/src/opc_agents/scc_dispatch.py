@@ -67,7 +67,7 @@ class SCCDispatchClient:
             raise ValueError("SCC workload HMAC secret must contain at least 32 bytes")
 
     @classmethod
-    def from_environment(cls) -> "SCCDispatchClient":
+    def from_environment(cls) -> SCCDispatchClient:
         return cls(
             base_url=os.environ.get("SCC_API_BASE_URL", ""),
             bearer_token=os.environ.get("SCC_API_BEARER_TOKEN", ""),

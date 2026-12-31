@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from .registry import AgentRegistry
 from .trigger import should_invoke_committee
@@ -46,7 +47,7 @@ class ProjectIntake:
     missing_information: tuple[str, ...]
     lifecycle_phases: tuple[str, ...]
     execution_preconditions: tuple[str, ...]
-    workstreams: tuple["IntakeWorkstream", ...] = ()
+    workstreams: tuple[IntakeWorkstream, ...] = ()
 
 
 @dataclass(frozen=True)

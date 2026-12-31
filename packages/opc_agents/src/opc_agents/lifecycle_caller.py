@@ -41,7 +41,7 @@ class LifecycleCaller:
 
         # Get all bundles for this request (there may be multiple versions)
         bundles = self.bundle_store.list_for_request(project_id, request_id)
-        
+
         # Collect all sections that have been covered across all bundles
         sections_covered = set()
         for bundle in bundles:

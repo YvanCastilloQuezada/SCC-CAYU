@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 
 _USAGE_FIELDS = (
@@ -21,7 +22,7 @@ _USAGE_FIELDS = (
 def _step_usage(result: Any) -> dict[str, Any]:
     raw = getattr(result, "usage", None)
     if raw is None:
-        return {"usage_available": False, **{field: 0 for field in _USAGE_FIELDS}}
+        return {"usage_available": False, **dict.fromkeys(_USAGE_FIELDS, 0)}
     values: dict[str, Any] = {"usage_available": True}
     for field in _USAGE_FIELDS:
         value = getattr(raw, field, None)

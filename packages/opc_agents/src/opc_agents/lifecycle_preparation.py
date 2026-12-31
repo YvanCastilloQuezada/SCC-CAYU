@@ -9,7 +9,8 @@ from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 import re
-from typing import Any, Mapping, Iterable, Callable
+from typing import Any
+from collections.abc import Mapping, Iterable, Callable
 
 from .agent_director import ContextOverlay, ProjectContext
 from .agent_lifecycle import AgentIntake

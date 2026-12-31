@@ -1,8 +1,10 @@
-import time, random
-from typing import Callable, Any, Tuple, Type
+import time
+import random
+from typing import Any
+from collections.abc import Callable
 from functools import wraps
 
-def retry_with_backoff(max_retries: int = 3, base_delay: float = 1.0, max_delay: float = 30.0, exponential_base: float = 2.0, jitter: bool = True, expected_exceptions: Tuple[Type[Exception], ...] = (Exception,)):
+def retry_with_backoff(max_retries: int = 3, base_delay: float = 1.0, max_delay: float = 30.0, exponential_base: float = 2.0, jitter: bool = True, expected_exceptions: tuple[type[Exception], ...] = (Exception,)):
     def decorator(func: Callable) -> Callable:
         @wraps(func)
         def wrapper(*args, **kwargs) -> Any:

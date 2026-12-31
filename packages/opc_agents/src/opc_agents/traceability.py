@@ -13,8 +13,7 @@ Reglas (expediente 70):
 - Verificable: digest de la trazabilidad
 """
 
-from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
+from dataclasses import dataclass
 import hashlib
 import json
 
@@ -56,7 +55,7 @@ def _normalize_contribution(contribution) -> dict:
         result["workstream"] = contribution.workstream_id
     return result
 
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 
 
 @dataclass(frozen=True)
@@ -65,27 +64,27 @@ class RequirementTrace:
     requirement_id: str
     section: str
     description: str
-    acceptance_criteria: List[str]
-    
+    acceptance_criteria: list[str]
+
     # Vinculación con ejecución
-    task_id: Optional[str] = None
-    workflow_id: Optional[str] = None
-    receipt_id: Optional[str] = None
-    artifact_ref: Optional[str] = None
-    
+    task_id: str | None = None
+    workflow_id: str | None = None
+    receipt_id: str | None = None
+    artifact_ref: str | None = None
+
     # Vinculación con verificación
-    verification_id: Optional[str] = None
-    qcid_digest: Optional[str] = None
-    qcid_result: Optional[str] = None  # PASS/FAIL
-    
+    verification_id: str | None = None
+    qcid_digest: str | None = None
+    qcid_result: str | None = None  # PASS/FAIL
+
     # Vinculación con aceptación
-    acceptance_id: Optional[str] = None
-    accepted_at: Optional[str] = None
-    accepted_by: Optional[str] = None
-    
+    acceptance_id: str | None = None
+    accepted_at: str | None = None
+    accepted_by: str | None = None
+
     # Estado
     status: str = "PENDING"  # PENDING, EXECUTING, COMPLETED, VERIFIED, ACCEPTED
-    
+
     def is_complete(self) -> bool:
         """Verifica si el requisito tiene trazabilidad completa."""
         return (
@@ -104,29 +103,29 @@ class BundleTraceability:
     project_id: str
     request_id: str
     route: str
-    traces: List[RequirementTrace]
+    traces: list[RequirementTrace]
     created_at: str
     traceability_digest: str
-    
-    def get_trace(self, requirement_id: str) -> Optional[RequirementTrace]:
+
+    def get_trace(self, requirement_id: str) -> RequirementTrace | None:
         """Busca la trazabilidad de un requisito específico."""
         for trace in self.traces:
             if trace.requirement_id == requirement_id:
                 return trace
         return None
-    
-    def get_incomplete_traces(self) -> List[RequirementTrace]:
+
+    def get_incomplete_traces(self) -> list[RequirementTrace]:
         """Lista requisitos sin trazabilidad completa."""
         return [t for t in self.traces if not t.is_complete()]
-    
-    def get_status_summary(self) -> Dict[str, int]:
+
+    def get_status_summary(self) -> dict[str, int]:
         """Resume el estado de todos los requisitos."""
         summary = {"PENDING": 0, "EXECUTING": 0, "COMPLETED": 0, "VERIFIED": 0, "ACCEPTED": 0}
         for trace in self.traces:
             if trace.status in summary:
                 summary[trace.status] += 1
         return summary
-    
+
     def is_fully_traced(self) -> bool:
         """Verifica si todos los requisitos tienen trazabilidad completa."""
         return all(t.is_complete() for t in self.traces)
@@ -134,7 +133,7 @@ class BundleTraceability:
 
 class TraceabilityBuilder:
     """Construye trazabilidad desde un SpecificationBundle."""
-    
+
     @classmethod
     def from_bundle(cls, bundle) -> BundleTraceability:
         """
@@ -155,7 +154,7 @@ class TraceabilityBuilder:
                         acceptance_criteria=normalized_req.get("acceptance_criteria", []),
                         status="PENDING",
                     ))
-        
+
         # Calcular digest determinista (incluye estado completo)
         canonical = json.dumps({
             "bundle_digest": getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
@@ -174,17 +173,17 @@ class TraceabilityBuilder:
             ], key=lambda x: x["requirement_id"]),
         }, sort_keys=True)
         traceability_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        
+
         return BundleTraceability(
             bundle_digest=getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             project_id=bundle.project_id,
             request_id=bundle.request_id,
             route=bundle.route,
             traces=traces,
-            created_at=datetime.now(timezone.utc).isoformat(),
+            created_at=datetime.now(UTC).isoformat(),
             traceability_digest=traceability_digest,
         )
-    
+
     @classmethod
     def update_trace(
         cls,
@@ -221,7 +220,7 @@ class TraceabilityBuilder:
                 new_traces.append(RequirementTrace(**trace_dict))
             else:
                 new_traces.append(trace)
-        
+
         # Recalcular digest (incluye estado completo)
         canonical = json.dumps({
             "bundle_digest": traceability.bundle_digest,
@@ -240,7 +239,7 @@ class TraceabilityBuilder:
             ], key=lambda x: x["requirement_id"]),
         }, sort_keys=True)
         new_digest = hashlib.sha256(canonical.encode("utf-8")).hexdigest()
-        
+
         return BundleTraceability(
             bundle_digest=traceability.bundle_digest,
             project_id=traceability.project_id,

@@ -3,7 +3,8 @@
 CAYU supplies its documented task enqueue and agent invocation callables.
 No Cayu internals are imported here.
 """
-from typing import Any, Callable, Mapping
+from typing import Any
+from collections.abc import Callable, Mapping
 
 from .committee import OpportunityCommittee
 from .trigger import build_committee_request, should_invoke_committee

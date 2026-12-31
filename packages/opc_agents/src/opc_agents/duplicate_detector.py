@@ -6,7 +6,7 @@ y coincidencia de IDs para identificar requisitos redundantes.
 """
 import re
 import unicodedata
-from typing import List, Dict, Any
+from typing import Any
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
@@ -18,7 +18,7 @@ class DuplicateFinding:
 
 class DuplicateDetector:
     """Motor de detección de duplicidad semántica y estructural."""
-    
+
     @staticmethod
     def _normalize_text(text: str) -> str:
         """Normaliza texto: minúsculas, sin acentos, sin puntuación, sin espacios extra."""
@@ -34,7 +34,7 @@ class DuplicateDetector:
         return " ".join(text.split())
 
     @staticmethod
-    def find_duplicates(requirements: List[Dict[str, Any]]) -> List[DuplicateFinding]:
+    def find_duplicates(requirements: list[dict[str, Any]]) -> list[DuplicateFinding]:
         """Analiza requisitos en busca de IDs o descripciones duplicadas."""
         findings = []
         seen_ids = {}
@@ -65,7 +65,7 @@ class DuplicateDetector:
                         similarity_score=1.0,
                         reason="Descripción del requisito idéntica tras normalización"
                     ))
-            
+
             normalized_descriptions.append((req_id, norm_desc))
 
         return findings

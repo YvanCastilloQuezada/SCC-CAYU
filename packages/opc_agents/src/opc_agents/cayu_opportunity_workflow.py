@@ -7,7 +7,8 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any, AsyncIterator, Mapping
+from typing import Any
+from collections.abc import AsyncIterator, Mapping
 
 from cayu.budgets import RunLimits
 from cayu.workflows import WorkflowBase, WorkflowSpec, StepRunOptions, step, parallel

@@ -8,8 +8,9 @@ from __future__ import annotations
 import json
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Mapping
+from datetime import datetime, UTC
+from typing import Any
+from collections.abc import Mapping
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
@@ -198,7 +199,7 @@ class SCCAuthorizationAdapter:
             raise SCCAuthorizationError("SCC authorization expiry is invalid") from exc
         if expiry.tzinfo is None:
             raise SCCAuthorizationError("SCC authorization expiry must include a timezone")
-        if expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+        if expiry.astimezone(UTC) <= datetime.now(UTC):
             raise SCCAuthorizationError("SCC authorization has expired")
 
         policy_version = record.get("policy_version")

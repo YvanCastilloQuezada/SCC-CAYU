@@ -1,4 +1,6 @@
-import logging, structlog, sys
+import logging
+import structlog
+import sys
 from opentelemetry import trace
 
 def setup_structured_logging(environment: str = "development"):

@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from contextlib import closing
 from dataclasses import asdict
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 from pathlib import Path
@@ -17,7 +17,6 @@ from .project_intake import (
     IntakeStatus,
     IntakeWorkstream,
     ProjectIntake,
-    ProjectIntakeError,
     ProjectKind,
 )
 
@@ -109,7 +108,7 @@ class SQLiteProjectIntakeStore:
         body = self._encode(intake)
         encoded = _canonical(body)
         digest = _digest(body)
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(UTC).isoformat()
         with closing(self._connect()) as db:
             db.execute("BEGIN IMMEDIATE")
             existing = db.execute(
