@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability reporting
+    url: https://github.com/YvanCastilloQuezada/SCC-CAYU/security/advisories/new
+    about: Report vulnerabilities privately; do not publish exploitable details in an issue.

@@ -4,42 +4,46 @@
 
 SCC-CAYU es una plataforma de gobernanza de IA de nivel empresarial para gestionar el ciclo de vida completo de expedientes técnicos con trazabilidad, resiliencia y seguridad de vanguardia.
 
-## 🏆 5 Pilares de Clase Mundial
+## Arquitectura y límites de evidencia
 
-### 👁️ 1. Observabilidad (God-Mode)
-- Trazabilidad distribuida con **OpenTelemetry** (trace_id inyectado automáticamente)
-- Logging estructurado JSON con structlog
-- Métricas de negocio/sistema para **Prometheus/Grafana**
+- **SCC** es la autoridad de gobernanza, identidad, política y aceptación.
+- **CAYU 0.28.0** es el único motor operativo de tareas y workers.
+- **OPC Agents** aporta contratos, adaptadores y capacidades de agentes; no crea un segundo motor.
+- Los almacenes canónicos conservan decisiones y evidencias. Los adaptadores no sustituyen a sus autoridades.
 
-### 🛡️ 2. Seguridad Zero-Trust
-- Gestión de secretos con **HashiCorp Vault** (fallback a env vars)
-- **SBOM** automático (SPDX + CycloneDX) para auditoría de cadena de suministro
-- Integridad criptográfica con cadenas SHA-256
+La existencia de una librería o configuración no demuestra su adopción en runtime. Los estados de seguridad, observabilidad, recuperación y producción se publican solo cuando existe evidencia verificable para el commit evaluado.
 
-### 🧠 3. MLOps y Gobernanza de IA
-- **Prompts como Código**: Versionado con PromptRegistry
-- **Evaluación Continua**: Pipeline LLM-as-a-Judge con scoring automático
-- **Circuit Breakers**: Protección contra fallos del LLM con fallback elegante
+## Inicio rápido
 
-### ⚡ 4. Resiliencia Total
-- **Idempotencia**: Decorador @idempotent anti-duplicados
-- **Reintentos**: @retry_with_backoff con jitter exponencial
-- **Rate Limiting**: Token Bucket para proteger API y LLM
+Requisitos: Git, Python administrado por `uv`, `uv` 0.13.x y Docker Engine/Compose para la prueba de contenedor.
 
-### 🛠️ 5. Experiencia de Desarrollo (DX)
-- Entorno reproducible con **DevContainers** (Python 3.13)
-- Guardias de calidad: **Pre-commit** (Ruff + MyPy)
-- Documentación API viva (docs/RESOLVER_GLOBAL_API.md)
+Clonar el repositorio y validar los paquetes por separado:
 
-## 🚀 Inicio Rápido
+```bash
+git clone https://github.com/YvanCastilloQuezada/SCC-CAYU.git
+cd SCC-CAYU
 
-~~~bash
-# Con DevContainer (recomendado): abrir en VS Code con extensión Dev Containers
-# O localmente:
-pip install -e .
-pre-commit install
-python -m pytest
-~~~
+# SCC Governance
+cd packages/scc_governance
+uv sync --extra test
+uv run --extra test python -m pytest -q
+cd ../..
+
+# OPC Agents
+cd packages/opc_agents
+uv sync --extra test
+uv run python -m pytest -q
+cd ../..
+
+# CAYU 0.28.0 + integración
+cd cayu-app
+uv sync
+uv run python -m cayu check --fail-on warning --json
+uv run python -m pytest -q
+cd ..
+```
+
+Los comandos reflejan los paquetes y grupos declarados. La suite de CAYU requiere el entorno y servicios que indiquen sus propias pruebas; no equivale a un E2E empresarial SCC→CAYU. Para reproducir exactamente CI, usar el workflow [Tests](.github/workflows/test.yml).
 
 ## Programa de ingeniería de clase mundial
 
