@@ -92,6 +92,8 @@ class SpecificationContribution:
     existing_asset_id: str = ""
     assumptions: tuple[str, ...] = ()
     unknowns: tuple[str, ...] = ()
+    artifact_type: str = ""
+    artifact_payload: dict | None = None
     version: str = "1.0.0"
 
     CONTRACT = "scc.specification.contribution.v1"
@@ -126,6 +128,12 @@ class SpecificationContribution:
                            _items(self.assumptions, "assumptions", required=False))
         object.__setattr__(self, "unknowns",
                            _items(self.unknowns, "unknowns", required=False))
+        if self.artifact_type:
+            object.__setattr__(self, "artifact_type", _required(self.artifact_type, "artifact_type"))
+            if not isinstance(self.artifact_payload, dict) or not self.artifact_payload:
+                raise SpecificationContributionError("artifact_payload must be a non-empty object when artifact_type is set")
+        elif self.artifact_payload is not None:
+            raise SpecificationContributionError("artifact_type is required when artifact_payload is supplied")
         if self.route == "A" and any((self.workstream_id, self.workstream_kind, self.existing_asset_id)):
             raise SpecificationContributionError("Route A contributions cannot declare B/C scope fields")
         if self.route == "B":
@@ -145,6 +153,9 @@ class SpecificationContribution:
 
     def canonical_payload(self) -> dict:
         payload = asdict(self)
+        if not self.artifact_type:
+            payload.pop("artifact_type", None)
+            payload.pop("artifact_payload", None)
         # Keep old v1 digests stable: the additive flag is serialized only when true.
         for requirement in payload["requirements"]:
             if not requirement.get("component_dependency_set_declared", False):

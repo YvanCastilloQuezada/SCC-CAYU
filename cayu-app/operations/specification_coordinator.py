@@ -112,6 +112,8 @@ def _typed_contribution(raw: Any) -> SpecificationContribution:
             existing_asset_id=raw.get("existing_asset_id", ""),
             assumptions=tuple(raw.get("assumptions", ())),
             unknowns=tuple(raw.get("unknowns", ())),
+            artifact_type=raw.get("artifact_type", ""),
+            artifact_payload=raw.get("artifact_payload"),
             version=raw.get("version", "1.0.0"),
         )
     except (KeyError, TypeError, ValueError) as exc:

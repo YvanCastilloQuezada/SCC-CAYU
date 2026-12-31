@@ -55,6 +55,8 @@ def _validate_contribution(raw: Mapping[str, Any], task_input: Mapping[str, Any]
         existing_asset_id=raw.get("existing_asset_id", ""),
         assumptions=tuple(raw.get("assumptions", ())),
         unknowns=tuple(raw.get("unknowns", ())),
+        artifact_type=raw.get("artifact_type", ""),
+        artifact_payload=raw.get("artifact_payload"),
         version=raw.get("version", "1.0.0"),
     )
     if (contribution.project_id, contribution.request_id, contribution.route,
