@@ -315,3 +315,14 @@ from .route_a_prefeasibility_store import (
 
 __all__ += ["RouteAPrefeasibilityStoreError", "SQLiteRouteAPrefeasibilityStore"]
 
+
+
+from .impact_analysis import (
+    ImpactAssessmentError, ImpactAsset, ImpactChange, ImpactAssessmentInput,
+    ImpactAssessment, build_impact_assessment, verify_impact_assessment,
+)
+
+__all__ += [
+    "ImpactAssessmentError", "ImpactAsset", "ImpactChange", "ImpactAssessmentInput",
+    "ImpactAssessment", "build_impact_assessment", "verify_impact_assessment",
+]
