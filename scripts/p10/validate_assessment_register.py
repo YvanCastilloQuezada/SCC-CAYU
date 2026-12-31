@@ -52,9 +52,7 @@ def validate_register(markdown: str) -> list[str]:
             continue
         cells = [value.strip() for value in line.strip("|").split("|")]
         if len(cells) != len(REQUIRED_COLUMNS):
-            errors.append(
-                f"line {line_number}: expected {len(REQUIRED_COLUMNS)} cells"
-            )
+            errors.append(f"line {line_number}: expected {len(REQUIRED_COLUMNS)} cells")
             continue
 
         controls += 1
@@ -103,9 +101,7 @@ def validate_register(markdown: str) -> list[str]:
                     f"line {line_number}: reassessment date must use ISO YYYY-MM-DD"
                 )
 
-        digest_match = re.search(
-            r"(?:^|\s)sha256:([0-9a-fA-F]+)(?:$|\s)", evidence
-        )
+        digest_match = re.search(r"(?:^|\s)sha256:([0-9a-fA-F]+)(?:$|\s)", evidence)
         if digest_match and len(digest_match.group(1)) != 64:
             errors.append(
                 f"line {line_number}: sha256 evidence digest must contain "
