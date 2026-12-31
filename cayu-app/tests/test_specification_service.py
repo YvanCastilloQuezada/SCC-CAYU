@@ -495,6 +495,9 @@ def test_a7_publication_persists_three_typed_drafts_with_exact_scc_context():
         "UX_UI_DESIGN", "ARCHITECTURE_DESIGN", "ADR_REGISTER",
     ]
     assert all(item["review_status"] == "DRAFT" for item in receipt["artifacts"])
+    assert receipt["publication_status"] == "DRAFT_PARTIAL"
+    assert receipt["design_package_complete"] is False
+    assert receipt["a7_accepted"] is False
     assert receipt["approval_granted"] is False
     assert receipt["snapshot_created"] is False
     assert receipt["execution_authorized"] is False
