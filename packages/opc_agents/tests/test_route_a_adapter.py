@@ -3,6 +3,10 @@
 import pytest
 from opc_agents.specification_bundle import SpecificationBundle
 from opc_agents.route_a_adapter import RouteAAdapter, ROUTE_A_REQUIRED_SECTIONS
+from opc_agents.specification_contribution import (
+    SpecificationContribution, SpecificationRequirement,
+    assemble_specification_bundle,
+)
 
 
 def _make_bundle(
@@ -148,3 +152,38 @@ def test_custom_required_sections():
     result = adapter.validate(bundle)
     
     assert result.is_valid
+
+
+def test_one_specialist_contribution_can_cover_all_route_a_sections_with_typed_requirements():
+    requirements = tuple(
+        SpecificationRequirement(
+            requirement_id=f"REQ-{index:03d}",
+            statement=f"Verifiable requirement for {section}.",
+            requirement_type="FUNCTIONAL",
+            priority="MUST",
+            source_refs=("evidence:source-001",),
+            acceptance_criteria=(f"Acceptance criterion for {section}.",),
+            verification_method="Automated test",
+            section_id=section,
+        )
+        for index, section in enumerate(sorted(ROUTE_A_REQUIRED_SECTIONS), start=1)
+    )
+    contribution = SpecificationContribution(
+        contract=SpecificationContribution.CONTRACT,
+        project_id="project-typed-sections",
+        request_id="request-typed-sections",
+        route="A",
+        contributor_agent_id="sdlc.business_analyst",
+        contribution_id="contribution:business-analysis",
+        scope="Multi-section requirements contribution.",
+        requirements=requirements,
+        evidence_refs=("evidence:source-001",),
+    )
+    bundle = assemble_specification_bundle((contribution,))
+    result = RouteAAdapter().validate(bundle)
+
+    assert result.is_valid, result.validation_errors
+    assert result.missing_sections == set()
+    extracted = RouteAAdapter().extract_requirements_by_section(bundle)
+    assert set(extracted) == ROUTE_A_REQUIRED_SECTIONS
+    assert all(len(extracted[section]) == 1 for section in ROUTE_A_REQUIRED_SECTIONS)
