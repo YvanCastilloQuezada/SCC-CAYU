@@ -31,6 +31,7 @@ def test_coordinator_exposes_the_native_async_cayu_contract():
         "scc_design_client",
         "baseline",
         "change_intent",
+        "required_artifact_types",
     )
     assert SpecificationCoordinatorError is SpecificationCoordinationError
 
