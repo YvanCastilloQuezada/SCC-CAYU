@@ -338,6 +338,12 @@ __all__ += [
 ]
 
 
-from .impact_artifacts import ImpactArtifactError, persist_impact_assessment
+from .impact_artifacts import (
+    ImpactArtifactError, persist_impact_assessment,
+    record_impact_assessment_qcid,
+)
 
-__all__ += ["ImpactArtifactError", "persist_impact_assessment"]
+__all__ += [
+    "ImpactArtifactError", "persist_impact_assessment",
+    "record_impact_assessment_qcid",
+]
