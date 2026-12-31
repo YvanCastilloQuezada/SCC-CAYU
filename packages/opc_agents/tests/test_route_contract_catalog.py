@@ -71,7 +71,7 @@ def test_lifecycle_service_conforms_to_route_catalog(tmp_path) -> None:
     validate_service_conformance(service)
 
 
-def test_service_conformance_rejects_missing_route_stage(tmp_path) -> None:
+def test_lifecycle_service_constructor_rejects_missing_route_stage(tmp_path) -> None:
     principals = {
         "owner": Principal(
             "human:owner", "HUMAN",
@@ -82,6 +82,5 @@ def test_service_conformance_rejects_missing_route_stage(tmp_path) -> None:
     store = SQLiteGovernanceStore(
         tmp_path / "scc.sqlite3", lambda credential: principals.get(credential)
     )
-    service = LifecycleGovernanceService(store, route_b_contracts={})
-    with pytest.raises(RouteContractError, match="complete Route B"):
-        validate_service_conformance(service)
+    with pytest.raises(ValueError, match="Route B must define contracts for stages 1 through 7"):
+        LifecycleGovernanceService(store, route_b_contracts={})
