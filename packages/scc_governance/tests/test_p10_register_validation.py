@@ -4,7 +4,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "scripts" / "p10"))
-from validate_assessment_register import validate_register
+from validate_assessment_register import validate_register  # noqa: E402
 
 
 class P10RegisterValidationTests(unittest.TestCase):
