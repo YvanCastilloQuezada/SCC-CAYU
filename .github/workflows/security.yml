@@ -1,0 +1,61 @@
+name: Security checks
+
+on:
+  pull_request:
+    branches: [main, 'feat/**', 'integration/**', 'architecture/**']
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
+jobs:
+  sast-and-sca:
+    name: SAST + locked dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.1"
+
+      - name: Install Python runtimes
+        run: |
+          uv python install 3.13
+          uv python install 3.14
+
+      - name: Run Bandit high-severity SAST
+        run: |
+          uv tool run --from bandit bandit -r packages/scc_governance/src packages/opc_agents/src cayu-app/operations -lll -iii -f json -o bandit-report.json
+
+      - name: Export locked dependency sets
+        run: |
+          uv export --project packages/scc_governance --locked --no-hashes --format requirements-txt --output-file /tmp/scc-governance-requirements.txt
+          uv export --project packages/opc_agents --locked --no-hashes --format requirements-txt --output-file /tmp/opc-agents-requirements.txt
+          uv export --project cayu-app --locked --no-hashes --format requirements-txt --output-file /tmp/cayu-app-requirements.txt
+
+      - name: Audit locked dependencies
+        run: |
+          uv tool run --from pip-audit pip-audit -r /tmp/scc-governance-requirements.txt --format json --output scc-governance-audit.json
+          uv tool run --from pip-audit pip-audit -r /tmp/opc-agents-requirements.txt --format json --output opc-agents-audit.json
+          uv tool run --from pip-audit pip-audit -r /tmp/cayu-app-requirements.txt --format json --output cayu-app-audit.json
+
+      - name: Publish security reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports-${{ github.sha }}
+          path: |
+            bandit-report.json
+            scc-governance-audit.json
+            opc-agents-audit.json
+            cayu-app-audit.json
+          if-no-files-found: warn
+          retention-days: 30
