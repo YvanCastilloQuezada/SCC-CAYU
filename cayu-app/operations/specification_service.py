@@ -181,11 +181,19 @@ def _project_context_from_scc_envelope(
     ):
         raise SpecificationCoordinationError("SCC specification context contract or digest is invalid")
     expected_phase_names = {
-        "A6": "DEFINICION_PRODUCTO_REQUISITOS",
-        "A7": "DISENO_UX_UI_ARQUITECTURA",
+        "A6": "DECISION_INVERSION_SCC",
+        "A7": "DEFINICION_PRODUCTO_REQUISITOS",
     }
+    expected_phase_identity = {
+        "phase_id": f"route_a.canonical.{target_phase_id.lower()}.v1",
+        "sequence_id": "route_a.canonical.v1",
+        "route": "A",
+        "stage": int(target_phase_id[1:]) if target_phase_id in {"A6", "A7"} else None,
+        "generation": "canonical",
+    } if target_phase_id in expected_phase_names else None
     if (
         target_phase_id not in expected_phase_names
+        or envelope.get("phase_identity") != expected_phase_identity
         or envelope.get("project_id") != project_id
         or envelope.get("request_id") != request_id
         or envelope.get("route_id") != "A"
