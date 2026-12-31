@@ -737,3 +737,31 @@ def test_a7_extractor_requires_all_nine_typed_payloads_and_rejects_duplicates():
         extract_a7_specialist_artifacts_from_requirements_artifact({"content": {"contributions": contributions + [contributions[0]]}})
     with pytest.raises(SpecificationCoordinationError, match="incomplete"):
         extract_a7_specialist_artifacts_from_requirements_artifact({"content": {"contributions": contributions[:-1]}})
+
+
+def test_a7_specialist_section_requests_use_registered_opc_catalog_agents():
+    from operations.specification_service import build_a7_specialist_section_requests
+    from opc_agents.agent_director import AgentDirector
+    sections = build_a7_specialist_section_requests()
+    director = AgentDirector()
+    assert len(sections) == 9
+    assert len({section.section_id for section in sections}) == 9
+    assert all(director.profile(section.agent_id) for section in sections)
+
+
+def test_a7_extractor_requires_all_nine_typed_payloads_and_rejects_duplicates():
+    from operations.specification_service import (
+        A7_SPECIALIST_ARTIFACT_TYPES, DESIGN_PACKAGE_ARTIFACT_FIELDS,
+        extract_a7_specialist_artifacts_from_requirements_artifact,
+        SpecificationCoordinationError,
+    )
+    contributions = [{
+        "artifact_type": kind,
+        "artifact_payload": {field: {"source": "specialist-output"} for field in DESIGN_PACKAGE_ARTIFACT_FIELDS[kind]},
+    } for kind in A7_SPECIALIST_ARTIFACT_TYPES]
+    result = extract_a7_specialist_artifacts_from_requirements_artifact({"content": {"contributions": contributions}})
+    assert set(result) == set(A7_SPECIALIST_ARTIFACT_TYPES)
+    with pytest.raises(SpecificationCoordinationError, match="duplicate"):
+        extract_a7_specialist_artifacts_from_requirements_artifact({"content": {"contributions": contributions + [contributions[0]]}})
+    with pytest.raises(SpecificationCoordinationError, match="incomplete"):
+        extract_a7_specialist_artifacts_from_requirements_artifact({"content": {"contributions": contributions[:-1]}})
