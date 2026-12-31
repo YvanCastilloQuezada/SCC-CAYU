@@ -81,9 +81,14 @@ class RouteAAdapter:
             errors.append(f"Ruta incorrecta: {bundle.route} (debe ser A)")
 
         # Validación 2: secciones requeridas
-        missing = self.required_sections - set(
-            _normalize_contribution(c).get("section") for c in bundle.contributions
-        )
+        covered_sections = {
+            requirement.get("section_id") or normalized.get("section")
+            for contribution in bundle.contributions
+            for normalized in [_normalize_contribution(contribution)]
+            for requirement in normalized.get("requirements", [])
+            if requirement.get("section_id") or normalized.get("section")
+        }
+        missing = self.required_sections - covered_sections
         if missing:
             errors.append(f"Secciones faltantes: {missing}")
 
