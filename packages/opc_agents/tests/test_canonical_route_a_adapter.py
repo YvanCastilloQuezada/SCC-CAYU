@@ -6,8 +6,10 @@ from opc_agents.canonical_route_a_adapter import (
     CanonicalRouteAAdapterError,
     adapt_canonical_route_a_phase,
     canonical_route_a_bindings,
+    resolve_canonical_route_a_decision,
 )
 from opc_agents.phase_identity import canonical_route_a
+from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
 
 
 def test_canonical_a1_a7_have_explicit_semantic_bindings() -> None:
@@ -98,3 +100,91 @@ def test_a6_rejects_missing_decision_identity() -> None:
     }
     with pytest.raises(CanonicalRouteAAdapterError, match="decision_id"):
         adapt_canonical_route_a_phase(6, decision)
+
+
+
+def test_a6_resolves_exact_canonical_human_decision_from_scc_store(tmp_path) -> None:
+    principals = {
+        "reviewer": Principal(
+            "human:reviewer", "HUMAN",
+            frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            frozenset({"PRJ-1"}),
+        )
+    }
+    store = SQLiteGovernanceStore(
+        tmp_path / "scc-governance.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+    identity = canonical_route_a(6)
+    store.record_decision(
+        credential="reviewer",
+        decision_id="DEC-A6-1",
+        idempotency_key="IDEM-A6-1",
+        project_id="PRJ-1",
+        request_id="REQ-1",
+        route="A",
+        stage=6,
+        dossier_digest_sha256="c" * 64,
+        decision="APPROVED",
+        rationale="Human SCC approval for the exact feasibility dossier.",
+        phase_id=identity.phase_id,
+        sequence_id=identity.sequence_id,
+    )
+
+    adapted = resolve_canonical_route_a_decision(
+        store,
+        credential="reviewer",
+        decision_id="DEC-A6-1",
+        project_id="PRJ-1",
+        request_id="REQ-1",
+        dossier_digest_sha256="c" * 64,
+    )
+    assert adapted.phase_id == identity.phase_id
+    assert adapted.evidence_digest == "c" * 64
+
+
+def test_a6_scc_resolution_rejects_wrong_digest_and_unauthorized_principal(tmp_path) -> None:
+    principals = {
+        "reviewer": Principal(
+            "human:reviewer", "HUMAN",
+            frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            frozenset({"PRJ-1"}),
+        ),
+        "agent": Principal(
+            "agent:planner", "AGENT",
+            frozenset({"scc.governance.transition"}),
+            frozenset({"PRJ-1"}),
+        ),
+    }
+    store = SQLiteGovernanceStore(
+        tmp_path / "scc-governance.sqlite3",
+        lambda credential: principals.get(credential),
+    )
+    identity = canonical_route_a(6)
+    store.record_decision(
+        credential="reviewer",
+        decision_id="DEC-A6-2",
+        idempotency_key="IDEM-A6-2",
+        project_id="PRJ-1",
+        request_id="REQ-1",
+        route="A",
+        stage=6,
+        dossier_digest_sha256="d" * 64,
+        decision="APPROVED",
+        rationale="Human SCC approval.",
+        phase_id=identity.phase_id,
+        sequence_id=identity.sequence_id,
+    )
+
+    with pytest.raises(CanonicalRouteAAdapterError, match="authoritative decision resolution"):
+        resolve_canonical_route_a_decision(
+            store, credential="reviewer", decision_id="DEC-A6-2",
+            project_id="PRJ-1", request_id="REQ-1",
+            dossier_digest_sha256="e" * 64,
+        )
+    with pytest.raises(CanonicalRouteAAdapterError, match="authoritative decision resolution"):
+        resolve_canonical_route_a_decision(
+            store, credential="agent", decision_id="DEC-A6-2",
+            project_id="PRJ-1", request_id="REQ-1",
+            dossier_digest_sha256="d" * 64,
+        )
