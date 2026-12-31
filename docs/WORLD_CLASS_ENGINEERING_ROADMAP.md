@@ -227,3 +227,26 @@ The workflow has been corrected to remove only local editable workspace entries 
 The test workflow has also been changed to be read-only with respect to the PR branch: it verifies lockfile freshness with `uv lock --check` and no longer regenerates, commits or pushes lockfiles during validation. This prevents a test job from moving the PR head while parallel checks are running and preserves exact-SHA evidence attribution.
 
 **Acceptance remains open until** a new run on the resulting exact PR head completes all test jobs and all three pip-audit invocations successfully. A successful SCA run does not by itself establish secret scanning, SBOM validation, runtime Vault adoption or production readiness.
+
+## 11. Verification update and P7 increment — 2026-12-31
+
+### 11.1 Exact-head security and test evidence before the P7 code increment
+
+The corrected security workflow completed successfully in run [52934065979](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52934065979):
+- Bandit high-severity SAST: SUCCESS.
+- Locked dependency exports: SUCCESS.
+- Local editable workspace filtering: SUCCESS.
+- pip-audit across the three exported third-party dependency sets: SUCCESS.
+- Security report artifact publication: SUCCESS.
+
+This establishes that the selected Bandit and pip-audit jobs completed for that run. It does not establish secret scanning, SBOM generation/schema validation, runtime secret rotation/revocation, or production readiness.
+
+The read-only test workflow run [52934065952](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52934065952) completed SCC governance, OPC Agents and SCC container jobs successfully. At the time of this update, the CAYU application job was still executing its pytest step; therefore the complete four-job suite was not yet declared green. This run predates the P7 code increment below and is not evidence for that increment.
+
+### 11.2 P7 outbound W3C trace propagation increment
+
+`packages/opc_agents/src/opc_agents/scc_dispatch.py` now calls the OpenTelemetry propagator when constructing SCC HTTP requests. An active W3C trace context can therefore be carried as `traceparent`/`tracestate` across the OPC Agents → SCC client boundary. Trace metadata is explicitly separate from workload identity and does not grant permissions.
+
+A regression test was added to `packages/opc_agents/tests/test_scc_dispatch_workload_identity.py` to verify propagation while preserving bearer and SCC workload authentication.
+
+**Status: PARTIAL.** This increment implements and tests outbound client propagation only. It does not yet demonstrate SCC-side context extraction, inbound CAYU server instrumentation, worker-process propagation, end-to-end span continuity, trace retention, or metrics export. P7 remains PARTIAL until those boundaries are implemented and proven on one exact SHA.
