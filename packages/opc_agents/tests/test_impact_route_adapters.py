@@ -7,12 +7,16 @@ from opc_agents.impact_analysis import (
 )
 from opc_agents.impact_route_adapters import (
     impact_input_from_route_b, impact_input_from_route_c,
+    impact_input_from_approved_route_b,
 )
 from opc_agents.route_b import (
     STAGE_DEFINITIONS as B_STAGES, RouteBEvidence, RouteBChange, RouteBInput,
     RouteBDecision, InterventionStrategy, build_route_b_dossier, record_route_b_review,
 )
-from scc_core.project_director import ProjectDirectorStore\nfrom scc_core.store import SQLiteStore\n\nfrom opc_agents.route_c import (
+from scc_core.project_director import ProjectDirectorStore
+from scc_core.store import SQLiteStore
+
+from opc_agents.route_c import (
     STAGE_DEFINITIONS as C_STAGES, RouteCStageInput, RouteCWorkstream,
     build_route_c_dossier, record_route_c_review,
 )
