@@ -73,15 +73,17 @@ def _route_a_specs() -> tuple[PhaseContractSpec, ...]:
     for stage, (name, title) in enumerate(_ROUTE_A_CANONICAL, 1):
         identity = canonical_route_a(stage)
         if stage <= 7:
-            # The existing historical A1-A7 domain slots have different names.
-            # Keep the mismatch explicit; do not silently bind by ordinal.
-            historical = historical_identity("A", stage)
+            # Canonical semantic adapter binds existing domain validators without
+            # reassigning historical ordinal slots or creating a second ledger.
+            from .canonical_route_a_adapter import canonical_route_a_bindings
+            binding = canonical_route_a_bindings()[stage - 1]
             result.append(PhaseContractSpec(
                 "A", stage, identity.phase_id, identity.sequence_id, name, title,
-                (), ("PREVIOUS_CANONICAL_PHASE_ACCEPTED" if stage > 1 else "INTAKE_REQUEST_RECEIVED",),
-                ("SOURCE_EVIDENCE_REFERENCES",), ("SCC_APPROVED",),
-                "Canonical phase dossier and SCC decision", BindingStatus.UNRECONCILED,
-                f"historical:{historical.phase_id}",
+                (binding.evidence_type,),
+                ("PREVIOUS_CANONICAL_PHASE_ACCEPTED" if stage > 1 else "INTAKE_REQUEST_RECEIVED",),
+                ("DIGEST_BOUND_DOMAIN_EVIDENCE",), ("SCC_APPROVED",),
+                "Canonical typed evidence bound to semantic phase identity",
+                BindingStatus.CANONICAL_GATE, "opc_agents.canonical_route_a_adapter",
             ))
         else:
             gate_kind, output = _A_GATE_TYPES[stage]
