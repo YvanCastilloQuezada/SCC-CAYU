@@ -75,17 +75,23 @@ async def persist_impact_assessment(
 
     # Idempotencia: verificar si ya existe con digest diferente antes de sobrescribir
     try:
-        existing = await artifact_store.read_bytes(artifact_id, max_bytes=1024)
-        meta = getattr(existing, 'metadata', {})
+        existing = await artifact_store.read_bytes(
+            artifact_id, max_bytes=1024,
+            scope=ArtifactScope.ENVIRONMENT, environment_name=environment_name
+        )
+        meta = getattr(existing, 'metadata', None)
         stored_digest = None
-        if isinstance(meta, dict):
-            stored_digest = meta.get('impact_digest_sha256')
-        else:
-            stored_digest = getattr(meta, 'impact_digest_sha256', None) or getattr(meta, 'metadata', {}).get('impact_digest_sha256')
+        if meta is not None:
+            # Intentar acceder al diccionario de metadata anidado
+            inner_meta = getattr(meta, 'metadata', {})
+            if isinstance(inner_meta, dict):
+                stored_digest = inner_meta.get('impact_digest_sha256')
         if stored_digest and stored_digest != assessment.digest_sha256:
             raise ImpactArtifactError(
                 f'Artifact {artifact_id} already exists with different impact digest'
             )
+    except ImpactArtifactError:
+        raise
     except Exception:
         pass  # Artifact no existe o no legible, es seguro crear
 
