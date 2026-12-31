@@ -26,6 +26,7 @@ def _case():
         requirement_id="FR-001", contribution_digest_sha256="a" * 64,
         acceptance_criterion="The service returns the declared response.",
         verification_method="Use the trusted service-contract runner.",
+        section_id="requirements_specification",
     )
 
 
@@ -37,6 +38,7 @@ def _input(case):
         "test_case_id": case.test_case_id,
         "acceptance_criterion": case.acceptance_criterion,
         "verification_method": case.verification_method,
+        "section_id": case.section_id,
         "runner_id": "scc.verification.runner.service-contract.v1",
     }
 
@@ -81,6 +83,7 @@ def test_verification_task_enqueue_is_idempotent_and_rejects_identity_reuse():
     replay = asyncio.run(create_specification_verification_task(
         app, case=case, runner_id="scc.verification.runner.service-contract.v1"))
     assert first.id == replay.id
+    assert first.input["section_id"] == "requirements_specification"
     assert len(app.task_store.tasks) == 1
     with pytest.raises(ValueError, match="different content"):
         asyncio.run(create_specification_verification_task(

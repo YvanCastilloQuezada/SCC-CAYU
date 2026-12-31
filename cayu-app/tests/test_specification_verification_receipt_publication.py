@@ -64,6 +64,7 @@ def _fixture(monkeypatch, *, corrupt_readback=False):
         contribution_digest_sha256="c" * 64,
         acceptance_criterion="The service returns a valid result.",
         verification_method="Automated service-contract probe",
+        section_id="requirements_specification",
     )
     runner_id = service_contract_runner_id(case.test_case_id)
     task_store = FakeTaskStore()
@@ -90,6 +91,7 @@ def _fixture(monkeypatch, *, corrupt_readback=False):
             terminal_status="SUCCEEDED",
             artifact_readback_verified=True,
             result="PASS",
+            section_id=planned_case.section_id,
         )
         task_result = {
             "contract": "scc.specification.verification-task-result.v1",
@@ -97,6 +99,7 @@ def _fixture(monkeypatch, *, corrupt_readback=False):
             "request_id": planned_case.request_id,
             "route": planned_case.route,
             "requirement_id": planned_case.requirement_id,
+            "section_id": planned_case.section_id,
             "contribution_digest_sha256": planned_case.contribution_digest_sha256,
             "task_id": task_id,
             "test_case_id": planned_case.test_case_id,
@@ -118,7 +121,7 @@ def _fixture(monkeypatch, *, corrupt_readback=False):
         task_store.tasks[task_id] = SimpleNamespace(
             id=task_id,
             status="completed",
-            input={"runner_id": runner_id},
+            input={"runner_id": runner_id, "section_id": planned_case.section_id},
             result=task_result,
         )
         return SimpleNamespace(id=task_id)
@@ -158,6 +161,8 @@ def test_cayu_verification_receipt_is_persisted_and_read_back_from_scc(monkeypat
     assert receipt["completed_case_count"] == 1
     assert receipt["verification_execution_status"] == "SUCCEEDED"
     assert receipt["covered_requirement_ids"] == ["FR-101"]
+    assert receipt["planned_verification_cases"][0]["section_id"] == "requirements_specification"
+    assert receipt["verification_links"][0]["section_id"] == "requirements_specification"
     assert receipt["approval_granted"] is False
     assert receipt["snapshot_created"] is False
     assert receipt["execution_authorized"] is False

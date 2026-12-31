@@ -46,6 +46,7 @@ def planned_case() -> SpecificationTestCase:
         contribution_digest_sha256="a" * 64,
         acceptance_criterion="The service health endpoint returns the expected body.",
         verification_method="Trusted HTTPS service-contract probe",
+        section_id="requirements_specification",
     )
 
 
@@ -119,6 +120,8 @@ def test_native_cayu_worker_executes_verification_and_persists_verified_evidence
             assert durable["claim_generation"] == 1
             assert durable["result"] == result
             assert durable["terminal_status"] == "SUCCEEDED"
+            assert durable["section_id"] == case.section_id
+            assert durable["verification_link"]["section_id"] == case.section_id
 
             assert durable["artifact_readback_verified"] is True
             assert durable["artifact_store_id"] == artifacts.id
@@ -145,6 +148,7 @@ def test_native_cayu_worker_executes_verification_and_persists_verified_evidence
                 artifact_read.metadata.metadata["evidence_digest_sha256"]
                 == hashlib.sha256(body).hexdigest()
             )
+            assert artifact_read.metadata.metadata["section_id"] == case.section_id
         finally:
             await app.aclose()
 

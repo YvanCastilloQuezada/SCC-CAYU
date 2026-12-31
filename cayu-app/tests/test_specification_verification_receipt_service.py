@@ -1,8 +1,6 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import asdict
-
 import pytest
 
 import operations.specification_service as service
@@ -19,6 +17,7 @@ def _artifact_fixture():
         contribution_digest_sha256="c" * 64,
         acceptance_criterion="The endpoint returns the required result.",
         verification_method="Automated service-contract probe",
+        section_id="requirements_specification",
     )
     content = {
         "contract": "scc.design-package.requirements-from-opc.v1",
@@ -27,7 +26,7 @@ def _artifact_fixture():
         "route": case.route,
         "source_bundle_digest_sha256": "a" * 64,
         "specification_plan_digest_sha256": "b" * 64,
-        "planned_verification_cases": [asdict(case)],
+        "planned_verification_cases": [case.canonical_payload()],
     }
     artifact = {
         "artifact_id": "artifact-verify-001",
