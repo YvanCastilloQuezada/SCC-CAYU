@@ -688,3 +688,24 @@ def test_full_design_package_rejects_tampered_readback():
         asyncio.run(specification_service.publish_design_package_artifacts_from_scc(
             project_id="project-11", request_id="request-11", route="A",
             artifact_proposals=_design_package_proposals(), evidence_refs=["evidence:001"], scc_design_client=Client()))
+
+
+def test_a7_extractor_requires_real_typed_payloads_from_all_nine_specialists():
+    from operations.specification_service import (
+        A7_SPECIALIST_ARTIFACT_TYPES,
+        extract_a7_specialist_artifacts_from_requirements_artifact,
+        SpecificationCoordinationError,
+    )
+    contributions = [
+        {"artifact_type": artifact_type, "artifact_payload": {
+            field: {"source": "specialist-output"} for field in
+            specification_service.DESIGN_PACKAGE_ARTIFACT_FIELDS[artifact_type]
+        }}
+        for artifact_type in A7_SPECIALIST_ARTIFACT_TYPES
+    ]
+    artifact = {"content": {"contributions": contributions}}
+    extracted = extract_a7_specialist_artifacts_from_requirements_artifact(artifact)
+    assert set(extracted) == set(A7_SPECIALIST_ARTIFACT_TYPES)
+    incomplete = {"content": {"contributions": contributions[:-1]}}
+    with pytest.raises(SpecificationCoordinationError, match="specialist outputs incomplete"):
+        extract_a7_specialist_artifacts_from_requirements_artifact(incomplete)

@@ -114,3 +114,12 @@ Se añadió el publicador completo de los once tipos, con validación de campos 
 The phase-scoped A7 publisher for UX/UI, architecture and ADR remains a compatibility path, not the complete eleven-type design package. The new `assemble_a7_design_package_proposals` seam derives REQUIREMENTS_SPECIFICATION from the canonical persisted OPC requirements artifact, then requires actual producer payloads for the other nine specialist-owned artifact types. It rejects missing/unsupported types, wrong identity/scope and digest drift before publication. DESIGN_REVIEW_RECORD is generated only as a pending review record bound to the verified SCC context and source requirements digest; it never claims an independent review has occurred. Approval, Snapshot and execution authorization remain false.
 
 This is the fail-closed assembly contract, not a claim of automatic specialist generation. A caller must invoke the existing OPC specialists and provide their actual validated outputs. The next integration step is connecting that call sequence to the A7 lifecycle caller and proving the complete eleven-artifact publication/readback in an independent-process E2E.
+
+
+## 11. OPC → CAYU typed specialist payload contract
+
+The common SpecificationContribution interchange contract now has an additive, optional artifact_type + artifact_payload pair. The native CAYU worker validates and persists that pair without changing legacy contribution digests when the fields are absent. The coordinator reconstructs the same typed pair from durable task results. The OPC prompt contract explicitly requires the exact specialist artifact payload when the assigned section declares a design-package deliverable.
+
+extract_a7_specialist_artifacts_from_requirements_artifact is the strict extraction boundary: it accepts only explicit specialist-produced payloads carried by the persisted requirements artifact, requires exactly the nine specialist-owned A7 types, rejects duplicates, omissions and empty required fields, and does not infer design content from generic requirement statements.
+
+This connects the typed payload through OPC → native CAYU worker → coordinator → persisted requirements artifact → A7 extractor. It does not yet activate A7 lifecycle orchestration or publish the final package automatically; that caller still needs to compile the nine typed assignments from the verified SCC A7 context and invoke extraction, assembly and the eleven-type publisher. No approval, Snapshot or execution authorization is granted.
