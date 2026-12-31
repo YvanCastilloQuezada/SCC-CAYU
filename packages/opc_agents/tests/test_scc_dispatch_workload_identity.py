@@ -231,3 +231,50 @@ def test_design_artifact_readback_rejects_empty_id():
 
     with pytest.raises(SCCDispatchAPIError, match="ID is required"):
         asyncio.run(make_client().get_design_artifact(" "))
+
+
+
+def test_dispatch_client_propagates_active_w3c_trace_context_without_changing_auth(monkeypatch):
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"state":"CLAIMED"}'
+
+    def inject(carrier):
+        carrier["traceparent"] = (
+            "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+        )
+        carrier["tracestate"] = "vendor=value"
+
+    def fake_urlopen(request, timeout):
+        captured["headers"] = {
+            key.lower(): value for key, value in request.header_items()
+        }
+        return Response()
+
+    monkeypatch.setattr("opc_agents.scc_dispatch.propagate.inject", inject)
+    monkeypatch.setattr("opc_agents.scc_dispatch.urlopen", fake_urlopen)
+
+    result = client._request(
+        "POST",
+        "/v1/execution-dispatch-intents/intent-1/claim",
+        {"lease_seconds": 30},
+    )
+
+    assert result["state"] == "CLAIMED"
+    assert captured["headers"]["traceparent"] == (
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    )
+    assert captured["headers"]["tracestate"] == "vendor=value"
+    assert captured["headers"]["authorization"] == "Bearer service-token"
+    assert captured["headers"]["x-scc-workload-token"].count(".") == 2
