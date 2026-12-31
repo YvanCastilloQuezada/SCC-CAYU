@@ -46,7 +46,7 @@ def test_impact_assessment_includes_transitive_dependents_and_stable_digest():
 
 def test_external_effect_is_flagged_and_raises_minimum_risk_to_high():
     data = replace(sample(), assets=(ImpactAsset("asset", "service", "v1", "LOW"),),
-                   changes=(ImpactChange("change", "External integration", ("asset",,),
+                   changes=(ImpactChange("change", "External integration", ("asset",),
                                          "INTEGRATION", (), True),))
     result = build_impact_assessment(data)
     assert result.risk_level == "HIGH"
