@@ -125,3 +125,42 @@ The adapter now applies common fail-closed checks to the evidence envelope:
 Additional negative tests cover malformed A1/A6 digests and missing decision/request identity. The targeted verification script now treats adapter-test failures as blocking failures.
 
 **Not yet proven:** valid positive-path runtime construction for A2-A5/A7, trusted SCC-store read-back for A6, cross-phase project/request/digest continuity, and CI execution for the final branch HEAD. Therefore A1-A7 are hardened at the adapter boundary but are **not accepted as a complete lifecycle implementation**.
+
+
+## A6 authoritative resolution and A1-A7 continuity increment
+
+A6 now has a separate trusted entry point:
+`resolve_canonical_route_a_decision(...)` calls the existing
+`SQLiteGovernanceStore.authorize_transition` in SCC with the exact canonical
+A6 phase and sequence identity. This forces authenticated HUMAN transition
+authority, verifies the stored decision record digest, and matches decision ID,
+project, request, route, stage and dossier digest. Historical A6 decisions
+cannot be substituted for canonical A6 because the canonical phase identity is
+passed explicitly. The adapter fails closed if SCC resolution fails.
+
+This does **not** add a second governance ledger. It reuses the existing SCC
+governance store. The current `SQLiteGovernanceStore` contract does not expose
+a decision-revocation operation in this path; therefore this increment proves
+the authoritative persisted decision and its integrity, but does not claim
+revocation-aware authorization. That requires an explicit SCC governance
+policy/API decision, not an adapter-side assumption.
+
+A1-A7 now also expose `validate_canonical_route_a_chain`, which requires:
+- exactly seven adapted phase records in canonical A1-to-A7 order;
+- identical project and request scope across all seven;
+- exact canonical phase IDs and source-contract identities;
+- valid SHA-256 evidence digests; and
+- a bound project identity (the provisional A1 `UNASSIGNED` scope cannot
+  pass the completed-chain check).
+
+**Continuity limitation:** the existing A2-A7 domain dossier contracts do not
+uniformly expose a predecessor-digest field. The chain validator therefore
+proves ordered phase identity and common project/request scope, not a
+cryptographic hash chain between every predecessor and successor. We must not
+claim stronger continuity until those existing contracts are extended
+minimally and consistently, without duplicating their stores.
+
+Focused tests were added for exact A6 SCC read-back, wrong digest, unauthorized
+principal, A1-A7 order, shared scope and unassigned project rejection.
+Runtime verification remains pending. No test result or CI success is claimed
+for the current branch HEAD.
