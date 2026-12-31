@@ -148,9 +148,12 @@ class RouteAAdapter:
         Útil para generar el expediente A1-A12.
         """
         result: dict[str, list[dict]] = {}
-        for c in self._get_normalized_contributions(bundle):
-            section = c.get("section", "unknown")
-            result[section] = c.get("requirements", [])
+        for contribution in self._get_normalized_contributions(bundle):
+            legacy_section = contribution.get("section", "unknown")
+            for requirement in contribution.get("requirements", []):
+                section = requirement.get("section_id") or legacy_section
+                if section and section != "unknown":
+                    result.setdefault(section, []).append(requirement)
         return result
 
     def generate_a1_evidence(self, bundle: SpecificationBundle) -> dict:
@@ -168,7 +171,7 @@ class RouteAAdapter:
             "route": bundle.route,
             "bundle_digest": getattr(bundle, "bundle_digest", getattr(bundle, "digest_sha256", "")),
             "sections_received": sorted(
-                _normalize_contribution(c).get("section") for c in bundle.contributions
+                self.extract_requirements_by_section(bundle)
             ),
             "requirements_count": self._count_requirements(bundle),
             "status": "READY",
