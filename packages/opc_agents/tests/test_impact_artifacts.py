@@ -10,7 +10,11 @@ from cayu.artifacts import LocalArtifactStore
 from opc_agents.impact_analysis import (
     ImpactAsset, ImpactChange, ImpactAssessmentInput, build_impact_assessment,
 )
-from opc_agents.impact_artifacts import persist_impact_assessment
+from opc_agents.impact_artifacts import (
+    persist_impact_assessment, record_impact_assessment_qcid,
+)
+from scc_core.quality_director import QualityDirectorStore
+from scc_core.store import SQLiteStore
 
 
 def _assessment(*, description="Update API"):
@@ -74,4 +78,34 @@ def test_changed_p3_report_for_same_baseline_is_not_overwritten(tmp_path):
                 store, _assessment(description="Change API contract"),
                 environment_name="local",
             )
+    asyncio.run(scenario())
+
+
+
+def test_p3_publication_is_registered_in_existing_qcid_store(tmp_path):
+    async def scenario():
+        database = tmp_path / "scc.sqlite3"
+        project = SQLiteStore(database).create_project("P3 QCID project")
+        quality = QualityDirectorStore(database)
+        assessment = build_impact_assessment(ImpactAssessmentInput(
+            project_id=project.project_id,
+            request_id="REQ-P3-QCID",
+            baseline_version="baseline-p3:1",
+            baseline_digest_sha256="c" * 64,
+            assets=(ImpactAsset("service-api", "service", "v1", "HIGH"),),
+            changes=(ImpactChange(
+                "change-api", "Update API", ("service-api",), "ROUTE_B_CHANGE",
+            ),),
+        ))
+        artifact_store = LocalArtifactStore(tmp_path / "artifacts")
+        publication = await persist_impact_assessment(
+            artifact_store, assessment, environment_name="local",
+        )
+        record = record_impact_assessment_qcid(
+            quality, assessment, publication, assessor_id="p3-assessor",
+        )
+        assert record.project_id == project.project_id
+        assert record.artifact_ref.endswith(publication["artifact_id"])
+        assert record.artifact_digest
+        assert record.lifecycle_stage == "P3_NATIVE_IMPACT_ASSESSMENT"
     asyncio.run(scenario())
