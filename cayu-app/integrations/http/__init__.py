@@ -37,7 +37,10 @@ from integrations.http.fixed_settings import fixed_settings
 from integrations.http.generated import Person, build_generated_router
 from integrations.http.generated.knowledge import operator_knowledge
 from integrations.http.generated.knowledge import router as knowledge_router
-from integrations.http.specification_engineering import handle_scc_specification_engineering
+from integrations.http.specification_engineering import (
+    handle_scc_specification_engineering,
+    handle_scc_specification_verification_execution,
+)
 from integrations.http.generated.task_runs import operator_tasks
 from integrations.http.overview_metrics import overview_metrics
 from knowledge.retrieval import KNOWLEDGE_NAMESPACE, build_knowledge_scope
@@ -392,6 +395,14 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
     ) -> dict[str, Any]:
         """Machine-to-machine SCC dispatch for the A6/A7 specification producer."""
         return await handle_scc_specification_engineering(app, payload, request)
+
+    @router.post("/internal/scc/specification-verification-executions")
+    async def submit_scc_specification_verification_execution(
+        payload: dict[str, Any],
+        request: Request,
+    ) -> dict[str, Any]:
+        """Machine-to-machine SCC dispatch for execution and evidence reconciliation."""
+        return await handle_scc_specification_verification_execution(app, payload, request)
 
     @router.get("/agent")
     async def agent(signed_in: Person = Depends(person)) -> dict[str, str]:
