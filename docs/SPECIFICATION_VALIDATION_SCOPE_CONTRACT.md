@@ -383,3 +383,26 @@ request-scoped phase gate.
 The service test now asserts these negative completion fields. This is not an
 A7 completion increment; it makes the existing partial operation accurately
 describe its status.
+
+## 15. Two-specialist multi-process test: fail-closed negative gate
+
+The two-specialist fixture assigns sdlc.business_analyst and
+sdlc.solution_architect to two sections. Both specialists execute through
+the independent native CAYU worker and their durable task results can be read
+back. Those two contributions do not constitute the complete Route A dossier.
+
+The previous test name and assertions implied that this partial bundle could
+be published as a complete Route A specification. That was incorrect. The
+test now asserts the correct boundary:
+
+- both native CAYU tasks reach a durable COMPLETED state with their exact
+  agent and manifest identities;
+- the full Route A adapter rejects the incomplete bundle;
+- no REQUIREMENTS_SPECIFICATION artifact is published to SCC;
+- no approval, Snapshot or execution authorization is created.
+
+This is a negative conformance test, not a successful enterprise publication
+E2E. It does not demonstrate A7 completion, the eleven-artifact Design
+Package, SCC authenticated artifact readback, or acceptance. Those gates
+remain pending until the authoritative A7 package contract, request binding,
+independent reviews and full artifact manifest are implemented and exercised.

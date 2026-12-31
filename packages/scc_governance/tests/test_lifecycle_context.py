@@ -184,7 +184,7 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         content = {
             "project_id": self.project.project_id, "request_id": "request-001",
             "lifecycle_route": "A", "status": "ROUTE_SELECTED",
-            "lifecycle_phases": ["ESPECIFICACION_LINEA_BASE"],
+            "lifecycle_phases": ["SNAPSHOT_AUTORIZACION"],
         }
         encoded = json.dumps(content, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         with sqlite3.connect(database) as db:

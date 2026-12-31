@@ -312,16 +312,19 @@ def test_specification_worker_executes_task_in_independent_process_and_reopens_s
             asyncio.run(reopened.aclose())
 
 
-def test_project_director_specification_is_published_and_read_back_from_real_scc_process(
+def test_incomplete_specialist_bundle_is_blocked_before_scc_publication_in_real_processes(
     tmp_path, monkeypatch,
 ):
     import json
     import os
     import sqlite3
 
+    import pytest
+
     from e2e_support.orchestrator import ThreeProcessHarness
     from e2e_support.runtime import build_app as build_e2e_app
     from operations.specification_service import execute_specification_engineering
+    from operations.specification_coordinator import SpecificationCoordinationError
     from scc_core.design_standard import DesignStandardStore
     from scc_core.motor_registry import MotorRegistry
     from scc_core.store import SQLiteStore
@@ -341,9 +344,8 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
     key_id = "cayu-specification-key"
     audience = "scc-workload-api"
 
-    # Seed the canonical SCC project table; the design artifact has a real FK
-    # to this project and is persisted by the deployment's DesignStandardStore.
     SQLiteStore(scc_database)
+    DesignStandardStore(scc_database)
     with sqlite3.connect(scc_database) as connection:
         connection.execute(
             "INSERT INTO projects(project_id,name,description,status,created_at) "
@@ -439,62 +441,38 @@ def test_project_director_specification_is_published_and_read_back_from_real_scc
         worker = harness.start_specification_worker()
         app = build_e2e_app()
         try:
-            receipt = asyncio.run(
-                execute_specification_engineering(
-                    app,
-                    plan,
-                    timeout_seconds=30,
-                    poll_interval_seconds=0.05,
+            with pytest.raises(
+                SpecificationCoordinationError,
+                match="Route A validation failed",
+            ):
+                asyncio.run(
+                    execute_specification_engineering(
+                        app,
+                        plan,
+                        timeout_seconds=30,
+                        poll_interval_seconds=0.05,
+                    )
                 )
-            )
-            assert receipt["scc_design_artifact_persisted"] is True
-            assert receipt["scc_design_artifact_readback_verified"] is True
-            assert receipt["contribution_count"] == 2
-            assert receipt["requirement_count"] == 2
-            assert receipt["governance_status"] == "PENDING_SCC_REVIEW"
-            assert receipt["approval_granted"] is False
-            assert receipt["snapshot_created"] is False
-            assert receipt["execution_authorized"] is False
+
+            # Both specialists really ran in the independent CAYU worker. The
+            # incomplete two-section bundle is then rejected before any bundle
+            # or SCC DesignStandard artifact can be published.
             for entry in plan.entries:
-                stored_task = asyncio.run(app.task_store.load_task(entry.assignment.task_id))
+                stored_task = asyncio.run(
+                    app.task_store.load_task(entry.assignment.task_id)
+                )
                 assert stored_task.status is TaskStatus.COMPLETED
                 assert stored_task.result["agent_id"] == entry.agent_id
                 assert stored_task.result["contribution"]["contributor_agent_id"] == entry.agent_id
-
-            # Exact replay must reuse the completed CAYU assignments and the
-            # append-only SCC artifact identity, not create duplicate work.
-            replay_receipt = asyncio.run(
-                execute_specification_engineering(
-                    app,
-                    plan,
-                    timeout_seconds=30,
-                    poll_interval_seconds=0.05,
-                )
-            )
-            assert replay_receipt["scc_design_artifact_persisted"] is True
-            assert replay_receipt["scc_design_artifact_readback_verified"] is True
-            assert replay_receipt["scc_design_artifact_id"] == receipt["scc_design_artifact_id"]
-            assert replay_receipt["scc_design_artifact_content_digest_sha256"] == (
-                receipt["scc_design_artifact_content_digest_sha256"]
-            )
-            assert replay_receipt["bundle_digest_sha256"] == receipt["bundle_digest_sha256"]
+                assert stored_task.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
         finally:
             asyncio.run(app.aclose())
         assert worker.poll() is None
 
-    persisted = DesignStandardStore(scc_database).get_artifact(
-        artifact_id=receipt["scc_design_artifact_id"]
-    )
-    assert persisted["project_id"] == project_id
-    assert persisted["artifact_type"] == "REQUIREMENTS_SPECIFICATION"
-    assert persisted["owner_id"] == workload_principal
-    assert persisted["review_status"] == "DRAFT"
-    assert persisted["content_digest_sha256"] == receipt["scc_design_artifact_content_digest_sha256"]
-    assert persisted["evidence_refs"] == receipt["scc_design_artifact_evidence_refs"]
     with sqlite3.connect(scc_database) as connection:
         artifact_count = connection.execute(
             "SELECT COUNT(*) FROM design_artifacts "
             "WHERE project_id=? AND artifact_type='REQUIREMENTS_SPECIFICATION'",
             (project_id,),
         ).fetchone()[0]
-    assert artifact_count == 1
+    assert artifact_count == 0
