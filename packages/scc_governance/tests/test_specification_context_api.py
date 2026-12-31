@@ -247,7 +247,7 @@ def test_workload_cannot_submit_unapproved_artifact_types_or_missing_bundle_dige
     app, project, objective, plan, task = _setup(tmp_path)
     base = {
         "project_id": project.project_id,
-        "artifact_type": "THREAT_MODEL",
+        "artifact_type": "UNAPPROVED_TYPE",
         "content": {"source_bundle_digest_sha256": "a" * 64},
         "evidence_refs": ["evidence:a7:security"],
     }
