@@ -103,7 +103,9 @@ def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
         if not isinstance(evidence, ProjectIntake) or evidence.status is not IntakeStatus.ROUTE_SELECTED:
             raise CanonicalRouteAAdapterError("A2 requires an unambiguous classified ProjectIntake")
         encoded = json.dumps(asdict(evidence), sort_keys=True, separators=(",", ":"), ensure_ascii=False, default=str)
-        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()\n        project_id, request_id, digest
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        project_id, request_id = _validate_scope(evidence.project_id, evidence.request_id)
+        return project_id, request_id, digest
     if stage == 3:
         if not isinstance(evidence, PreliminaryStudyDossier) or not verify_preliminary_study(evidence):
             raise CanonicalRouteAAdapterError("A3 requires a valid preliminary discovery dossier")
@@ -113,11 +115,15 @@ def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
     if stage == 4:
         if not isinstance(evidence, RouteAPrefeasibilityDossier) or not verify_route_a_prefeasibility_dossier(evidence):
             raise CanonicalRouteAAdapterError("A4 requires a valid Route A prefeasibility dossier")
-        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+        project_id, request_id = _validate_scope(evidence.project_id, evidence.request_id)
+        digest = _validate_digest(evidence.digest_sha256, "digest_sha256")
+        return project_id, request_id, digest
     if stage == 5:
         if not isinstance(evidence, FeasibilityDossier) or not verify_feasibility_dossier(evidence):
             raise CanonicalRouteAAdapterError("A5 requires a valid feasibility dossier")
-        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+        project_id, request_id = _validate_scope(evidence.project_id, evidence.request_id)
+        digest = _validate_digest(evidence.digest_sha256, "digest_sha256")
+        return project_id, request_id, digest
     if stage == 6:
         if isinstance(evidence, dict):
             get = evidence.get
@@ -137,7 +143,9 @@ def _validate(stage: int, evidence: Any) -> tuple[str, str, str]:
             raise CanonicalRouteAAdapterError("A7 blueprint is not ready for SCC review")
         if evidence.funding_authorized is not False:
             raise CanonicalRouteAAdapterError("A7 cannot authorize funding or execution")
-        return evidence.project_id, evidence.request_id, evidence.digest_sha256
+        project_id, request_id = _validate_scope(evidence.project_id, evidence.request_id)
+        digest = _validate_digest(evidence.digest_sha256, "digest_sha256")
+        return project_id, request_id, digest
     raise CanonicalRouteAAdapterError("canonical Route A adapter supports A1-A7 only")
 
 
