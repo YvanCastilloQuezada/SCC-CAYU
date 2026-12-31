@@ -139,3 +139,29 @@ This change does not create another worker, queue, store, registry, runtime,
 governance authority or authorization path. It does not change Route A's
 eight-section completeness requirement, and it does not turn phase publication
 into approval or dispatch.
+
+
+## 8. Implementation increment — typed section identity
+
+The following code changes are now present on the PR branch:
+
+- `SpecificationRequirement.section_id` added as an additive typed field.
+- Empty `section_id` is omitted from canonical payloads, preserving legacy
+  contribution v1 digests.
+- The structured CAYU contribution output schema accepts the optional field.
+- Traceability normalization retains requirement-level section identity.
+- Route A/B/C adapter coverage checks now consider explicit requirement
+  `section_id`, falling back to the legacy contribution scope only when the
+  requirement has no explicit section.
+- Route B/C section-specific lookup filters requirements by their effective
+  section rather than assuming one section per specialist contribution.
+- Unit tests cover multiple section identities in one contribution, invalid
+  section identity type and legacy digest compatibility.
+
+This increment does **not** yet implement the trusted SCC phase-scope envelope,
+does not yet change the two-specialist E2E fixtures to provide typed section
+coverage, and does not prove the enterprise publication/readback path. The
+complete-route adapters remain fail-closed. The next required increment is to
+bind the exact required section set and phase identity into the immutable
+Director plan and its digest, then validate the returned contribution against
+that plan before assembly/publication.
