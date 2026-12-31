@@ -75,42 +75,17 @@ async def persist_impact_assessment(
 
     # Idempotencia: rechazar si existe con digest diferente
     try:
-        existing = await artifact_store.read_bytes(artifact_id, max_bytes=1)
-        if existing.metadata.metadata.get('impact_digest_sha256') != assessment.digest_sha256:
+        existing = await artifact_store.read_bytes(artifact_id, max_bytes=1024)
+        stored_digest = existing.metadata.metadata.get('impact_digest_sha256')
+        if stored_digest and stored_digest != assessment.digest_sha256:
             raise ImpactArtifactError(
-                f'Artifact {artifact_id} already exists with different impact digest'
+                f'Artifact {artifact_id} already exists with different impact digest. '
+                f'Stored: {stored_digest}, New: {assessment.digest_sha256}'
             )
     except ImpactArtifactError:
         raise
-    except Exception:
-        pass  # artifact no existe, continuar
-    metadata = await artifact_store.put_bytes(
-        content,
-        artifact_id=artifact_id,
-        filename="impact-assessment.json",
-        content_type="application/json",
-        scope=ArtifactScope.ENVIRONMENT,
-        environment_name=environment_name,
-        agent_name="scc-native-impact-assessment",
-        metadata={
-            "contract": assessment.contract,
-            "project_id": assessment.project_id,
-            "request_id": assessment.request_id,
-            "baseline_version": assessment.baseline_version,
-            "baseline_digest_sha256": assessment.baseline_digest_sha256,
-            "snapshot_id": assessment.snapshot_id,
-            "snapshot_digest_sha256": assessment.snapshot_digest_sha256,
-            "impact_digest_sha256": assessment.digest_sha256,
-            "content_digest_sha256": content_digest,
-            "evidence_status": assessment.evidence_status,
-            "human_review_required": True,
-            "execution_authorized": False,
-            "funding_authorized": False,
-            "external_actions_authorized": False,
-        },
-    )
-    if metadata.id != artifact_id or metadata.size_bytes != len(content):
-        raise ImpactArtifactError("ArtifactStore returned inconsistent P3 metadata")
+    except (FileNotFoundError, KeyError, AttributeError):
+        pass  # artifact no existe o metadata incompleto, continuar
 
     readback = await artifact_store.read_bytes(artifact_id, max_bytes=len(content) + 1)
     if readback.truncated or readback.content != content:
