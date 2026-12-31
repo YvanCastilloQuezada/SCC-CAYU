@@ -32,7 +32,7 @@ printf 'P2_ADAPTER_STATUS=%s\n' "$p2_adapter_status"
 printf 'P2_CATALOG_STATUS=%s\n' "$p2_catalog_status"
 printf 'P2_LIFECYCLE_STATUS=%s\n' "$p2_lifecycle_status"
 
-if [ "$pc0_status" -ne 0 ] || [ "$p1_status" -ne 0 ] || [ "$p2_catalog_status" -ne 0 ] || [ "$p2_lifecycle_status" -ne 0 ]; then
+if [ "$pc0_status" -ne 0 ] || [ "$p1_status" -ne 0 ] || [ "$p2_adapter_status" -ne 0 ] || [ "$p2_catalog_status" -ne 0 ] || [ "$p2_lifecycle_status" -ne 0 ]; then
     printf 'RESULT=FAILED_OR_BLOCKED\n'
 else
     printf 'RESULT=TARGETED_TESTS_PASSED\n'
