@@ -18,12 +18,11 @@ def test_new_project_selects_route_a_and_opportunity_committee():
     assert result.initial_agents == ("sdlc.discovery", "sdlc.customer_discovery")
     assert result.committee_required is True
     assert result.lifecycle_phases == (
-        "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
-        "FACTIBILIDAD", "DECISION_INVERSION_SCC",
-        "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
-        "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
-        "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
-        "VERIFICACION_ACEPTACION_OPERACION",
+        "RECEPCION_CONTINUIDAD", "INVESTIGACION_CLASIFICACION", "DISCOVERY",
+        "PREFACTIBILIDAD", "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+        "DEFINICION_PRODUCTO_REQUISITOS", "SNAPSHOT_AUTORIZACION",
+        "DISPATCH_EJECUCION", "RESULTADOS_EVIDENCIA", "QCID_ACEPTACION",
+        "REPLANIFICACION_CONTINUIDAD",
     )
     assert result.execution_preconditions == (
         "INVESTMENT_DECISION_RECORDED",
