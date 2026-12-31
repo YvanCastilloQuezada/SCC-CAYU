@@ -373,6 +373,12 @@ class SQLiteStore:
                     )
                 conn.commit()
                 return existing_record, False
+            request_id_owner = conn.execute(
+                "SELECT actor_id, idempotency_key FROM intake_requests WHERE request_id=?",
+                (record["request_id"],),
+            ).fetchone()
+            if request_id_owner is not None:
+                raise ConflictError("intake request_id is already bound to another request")
             if record["project_id"] is not None:
                 project = conn.execute(
                     "SELECT project_id FROM projects WHERE project_id=?",
