@@ -326,3 +326,9 @@ __all__ += [
     "ImpactAssessmentError", "ImpactAsset", "ImpactChange", "ImpactAssessmentInput",
     "ImpactAssessment", "build_impact_assessment", "verify_impact_assessment",
 ]
+
+from .impact_route_adapters import (
+    impact_input_from_route_b, impact_input_from_route_c,
+)
+
+__all__ += ["impact_input_from_route_b", "impact_input_from_route_c"]
