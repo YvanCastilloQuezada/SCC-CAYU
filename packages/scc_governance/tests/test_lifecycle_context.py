@@ -475,12 +475,11 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
     def _seed_route_a_specification_scope(self, accepted_through: int):
         database = Path(self.temp.name) / "scc.sqlite3"
         phase_names = [
-            "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
-            "FACTIBILIDAD", "DECISION_INVERSION_SCC",
-            "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
-            "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
-            "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
-            "VERIFICACION_ACEPTACION_OPERACION",
+            "RECEPCION_CONTINUIDAD", "INVESTIGACION_CLASIFICACION", "DISCOVERY",
+            "PREFACTIBILIDAD", "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "SNAPSHOT_AUTORIZACION",
+            "DISPATCH_EJECUCION", "RESULTADOS_EVIDENCIA", "QCID_ACEPTACION",
+            "REPLANIFICACION_CONTINUIDAD",
         ]
         intake = {
             "project_id": self.project.project_id,
@@ -651,12 +650,11 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         self._seed_route_a_specification_scope(accepted_through=5)
         database = Path(self.temp.name) / "scc.sqlite3"
         phase_names = [
-            "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
-            "FACTIBILIDAD", "DECISION_INVERSION_SCC",
-            "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
-            "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
-            "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
-            "VERIFICACION_ACEPTACION_OPERACION",
+            "RECEPCION_CONTINUIDAD", "INVESTIGACION_CLASIFICACION", "DISCOVERY",
+            "PREFACTIBILIDAD", "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "SNAPSHOT_AUTORIZACION",
+            "DISPATCH_EJECUCION", "RESULTADOS_EVIDENCIA", "QCID_ACEPTACION",
+            "REPLANIFICACION_CONTINUIDAD",
         ]
         intake = {
             "project_id": self.project.project_id,
