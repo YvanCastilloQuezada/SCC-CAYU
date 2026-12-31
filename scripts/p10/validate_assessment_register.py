@@ -106,7 +106,7 @@ def validate_register(markdown: str) -> list[str]:
                 )
 
         digest_match = re.search(
-            r"(?:^|\\s)sha256:([0-9a-fA-F]+)(?:$|\\s)", evidence
+            r"(?:^|\s)sha256:([0-9a-fA-F]+)(?:$|\s)", evidence
         )
         if digest_match and len(digest_match.group(1)) != 64:
             errors.append(
