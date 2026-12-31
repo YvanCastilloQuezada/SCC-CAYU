@@ -47,9 +47,7 @@ def validate_register(markdown: str) -> list[str]:
 
     controls = 0
     seen_ids: set[str] = set()
-    for line_number, line in enumerate(
-        lines[header_index + 2 :], header_index + 3
-    ):
+    for line_number, line in enumerate(lines[header_index + 2 :], header_index + 3):
         if not line.startswith("| P10-"):
             continue
         cells = [value.strip() for value in line.strip("|").split("|")]
