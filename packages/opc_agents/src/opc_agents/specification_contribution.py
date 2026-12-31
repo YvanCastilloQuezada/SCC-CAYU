@@ -50,6 +50,7 @@ class SpecificationRequirement:
     migration_steps: tuple[str, ...] = ()
     rollback_steps: tuple[str, ...] = ()
     component_dependency_set_declared: bool = False
+    section_id: str = ""
 
     def __post_init__(self) -> None:
         for field in ("requirement_id", "statement", "requirement_type",
@@ -69,6 +70,9 @@ class SpecificationRequirement:
             )
         if type(self.component_dependency_set_declared) is not bool:
             raise SpecificationContributionError("component_dependency_set_declared must be boolean")
+        if not isinstance(self.section_id, str):
+            raise SpecificationContributionError("section_id must be a string")
+        object.__setattr__(self, "section_id", self.section_id.strip())
 
 
 @dataclass(frozen=True)
