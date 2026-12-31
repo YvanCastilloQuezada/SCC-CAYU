@@ -48,6 +48,7 @@ CONTRIBUTION_OUTPUT_SCHEMA = {
                     "verification_method": {"type": "string", "minLength": 1},
                     "component_refs": {"type": "array", "uniqueItems": True, "items": {"type": "string", "minLength": 1}},
                     "depends_on": {"type": "array", "uniqueItems": True, "items": {"type": "string", "minLength": 1}},
+                    "section_id": {"type": "string", "minLength": 1},
                 },
             },
         },
