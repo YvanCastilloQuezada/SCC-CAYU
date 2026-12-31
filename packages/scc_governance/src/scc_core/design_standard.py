@@ -215,6 +215,27 @@ class DesignStandardStore:
                 snapshot_digest TEXT NOT NULL, result TEXT NOT NULL CHECK(result IN ('ACCEPTED','REJECTED')),
                 evidence_json TEXT NOT NULL, accepted_by TEXT NOT NULL, created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS specification_verification_receipts(
+                receipt_id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL REFERENCES projects(project_id),
+                request_id TEXT NOT NULL,
+                route TEXT NOT NULL CHECK(route IN ('A','B','C')),
+                specification_artifact_id TEXT NOT NULL REFERENCES design_artifacts(artifact_id),
+                verification_plan_digest_sha256 TEXT NOT NULL,
+                receipt_digest_sha256 TEXT NOT NULL,
+                receipt_json TEXT NOT NULL,
+                submitted_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(project_id, request_id, route, specification_artifact_id, verification_plan_digest_sha256)
+            );
+            CREATE INDEX IF NOT EXISTS idx_spec_verification_receipts_project_request
+                ON specification_verification_receipts(project_id, request_id, created_at);
+            CREATE TRIGGER IF NOT EXISTS specification_verification_receipts_no_update
+            BEFORE UPDATE ON specification_verification_receipts
+            BEGIN SELECT RAISE(ABORT, 'specification verification receipts are immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS specification_verification_receipts_no_delete
+            BEFORE DELETE ON specification_verification_receipts
+            BEGIN SELECT RAISE(ABORT, 'specification verification receipts cannot be deleted'); END;
             CREATE TRIGGER IF NOT EXISTS design_artifacts_no_update BEFORE UPDATE ON design_artifacts
             BEGIN SELECT RAISE(ABORT, 'design artifacts are append-only; create a new version'); END;
             CREATE TRIGGER IF NOT EXISTS design_artifacts_no_delete BEFORE DELETE ON design_artifacts
@@ -874,6 +895,96 @@ class DesignStandardStore:
             conn.execute("UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?", (snapshot_id,))
             conn.commit()
             return verification_id
+
+    def record_specification_verification_receipt(
+        self, *, receipt: dict[str, Any], submitted_by: str
+    ) -> dict[str, Any]:
+        """Persist an immutable, idempotent SCC verification receipt."""
+        from .specification_verification_receipt import (
+            compute_receipt_digest_sha256, compute_receipt_idempotency_key,
+            validate_specification_verification_receipt,
+        )
+        principal = _required(submitted_by, "submitted_by")
+        if not isinstance(receipt, dict):
+            raise ValidationError("specification verification receipt must be an object")
+        artifact_id = receipt.get("specification_artifact_id")
+        if not isinstance(artifact_id, str) or not artifact_id.strip():
+            raise ValidationError("specification_artifact_id is required")
+        artifact = self.get_artifact(artifact_id.strip())
+        try:
+            normalized = validate_specification_verification_receipt(receipt, artifact=artifact)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        key = compute_receipt_idempotency_key(normalized)
+        receipt_id = "svr_" + key[:32]
+        digest = compute_receipt_digest_sha256(normalized, submitted_by=principal)
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT receipt_id, receipt_digest_sha256, receipt_json, submitted_by, created_at "
+                "FROM specification_verification_receipts WHERE project_id=? AND request_id=? "
+                "AND route=? AND specification_artifact_id=? AND verification_plan_digest_sha256=?",
+                (normalized["project_id"], normalized["request_id"], normalized["route"],
+                 normalized["specification_artifact_id"], normalized["verification_plan_digest_sha256"]),
+            ).fetchone()
+            if existing is not None:
+                if existing["receipt_digest_sha256"] != digest or existing["submitted_by"] != principal:
+                    conn.rollback()
+                    raise ConflictError("verification receipt idempotency key reused with different content or identity")
+                stored = json.loads(existing["receipt_json"])
+                conn.commit()
+                return {
+                    "receipt_id": existing["receipt_id"], "receipt_digest_sha256": existing["receipt_digest_sha256"],
+                    "submitted_by": existing["submitted_by"], "created_at": existing["created_at"],
+                    "idempotent_replay": True, "receipt": stored,
+                }
+            created_at = utc_now()
+            stored = {
+                **normalized, "receipt_id": receipt_id, "submitted_by": principal,
+                "created_at": created_at, "receipt_digest_sha256": digest,
+            }
+            conn.execute(
+                "INSERT INTO specification_verification_receipts("
+                "receipt_id, project_id, request_id, route, specification_artifact_id, "
+                "verification_plan_digest_sha256, receipt_digest_sha256, receipt_json, submitted_by, created_at"
+                ") VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (receipt_id, normalized["project_id"], normalized["request_id"], normalized["route"],
+                 normalized["specification_artifact_id"], normalized["verification_plan_digest_sha256"],
+                 digest, _json(stored), principal, created_at),
+            )
+            conn.commit()
+        return {
+            "receipt_id": receipt_id, "receipt_digest_sha256": digest, "submitted_by": principal,
+            "created_at": created_at, "idempotent_replay": False, "receipt": stored,
+        }
+
+    def get_specification_verification_receipt(self, *, receipt_id: str) -> dict[str, Any]:
+        """Read back and revalidate one immutable receipt."""
+        from .specification_verification_receipt import (
+            compute_receipt_digest_sha256, validate_specification_verification_receipt,
+        )
+        identifier = _required(receipt_id, "receipt_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT receipt_digest_sha256, receipt_json, submitted_by, created_at "
+                "FROM specification_verification_receipts WHERE receipt_id=?", (identifier,)
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("specification verification receipt not found")
+        stored = json.loads(row["receipt_json"])
+        artifact = self.get_artifact(stored.get("specification_artifact_id", ""))
+        server_fields = {"receipt_id", "submitted_by", "created_at", "receipt_digest_sha256"}
+        body = {key: value for key, value in stored.items() if key not in server_fields}
+        try:
+            normalized = validate_specification_verification_receipt(body, artifact=artifact)
+        except ValueError as exc:
+            raise ValidationError("persisted specification verification receipt failed validation") from exc
+        digest = compute_receipt_digest_sha256(normalized, submitted_by=row["submitted_by"])
+        if digest != row["receipt_digest_sha256"] or stored.get("receipt_digest_sha256") != digest:
+            raise ValidationError("persisted specification verification receipt digest mismatch")
+        if stored.get("submitted_by") != row["submitted_by"] or stored.get("created_at") != row["created_at"]:
+            raise ValidationError("persisted specification verification receipt metadata mismatch")
+        return stored
 
     def get_execution_verification(self, *, verification_id: str) -> dict[str, Any]:
         """Read back one immutable execution verification from canonical SQLite."""

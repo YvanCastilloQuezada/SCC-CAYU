@@ -11,6 +11,8 @@ from opc_agents.specification_contribution import (
 )
 from opc_agents.specification_test_cases import derive_specification_test_cases
 
+PLAN_DIGEST = "a" * 64
+
 
 def make_contribution(route="A", contribution_id="c1"):
     requirement = SpecificationRequirement(
@@ -59,7 +61,7 @@ def build(route="A"):
 def test_bridge_builds_existing_requirements_artifact_payload(route):
     bundle, analysis, cases = build(route)
     payload = build_requirements_artifact_payload(
-        bundle, analysis, cases
+        bundle, analysis, cases, specification_plan_digest_sha256=PLAN_DIGEST
     )
     assert payload.artifact_type == "REQUIREMENTS_SPECIFICATION"
     assert payload.evidence_refs == ("discovery:source-1",)
@@ -67,6 +69,7 @@ def test_bridge_builds_existing_requirements_artifact_payload(route):
         "project_id", "artifact_type", "content", "evidence_refs"
     }
     assert payload.content["source_bundle_digest_sha256"] == bundle.digest_sha256
+    assert payload.content["specification_plan_digest_sha256"] == PLAN_DIGEST
     assert payload.content["verification_status"] == "PLANNED_NOT_EXECUTED"
     assert len(payload.content["planned_verification_cases"]) == 2
 
@@ -76,7 +79,7 @@ def test_bridge_rejects_analysis_from_another_bundle():
     other_bundle, _, _ = build("B")
     with pytest.raises(DesignPackageBridgeError, match="does not match"):
         build_requirements_artifact_payload(
-            bundle, analyze_specification_bundle(other_bundle), cases,
+            bundle, analyze_specification_bundle(other_bundle), cases, specification_plan_digest_sha256=PLAN_DIGEST,
         )
 
 
@@ -84,12 +87,12 @@ def test_bridge_rejects_missing_or_tampered_verification_case():
     bundle, analysis, cases = build()
     with pytest.raises(DesignPackageBridgeError, match="every acceptance criterion"):
         build_requirements_artifact_payload(
-            bundle, analysis, cases[:1]
+            bundle, analysis, cases[:1], specification_plan_digest_sha256=PLAN_DIGEST
         )
     changed = replace(cases[0], contribution_digest_sha256="0" * 64)
     with pytest.raises(DesignPackageBridgeError, match="digest mismatch"):
         build_requirements_artifact_payload(
-            bundle, analysis, (changed, cases[1])
+            bundle, analysis, (changed, cases[1]), specification_plan_digest_sha256=PLAN_DIGEST
         )
 
 
@@ -118,5 +121,5 @@ def test_bridge_rejects_blocked_bundle():
     )
     with pytest.raises(DesignPackageBridgeError, match="blocked"):
         build_requirements_artifact_payload(
-            bundle, analysis, cases
+            bundle, analysis, cases, specification_plan_digest_sha256=PLAN_DIGEST
         )

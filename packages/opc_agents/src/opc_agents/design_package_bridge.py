@@ -40,6 +40,8 @@ def build_requirements_artifact_payload(
     bundle: SpecificationBundle,
     analysis: SpecificationAnalysis,
     test_cases: tuple[SpecificationTestCase, ...],
+    *,
+    specification_plan_digest_sha256: str,
 ) -> DesignPackageArtifactPayload:
     """Build a body for the existing authenticated /v1/design/artifacts endpoint.
 
@@ -57,6 +59,11 @@ def build_requirements_artifact_payload(
         raise DesignPackageBridgeError("analysis does not match the exact specification bundle")
     if analysis.status == "BLOCKED":
         raise DesignPackageBridgeError("blocked specification bundle cannot enter the requirements artifact")
+    if (
+        not isinstance(specification_plan_digest_sha256, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", specification_plan_digest_sha256)
+    ):
+        raise DesignPackageBridgeError("a lowercase specification plan SHA-256 is required")
     if not isinstance(test_cases, tuple) or not test_cases:
         raise DesignPackageBridgeError("planned verification cases are required")
 
@@ -105,6 +112,7 @@ def build_requirements_artifact_payload(
         "request_id": bundle.request_id,
         "route": bundle.route,
         "source_bundle_digest_sha256": bundle.digest_sha256,
+        "specification_plan_digest_sha256": specification_plan_digest_sha256,
         "analysis": asdict(analysis),
         "contributions": [
             item.canonical_payload() for item in bundle.contributions

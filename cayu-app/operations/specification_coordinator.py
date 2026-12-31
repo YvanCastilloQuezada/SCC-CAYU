@@ -252,7 +252,10 @@ def _bundle_payload(
     )
 
     design_artifact = build_requirements_artifact_payload(
-        bundle, analysis, tuple(typed_verification_cases)
+        bundle,
+        analysis,
+        tuple(typed_verification_cases),
+        specification_plan_digest_sha256=plan.digest_sha256,
     )
     design_artifact_request = design_artifact.api_body(bundle.project_id)
 
