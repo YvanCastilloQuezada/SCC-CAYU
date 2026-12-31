@@ -1,0 +1,116 @@
+# P4–P10 implementation reconciliation
+
+**Branch:** `feat/p1-p10-world-class-foundation`  
+**Baseline reviewed:** PR #82 head `75cfae79` (2026-12-31)  
+**Purpose:** record implementation-level disposition of P4–P10 before claiming completion.  
+**Authority:** SCC. **Execution engine:** CAYU 0.28.0. **Persistence:** existing canonical SQLite stores.
+
+This document is an engineering status record, not a certification or a claim that the listed capabilities are complete.
+
+## Executive status
+
+| Workstream | Status | Evidence in this branch | Blocking gap |
+|---|---|---|---|
+| P4 — Active execution recovery | BLOCKED / PARTIAL | Existing CAYU worker lease/reconcile calls and SCC dispatch/receipt correlation | CAYU 0.28.x creation contract does not provide restartable declared tasks with exact operation identity and durable fencing. Do not enable `restart_abandoned` as a substitute. |
+| P5 — Zero Trust security | PARTIAL / NOT ACCEPTABLE FOR PRODUCTION | SCC workload HMAC dispatch client, authorization contracts, security guard, Vault client and secret manager | Vault silently falls back to environment/default values; hard-coded development secrets exist. SecurityGuard is not the authoritative SCC authorization boundary. Rotation/revocation and negative cross-boundary tests are not demonstrated. |
+| P6 — Five GitHub-derived capabilities | PARTIAL | Specification workflows, analysis, test cases, verification, route templates and capability matrix | No single governed capability-consumption path demonstrates all five references end-to-end. Sandbox material is a contract/reference, not an operational sandbox. |
+| P7 — End-to-end observability | PARTIAL | Instrumented Intake/Resolver, OpenTelemetry setup, structlog wrapper and Prometheus metric definitions | The new telemetry helpers are not proven to instrument the complete SCC → CAYU → worker → receipt → SCC reconciliation path. Metric endpoint/exporter wiring and trace propagation across process boundaries need verification. |
+| P8 — Continuous quality engineering | PARTIAL | Existing GitHub Actions test workflow, pytest suites, pre-commit configuration, prompt fixture and SBOM artifacts | CI does not yet establish all security, resilience, prompt-evaluation, SBOM-validation and same-SHA evidence gates. No evidence that all new tools are installed and executed in CI. |
+| P9 — Professional operator experience | NOT IMPLEMENTED (prototype only) | `cockpit/` browser-only prototype and lifecycle views | No authenticated backend integration; displayed source states explicitly say SCC/CAYU are not connected. No governed action or live operational data path. |
+| P10 — Independent maturity evaluation | NOT STARTED | P10 objectives and reference frameworks in the program document | No independent assessor, evidence sampling, control register or reproducible maturity report exists. |
+
+## P4 — Active recovery
+
+The worker code calls CAYU's native `run_task_worker` with lease, abandoned-task reconciliation and restart options. That is not sufficient evidence of safe active recovery.
+
+The existing upstream constraint is material: declared task creation rejects `restartable=True`, while the restart path requires restartable tasks. Do not mutate task state after creation, create a replacement task, bypass the native operation receipt, or invent a parallel worker/store.
+
+**Disposition:** keep active recovery blocked until CAYU provides a versioned native contract that preserves the same task ID, operation digest, journal, receipt, claim generation and fencing semantics while permitting durable restart. Then prove crash/restart, stale-worker rejection, lease expiry, replay and exactly-one-logical-effect in a three-process E2E test.
+
+## P5 — Zero Trust security
+
+The current Vault client is not production-safe:
+- It silently degrades to environment variables after authentication/read failures.
+- The secret manager supplies hard-coded development defaults for database, LLM and JWT secrets.
+- The fallback policy is not tied to an explicit environment/security profile.
+- Error messages are printed directly and may disclose operational details.
+
+The SCC workload identity and exact Snapshot/authorization binding remain the authoritative control plane. The OPC SecurityGuard must not be treated as a replacement for SCC authorization.
+
+**Required correction:** fail closed by default; allow environment fallback only through an explicit development-only policy; reject default secret values in non-development environments; redact errors; test invalid issuer/subject/audience, expiry, replay/JTI, scope mismatch, digest mismatch, revocation and cross-project access. Do not claim Zero Trust complete until these tests exercise the real HTTP/process boundaries.
+
+## P6 — Five capability references
+
+Use the five references as methods and contracts, not as five installed platforms:
+
+1. Spec Kit — SDD, templates, presets and consistency analysis.
+2. Spec Kitty — work packages, traceability, isolation and review.
+3. Docker Sandbox Kit Spec — sandbox capability/security/conformance contracts.
+4. Spec Kit Agent Skills — specify, baseline, clarify, analyze, checklist and converge.
+5. Spec Kit Extensions — impact, compatibility, regression, migration, rollback and change-type workflows.
+
+Existing specification components cover portions of these capabilities. The capability matrix must map each capability to its existing owner, contract, input/output, persisted evidence and conformance test. A reference document or a test fixture alone is not implementation. No new orchestration engine, registry or sandbox runtime is authorized by P6.
+
+## P7 — Observability
+
+The telemetry modules currently provide helper setup and metric definitions. The existence of those modules does not prove complete instrumentation.
+
+Required trace context across process boundaries:
+`request_id → project_id → snapshot_digest → authorization_id → operation_id → task_id → claim_generation → worker_id → receipt_id → reconciliation_id`.
+
+Required checks:
+- Propagate and validate trace/correlation context at SCC/CAYU HTTP boundaries.
+- Instrument real operations, including failures, retries, lease loss and reconciliation.
+- Expose metrics from the actual service process, with bounded-cardinality labels.
+- Ensure logs redact bearer tokens, workload secrets, prompt contents and sensitive payloads.
+- Demonstrate one cross-process trace and one failed/recovered operation with matching identifiers.
+
+## P8 — Continuous quality engineering
+
+The current workflow runs package test suites and a container liveness check. The presence of pre-commit hooks is not evidence that CI executes them. Prompt evaluation and SBOM generation must be deterministic, fail on invalid output and be bound to the tested commit/artifact.
+
+Required gates:
+- Ruff, formatting and type checks on the relevant packages.
+- Unit, contract, integration and targeted multi-process E2E tests.
+- Security negative tests and resilience/fault-injection tests.
+- Prompt evaluation using the exact registered prompt version and digest; no simulated judge result.
+- SPDX and CycloneDX schema validation against the exact build artifact and dependency lockfiles.
+- Publish a test/evidence manifest containing commit SHA, tool versions, commands, exit codes and artifact digests.
+- Treat skipped/xfail tests as non-passing for critical gates.
+
+## P9 — Operator cockpit
+
+The existing cockpit is explicitly a browser-only prototype. It must remain read-only until server-side adapters expose canonical SCC/CAYU data under authenticated identities.
+
+Required increments:
+- Read-only API integration for projects, routes, governance decisions, tasks, workers, receipts, artifacts and audit events.
+- Clear freshness and source indicators; distinguish unavailable from empty.
+- RBAC/ABAC and server-side authorization for every action.
+- Governed action confirmation and immutable audit trail.
+- Accessibility, responsive behavior, error states and operational diagnostics.
+
+Do not add mock data that looks like live production data.
+
+## P10 — Independent maturity assessment
+
+P10 is an assessment deliverable, not a self-awarded badge. Use ISO/IEC 25010, ISO/IEC 27001, ISO/IEC 42001 and NIST SSDF as reference frameworks only; do not imply certification or compliance.
+
+The assessment register must include control ID, criterion, applicability, owner, evidence reference/digest, assessor, result (`DEMONSTRATED`, `PARTIAL`, `NOT_DEMONSTRATED`, `NOT_APPLICABLE`), risk, remediation and reassessment date. Independent review and evidence sampling are required before any maturity claim.
+
+## Immediate execution order
+
+1. P5: remove unsafe default-secret behavior and make fallback explicit and development-only; add negative tests.
+2. P6: complete the capability-to-existing-component traceability matrix and conformance checks.
+3. P7: wire telemetry to real process boundaries and verify correlation without secret leakage.
+4. P8: make CI execute the quality/security/prompt/SBOM gates and bind results to the exact SHA.
+5. P9: define and implement authenticated read-only cockpit adapters before governed actions.
+6. P10: prepare the evidence register only after P4–P9 have objective artifacts.
+7. P4 remains blocked on the upstream CAYU native restartability/fencing contract; continue the contract request and integration design without bypassing it.
+
+## Non-negotiable acceptance rules
+
+- No parallel engine, worker runtime, governance store or authorization authority.
+- No production enablement.
+- No claims of completion based only on filenames, docs, fixtures or historical CI.
+- No reuse of CI results from a different commit SHA.
+- All changes require focused positive and negative tests, readback where persistence applies, and updated documentation.
