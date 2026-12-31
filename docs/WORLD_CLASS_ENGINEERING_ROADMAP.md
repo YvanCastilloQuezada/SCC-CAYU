@@ -266,3 +266,12 @@ The P7 increment at commit `7d4141ebeeccfa0c79ebcb75a6ebce89b8a14409` has two pu
 The CAYU application already constructs its configured OpenTelemetry event sink through `cayu-app/configuration/runtime.py`, and the native specification workers are separate process entrypoints. The current repository code inspected for this checkpoint does not yet establish W3C context extraction at the SCC WSGI boundary or propagation into the native CAYU worker task execution context. Adding a second telemetry subsystem or putting trace identifiers into governance authorization fields would violate the architecture boundary. The next P7 increment must use the existing CAYU/OpenTelemetry runtime and preserve trace metadata as non-authoritative context; implement only after the native task/worker context contract is verified and covered by process-level tests.
 
 P8 secret scanning and SBOM validation remain NOT_DEMONSTRATED. They are not inferred from the successful SAST/SCA workflow.
+
+
+## 13. P8–P10 implementation checkpoint — 2026-12-31
+
+- **P8 PARTIAL:** `.github/workflows/p8-quality.yml` adds Ruff lint/format, prompt-contract tests and build-bound CycloneDX generation/schema validation. First run `52998223221` failed before SBOM validation because the referenced GitHub Action repository could not be resolved. The workflow was corrected in `80957a091e98c7f45b624b54153e1919e4198fb2`; exact-head success is pending. Secret scanning, coverage baseline and evidence manifest are still open. The existing prompt evaluator is simulated and is not accepted as live model evaluation.
+- **P9 NOT DEMONSTRATED:** `docs/P9_COCKPIT_AUTHENTICATED_READ_ONLY_CONTRACT.md` now specifies safe integration. The existing cockpit remains browser-only and disconnected. Authenticated server-side adapters and negative authorization tests have not been implemented.
+- **P10 PREPARED / NOT ASSESSED:** `docs/P10_INDEPENDENT_MATURITY_ASSESSMENT_REGISTER.md` establishes a control register and sampling protocol. Independent assessor and evidence sampling are absent. No maturity or certification claim is made.
+
+The three workstreams are not closed. Continue implementation and same-HEAD validation; do not proceed to the full P1–P10 E2E acceptance run until P8/P9 gates and their required dependencies are implemented. P10's independent assessment may run only after objective P1–P9 evidence is available.
