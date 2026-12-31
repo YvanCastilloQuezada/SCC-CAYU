@@ -8,13 +8,9 @@ concurrency:
 
 on:
   pull_request:
-    paths-ignore:
-      - '**/*.md'
     branches: [main, feature/opc-agent-catalog-v1, 'integration/**', 'architecture/**', 'feat/**']
   workflow_dispatch:
   push:
-    paths-ignore:
-      - '**/*.md'
     # Feature branches with an open PR are validated by pull_request only.
     # Keep push CI for main and the standalone CAYU E2E branch.
     branches: [main, feature/cayu-app-e2e]
