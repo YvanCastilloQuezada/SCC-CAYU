@@ -74,7 +74,7 @@ def test_request_cannot_reference_unknown_project(tmp_path) -> None:
 def test_request_id_collision_does_not_overwrite_existing_record(tmp_path) -> None:
     store = SQLiteStore(tmp_path / "scc.sqlite3")
     store.receive_intake_request(request())
-    with pytest.raises(Exception):
+    with pytest.raises(ConflictError, match="request_id is already bound"):
         store.receive_intake_request(
             request(request_id="req-001", idempotency_key="client-002")
         )
