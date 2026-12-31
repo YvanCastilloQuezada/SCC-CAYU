@@ -295,8 +295,9 @@ def _valid_a6_scc_envelope():
         "request_id": request_id,
         "route_id": "A",
         "route_phase_id": "A6",
-        "route_phase_name": "DEFINICION_PRODUCTO_REQUISITOS",
+        "route_phase_name": "DECISION_INVERSION_SCC",
         "lifecycle_stage_id": "DEFINICION",
+        "phase_identity": {"phase_id": "route_a.canonical.a6.v1", "sequence_id": "route_a.canonical.v1", "route": "A", "stage": 6, "generation": "canonical"},
         "intake": intake,
         "intake_digest_sha256": _digest(intake),
         "route_progress": progress,
@@ -386,7 +387,8 @@ def test_scc_handoff_rejects_unknown_or_historical_phase_scope():
 def test_a7_publication_persists_three_typed_drafts_with_exact_scc_context():
     envelope = _valid_a6_scc_envelope()
     envelope["route_phase_id"] = "A7"
-    envelope["route_phase_name"] = "DISENO_UX_UI_ARQUITECTURA"
+    envelope["route_phase_name"] = "DEFINICION_PRODUCTO_REQUISITOS"
+    envelope["phase_identity"] = {"phase_id": "route_a.canonical.a7.v1", "sequence_id": "route_a.canonical.v1", "route": "A", "stage": 7, "generation": "canonical"}
     progress = envelope["route_progress"]
     progress_body = dict(progress)
     progress_body.pop("progress_digest")
