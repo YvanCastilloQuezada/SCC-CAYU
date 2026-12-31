@@ -149,6 +149,9 @@ class SpecificationContribution:
         for requirement in payload["requirements"]:
             if not requirement.get("component_dependency_set_declared", False):
                 requirement.pop("component_dependency_set_declared", None)
+            # Additive section identity must not change legacy v1 digests.
+            if not requirement.get("section_id", ""):
+                requirement.pop("section_id", None)
         return payload
 
     @property
