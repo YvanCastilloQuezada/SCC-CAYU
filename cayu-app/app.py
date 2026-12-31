@@ -35,6 +35,7 @@ from operations.specification_service import (
     compile_and_execute_specification_engineering_from_scc,
     execute_specification_engineering,
     execute_and_reconcile_specification_verifications,
+    execute_and_reconcile_specification_verifications_from_scc,
     publish_a7_specification_artifacts_from_scc,
 )
 from policies.context import build_tool_result_projection_policy

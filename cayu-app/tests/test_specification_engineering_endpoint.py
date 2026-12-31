@@ -9,6 +9,7 @@ from fastapi import HTTPException
 
 from integrations.http.specification_engineering import (
     handle_scc_specification_engineering,
+    handle_scc_specification_verification_execution,
 )
 
 
@@ -119,3 +120,107 @@ def test_happy_path_delegates_and_keeps_governance(monkeypatch):
     assert result["execution_authorized"] is False
     assert result["scc_review_status"] == "PENDING_SCC_REVIEW"
     assert isinstance(calls["kwargs"]["sections"][0], FakeSection)
+
+
+def _verification_payload(**overrides):
+    base = {
+        "project_id": "project-001",
+        "request_id": "request-001",
+        "route": "A",
+        "specification_artifact_id": "artifact-001",
+    }
+    base.update(overrides)
+    return base
+
+
+def test_verification_execution_endpoint_requires_machine_token(monkeypatch):
+    monkeypatch.delenv("CAYU_SCC_DISPATCH_TOKEN", raising=False)
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(handle_scc_specification_verification_execution(
+            object(), _verification_payload(), _request("Bearer whatever")))
+    assert exc.value.status_code == 503
+
+
+def test_verification_execution_endpoint_rejects_wrong_machine_token(monkeypatch):
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "secret-token")
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(handle_scc_specification_verification_execution(
+            object(), _verification_payload(), _request("Bearer wrong")))
+    assert exc.value.status_code == 401
+
+
+def test_verification_execution_endpoint_rejects_client_supplied_plan(monkeypatch):
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "secret-token")
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(handle_scc_specification_verification_execution(
+            object(),
+            _verification_payload(planned_verification_cases=[{"test_case_id": "forged"}]),
+            _request("Bearer secret-token"),
+        ))
+    assert exc.value.status_code == 422
+    assert "planned_verification_cases" in exc.value.detail
+
+
+def test_verification_execution_endpoint_delegates_using_scc_artifact_identity(monkeypatch):
+    import operations.specification_service as svc
+    import opc_agents.scc_dispatch as dispatch
+
+    fake_client = object()
+    calls = {}
+
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "secret-token")
+    monkeypatch.setattr(
+        dispatch.SCCDispatchClient,
+        "from_environment",
+        classmethod(lambda cls: fake_client),
+    )
+
+    async def fake_execute(app, **kwargs):
+        calls["app"] = app
+        calls["kwargs"] = kwargs
+        return {"receipt": {"contract": "scc.specification.verification-execution-receipt.v1"}}
+
+    monkeypatch.setattr(
+        svc, "execute_and_reconcile_specification_verifications_from_scc", fake_execute
+    )
+    app = object()
+    result = asyncio.run(handle_scc_specification_verification_execution(
+        app,
+        _verification_payload(timeout_seconds=90, poll_interval_seconds=0.5),
+        _request("Bearer secret-token"),
+    ))
+    assert result["receipt"]["contract"] == "scc.specification.verification-execution-receipt.v1"
+    assert calls["app"] is app
+    assert calls["kwargs"]["project_id"] == "project-001"
+    assert calls["kwargs"]["request_id"] == "request-001"
+    assert calls["kwargs"]["route"] == "A"
+    assert calls["kwargs"]["specification_artifact_id"] == "artifact-001"
+    assert calls["kwargs"]["scc_client"] is fake_client
+    assert calls["kwargs"]["timeout_seconds"] == 90.0
+    assert calls["kwargs"]["poll_interval_seconds"] == 0.5
+
+
+def test_verification_execution_endpoint_maps_missing_real_probe_configuration_to_503(monkeypatch):
+    import operations.specification_service as svc
+    import opc_agents.scc_dispatch as dispatch
+
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "secret-token")
+    monkeypatch.setattr(
+        dispatch.SCCDispatchClient,
+        "from_environment",
+        classmethod(lambda cls: object()),
+    )
+
+    async def missing_probe_config(*args, **kwargs):
+        raise svc.SpecificationVerificationConfigurationError(
+            "real SCC_SPECIFICATION_VERIFICATION_PROBES_JSON configuration is required"
+        )
+
+    monkeypatch.setattr(
+        svc, "execute_and_reconcile_specification_verifications_from_scc",
+        missing_probe_config,
+    )
+    with pytest.raises(HTTPException) as exc:
+        asyncio.run(handle_scc_specification_verification_execution(
+            object(), _verification_payload(), _request("Bearer secret-token")))
+    assert exc.value.status_code == 503
