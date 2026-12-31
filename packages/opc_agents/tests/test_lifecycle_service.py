@@ -23,6 +23,7 @@ class Dossier:
 class Review:
     decision: str = "APPROVED"
     valid: bool = True
+    review_id: str = "REV-001"
 
 
 @pytest.fixture
