@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 import hashlib
 import json
+import re
 from typing import Any
 
 from opc_agents.agent_director import AgentDirector, ProjectContext
@@ -89,6 +90,108 @@ async def execute_specification_engineering(
     return receipt
 
 
+class SpecificationVerificationConfigurationError(SpecificationCoordinationError):
+    """Required real service-contract runner configuration is unavailable."""
+
+
+async def load_specification_publication_receipt_from_scc(
+    scc_client: Any,
+    *,
+    specification_artifact_id: str,
+    project_id: str,
+    request_id: str,
+    route: str,
+) -> dict[str, Any]:
+    """Reconstruct the verification plan only from authenticated SCC artifact readback."""
+    for field, value in (
+        ("specification_artifact_id", specification_artifact_id),
+        ("project_id", project_id),
+        ("request_id", request_id),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            raise SpecificationCoordinationError(f"{field} must be non-empty")
+    if route not in {"A", "B", "C"}:
+        raise SpecificationCoordinationError("specification route must be A, B or C")
+    reader = getattr(scc_client, "get_design_artifact", None)
+    if not callable(reader):
+        raise SpecificationCoordinationError("SCC client must support authenticated design artifact readback")
+    try:
+        artifact = await reader(specification_artifact_id)
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"SCC specification artifact readback failed: {type(exc).__name__}"
+        ) from exc
+    if not isinstance(artifact, Mapping):
+        raise SpecificationCoordinationError("SCC specification artifact readback is invalid")
+    content = artifact.get("content")
+    content_digest = artifact.get("content_digest_sha256")
+    evidence_refs = artifact.get("evidence_refs")
+    if (
+        artifact.get("artifact_id") != specification_artifact_id
+        or artifact.get("project_id") != project_id
+        or artifact.get("artifact_type") != "REQUIREMENTS_SPECIFICATION"
+        or artifact.get("review_status") != "DRAFT"
+        or not isinstance(content, dict)
+        or not isinstance(content_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", content_digest)
+        or _canonical_digest(content) != content_digest
+        or not isinstance(evidence_refs, list)
+        or not evidence_refs
+        or not all(isinstance(item, str) and item.strip() for item in evidence_refs)
+    ):
+        raise SpecificationCoordinationError(
+            "SCC specification artifact identity, DRAFT state, evidence or content digest is invalid"
+        )
+    bundle_digest = content.get("source_bundle_digest_sha256")
+    plan_digest = content.get("specification_plan_digest_sha256")
+    cases_raw = content.get("planned_verification_cases")
+    if (
+        content.get("contract") != "scc.design-package.requirements-from-opc.v1"
+        or content.get("project_id") != project_id
+        or content.get("request_id") != request_id
+        or content.get("route") != route
+        or not isinstance(bundle_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", bundle_digest)
+        or not isinstance(plan_digest, str)
+        or not re.fullmatch(r"[0-9a-f]{64}", plan_digest)
+        or not isinstance(cases_raw, list)
+        or not cases_raw
+    ):
+        raise SpecificationCoordinationError(
+            "SCC specification artifact does not contain the exact planned verification scope"
+        )
+    try:
+        planned_cases = tuple(SpecificationTestCase(**item) for item in cases_raw)
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"SCC persisted verification cases are invalid: {type(exc).__name__}"
+        ) from exc
+    if any(
+        (case.project_id, case.request_id, case.route) != (project_id, request_id, route)
+        for case in planned_cases
+    ):
+        raise SpecificationCoordinationError(
+            "SCC persisted verification cases cross project/request/route boundaries"
+        )
+    assignments = build_service_contract_runner_assignments(planned_cases)
+    return {
+        "contract": "scc.specification.publication-receipt.v1",
+        "project_id": project_id,
+        "request_id": request_id,
+        "route": route,
+        "plan_digest_sha256": plan_digest,
+        "bundle_digest_sha256": bundle_digest,
+        "scc_design_artifact_id": specification_artifact_id,
+        "scc_design_artifact_content_digest_sha256": content_digest,
+        "scc_design_artifact_evidence_refs": list(evidence_refs),
+        "scc_design_artifact_persisted": True,
+        "scc_design_artifact_readback_verified": True,
+        "planned_verification_cases": list(cases_raw),
+        "runner_assignments": assignments,
+        "verification_case_count": len(planned_cases),
+    }
+
+
 async def execute_and_reconcile_specification_verifications(
     app: Any,
     publication_receipt: Mapping[str, Any],
@@ -126,7 +229,7 @@ async def execute_and_reconcile_specification_verifications(
         for runner_id in expected_assignments.values():
             registry.resolve(runner_id)
     except Exception as exc:
-        raise SpecificationCoordinationError(
+        raise SpecificationVerificationConfigurationError(
             "real SCC_SPECIFICATION_VERIFICATION_PROBES_JSON configuration is required "
             "for every planned runner; no verification tasks were enqueued"
         ) from exc
@@ -137,6 +240,35 @@ async def execute_and_reconcile_specification_verifications(
         planned_cases,
         runner_ids_by_case=expected_assignments,
         publication_receipt=publication_receipt,
+        scc_client=client,
+        timeout_seconds=timeout_seconds,
+        poll_interval_seconds=poll_interval_seconds,
+    )
+
+
+async def execute_and_reconcile_specification_verifications_from_scc(
+    app: Any,
+    *,
+    project_id: str,
+    request_id: str,
+    route: str,
+    specification_artifact_id: str,
+    scc_client: Any | None = None,
+    timeout_seconds: float = 3600.0,
+    poll_interval_seconds: float = 0.25,
+) -> dict[str, Any]:
+    """Load the authoritative DRAFT artifact from SCC, then execute and persist evidence."""
+    client = scc_client if scc_client is not None else SCCDispatchClient.from_environment()
+    publication_receipt = await load_specification_publication_receipt_from_scc(
+        client,
+        specification_artifact_id=specification_artifact_id,
+        project_id=project_id,
+        request_id=request_id,
+        route=route,
+    )
+    return await execute_and_reconcile_specification_verifications(
+        app,
+        publication_receipt,
         scc_client=client,
         timeout_seconds=timeout_seconds,
         poll_interval_seconds=poll_interval_seconds,
@@ -668,5 +800,8 @@ __all__ = [
     "compile_and_execute_specification_engineering_from_scc",
     "execute_specification_engineering",
     "execute_and_reconcile_specification_verifications",
+    "execute_and_reconcile_specification_verifications_from_scc",
+    "load_specification_publication_receipt_from_scc",
+    "SpecificationVerificationConfigurationError",
     "publish_a7_specification_artifacts_from_scc",
 ]
