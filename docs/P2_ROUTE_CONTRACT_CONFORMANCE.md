@@ -77,3 +77,37 @@ This is a targeted verification script. It does not run the full repository suit
 - A canonical A8–A12 dedicated gate catalogue and protection: present; tests pending.
 - A canonical A1–A7 adapter to historical A dossier/review slots: **OPEN GAP**.
 - P2 overall: **IN PROGRESS — NOT ACCEPTED** until the A1–A7 semantic bridge, targeted tests and required CI are complete.
+
+
+## Canonical Route A A1-A7 adapter — implementation increment
+
+The semantic bridge is now implemented in
+`packages/opc_agents/src/opc_agents/canonical_route_a_adapter.py`.
+
+It binds the canonical phases to existing domain evidence contracts:
+
+| Canonical phase | Bound evidence contract | Validation boundary |
+|---|---|---|
+| A1 Reception and continuity | Durable SCC intake request | RECEIVED record, payload digest, execution_authorized=false |
+| A2 Research and classification | ProjectIntake | Route selected without unresolved classification |
+| A3 Discovery | PreliminaryStudyDossier | Existing preliminary-study integrity verifier |
+| A4 Prefeasibility | RouteAPrefeasibilityDossier | Existing Route A prefeasibility integrity verifier |
+| A5 Feasibility | FeasibilityDossier | Existing feasibility integrity verifier |
+| A6 SCC decision | Exact SCC governance decision | Human actor, APPROVED decision, request/project and dossier digest |
+| A7 Definition and planning | ProductBlueprint | Typed blueprint, review-ready status, no funding authorization |
+
+The adapter returns a typed evidence envelope with canonical phase ID,
+project/request scope, source contract and digest. It does not write lifecycle
+transitions, make SCC decisions, authorize funding, authorize dispatch, or
+create a parallel ledger. Historical A ordinal contracts remain intact and
+separate; semantic equivalence is not inferred from matching stage numbers.
+
+Focused tests were added in
+`packages/opc_agents/tests/test_canonical_route_a_adapter.py`, and the
+catalogue now marks A1-A7 as bound to the canonical adapter rather than
+`UNRECONCILED`. The catalogue test was updated accordingly.
+
+**Verification status:** implementation and test code are committed to the PR
+branch. Runtime tests and CI for the resulting HEAD must pass before P2 can be
+accepted. In particular, the A1-A7 typed evidence adapters must be exercised
+against representative valid domain objects, not only their catalogue entries.
