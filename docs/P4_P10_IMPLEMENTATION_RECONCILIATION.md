@@ -115,3 +115,27 @@ The assessment register must include control ID, criterion, applicability, owner
 - No claims of completion based only on filenames, docs, fixtures or historical CI.
 - No reuse of CI results from a different commit SHA.
 - All changes require focused positive and negative tests, readback where persistence applies, and updated documentation.
+
+## 10. Revisión adicional P5/P7 — 2026-12-31
+
+### P5 — límite de integración de secretos
+
+Se inspeccionaron `packages/opc_agents/src/opc_agents/security/vault_client.py`, `secret_manager.py`, `cayu-app/configuration/settings.py` y `cayu-app/configuration/providers.py`.
+
+Hallazgo: el VaultClient de OPC es fail-closed, pero CAYU resuelve actualmente sus credenciales de proveedor a través de sus funciones de configuración nativas (`configured_chat_api_key`, `configured_openai_api_key`, `configured_anthropic_api_key`, `configured_gateway_api_key`, `configured_ik_llama_api_key`, etc.). No se encontró evidencia de que `SecretManager` sea el proveedor de esas funciones. Por tanto, la corrección del VaultClient no demuestra que los secretos usados por el runtime CAYU estén gobernados por Vault.
+
+Decisión: no acoplar por suposición ni cambiar el contrato de proveedores CAYU. Antes de integrar, se necesita un contrato explícito de resolución de secretos que preserve precedencia, compatibilidad de desarrollo y fail-closed en despliegue, seguido de pruebas de configuración y de proveedor. Hasta entonces P5 sigue parcial.
+
+### P7 — telemetría existente y brecha de propagación
+
+Se inspeccionaron `packages/opc_agents/src/opc_agents/telemetry/tracer.py`, `logging.py`, `metrics.py` y `tests/test_telemetry.py`.
+
+Capacidades existentes: proveedor OpenTelemetry con exportador de consola o OTLP; logging estructurado con inclusión condicional de trace_id/span_id; contadores e histogramas Prometheus para intake y resolución.
+
+Brecha: los tests existentes ejercitan IntakeAnalyzer y GlobalResolver, no la cadena empresarial SCC → CAYU → worker → receipt → reconciliación. El módulo de métricas expone etiquetas recommendation, anomaly_type y severity; no se ha demostrado un control de cardinalidad para valores de esas etiquetas. Tampoco se ha verificado propagación de contexto W3C a través de las llamadas HTTP entre procesos.
+
+Decisión: P7 permanece parcial. No añadir otro runtime de observabilidad. El siguiente incremento debe instrumentar los límites HTTP y operaciones ya existentes, propagar trace context y correlacionar los identificadores de negocio sin convertir project_id, request_id, task_id o receipt_id en etiquetas Prometheus de alta cardinalidad.
+
+### Estado de validación
+
+Los cambios P6 y sus pruebas se encuentran en la rama de la PR #82. La ejecución de CI asociada al HEAD anterior estaba pendiente; no se debe presentar como verde. Esta revisión P5/P7 es análisis estático de los archivos citados y no sustituye ejecución de pruebas.
