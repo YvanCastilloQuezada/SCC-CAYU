@@ -79,7 +79,7 @@ def test_dependency_cycle_fails_closed():
 
 def test_snapshot_binding_requires_exact_digest_pair():
     data = replace(sample(), snapshot_id="snapshot-1")
-    with pytest.raises(ImpactAssessmentError, match="Snapshot digest"):
+    with pytest.raises(ImpactAssessmentError, match="snapshot digest"):
         build_impact_assessment(data)
 
 
