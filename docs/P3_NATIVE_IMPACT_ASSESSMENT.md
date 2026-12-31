@@ -74,3 +74,40 @@ This increment closes the SCC-side contract and provenance resolver only. The Ro
 
 `packages/scc_governance/tests/test_impact_inventory.py` covers approved-only resolution, project scope, exact revision/digest/approval lineage, missing inventory, unsupported version, invalid criticality, unknown dependencies, missing owner and duplicate asset IDs. Execution remains pending until the branch is checked out and the focused tests are run.
 
+
+## Publicación durable del informe P3 — 2026-12-30
+
+Se añadió `opc_agents.impact_artifacts.persist_impact_assessment` como adaptador
+de publicación hacia el ArtifactStore de CAYU 0.28.0 ya existente. No crea
+tablas, bases de datos ni un registro de artefactos paralelo.
+
+El adaptador:
+- verifica el digest del informe P3 antes de publicarlo;
+- serializa un payload JSON canónico;
+- deriva una identidad estable de proyecto, solicitud y baseline;
+- publica `impact-assessment.json` en el ArtifactStore configurado;
+- lee el artefacto de vuelta y compara bytes, SHA-256, identidad, digest P3
+  y digest del baseline;
+- mantiene explícitamente desactivadas las autorizaciones de ejecución,
+  financiación y acciones externas.
+
+La publicación repetida del mismo informe debe ser idempotente. Un informe
+distinto para la misma identidad de proyecto/solicitud/baseline no debe
+sobrescribir la evidencia previa; el ArtifactStore debe rechazar el conflicto.
+
+**Límite de gobierno:** la publicación en ArtifactStore no equivale a aprobación
+SCC ni a aceptación QCID. El resultado devuelto contiene `readback_verified`,
+pero `evidence_status` sigue siendo `REFERENCED_NOT_VERIFIED`: las referencias
+de evidencia del análisis no se convierten en evidencia verificada por el mero
+hecho de guardar el informe. La futura integración QCID deberá registrar la
+referencia y digest del artefacto en el `QualityDirectorStore` canónico y
+conservar la revisión humana como decisión separada.
+
+Pruebas añadidas en `packages/opc_agents/tests/test_impact_artifacts.py`:
+- publicación y readback exacto;
+- reintento idéntico;
+- conflicto al intentar reemplazar contenido bajo la misma identidad.
+
+Estado: código y pruebas publicados; ejecución local/CI pendiente. No declarar
+P3 completo hasta que las pruebas específicas pasen y el registro QCID quede
+integrado con el flujo real de revisión.
