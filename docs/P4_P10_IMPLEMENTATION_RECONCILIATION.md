@@ -174,3 +174,35 @@ The stale coordinator docstring was corrected in commit
 was added in commit `db933c365b5bd26366a4bc09509211e3f664ef97`.
 These commits are newer than the failed run and have not yet been validated
 by CI. Do not reuse the earlier run as evidence for the newer HEAD.
+
+
+## 12. P8–P10 implementation increment — 2026-12-31
+
+### P8 — Continuous quality engineering
+
+Added `.github/workflows/p8-quality.yml` with two isolated gates:
+- Static quality: Ruff lint and format checks over SCC governance, OPC Agents and CAYU; prompt policy/registry contract tests run from the locked OPC environment.
+- Supply-chain evidence: CycloneDX SBOM generation from the checked-out source and validation against the official CycloneDX 1.6 JSON schema; the SBOM is retained as a SHA-named workflow artifact.
+
+The first run exposed an invalid third-party validation action reference during job setup. That was a workflow integration defect, not a source vulnerability. The action was replaced with schema validation using the official CycloneDX JSON schema. The corrected workflow has not yet produced a successful exact-HEAD run. Ruff lint/format are new gates and may expose existing debt; their result must be inspected and remediated rather than bypassed.
+
+The existing `scripts/evaluate_prompts.py` is explicitly unsuitable as an acceptance gate: its own implementation states that the analyzer response is simulated and does not inject the registered prompt into a live model. It must not be treated as real prompt evaluation. P8 therefore gates prompt contract tests only; real provider evaluation remains separate until a live provider and reproducible evaluator are configured.
+
+**Status: PARTIAL.** New gates are committed; exact-HEAD successful execution, secret scanning, coverage baseline and evidence manifest remain outstanding.
+
+### P9 — Operator cockpit
+
+Added `docs/P9_COCKPIT_AUTHENTICATED_READ_ONLY_CONTRACT.md`. It defines canonical SCC/CAYU resource projections, freshness semantics, service identity, project-scope authorization, redaction, bounded pagination and negative tests. The existing browser-only cockpit remains disconnected. No unauthenticated adapter or mock live data was introduced.
+
+**Status: CONTRACT PREPARED / IMPLEMENTATION NOT DEMONSTRATED.** Server-side authenticated adapters, canonical readback, UI freshness/error states and authorization tests remain outstanding. P9 is not complete.
+
+### P10 — Independent maturity assessment
+
+Added `docs/P10_INDEPENDENT_MATURITY_ASSESSMENT_REGISTER.md` with control IDs, criteria, framework references, owners, evidence/digest slots, assessor, disposition, risk, remediation and reassessment date. It explicitly prohibits self-assessment claims and unsupported certification/compliance statements.
+
+**Status: PREPARED / NOT ASSESSED.** No independent assessor is appointed and evidence sampling has not started. A signed independent report remains required.
+
+### Exact-head evidence checkpoint
+
+Implementation commit: `c4493d4d090ce297c703774d506ba8f74a2dfac3`; workflow correction commit: `80957a091e98c7f45b624b54153e1919e4198fb2`.
+The initial P8 run `52998223221` failed during SBOM job setup because the referenced validation action could not be resolved. The workflow was corrected afterward. The corrected exact-head P8 and full test/security workflows must complete before any P8 pass is claimed. No full P1–P10 run has been executed or certified.
