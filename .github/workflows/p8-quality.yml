@@ -56,11 +56,23 @@ jobs:
           output-file: sbom/p8-scc-cayu.cdx.json
           format: cyclonedx-json
 
-      - name: Validate CycloneDX document
-        uses: CycloneDX/gh-action-validate-sbom@v1
-        with:
-          sbom: sbom/p8-scc-cayu.cdx.json
-          fail-on-errors: true
+      - name: Validate CycloneDX document against the official schema
+        run: |
+          python -m pip install --disable-pip-version-check jsonschema
+          curl --fail --silent --show-error --location \\
+            https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.6.schema.json \\
+            --output /tmp/cyclonedx-bom-1.6.schema.json
+          python - <<'PY'
+          import json
+          from jsonschema import Draft202012Validator
+          with open('/tmp/cyclonedx-bom-1.6.schema.json', encoding='utf-8') as stream:
+              schema = json.load(stream)
+          with open('sbom/p8-scc-cayu.cdx.json', encoding='utf-8') as stream:
+              document = json.load(stream)
+          Draft202012Validator.check_schema(schema)
+          Draft202012Validator(schema).validate(document)
+          print('CycloneDX SBOM conforms to the official 1.6 JSON schema')
+          PY
 
       - name: Retain exact-SHA SBOM
         if: always()
