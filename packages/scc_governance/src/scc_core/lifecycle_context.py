@@ -164,7 +164,7 @@ class LifecycleContextAssembler:
         )
         route = intake["route_id"]
         phase_by_route = {
-            "A": "ESPECIFICACION_LINEA_BASE",
+            "A": "SNAPSHOT_AUTORIZACION",
             "B": "ARQUITECTURA_PLAN_OBJETIVO",
             "C": "DESIGN_PACKAGE_BASELINE_INTEGRADA",
         }
