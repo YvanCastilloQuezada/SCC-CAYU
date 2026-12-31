@@ -2919,3 +2919,33 @@ Solo después de que CAYU 0.28.x exponga y pruebe ese contrato:
 - No habilitar producción, Snapshot, autorización ni aceptación SCC como consecuencia de esta extensión.
 
 **Estado:** GAP CONTRACTUAL UPSTREAM — abierto. No hay evidencia en esta revisión de que CAYU 0.28.0 proporcione el contrato requerido. El siguiente trabajo de implementación debe realizarse en el repositorio upstream de CAYU o en una versión contractual compatible; SCC-CAYU debe consumirla, no parchear su semántica desde el adaptador.
+
+
+---
+
+## 18. Revisión del contrato upstream CAYU — 2026-12-31
+
+La sección 17 se precisa con inspección directa del repositorio upstream `cayu-dev/cayu`, commit `91812190ec5058a1548cf55b998fc50c682669f3`.
+
+### Evidencia upstream observada
+
+- `pyproject.toml` en ese commit declara CAYU **0.37.0**.
+- `src/cayu/tasks/creation.py` define `TaskCreate.restartable`, `max_restarts` y valida que una tarea restartable sea un trabajo raíz ordinario no adjunto, sin parent, retry series ni work contract.
+- La guía `src/cayu/guides/lost-worker.md` documenta recuperación tras pérdida de worker, requeue al detenerse, fencing de leases y reconciliación de tareas abandonadas, con requisitos de worker único o evidencia de salida.
+- Pero `src/cayu/tasks/operations.py`, función `creation_operation_digest()`, rechaza explícitamente `request.restartable` junto con session, parent, work contract, schedule/retry y otros campos, con el error `Declared creation must create a fresh ordinary root task.`
+- El mismo módulo define `TaskCreationOperation` como contrato de creación declarada con identidad estable y digest de operación.
+
+### Conclusión corregida
+
+No es correcto afirmar que CAYU upstream carece de recuperación de workers. La capacidad existe en su API general. El bloqueo concreto es que **la creación declarada e idempotente mediante TaskCreationOperation excluye restartable**. Cambiar SCC-CAYU de 0.28.0 a 0.37.0, por sí solo, no elimina esta incompatibilidad: el código inspeccionado en 0.37.0 conserva la restricción.
+
+No activar `restartable=True` en `TaskCreationOperation`, no reemplazar la creación declarada por `create_task` sin el recibo idempotente requerido y no alterar internals de CAYU. El cambio correcto debe ser un contrato upstream explícito que permita asociar una política de recuperación tipada/versionada a la creación declarada y que la incluya en el digest, recibo y persistencia atómica. Debe conservar los límites de seguridad de reconciliación/fencing documentados por CAYU.
+
+### Impacto en la E2E
+
+1. El E2E nominal SCC HTTP + CAYU HTTP + worker nativo + ArtifactStore puede avanzar sin esperar la capacidad de recuperación activa, siempre que use el contrato de creación soportado y pruebe la inferencia real.
+2. La prueba de crash/restart de worker con la misma TaskCreationOperation permanece bloqueada hasta que exista contrato upstream compatible.
+3. El E2E nominal no debe etiquetarse como E2E empresarial completa si el criterio de aceptación incluye recuperación activa ante muerte abrupta del worker.
+4. La versión fijada en `cayu-app/uv.lock` debe mantenerse en 0.28.0 hasta ejecutar una actualización deliberada de versión, compatibilidad y CI; no cambiarla como atajo.
+
+**Estado:** capacidad general upstream confirmada; incompatibilidad entre recuperación activa y creación declarada idempotente confirmada en upstream 0.37.0. No se ha modificado el repositorio upstream.
