@@ -25,9 +25,10 @@ def test_route_contract_catalog_covers_exact_a_b_c_phase_counts() -> None:
 def test_route_a_canonical_phases_are_not_silently_equated_to_historical_slots() -> None:
     phases = get_route_contract("A")
     assert phases[0].name == "reception_continuity"
-    assert phases[0].binding_status is BindingStatus.UNRECONCILED
+    assert phases[0].binding_status is BindingStatus.CANONICAL_GATE
     assert phases[0].phase_id == "route_a.canonical.a1.v1"
-    assert phases[0].implementation_ref == "historical:route_a.historical.preliminary_study.v1"
+    assert phases[0].implementation_ref == "opc_agents.canonical_route_a_adapter"
+    assert all(phase.binding_status is BindingStatus.CANONICAL_GATE for phase in phases[:7])
     assert phases[7].binding_status is BindingStatus.DEDICATED_GATE
     assert phases[7].implementation_ref == "SCC_SNAPSHOT_EXECUTION_AUTHORIZATION"
 
