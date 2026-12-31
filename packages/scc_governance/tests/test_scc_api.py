@@ -1436,6 +1436,39 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(recovered["artifact_id"], artifact_id)
         self.assertEqual(recovered["content_digest_sha256"], persisted["content_digest_sha256"])
 
+        typed_artifacts = {
+            "PRODUCT_BRIEF": {"mandate":"m","sponsor":"s","problem_statement":"p","new_product_case":{"need":"n"}},
+            "UX_UI_DESIGN": {"ux":"u","ui":"i","accessibility":"a","usability_validation":"v","design_system_refs":["ds"]},
+            "ARCHITECTURE_DESIGN": {"architecture":"a","architecture_quality_attributes":{"availability":"measured"}},
+            "ADR_REGISTER": {"adr_refs":["ADR-001"]},
+            "THREAT_MODEL": {"threat_model":"t","data_classification":"internal","security_controls":["c"],"privacy_assessment":"p","failure_modes":["f"],"observability":"o"},
+            "INTEGRATION_CONTRACTS": {"integration_contracts":["contract:v1"]},
+            "TEST_STRATEGY": {"test_strategy":"unit/integration/e2e"},
+            "OPERATIONAL_DESIGN": {"operational_model":"ops","observability":"metrics","backup_restore":"tested","continuity_recovery":"documented","support_runbooks":["runbook:1"]},
+            "DESIGN_REVIEW_RECORD": {"review_id":"review-1","review_scope":"draft","findings":["pending independent review"],"conditions":["assign reviewer"],"review_status":"PENDING"},
+            "IMPLEMENTATION_BASELINE": {"technical_specification":"draft","implementation_plan":"draft","baseline_acceptance_criteria":["reviewed"],"release_strategy":"staged","rollback_strategy":"revert","resource_baseline":"estimate","change_control":"required"},
+        }
+        for artifact_type, typed_content in typed_artifacts.items():
+            typed_payload = {
+                "project_id": project.project_id,
+                "artifact_type": artifact_type,
+                "content": {
+                    **typed_content,
+                    "route": "A",
+                    "request_id": "request-workload-001",
+                    "source_bundle_digest_sha256": "c" * 64,
+                },
+                "evidence_refs": ["evidence:design-package:001"],
+            }
+            accepted, accepted_body = self.request(
+                "POST", "/v1/design/artifacts", typed_payload,
+                principal="cayu-specification", workload_token=f"token-{artifact_type}",
+            )
+            self.assertEqual(accepted["status"], "201 Created", artifact_type)
+            stored = design_store.get_artifact(artifact_id=accepted_body["artifact_id"])
+            self.assertEqual(stored["artifact_type"], artifact_type)
+            self.assertEqual(stored["review_status"], "DRAFT")
+
         denied_submit, _ = self.request(
             "POST", "/v1/design/artifacts", payload,
             principal="cayu-read-only", workload_token="read-only-token",
