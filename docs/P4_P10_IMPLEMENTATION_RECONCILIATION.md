@@ -1,7 +1,7 @@
 # P4–P10 implementation reconciliation
 
 **Branch:** `feat/p1-p10-world-class-foundation`  
-**Baseline reviewed:** PR #82 head `75cfae79` (2026-12-31)  
+**Baseline reviewed:** PR #82 head `493fe2301d4dec2d5baef9f061393b1f6057befc` (2026-12-31)  
 **Purpose:** record implementation-level disposition of P4–P10 before claiming completion.  
 **Authority:** SCC. **Execution engine:** CAYU 0.28.0. **Persistence:** existing canonical SQLite stores.
 
@@ -12,8 +12,8 @@ This document is an engineering status record, not a certification or a claim th
 | Workstream | Status | Evidence in this branch | Blocking gap |
 |---|---|---|---|
 | P4 — Active execution recovery | BLOCKED / PARTIAL | Existing CAYU worker lease/reconcile calls and SCC dispatch/receipt correlation | CAYU 0.28.x creation contract does not provide restartable declared tasks with exact operation identity and durable fencing. Do not enable `restart_abandoned` as a substitute. |
-| P5 — Zero Trust security | PARTIAL / NOT ACCEPTABLE FOR PRODUCTION | SCC workload HMAC dispatch client, authorization contracts, security guard, Vault client and secret manager | Vault silently falls back to environment/default values; hard-coded development secrets exist. SecurityGuard is not the authoritative SCC authorization boundary. Rotation/revocation and negative cross-boundary tests are not demonstrated. |
-| P6 — Five GitHub-derived capabilities | PARTIAL | Specification workflows, analysis, test cases, verification, route templates and capability matrix | No single governed capability-consumption path demonstrates all five references end-to-end. Sandbox material is a contract/reference, not an operational sandbox. |
+| P5 — Zero Trust security | PARTIAL / NOT ACCEPTABLE FOR PRODUCTION | SCC workload HMAC dispatch client, authorization contracts, security guard, fail-closed Vault client, typed secret accessors and focused Vault tests | Secret fallback is now opt-in and development-only; embedded defaults were removed. Still missing verified call-site adoption, rotation/revocation and real HTTP/process negative tests. |
+| P6 — Five GitHub-derived capabilities | PARTIAL ADVANCED | Native CAYU specialist tasks/worker, Director plan coordinator, durable ArtifactStore publication/readback, baseline-bound analysis, planned verification and SCC artifact readback; route adapter gate now fails closed | Same-HEAD CI/E2E evidence is still pending; clarify loop and full runtime proof for all five references remain incomplete. Sandbox material is a contract/reference, not an operational sandbox. |
 | P7 — End-to-end observability | PARTIAL | Instrumented Intake/Resolver, OpenTelemetry setup, structlog wrapper and Prometheus metric definitions | The new telemetry helpers are not proven to instrument the complete SCC → CAYU → worker → receipt → SCC reconciliation path. Metric endpoint/exporter wiring and trace propagation across process boundaries need verification. |
 | P8 — Continuous quality engineering | PARTIAL | Existing GitHub Actions test workflow, pytest suites, pre-commit configuration, prompt fixture and SBOM artifacts | CI does not yet establish all security, resilience, prompt-evaluation, SBOM-validation and same-SHA evidence gates. No evidence that all new tools are installed and executed in CI. |
 | P9 — Professional operator experience | NOT IMPLEMENTED (prototype only) | `cockpit/` browser-only prototype and lifecycle views | No authenticated backend integration; displayed source states explicitly say SCC/CAYU are not connected. No governed action or live operational data path. |
@@ -29,15 +29,16 @@ The existing upstream constraint is material: declared task creation rejects `re
 
 ## P5 — Zero Trust security
 
-The current Vault client is not production-safe:
-- It silently degrades to environment variables after authentication/read failures.
-- The secret manager supplies hard-coded development defaults for database, LLM and JWT secrets.
-- The fallback policy is not tied to an explicit environment/security profile.
-- Error messages are printed directly and may disclose operational details.
+The Vault client and typed secret manager have received an initial fail-closed correction:
+- Environment-variable fallback is disabled by default and requires explicit opt-in in development.
+- A configured Vault authentication or read failure raises an error and does not downgrade to environment variables.
+- Embedded development credentials/defaults were removed from the typed secret manager.
+- Secret write failures raise a sanitized VaultClientError; path traversal is rejected.
+- Focused Vault tests were added, but their execution on the current HEAD must be confirmed by CI.
 
-The SCC workload identity and exact Snapshot/authorization binding remain the authoritative control plane. The OPC SecurityGuard must not be treated as a replacement for SCC authorization.
+Remaining P5 work: inspect and reconcile all production call sites so the typed secret manager is actually used where required; declare Vault dependencies consistently with the lockfile; add rotation/revocation and negative issuer/subject/audience, expiry, replay/JTI, scope/digest mismatch and cross-project tests against real HTTP/process boundaries.
 
-**Required correction:** fail closed by default; allow environment fallback only through an explicit development-only policy; reject default secret values in non-development environments; redact errors; test invalid issuer/subject/audience, expiry, replay/JTI, scope mismatch, digest mismatch, revocation and cross-project access. Do not claim Zero Trust complete until these tests exercise the real HTTP/process boundaries.
+The SCC workload identity and exact Snapshot/authorization binding remain the authoritative control plane. The OPC SecurityGuard must not be treated as a replacement for SCC authorization. Do not claim Zero Trust complete until the remaining tests exercise those real boundaries.
 
 ## P6 — Five capability references
 
