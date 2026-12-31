@@ -1915,22 +1915,23 @@ class CockpitReadModelAPITests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
         self.store = SQLiteStore(Path(self.temp.name) / "cockpit.sqlite3")
-        self.project = self.store.create_project("Cockpit read model project")
         self.service = SCCService(self.store, NoopRuntime(), AllowAuthorizer())
 
         def resolver(environ):
             principal_id = environ.get("scc.authenticated_principal")
             if not isinstance(principal_id, str) or not principal_id.strip():
                 return None
+            project_id = environ.get("scc.test_project_id")
             return AuthenticatedPrincipal(
                 principal_id,
-                frozenset({f"cockpit:project:{self.project.project_id}:read"}),
+                frozenset({f"cockpit:project:{project_id}:read"}),
                 "test-operator-issuer",
             )
 
         self.app = create_app(
             self.service, "unit-test-token", principal_resolver=resolver
         )
+        self.project = self.store.create_project("Cockpit read model project")
 
     def tearDown(self):
         self.temp.cleanup()
@@ -1944,6 +1945,7 @@ class CockpitReadModelAPITests(unittest.TestCase):
             "wsgi.input": io.BytesIO(b""),
             "HTTP_AUTHORIZATION": "Bearer unit-test-token",
             "scc.authenticated_principal": principal,
+            "scc.test_project_id": self.project.project_id,
         }
         captured = {}
 
