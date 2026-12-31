@@ -287,6 +287,11 @@ for the canonical A6/A7 specification-context endpoint until an explicit,
 governed re-intake or replan produces a new digest-bound canonical intake.
 No silent migration or automatic acceptance is performed.
 
+The existing stage-eight preparation-context resolver was also aligned with
+the canonical A8 name `SNAPSHOT_AUTORIZACION`; it no longer searches for the
+superseded `ESPECIFICACION_LINEA_BASE` label. Its SCC test fixture now uses
+the canonical twelve-phase intake catalog and asserts the A8 mapping.
+
 **Validation status:** source and fixture changes are committed; CI for the
 resulting PR head has not yet produced a workflow run. This increment is not
 claimed as test-green.
