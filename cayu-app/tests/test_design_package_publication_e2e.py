@@ -175,7 +175,16 @@ def test_eleven_type_design_package_publishes_and_reads_back_across_real_scc_cay
         assert first["snapshot_created"] is False
         assert first["execution_authorized"] is False
 
-        client = SCCDispatchClient.from_environment()
+        client = SCCDispatchClient(
+            base_url=f"http://127.0.0.1:{harness.ports['scc']}",
+            bearer_token=SERVICE_TOKEN,
+            allow_insecure_internal_http=True,
+            workload_key_id="design-package-key",
+            workload_secret=WORKLOAD_SECRET,
+            workload_issuer="scc-workloads",
+            workload_principal_id="cayu-specification",
+            workload_motor_id="cayu-028",
+        )
         recovered = {}
         for item in first["artifacts"]:
             artifact = asyncio.run(client.get_design_artifact(item["artifact_id"]))
