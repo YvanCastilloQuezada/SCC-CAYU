@@ -32,7 +32,7 @@ jobs:
         run: ruff check scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
 
       - name: Ruff format check — governed Python packages
-        run: ruff format --diff scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
+        run: ruff format --check scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
 
       - name: Validate P10 assessment register structure and claim controls
         run: python -m unittest discover -s packages/scc_governance/tests -p 'test_p10_register_validation.py' -v
