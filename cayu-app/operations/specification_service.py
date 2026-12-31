@@ -795,6 +795,81 @@ async def publish_a7_specification_artifacts_from_scc(
     }
 
 
+DESIGN_PACKAGE_ARTIFACT_FIELDS: dict[str, frozenset[str]] = {
+    "PRODUCT_BRIEF": frozenset({"mandate", "sponsor", "problem_statement", "new_product_case"}),
+    "REQUIREMENTS_SPECIFICATION": frozenset({"contract", "project_id", "request_id", "route", "analysis", "contributions", "planned_verification_cases", "verification_status"}),
+    "UX_UI_DESIGN": frozenset({"ux", "ui", "accessibility", "usability_validation", "design_system_refs"}),
+    "ARCHITECTURE_DESIGN": frozenset({"architecture", "architecture_quality_attributes"}),
+    "ADR_REGISTER": frozenset({"adr_refs"}),
+    "THREAT_MODEL": frozenset({"threat_model", "data_classification", "security_controls", "privacy_assessment", "failure_modes", "observability"}),
+    "INTEGRATION_CONTRACTS": frozenset({"integration_contracts"}),
+    "TEST_STRATEGY": frozenset({"test_strategy"}),
+    "OPERATIONAL_DESIGN": frozenset({"operational_model", "observability", "backup_restore", "continuity_recovery", "support_runbooks"}),
+    "DESIGN_REVIEW_RECORD": frozenset({"review_id", "review_scope", "findings", "conditions", "review_status"}),
+    "IMPLEMENTATION_BASELINE": frozenset({"technical_specification", "implementation_plan", "baseline_acceptance_criteria", "release_strategy", "rollback_strategy", "resource_baseline", "change_control"}),
+}
+
+async def publish_design_package_artifacts_from_scc(*, project_id: str, request_id: str, route: str, artifact_proposals: dict[str, dict[str, Any]], evidence_refs: list[str], scc_design_client: Any | None = None) -> dict[str, Any]:
+    """Publish exactly eleven typed Design Package artifacts as DRAFT with SCC readback.
+    Caller supplies actual specialist/phase outputs and evidence. This function
+    does not invent missing facts or perform review, approval, Snapshot or authorization.
+    """
+    if route not in {"A", "B", "C"}:
+        raise SpecificationCoordinationError("design package route must be A, B or C")
+    expected_types = set(DESIGN_PACKAGE_ARTIFACT_FIELDS)
+    if not isinstance(artifact_proposals, dict) or set(artifact_proposals) != expected_types:
+        missing = expected_types - set(artifact_proposals) if isinstance(artifact_proposals, dict) else expected_types
+        unsupported = set(artifact_proposals) - expected_types if isinstance(artifact_proposals, dict) else set()
+        raise SpecificationCoordinationError(f"design package must contain exactly eleven artifact types; missing={sorted(missing)}, unsupported={sorted(unsupported)}")
+    if not isinstance(evidence_refs, list) or not evidence_refs or not all(isinstance(item, str) and item.strip() for item in evidence_refs):
+        raise SpecificationCoordinationError("design package requires non-empty evidence references")
+    normalized_refs = sorted(set(item.strip() for item in evidence_refs))
+    normalized: dict[str, dict[str, Any]] = {}
+    for artifact_type, required in DESIGN_PACKAGE_ARTIFACT_FIELDS.items():
+        proposal = artifact_proposals[artifact_type]
+        if not isinstance(proposal, dict): raise SpecificationCoordinationError(f"{artifact_type} proposal must be an object")
+        missing = required - set(proposal)
+        if missing: raise SpecificationCoordinationError(f"{artifact_type} proposal missing typed fields: {sorted(missing)}")
+        if not all(proposal.get(field) not in (None, "", [], {}) for field in required): raise SpecificationCoordinationError(f"{artifact_type} proposal contains empty typed fields")
+        normalized[artifact_type] = dict(proposal)
+    bundle_body = {
+        "contract": "cayu.specification.design-package.v1", "project_id": project_id,
+        "request_id": request_id, "route": route, "artifact_proposals": normalized,
+        "evidence_refs": normalized_refs,
+    }
+    bundle_digest = _canonical_digest(bundle_body)
+    client = scc_design_client if scc_design_client is not None else SCCDispatchClient.from_environment()
+    submit, readback = getattr(client, "record_design_artifact", None), getattr(client, "get_design_artifact", None)
+    if not callable(submit) or not callable(readback): raise SpecificationCoordinationError("SCC client must support typed design artifact submission and readback")
+    published: list[dict[str, Any]] = []
+    for artifact_type in DESIGN_PACKAGE_ARTIFACT_FIELDS:
+        content = {**normalized[artifact_type],
+            "project_id": project_id, "request_id": request_id, "route": route,
+            "source_bundle_digest_sha256": bundle_digest,
+            "design_package_contract": "cayu.specification.design-package.v1"}
+        try:
+            response = await submit({"project_id": project_id, "artifact_type": artifact_type, "content": content, "evidence_refs": normalized_refs})
+            artifact_id = response.get("artifact_id") if isinstance(response, dict) else None
+            if not isinstance(artifact_id, str) or not artifact_id.strip(): raise SpecificationCoordinationError(f"SCC omitted artifact_id for {artifact_type}")
+            persisted = await readback(artifact_id)
+        except SpecificationCoordinationError: raise
+        except Exception as exc: raise SpecificationCoordinationError(f"SCC {artifact_type} publication/readback failed: {type(exc).__name__}") from exc
+        if (not isinstance(persisted, dict) or persisted.get('artifact_id') != artifact_id
+            or persisted.get('project_id') != project_id or persisted.get('artifact_type') != artifact_type
+            or persisted.get('content') != content or persisted.get('evidence_refs') != normalized_refs
+            or persisted.get('review_status') != 'DRAFT' or persisted.get('content_digest_sha256') != _canonical_digest(content)):
+            raise SpecificationCoordinationError(f"SCC {artifact_type} persisted readback/digest does not match submitted content")
+        published.append({"artifact_id": artifact_id, "artifact_type": artifact_type, "content_digest_sha256": persisted["content_digest_sha256"], "review_status": "DRAFT"})
+    manifest_body = {
+        "contract": "cayu.specification.design-package-manifest.v1", "project_id": project_id,
+        "request_id": request_id, "route": route, "source_bundle_digest_sha256": bundle_digest,
+        "artifacts": published,
+    }
+    return {**manifest_body, "manifest_digest_sha256": _canonical_digest(manifest_body),
+        "artifact_count": len(published), "publication_status": "DRAFT_COMPLETE_PENDING_INDEPENDENT_REVIEW",
+        "independent_review_completed": False, "approval_granted": False,
+        "snapshot_created": False, "execution_authorized": False}
+
 __all__ = [
     "compile_and_execute_specification_engineering",
     "compile_and_execute_specification_engineering_from_scc",
@@ -804,4 +879,6 @@ __all__ = [
     "load_specification_publication_receipt_from_scc",
     "SpecificationVerificationConfigurationError",
     "publish_a7_specification_artifacts_from_scc",
+    "publish_design_package_artifacts_from_scc",
+    "DESIGN_PACKAGE_ARTIFACT_FIELDS",
 ]

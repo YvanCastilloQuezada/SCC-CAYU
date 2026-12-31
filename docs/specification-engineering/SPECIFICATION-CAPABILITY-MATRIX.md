@@ -636,3 +636,11 @@ Esta corrección alinea el comportamiento del coordinador con los criterios de l
 **Evidencia de código:** cayu-app/operations/specification_service.py, cayu-app/operations/specification_coordinator.py, cayu-app/operations/specification_tasks.py, cayu-app/operations/specification_worker.py, packages/opc_agents/src/opc_agents/specification_analysis.py, packages/opc_agents/src/opc_agents/specification_test_cases.py y packages/opc_agents/src/opc_agents/specification_verification.py.
 
 **Validación pendiente:** ejecutar las pruebas focalizadas y el E2E empresarial sobre el HEAD resultante. Hasta entonces, el estado es implementación revisada por código, no certificación de ejecución.
+
+## 12. Expediente de once artefactos
+
+El Design Package tipado contiene exactamente los once tipos persistibles de DesignStandardStore: PRODUCT_BRIEF, REQUIREMENTS_SPECIFICATION, UX_UI_DESIGN, ARCHITECTURE_DESIGN, ADR_REGISTER, THREAT_MODEL, INTEGRATION_CONTRACTS, TEST_STRATEGY, OPERATIONAL_DESIGN, DESIGN_REVIEW_RECORD e IMPLEMENTATION_BASELINE.
+
+Se incorpora publish_design_package_artifacts_from_scc: exige los once tipos y sus campos mínimos antes de escribir, calcula un digest común, publica mediante identidad workload, verifica readback y digest individual, y devuelve un manifiesto correlacionado. La API SCC permite los once tipos bajo design:submit y mantiene DRAFT como único estado de creación. El registro DESIGN_REVIEW_RECORD permanece PENDING; la revisión independiente y decisión SCC siguen separadas.
+
+Esto cierra el contrato de publicación del paquete completo cuando existan propuestas reales y evidencias. No declara generación automática de datos que todavía no hayan sido producidos por especialistas.

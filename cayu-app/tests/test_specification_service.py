@@ -541,3 +541,66 @@ def test_a7_publication_rejects_incomplete_typed_proposal_before_scc_call():
                 scc_design_client=client,
             )
         )
+
+
+def _design_package_proposals():
+    return {
+        "PRODUCT_BRIEF": {"mandate":"Deliver a governed product.","sponsor":"Project sponsor","problem_statement":"A documented user problem exists.","new_product_case":{"need":"documented"}},
+        "REQUIREMENTS_SPECIFICATION": {"contract":"scc.design-package.requirements-from-opc.v1","project_id":"project-11","request_id":"request-11","route":"A","analysis":{"status":"REVIEW_REQUIRED"},"contributions":[{"id":"FR-001"}],"planned_verification_cases":[],"verification_status":"PLANNED_NOT_EXECUTED"},
+        "UX_UI_DESIGN": {"ux":{"journeys":["primary"]},"ui":{"states":["loading","error"]},"accessibility":{"standard":"WCAG"},"usability_validation":{"method":"test"},"design_system_refs":["design-system:v1"]},
+        "ARCHITECTURE_DESIGN": {"architecture":{"components":["api","worker"]},"architecture_quality_attributes":{"availability":"measured"}},
+        "ADR_REGISTER": {"adr_refs":[{"id":"ADR-001","decision":"documented"}]},
+        "THREAT_MODEL": {"threat_model":{"threats":["unauthorized access"]},"data_classification":{"records":"internal"},"security_controls":["workload identity"],"privacy_assessment":{"status":"review"},"failure_modes":["dependency unavailable"],"observability":{"traces":True}},
+        "INTEGRATION_CONTRACTS": {"integration_contracts":[{"id":"INT-001","version":"v1"}]},
+        "TEST_STRATEGY": {"test_strategy":{"unit":True,"integration":True,"e2e":True}},
+        "OPERATIONAL_DESIGN": {"operational_model":{"owner":"operations"},"observability":{"metrics":True},"backup_restore":{"restore_test":"required"},"continuity_recovery":{"rto_rpo":"to-be-approved"},"support_runbooks":["runbook:service"]},
+        "DESIGN_REVIEW_RECORD": {"review_id":"review-pending-001","review_scope":"draft completeness","findings":["Independent review not yet performed"],"conditions":["Assign independent reviewer"],"review_status":"PENDING"},
+        "IMPLEMENTATION_BASELINE": {"technical_specification":{"baseline":"draft"},"implementation_plan":{"workstreams":[]},"baseline_acceptance_criteria":["reviewed baseline"],"release_strategy":{"strategy":"staged"},"rollback_strategy":{"strategy":"revert"},"resource_baseline":{"status":"estimate"},"change_control":{"required":True}},
+    }
+
+
+def test_full_design_package_publishes_eleven_typed_artifacts_and_verifies_readback():
+    class Client:
+        def __init__(self): self.artifacts = {}; self.calls = []
+        async def record_design_artifact(self, payload):
+            artifact_id = f"artifact-{payload['artifact_type'].lower()}"
+            self.artifacts[artifact_id] = {"artifact_id":artifact_id,"project_id":payload["project_id"],"artifact_type":payload["artifact_type"],"content":payload["content"],"content_digest_sha256":_digest(payload["content"]),"evidence_refs":payload["evidence_refs"],"review_status":"DRAFT"}
+            self.calls.append(payload["artifact_type"])
+            return {"artifact_id":artifact_id}
+        async def get_design_artifact(self, artifact_id): return self.artifacts[artifact_id]
+    client = Client()
+    receipt = asyncio.run(specification_service.publish_design_package_artifacts_from_scc(
+        project_id="project-11", request_id="request-11", route="A",
+        artifact_proposals=_design_package_proposals(),
+        evidence_refs=["evidence:discovery:001","evidence:research:002"], scc_design_client=client))
+    assert receipt["artifact_count"] == 11
+    assert len(receipt["artifacts"]) == len(client.calls) == 11
+    assert receipt["publication_status"] == "DRAFT_COMPLETE_PENDING_INDEPENDENT_REVIEW"
+    assert receipt["independent_review_completed"] is False
+    assert receipt["approval_granted"] is False and receipt["snapshot_created"] is False
+    assert receipt["execution_authorized"] is False
+
+
+def test_full_design_package_rejects_missing_type_before_first_write():
+    class Client:
+        calls = 0
+        async def record_design_artifact(self, payload): self.calls += 1; return {"artifact_id":"unexpected"}
+        async def get_design_artifact(self, artifact_id): return {}
+    client = Client()
+    proposals = _design_package_proposals(); proposals.pop("THREAT_MODEL")
+    with pytest.raises(specification_service.SpecificationCoordinationError, match="exactly eleven"):
+        asyncio.run(specification_service.publish_design_package_artifacts_from_scc(
+            project_id="project-11", request_id="request-11", route="A",
+            artifact_proposals=proposals, evidence_refs=["evidence:001"], scc_design_client=client))
+    assert client.calls == 0
+
+
+def test_full_design_package_rejects_tampered_readback():
+    class Client:
+        async def record_design_artifact(self, payload): return {"artifact_id":"artifact-1"}
+        async def get_design_artifact(self, artifact_id):
+            return {"artifact_id":artifact_id,"project_id":"project-11","artifact_type":"PRODUCT_BRIEF","content":{"tampered":True},"content_digest_sha256":"0"*64,"evidence_refs":["evidence:001"],"review_status":"DRAFT"}
+    with pytest.raises(specification_service.SpecificationCoordinationError, match="readback/digest"):
+        asyncio.run(specification_service.publish_design_package_artifacts_from_scc(
+            project_id="project-11", request_id="request-11", route="A",
+            artifact_proposals=_design_package_proposals(), evidence_refs=["evidence:001"], scc_design_client=Client()))

@@ -269,10 +269,10 @@ def create_app(
                         f"workload design artifact fields invalid; missing={sorted(missing)}, unsupported={sorted(unsupported)}"
                     )
                 workload_artifact_types = {
-                    "REQUIREMENTS_SPECIFICATION",
-                    "UX_UI_DESIGN",
-                    "ARCHITECTURE_DESIGN",
-                    "ADR_REGISTER",
+                    "PRODUCT_BRIEF", "REQUIREMENTS_SPECIFICATION", "UX_UI_DESIGN",
+                    "ARCHITECTURE_DESIGN", "ADR_REGISTER", "THREAT_MODEL",
+                    "INTEGRATION_CONTRACTS", "TEST_STRATEGY", "OPERATIONAL_DESIGN",
+                    "DESIGN_REVIEW_RECORD", "IMPLEMENTATION_BASELINE",
                 }
                 if body["artifact_type"] not in workload_artifact_types:
                     raise AuthorizationError(
@@ -289,19 +289,17 @@ def create_app(
                 ):
                     raise ValidationError("workload design artifact requires non-empty evidence references")
                 typed_fields = {
-                    "REQUIREMENTS_SPECIFICATION": {
-                        "contract", "project_id", "request_id", "route",
-                        "source_bundle_digest_sha256", "analysis", "contributions",
-                        "planned_verification_cases", "verification_status",
-                    },
-                    "UX_UI_DESIGN": {
-                        "ux", "ui", "accessibility", "usability_validation",
-                        "design_system_refs",
-                    },
-                    "ARCHITECTURE_DESIGN": {
-                        "architecture", "architecture_quality_attributes",
-                    },
+                    "PRODUCT_BRIEF": {"mandate", "sponsor", "problem_statement", "new_product_case"},
+                    "REQUIREMENTS_SPECIFICATION": {"contract", "project_id", "request_id", "route", "source_bundle_digest_sha256", "analysis", "contributions", "planned_verification_cases", "verification_status"},
+                    "UX_UI_DESIGN": {"ux", "ui", "accessibility", "usability_validation", "design_system_refs"},
+                    "ARCHITECTURE_DESIGN": {"architecture", "architecture_quality_attributes"},
                     "ADR_REGISTER": {"adr_refs"},
+                    "THREAT_MODEL": {"threat_model", "data_classification", "security_controls", "privacy_assessment", "failure_modes", "observability"},
+                    "INTEGRATION_CONTRACTS": {"integration_contracts"},
+                    "TEST_STRATEGY": {"test_strategy"},
+                    "OPERATIONAL_DESIGN": {"operational_model", "observability", "backup_restore", "continuity_recovery", "support_runbooks"},
+                    "DESIGN_REVIEW_RECORD": {"review_id", "review_scope", "findings", "conditions", "review_status"},
+                    "IMPLEMENTATION_BASELINE": {"technical_specification", "implementation_plan", "baseline_acceptance_criteria", "release_strategy", "rollback_strategy", "resource_baseline", "change_control"},
                 }
                 missing_content = typed_fields[body["artifact_type"]] - set(content)
                 if missing_content:

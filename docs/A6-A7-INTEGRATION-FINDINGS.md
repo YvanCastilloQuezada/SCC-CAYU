@@ -102,3 +102,8 @@ de `packages/opc_agents/src/opc_agents/traceability.py`). Pero en el flujo real,
 **Lección**: los tests unitarios de `traceability.py` usan dicts (vía
 `SpecificationBundle.assemble()` que acepta dicts), pero el flujo de producción
 usa `SpecificationContribution` objects. La brecha no se detectó hasta CI.
+
+
+## 9. Expediente de once tipos — incremento de contrato 2026-12-31
+
+Se añadió el publicador completo de los once tipos, con validación de campos tipados y evidencia previa a la primera escritura, digest de bundle, publicación por identidad workload, readback y digest individual. El manifiesto final correlaciona los once artefactos. El endpoint de SCC amplía su allowlist autenticada a los once tipos, conservando design:submit y DRAFT. No se infiere generación automática de contenidos ni revisión independiente: ambos siguen siendo gates separados, al igual que aprobación, Snapshot y autorización.
