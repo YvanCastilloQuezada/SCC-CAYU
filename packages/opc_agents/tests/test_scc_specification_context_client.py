@@ -163,7 +163,7 @@ def test_specification_client_rejects_non_allowlisted_artifact_type_before_netwo
     with pytest.raises(scc_dispatch.SCCDispatchAPIError, match="allowlist"):
         asyncio.run(client.record_design_artifact({
             "project_id": "project-1",
-            "artifact_type": "THREAT_MODEL",
+            "artifact_type": "UNREGISTERED_ARTIFACT_TYPE",
             "content": {"source_bundle_digest_sha256": "a" * 64},
             "evidence_refs": ["evidence:security"],
         }))
