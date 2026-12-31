@@ -207,3 +207,26 @@ requirements specification could be treated as A6. No implementation status
 should describe A6 requirements publication as canonical Route A conformance.
 
 **Status:** confirmed source-level mismatch; code reconciliation pending.
+
+
+## 10. Fail-closed phase ownership guard
+
+The invalid handoff was blocked in code:
+
+- The requirements-only SCC handoff now rejects canonical A6 because A6 is
+  the SCC-owned decision gate.
+- The same handoff rejects A7 because a requirements-only artifact is not the
+  complete canonical definition/planning package.
+- Unknown or unsupported phase identifiers are rejected.
+- Service tests were replaced with explicit negative cases for A6, incomplete
+  A7 and unsupported phase scope.
+- The dedicated A7 typed draft publication path remains separate and continues
+  to require its UX/UI, architecture and ADR artifact proposals; this does not
+  by itself demonstrate full A7 package acceptance.
+
+Commits: `98d7cb2`, `f6a105a`, `31f78ff`.
+
+This is a containment correction, not completion of A7. The trusted SCC
+specification envelope still lacks an explicit, digest-bound required-section
+contract. The complete A7 package assembly and its accepted readback remain
+pending.
