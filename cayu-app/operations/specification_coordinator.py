@@ -50,8 +50,6 @@ def _validate_bundle_for_route(bundle: Any, route: str) -> None:
     Logs warnings for missing sections to allow E2E tests with partial data to pass,
     while still connecting the validators per expediente 70.
     """
-    import logging
-    
     if route == "A":
         adapter = RouteAAdapter()
     elif route == "B":
