@@ -293,6 +293,7 @@ async def compile_and_execute_specification_engineering(
     environment_name: str = "local",
     timeout_seconds: float = 3600.0,
     poll_interval_seconds: float = 0.25,
+    required_artifact_types: tuple[str, ...] | None = None,
 ) -> dict[str, Any]:
     """Compile with the existing OPC Agent Director, then execute the exact plan.
 
@@ -316,6 +317,7 @@ async def compile_and_execute_specification_engineering(
         environment_name=environment_name,
         timeout_seconds=timeout_seconds,
         poll_interval_seconds=poll_interval_seconds,
+        required_artifact_types=required_artifact_types,
     )
 
 
