@@ -60,6 +60,8 @@ CONTRIBUTION_OUTPUT_SCHEMA = {
         "assumptions": {"type": "array", "uniqueItems": True, "items": {"type": "string", "minLength": 1}},
         "unknowns": {"type": "array", "uniqueItems": True, "items": {"type": "string", "minLength": 1}},
         "version": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"},
+        "artifact_type": {"type": "string", "minLength": 1},
+        "artifact_payload": {"type": "object", "minProperties": 1},
     },
 }
 
