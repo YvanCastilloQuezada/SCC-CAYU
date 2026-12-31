@@ -31,6 +31,9 @@ jobs:
       - name: Ruff lint — governed Python packages
         run: ruff check scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
 
+      - name: Show Ruff formatting diff — diagnostic
+        run: ruff format --diff scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
+
       - name: Ruff format check — governed Python packages
         run: ruff format --check scripts/p10/validate_assessment_register.py packages/scc_governance/tests/test_p10_register_validation.py
 
