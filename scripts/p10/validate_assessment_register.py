@@ -81,7 +81,7 @@ def validate_register(markdown: str) -> list[str]:
                 date.fromisoformat(reassessment)
             except ValueError:
                 errors.append(f"line {line_number}: reassessment date must use ISO YYYY-MM-DD")
-        digest_match = re.search(r"(?:^|\\s)sha256:([0-9a-fA-F]+)(?:$|\\s)", evidence)
+        digest_match = re.search(r"(?:^|\s)sha256:([0-9a-fA-F]+)(?:$|\s)", evidence)
         if digest_match and len(digest_match.group(1)) != 64:
             errors.append(\n                f"line {line_number}: sha256 evidence digest must contain 64 hex characters"\n            )
 
