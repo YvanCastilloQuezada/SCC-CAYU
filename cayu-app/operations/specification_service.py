@@ -573,7 +573,7 @@ async def compile_and_execute_specification_engineering_from_scc(
     plan_id: str,
     task_id: str,
     target_phase_id: str,
-    sections: Iterable[SpecificationSectionRequest],
+    sections: Iterable[SpecificationSectionRequest] | None = None,
     model_profile_ref: str,
     policy_ref: str,
     tools_ref: str,
@@ -639,11 +639,14 @@ async def compile_and_execute_specification_engineering_from_scc(
         task_id=task_id,
         target_phase_id=target_phase_id,
     )
+    selected_sections = tuple(sections) if sections is not None else build_a7_specialist_section_requests()
+    if len(selected_sections) != len(A7_SPECIALIST_ARTIFACT_TYPES):
+        raise SpecificationCoordinationError("A7 requires exactly nine specialist assignments")
     receipt = await compile_and_execute_specification_engineering(
         app,
         context=context,
         route="A",
-        sections=sections,
+        sections=selected_sections,
         model_profile_ref=model_profile_ref,
         policy_ref=policy_ref,
         tools_ref=tools_ref,
@@ -652,8 +655,33 @@ async def compile_and_execute_specification_engineering_from_scc(
         environment_name=environment_name,
         timeout_seconds=timeout_seconds,
         poll_interval_seconds=poll_interval_seconds,
+        required_artifact_types=A7_SPECIALIST_ARTIFACT_TYPES,
+    )
+    requirements_artifact = await client.get_design_artifact(receipt["scc_design_artifact_id"])
+    if not isinstance(requirements_artifact, dict):
+        raise SpecificationCoordinationError("SCC requirements artifact readback is not an object")
+    specialist_artifacts = extract_a7_specialist_artifacts_from_requirements_artifact(requirements_artifact)
+    proposals = assemble_a7_design_package_proposals(
+        project_id=project_id,
+        request_id=request_id,
+        requirements_artifact=requirements_artifact,
+        specialist_artifacts=specialist_artifacts,
+        review_context={"context_digest_sha256": context.lifecycle_context_digest},
+    )
+    evidence_refs = requirements_artifact.get("evidence_refs")
+    if not isinstance(evidence_refs, list) or not evidence_refs:
+        raise SpecificationCoordinationError("SCC requirements artifact has no specialist evidence references")
+    package_receipt = await publish_design_package_artifacts_from_scc(
+        project_id=project_id,
+        request_id=request_id,
+        route="A",
+        artifact_proposals=proposals,
+        evidence_refs=evidence_refs,
+        scc_design_client=client,
     )
     result = dict(receipt)
+    result["a7_design_package_receipt"] = package_receipt
+    result["a7_artifact_count"] = package_receipt.get("artifact_count")
     result["scc_specification_context_verified"] = True
     result["scc_specification_context_digest_sha256"] = context.lifecycle_context_digest
     result["scc_specification_context_phase_id"] = target_phase_id
