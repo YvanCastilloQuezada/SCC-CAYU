@@ -9,7 +9,6 @@ import hashlib
 import json
 from typing import Any
 
-from cayu.artifacts import ArtifactScope
 
 from .impact_analysis import ImpactAssessment, ImpactAssessmentError, verify_impact_assessment
 
@@ -31,6 +30,10 @@ async def persist_impact_assessment(
     """
     if artifact_store is None:
         raise ImpactArtifactError("CAYU ArtifactStore is required")
+    try:
+        from cayu.artifacts import ArtifactScope
+    except ImportError as exc:
+        raise ImpactArtifactError("CAYU ArtifactStore dependency is unavailable") from exc
     if not isinstance(environment_name, str) or not environment_name.strip():
         raise ValueError("environment_name must be a non-empty string")
     if not verify_impact_assessment(assessment):
