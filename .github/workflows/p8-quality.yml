@@ -65,13 +65,14 @@ jobs:
           curl --fail --silent --show-error --location https://raw.githubusercontent.com/CycloneDX/specification/master/schema/bom-1.6.schema.json --output /tmp/cyclonedx-bom-1.6.schema.json
           python - <<'PY'
           import json
-          from jsonschema import Draft202012Validator
+          from jsonschema.validators import validator_for
           with open('/tmp/cyclonedx-bom-1.6.schema.json', encoding='utf-8') as stream:
               schema = json.load(stream)
           with open('sbom/p8-scc-cayu.cdx.json', encoding='utf-8') as stream:
               document = json.load(stream)
-          Draft202012Validator.check_schema(schema)
-          Draft202012Validator(schema).validate(document)
+          validator_class = validator_for(schema)
+          validator_class.check_schema(schema)
+          validator_class(schema).validate(document)
           print('CycloneDX SBOM conforms to the official 1.6 JSON schema')
           PY
 
