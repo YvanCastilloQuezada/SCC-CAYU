@@ -1,7 +1,6 @@
 # 🏛️ SCC-CAYU: Sistema de Gobernanza de IA de Clase Mundial
 
-[![Tests](https://img.shields.io/badge/tests-700%2B%20passing-brightgreen)]()
-[![Coverage](https://img.shields.io/badge/coverage-Enterprise%20Grade-blue)]()
+[![Tests](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/workflows/test.yml/badge.svg)](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/workflows/test.yml)
 
 SCC-CAYU es una plataforma de gobernanza de IA de nivel empresarial para gestionar el ciclo de vida completo de expedientes técnicos con trazabilidad, resiliencia y seguridad de vanguardia.
 
@@ -42,14 +41,18 @@ pre-commit install
 python -m pytest
 ~~~
 
-## 📜 Expedientes Completados
+## Programa de ingeniería de clase mundial
+
+La mejora de SCC-CAYU se organiza en seis dimensiones transversales: confianza visible, métricas de entrega, seguridad y calidad, contribución, madurez operativa e integridad conceptual. Su integración, criterios de aceptación, estado inicial y secuencia de ejecución se mantienen en el [World-Class Engineering Roadmap](docs/WORLD_CLASS_ENGINEERING_ROADMAP.md). Este roadmap no declara certificación ni sustituye la evidencia de CI del SHA actual.
+
+## 📜 Expedientes y estado de evidencia
 
 | Expediente | Enfoque | Estado |
 |------------|---------|--------|
-| **70** | Resolvedor Global, Gates Criptográficos, Validación de Dossiers | ✅ 100% |
-| **71** | Observabilidad (Telemetría, Logs, Métricas) + DX | ✅ 100% |
-| **72** | MLOps (Prompts, Evaluación) + Resiliencia | ✅ 100% |
-| **73** | Seguridad Avanzada (Vault, SBOM) | ✅ 100% |
+| **70** | Resolvedor Global, Gates Criptográficos, Validación de Dossiers | Implementación existente; validar evidencia del HEAD actual |
+| **71** | Observabilidad (Telemetría, Logs, Métricas) + DX | Parcial; falta demostrar instrumentación E2E distribuida |
+| **72** | MLOps (Prompts, Evaluación) + Resiliencia | Requiere evidencia actual de gates y evaluación |
+| **73** | Seguridad Avanzada (Vault, SBOM) | Parcial; revisar adopción runtime y validación CI |
 
 ---
-*Arquitecto: Yvan Castillo | Certificado Enterprise-Grade | Diciembre 2026*
+*Estado de ingeniería sujeto a evidencia reproducible por commit; diciembre de 2026.*
