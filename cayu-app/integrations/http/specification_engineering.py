@@ -17,7 +17,7 @@ async def handle_scc_specification_engineering(
     payload: dict[str, Any],
     request: Any,
 ) -> dict[str, Any]:
-    """Validate one SCC dispatch and execute the A6 specification producer."""
+    """Validate one SCC dispatch and execute the canonical A7 specification producer."""
     from operations.specification_coordinator import SpecificationCoordinationError
     from operations.specification_service import (
         compile_and_execute_specification_engineering_from_scc,
@@ -35,11 +35,10 @@ async def handle_scc_specification_engineering(
 
     required = {
         "project_id", "request_id", "objective_id", "plan_id", "task_id",
-        "target_phase_id", "sections", "model_profile_ref", "policy_ref",
-        "tools_ref",
+        "target_phase_id", "model_profile_ref", "policy_ref", "tools_ref",
     }
     optional = {
-        "copilot_session_id", "memory_query", "memory_limit",
+        "sections", "copilot_session_id", "memory_query", "memory_limit",
         "environment_name", "timeout_seconds", "poll_interval_seconds",
     }
     fields = set(payload)
@@ -53,18 +52,21 @@ async def handle_scc_specification_engineering(
         raise HTTPException(
             status_code=422, detail=f"unsupported fields: {sorted(extra)}"
         )
-    sections_raw = payload["sections"]
-    if not isinstance(sections_raw, list) or not sections_raw:
-        raise HTTPException(
-            status_code=422, detail="sections must be a non-empty list"
-        )
-    try:
-        sections = [SpecificationSectionRequest(**item) for item in sections_raw]
-    except (TypeError, ValueError) as exc:
-        raise HTTPException(
-            status_code=422,
-            detail=f"invalid specification section: {type(exc).__name__}",
-        ) from exc
+    sections_raw = payload.get("sections")
+    if sections_raw is None:
+        sections = None
+    else:
+        if not isinstance(sections_raw, list) or not sections_raw:
+            raise HTTPException(
+                status_code=422, detail="sections must be a non-empty list when supplied"
+            )
+        try:
+            sections = [SpecificationSectionRequest(**item) for item in sections_raw]
+        except (TypeError, ValueError) as exc:
+            raise HTTPException(
+                status_code=422,
+                detail=f"invalid specification section: {type(exc).__name__}",
+            ) from exc
     try:
         return await compile_and_execute_specification_engineering_from_scc(
             app,
