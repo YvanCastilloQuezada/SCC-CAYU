@@ -136,3 +136,59 @@ async def persist_impact_assessment(
 
 
 __all__ = ["ImpactArtifactError", "persist_impact_assessment"]
+
+
+def record_impact_assessment_qcid(
+    quality_store: Any,
+    assessment: ImpactAssessment,
+    publication: dict[str, Any],
+    *,
+    assessor_id: str,
+):
+    """Register verified publication evidence in SCC's existing append-only QCID.
+
+    This records that a P3 report was published and read back. It is not an
+    independent evidence verification, SCC approval, or acceptance decision.
+    """
+    from scc_core.quality_director import QualityDirectorStore
+
+    if not isinstance(quality_store, QualityDirectorStore):
+        raise ImpactArtifactError("SCC QualityDirectorStore is required")
+    if not verify_impact_assessment(assessment):
+        raise ImpactAssessmentError("impact assessment digest or structure is invalid")
+    if not isinstance(publication, dict) or publication.get("readback_verified") is not True:
+        raise ImpactArtifactError("a successful P3 ArtifactStore read-back is required")
+    if (
+        publication.get("impact_digest_sha256") != assessment.digest_sha256
+        or publication.get("baseline_digest_sha256") != assessment.baseline_digest_sha256
+        or not isinstance(publication.get("artifact_id"), str)
+        or not publication["artifact_id"].strip()
+        or not isinstance(publication.get("content_digest_sha256"), str)
+    ):
+        raise ImpactArtifactError("P3 publication receipt does not match the assessment")
+    artifact_ref = (
+        f"cayu-artifact://{publication.get('store_id', 'unknown')}/"
+        f"{publication['artifact_id']}"
+    )
+    evidence = {
+        "contract": "scc.p3.impact_artifact_publication.v1",
+        "artifact_id": publication["artifact_id"],
+        "store_id": publication.get("store_id"),
+        "content_digest_sha256": publication["content_digest_sha256"],
+        "impact_digest_sha256": assessment.digest_sha256,
+        "baseline_digest_sha256": assessment.baseline_digest_sha256,
+        "snapshot_id": assessment.snapshot_id,
+        "snapshot_digest_sha256": assessment.snapshot_digest_sha256,
+        "readback_verified": True,
+        "evidence_status": assessment.evidence_status,
+        "execution_authorized": False,
+        "funding_authorized": False,
+        "external_actions_authorized": False,
+    }
+    return quality_store.record_assessment(
+        project_id=assessment.project_id,
+        lifecycle_stage="P3_NATIVE_IMPACT_ASSESSMENT",
+        artifact_ref=artifact_ref,
+        evidence=evidence,
+        assessor_id=assessor_id,
+    )
