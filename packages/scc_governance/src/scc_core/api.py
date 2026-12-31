@@ -540,7 +540,11 @@ def create_app(
                 else:
                     raise NotFoundError("Design standard route not found")
                 status = "201 Created"
-            if path == "/v1/qcid/reconciled-assessments" or path.startswith("/v1/design/"):
+            if (
+                path == "/v1/qcid/reconciled-assessments"
+                or path.startswith("/v1/design/")
+                or path.startswith("/v1/cockpit/projects/")
+            ):
                 return _respond(start_response, status, result)
             if method == "POST" and path == "/v1/route-c/c11/authorize":
                 if route_c_application is None:
