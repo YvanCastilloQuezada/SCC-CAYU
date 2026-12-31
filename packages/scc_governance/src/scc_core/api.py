@@ -203,7 +203,7 @@ def create_app(
                     raise NotFoundError("Cockpit project route not found")
                 if f"cockpit:project:{project_id}:read" not in principal.permissions:
                     raise AuthorizationError("principal lacks read permission for this project")
-                if query and set(query) - {"task_limit"}:
+                if query and set(query) - {"task_limit", "operation_limit"}:
                     raise ValidationError("unsupported cockpit query parameter")
                 raw_limit = query.get("task_limit", ["50"])[0]
                 try:
@@ -212,10 +212,18 @@ def create_app(
                     raise ValidationError("task_limit must be an integer") from None
                 if task_limit < 1 or task_limit > 100:
                     raise ValidationError("task_limit must be between 1 and 100")
+                raw_operation_limit = query.get("operation_limit", ["50"])[0]
+                try:
+                    operation_limit = int(raw_operation_limit)
+                except (TypeError, ValueError):
+                    raise ValidationError("operation_limit must be an integer") from None
+                if operation_limit < 1 or operation_limit > 100:
+                    raise ValidationError("operation_limit must be between 1 and 100")
                 project = service.store.get_project(project_id)
-                if project is None:
-                    raise NotFoundError("Project not found")
                 tasks = service.store.list_tasks(project_id=project_id, limit=task_limit)
+                operations = service.store.list_operations(
+                    project_id=project_id, limit=operation_limit
+                )
                 observed_at = datetime.now(timezone.utc).isoformat()
                 result = {
                     "contract_version": "scc.cockpit.project-read.v1",
@@ -225,8 +233,9 @@ def create_app(
                     "observed_at": observed_at,
                     "freshness": "FRESH",
                     "data": {
-                        "project": project,
-                        "tasks": tasks,
+                        "project": asdict(project),
+                        "tasks": [asdict(item) for item in tasks],
+                        "operations": [asdict(item) for item in operations],
                     },
                     "evidence_refs": [],
                 }
