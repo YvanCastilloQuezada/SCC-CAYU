@@ -207,3 +207,38 @@ def adapt_canonical_route_a_phase(stage: int, evidence: Any) -> CanonicalRouteAE
         phase_id=identity.phase_id, source_contract=binding.source_contract,
         evidence_digest=digest, evidence=evidence,
     )
+
+
+
+def validate_canonical_route_a_chain(
+    phases: tuple[CanonicalRouteAEvidence, ...],
+) -> tuple[CanonicalRouteAEvidence, ...]:
+    """Validate ordered A1-A7 evidence scope without inventing predecessor links.
+
+    Existing source dossier contracts expose project/request identity and their
+    own digest, but do not uniformly expose a predecessor-digest field. This
+    function therefore proves order and common scope only; it deliberately
+    does not claim cryptographic predecessor continuity.
+    """
+    if not isinstance(phases, tuple) or len(phases) != 7:
+        raise CanonicalRouteAAdapterError("A1-A7 chain requires exactly seven adapted phases")
+    if any(not isinstance(item, CanonicalRouteAEvidence) for item in phases):
+        raise CanonicalRouteAAdapterError("A1-A7 chain accepts only adapted canonical evidence")
+    if tuple(item.stage for item in phases) != tuple(range(1, 8)):
+        raise CanonicalRouteAAdapterError("A1-A7 chain must be complete and ordered")
+    project_id, request_id = phases[0].project_id, phases[0].request_id
+    if project_id == "UNASSIGNED":
+        raise CanonicalRouteAAdapterError("A1 project scope must be bound before completing A1-A7")
+    for expected_stage, item in enumerate(phases, 1):
+        identity = canonical_route_a(expected_stage)
+        if (
+            item.phase_id != identity.phase_id
+            or item.project_id != project_id
+            or item.request_id != request_id
+            or item.source_contract != _BINDING_BY_STAGE[expected_stage].source_contract
+        ):
+            raise CanonicalRouteAAdapterError(
+                f"A{expected_stage} evidence scope or canonical identity differs from the chain"
+            )
+        _validate_digest(item.evidence_digest, f"A{expected_stage}.evidence_digest")
+    return phases
