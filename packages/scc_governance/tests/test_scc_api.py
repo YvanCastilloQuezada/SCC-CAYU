@@ -1423,6 +1423,7 @@ class SCCAPITests(unittest.TestCase):
         self.assertEqual(submitted["status"], "201 Created")
         artifact_id = response["artifact_id"]
         persisted = design_store.get_artifact(artifact_id=artifact_id)
+        self.assertEqual(response["content_digest_sha256"], persisted["content_digest_sha256"])
         self.assertEqual(persisted["owner_id"], "cayu-specification")
         self.assertEqual(persisted["review_status"], "DRAFT")
         self.assertEqual(persisted["content"], payload["content"])

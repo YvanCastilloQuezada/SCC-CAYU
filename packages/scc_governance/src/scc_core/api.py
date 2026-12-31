@@ -318,15 +318,18 @@ def create_app(
                     raise ValidationError(
                         "workload design artifact requires a lowercase source bundle SHA-256"
                     )
+                artifact_id = design_standard_store.record_artifact(
+                    project_id=body["project_id"],
+                    artifact_type=body["artifact_type"],
+                    content=body["content"],
+                    owner_id=principal.principal_id,
+                    evidence_refs=body["evidence_refs"],
+                    review_status="DRAFT",
+                )
+                artifact = design_standard_store.get_artifact(artifact_id=artifact_id)
                 result = {
-                    "artifact_id": design_standard_store.record_artifact(
-                        project_id=body["project_id"],
-                        artifact_type=body["artifact_type"],
-                        content=body["content"],
-                        owner_id=principal.principal_id,
-                        evidence_refs=body["evidence_refs"],
-                        review_status="DRAFT",
-                    )
+                    "artifact_id": artifact_id,
+                    "content_digest_sha256": artifact["content_digest_sha256"],
                 }
                 status = "201 Created"
             elif path.startswith("/v1/design/"):
