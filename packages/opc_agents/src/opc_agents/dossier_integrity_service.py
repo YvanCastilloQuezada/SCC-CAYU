@@ -47,6 +47,8 @@ class DossierIntegrityService:
         """
         Sella criptográficamente un dossier con trazabilidad completa.
         """
+        if not dossier or not isinstance(dossier, dict):
+            raise ValueError("dossier must be a non-empty dict")
         dossier_id = dossier.get("dossier_id") or f"DOSSIER-{secrets.token_hex(8).upper()}"
         
         content_digest = self.compute_content_digest(dossier)

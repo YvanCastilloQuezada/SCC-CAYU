@@ -133,12 +133,12 @@ class TestValidatorWithSchemas:
     def test_valid_preproject_passes(self):
         validator = DossierValidator()
         dossier = {
-            'dossier_id': 'D-001',
+            'dossier_id': 'DOSSIER-001',
             'project_id': 'PRJ-1',
             'request_id': 'REQ-1',
             'route': 'A',
             'stage': 'PREPROJECT',
-            'technical_description': 'Sistema de gestión de expedientes técnicos',
+            'technical_description': 'Sistema de gestión integral de expedientes técnicos con trazabilidad criptográfica',
             'estimated_budget': 50000,
             'currency': 'PEN',
             'technical_risk': 'LOW',

@@ -9,6 +9,8 @@ class CircuitBreakerError(Exception): pass
 
 class CircuitBreaker:
     def __init__(self, failure_threshold: int = 3, recovery_timeout: int = 60, expected_exceptions: tuple = (Exception,)):
+        if failure_threshold < 1: raise ValueError("failure_threshold must be >= 1")
+        if recovery_timeout < 0: raise ValueError("recovery_timeout must be >= 0")
         self.failure_threshold, self.recovery_timeout, self.expected_exceptions = failure_threshold, recovery_timeout, expected_exceptions
         self.state, self.failure_count, self.last_failure_time = CircuitState.CLOSED, 0, None
 

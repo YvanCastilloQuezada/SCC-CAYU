@@ -71,7 +71,7 @@ async def persist_impact_assessment(
         f"{assessment.project_id}:{assessment.request_id}:"
         f"{assessment.baseline_version}:{assessment.baseline_digest_sha256}"
     ).encode("utf-8")
-    artifact_id = "p3_" + hashlib.sha256(identity).hexdigest()[:32]
+    artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
     metadata = await artifact_store.put_bytes(
         content,

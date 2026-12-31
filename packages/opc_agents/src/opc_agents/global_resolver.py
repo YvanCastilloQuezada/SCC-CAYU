@@ -42,9 +42,19 @@ class GlobalResolver:
         self.unified_reader = UnifiedReaderAdapter(governance_store, route_a_ledger)
         self.reopening_manager = ReopeningManager(governance_store)
 
+    @staticmethod
+    def _validate_inputs(route: str, project_id: str, target_stage: str) -> None:
+        if not route or not isinstance(route, str):
+            raise ValueError("route must be a non-empty string")
+        if not project_id or not isinstance(project_id, str):
+            raise ValueError("project_id must be a non-empty string")
+        if not target_stage or not isinstance(target_stage, str):
+            raise ValueError("target_stage must be a non-empty string")
+
     def scan_project(self, route: str, project_id: str, target_stage: str, 
                      credential: str = "system:resolver") -> List[AnomalyReport]:
         """Escanea el proyecto usando el historial COMPLETO de transiciones."""
+        self._validate_inputs(route, project_id, target_stage)
         reports = []
         
         try:
