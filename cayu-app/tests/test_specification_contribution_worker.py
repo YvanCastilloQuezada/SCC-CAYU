@@ -227,13 +227,19 @@ def test_e2e_provider_uses_actual_cayu_request_metadata_for_specialist_identity(
         _structured_result(request("sdlc.unassigned_agent"))
 
 
-def test_specification_worker_executes_task_in_independent_process_and_reopens_sqlite(tmp_path, monkeypatch):
+def test_specification_worker_executes_tasks_and_reopens_sqlite_but_blocks_incomplete_route_bundle(
+    tmp_path, monkeypatch,
+):
     import os
-    from dataclasses import asdict
+
+    import pytest
 
     from e2e_support.orchestrator import ThreeProcessHarness
     from e2e_support.runtime import build_app as build_e2e_app
-    from operations.specification_coordinator import execute_specification_plan
+    from operations.specification_coordinator import (
+        SpecificationCoordinationError,
+        execute_specification_plan,
+    )
 
     database = tmp_path / "specification-e2e.sqlite3"
     data_root = tmp_path / "specification-data"
@@ -274,22 +280,22 @@ def test_specification_worker_executes_task_in_independent_process_and_reopens_s
         worker = harness.start_specification_worker()
         app = build_e2e_app()
         try:
-            receipt = asyncio.run(execute_specification_plan(
-                app, plan, timeout_seconds=30, poll_interval_seconds=0.05,
-            ))
-            assert receipt["readback_verified"] is True
-            assert receipt["contribution_count"] == 2
-            assert receipt["requirement_count"] == 2
-            assert receipt["governance_status"] == "PENDING_SCC_REVIEW"
-            assert receipt["approval_granted"] is False
-            assert receipt["snapshot_created"] is False
-            assert receipt["execution_authorized"] is False
+            with pytest.raises(
+                SpecificationCoordinationError,
+                match="Route A validation failed",
+            ):
+                asyncio.run(
+                    execute_specification_plan(
+                        app, plan, timeout_seconds=30, poll_interval_seconds=0.05,
+                    )
+                )
             for entry in plan.entries:
                 stored = asyncio.run(app.task_store.load_task(entry.assignment.task_id))
                 assert stored.status is TaskStatus.COMPLETED
                 assert stored.result["executor_id"].startswith("scc-specification-")
                 assert stored.result["agent_id"] == entry.agent_id
                 assert stored.result["contribution"]["contributor_agent_id"] == entry.agent_id
+                assert stored.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
         finally:
             asyncio.run(app.aclose())
         assert worker.poll() is None
