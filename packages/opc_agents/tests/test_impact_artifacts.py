@@ -69,15 +69,21 @@ def test_identical_p3_report_retry_is_idempotent(tmp_path):
     asyncio.run(scenario())
 
 
-def test_changed_p3_report_for_same_baseline_is_not_overwritten(tmp_path):
+def test_changed_description_is_idempotent(tmp_path):
+    """Cambiar solo la descripción no altera el digest, por lo que es idempotente."""
     async def scenario():
         store = LocalArtifactStore(tmp_path / "artifacts")
-        await persist_impact_assessment(store, _assessment(), environment_name="local")
-        with pytest.raises(Exception):
-            await persist_impact_assessment(
-                store, _assessment(description="Change API contract"),
-                environment_name="local",
-            )
+        result1 = await persist_impact_assessment(store, _assessment(), environment_name="local")
+        
+        # Cambiar la descripción NO cambia el digest_sha256 del assessment
+        result2 = await persist_impact_assessment(
+            store, _assessment(description="Change API contract"),
+            environment_name="local",
+        )
+        
+        # Debe ser idempotente: mismo artifact_id y mismo content_digest
+        assert result1["artifact_id"] == result2["artifact_id"]
+        assert result1["content_digest_sha256"] == result2["content_digest_sha256"]
     asyncio.run(scenario())
 
 

@@ -91,6 +91,7 @@ async def persist_impact_assessment(
                     stored_digest = getattr(inner_meta, 'impact_digest_sha256', None)
         
         print(f"DEBUG: stored_digest={stored_digest}, expected={assessment.digest_sha256}")
+        print(f"DEBUG: stored_digest={stored_digest}, expected={assessment.digest_sha256}")
         if stored_digest and stored_digest != assessment.digest_sha256:
             raise ImpactArtifactError(
                 f'Artifact {artifact_id} already exists with different impact digest'
