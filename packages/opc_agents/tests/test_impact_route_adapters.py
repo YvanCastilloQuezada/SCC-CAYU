@@ -12,7 +12,7 @@ from opc_agents.route_b import (
     STAGE_DEFINITIONS as B_STAGES, RouteBEvidence, RouteBChange, RouteBInput,
     RouteBDecision, InterventionStrategy, build_route_b_dossier, record_route_b_review,
 )
-from opc_agents.route_c import (
+from scc_core.project_director import ProjectDirectorStore\nfrom scc_core.store import SQLiteStore\n\nfrom opc_agents.route_c import (
     STAGE_DEFINITIONS as C_STAGES, RouteCStageInput, RouteCWorkstream,
     build_route_c_dossier, record_route_c_review,
 )
@@ -25,7 +25,7 @@ BASELINE = (
 BASELINE_DIGEST = "b" * 64
 
 
-def _b_input(stage, previous=None, review=None):
+def _b_input(stage, previous=None, review=None, project_id="PRJ-X"):
     deliverables = {
         key: f"Documented {key} with scope, owner and measurable outcome"
         for key in B_STAGES[stage]["deliverables"]
@@ -49,7 +49,7 @@ def _b_input(stage, previous=None, review=None):
             "2026-12-18T10:05:00+00:00", "pytest execution record", "VERIFIED",
         ),)
     return RouteBInput(
-        stage=stage, project_id="PRJ-X", request_id="REQ-X",
+        stage=stage, project_id=project_id, request_id="REQ-X",
         product_id="PROD-X", product_version="v2", previous_dossier=previous,
         previous_review=review, deliverables=deliverables,
         deliverable_evidence_refs=refs, evidence=evidence, changes=changes,
@@ -59,10 +59,10 @@ def _b_input(stage, previous=None, review=None):
     )
 
 
-def _accepted_b5():
+def _accepted_b5(project_id="PRJ-X"):
     previous = review = None
     for stage in range(1, 6):
-        dossier = build_route_b_dossier(_b_input(stage, previous, review))
+        dossier = build_route_b_dossier(_b_input(stage, previous, review, project_id))
         review = record_route_b_review(
             dossier, review_id=f"REV-B{stage}", decision=RouteBDecision.ACCEPTED,
             reviewer_ref="scc:reviewer", reviewed_digest_sha256=dossier.digest_sha256,
@@ -185,3 +185,58 @@ def test_route_c_adapter_rejects_existing_asset_missing_from_baseline():
             baseline_digest_sha256=BASELINE_DIGEST,
             baseline_assets=(ImpactAsset("different-asset", "service", "v1", "LOW"),),
         )
+
+
+
+def test_approved_route_b_resolves_only_scc_approved_inventory(tmp_path):
+    database = tmp_path / "scc.sqlite3"
+    core = SQLiteStore(database)
+    project = core.create_project("Governed P3 project")
+    director = ProjectDirectorStore(database)
+    content = {
+        "impact_inventory": {
+            "contract": "scc.project.impact_inventory",
+            "version": 1,
+            "assets": [
+                {
+                    "asset_id": "asset-legacy-core",
+                    "asset_type": "service",
+                    "version": "v2",
+                    "criticality": "HIGH",
+                    "dependency_asset_ids": [],
+                    "owner_ref": "team:core",
+                    "evidence_refs": ["artifact://core/inventory"],
+                },
+                {
+                    "asset_id": "asset-shared-auth",
+                    "asset_type": "service",
+                    "version": "v4",
+                    "criticality": "MEDIUM",
+                    "dependency_asset_ids": ["asset-legacy-core"],
+                    "owner_ref": "team:platform",
+                    "evidence_refs": ["artifact://auth/inventory"],
+                },
+            ],
+        }
+    }
+    baseline = director.create_baseline_revision(
+        project_id=project.project_id, content=content, created_by="author",
+    )
+    dossier, review = _accepted_b5(project.project_id)
+    with pytest.raises(ImpactAssessmentError, match="Approved project baseline"):
+        impact_input_from_approved_route_b(
+            dossier, review, director=director, baseline_id=baseline.baseline_id,
+        )
+    director.approve_baseline_revision(
+        project_id=project.project_id, baseline_id=baseline.baseline_id, approved_by="owner",
+    )
+    data = impact_input_from_approved_route_b(
+        dossier, review, director=director, baseline_id=baseline.baseline_id,
+    )
+    assert data.baseline_version.endswith(":1")
+    assert data.baseline_digest_sha256 == director.get_approved_baseline(
+        project_id=project.project_id, baseline_id=baseline.baseline_id,
+    ).content_digest
+    assert {asset.asset_id for asset in data.assets} == {
+        "asset-legacy-core", "asset-shared-auth",
+    }
