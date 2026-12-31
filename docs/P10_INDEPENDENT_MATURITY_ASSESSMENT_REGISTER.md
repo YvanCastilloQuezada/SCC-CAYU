@@ -54,7 +54,7 @@ P10 can be considered assessed only after an independent reviewer has sampled th
 
 ## 7. Register integrity automation
 
-Added `scripts/p10/validate_assessment_register.py` and its regression tests. The validator checks the required control-table schema, allowed result vocabulary, and claim-control rules. In particular, a control cannot be marked `DEMONSTRATED` while evidence, assessor or reassessment date fields remain placeholders; `NOT_APPLICABLE` requires a rationale. The validator is a structural guard only. It does not authenticate an assessor, verify evidence digests, sample evidence, score maturity or issue an assurance opinion.
+Added `scripts/p10/validate_assessment_register.py` and its regression tests. The validator checks the required control-table schema, unique control IDs, required criterion/owner fields, allowed result vocabulary, and claim-control rules. In particular, a control cannot be marked `DEMONSTRATED` while evidence, assessor or reassessment date fields remain placeholders; `NOT_APPLICABLE` requires a rationale. Non-placeholder reassessment dates must use ISO `YYYY-MM-DD`; evidence references containing a `sha256:` token must contain exactly 64 hexadecimal characters. The validator is a structural guard only. It does not authenticate an assessor, verify evidence digests, sample evidence, score maturity or issue an assurance opinion.
 
 The P8 quality workflow invokes this validator test so that unsupported P10 status claims fail CI.
 
