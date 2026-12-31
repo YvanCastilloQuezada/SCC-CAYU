@@ -796,7 +796,7 @@ async def publish_a7_specification_artifacts_from_scc(
 
 
 DESIGN_PACKAGE_ARTIFACT_FIELDS: dict[str, frozenset[str]] = {
-    "PRODUCT_BRIEF": frozenset({"mandate", "sponsor", "problem_statement", "new_product_case"}),
+    "PRODUCT_BRIEF": frozenset({"mandate", "sponsor", "problem_statement"}),
     "REQUIREMENTS_SPECIFICATION": frozenset({"contract", "project_id", "request_id", "route", "analysis", "contributions", "planned_verification_cases", "verification_status"}),
     "UX_UI_DESIGN": frozenset({"ux", "ui", "accessibility", "usability_validation", "design_system_refs"}),
     "ARCHITECTURE_DESIGN": frozenset({"architecture", "architecture_quality_attributes"}),

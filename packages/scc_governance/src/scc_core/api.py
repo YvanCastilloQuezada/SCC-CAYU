@@ -289,7 +289,7 @@ def create_app(
                 ):
                     raise ValidationError("workload design artifact requires non-empty evidence references")
                 typed_fields = {
-                    "PRODUCT_BRIEF": {"mandate", "sponsor", "problem_statement", "new_product_case"},
+                    "PRODUCT_BRIEF": {"mandate", "sponsor", "problem_statement"},
                     "REQUIREMENTS_SPECIFICATION": {"contract", "project_id", "request_id", "route", "source_bundle_digest_sha256", "analysis", "contributions", "planned_verification_cases", "verification_status"},
                     "UX_UI_DESIGN": {"ux", "ui", "accessibility", "usability_validation", "design_system_refs"},
                     "ARCHITECTURE_DESIGN": {"architecture", "architecture_quality_attributes"},
@@ -302,6 +302,10 @@ def create_app(
                     "IMPLEMENTATION_BASELINE": {"technical_specification", "implementation_plan", "baseline_acceptance_criteria", "release_strategy", "rollback_strategy", "resource_baseline", "change_control"},
                 }
                 missing_content = typed_fields[body["artifact_type"]] - set(content)
+                if body["artifact_type"] == "PRODUCT_BRIEF":
+                    route_case_field = {"A": "new_product_case", "B": "existing_product_assessment", "C": "hybrid_workstreams"}.get(content.get("route"))
+                    if route_case_field is None or content.get(route_case_field) in (None, "", [], {}):
+                        raise ValidationError("PRODUCT_BRIEF requires route-specific product case evidence")
                 if missing_content:
                     raise ValidationError(
                         f"workload {body['artifact_type']} content missing typed fields: "
