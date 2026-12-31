@@ -129,6 +129,21 @@ class SQLiteStore:
                     created_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
+                CREATE TABLE IF NOT EXISTS intake_requests (
+                    request_id TEXT PRIMARY KEY,
+                    idempotency_key TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status = 'RECEIVED'),
+                    project_id TEXT REFERENCES projects(project_id),
+                    created_at TEXT NOT NULL,
+                    UNIQUE(actor_id, idempotency_key)
+                );
+                CREATE INDEX IF NOT EXISTS idx_intake_requests_created
+                    ON intake_requests(created_at, request_id);
                 CREATE TABLE IF NOT EXISTS operations (
                     operation_id TEXT PRIMARY KEY,
                     idempotency_key TEXT NOT NULL,
@@ -303,6 +318,124 @@ class SQLiteStore:
     def digest_payload(payload: dict[str, Any]) -> str:
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _validate_intake_request(payload: dict[str, Any]) -> dict[str, Any]:
+        """Validate an intake envelope; receipt never grants execution authority."""
+        if not isinstance(payload, dict):
+            raise ValidationError("intake request must be an object")
+        required = {"request_id", "idempotency_key", "actor_id", "source", "description"}
+        allowed = required | {"project_id", "metadata"}
+        if not required.issubset(payload) or set(payload) - allowed:
+            raise ValidationError("intake request has missing or unsupported fields")
+        for field in ("request_id", "idempotency_key", "actor_id", "source", "description"):
+            value = payload[field]
+            if not isinstance(value, str) or not value.strip() or len(value) > 4096:
+                raise ValidationError(f"{field} must be a non-empty bounded string")
+        project_id = payload.get("project_id")
+        if project_id is not None and (
+            not isinstance(project_id, str) or not project_id.strip()
+        ):
+            raise ValidationError("project_id must be null or a non-empty string")
+        metadata = payload.get("metadata", {})
+        if not isinstance(metadata, dict):
+            raise ValidationError("metadata must be an object")
+        try:
+            json.dumps(metadata, sort_keys=True, ensure_ascii=False)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("metadata must be JSON serializable") from exc
+        return {
+            "request_id": payload["request_id"].strip(),
+            "idempotency_key": payload["idempotency_key"].strip(),
+            "actor_id": payload["actor_id"].strip(),
+            "source": payload["source"].strip(),
+            "description": payload["description"].strip(),
+            "project_id": project_id.strip() if isinstance(project_id, str) else None,
+            "metadata": metadata,
+        }
+
+    def receive_intake_request(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        """Persist one request exactly once; an exact retry is a read-only replay."""
+        record = self._validate_intake_request(payload)
+        digest = self.digest_payload(record)
+        created_at = utc_now()
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT * FROM intake_requests WHERE actor_id=? AND idempotency_key=?",
+                (record["actor_id"], record["idempotency_key"]),
+            ).fetchone()
+            if existing is not None:
+                existing_record = self._intake_request(existing)
+                if existing_record["payload_digest"] != digest:
+                    raise ConflictError(
+                        "intake idempotency key was reused with different request content"
+                    )
+                conn.commit()
+                return existing_record, False
+            if record["project_id"] is not None:
+                project = conn.execute(
+                    "SELECT project_id FROM projects WHERE project_id=?",
+                    (record["project_id"],),
+                ).fetchone()
+                if project is None:
+                    raise NotFoundError(f"Project not found: {record['project_id']}")
+            conn.execute(
+                """INSERT INTO intake_requests(
+                    request_id, idempotency_key, actor_id, source, description,
+                    payload_json, payload_digest, status, project_id, created_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    record["request_id"], record["idempotency_key"], record["actor_id"],
+                    record["source"], record["description"],
+                    json.dumps(record, sort_keys=True, ensure_ascii=False),
+                    digest, "RECEIVED", record["project_id"], created_at,
+                ),
+            )
+            self._insert_event(
+                conn, "intake_request", record["request_id"], "intake.request.received",
+                {"request_id": record["request_id"], "actor_id": record["actor_id"],
+                 "source": record["source"], "payload_digest": digest,
+                 "status": "RECEIVED", "execution_authorized": False},
+            )
+            row = conn.execute(
+                "SELECT * FROM intake_requests WHERE request_id=?",
+                (record["request_id"],),
+            ).fetchone()
+            conn.commit()
+            return self._intake_request(row), True
+
+    def get_intake_request(self, request_id: str) -> dict[str, Any]:
+        if not isinstance(request_id, str) or not request_id.strip():
+            raise ValidationError("request_id must be a non-empty string")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM intake_requests WHERE request_id=?",
+                (request_id.strip(),),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Intake request not found: {request_id}")
+        result = self._intake_request(row)
+        stored_payload = json.loads(row["payload_json"])
+        if self.digest_payload(stored_payload) != result["payload_digest"]:
+            raise ValidationError("persisted intake request digest is invalid")
+        return result
+
+    @staticmethod
+    def _intake_request(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "request_id": row["request_id"],
+            "idempotency_key": row["idempotency_key"],
+            "actor_id": row["actor_id"],
+            "source": row["source"],
+            "description": row["description"],
+            "payload": json.loads(row["payload_json"]),
+            "payload_digest": row["payload_digest"],
+            "status": row["status"],
+            "project_id": row["project_id"],
+            "created_at": row["created_at"],
+            "execution_authorized": False,
+        }
 
     def create_project(self, name: str, description: str = "") -> Project:
         if not name.strip():
