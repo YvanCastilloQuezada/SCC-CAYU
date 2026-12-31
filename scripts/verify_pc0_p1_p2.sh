@@ -16,6 +16,9 @@ pc0_status=$?
 run_suite "P1 — Durable intake" "packages/scc_governance/tests/test_intake_requests.py"
 p1_status=$?
 
+run_suite "P2 — Canonical Route A adapter" "packages/opc_agents/tests/test_canonical_route_a_adapter.py"
+p2_adapter_status=$?
+
 run_suite "P2 — Route contract catalogue" "packages/opc_agents/tests/test_route_contract_catalog.py"
 p2_catalog_status=$?
 
@@ -25,6 +28,7 @@ p2_lifecycle_status=$?
 printf '\n=== RESULT SUMMARY ===\n'
 printf 'PC0_STATUS=%s\n' "$pc0_status"
 printf 'P1_STATUS=%s\n' "$p1_status"
+printf 'P2_ADAPTER_STATUS=%s\n' "$p2_adapter_status"
 printf 'P2_CATALOG_STATUS=%s\n' "$p2_catalog_status"
 printf 'P2_LIFECYCLE_STATUS=%s\n' "$p2_lifecycle_status"
 
