@@ -136,3 +136,11 @@ no se declara validación operativa real.
 La prueba real queda **pendiente de ejecución en el host desplegado**. Para
 cerrarla se requiere evidencia del worker, receipt, TaskStore y ArtifactStore
 del mismo entorno. No se deben inventar esos resultados desde CI.
+
+## 8. Runtime artifact and credential hygiene
+
+- SCC and CAYU SQLite databases, WAL/SHM sidecars and local ArtifactStore directories are runtime state. They must not be committed or used as source-controlled fixtures.
+- The previous verification-environment initializer was retired: it deleted an existing database by default and pre-marked Route A A1–A10 as accepted, which conflicts with the canonical A10 results/evidence gate.
+- The previous operational-evidence recorder was retired. Its historical evidence remains in the handoff/route documentation; the script itself contained hard-coded IDs and pushed a branch, so it was not a verifier and must not be rerun.
+- The local HTTPS probe server now requires explicit PROBE_CERT and PROBE_KEY paths. Use a locally trusted certificate (for example, mkcert), keep the private key outside the repository, and restrict it to mode 0600.
+- Historical worker evidence from 2026-12-29 does not close the SCC receipt circuit. The operational chain remains incomplete until SCC receives, persists and authenticates the exact verification-execution receipt and the A10 ledger gate is demonstrated.

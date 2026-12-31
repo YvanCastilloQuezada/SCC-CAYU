@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Minimal HTTPS probe server for specification verification.
+"""Local HTTPS probe server using externally generated TLS credentials.
 
-Generates a self-signed certificate if missing and serves GET/HEAD /health
-with a deterministic JSON body. Prints the body SHA-256 and the certificate
-path so the probes JSON can reference them.
+Set PROBE_CERT and PROBE_KEY to a certificate/key pair generated for the
+local probe (for example with mkcert). The private key is never generated in
+or written to the repository. On POSIX, the key must have mode 0600.
 """
 from __future__ import annotations
 
@@ -11,6 +11,7 @@ import hashlib
 import json
 import os
 import ssl
+import stat
 import sys
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -43,18 +44,28 @@ class Handler(BaseHTTPRequestHandler):
         self._send(False)
 
     def log_message(self, format: str, *args) -> None:
-        sys.stderr.write("%s - %s\n" % (self.address_string(), format % args))
+        sys.stderr.write("%s - %s\\n" % (self.address_string(), format % args))
 
 
 def main() -> int:
-    cert = Path(os.environ.get("PROBE_CERT", "scripts/probe-cert.pem"))
-    key = Path(os.environ.get("PROBE_KEY", "scripts/probe-key.pem"))
-    if not cert.exists() or not key.exists():
+    cert_value = os.environ.get("PROBE_CERT", "").strip()
+    key_value = os.environ.get("PROBE_KEY", "").strip()
+    if not cert_value or not key_value:
         raise SystemExit(
-            f"Missing TLS files: {cert}, {key}. Generate them with: "
-            "openssl req -x509 -newkey rsa:2048 -nodes -keyout scripts/probe-key.pem "
-            "-out scripts/probe-cert.pem -days 365 -subj '/CN=127.0.0.1'"
+            "Set PROBE_CERT and PROBE_KEY to an externally generated local TLS pair; "
+            "do not commit private keys."
         )
+    cert = Path(cert_value).expanduser().resolve()
+    key = Path(key_value).expanduser().resolve()
+    if not cert.is_file() or not key.is_file():
+        raise SystemExit(f"TLS files do not exist: cert={cert}, key={key}")
+    if os.name == "posix":
+        key_mode = stat.S_IMODE(key.stat().st_mode)
+        if key_mode & 0o077:
+            raise SystemExit(
+                f"Private key permissions are too broad ({oct(key_mode)}); run chmod 600 on {key}"
+            )
+
     port = int(os.environ.get("PROBE_PORT", "8443"))
     server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
@@ -65,6 +76,7 @@ def main() -> int:
         "path": "/health",
         "expected_status": 200,
         "expected_body_sha256": BODY_SHA256,
+        "certificate_path": str(cert),
     }, indent=2))
     try:
         server.serve_forever()
