@@ -233,8 +233,8 @@ class LifecycleGovernanceService:
         if not isinstance(governance_store, SQLiteGovernanceStore):
             raise TypeError("governance_store must be SQLiteGovernanceStore")
         self.governance_store = governance_store
-        self.route_a_contracts = dict(route_a_contracts or _route_a_contracts())
-        self.route_b_contracts = dict(route_b_contracts or _route_b_contracts())
+        self.route_a_contracts = dict(route_a_contracts) if route_a_contracts is not None else _route_a_contracts()
+        self.route_b_contracts = dict(route_b_contracts) if route_b_contracts is not None else _route_b_contracts()
         self.route_c_contracts = dict(route_c_contracts) if route_c_contracts is not None else _route_c_contracts()
         if route_c_authorization_service is not None and not isinstance(
             route_c_authorization_service, RouteCExecutionAuthorizationService
