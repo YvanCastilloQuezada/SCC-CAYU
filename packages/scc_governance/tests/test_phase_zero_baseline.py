@@ -39,3 +39,15 @@ def test_p4_keeps_active_recovery_as_a_gap() -> None:
 def test_unknown_baseline_capability_fails_closed() -> None:
     with pytest.raises(KeyError, match="unknown baseline capability"):
         get_baseline("P11")
+
+def test_phase_zero_referenced_assets_exist_in_repository() -> None:
+    from pathlib import Path
+
+    repository_root = Path(__file__).resolve().parents[3]
+    missing = sorted({
+        asset.path
+        for entry in BASELINE
+        for asset in entry.assets
+        if not (repository_root / asset.path).exists()
+    })
+    assert not missing, f"Phase 0 baseline references missing assets: {missing}"
