@@ -1,7 +1,6 @@
 """Test: Route-specific validation in execute_specification_plan."""
 from __future__ import annotations
 
-import logging
 import pytest
 from opc_agents.specification_bundle import SpecificationBundle
 from operations.specification_coordinator import _validate_bundle_for_route, SpecificationCoordinationError
@@ -84,34 +83,16 @@ def test_unknown_route_raises_error():
         _validate_bundle_for_route(bundle, "X")
 
 
-def test_route_a_validation_warns_with_missing_sections(caplog):
-    """Route A validation logs a warning (non-blocking) when required sections are missing."""
-    # Create bundle with only one section (missing 7 others)
-    bundle = _make_bundle_with_sections("A", ["functional"])
-    
-    with caplog.at_level(logging.WARNING):
-        # Should NOT raise, but should log a warning
-        _validate_bundle_for_route(bundle, "A")
-        
-    assert any("Route A validation warnings (non-blocking)" in record.message for record in caplog.records)
-    assert any("Secciones faltantes" in record.message for record in caplog.records)
-
-
-def test_route_b_validation_warns_with_missing_sections(caplog):
-    """Route B validation logs a warning (non-blocking) when required sections are missing."""
-    bundle = _make_bundle_with_sections("B", ["baseline_as_is"])
-    
-    with caplog.at_level(logging.WARNING):
-        _validate_bundle_for_route(bundle, "B")
-        
-    assert any("Route B validation warnings (non-blocking)" in record.message for record in caplog.records)
-
-
-def test_route_c_validation_warns_with_missing_sections(caplog):
-    """Route C validation logs a warning (non-blocking) when required sections are missing."""
-    bundle = _make_bundle_with_sections("C", ["new_capability"])
-    
-    with caplog.at_level(logging.WARNING):
-        _validate_bundle_for_route(bundle, "C")
-        
-    assert any("Route C validation warnings (non-blocking)" in record.message for record in caplog.records)
+@pytest.mark.parametrize(
+    ("route", "partial_sections"),
+    [
+        ("A", ["functional"]),
+        ("B", ["baseline_as_is"]),
+        ("C", ["new_capability"]),
+    ],
+)
+def test_route_validation_rejects_missing_required_sections(route, partial_sections):
+    """Incomplete route bundles must fail closed and cannot be published."""
+    bundle = _make_bundle_with_sections(route, partial_sections)
+    with pytest.raises(SpecificationCoordinationError, match=f"Route {route} validation failed"):
+        _validate_bundle_for_route(bundle, route)
