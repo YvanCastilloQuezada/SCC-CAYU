@@ -20,7 +20,7 @@ jobs:
     name: opc_agents (unit tests; adapter tests in cayu-app)
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,36 +37,10 @@ jobs:
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         run: uv python install 3.14
 
-      - name: Regenerate lock from declared runtime dependencies
+      - name: Verify OPC Agents lockfile is current
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
-        run: uv lock
-
-      - name: Persist regenerated OPC Agents lockfile
-        if: hashFiles('packages/opc_agents/pyproject.toml') != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          if ! git diff --quiet -- packages/opc_agents/uv.lock; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add packages/opc_agents/uv.lock
-            git commit -m "chore(opc-agents): refresh lockfile for declared runtime dependencies"
-            pushed=false
-            for attempt in 1 2 3 4 5; do
-              git fetch origin "${TARGET_BRANCH}"
-              git rebase "origin/${TARGET_BRANCH}"
-              if git push origin "HEAD:${TARGET_BRANCH}"; then
-                pushed=true
-                break
-              fi
-              sleep 2
-            done
-            if [ "${pushed}" != "true" ]; then
-              echo "Unable to persist OPC Agents lockfile after five fast-forward attempts."
-              exit 1
-            fi
-          fi
+        run: uv lock --check
 
       - name: Sync deps (uv.lock)
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
@@ -94,7 +68,7 @@ jobs:
     name: cayu-app (tests + check + OPC ArtifactStore)
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     env:
       CAYU_MEMORY_EVIDENCE_KEY: "ci-only-memory-evidence-key-not-for-production-32bytes"
     steps:
@@ -113,36 +87,10 @@ jobs:
         if: hashFiles('cayu-app/pyproject.toml') != ''
         run: uv python install 3.13
 
-      - name: Regenerate CAYU lock from declared dependencies
+      - name: Verify CAYU lockfile is current
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: uv lock
-
-      - name: Persist regenerated CAYU lockfile
-        if: hashFiles('cayu-app/pyproject.toml') != '' && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-        env:
-          TARGET_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          if ! git diff --quiet -- cayu-app/uv.lock; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add cayu-app/uv.lock
-            git commit -m "chore(cayu-app): refresh lockfile for current workspace dependencies"
-            pushed=false
-            for attempt in 1 2 3 4 5; do
-              git fetch origin "${TARGET_BRANCH}"
-              git rebase "origin/${TARGET_BRANCH}"
-              if git push origin "HEAD:${TARGET_BRANCH}"; then
-                pushed=true
-                break
-              fi
-              sleep 2
-            done
-            if [ "${pushed}" != "true" ]; then
-              echo "Unable to persist CAYU lockfile after five fast-forward attempts."
-              exit 1
-            fi
-          fi
+        run: uv lock --check
 
       - name: Sync deps (uv.lock)
         if: hashFiles('cayu-app/pyproject.toml') != ''
