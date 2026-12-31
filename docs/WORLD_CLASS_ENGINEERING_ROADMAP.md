@@ -1,0 +1,202 @@
+# World-Class Engineering Roadmap — SCC-CAYU
+
+**Repository:** `YvanCastilloQuezada/SCC-CAYU`  
+**Governance authority:** SCC  
+**Operational engine:** CAYU 0.28.0  
+**Scope:** integrate six engineering-maturity dimensions into the existing P1–P10 programme.  
+**Status:** baseline and implementation roadmap; not a certification or completion claim.
+
+## 1. Purpose and governing rule
+
+This roadmap turns the six dimensions of the World-Class Engineering proposal into one traceable engineering programme for SCC-CAYU. It does not create a parallel programme, runtime, registry, governance authority, evidence store, telemetry backend or workflow engine.
+
+Existing canonical components, contracts, GitHub Actions, SQLite stores, tests and documentation remain authoritative. Each increment must identify the existing owner, the gap, the implementation, the test and the evidence. A document, badge, dependency or test filename is not proof of an operational capability.
+
+The current implementation status must be read together with [P4–P10 Implementation Reconciliation](P4_P10_IMPLEMENTATION_RECONCILIATION.md), [Phase 0 Baseline Reconciliation](PHASE_0_BASELINE_RECONCILIATION.md), [GOVERNANCE.md](../GOVERNANCE.md) and [SECURITY.md](../SECURITY.md). Where these records identify a limitation, this roadmap preserves it until new same-HEAD evidence closes it.
+
+## 2. Six-dimension integration matrix
+
+| Dimension | Integration in SCC-CAYU | Verifiable result |
+|---|---|---|
+| 1. Visible trust | CI, tests, coverage and evidence documentation | Quality state verifiable from GitHub |
+| 2. Delivery metrics | PR, commit, deployment and recovery history | DORA and MER metrics panel based on real data |
+| 3. Security and quality | Vault, SAST, SCA, dependency analysis and gates | Automatic blocking of defined risks |
+| 4. Contribution | Quickstart, CONTRIBUTING, templates and extension contracts | Another developer can install, test and contribute |
+| 5. Operational maturity | Observability, SLOs, runbooks and recovery | Demonstrable operation and recovery |
+| 6. Conceptual integrity | ADRs, diagrams, executable contracts and traceability | Coherent and verifiable architecture |
+
+## 3. Dimension contracts, owners and acceptance evidence
+
+### 3.1 Visible trust
+
+**Integration:** existing GitHub Actions workflow, package test suites, E2E/contract tests, SBOM artifacts and repository documentation.
+
+**Implementation requirements**
+- Separate unit, contract, integration, multi-process and E2E results; do not combine unlike evidence into a single pass count.
+- Generate coverage reports for the actual tested packages and publish them as CI artifacts or a stable report.
+- Establish coverage baselines first. Introduce thresholds only after measuring the baseline and defining justified exclusions; fail on unexplained regression.
+- Publish CI badges that point to the canonical workflow and current branch. Remove manually asserted coverage or quality badges that have no generated evidence.
+- Publish an evidence manifest tied to the exact commit SHA, including commands, tool versions, exit codes, skipped/xfail counts and artifact digests.
+- State explicitly what each E2E test exercises and what it does not.
+
+**Acceptance evidence**
+- Successful CI for the exact PR head SHA.
+- Coverage report with package scope, baseline and exclusions.
+- Evidence manifest and retained test reports.
+- README badges resolving to actual workflow/report sources.
+
+**Do not claim:** full coverage, production readiness or end-to-end completion from a passing unit suite or a historical run on another SHA.
+
+### 3.2 Delivery metrics
+
+**Integration:** GitHub PRs, commits, workflow runs, releases/deployments and incident/recovery records. Use existing GitHub data and existing operational evidence; do not create a second delivery ledger.
+
+**Implementation requirements**
+- Define and calculate DORA metrics from timestamped, attributable events: change lead time, deployment frequency, change failure rate and failed-deployment recovery time.
+- Define MER as an SCC-CAYU internal process metric: number of validation rounds per PR before merge. Do not describe MER as a DORA metric or compare it with industry figures without a defensible common definition and dataset.
+- Define inclusion rules, event sources, time windows, treatment of stacked PRs, bot commits, reverted changes and missing deployment events.
+- Report unavailable metrics as NOT_MEASURABLE; do not substitute estimates or treat merges as deployments.
+- Start with a reproducible Markdown/CSV report generated from GitHub data. A dashboard is a presentation layer, not a new source of truth.
+
+**Acceptance evidence**
+- Reproducible calculation with source event IDs/URLs and time window.
+- Documented formulas and exclusions.
+- At least one reporting period with sufficient data; otherwise publish the metric as not yet measurable.
+
+### 3.3 Security and quality
+
+**Integration:** SCC authorization and workload identity, current Vault client/SecretManager, existing security tests, dependency lockfiles, SBOM generation and GitHub Actions.
+
+**Implementation requirements**
+- Keep SCC as the authorization authority. OPC SecurityGuard and Vault helpers do not replace SCC identity, scope or authorization.
+- Verify actual runtime secret call sites. A fail-closed Vault client does not prove that CAYU provider credentials are sourced from Vault.
+- Add SAST for Python packages (Bandit or Semgrep after tool selection and overlap review).
+- Add SCA/dependency vulnerability checks against locked dependencies; define severity policy, suppression owner, expiry and evidence.
+- Add secret scanning and validate SPDX/CycloneDX structure and dependency provenance against the exact tested build/lockfiles.
+- Define quality gates for critical/high security findings, test failures, invalid SBOM, leaked secrets and unapproved exceptions.
+- Keep exceptions explicit, scoped, time-limited and auditable. No silent ignore rules.
+
+**Acceptance evidence**
+- CI logs proving each selected scanner actually ran on the tested SHA.
+- Deliberate safe fixture tests proving gates fail on representative findings.
+- SBOM schema-validation reports bound to the build and lockfile digests.
+- Negative HTTP/process tests for identity, authorization, scope, expiry, replay and digest mismatches.
+- Verified runtime secret call-site inventory and rotation/revocation evidence before claiming Vault integration.
+
+**Known boundary:** P5 is PARTIAL / NOT ACCEPTABLE FOR PRODUCTION in the current reconciliation. Do not change that status without closing the documented gaps and obtaining same-HEAD evidence.
+
+### 3.4 Contribution
+
+**Integration:** existing README, package READMEs, DevContainer and package tooling, governance/security rules, route and extension contracts.
+
+**Implementation requirements**
+- Provide a tested Quickstart for the supported development path, with prerequisites, exact commands, expected output and troubleshooting.
+- Add or reconcile CONTRIBUTING.md, CODE_OF_CONDUCT.md, issue templates and PR template. PR template must request scope, contract impact, tests, evidence and rollback/compatibility notes.
+- Document supported extension points and their versioned contracts, ownership, permissions, lifecycle and conformance tests.
+- Keep contribution instructions consistent with the canonical Python versions, lockfiles, CAYU 0.28.0 and SCC governance rules.
+- Test the Quickstart in a clean CI environment. A command sequence that has not been executed is not a verified Quickstart.
+
+**Acceptance evidence**
+- Clean-environment Quickstart CI job or reproducible run record.
+- Template files validated against repository policy.
+- At least one extension conformance example using an existing public extension point; no parallel runtime or registry.
+
+### 3.5 Operational maturity
+
+**Integration:** existing SCC/CAYU process boundaries, OPC telemetry modules, structured logging, Prometheus/OpenTelemetry dependencies, recovery contracts, runbooks and canonical SQLite stores.
+
+**Implementation requirements**
+- Trace the real lifecycle across SCC → authorization → CAYU → worker → result/receipt → SCC reconciliation.
+- Propagate and validate trace/correlation context across HTTP and process boundaries, including operation and snapshot identifiers.
+- Wire metrics to the actual service process and expose a protected/appropriate scrape endpoint. Use bounded-cardinality labels; never use project IDs, task IDs, tokens or other unbounded identifiers as metric labels.
+- Redact secrets, bearer tokens, sensitive prompt contents and private payloads from logs and diagnostic artifacts.
+- Define SLOs only after measuring a baseline and specifying the service, population, window, numerator/denominator and error-budget policy.
+- Write runbooks for worker loss, lease expiry, governance unavailability, provider degradation, database restore, backup verification and incident containment.
+- Test backup restoration and recovery procedures in isolated environments. Record RTO/RPO only when measured.
+- Preserve the documented P4 restartability/fencing blocker. Do not simulate recovery by creating a parallel worker or bypassing CAYU's native task contract.
+
+**Acceptance evidence**
+- A real cross-process trace with correlated IDs and no sensitive leakage.
+- Metrics collected from a running service, including failure/retry/reconciliation cases.
+- SLO baseline report and approved targets.
+- Executed runbook records, including a successful restore drill.
+- Same-operation recovery evidence proving idempotency and fencing where supported.
+
+**Known boundary:** P7 is PARTIAL; P4 remains BLOCKED/PARTIAL until the upstream native CAYU restartability and fencing contract is satisfied.
+
+### 3.6 Conceptual integrity
+
+**Integration:** GOVERNANCE.md, SCC-CAYU integration contracts, existing ADRs, Route A/B/C contracts, P1–P10 reconciliation and component ownership.
+
+**Implementation requirements**
+- Maintain ADRs for consequential architectural decisions, including SCC governance authority, CAYU 0.28.0 as the sole operational engine, persistence ownership and prohibited parallel implementations.
+- Publish a component/dependency diagram that distinguishes authority, synchronous calls, asynchronous work, persistence and evidence flow.
+- Maintain machine-verifiable contracts for route lifecycle, authorization, dispatch, worker identity, receipts, artifacts and extension boundaries.
+- Maintain one traceability matrix: requirement → owner/component → contract → implementation → test → evidence reference/digest → status.
+- Run contract consistency and compatibility checks in CI. Changes to contracts require impact analysis, migration and rollback notes where applicable.
+- Reconcile old/historical contracts explicitly; do not infer that twelve lifecycle stages mean every historical service contract must be rewritten to twelve methods.
+
+**Acceptance evidence**
+- ADRs and architecture diagram reviewed against actual imports/call paths.
+- Contract conformance tests run in CI.
+- Traceability rows resolve to existing source files, tests and evidence.
+- No duplicate authority, engine, worker, registry or persistence store introduced.
+
+## 4. Relationship to P1–P10
+
+The six dimensions are cross-cutting quality attributes, not six new P workstreams. They apply to the existing programme:
+
+| Existing workstream | Primary dimensions | Integration rule |
+|---|---|---|
+| P1–P3 — intake, lifecycle and impact | Trust, contribution, conceptual integrity | Bind requirements and lifecycle decisions to existing SCC/OPC contracts and evidence. |
+| P4 — active recovery | Operational maturity, security, trust | Remains blocked on native CAYU restartability/fencing; no bypass. |
+| P5 — Zero Trust security | Security and quality, conceptual integrity | SCC remains authority; verify runtime call-site adoption and negative boundaries. |
+| P6 — five reference capabilities | Contribution, conceptual integrity, trust | Use references as methods/contracts, not copied runtimes. |
+| P7 — observability | Operational maturity, delivery metrics, security | Instrument real process boundaries and bounded-cardinality metrics. |
+| P8 — continuous quality | Trust, security and quality | CI executes the gates and binds evidence to the exact SHA. |
+| P9 — operator experience | Contribution, operational maturity, security | Cockpit remains read-only prototype until authenticated canonical adapters exist. |
+| P10 — independent maturity evaluation | All six | Assessment follows evidence; no self-awarded certification or unsupported compliance claim. |
+
+## 5. Execution sequence
+
+1. **Stabilize the existing CI and lockfiles.** Remove workflow races; run the full suite on the exact current head; retain test logs and artifacts. This is the immediate prerequisite.
+2. **Visible trust.** Establish test taxonomy, coverage baseline, evidence manifest and truthful badges.
+3. **Security and quality gates.** Add and prove SAST, SCA, secret scanning and SBOM validation; close P5 runtime-secret and negative-boundary gaps.
+4. **Conceptual integrity.** Reconcile ADRs, diagrams, executable contracts and requirement-to-evidence traceability.
+5. **Operational maturity.** Complete real cross-process telemetry, baseline SLOs, runbooks and restore drills; retain P4 blocker until upstream contract is resolved.
+6. **Contribution experience.** Validate Quickstart, contributor docs, templates and extension conformance.
+7. **Delivery metrics.** Publish DORA/MER only when source data and definitions support them.
+8. **Independent assessment.** Build an evidence register and obtain independent sampling before making maturity or certification claims.
+
+Work may proceed in parallel only where there is no shared-file or contract dependency. The order above is the acceptance sequence, not permission to introduce parallel implementations.
+
+## 6. Status vocabulary
+
+Use only these statuses in this roadmap:
+- **DEMONSTRATED** — implementation and required evidence exist on the current reviewed SHA.
+- **PARTIAL** — some implementation/evidence exists, with explicit remaining gaps.
+- **NOT_DEMONSTRATED** — no sufficient current evidence.
+- **BLOCKED** — a documented dependency or contract prevents safe completion.
+- **NOT_APPLICABLE** — justified and approved with rationale.
+
+A historical green run, an unexecuted workflow, a file's existence, or a claim in a README does not establish DEMONSTRATED.
+
+## 7. Initial baseline (not a certification)
+
+| Dimension | Initial disposition | Reason |
+|---|---|---|
+| Visible trust | PARTIAL | Multiple test suites and CI jobs exist; current-SHA CI and coverage/evidence publication must be established. |
+| Delivery metrics | NOT_DEMONSTRATED | No validated DORA/MER reporting dataset is established by this roadmap. |
+| Security and quality | PARTIAL | Existing governance, Vault/SBOM assets and security tests exist; P5 reconciliation records material gaps and CI gates need proof. |
+| Contribution | PARTIAL | READMEs, governance and security instructions exist; clean Quickstart and contribution workflow need validation/reconciliation. |
+| Operational maturity | PARTIAL | Telemetry helpers and runbooks exist; real cross-process instrumentation, SLO baselines and restore drills are not yet demonstrated. |
+| Conceptual integrity | PARTIAL | Governance, contracts and ADRs exist; complete machine-verifiable traceability and architecture conformance need consolidation. |
+
+This baseline is conservative and must be updated only with current, inspectable evidence. It is not a rating of the quality of the project or a claim of compliance.
+
+## 8. Change control
+
+- Update this roadmap when a dimension's contract, owner, status or acceptance evidence changes.
+- Link evidence by commit SHA and durable artifact/reference.
+- Keep detailed implementation in the owning package/docs; this roadmap is the integration index, not a duplicate specification.
+- No production enablement, PR merge, certification or external side effect is implied by this document.
