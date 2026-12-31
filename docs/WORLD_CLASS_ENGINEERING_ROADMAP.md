@@ -200,3 +200,20 @@ This baseline is conservative and must be updated only with current, inspectable
 - Link evidence by commit SHA and durable artifact/reference.
 - Keep detailed implementation in the owning package/docs; this roadmap is the integration index, not a duplicate specification.
 - No production enablement, PR merge, certification or external side effect is implied by this document.
+
+
+## 9. Branch implementation delta — 2026-12-31
+
+The following repository changes have been made in the current engineering branch. They are implementation inputs, not a declaration that the dimensions are demonstrated:
+
+| Area | Added/reconciled asset | Evidence still required |
+|---|---|---|
+| Contribution | `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, issue and PR templates, tested-command guidance | Clean-environment Quickstart run and contributor walkthrough |
+| Extension governance | `docs/EXTENSION_CONFORMANCE_POLICY.md` | Conformance test for each supported extension point; no generic installer is claimed |
+| Conceptual integrity | `docs/architecture/SCC_CAYU_DEPENDENCY_BOUNDARIES.md`; existing ADR-0001 retained as decision authority | Validate diagram against runtime imports and cross-process traces |
+| Security automation | `.github/workflows/security.yml` runs Bandit high-severity SAST and pip-audit against exported locked dependency sets; reports are retained as workflow artifacts | Successful run on exact PR head; review findings and false-positive policy; secret scanning and SBOM schema validation remain separate gaps |
+| Trust | README claims reconciled to package structure and current evidence limits | Same-SHA complete CI, coverage baseline and evidence manifest |
+| Delivery metrics | Definitions and non-measurable status recorded in `docs/DELIVERY_METRICS.md` | Sufficient attributable deployment and incident events |
+| Operations | Recovery procedure documented in `docs/runbooks/RECOVERY_AND_RESTORE.md` | Controlled restore drill and measured RTO/RPO |
+
+Current CI runs must be checked against the exact current head SHA. Earlier runs cancelled by newer commits are not evidence of a pass. No coverage threshold, SLO target, DORA value or MER value is invented in this delta.
