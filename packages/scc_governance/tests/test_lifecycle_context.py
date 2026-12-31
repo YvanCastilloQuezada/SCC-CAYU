@@ -145,12 +145,11 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
     def test_resolves_digest_verified_route_and_stage_eight_phase(self):
         database = Path(self.temp.name) / "scc.sqlite3"
         phases = [
-            "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
-            "FACTIBILIDAD", "DECISION_INVERSION_SCC",
-            "DEFINICION_PRODUCTO_REQUISITOS", "SEGURIDAD_INTEGRACION_PRUEBAS",
-            "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
-            "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
-            "VERIFICACION_ACEPTACION_OPERACION",
+            "RECEPCION_CONTINUIDAD", "INVESTIGACION_CLASIFICACION", "DISCOVERY",
+            "PREFACTIBILIDAD", "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "SNAPSHOT_AUTORIZACION",
+            "DISPATCH_EJECUCION", "RESULTADOS_EVIDENCIA", "QCID_ACEPTACION",
+            "REPLANIFICACION_CONTINUIDAD",
         ]
         content = {
             "project_id": self.project.project_id, "request_id": "request-001",
@@ -171,14 +170,14 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
             database, project_id=self.project.project_id, request_id="request-001",
         )
         self.assertEqual(route, {
-            "route_id": "A", "route_phase_id": "ESPECIFICACION_LINEA_BASE",
+            "route_id": "A", "route_phase_id": "SNAPSHOT_AUTORIZACION",
             "enterprise_stage": 8,
         })
         context = self.assemble(route_context=route)
         self.assertEqual(context.route_id, "A")
-        self.assertEqual(context.route_phase_id, "ESPECIFICACION_LINEA_BASE")
+        self.assertEqual(context.route_phase_id, "SNAPSHOT_AUTORIZACION")
         self.assertEqual(context.enterprise_stage, 8)
-        self.assertEqual(context.to_dict()["route_phase_id"], "ESPECIFICACION_LINEA_BASE")
+        self.assertEqual(context.to_dict()["route_phase_id"], "SNAPSHOT_AUTORIZACION")
 
     def test_rejects_tampered_persisted_route_intake(self):
         database = Path(self.temp.name) / "scc.sqlite3"
@@ -346,7 +345,7 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
             request_id="request-001", route="A",
         )
         route_context = {
-            "route_id": "A", "route_phase_id": "ESPECIFICACION_LINEA_BASE",
+            "route_id": "A", "route_phase_id": "SNAPSHOT_AUTORIZACION",
             "enterprise_stage": 8,
         }
         context = self.assemble(route_context=route_context, route_progress=progress)
