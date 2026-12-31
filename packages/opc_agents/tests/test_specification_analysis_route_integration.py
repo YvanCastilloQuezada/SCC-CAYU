@@ -105,7 +105,9 @@ def test_bundle_analysis_route_adapter_and_design_package_bridge_compose():
         route=bundle.route,
         contribution_digest_sha256=contribution.digest_sha256,
     )
-    payload = build_requirements_artifact_payload(bundle, analysis, cases)
+    payload = build_requirements_artifact_payload(
+        bundle, analysis, cases, specification_plan_digest_sha256="a" * 64
+    )
     assert isinstance(payload, DesignPackageArtifactPayload)
     assert payload.artifact_type == "REQUIREMENTS_SPECIFICATION"
     assert payload.content["source_bundle_digest_sha256"] == bundle.digest_sha256

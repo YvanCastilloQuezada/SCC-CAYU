@@ -46,7 +46,7 @@ def _fixture(tmp_path):
         project_id=project.project_id, artifact_type="REQUIREMENTS_SPECIFICATION",
         content=content, evidence_refs=["discovery:source-1"], owner_id="cayu-specification",
     )
-    artifact = store.get_artifact(artifact_id)
+    artifact = store.get_artifact(artifact_id=artifact_id)
     assignments = {
         case_id: "scc.verification.runner.service-contract." + hashlib.sha256(case_id.encode()).hexdigest()[:32]
     }

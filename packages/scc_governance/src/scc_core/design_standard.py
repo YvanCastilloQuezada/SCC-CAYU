@@ -910,7 +910,7 @@ class DesignStandardStore:
         artifact_id = receipt.get("specification_artifact_id")
         if not isinstance(artifact_id, str) or not artifact_id.strip():
             raise ValidationError("specification_artifact_id is required")
-        artifact = self.get_artifact(artifact_id.strip())
+        artifact = self.get_artifact(artifact_id=artifact_id.strip())
         try:
             normalized = validate_specification_verification_receipt(receipt, artifact=artifact)
         except ValueError as exc:
@@ -972,7 +972,7 @@ class DesignStandardStore:
         if row is None:
             raise NotFoundError("specification verification receipt not found")
         stored = json.loads(row["receipt_json"])
-        artifact = self.get_artifact(stored.get("specification_artifact_id", ""))
+        artifact = self.get_artifact(artifact_id=stored.get("specification_artifact_id", ""))
         server_fields = {"receipt_id", "submitted_by", "created_at", "receipt_digest_sha256"}
         body = {key: value for key, value in stored.items() if key not in server_fields}
         try:
