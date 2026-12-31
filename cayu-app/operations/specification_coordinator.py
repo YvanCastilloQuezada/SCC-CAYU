@@ -40,6 +40,7 @@ from opc_agents.traceability import TraceabilityBuilder
 from opc_agents.route_a_adapter import RouteAAdapter
 from opc_agents.route_b_adapter import RouteBAdapter
 from opc_agents.route_c_adapter import RouteCAdapter
+from scc_core.specification_verification_receipt import compute_verification_plan_digest
 
 
 
@@ -545,7 +546,12 @@ async def execute_specification_plan(
             f"durable specification bundle publication/readback failed: {exc}"
         ) from exc
 
+    scc_design_artifact_content_digest_sha256 = hashlib.sha256(json.dumps(
+        payload["scc_design_artifact_request"]["content"],
+        ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
+    ).encode("utf-8")).hexdigest()
     design_artifact_id = None
+    scc_design_artifact_readback_verified = False
     if scc_design_client is not None:
         submit_design_artifact = getattr(
             scc_design_client, "record_design_artifact", None
@@ -571,6 +577,28 @@ async def execute_specification_plan(
             raise SpecificationCoordinationError(
                 "SCC Design Package response omitted artifact_id"
             )
+        if response.get("content_digest_sha256") != scc_design_artifact_content_digest_sha256:
+            raise SpecificationCoordinationError("SCC Design Package publication digest differs from submitted content")
+        readback_method = getattr(scc_design_client, "get_design_artifact", None)
+        if not callable(readback_method):
+            raise SpecificationCoordinationError("SCC design client must support authenticated artifact readback")
+        try:
+            scc_readback = await readback_method(design_artifact_id)
+        except Exception as exc:
+            raise SpecificationCoordinationError(
+                f"SCC Design Package readback failed: {type(exc).__name__}"
+            ) from exc
+        expected_content = payload["scc_design_artifact_request"]["content"]
+        if (
+            not isinstance(scc_readback, Mapping)
+            or scc_readback.get("artifact_id") != design_artifact_id
+            or scc_readback.get("project_id") != plan.project_id
+            or scc_readback.get("artifact_type") != "REQUIREMENTS_SPECIFICATION"
+            or scc_readback.get("content_digest_sha256") != scc_design_artifact_content_digest_sha256
+            or scc_readback.get("content") != expected_content
+        ):
+            raise SpecificationCoordinationError("SCC Design Package readback identity/content/digest mismatch")
+        scc_design_artifact_readback_verified = True
 
     return {
         "contract": "scc.specification.publication-receipt.v1",
@@ -582,14 +610,12 @@ async def execute_specification_plan(
         "artifact_id": artifact_id,
         "artifact_store_id": artifact_store.id,
         "scc_design_artifact_id": design_artifact_id,
-        "scc_design_artifact_content_digest_sha256": hashlib.sha256(json.dumps(
-            payload["scc_design_artifact_request"]["content"],
-            ensure_ascii=False, sort_keys=True, separators=(",", ":"), allow_nan=False,
-        ).encode("utf-8")).hexdigest(),
+        "scc_design_artifact_content_digest_sha256": scc_design_artifact_content_digest_sha256,
         "scc_design_artifact_evidence_refs": sorted(set(
             payload["scc_design_artifact_request"]["evidence_refs"]
         )),
         "scc_design_artifact_persisted": design_artifact_id is not None,
+        "scc_design_artifact_readback_verified": scc_design_artifact_readback_verified,
         "content_digest_sha256": content_digest,
         "contribution_count": len(contributions),
         "requirement_count": len(bundle.requirement_ids),
@@ -641,137 +667,262 @@ async def execute_planned_specification_verifications(
     planned_cases: list[SpecificationTestCase] | tuple[SpecificationTestCase, ...],
     *,
     runner_ids_by_case: Mapping[str, str],
+    publication_receipt: Mapping[str, Any],
+    scc_client: Any,
     timeout_seconds: float = 3600.0,
     poll_interval_seconds: float = 0.25,
 ) -> dict[str, Any]:
-    """Enqueue and collect exact planned verification cases through native CAYU.
+    """Execute planned CAYU verification tasks and durably reconcile the receipt with SCC.
 
-    This is a separate post-publication operation: it never mutates the
-    specification bundle, grants SCC approval, creates a Snapshot or dispatches
-    work. Runner IDs must be assigned explicitly by trusted orchestration.
+    This is a post-publication operation. It requires an SCC artifact whose
+    content digest has already been read back and verified. The resulting
+    receipt is evidence only; it cannot approve, freeze, Snapshot or authorize.
     """
     if app.task_store is None:
         raise SpecificationCoordinationError("CAYU TaskStore is unavailable")
     if not isinstance(planned_cases, (list, tuple)) or not planned_cases:
-        raise SpecificationCoordinationError("a non-empty immutable verification plan is required")
-    if any(not isinstance(case, SpecificationTestCase) for case in planned_cases):
+        raise SpecificationCoordinationError("planned verification cases are required")
+    if not isinstance(publication_receipt, Mapping) or publication_receipt.get("contract") != "scc.specification.publication-receipt.v1":
+        raise SpecificationCoordinationError("a canonical SCC specification publication receipt is required")
+    if publication_receipt.get("scc_design_artifact_persisted") is not True:
+        raise SpecificationCoordinationError("SCC specification artifact is not durably persisted")
+    if publication_receipt.get("scc_design_artifact_readback_verified") is not True:
+        raise SpecificationCoordinationError("SCC specification artifact readback has not been verified")
+    if scc_client is None or not callable(getattr(scc_client, "record_specification_verification_receipt", None)) or not callable(getattr(scc_client, "get_specification_verification_receipt", None)):
+        raise SpecificationCoordinationError("authenticated SCC receipt submission and readback client is required")
+
+    first = planned_cases[0]
+    if not isinstance(first, SpecificationTestCase):
         raise SpecificationCoordinationError("all planned cases must use SpecificationTestCase")
-    if timeout_seconds <= 0 or poll_interval_seconds <= 0:
-        raise ValueError("timeout and poll interval must be positive")
-    case_ids = [case.test_case_id for case in planned_cases]
-    if len(case_ids) != len(set(case_ids)):
+    project_id, request_id, route = first.project_id, first.request_id, first.route
+    for case in planned_cases:
+        if not isinstance(case, SpecificationTestCase):
+            raise SpecificationCoordinationError("all planned cases must use SpecificationTestCase")
+        if (case.project_id, case.request_id, case.route) != (project_id, request_id, route):
+            raise SpecificationCoordinationError("planned verification cases cross project/request/route boundaries")
+    if (
+        publication_receipt.get("project_id") != project_id
+        or publication_receipt.get("request_id") != request_id
+        or publication_receipt.get("route") != route
+    ):
+        raise SpecificationCoordinationError("publication receipt is detached from the planned verification scope")
+
+    specification_artifact_id = publication_receipt.get("scc_design_artifact_id")
+    specification_artifact_digest = publication_receipt.get("scc_design_artifact_content_digest_sha256")
+    source_bundle_digest = publication_receipt.get("bundle_digest_sha256")
+    specification_plan_digest = publication_receipt.get("plan_digest_sha256")
+    for field, value in (
+        ("scc_design_artifact_id", specification_artifact_id),
+        ("scc_design_artifact_content_digest_sha256", specification_artifact_digest),
+        ("bundle_digest_sha256", source_bundle_digest),
+        ("plan_digest_sha256", specification_plan_digest),
+    ):
+        if not isinstance(value, str) or not value.strip():
+            raise SpecificationCoordinationError(f"publication receipt is missing {field}")
+
+    expected_case_ids = {case.test_case_id for case in planned_cases}
+    if len(expected_case_ids) != len(planned_cases):
         raise SpecificationCoordinationError("planned verification case IDs must be unique")
-    if not isinstance(runner_ids_by_case, Mapping):
-        raise SpecificationCoordinationError("runner assignment must be an explicit mapping")
-    if set(runner_ids_by_case) != set(case_ids):
-        missing = sorted(set(case_ids) - set(runner_ids_by_case))
-        unexpected = sorted(set(runner_ids_by_case) - set(case_ids))
-        raise SpecificationCoordinationError(
-            f"runner assignment must cover the exact planned case set; missing={missing}, unexpected={unexpected}"
+    if not isinstance(runner_ids_by_case, Mapping) or set(runner_ids_by_case) != expected_case_ids:
+        raise SpecificationCoordinationError("runner assignments must cover every planned case exactly once")
+    runner_assignments = dict(sorted(runner_ids_by_case.items()))
+    for case_id, runner_id in runner_assignments.items():
+        if runner_id != service_contract_runner_id(case_id):
+            raise SpecificationCoordinationError(f"runner assignment is not deterministic for {case_id}")
+
+    planned_case_payloads = [asdict(case) for case in planned_cases]
+    try:
+        verification_plan_digest = compute_verification_plan_digest(
+            project_id=project_id,
+            request_id=request_id,
+            route=route,
+            specification_artifact_id=specification_artifact_id,
+            specification_artifact_content_digest_sha256=specification_artifact_digest,
+            source_bundle_digest_sha256=source_bundle_digest,
+            specification_plan_digest_sha256=specification_plan_digest,
+            planned_cases=planned_case_payloads,
+            runner_assignments=runner_assignments,
         )
-    for case_id, runner_id in runner_ids_by_case.items():
-        if not isinstance(runner_id, str) or not runner_id.startswith("scc.verification.runner."):
-            raise SpecificationCoordinationError(f"case {case_id} has an invalid trusted runner identifier")
+    except ValueError as exc:
+        raise SpecificationCoordinationError(f"verification plan digest construction failed: {exc}") from exc
 
     task_by_case: dict[str, str] = {}
     for case in planned_cases:
-        task = await create_specification_verification_task(
-            app, case=case, runner_id=runner_ids_by_case[case.test_case_id],
-        )
-        task_by_case[case.test_case_id] = task.id
+        runner_id = runner_assignments[case.test_case_id]
+        try:
+            task = await create_specification_verification_task(
+                app, case, runner_id=runner_id,
+            )
+        except Exception as exc:
+            raise SpecificationCoordinationError(
+                f"verification task creation failed for {case.test_case_id}: {type(exc).__name__}"
+            ) from exc
+        task_id = getattr(task, "id", None)
+        if not isinstance(task_id, str) or not task_id.strip():
+            raise SpecificationCoordinationError("CAYU verification task creation returned no task ID")
+        task_by_case[case.test_case_id] = task_id
 
     deadline = time.monotonic() + timeout_seconds
-    completed: dict[str, Any] = {}
-    while len(completed) != len(task_by_case):
-        for case_id, task_id in sorted(task_by_case.items()):
-            if case_id in completed:
-                continue
+    pending = set(task_by_case.values())
+    while pending:
+        for task_id in tuple(pending):
             task = await app.task_store.load_task(task_id)
-            if task is None:
-                raise SpecificationCoordinationError(f"verification task disappeared: {task_id}")
             status = _status(task)
-            if status in {"failed", "cancelled", "canceled", "rejected"}:
-                detail = (
-                    getattr(task, "error", None)
-                    or getattr(task, "failure_reason", None)
-                    or getattr(task, "last_error", None)
-                )
-                if not isinstance(detail, str) or not detail.strip():
-                    detail = "no durable failure detail exposed by TaskStore"
+            if status in {"completed", "succeeded", "failed", "cancelled"}:
+                pending.remove(task_id)
+        if pending:
+            if time.monotonic() >= deadline:
                 raise SpecificationCoordinationError(
-                    f"verification task {task_id} ended with status {status}: {detail[:500]}"
+                    f"verification tasks did not reach terminal state: {sorted(pending)}"
                 )
-            if status in {"completed", "succeeded", "success"}:
-                completed[case_id] = task
-        if len(completed) == len(task_by_case):
-            break
-        if time.monotonic() >= deadline:
-            missing = sorted(set(task_by_case) - set(completed))
-            raise SpecificationCoordinationError(
-                "timed out waiting for verification tasks: " + ", ".join(missing)
-            )
-        await asyncio.sleep(poll_interval_seconds)
+            await asyncio.sleep(poll_interval_seconds)
 
     links: list[SpecificationVerificationLink] = []
-    link_fields = {item.name for item in fields(SpecificationVerificationLink)}
-    for case_id, task in sorted(completed.items()):
+    tasks_by_id = {task_id: case_id for case_id, task_id in task_by_case.items()}
+    for case in planned_cases:
+        task_id = task_by_case[case.test_case_id]
+        task = await app.task_store.load_task(task_id)
+        if _status(task) not in {"completed", "succeeded"}:
+            raise SpecificationCoordinationError(
+                f"verification task {task_id} did not complete successfully"
+            )
+        task_input = getattr(task, "input", None)
+        if not isinstance(task_input, Mapping) or task_input.get("runner_id") != runner_assignments[case.test_case_id]:
+            raise SpecificationCoordinationError(
+                f"verification task {task_id} did not retain its approved runner assignment"
+            )
         result = getattr(task, "result", None)
         if not isinstance(result, Mapping):
-            raise SpecificationCoordinationError(f"completed verification task {task.id} has no result object")
+            raise SpecificationCoordinationError(f"verification task {task_id} has no result object")
         if (
             result.get("contract") != "scc.specification.verification-task-result.v1"
-            or result.get("task_id") != task.id
-            or result.get("test_case_id") != case_id
+            or result.get("task_id") != task_id
+            or result.get("test_case_id") != case.test_case_id
+            or result.get("project_id") != project_id
+            or result.get("request_id") != request_id
+            or result.get("route") != route
+            or result.get("requirement_id") != case.requirement_id
+            or result.get("contribution_digest_sha256") != case.contribution_digest_sha256
             or result.get("artifact_readback_verified") is not True
         ):
             raise SpecificationCoordinationError(
-                f"verification task {task.id} result is not bound to its durable CAYU execution"
+                f"verification task {task_id} result is detached from its planned case or lacks evidence readback"
             )
         raw_link = result.get("verification_link")
         if not isinstance(raw_link, Mapping) or raw_link.get("contract") != SpecificationVerificationLink.CONTRACT:
-            raise SpecificationCoordinationError(f"verification task {task.id} has no typed verification link")
-        try:
-            links.append(SpecificationVerificationLink(**{
-                key: raw_link[key] for key in link_fields
-            }))
-        except (KeyError, TypeError, ValueError) as exc:
             raise SpecificationCoordinationError(
-                f"verification task {task.id} link violates its contract: {exc}"
+                f"verification task {task_id} omitted its typed verification link"
+            )
+        link_fields = {field.name for field in fields(SpecificationVerificationLink)}
+        try:
+            link = SpecificationVerificationLink(**{
+                name: raw_link[name] for name in link_fields
+            })
+        except Exception as exc:
+            raise SpecificationCoordinationError(
+                f"verification link validation failed for {case.test_case_id}: {exc}"
             ) from exc
+        if (
+            link.task_id != task_id
+            or link.test_case_id != case.test_case_id
+            or link.project_id != project_id
+            or link.request_id != request_id
+            or link.route != route
+            or link.requirement_id != case.requirement_id
+            or link.contribution_digest_sha256 != case.contribution_digest_sha256
+            or result.get("verification_link_digest_sha256") != link.digest_sha256
+        ):
+            raise SpecificationCoordinationError(
+                f"verification link identity/digest mismatch for {case.test_case_id}"
+            )
+        links.append(link)
 
-    first = planned_cases[0]
-    try:
-        grouped = validate_verification_case_links(
-            links, planned_cases=planned_cases, project_id=first.project_id,
-            request_id=first.request_id, route=first.route,
-        )
-    except SpecificationVerificationError as exc:
-        raise SpecificationCoordinationError(
-            f"verification evidence does not cover the exact immutable plan: {exc}"
-        ) from exc
-    execution_status = (
-        "SUCCEEDED" if all(link.satisfies_requirement for link in links)
-        else "COMPLETED_WITH_FAILURES"
+    grouped = validate_verification_case_links(
+        links,
+        project_id=project_id,
+        request_id=request_id,
+        route=route,
+        requirement_ids=tuple(case.requirement_id for case in planned_cases),
     )
-    return {
+    links.sort(key=lambda item: item.test_case_id)
+    covered = sorted(covered_requirement_ids(grouped))
+    uncovered = sorted(set(grouped) - set(covered))
+    all_passed = all(link.satisfies_requirement for link in links)
+    receipt = {
         "contract": "scc.specification.verification-execution-receipt.v1",
-        "project_id": first.project_id,
-        "request_id": first.request_id,
-        "route": first.route,
+        "project_id": project_id,
+        "request_id": request_id,
+        "route": route,
+        "specification_artifact_id": specification_artifact_id,
+        "specification_artifact_content_digest_sha256": specification_artifact_digest,
+        "source_bundle_digest_sha256": source_bundle_digest,
+        "specification_plan_digest_sha256": specification_plan_digest,
+        "verification_plan_digest_sha256": verification_plan_digest,
+        "runner_assignments": runner_assignments,
         "planned_case_count": len(planned_cases),
         "completed_case_count": len(links),
-        "verification_execution_status": execution_status,
+        "verification_execution_status": "SUCCEEDED" if all_passed else "COMPLETED_WITH_FAILURES",
         "verification_links": [
-            {"contract": link.CONTRACT, **link.canonical_payload()}
-            for link in sorted(links, key=lambda item: item.test_case_id)
+            {
+                "contract": link.CONTRACT,
+                **link.canonical_payload(),
+                "verification_link_digest_sha256": link.digest_sha256,
+            }
+            for link in links
         ],
-        "covered_requirement_ids": list(covered_requirement_ids(grouped)),
-        "uncovered_requirement_ids": sorted(
-            set(grouped) - set(covered_requirement_ids(grouped))
-        ),
-        "all_cases_passed_with_verified_evidence": execution_status == "SUCCEEDED",
+        "covered_requirement_ids": covered,
+        "uncovered_requirement_ids": uncovered,
+        "all_cases_passed_with_verified_evidence": all_passed,
         "scc_review_status": "PENDING_SCC_REVIEW",
         "approval_granted": False,
         "snapshot_created": False,
         "execution_authorized": False,
     }
+
+    try:
+        submitted = await scc_client.record_specification_verification_receipt(receipt)
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"SCC verification receipt submission failed: {type(exc).__name__}"
+        ) from exc
+    if not isinstance(submitted, Mapping):
+        raise SpecificationCoordinationError("SCC verification receipt submission response is invalid")
+    receipt_id = submitted.get("receipt_id")
+    receipt_digest = submitted.get("receipt_digest_sha256")
+    if not isinstance(receipt_id, str) or not receipt_id.strip() or not isinstance(receipt_digest, str) or not receipt_digest.strip():
+        raise SpecificationCoordinationError("SCC verification receipt submission omitted receipt identity/digest")
+    submitted_record = submitted.get("receipt")
+    if not isinstance(submitted_record, Mapping) or submitted_record.get("receipt_digest_sha256") != receipt_digest:
+        raise SpecificationCoordinationError("SCC submission response did not bind the persisted receipt digest")
+
+    try:
+        readback = await scc_client.get_specification_verification_receipt(receipt_id)
+    except Exception as exc:
+        raise SpecificationCoordinationError(
+            f"SCC verification receipt readback failed: {type(exc).__name__}"
+        ) from exc
+    if not isinstance(readback, Mapping):
+        raise SpecificationCoordinationError("SCC verification receipt readback response is invalid")
+    stored = readback.get("receipt")
+    if (
+        not isinstance(stored, Mapping)
+        or readback.get("receipt_digest_sha256") != receipt_digest
+        or stored.get("receipt_digest_sha256") != receipt_digest
+    ):
+        raise SpecificationCoordinationError("SCC verification receipt readback digest mismatch")
+    server_fields = {"receipt_id", "submitted_by", "created_at", "receipt_digest_sha256"}
+    stored_body = {key: value for key, value in stored.items() if key not in server_fields}
+    if stored_body != receipt:
+        raise SpecificationCoordinationError("SCC verification receipt readback content differs from submitted receipt")
+
+    return {
+        "receipt": receipt,
+        "scc_persistence": {
+            "receipt_id": receipt_id,
+            "receipt_digest_sha256": receipt_digest,
+            "idempotent_replay": submitted.get("idempotent_replay") is True,
+            "persisted": True,
+            "readback_verified": True,
+        },
+    }
+
