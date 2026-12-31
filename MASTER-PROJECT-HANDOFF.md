@@ -3981,3 +3981,14 @@ Se añadió rechazo explícito de parámetros query duplicados en el endpoint de
 - P10: PREPARED / NOT ASSESSED; no existe evaluación independiente firmada.
 - E2E empresarial: pendiente. No habilitar producción, Snapshot, autorización adicional ni merge por este resultado.
 
+
+ 
+### 2026-12-31 — precisión de recuperación CAYU y siguiente gate E2E
+
+Se inspeccionó directamente `cayu-dev/cayu` en commit `91812190ec5058a1548cf55b998fc50c682669f3` (CAYU 0.37.0). CAYU sí dispone de `TaskCreate.restartable`, reconciliación de tareas abandonadas y fencing; sin embargo, `creation_operation_digest()` rechaza expresamente `request.restartable` dentro de `TaskCreationOperation`. Por ello, subir la dependencia no resuelve automáticamente el conflicto. La sección 18 de `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` registra la evidencia y corrige la formulación de la sección 17.
+
+La E2E debe dividirse en dos gates, sin degradar el criterio:
+- **Gate nominal con inferencia real:** SCC HTTP, CAYU HTTP 0.28.0, worker nativo separado, stores/ArtifactStore reales, autorización/Snapshot existentes, recibo y readback verificados.
+- **Gate de recuperación activa:** crash abrupto y reanudación con el mismo contrato de creación idempotente. Sigue bloqueado por la incompatibilidad upstream indicada; no simularlo ni sustituirlo por mocks.
+
+CI del commit `813cf638a08cb9424304f676ee599517fa066116`: Security checks y P8 Continuous Quality Gates SUCCESS; Tests seguía IN_PROGRESS al último sondeo, con SCC governance, OPC agents y SCC container en SUCCESS y cayu-app aún IN_PROGRESS. No declarar CI completa hasta que el job finalice.
