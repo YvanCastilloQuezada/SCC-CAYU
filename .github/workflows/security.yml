@@ -41,11 +41,25 @@ jobs:
           uv export --project packages/opc_agents --locked --no-hashes --format requirements-txt --output-file /tmp/opc-agents-requirements.txt
           uv export --project cayu-app --locked --no-hashes --format requirements-txt --output-file /tmp/cayu-app-requirements.txt
 
-      - name: Audit locked dependencies
+      - name: Remove local workspace entries from audit inputs
         run: |
-          uv tool run --from pip-audit pip-audit -r /tmp/scc-governance-requirements.txt --format json --output scc-governance-audit.json
-          uv tool run --from pip-audit pip-audit -r /tmp/opc-agents-requirements.txt --format json --output opc-agents-audit.json
-          uv tool run --from pip-audit pip-audit -r /tmp/cayu-app-requirements.txt --format json --output cayu-app-audit.json
+          # pip-audit audits published third-party distributions. Local editable
+          # workspace packages are source-scanned by Bandit and must not be
+          # handed to pip as installable requirements from this monorepo root.
+          for package in scc-governance opc-agents cayu-app; do
+            case "${package}" in
+              scc-governance) source=/tmp/scc-governance-requirements.txt ;;
+              opc-agents) source=/tmp/opc-agents-requirements.txt ;;
+              cayu-app) source=/tmp/cayu-app-requirements.txt ;;
+            esac
+            sed '/^-e[[:space:]]/d' "${source}" > "/tmp/${package}-third-party-requirements.txt"
+          done
+
+      - name: Audit locked third-party dependencies
+        run: |
+          uv tool run --from pip-audit pip-audit -r /tmp/scc-governance-third-party-requirements.txt --format json --output scc-governance-audit.json
+          uv tool run --from pip-audit pip-audit -r /tmp/opc-agents-third-party-requirements.txt --format json --output opc-agents-audit.json
+          uv tool run --from pip-audit pip-audit -r /tmp/cayu-app-third-party-requirements.txt --format json --output cayu-app-audit.json
 
       - name: Publish security reports
         if: always()
