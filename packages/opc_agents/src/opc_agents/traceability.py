@@ -25,12 +25,14 @@ def _normalize_requirement(req) -> dict:
             "id": req.get("id", ""),
             "description": req.get("description", ""),
             "acceptance_criteria": req.get("acceptance_criteria", []),
+            "section_id": req.get("section_id", ""),
         }
     # SpecificationRequirement dataclass
     return {
         "id": getattr(req, "requirement_id", ""),
         "description": getattr(req, "statement", ""),
         "acceptance_criteria": list(getattr(req, "acceptance_criteria", ())),
+        "section_id": getattr(req, "section_id", ""),
     }
 
 
