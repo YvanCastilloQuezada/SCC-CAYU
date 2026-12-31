@@ -151,7 +151,7 @@ class TraceabilityBuilder:
                 if normalized_req.get("id"):
                     traces.append(RequirementTrace(
                         requirement_id=normalized_req["id"],
-                        section=section,
+                        section=normalized_req.get("section_id") or section,
                         description=normalized_req.get("description", ""),
                         acceptance_criteria=normalized_req.get("acceptance_criteria", []),
                         status="PENDING",
