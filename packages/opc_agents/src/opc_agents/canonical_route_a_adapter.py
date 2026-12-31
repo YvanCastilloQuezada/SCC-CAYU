@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass
 import hashlib
 import json
-from typing import Any, Callable
+from typing import Any
 
 from .phase_identity import canonical_route_a
 from .preliminary_study import PreliminaryStudyDossier, verify_preliminary_study
@@ -53,7 +53,7 @@ _BINDINGS = (
     CanonicalRouteAPhaseBinding(2, "route_a.canonical.a2.v1", "research_classification",
         "opc_agents.project_intake.v1", "ProjectIntake", "build_project_intake"),
     CanonicalRouteAPhaseBinding(3, "route_a.canonical.a3.v1", "discovery",
-        "scc.preliminary_study.stage1.v1", "PreliminaryStudyDossier", "verify_preliminary_study_dossier"),
+        "scc.preliminary_study.stage1.v1", "PreliminaryStudyDossier", "verify_preliminary_study"),
     CanonicalRouteAPhaseBinding(4, "route_a.canonical.a4.v1", "prefeasibility",
         "scc.route_a.prefeasibility.enterprise_stage4.v1", "RouteAPrefeasibilityDossier",
         "verify_route_a_prefeasibility_dossier"),
