@@ -79,7 +79,10 @@ class SpecificationVerificationLink:
             raise SpecificationVerificationError("result must be PASS, FAIL or BLOCKED")
         if not isinstance(self.section_id, str):
             raise SpecificationVerificationError("section_id must be a string")
-        object.__setattr__(self, "section_id", self.section_id.strip())
+        section_id = self.section_id.strip()
+        if len(section_id) > 128 or any(ord(char) < 32 for char in section_id):
+            raise SpecificationVerificationError("section_id must be at most 128 characters without controls")
+        object.__setattr__(self, "section_id", section_id)
 
     @property
     def satisfies_requirement(self) -> bool:

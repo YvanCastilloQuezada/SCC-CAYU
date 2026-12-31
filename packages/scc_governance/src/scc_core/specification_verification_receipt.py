@@ -36,6 +36,13 @@ def _text(value: Any, field: str) -> str:
     return value.strip()
 
 
+def _section_id(value: Any, field: str) -> str:
+    text = _text(value, field)
+    if len(text) > 128 or any(ord(char) < 32 for char in text):
+        raise SpecificationVerificationReceiptError(f"{field} is invalid")
+    return text
+
+
 def _sha(value: Any, field: str) -> str:
     value = _text(value, field)
     if not _SHA.fullmatch(value):
@@ -73,7 +80,7 @@ def compute_verification_plan_digest(
         item = {key: case[key] for key in _CASE_REQUIRED_FIELDS}
         section_id = case.get("section_id", "")
         if section_id not in (None, ""):
-            item["section_id"] = _text(section_id, "case.section_id")
+            item["section_id"] = _section_id(section_id, "case.section_id")
         for field in ("test_case_id","project_id","request_id","route","requirement_id","acceptance_criterion","verification_method"):
             item[field] = _text(item[field], f"case.{field}")
         item["contribution_digest_sha256"] = _sha(item["contribution_digest_sha256"], "case.contribution_digest_sha256")
@@ -166,7 +173,7 @@ def validate_specification_verification_receipt(receipt: Mapping[str, Any], *, a
         link = {key: raw[key] for key in _LINK_REQUIRED_FIELDS}
         section_id = raw.get("section_id", "")
         if section_id not in (None, ""):
-            link["section_id"] = _text(section_id, "link.section_id")
+            link["section_id"] = _section_id(section_id, "link.section_id")
         for field in ("verification_id","project_id","request_id","route","requirement_id","task_id","test_case_id","runtime_execution_id","executor_id","artifact_store_id","artifact_id"):
             link[field] = _text(link[field],f"link.{field}")
         for field in ("contribution_digest_sha256","evidence_digest_sha256","verification_link_digest_sha256"):

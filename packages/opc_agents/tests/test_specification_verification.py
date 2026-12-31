@@ -245,3 +245,21 @@ def test_persist_verification_evidence_rejects_contribution_result_contract():
 
     asyncio.run(exercise())
 
+
+
+def test_verification_link_must_match_planned_section_identity():
+    case = planned_case()
+    case = type(case)(**{**case.canonical_payload(), "section_id": "requirements_specification"})
+    matching = link(test_case_id=case.test_case_id, section_id="requirements_specification")
+    grouped = validate_verification_case_links(
+        [matching], planned_cases=[case],
+        project_id="project-001", request_id="request-001", route="A",
+    )
+    assert covered_requirement_ids(grouped) == ("FR-001",)
+
+    detached = link(test_case_id=case.test_case_id, section_id="architecture_design")
+    with pytest.raises(SpecificationVerificationError, match="detached"):
+        validate_verification_case_links(
+            [detached], planned_cases=[case],
+            project_id="project-001", request_id="request-001", route="A",
+        )

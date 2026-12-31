@@ -221,3 +221,58 @@ def test_verification_task_result_rejects_invalid_claim_generation(generation):
             case, outcome, task_id="task-1", executor_id="worker-1",
             claim_generation=generation,
         )
+
+
+def test_section_identity_is_preserved_and_changes_case_identity():
+    requirement = {
+        "requirement_id": "FR-101",
+        "section_id": "requirements_specification",
+        "acceptance_criteria": ["The requirement is traceable to its section"],
+        "verification_method": "Automated integration test",
+    }
+    requirements = derive_specification_test_cases(
+        [requirement], project_id="p", request_id="r", route="A",
+        contribution_digest_sha256=DIGEST,
+    )[0]
+    architecture = derive_specification_test_cases(
+        [{**requirement, "section_id": "architecture_design"}],
+        project_id="p", request_id="r", route="A",
+        contribution_digest_sha256=DIGEST,
+    )[0]
+    assert requirements.section_id == "requirements_specification"
+    assert requirements.canonical_payload()["section_id"] == "requirements_specification"
+    assert requirements.test_case_id != architecture.test_case_id
+
+
+def test_legacy_requirement_inherits_contribution_scope_and_empty_scope_is_omitted():
+    requirement = {
+        "requirement_id": "FR-101",
+        "acceptance_criteria": ["Works"],
+        "verification_method": "Manual inspection",
+    }
+    inherited = derive_specification_test_cases(
+        [requirement], project_id="p", request_id="r", route="A",
+        contribution_digest_sha256=DIGEST,
+        default_section_id="requirements_specification",
+    )[0]
+    legacy = derive_specification_test_cases(
+        [requirement], project_id="p", request_id="r", route="A",
+        contribution_digest_sha256=DIGEST,
+    )[0]
+    assert inherited.section_id == "requirements_specification"
+    assert "section_id" not in legacy.canonical_payload()
+    assert inherited.test_case_id != legacy.test_case_id
+
+
+def test_invalid_requirement_section_identity_fails_closed():
+    requirement = {
+        "requirement_id": "FR-101",
+        "section_id": 42,
+        "acceptance_criteria": ["Works"],
+        "verification_method": "Manual inspection",
+    }
+    with pytest.raises(SpecificationTestCaseError, match="section_id"):
+        derive_specification_test_cases(
+            [requirement], project_id="p", request_id="r", route="A",
+            contribution_digest_sha256=DIGEST,
+        )

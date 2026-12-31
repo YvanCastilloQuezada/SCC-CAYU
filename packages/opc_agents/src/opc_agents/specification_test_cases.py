@@ -57,7 +57,10 @@ class SpecificationTestCase:
             raise SpecificationTestCaseError("contribution_digest_sha256 must be lowercase SHA-256")
         if not isinstance(self.section_id, str):
             raise SpecificationTestCaseError("section_id must be a string")
-        object.__setattr__(self, "section_id", self.section_id.strip())
+        section_id = self.section_id.strip()
+        if len(section_id) > 128 or any(ord(char) < 32 for char in section_id):
+            raise SpecificationTestCaseError("section_id must be at most 128 characters without controls")
+        object.__setattr__(self, "section_id", section_id)
 
     def canonical_payload(self) -> dict[str, object]:
         payload = asdict(self)
@@ -106,11 +109,12 @@ def derive_specification_test_cases(
             raise SpecificationTestCaseError("requirement_id is not a stable typed ID")
         method = _required(get("verification_method"), f"{requirement_id}.verification_method")
         raw_section_id = get("section_id")
-        section_id = (
-            _required(raw_section_id, f"{requirement_id}.section_id")
-            if isinstance(raw_section_id, str) and raw_section_id.strip()
-            else default_section
-        )
+        if raw_section_id in (None, ""):
+            section_id = default_section
+        else:
+            section_id = _required(raw_section_id, f"{requirement_id}.section_id")
+        if len(section_id) > 128 or any(ord(char) < 32 for char in section_id):
+            raise SpecificationTestCaseError(f"{requirement_id}.section_id is invalid")
         criteria = get("acceptance_criteria")
         if not isinstance(criteria, (list, tuple)) or not criteria:
             raise SpecificationTestCaseError(

@@ -25,14 +25,15 @@ def _fixture(tmp_path):
     method = "Automated integration test"
     identity = {
         "project_id": project.project_id, "request_id": "request-receipt-1", "route": "A",
-        "requirement_id": "FR-101", "contribution_digest_sha256": contribution_digest,
-        "criterion_index": 1, "acceptance_criterion": criterion, "verification_method": method,
+        "requirement_id": "FR-101", "section_id": "requirements_specification",
+        "contribution_digest_sha256": contribution_digest, "criterion_index": 1, "acceptance_criterion": criterion, "verification_method": method,
     }
     suffix = hashlib.sha256(_canonical(identity).encode()).hexdigest()[:16]
     case_id = f"SPEC-FR-101-001-{suffix}"
     case = {
         "test_case_id": case_id, "project_id": project.project_id, "request_id": "request-receipt-1",
-        "route": "A", "requirement_id": "FR-101", "contribution_digest_sha256": contribution_digest,
+        "route": "A", "requirement_id": "FR-101", "section_id": "requirements_specification",
+        "contribution_digest_sha256": contribution_digest,
         "acceptance_criterion": criterion, "verification_method": method,
     }
     content = {
@@ -61,6 +62,7 @@ def _fixture(tmp_path):
         "contract": "scc.specification.verification-link.v1",
         "verification_id": "verification-001", "project_id": project.project_id,
         "request_id": "request-receipt-1", "route": "A", "requirement_id": "FR-101",
+        "section_id": "requirements_specification",
         "contribution_digest_sha256": contribution_digest, "task_id": "task-verification-001",
         "test_case_id": case_id, "runtime_execution_id": "runtime-execution-001",
         "executor_id": "cayu-worker-001", "claim_generation": 1,
@@ -131,4 +133,16 @@ def test_receipt_rejects_wrong_contract_version(tmp_path):
     with pytest.raises(ValidationError, match="contract version"):
         store.record_specification_verification_receipt(
             receipt=receipt, submitted_by="cayu-specification"
+        )
+
+
+def test_receipt_rejects_verification_link_from_another_section(tmp_path):
+    store, receipt = _fixture(tmp_path)
+    changed = json.loads(json.dumps(receipt))
+    link = changed["verification_links"][0]
+    link["section_id"] = "architecture_design"
+    link["verification_link_digest_sha256"] = compute_verification_link_digest(link)
+    with pytest.raises(ValidationError, match="identity"):
+        store.record_specification_verification_receipt(
+            receipt=changed, submitted_by="cayu-specification"
         )
