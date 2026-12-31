@@ -147,7 +147,7 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         phases = [
             "RECEPCION_NECESIDAD", "DISCOVERY_PRODUCTO", "PREFACTIBILIDAD",
             "FACTIBILIDAD", "DECISION_INVERSION_SCC",
-            "DEFINICION_PRODUCTO_REQUISITOS", "DISENO_UX_UI_ARQUITECTURA",
+            "DEFINICION_PRODUCTO_REQUISITOS", "SEGURIDAD_INTEGRACION_PRUEBAS",
             "SEGURIDAD_INTEGRACION_PRUEBAS", "REVISION_FORMAL_DISENO",
             "ESPECIFICACION_LINEA_BASE", "AUTORIZACION_SCC_EJECUCION_CAYU",
             "VERIFICACION_ACEPTACION_OPERACION",
@@ -537,7 +537,12 @@ class LifecycleContextAssemblerTests(unittest.TestCase):
         )
         self.assertEqual(envelope.contract, "scc.specification.context.v1")
         self.assertEqual(envelope.route_phase_id, "A6")
-        self.assertEqual(envelope.route_phase_name, "DEFINICION_PRODUCTO_REQUISITOS")
+        self.assertEqual(envelope.route_phase_name, "DECISION_INVERSION_SCC")
+        self.assertEqual(envelope.phase_identity, {
+            "phase_id": "route_a.canonical.a6.v1",
+            "sequence_id": "route_a.canonical.v1",
+            "route": "A", "stage": 6, "generation": "canonical",
+        })
         self.assertEqual(envelope.lifecycle_stage_id, "DEFINICION")
         self.assertEqual(envelope.lifecycle_context["plan_revision"]["plan_id"], self.plan.plan_id)
         self.assertEqual(envelope.route_progress["next_phase_id"], "A6")
