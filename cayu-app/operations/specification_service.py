@@ -592,8 +592,9 @@ async def compile_and_execute_specification_engineering_from_scc(
 
     Canonical Route A A6 is the SCC-owned human decision gate. It must never be
     treated as a CAYU requirements-production phase. A7 owns definition and
-    planning outputs; A7 typed artifact publication is handled by its dedicated
-    publication boundary until the complete phase contract is implemented here.
+    planning outputs: nine typed OPC specialist contributions are persisted as
+    the requirements source, assembled into the eleven-type Design Package,
+    then published to SCC with per-artifact readback verification.
     """
     if target_phase_id == "A6":
         raise SpecificationCoordinationError(
