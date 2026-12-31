@@ -4,9 +4,11 @@ import pytest
 
 from opc_agents.canonical_route_a_adapter import (
     CanonicalRouteAAdapterError,
+    CanonicalRouteAEvidence,
     adapt_canonical_route_a_phase,
     canonical_route_a_bindings,
     resolve_canonical_route_a_decision,
+    validate_canonical_route_a_chain,
 )
 from opc_agents.phase_identity import canonical_route_a
 from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
@@ -188,3 +190,39 @@ def test_a6_scc_resolution_rejects_wrong_digest_and_unauthorized_principal(tmp_p
             project_id="PRJ-1", request_id="REQ-1",
             dossier_digest_sha256="d" * 64,
         )
+
+
+
+def _chain(project_id: str = "PRJ-1", request_id: str = "REQ-1"):
+    return tuple(
+        CanonicalRouteAEvidence(
+            project_id=project_id, request_id=request_id, stage=stage,
+            phase_id=canonical_route_a(stage).phase_id,
+            source_contract=canonical_route_a_bindings()[stage - 1].source_contract,
+            evidence_digest=f"{stage:x}" * 64,
+            evidence={"stage": stage},
+        )
+        for stage in range(1, 8)
+    )
+
+
+def test_a1_a7_chain_requires_complete_order_and_common_scope() -> None:
+    phases = _chain()
+    assert validate_canonical_route_a_chain(phases) == phases
+
+    with pytest.raises(CanonicalRouteAAdapterError, match="complete and ordered"):
+        validate_canonical_route_a_chain((phases[1], phases[0], *phases[2:]))
+
+    changed_scope = (*phases[:4], CanonicalRouteAEvidence(
+        project_id="PRJ-OTHER", request_id="REQ-1", stage=5,
+        phase_id=canonical_route_a(5).phase_id,
+        source_contract=canonical_route_a_bindings()[4].source_contract,
+        evidence_digest="5" * 64, evidence={"stage": 5},
+    ), *phases[5:])
+    with pytest.raises(CanonicalRouteAAdapterError, match="scope or canonical identity"):
+        validate_canonical_route_a_chain(changed_scope)
+
+
+def test_a1_a7_chain_rejects_unassigned_project_scope() -> None:
+    with pytest.raises(CanonicalRouteAAdapterError, match="project scope must be bound"):
+        validate_canonical_route_a_chain(_chain(project_id="UNASSIGNED"))
