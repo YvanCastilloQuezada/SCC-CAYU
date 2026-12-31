@@ -161,7 +161,7 @@ def test_cayu_verification_receipt_is_persisted_and_read_back_from_scc(monkeypat
     assert receipt["completed_case_count"] == 1
     assert receipt["verification_execution_status"] == "SUCCEEDED"
     assert receipt["covered_requirement_ids"] == ["FR-101"]
-    assert receipt["planned_verification_cases"][0]["section_id"] == "requirements_specification"
+    assert publication["planned_verification_cases"][0]["section_id"] == "requirements_specification"
     assert receipt["verification_links"][0]["section_id"] == "requirements_specification"
     assert receipt["approval_granted"] is False
     assert receipt["snapshot_created"] is False

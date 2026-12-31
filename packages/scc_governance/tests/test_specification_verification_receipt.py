@@ -142,7 +142,7 @@ def test_receipt_rejects_verification_link_from_another_section(tmp_path):
     link = changed["verification_links"][0]
     link["section_id"] = "architecture_design"
     link["verification_link_digest_sha256"] = compute_verification_link_digest(link)
-    with pytest.raises(ValidationError, match="identity"):
+    with pytest.raises(ValidationError, match="detached"):
         store.record_specification_verification_receipt(
             receipt=changed, submitted_by="cayu-specification"
         )
