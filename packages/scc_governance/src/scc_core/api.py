@@ -192,7 +192,46 @@ def create_app(
         try:
             body = _read_json_body(environ) if method in {"POST", "PUT", "PATCH"} else {}
             query = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=False)
-            if path == "/v1/qcid/reconciled-assessments":
+            if path.startswith("/v1/cockpit/projects/") and method == "GET":
+                if principal_resolver is None:
+                    raise AuthorizationError("trusted principal resolver is required for cockpit reads")
+                principal = principal_resolver(environ)
+                if not isinstance(principal, AuthenticatedPrincipal):
+                    raise AuthorizationError("verified cockpit principal is missing")
+                project_id = path.removeprefix("/v1/cockpit/projects/").strip("/")
+                if not project_id or "/" in project_id:
+                    raise NotFoundError("Cockpit project route not found")
+                if f"cockpit:project:{project_id}:read" not in principal.permissions:
+                    raise AuthorizationError("principal lacks read permission for this project")
+                if query and set(query) - {"task_limit"}:
+                    raise ValidationError("unsupported cockpit query parameter")
+                raw_limit = query.get("task_limit", ["50"])[0]
+                try:
+                    task_limit = int(raw_limit)
+                except (TypeError, ValueError):
+                    raise ValidationError("task_limit must be an integer") from None
+                if task_limit < 1 or task_limit > 100:
+                    raise ValidationError("task_limit must be between 1 and 100")
+                project = service.store.get_project(project_id)
+                if project is None:
+                    raise NotFoundError("Project not found")
+                tasks = service.store.list_tasks(project_id=project_id, limit=task_limit)
+                observed_at = datetime.now(timezone.utc).isoformat()
+                result = {
+                    "contract_version": "scc.cockpit.project-read.v1",
+                    "source_system": "SCC",
+                    "resource_type": "project_workspace",
+                    "resource_id": project_id,
+                    "observed_at": observed_at,
+                    "freshness": "FRESH",
+                    "data": {
+                        "project": project,
+                        "tasks": tasks,
+                    },
+                    "evidence_refs": [],
+                }
+                status = "200 OK"
+            elif path == "/v1/qcid/reconciled-assessments":
                 if method != "POST":
                     raise NotFoundError("QCID reconciled assessment route not found")
                 if principal_resolver is None:
