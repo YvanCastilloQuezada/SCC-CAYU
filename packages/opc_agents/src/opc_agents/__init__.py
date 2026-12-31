@@ -329,6 +329,10 @@ __all__ += [
 
 from .impact_route_adapters import (
     impact_input_from_route_b, impact_input_from_route_c,
+    impact_input_from_approved_route_b, impact_input_from_approved_route_c,
 )
 
-__all__ += ["impact_input_from_route_b", "impact_input_from_route_c"]
+__all__ += [
+    "impact_input_from_route_b", "impact_input_from_route_c",
+    "impact_input_from_approved_route_b", "impact_input_from_approved_route_c",
+]
