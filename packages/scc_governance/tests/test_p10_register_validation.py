@@ -24,7 +24,7 @@ class P10RegisterValidationTests(unittest.TestCase):
         self.assertTrue(any("DEMONSTRATED requires non-placeholder" in error for error in errors))
 
     def test_invalid_result_is_rejected(self):
-        invalid = self.register.replace("NOT_DEMONSTRATED", "PASS", 1)
+        invalid = self.register.replace("| P10-GOV-01 | SCC authority, separation of duties and authorization boundaries | ISO/IEC 27001; NIST SSDF | SCC governance | PENDING | NOT_ASSIGNED | NOT_DEMONSTRATED |", "| P10-GOV-01 | SCC authority, separation of duties and authorization boundaries | ISO/IEC 27001; NIST SSDF | SCC governance | PENDING | NOT_ASSIGNED | PASS |", 1)
         self.assertTrue(any("invalid result" in error for error in validate_register(invalid)))
 
 
