@@ -9,11 +9,9 @@ description = "OPC organizational and software lifecycle agent catalog for SCC-C
 requires-python = ">=3.11"
 dependencies = [
     "scc-governance",
-    "PyYAML>=6",
 ]
 
 [project.optional-dependencies]
-security = ["hvac>=2.3"]
 test = ["pytest>=8"]
 
 [tool.setuptools]
