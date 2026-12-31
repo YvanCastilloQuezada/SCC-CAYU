@@ -380,10 +380,17 @@ async def compile_and_execute_specification_engineering_from_scc(
     planning outputs; A7 typed artifact publication is handled by its dedicated
     publication boundary until the complete phase contract is implemented here.
     """
-    if target_phase_id != "A7":
+    if target_phase_id == "A6":
         raise SpecificationCoordinationError(
-            "CAYU specification production is not permitted in A6: canonical A6 is the SCC decision gate; use the A7 definition/planning contract"
+            "canonical A6 is the SCC-owned decision gate; CAYU specification production is not permitted"
         )
+    if target_phase_id == "A7":
+        raise SpecificationCoordinationError(
+            "A7 publication requires the complete definition/planning package; this requirements-only handoff is not the canonical A7 artifact contract"
+        )
+    raise SpecificationCoordinationError(
+        "specification production requires an explicitly supported canonical Route A phase"
+    )
     client = (
         scc_design_client
         if scc_design_client is not None
