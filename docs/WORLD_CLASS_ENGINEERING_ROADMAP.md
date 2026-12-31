@@ -250,3 +250,19 @@ The read-only test workflow run [52934065952](https://github.com/YvanCastilloQue
 A regression test was added to `packages/opc_agents/tests/test_scc_dispatch_workload_identity.py` to verify propagation while preserving bearer and SCC workload authentication.
 
 **Status: PARTIAL.** This increment implements and tests outbound client propagation only. It does not yet demonstrate SCC-side context extraction, inbound CAYU server instrumentation, worker-process propagation, end-to-end span continuity, trace retention, or metrics export. P7 remains PARTIAL until those boundaries are implemented and proven on one exact SHA.
+
+
+## 12. Current-head CI checkpoint — 2026-12-31
+
+The P7 increment at commit `7d4141ebeeccfa0c79ebcb75a6ebce89b8a14409` has two pull-request workflow runs associated with that exact SHA:
+
+- [Tests run 52934311178](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52934311178): SCC container build/liveness, OPC Agents tests, and SCC governance tests completed SUCCESS. The CAYU application job was still IN_PROGRESS at the latest inspection; its final pytest and OPC ArtifactStore adapter outcome is not yet established.
+- [Security checks run 52934311193](https://github.com/YvanCastilloQuezada/SCC-CAYU/actions/runs/52934311193): completed SUCCESS for the configured Bandit SAST and locked third-party pip-audit workflow.
+
+**Current disposition:** security workflow PASS for this SHA; overall test suite IN_PROGRESS, not green yet. Do not treat the prior pre-P7 run as evidence for P7. No production readiness or end-to-end trace continuity is claimed.
+
+### P7 implementation boundary rechecked
+
+The CAYU application already constructs its configured OpenTelemetry event sink through `cayu-app/configuration/runtime.py`, and the native specification workers are separate process entrypoints. The current repository code inspected for this checkpoint does not yet establish W3C context extraction at the SCC WSGI boundary or propagation into the native CAYU worker task execution context. Adding a second telemetry subsystem or putting trace identifiers into governance authorization fields would violate the architecture boundary. The next P7 increment must use the existing CAYU/OpenTelemetry runtime and preserve trace metadata as non-authoritative context; implement only after the native task/worker context contract is verified and covered by process-level tests.
+
+P8 secret scanning and SBOM validation remain NOT_DEMONSTRATED. They are not inferred from the successful SAST/SCA workflow.
