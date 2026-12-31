@@ -587,7 +587,7 @@ class LifecycleContextAssembler:
             route_phase_id = route_context["route_phase_id"]
             enterprise_stage = route_context["enterprise_stage"]
             expected_phases = {
-                "A": "ESPECIFICACION_LINEA_BASE",
+                "A": "SNAPSHOT_AUTORIZACION",
                 "B": "ARQUITECTURA_PLAN_OBJETIVO",
                 "C": "DESIGN_PACKAGE_BASELINE_INTEGRADA",
             }
