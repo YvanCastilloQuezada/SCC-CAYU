@@ -8,6 +8,8 @@
 |-------------|--------|------|-------------------|--------------------------------|
 | **Agentic Project Management** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 0 | Gestión autónoma de proyectos y sprints |
 
+| **Agentic Project Management** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 0 | Gestión autónoma de proyectos y sprints |
+
 | **Claude-mem** | ✅ Discovered & Deep-Scanned | MCP Plugin/Memory | Macro: 2, Micro: 0 | Memoria dual-path y retención de sesión |
 
 | **AgentBench** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 18 | Evaluación multi-dominio de agentes de IA |
@@ -489,6 +491,22 @@
 | `_get_db_connection` | Examples | Email Environment Tools for the ART-E Use Case. This module provides the necessary tools for the To | Ver: email_tools.py |
 | `JudgeResponse` | Examples | Custom Reward Functions for the ART-E Email Agent Experiment. This module contains reward functions | Ver: custom_rewards.py |
 | `chat_interface` | Examples | Step 3: Live Agent Demonstration with Gradio. This script launches a Gradio web interface to provid | Ver: 3_gradio_live_demo.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Agentic Project Management
+- **Repositorio Oficial:** [sdi2200262/agentic-project-management](https://github.com/sdi2200262/agentic-project-management)
+- **Ubicación Local:** `~/.local/share/agentic-project-management`
+- **Estado:** ✅ Discovered & Deep-Scanned (Nueva Ola Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Autonomous Sprint Management` | Core | Capacidad para que los agentes gestionen sprints, estimen esfuerzos y asignen tareas automáticamente. | CAYU delega la planificación de iteraciones a este framework. |
+| `Epic to Task Breakdown` | Feature | Descomposición automática de requisitos de alto nivel (Epics) en tareas técnicas ejecutables. | CAYU invoca este módulo al iniciar un nuevo proyecto o feature. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
