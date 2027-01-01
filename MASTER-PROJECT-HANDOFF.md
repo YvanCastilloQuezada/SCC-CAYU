@@ -4146,3 +4146,12 @@ These are measurements, not thresholds. P8 remains PARTIAL pending module-level 
 P7 native specification worker instrumentation is now implemented and unit-tested: authenticated HTTP trace extraction, task-context persistence, contribution/verification child spans, bounded worker outcome/duration metrics and optional loopback scrape endpoints. However, the current evidence is not multiprocess proof for both CAYU worker types. Still required: independent-process SCC→worker tests, OTLP span export/readback, worker metrics scrape and failure/retry assertions, and trace correlation through evidence/receipt/reconciliation. P7 remains PARTIAL.
 
 The full evidence and limitations are recorded in section 29 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`. Do not promote P7/P8 to complete based on this checkpoint. PR #82 remains open and Draft; no merge, production enablement or certification claim.
+
+
+### 2027-01-01 — P7 task-context and metrics-scrape regression coverage
+
+Added regression tests for trusted traceparent capture in both native specification task creators and deterministic replay under a different active trace. Replay preserves the first task's trace context and does not create an idempotency conflict. Added a loopback /metrics scrape test for the existing shared worker instruments and corrected their descriptions to cover all native CAYU workers.
+
+The existing ThreeProcessHarness was inspected and reused; it already starts the contribution worker in a separate process. Its current E2E coverage does not yet prove OTLP span export/readback or independent-process metric collection. Prometheus default registries are process-local; do not assume counters from separate worker processes are aggregated. P7 remains PARTIAL. Detailed boundaries: section 30 of docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md.
+
+These newest test and documentation commits require exact-head CI. No pass is claimed until the run for the latest SHA completes.
