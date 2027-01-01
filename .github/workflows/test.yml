@@ -56,7 +56,7 @@ jobs:
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
         run: |
-          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q --cov=opc_agents --cov-report=term-missing --cov-report=xml:coverage-opc-agents.xml
+          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q --cov=opc_agents --cov-branch --cov-report=term-missing --cov-report=xml:coverage-opc-agents.xml
 
       - name: Retain OPC Agents package coverage report
         if: always()
@@ -119,7 +119,7 @@ jobs:
       - name: pytest
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: uv run --no-sync python -m pytest -q --cov=operations --cov=integrations --cov=app --cov-report=term-missing --cov-report=xml:coverage-cayu-app.xml
+        run: uv run --no-sync python -m pytest -q --cov=operations --cov=integrations --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage-cayu-app.xml
 
       - name: Retain CAYU package coverage report
         if: always()
@@ -161,7 +161,7 @@ jobs:
 
       - name: Run complete SCC governance test suite
         working-directory: packages/scc_governance
-        run: uv run --extra test python -m pytest -q --cov=scc_core --cov-report=term-missing --cov-report=xml:coverage-scc-governance.xml
+        run: uv run --extra test python -m pytest -q --cov=scc_core --cov-branch --cov-report=term-missing --cov-report=xml:coverage-scc-governance.xml
 
       - name: Retain SCC governance package coverage report
         if: always()
