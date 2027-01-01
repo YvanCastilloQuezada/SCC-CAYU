@@ -190,6 +190,8 @@ def test_verification_worker_executes_in_independent_process_and_persists_readba
                 assert durable is not None and durable.status.value == "completed"
                 assert durable.result["verification_link"]["test_case_id"] == case.test_case_id
                 assert durable.result["artifact_readback_verified"] is True
+                expected_traceparent = f"00-{expected_trace_id}-{expected_parent_span_id}-01"
+                assert durable.result["traceparent"] == expected_traceparent
                 artifact = asyncio.run(
                     reopened.get_environment("local").environment.artifact_store.read_bytes(
                         durable.result["artifact_id"], max_bytes=65536
