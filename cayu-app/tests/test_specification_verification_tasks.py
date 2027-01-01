@@ -264,3 +264,37 @@ def test_service_contract_runner_marks_transport_and_oversized_responses_blocked
             _case(), runner_id=service_contract_runner_id(_case().test_case_id), registry=registry)
         assert outcome.result == "BLOCKED"
         assert outcome.terminal_status == "FAILED"
+
+
+def test_verification_task_captures_trusted_trace_and_replay_ignores_trace_metadata(monkeypatch):
+    import operations.specification_verification_tasks as task_module
+
+    values = iter((
+        "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01",
+        "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-cccccccccccccccc-01",
+    ))
+    monkeypatch.setattr(task_module, "capture_current_traceparent", lambda: next(values))
+
+    class Store:
+        def __init__(self):
+            self.tasks = {}
+        async def load_task(self, task_id):
+            return self.tasks.get(task_id)
+
+    class App:
+        def __init__(self):
+            self.task_store = Store()
+        async def create_task(self, request):
+            task = SimpleNamespace(id=request.task_id, type=request.type, input=request.input)
+            self.task_store.tasks[request.task_id] = task
+            return task
+
+    app = App()
+    first = asyncio.run(create_specification_verification_task(
+        app, case=_case(), runner_id="scc.verification.runner.service-contract.v1"))
+    replay = asyncio.run(create_specification_verification_task(
+        app, case=_case(), runner_id="scc.verification.runner.service-contract.v1"))
+    assert first.id == replay.id
+    assert first.input["traceparent"] == "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01"
+    assert replay.input["traceparent"] == first.input["traceparent"]
+    assert len(app.task_store.tasks) == 1
