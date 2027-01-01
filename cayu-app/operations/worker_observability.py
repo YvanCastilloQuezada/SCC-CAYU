@@ -8,20 +8,25 @@ from typing import Any
 from opentelemetry import context as otel_context, propagate, trace
 from prometheus_client import start_http_server
 
-_APP_TRACERS: WeakKeyDictionary[Any, Any] = WeakKeyDictionary()
+_APP_TRACERS: WeakKeyDictionary[Any, Any] | None = None
 
 
 def register_app_worker_tracer(app: Any, tracer: Any | None) -> None:
     """Bind the app's worker spans to the same provider owned by its event sink."""
+    global _APP_TRACERS
     if tracer is None:
-        _APP_TRACERS.pop(app, None)
-    else:
-        _APP_TRACERS[app] = tracer
+        if _APP_TRACERS is not None:
+            _APP_TRACERS.pop(app, None)
+        return
+    if _APP_TRACERS is None:
+        _APP_TRACERS = WeakKeyDictionary()
+    _APP_TRACERS[app] = tracer
 
 
 def worker_tracer_for(app: Any, instrumentation_name: str):
     """Return the app-scoped exporter tracer, with a safe no-op fallback."""
-    return _APP_TRACERS.get(app) or trace.get_tracer(instrumentation_name)
+    tracer = None if _APP_TRACERS is None else _APP_TRACERS.get(app)
+    return tracer if tracer is not None else trace.get_tracer(instrumentation_name)
 
 
 _TRACEPARENT_V00 = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$")
