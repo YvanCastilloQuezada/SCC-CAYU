@@ -130,7 +130,7 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: OPC ArtifactStore adapter tests (CAYU 0.30.0)
+      - name: OPC ArtifactStore adapter tests (CAYU 0.37.0)
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
         run: |
