@@ -206,3 +206,21 @@ Added `docs/P10_INDEPENDENT_MATURITY_ASSESSMENT_REGISTER.md` with control IDs, c
 
 Implementation commit: `c4493d4d090ce297c703774d506ba8f74a2dfac3`; workflow correction commit: `80957a091e98c7f45b624b54153e1919e4198fb2`.
 The initial P8 run `52998223221` failed during SBOM job setup because the referenced validation action could not be resolved. The workflow was corrected afterward. The corrected exact-head P8 and full test/security workflows must complete before any P8 pass is claimed. No full P1–P10 run has been executed or certified.
+
+## 13. P7 W3C boundary increment — 2026-12-31
+
+### Implemented in this increment
+
+- Added `scc_core.trace_context` with strict validation of W3C Trace Context version `00` traceparent values. Invalid, zero trace/span IDs, unsupported versions and malformed values are ignored.
+- SCC extracts `traceparent` from the inbound WSGI request and forwards only the validated value to its already-authorized CAYU dispatch request.
+- CAYU extracts W3C context at the authenticated machine dispatch boundary and attaches it for the duration of dispatch submission. Existing `SCCDispatchClient` uses the OpenTelemetry propagator to inject the active context into its SCC lifecycle callbacks.
+- Trace context remains correlation metadata. It does not authenticate workloads, grant permissions, bind authorization, or replace SCC's identity controls.
+- Added focused tests for valid, absent and malformed SCC traceparent input.
+
+### Evidence boundary / remaining work
+
+This increment establishes HTTP-boundary propagation for the synchronous dispatch and callback portion. It does **not** yet prove that the same trace continues after the native CAYU task is durably created and later claimed by an independent worker process. The parent context must be durably carried through the native task lifecycle using a supported CAYU 0.28.0 contract; do not add a parallel trace store or smuggle unvalidated headers into business payloads.
+
+The CAYU `OpenTelemetryEventSink` is configured only when its environment exporter endpoint is present. A successful CI test does not prove an OTLP collector is reachable or receiving spans. Prometheus metric definitions are not proof of a live scrape endpoint. Metrics endpoint/exporter wiring, bounded-cardinality review, cross-process worker continuation, and an observed exported trace remain open acceptance items.
+
+**Status: P7 PARTIAL.** Same-HEAD CI must validate this increment. No full distributed trace, metrics export, or real-host E2E acceptance is claimed.
