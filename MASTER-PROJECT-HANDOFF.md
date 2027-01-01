@@ -4083,3 +4083,18 @@ The retained XML reports were downloaded and parsed:
 
 These are initial line-coverage baselines only. Branch coverage is not measured in these reports. Lower-coverage areas include OPC `protection` (49.75%) and `security` (62.79%), and CAYU `operations` (72.44%). No regression threshold has been set; module scope, exclusions and risk-based targets require review. Gitleaks passed on this exact SHA. P8 remains PARTIAL pending coverage policy and documented secret-scan exception handling. PR remains open and Draft; no merge or production enablement.
 
+
+
+### 2027-01-01 — Exact-head CI green; security/rollback legacy risk identified
+
+After the P8 coverage baseline documentation commits, PR #82 head `3d856adab4d65b30ab4d7d4d27ffafd4a52c6397` passed all three workflows:
+- Tests run `53106298252`: all four jobs successful.
+- P8 Quality run `53106298177`: both jobs successful.
+- Security run `53106298199`: both jobs successful, including Gitleaks.
+
+A source-level review of the lowest-coverage OPC protection area found a substantive legacy contract problem: `protected_resurrection_workflow.py` claims real rollback, but its current rollback routine only detects modified files and reports their paths; it does not restore content. Its repository validation currently returns true unconditionally. `SecurityGuard` and `SecurityOrchestrator` also persist JSON logs without process coordination and must not be presented as a production security boundary or substitute for SCC governance. The Vault client remains fail-closed by default and is a separate, safer existing boundary.
+
+**Next decision:** establish whether the legacy protected-resurrection workflow has a supported caller in the canonical lifecycle. If not, quarantine/deprecate it and remove unsupported claims. If retained, harden it in place and prove actual rollback and security boundaries with negative/process tests. Do not create another security subsystem. This finding is documented in section 23 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
+
+PR #82 remains open, Draft and unmerged. No production enablement or certification claim.
+
