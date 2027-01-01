@@ -652,3 +652,12 @@ El acceso a `OpenTelemetryEventSink._tracer` queda encapsulado en `configuration
 **Commit de implementación:** `c06309dd4361bf093752527bd28ac39763f58595` (HEAD de PR #82 al registrar esta corrección). **Validación:** CI exacto de este HEAD aún pendiente; no declarar resuelta la exportación hasta que ambos tests OTLP multiproceso y el job CAYU pasen. Si la suite falla por la clave/hash/weak-reference de `CayuApp`, sustituir el registro por un mecanismo app-scoped compatible, sin recurrir al provider global.
 
 P7 permanece **PARTIAL**. Aún faltan correlación durable con evidence/reconciliation/receipt, assertions de fallos/reintentos y aceptación operativa de collector, retención, alertas y SLO.
+
+
+## 36. Corrección de import-safety del registro app-scoped — 2027-01-01
+
+El CI exacto de `35689d8b9743d83497d5cf8006f86df43331dad9` ejecutó correctamente los jobs OPC Agents, SCC governance, SCC container, P8 y Security, pero el job CAYU falló antes de pytest. `cayu check --fail-on warning` reportó `SCAFFOLD_IMPORT_SIDE_EFFECT` en `operations/worker_observability.py`: la construcción de `WeakKeyDictionary()` al importar el módulo no forma parte de las expresiones declarativas revisadas por CAYU.
+
+Se corrigió inicializando el registro de forma lazy dentro de `register_app_worker_tracer()`. A nivel de módulo queda únicamente una referencia opcional inicializada a `None`; no se crea el diccionario durante el import. El lookup mantiene fallback al tracer no-op de OpenTelemetry cuando no hay EventSink configurado. Esto conserva el aislamiento por instancia y evita efectos secundarios de importación.
+
+Commit: `3ed9d78072f62a32caaed5aaaa4e310a777c00b9`. El siguiente CI debe confirmar que `cayu check` supera este bloqueo y que después se ejecutan pytest y los dos tests OTLP multiproceso. P7 sigue PARTIAL.
