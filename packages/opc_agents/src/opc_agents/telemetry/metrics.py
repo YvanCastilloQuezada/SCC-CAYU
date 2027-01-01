@@ -31,6 +31,11 @@ cayu_worker_task_duration_seconds = Histogram(
     "Duration of one native CAYU task-handler attempt in seconds",
     buckets=[0.1, 1.0, 5.0, 15.0, 60.0, 300.0, 900.0, 1800.0, 3600.0],
 )
+cayu_worker_task_failures_total = Counter(
+    "scc_cayu_worker_task_failures_total",
+    "Native CAYU task-handler failures grouped by bounded failure class",
+    ["failure_class"],
+)
 
 
 def get_metrics() -> str:
