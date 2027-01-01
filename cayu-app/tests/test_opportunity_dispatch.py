@@ -1006,6 +1006,7 @@ def test_native_opportunity_task_cancels_after_two_worker_loss_restarts(tmp_path
     from cayu.tasks import (
         AbandonedTaskEvidence,
         TaskCreate,
+        TaskQuery,
         TaskStatus,
         cancelled_at_restart_limit,
         reconcile_abandoned_tasks,
