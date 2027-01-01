@@ -279,3 +279,25 @@ The new worker test is a focused regression assertion. It does not yet prove tha
 4. Test the metrics endpoint from a running independent CAYU process and verify representative failure/retry counters; do not treat helper definitions or generated exposition text as live collection evidence.
 
 **Status: P7 PARTIAL.** Durable SCC context readback and worker-side child-span creation are implemented in code; exact-head CI and exported three-process trace evidence remain required.
+
+
+## 17. P7 worker-local metrics increment — 2026-12-31
+
+### Implemented
+
+- The existing OPC Prometheus registry now includes bounded CAYU opportunity-worker attempt counters and handler-duration histograms. The only worker counter label is the fixed outcome enum emitted by the handler (`completed` or `failed`); task, project, intent, authorization and receipt identifiers are not metric labels.
+- The native CAYU opportunity worker records one attempt outcome and duration for each handler invocation, including failures raised by authorization, security checks, workflow execution or durable task completion.
+- When `CAYU_WORKER_METRICS_PORT` is configured, the worker process starts its own Prometheus exposition server bound exclusively to `127.0.0.1`; it shuts the server down and joins its thread when the worker exits. The default is disabled when the variable is absent.
+- A focused metrics contract test checks bounded dimensions and exposition. The worker lifecycle test checks that the scrape server starts on loopback and is closed on worker shutdown.
+
+### Architecture correction
+
+The metrics endpoint must live in the process that owns the instruments. A route hosted by the separate CAYU HTTP process cannot expose in-memory counters incremented by the independent worker process. The initially added HTTP-process route was therefore removed. The worker-local scrape server avoids falsely presenting process-local metrics as cross-process data and does not introduce a second worker/runtime.
+
+### Configuration and remaining acceptance
+
+Set `CAYU_WORKER_METRICS_PORT` to an available port in the worker process environment and scrape it from a local Prometheus agent/sidecar. The listener is loopback-only by design; do not change it to a public bind. If deployment topology cannot scrape loopback from the same host/container namespace, define an authenticated proxy/sidecar boundary before exposing it externally.
+
+The metrics implementation has not yet been observed from a running independent worker process or collected by Prometheus. No scrape evidence, metric baseline, SLO or production readiness is claimed. Exact-head CI must include the worker metrics tests and all CAYU ArtifactStore tests.
+
+**Status: P7 PARTIAL.** Worker-side metric instrumentation and a loopback scrape seam are implemented; real process scrape, collector readback, cross-process trace observation and lifecycle-wide failure/retry/reconciliation metrics remain open.
