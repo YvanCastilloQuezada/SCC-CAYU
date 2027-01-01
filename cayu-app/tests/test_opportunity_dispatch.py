@@ -5,7 +5,10 @@ from types import SimpleNamespace
 
 from opc_agents.opportunity_digest import opportunity_request_digest
 from operations.opportunity_dispatch import submit_opportunity_evaluation
-from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
+from operations.opportunity_tasks import (
+    OPPORTUNITY_EVALUATION_TASK,
+    OPPORTUNITY_TASK_MAX_RESTARTS,
+)
 from cayu.tasks import TaskTypeSpec
 
 
