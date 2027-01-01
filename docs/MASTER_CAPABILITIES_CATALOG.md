@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:07
+**Última Actualización:** 2027-01-01 16:10
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -11,6 +11,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **SCC-CAYU** | ✅ Core Runtime | Motor Principal | Gobierno, Orquestación, Validación QCID, Project Director | Nativo (Lógica interna de CAYU) |
 | **ECC (Everything Claude Code)** | ✅ Integrated & Verified | Agent Harness / Plugin | Skills: 330, Agents: 72, Commands: 99, Hooks: 5 | Plugin nativo de OpenCode (.opencode/) o delegación por prompt |
 | **Beads** | ✅ Discovered & CLI Verified | Persistent Memory CLI | CLI Commands: bd init, bd add, bd list, bd update, bd close | Ejecutar vía CLI: `npx beads <comando>` o `bd <comando>` si está instalado globalmente. |
+| **Mem0** | ✅ E2E Verified & Runtime Active | Remote MCP Server | MCP Tools: 11 | Vía CAYU `McpServerSpec` (url: https://mcp.mem0.ai/mcp/, secret_headers: MEM0_API_KEY) |
 
 ---
 
@@ -55,9 +56,25 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 
 ---
 
+## 🛠️ Detalle de Capacidades: Mem0
+- **Repositorio Oficial:** [mem0ai/mem0](https://github.com/mem0ai/mem0)
+- **Estado de Integración:** ✅ E2E Verified & Runtime Active
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `add_memory` | MCP Tool | Almacena un nuevo fragmento de memoria o contexto del usuario/agente. | CAYU invoca automáticamente al detectar información persistente relevante. |
+| `search_memories` | MCP Tool | Busca memorias existentes usando coincidencia semántica o de palabras clave. | CAYU invoca antes de responder preguntas que requieren contexto histórico. |
+| `get_memories` | MCP Tool | Recupera todas las memorias asociadas a un user_id o agent_id específico. | Consultar para obtener el perfil completo del usuario antes de una tarea. |
+| `delete_memory` | MCP Tool | Elimina una memoria específica por su ID. | Ejecutar solo bajo aprobación explícita del usuario (ToolPolicy EXTERNAL). |
+
+*(Nota: El catálogo completo de Mem0 reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
 ## 📜 Protocolo de Adición de Nuevas Herramientas
 1. **Revisar:** Leer `README.md` del repo oficial en GitHub.
-2. **Instalar:** Descargar en ruta estandarizada (`~/.local/share/<tool>` o venv).
-3. **Verificar:** Escanear directorios locales para contar capacidades reales.
-4. **Probar:** Ejecutar prueba de humo (`--version` o similar).
+2. **Instalar:** Descargar en ruta estandarizada (`~/.local/share/<tool>` o venv) o configurar endpoint remoto.
+3. **Verificar:** Escanear directorios locales o endpoint para contar capacidades reales.
+4. **Probar:** Ejecutar prueba de humo (`--version`, `--help` o invocación MCP de prueba).
 5. **Registrar:** Agregar una nueva entrada al diccionario `TOOLS_REGISTRY` en el script generador y volver a ejecutar.
