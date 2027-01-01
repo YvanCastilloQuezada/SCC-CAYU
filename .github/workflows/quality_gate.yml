@@ -1,0 +1,28 @@
+name: QCID Clean Code Gate
+
+on:
+  pull_request:
+    branches: [ "main", "feat/p1-p10-world-class-foundation" ]
+
+jobs:
+  clean-code-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout código
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Instalar dependencias de linting
+        run: |
+          python -m pip install --upgrade pip
+          pip install ruff
+
+      - name: Ejecutar QCID Clean Code Validator (Ruff estricto)
+        run: |
+          echo "🛡️ Ejecutando validación de Clean Code (E,F,W,B,C4,I)..."
+          ruff check packages/opc_agents/src/ --select E,F,W,B,C4,I
+          echo "✅ Código limpio. Aprobado por QCID."
