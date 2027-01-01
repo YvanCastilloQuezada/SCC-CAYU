@@ -11,6 +11,7 @@ from typing import Any, Mapping
 
 from cayu import CayuApp
 from cayu.tasks import Task, TaskCreate, TaskTypeSpec
+from operations.worker_observability import capture_current_traceparent
 
 SPECIFICATION_CONTRIBUTION_TASK = "scc.specification.contribute"
 
@@ -51,6 +52,7 @@ SPECIFICATION_CONTRIBUTION_INPUT_SCHEMA: dict[str, Any] = {
         "route": {"type": "string", "enum": ["A", "B", "C"]},
         "section_id": {"type": "string", "minLength": 1, "maxLength": 256},
         "agent_id": {"type": "string", "minLength": 1, "maxLength": 256},
+        "traceparent": {"type": "string", "pattern": "^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$"},
         "prompt_manifest": {
             "type": "object",
             "additionalProperties": False,
@@ -130,7 +132,7 @@ async def create_specification_contribution_task(
     if not all(isinstance(value, str) and value.strip()
                for value in (task_id, project_id, request_id, route, section_id, agent_id)):
         raise ValueError("specification task identity fields must be non-empty strings")
-    task_input = _json_value({
+    task_input_raw = {
         "project_id": project_id,
         "request_id": request_id,
         "route": route,
@@ -138,7 +140,11 @@ async def create_specification_contribution_task(
         "agent_id": agent_id,
         "prompt_manifest": dict(prompt_manifest),
         "assignment": dict(assignment),
-    })
+    }
+    traceparent = capture_current_traceparent()
+    if traceparent is not None:
+        task_input_raw["traceparent"] = traceparent
+    task_input = _json_value(task_input_raw)
     existing = await app.task_store.load_task(task_id)
     if existing is not None:
         if existing.type != SPECIFICATION_CONTRIBUTION_TASK or existing.input != task_input:
