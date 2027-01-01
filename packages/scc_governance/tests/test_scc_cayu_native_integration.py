@@ -128,8 +128,8 @@ class NativeCayuIntegrationTests(unittest.TestCase):
         from unittest.mock import MagicMock, patch
 
         connection = MagicMock()
-        connection.__enter__ = Mock(return_value=connection)
-        connection.__exit__ = Mock(return_value=False)
+        connection.__enter__ = MagicMock(return_value=connection)
+        connection.__exit__ = MagicMock(return_value=False)
         with patch("scc_core.cayu_result_store._connect", return_value=connection):
             from scc_core.cayu_result_store import save_execution
 
@@ -139,9 +139,9 @@ class NativeCayuIntegrationTests(unittest.TestCase):
         connection.close.assert_called_once_with()
 
     def test_cayu_result_store_closes_connection_when_write_fails(self):
-        from unittest.mock import Mock, patch
+        from unittest.mock import MagicMock, patch
 
-        connection = Mock()
+        connection = MagicMock()
         connection.__enter__ = Mock(return_value=connection)
         connection.__exit__ = Mock(return_value=False)
         connection.execute.side_effect = RuntimeError("simulated sqlite failure")
