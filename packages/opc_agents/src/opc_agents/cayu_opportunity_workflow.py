@@ -139,6 +139,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         task_lease_expires_at: datetime | None = None,
         task_claim_generation: int | None = None,
         authorization_adapter: Any | None = None,
+        traceparent: str | None = None,
     ):
         super().__init__(app, spec=spec or self.spec, journal_factory=journal_factory)
         if artifact_store is None:
@@ -167,6 +168,11 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
         self.task_lease_expires_at = task_lease_expires_at
         self.task_claim_generation = task_claim_generation
         self.authorization_adapter = authorization_adapter
+        if traceparent is not None and (
+            not isinstance(traceparent, str) or not traceparent.strip()
+        ):
+            raise ValueError("traceparent must be a nonblank W3C context string when supplied")
+        self.traceparent = traceparent
 
     def _verify_scc_authorization(self, request: Mapping[str, Any]):
         if self.authorization_adapter is None:
@@ -218,6 +224,7 @@ class OpportunityEvaluationWorkflow(WorkflowBase):
                 "contract": "scc.opportunity.evaluation.v1",
                 "scc_policy_version": verified_authorization.policy_version,
                 "scc_authorization_id": verified_authorization.authorization_id,
+                **({} if self.traceparent is None else {"traceparent": self.traceparent}),
             },
             limits=RunLimits(
                 max_total_tokens=per_step_token_limit,
