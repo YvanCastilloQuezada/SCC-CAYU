@@ -733,3 +733,54 @@ Esto eleva la evidencia CI de los tres recorridos de worker, pero **P7 sigue PAR
 - P10: PREPARED / NOT ASSESSED; requiere evaluador independiente y muestreo de evidencia.
 
 Siguiente secuencia: (1) inspeccionar los tres informes de cobertura y clasificar los 49 warnings CAYU; (2) cerrar la correlación durable P7 y pruebas de fallo/reintento sin crear stores/exporters; (3) completar y ejecutar el E2E A7 con proveedor/modelos reales y readback SCC; (4) obtener contrato canónico de identidad humana para P9; (5) conservar P10 como no evaluado hasta evaluación independiente. Mantener la PR #82 en Draft, sin merge ni habilitación productiva.
+
+## 25. Exact-head CI verification after regression cleanup — 2027-01-01
+
+**Validated PR #82 HEAD:** `cfc9667ef4fd36da9aa10d7d98f7e6447b124b3a`. PR #82 remains open, Draft and unmerged.
+
+All required workflows for this exact commit completed successfully:
+
+| Workflow | Run | Result |
+|---|---:|---|
+| Tests | `53118637964` | PASS |
+| QCID Incremental Clean Code Gate | `53118637963` | PASS |
+| P8 Continuous Quality Gates | `53118637955` | PASS |
+| Security checks | `53118638002` | PASS |
+
+The Tests run completed all five jobs:
+- CAYU app: `cayu check` passed; pytest **221 passed, 49 warnings**; OPC ArtifactStore adapter tests **4 passed**.
+- SCC governance: **989 passed, 852 warnings, 48 subtests passed**.
+- OPC Agents: **778 passed, 2 skipped, 30 warnings**; Route A intake persistence regression tests **18 passed**.
+- SCC container: Compose graph validation, isolated image build and liveness smoke passed.
+- Project scaffolding safety tests passed.
+
+The run retained three package-scoped coverage artifacts tied to this exact SHA:
+- SCC governance: artifact `18393093308`, SHA-256 `e012cdaaf96a24024f388aaa47951286de89aeb24edb5384715e457a2927d31b`.
+- OPC Agents: artifact `18392629001`, SHA-256 `7e13e9aa0dfc4e5a59993acc48734d2c90eb2b21410391f68b557b4d9966cd1a`.
+- CAYU app: artifact `18392184765`, SHA-256 `493666b81092e831a97112605d23d670def18245d399ce68f65464fa6c6ebbd5`.
+
+P8's two jobs passed: CycloneDX SBOM generation/schema validation and static quality/prompt-contract tests. Security's two jobs passed: Bandit plus locked dependency audit, and full-history Gitleaks scan. QCID incremental gate passed.
+
+**Interpretation:** CI is green for this exact SHA. This closes the exact-HEAD CI checkpoint after removal of the stale parallel SRS contract and restoration of the incremental QCID workflow. It does not make P1–P10 complete or production-ready. The warnings and skipped OPC tests remain visible and must not be silently counted as passed tests.
+
+### P7 disposition at this SHA
+
+The current CAYU pytest suite passed, including the existing three-process governed E2E test path that exercises worker-local Prometheus exposition. The source reconciliation sections 16–19 record the implemented SCC durable trace context readback, native worker child-span creation, OTLP export/readback assertions and worker-local metrics scrape test design.
+
+The following acceptance boundaries remain:
+- CI-hosted loopback OTLP receiver evidence is not equivalent to an independently operated deployment collector.
+- A worker-local loopback scrape assertion is not proof of a deployed Prometheus scrape topology, retention, alerting or SLO.
+- Full business correlation through receipt and SCC reconciliation, and representative failure/retry/lease-loss metric coverage, are not established by the successful-path test alone.
+- P7 therefore remains **CI-validated for the implemented paths / operationally PARTIAL**.
+
+### Next engineering sequence
+
+1. Review the retained coverage XML by module and exclusions before setting any thresholds; do not raise thresholds mechanically.
+2. Close the legacy protection/resurrection contract mismatch already documented in section 23: identify supported callers, then either quarantine/remove unsupported claims or harden the existing path in place with actual rollback and negative tests. Do not add a second security subsystem.
+3. Extend P7 only within existing SCC/CAYU telemetry: add failure/retry/reconciliation event coverage and retain bounded labels; preserve the worker-local scrape boundary.
+4. Keep P4 blocked on the native CAYU restartability/fencing contract.
+5. Keep P5 partial until runtime secret call-site adoption and real boundary negative tests are proven.
+6. Keep P9 blocked until the human operator session-to-SCC principal bridge and authenticated read-only adapters exist.
+7. Keep P10 NOT ASSESSED until an independent assessor samples the evidence register.
+
+No merge, production enablement, certification or full P1–P10 completion is authorized by this CI result.
