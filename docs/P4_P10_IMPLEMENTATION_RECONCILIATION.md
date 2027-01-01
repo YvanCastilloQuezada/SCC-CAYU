@@ -633,3 +633,22 @@ La inspección identificó una causa común en `cayu-app/e2e_support/process.py`
 Se incorporó `_close_app()` que prioriza `aclose()` y conserva `close()` como fallback compatible; los tres entrypoints nativos usan ahora el helper y esperan su finalización. No se añadió otro exporter, proveedor, registry ni backend de telemetría. El cambio está en el commit `44f88f37002a6d2712acc6ac4257c7a8555dea40`.
 
 **Estado de validación:** corrección implementada; pendiente de CI en el HEAD posterior. No se considera resuelto hasta que los dos tests OTLP y el job completo `cayu-app` terminen en verde. Si falla, inspeccionar el log de worker y el lifecycle del EventSink antes de modificar contratos o añadir instrumentación.
+
+
+## 35. Corrección de propiedad del tracer OTLP en workers nativos — 2027-01-01
+
+La ejecución anterior mostró que el problema no era únicamente el flush. `OpenTelemetryEventSink.from_environment()` crea y conserva un `TracerProvider` propio, sin instalarlo como proveedor global. Los workers, en cambio, creaban spans mediante `opentelemetry.trace.get_tracer()`, que consultaba el proveedor global (no-op en esta configuración). Por eso los spans de los workers no pertenecían al provider que el EventSink exportaba; esperar `aclose()` no podía exportar spans que nunca se habían creado en ese provider.
+
+Se corrigió la composición sin cambiar el provider global ni crear un segundo exporter:
+
+- `RuntimeOptions` expone el tracer del EventSink configurado como colaborador interno `worker_tracer`.
+- `app.py` registra ese tracer para la instancia CAYU construida.
+- `worker_observability.py` mantiene el vínculo por instancia en `WeakKeyDictionary`, evitando un registro global de OpenTelemetry y evitando retener aplicaciones cerradas.
+- Los workers de contribución y verificación solicitan el tracer asociado a su instancia de app; si no hay sink OTLP configurado, conservan el fallback no-op de OpenTelemetry.
+- El traceparent W3C extraído se adjunta al contexto antes de abrir el span, de modo que el span del worker use el mismo provider/exporter que posee el EventSink.
+
+El acceso a `OpenTelemetryEventSink._tracer` queda encapsulado en `configuration/runtime.py` porque el upstream no expone un accessor público. No se modifica el contrato de tareas ni se persiste información de correlación como autorización.
+
+**Commit de implementación:** `c06309dd4361bf093752527bd28ac39763f58595` (HEAD de PR #82 al registrar esta corrección). **Validación:** CI exacto de este HEAD aún pendiente; no declarar resuelta la exportación hasta que ambos tests OTLP multiproceso y el job CAYU pasen. Si la suite falla por la clave/hash/weak-reference de `CayuApp`, sustituir el registro por un mecanismo app-scoped compatible, sin recurrir al provider global.
+
+P7 permanece **PARTIAL**. Aún faltan correlación durable con evidence/reconciliation/receipt, assertions de fallos/reintentos y aceptación operativa de collector, retención, alertas y SLO.
