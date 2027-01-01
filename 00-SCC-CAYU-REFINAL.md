@@ -1,3 +1,20 @@
+# Reconciliación de vigencia — 2027-01-01
+
+> Este bloque prevalece sobre las cabeceras y declaraciones de vigencia fechadas anteriormente en el cuerpo histórico. No reescribe ni elimina el registro histórico.
+
+- **Repositorio:** `YvanCastilloQuezada/SCC-CAYU`
+- **PR de integración vigente:** [#82](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/82), abierto y Draft; no fusionado.
+- **Rama vigente:** `feat/p1-p10-world-class-foundation`.
+- **HEAD verificado antes de esta actualización documental:** `1cc403217a0cd275d6b601e55b4bef31149a1ea7`.
+- **Autoridad de gobierno:** SCC.
+- **Motor operativo y dependencia efectiva:** CAYU **0.37.0**, confirmado en `cayu-app/pyproject.toml` y `cayu-app/uv.lock`. La versión `0.1.0` de `cayu-app` es la versión del proyecto integrador, no la del motor.
+- **E2E empresarial:** NO ACEPTADA. La integración de capacidades y los gates CI no sustituyen la corrida completa con evidencia en el mismo SHA.
+- **Producción:** NO HABILITADA. PR Draft; no hay autorización de merge ni de despliegue productivo.
+
+**Tratamiento de referencias antiguas:** las menciones a CAYU 0.28.0, PR #1/#63, `feature/opc-agent-catalog-v1` y SHAs anteriores que aparecen en el cuerpo se conservan como historial de decisiones y ejecuciones. No describen la línea vigente ni deben usarse para comandos, pins o decisiones actuales. El pin actual 0.37.0 no implica que la recuperación activa con `TaskCreationOperation` esté automáticamente aceptada; se debe demostrar con pruebas contractuales y E2E.
+
+---
+
 ## Estado consolidado de capacidades — 2026-12-27
 
 > **Declaración vigente de implementación e integración.** Esta sección es la referencia de estado para la raíz del repositorio y prevalece sobre fotografías históricas que sigan describiendo componentes ya integrados como si fueran módulos aislados. “Implementado e integrado” describe la presencia de código y su conexión arquitectónica/funcional; no equivale automáticamente a aceptación E2E ni a habilitación productiva.

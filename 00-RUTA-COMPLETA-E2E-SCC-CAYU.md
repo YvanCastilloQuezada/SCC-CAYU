@@ -1,3 +1,21 @@
+# Reconciliación de vigencia E2E — 2027-01-01
+
+> Este bloque es la referencia operativa vigente y prevalece sobre los encabezados históricos que siguen debajo. El historial se conserva para trazabilidad.
+
+- **Repositorio / PR:** [`YvanCastilloQuezada/SCC-CAYU` PR #82](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/82), abierto y Draft.
+- **Rama:** `feat/p1-p10-world-class-foundation`.
+- **HEAD verificado antes de esta actualización documental:** `1cc403217a0cd275d6b601e55b4bef31149a1ea7`.
+- **Motor operativo:** CAYU 0.37.0 (pin verificado en `cayu-app/pyproject.toml` y `cayu-app/uv.lock`).
+- **Autoridad:** SCC. **Motor único:** CAYU.
+- **E2E de oportunidad:** existe evidencia de una ruta multiproceso con OTLP y replay/recovery después de ejecución reconciliada; no debe extrapolarse a la ruta de especificación.
+- **E2E A7 de especificación:** PENDIENTE DE ACEPTACIÓN. Debe demostrar SCC HTTP → CAYU HTTP → worker nativo independiente → nueve especialistas/paquete completo → ArtifactStore → publicación/readback en SCC → recibo y reconciliación.
+- **Recuperación activa por muerte abrupta del worker:** no aceptada hasta probar el contrato de creación declarada, defaults de restartability, fencing, persistencia y replay con la versión realmente fijada.
+- **No-go:** no crear una segunda autorización, Snapshot, dispatcher, task store o motor; no declarar E2E completa ni habilitar producción por pasar CI de paquetes.
+
+Las referencias a PR #1/#63, `feature/opc-agent-catalog-v1`, CAYU 0.28.0 y SHAs antiguos que aparecen debajo son registros históricos, no la configuración vigente.
+
+---
+
 ## Estado de integración vigente — 2026-12-27
 
 Las quince capacidades transversales y de plataforma están declaradas **implementadas e integradas** en la línea canónica. La matriz y los límites de aceptación están centralizados en [00-SCC-CAYU-REFINAL.md](00-SCC-CAYU-REFINAL.md), sección “Estado consolidado de capacidades”. No se deben reabrir como diseños pendientes ni duplicar sus motores.
