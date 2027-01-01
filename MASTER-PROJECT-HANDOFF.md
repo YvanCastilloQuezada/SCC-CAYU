@@ -4130,3 +4130,19 @@ The branch-instrumented exact-HEAD Tests run `53108025301` was still executing a
 Implemented the next P7 increment on the current PR branch: authenticated specification HTTP boundaries now extract W3C trace context; native contribution and verification task creation persist the current traceparent as optional correlation metadata; both worker handlers create child spans and update the existing bounded worker outcome/duration metrics. Optional loopback scrape ports are configurable independently for the two workers. Traceparent is excluded from deterministic task identity comparisons and removed from specialist prompt input.
 
 Added `operations/worker_observability.py` and a focused unit test for W3C parent/child context continuity. This is not yet multiprocess proof. Still required: independent-process SCC-to-worker trace validation, OTLP export/readback, verification evidence/receipt correlation, and worker metrics scrape assertions. Exact-head CI is pending for the final documentation/code head. Detailed design and limits: section 28 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
+
+
+### 2027-01-01 — Exact-head CI, branch coverage and P7 status
+
+PR #82 head `30c80f5b74ec693c16b3304bd43318c87557d66f` passed all required workflows: Tests run `53108650581` (4/4 jobs), P8 quality `53108650568` (2/2 jobs), and Security `53108650621` (2/2 jobs). CAYU pytest, `cayu check`, OPC ArtifactStore adapter tests, OPC Agents, SCC governance, SCC container build/liveness, SBOM schema, static/prompt contracts, Bandit, locked dependency audit and Gitleaks all completed successfully.
+
+The exact-head retained coverage XML artifacts were parsed:
+- OPC Agents: line 77.47% (8,804/11,364), branch 61.95% (2,743/4,428).
+- SCC governance: line 79.91% (11,689/14,628), branch 64.80% (3,866/5,966).
+- CAYU app: line 76.71% (2,058/2,683), branch 57.53% (527/916).
+
+These are measurements, not thresholds. P8 remains PARTIAL pending module-level review, explicit exclusions/generated-code policy, regression governance and secret-scan exception ownership.
+
+P7 native specification worker instrumentation is now implemented and unit-tested: authenticated HTTP trace extraction, task-context persistence, contribution/verification child spans, bounded worker outcome/duration metrics and optional loopback scrape endpoints. However, the current evidence is not multiprocess proof for both CAYU worker types. Still required: independent-process SCC→worker tests, OTLP span export/readback, worker metrics scrape and failure/retry assertions, and trace correlation through evidence/receipt/reconciliation. P7 remains PARTIAL.
+
+The full evidence and limitations are recorded in section 29 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`. Do not promote P7/P8 to complete based on this checkpoint. PR #82 remains open and Draft; no merge, production enablement or certification claim.
