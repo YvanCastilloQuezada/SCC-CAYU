@@ -339,3 +339,17 @@ The exact-HEAD GitHub Actions runs completed successfully:
 **Accepted evidence:** CI executed the existing three-process test with an in-process loopback OTLP receiver and verified the exported trace ID and parent span ID. The same E2E includes the worker-local Prometheus scrape assertions documented in section 18.
 
 **Remaining limits:** this is not a deployment test against an independently operated OTLP Collector/Prometheus server; it does not establish production collector availability, network policy, retention, alerting, service-level objectives, full receipt-to-reconciliation span coverage, or all lifecycle failure/retry metric coverage. P7 is therefore **CI-validated for the implemented cross-process trace/export and successful worker scrape path, but operational acceptance remains partial** until external collector/deployment topology and lifecycle coverage are exercised. No production enablement or PR merge is authorized.
+
+
+## 20. Exact current-HEAD CI checkpoint — 2027-01-01
+
+**Validated PR #82 head:** `907712d3e79e7b29d2c664e06ef08a110c689b6b` (branch `feat/p1-p10-world-class-foundation`; PR remains open and Draft).
+
+All three required workflow runs for this exact SHA completed successfully:
+- Tests — run `53093400432`: `scc-container`, `cayu-app`, `scc_governance`, and `opc_agents` jobs all completed with success. The CAYU job completed both the full pytest step and OPC ArtifactStore adapter tests.
+- P8 Continuous Quality Gates — run `53093400436`: success.
+- Security checks — run `53093400425`: success.
+
+This closes the previously documented exact-HEAD CI gap for the documentation commits through this SHA. It does not close the substantive P8 gaps: package-scoped coverage reports/baselines and explicit secret scanning remain absent. It also does not change P9's blocked browser identity boundary or P10's NOT ASSESSED disposition. P7's CI-hosted OTLP readback and worker-local Prometheus scrape remain distinct from production collector/monitoring acceptance.
+
+**Decision:** accept this SHA as CI-green only. Do not infer production readiness, certification, coverage percentage, secret-scan coverage, P9 browser integration, or P10 assessment.
