@@ -873,3 +873,23 @@ Se revoca expresamente la afirmación de la sección 40 de que la tarea de oport
 ### Disposición
 
 **P4 permanece BLOCKED/PARTIAL.** La recuperación tras pérdida de proceso no puede habilitarse desde la integración SCC mientras CAYU 0.28.0 no exponga un contrato nativo compatible que preserve task ID, operation receipt/digest, claim generation y fencing. La próxima validación debe demostrar el soporte upstream real antes de reintroducir cualquier política de reinicio. La sección 40 debe leerse como antecedente revocado, no como estado implementado.
+
+
+## 42. P4 — diferencia entre CAYU 0.28.0 y el contrato upstream posterior — 2027-01-01
+
+La investigación posterior identificó una vía nativa que no existía en el contrato fijado por esta integración: en el árbol upstream de CAYU del commit `91812190ec5058a1548cf55b998fc50c682669f3`, `TaskTypeSpec` incorpora `creation: TaskCreationDefaults`, y esos defaults incluyen `restartable` y `max_restarts`. El test upstream `tests/core/test_task_type_creation_defaults.py` demuestra que `create_task_operation(TaskCreate(...), TaskCreationOperation(...))` aplica esos valores desde la declaración, conservando el rechazo de overrides en el request. La documentación upstream `docs/control-plane.md` confirma que los callers no pueden establecer `restartable` directamente: solo la declaración del tipo puede hacerlo.
+
+La comparación directa con el tag fijado en este repositorio es concluyente:
+
+- Dependencia de la aplicación: `cayu[otel,server]==0.28.0` (`cayu-app/pyproject.toml`, blob `afc5e5d614a9ac0e2200b8377b31d24280b83523`).
+- En `v0.28.0`, `src/cayu/tasks/types.py` define `TaskTypeSpec` sin `creation` ni `TaskCreationDefaults` (blob upstream `6ebea041fbc0511d08d837bc1aa53bc11017f013`).
+- En el árbol upstream posterior `91812190ec5058a1548cf55b998fc50c682669f3`, `src/cayu/tasks/types.py` define `TaskCreationDefaults` con `restartable` y `max_restarts` (blob `415f36fb8a864e8a9f1a92566a4be56875b45de2`); `src/cayu/tasks/operations.py` sigue rechazando esos campos en el request directo y los aplica mediante `apply_creation_defaults` desde la declaración (blob `fd3e434478d108be84db1c7fadfdb29b406fde38`).
+- La declaración SCC actual `cayu-app/operations/opportunity_tasks.py` no configura defaults de creación; blob `7242b70afa6100158ea83f7313644eeea909c0cd`.
+
+### Decisión técnica
+
+No se modifica ahora la declaración SCC ni se relaja el contrato. La capacidad detectada pertenece a un árbol upstream posterior, pero esta evidencia por sí sola no demuestra que exista una release estable compatible, ni que actualizar la dependencia sea seguro para los adaptadores, stores y workers de SCC-CAYU. No se debe importar una API que el pin `0.28.0` no contiene.
+
+Siguiente paso aceptable: identificar una release upstream publicada que incluya `TaskCreationDefaults`; revisar sus notas, migraciones y cambios de fencing/restart; actualizar el pin solo en una propuesta controlada; adaptar la declaración `OPPORTUNITY_EVALUATION_TASK` para establecer `TaskCreationDefaults(restartable=True, max_restarts=2)`; y añadir pruebas de contrato que acrediten creación exacta, replay con el mismo operation receipt, persistencia, pérdida real de proceso, fencing del claim anterior y límite de reinicios. Si no hay release estable, mantener P4 bloqueado y no copiar parcialmente el código upstream.
+
+**Disposición:** descubrimiento upstream documentado; no implementado en SCC-CAYU. P4 continúa **BLOCKED/PARTIAL**. La sección 41 permanece válida para la dependencia actualmente fijada en `0.28.0`.
