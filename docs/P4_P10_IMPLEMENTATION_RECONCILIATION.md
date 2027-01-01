@@ -376,3 +376,23 @@ Retained package coverage artifacts (all tied to the exact HEAD above):
 - CAYU: `coverage-cayu-app-856c4fb9e08b94a59965190744cb82b9ff466b29`, SHA-256 `309193452879434ac2d2a5aa2f8355074d6b36fd0843aad88b9a930cf02fe9bc`.
 
 The workflow results prove report generation and retention, not a reviewed coverage baseline or approved threshold. The report contents, package exclusions and baseline values still require analysis. Gitleaks passed on this SHA; this is evidence that the configured scan found no blocking issue in this run, not a guarantee that secrets were never exposed outside the scanned repository history. P8 remains PARTIAL pending coverage review and documented exception policy.
+
+
+## 22. P8 first coverage baseline measured from exact-HEAD artifacts — 2027-01-01
+
+**Source commit:** `2cb935bd124728b9d7a4bd25d414fdc653073477` (PR #82, open/Draft/unmerged). Tests workflow run `53105805199` completed successfully; all four jobs succeeded. P8 quality run `53105805189` and Security run `53105805230` also completed successfully with all jobs successful.
+
+The three retained XML artifacts were downloaded and parsed. Their artifact digests and aggregate line coverage are:
+
+| Package scope | Lines covered / valid | Line coverage | Artifact SHA-256 |
+|---|---:|---:|---|
+| OPC Agents (`opc_agents`) | 8,804 / 11,364 | 77.47% | `06e7f2870430e6814cfe7eaa68a8c47bb7bb2dc0de474d5a179a92241f212c76` |
+| SCC governance (`scc_core`) | 11,689 / 14,628 | 79.91% | `896890ca5467a0b9822136175b8a46f0535b0686ab78a218329596d0f85d543e` |
+| CAYU app (`operations`, `integrations`, `app`) | 1,967 / 2,574 | 76.42% | `d7c33db251c981c659587a81e8c554d38a2431e0780a040df1efd8816df03ce0` |
+
+CAYU package breakdown: `integrations.http` 78.19% (233/298), `integrations.http.generated` 83.58% (555/664), and `operations` 72.44% (1,138/1,571). OPC notable package results: `agent_director` 91.19%, `mlops` 86.21%, `protection` 49.75%, `security` 62.79%, `telemetry` 88.89%, and `resilience` 99.01%.
+
+**Interpretation limits:** these are line-coverage measurements from the configured test suites, not branch coverage. All three XML reports show zero measured branches; therefore branch coverage is unavailable, not 0% in the sense of tested branch paths. Aggregate package coverage is a first observed baseline, not a quality target. It must not be used to imply uniform module quality. In particular, OPC `protection` and `security`, and CAYU `operations`, warrant targeted review before selecting thresholds. No exclusions or threshold policy are inferred from the aggregate numbers.
+
+**Decision:** coverage artifact generation, retention, retrieval and initial line-baseline calculation are complete for this SHA. P8 remains PARTIAL until package/module scope and exclusions are reviewed, a justified regression policy is documented, and secret-scan exception governance is recorded. The Gitleaks job passed on this same SHA; that is evidence of a successful configured scan, not proof that no credential was ever exposed elsewhere.
+
