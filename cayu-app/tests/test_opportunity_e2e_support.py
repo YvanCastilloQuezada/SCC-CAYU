@@ -394,8 +394,14 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
     """Run one pre-authorized opportunity through independent SCC/CAYU/worker processes."""
     import json
     import os
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     from urllib.request import urlopen
 
+    from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import (
+        ExportTraceServiceRequest,
+    )
     from e2e_support.orchestrator import reserve_local_port
     from scc_core.dev_identity import DevelopmentIdentityProvider
     from scc_core.e2e_fixture import prepare_governed_e2e_fixture
@@ -409,6 +415,27 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
     data_root = tmp_path / "cayu-data"
     ready_file = tmp_path / "worker.ready"
     metrics_port = reserve_local_port()
+    otlp_requests = []
+    otlp_lock = threading.Lock()
+
+    class OTLPReceiver(BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            payload = self.rfile.read(length)
+            export_request = ExportTraceServiceRequest()
+            export_request.ParseFromString(payload)
+            with otlp_lock:
+                otlp_requests.append(export_request)
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    otlp_server = ThreadingHTTPServer(("127.0.0.1", 0), OTLPReceiver)
+    otlp_thread = threading.Thread(target=otlp_server.serve_forever, daemon=True)
+    otlp_thread.start()
     traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
     service_token = "three-process-e2e-service-token-32-bytes"
     workload_secret = "three-process-e2e-workload-secret-32-bytes"
@@ -461,6 +488,10 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         "SCC_CAYU_E2E_DATA_DIR": str(data_root),
         "SCC_CAYU_E2E_WORKER_READY_FILE": str(ready_file),
         "CAYU_WORKER_METRICS_PORT": str(metrics_port),
+        "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{otlp_server.server_port}",
+        "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+        "OTEL_TRACES_EXPORTER": "otlp",
+        "OTEL_METRICS_EXPORTER": "none",
         "CAYU_DATABASE_URL": f"sqlite:///{cayu_database}",
         "CAYU_SCC_DISPATCH_TOKEN": cayu_token,
         "SCC_API_TIMEOUT_SECONDS": "3",
@@ -517,6 +548,33 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         assert 'scc_cayu_worker_task_attempts_total{outcome="completed"} 1.0' in metrics
         assert "scc_cayu_worker_task_handler_duration_seconds_count 1.0" in metrics
 
+    # The worker's graceful shutdown closes CAYU's owned OTLP provider and flushes
+    # the BatchSpanProcessor. Read back the actual protobuf payload, not a mocked
+    # exporter call or an in-process SDK span.
+    deadline = time.monotonic() + 10.0
+    exported_spans = []
+    while time.monotonic() < deadline:
+        with otlp_lock:
+            exported_spans = [
+                span
+                for request in otlp_requests
+                for resource_spans in request.resource_spans
+                for scope_spans in resource_spans.scope_spans
+                for span in scope_spans.spans
+            ]
+        if exported_spans:
+            break
+        time.sleep(0.05)
+
+    expected_trace_id = bytes.fromhex("4bf92f3577b34da6a3ce929d0e0e4736")
+    expected_parent_span_id = bytes.fromhex("00f067aa0ba902b7")
+    assert exported_spans, "CAYU worker did not export any OTLP spans"
+    assert any(
+        span.trace_id == expected_trace_id
+        and span.parent_span_id == expected_parent_span_id
+        for span in exported_spans
+    ), "OTLP readback did not preserve the SCC trace_id and parent_span_id"
+
     # Restart all three OS processes against the same durable SCC/CAYU SQLite
     # files and ArtifactStore. Re-submit only the exact original request: no
     # fixture recreation, authorization minting, Snapshot replacement or new
@@ -563,6 +621,10 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         assert recovered["artifact_projection"]["content_digest_sha256"] == (
             result["artifact_projection"]["content_digest_sha256"]
         )
+
+    otlp_server.shutdown()
+    otlp_server.server_close()
+    otlp_thread.join(timeout=2)
 
 
 
