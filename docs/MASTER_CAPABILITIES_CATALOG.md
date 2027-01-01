@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Hatch** | ✅ Discovered & Deep-Scanned | Python CLI/Build System | Macro: 2, Micro: 18 | Gestión de entornos, builds y publicación Python |
+
 | **Huly Platform** | ✅ Discovered & Deep-Scanned | Typescript Platform | Macro: 2, Micro: 18 | Gestión de trabajo unificada y API extensible |
 
 | **DeepSeek Harness** | ✅ Discovered & Deep-Scanned | Python Harness/CLI | Macro: 2, Micro: 18 | Orquestación de agentes y sistema de plugins Cordis |
@@ -593,6 +595,40 @@
 | `svelte` | Packages | Módulo/paquete en packages/ | Ver: svelte.ts |
 | `createConfirmGate` | Packages | Módulo/paquete en packages/ | Ver: confirm-gate.ts |
 | `initial` | Packages | Módulo/paquete en packages/ | Ver: pinch-zoom.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Hatch
+- **Repositorio Oficial:** [pypa/hatch](https://github.com/pypa/hatch)
+- **Ubicación Local:** `~/.local/share/hatch`
+- **Estado:** ✅ Discovered & Deep-Scanned (Nueva Ola Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Environment Management` | Core | Gestión aislada y reproducible de entornos virtuales Python con dependencias específicas. | CAYU crea y activa entornos para probar o ejecutar scripts sin contaminar el sistema. |
+| `Build System & Publishing` | Feature | Construcción estandarizada de paquetes (wheels/sdist) y publicación en PyPI o repositorios privados. | CAYU empaqueta y publica módulos nuevos automáticamente tras validar su calidad. |
+| `IndexURLs` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: core.py |
+| `ArtifactMetadataError` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: errors.py |
+| `get_wheel_form_data` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: publish.py |
+| `EnvVars` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: structures.py |
+| `streaming_response` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: network.py |
+| `get_linehaul_data` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: linehaul.py |
+| `get_platform_name` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: platform.py |
+| `running_in_ci` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: ci.py |
+| `ExecutionContext` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: runner.py |
+| `normalize_marker_quoting` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: dep.py |
+| `normalize_project_name` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: metadata.py |
+| `PythonInfo` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: env.py |
+| `detect_shell` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: shells.py |
+| `Path` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: fs.py |
+| `load_toml_data` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: toml.py |
+| `Source` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: sources.py |
+| `parse_script_command` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: utils.py |
+| `Project` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: core.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
