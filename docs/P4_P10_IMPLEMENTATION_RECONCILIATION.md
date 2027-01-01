@@ -453,3 +453,22 @@ No package scope, test suite, runtime, worker, data store or coverage threshold 
 **Coverage policy decision:** do not set a numeric regression threshold from aggregate percentages alone. First retain and review line and branch counts at file/module level, identify generated code and intentional exclusions explicitly (none are assumed here), and compare risk-bearing modules against their own exact-SHA baseline. Any future threshold must be introduced only after the report scope is reproducible and the team has approved a policy that prevents tests from being excluded or source files from being silently omitted to improve the percentage.
 
 The branch-instrumented workflow is awaiting exact-HEAD test completion. P8 remains PARTIAL until the new artifacts are available and reviewed, coverage scope/exclusions are documented, a defensible regression policy is approved, and Gitleaks exception governance is documented.
+
+
+
+## 27. P7 worker coverage review — 2027-01-01
+
+A source review was performed against the current PR branch after the P8 branch-instrumented CI was started. It compared the existing opportunity worker instrumentation with both native specification workers and their task contracts.
+
+**Verified implementation boundary:**
+
+- `operations/opportunity_worker.py` imports OpenTelemetry context/propagation/tracing APIs and the existing shared Prometheus instruments. Its task handler records bounded outcome and duration metrics and starts the opportunity workflow span using trace context obtained through its SCC authorization adapter.
+- `operations/specification_worker.py` currently validates and executes one native contribution task, persists its result, and emits JSONL lifecycle/error records. It does not import or invoke OpenTelemetry propagation/tracing APIs and does not record the shared worker metrics.
+- `operations/specification_verification_worker.py` similarly executes one trusted verification runner, persists/readbacks evidence and emits JSONL records, but has no explicit OpenTelemetry propagation/tracing or worker metrics instrumentation.
+- The task input contracts in `operations/specification_tasks.py` and `operations/specification_verification_tasks.py` use `additionalProperties: false`; neither contract currently declares a W3C `traceparent` field. The task creation functions shown in those modules do not add trace context.
+- Existing `test_traceability_in_receipt.py` proves deterministic bundle traceability construction and digest behavior. It does not prove W3C distributed trace continuity across SCC HTTP, independent CAYU worker processes, verification execution and receipt publication.
+- Existing `test_p7_metrics_contract.py` proves the bounded labels and exposition of the two shared instruments, but does not establish that both specification worker types increment them or that metrics are aggregated across worker processes.
+
+**Decision:** P7 is PARTIAL. The opportunity-worker path must not be generalized into a claim that every CAYU worker has trace and metrics coverage. Do not add a caller-supplied `traceparent` field to a task contract without first tracing the trusted SCC HTTP boundary and the existing task-enqueue/authorization path. The next implementation increment must establish the authoritative extraction point, propagate a validated W3C context through the existing task metadata or an explicitly versioned internal contract, and test the parent/child span relationship in independent processes. Add bounded outcome/duration instrumentation to the two specification workers using the existing shared metric definitions; do not add project, request, task, worker or receipt identifiers as metric labels and do not introduce a second metrics registry/service.
+
+**Required evidence before P7 closure:** multiprocess tests covering SCC HTTP extraction, contribution worker continuity, verification worker continuity, parent/child span correlation, successful and failed task outcomes, scrape/export behavior, and trace correlation through the resulting evidence/receipt. Deployment-level collector availability, retention, alerting and SLO acceptance remain separate operational evidence and cannot be inferred from loopback tests.
