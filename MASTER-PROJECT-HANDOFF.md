@@ -4024,3 +4024,15 @@ Tests added/updated: `cayu-app/tests/test_p7_metrics_contract.py`, `cayu-app/tes
 The existing `test_three_process_governed_dispatch_executes_worker_and_reconciles` now configures `CAYU_WORKER_METRICS_PORT` for the independent worker and scrapes its loopback `/metrics` endpoint after the governed execution. It asserts the completed-handler counter and duration histogram count. The recovery replay intentionally does not expect a second execution/metric increment because the durable task is already complete.
 
 The test change is committed but **not yet validated by a completed exact-HEAD CI run**. A successful CAYU pytest job is required before accepting this live-scrape evidence. Failure outcome scraping and retry/reconciliation-specific instrumentation remain open. The existing `OpenTelemetryEventSink.from_environment()` path has not yet been verified against a receiving OTLP collector. P7 remains PARTIAL; no production enablement or merge.
+
+
+### 2027-01-01 — P7 OTLP readback and exact-HEAD CI
+
+Validated commit: `b8d515d8ea96318bc306e9c795e38bc7005c764d` on PR #82 (open, Draft, not merged).
+
+- The existing ThreeProcessHarness E2E configures the existing CAYU OTLP sink to export to a loopback HTTP/protobuf receiver and reads back the exported OTLP request after worker shutdown.
+- The test asserts the expected W3C trace ID and parent span ID. The same E2E includes worker-local Prometheus scrape assertions.
+- Exact-HEAD CI passed: Tests run `53091168101` (scc_governance, cayu-app, scc-container, opc_agents all success); Security run `53091168082` success; P8 quality gates run `53091168114` success.
+- Evidence scope is a CI-hosted loopback receiver/scrape, not an external deployed collector or production monitoring topology. Full receipt/reconciliation trace coverage, operational collector availability/retention/alerting, SLOs, and complete lifecycle failure/retry metrics remain unproven.
+
+**P7 status:** implemented trace propagation/export and worker scrape path validated by exact-HEAD CI; operational acceptance remains PARTIAL. No production enablement and no PR merge.
