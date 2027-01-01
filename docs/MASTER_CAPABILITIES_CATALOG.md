@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:54
+**Última Actualización:** 2027-01-01 16:58
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -23,6 +23,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **TencentDB Agent Memory** | ✅ Discovered & MCP Proxy Ready | Team-Level Memory Hub & MCP Proxy | Memory Assets: Chat Memory, Skill Memory, Wiki Memory, Code Memory | Vía CAYU `McpServerSpec` (proxy local) o configuración compartida de espacio de memoria. |
 | **Agent Browser** | ✅ Infrastructure Verified (Playwright) | Web Automation & Navigation CLI | Capabilities: Headless browsing, screenshot, DOM extraction, form filling | Vía CLI wrapper o scripts de Python/Node que invocan la API de Playwright. |
 | **Coder Eval** | ✅ Discovered & Evaluation Harness Ready | AI Coding Agent Evaluation Framework | Capabilities: Sandboxed execution, YAML tasks, A/B testing, skill scoring | Ejecutado externamente como harness que lanza a CAYU/OpenCode contra suites de pruebas. |
+| **Animus Forge** | ✅ Discovered & CLI Workflow Ready | Personal AI OS & Multi-Agent Orchestration CLI | Capabilities: Workflow execution, self-improvement, multi-agent coordination | Vía CLI `animus-forge run <workflow.yml>` o ejecución directa de scripts desde el repositorio. |
 
 ---
 
@@ -260,6 +261,22 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `CI/CD Integration` | System | Permite ejecutar suites de evaluación de agentes de codificación en GitHub Actions o pipelines. | CAYU se somete a pruebas automatizadas antes de fusionar cambios en su propia base de código. |
 
 *(Nota: El catálogo completo de Coder Eval reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: Animus Forge
+- **Repositorio Oficial:** [Arete-Consortium/animus](https://github.com/Arete-Consortium/animus)
+- **Ubicación Local:** `~/.local/share/animus (Source)`
+- **Estado de Integración:** ✅ Discovered & CLI Workflow Ready
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Workflow Execution` | CLI Action | Ejecuta flujos de trabajo declarativos (ej. code-review, self-improve) coordinando múltiples agentes. | CAYU invoca para delegar tareas complejas que requieren orquestación secuencial o paralela. |
+| `Self-Improvement` | CLI Action | Analiza y mejora automáticamente el código o la configuración del proyecto usando proveedores locales (ej. Ollama). | CAYU lo utiliza como paso de refinamiento post-generación. |
+| `Evaluation` | CLI Action | Evalúa suites de pruebas contra rúbricas de calidad personalizadas. | CAYU ejecuta para validar que los cambios cumplen con los estándares de QCID antes de confirmar una tarea. |
+
+*(Nota: El catálogo completo de Animus Forge reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
