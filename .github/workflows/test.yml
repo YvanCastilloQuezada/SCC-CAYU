@@ -42,15 +42,15 @@ jobs:
         working-directory: packages/opc_agents
         run: uv lock --check
 
-      - name: Sync deps (uv.lock)
+      - name: Sync dependencies and test extra (uv.lock)
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
-        run: uv sync --locked
+        run: uv sync --locked --extra test
 
-      - name: Install pytest (not in opc_agents deps)
+      - name: Install pytest plugins
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
-        run: uv pip install --python .venv/bin/python pytest pytest-asyncio pytest-cov
+        run: uv pip install --python .venv/bin/python pytest-asyncio pytest-cov
 
       - name: Run tests
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
