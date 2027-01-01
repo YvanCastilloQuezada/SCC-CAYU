@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:50
+**Última Actualización:** 2027-01-01 16:54
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -22,6 +22,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **OpenViking** | ✅ Discovered & Plugin/MCP Ready | Self-Evolving Context Database & OpenCode Plugin | Capabilities: Unified Memory, Knowledge RAG, Skills (viking:// filesystem) | Vía Plugin nativo de OpenCode (`openviking/opencode-plugin`) o servidor MCP. |
 | **TencentDB Agent Memory** | ✅ Discovered & MCP Proxy Ready | Team-Level Memory Hub & MCP Proxy | Memory Assets: Chat Memory, Skill Memory, Wiki Memory, Code Memory | Vía CAYU `McpServerSpec` (proxy local) o configuración compartida de espacio de memoria. |
 | **Agent Browser** | ✅ Infrastructure Verified (Playwright) | Web Automation & Navigation CLI | Capabilities: Headless browsing, screenshot, DOM extraction, form filling | Vía CLI wrapper o scripts de Python/Node que invocan la API de Playwright. |
+| **Coder Eval** | ✅ Discovered & Evaluation Harness Ready | AI Coding Agent Evaluation Framework | Capabilities: Sandboxed execution, YAML tasks, A/B testing, skill scoring | Ejecutado externamente como harness que lanza a CAYU/OpenCode contra suites de pruebas. |
 
 ---
 
@@ -243,6 +244,22 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `Interact` | Action | Realiza clics, rellena formularios o ejecuta scripts en la página. | CAYU ejecuta para completar flujos de trabajo web automatizados (ej. login, búsqueda). |
 
 *(Nota: El catálogo completo de Agent Browser reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: Coder Eval
+- **Repositorio Oficial:** [UiPath/coder_eval](https://github.com/UiPath/coder_eval)
+- **Ubicación Local:** `~/.local/share/coder-eval (Source) / pip package`
+- **Estado de Integración:** ✅ Discovered & Evaluation Harness Ready
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `YAML Task Execution` | Harness | Ejecuta agentes de codificación en un entorno sandbox contra tareas declarativas con criterios de éxito claros. | CAYU es invocado por Coder Eval para resolver la tarea y sus archivos/comandos son evaluados. |
+| `Skill Scoring` | Feature | Mide y puntúa la activación y efectividad de habilidades específicas del agente. | CAYU usa los resultados para calibrar sus propios prompts y mejorar su rendimiento en futuras iteraciones. |
+| `CI/CD Integration` | System | Permite ejecutar suites de evaluación de agentes de codificación en GitHub Actions o pipelines. | CAYU se somete a pruebas automatizadas antes de fusionar cambios en su propia base de código. |
+
+*(Nota: El catálogo completo de Coder Eval reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
