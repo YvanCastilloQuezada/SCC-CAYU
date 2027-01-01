@@ -140,6 +140,7 @@ def test_specification_contribution_executes_through_cayu_worker_and_validates()
             assert stored.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
             assert stored.result["executor_id"].startswith("scc-specification-")
             assert stored.result["claim_generation"] == 1
+            assert stored.result["traceparent"] == f"00-{expected_trace_id}-{expected_parent_span_id}-01"
             assert len(provider.requests) == 1
         finally:
             await app.aclose()
