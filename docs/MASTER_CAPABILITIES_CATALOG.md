@@ -17,7 +17,7 @@
 | **Kallam AgentRuntime** | ✅ Discovered & Deep-Scanned | Python SDK | Macro: 2, Micro: 0 | Ejecución y gestión de estado de agentes |
 
 | **SCC-CAYU** | ✅ Core Runtime | Motor Principal | Gobierno, Orquestación, Validación QCID, Project Director | Nativo (Lógica interna de CAYU) |
-| **Animus Forge** | ✅ Discovered & Deep-Scanned | Personal AI OS & Multi-Agent Orchestration CLI | Capabilities: Macro: 3, Micro-Workflows/Agents: 15 | Vía CLI `animus-forge run <workflow.yml>` o ejecución directa de scripts del repo. |
+| **Animus Forge** | ✅ Discovered & Deep-Scanned | Cli | Macro: 2, Micro: 13 | Estándar de Escaneo Profundo aplicado |
 
 ---
 
@@ -28,35 +28,33 @@
 
 ---
 
+
 ## 🛠️ Detalle de Capacidades: Animus Forge
 - **Repositorio Oficial:** [Arete-Consortium/animus](https://github.com/Arete-Consortium/animus)
-- **Ubicación Local:** `~/.local/share/animus (Source)`
-- **Estado de Integración:** ✅ Discovered & Deep-Scanned
+- **Ubicación Local:** `~/.local/share/animus`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
 
-### Capacidades Registradas (Incluye Escaneo Profundo)
+### Capacidades Registradas (Escaneo Profundo)
 | Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
 |--------|------|-------------------------|------------------------------------|
-| `Workflow Execution` | CLI Action | Ejecuta flujos de trabajo declarativos coordinando múltiples agentes. | CAYU invoca: `animus-forge run <workflow.yml>` |
-| `Self-Improvement` | CLI Action | Analiza y mejora automáticamente el código/configuración del proyecto. | CAYU invoca: `animus-forge self-improve run --provider ollama` |
-| `Evaluation` | CLI Action | Evalúa suites de pruebas contra rúbricas de calidad personalizadas. | CAYU invoca: `animus-forge eval run <suite>` |
-| `Security Audit` | Animus Workflow | Comprehensive security audit of code, dependencies, and infrastructure | CAYU invoca: `animus-forge run security-audit.yaml` |
-| `Unity Shader Pipeline` | Animus Workflow | Create, optimize, and document Unity shaders (ShaderLab, HLSL, Shader Graph) | CAYU invoca: `animus-forge run unity-shader-pipeline.yaml` |
-| `Documentation Generator` | Animus Workflow | Generate comprehensive documentation for code modules | CAYU invoca: `animus-forge run documentation-gen.yaml` |
-| `Signal Audit Quality Gate` | Animus Workflow | Run signal-audit quality analysis on a file and gate on minimum score | CAYU invoca: `animus-forge run signal-audit.yaml` |
-| `Blender Addon Generator` | Animus Workflow | Generate and test Blender Python addons with proper structure and registration | CAYU invoca: `animus-forge run blender-addon.yaml` |
-| `3D Asset Build` | Animus Workflow | Multi-agent workflow for creating 3D assets with planning, building, and review | CAYU invoca: `animus-forge run 3d-asset-build.yaml` |
-| `Bug Fix` | Animus Workflow | Workflow for diagnosing and fixing bugs with test verification | CAYU invoca: `animus-forge run bug-fix.yaml` |
-| `Data Analysis Pipeline` | Animus Workflow | Analyze data sources, generate insights, and create visualizations | CAYU invoca: `animus-forge run data-analysis.yaml` |
-| `Decision Support Pipeline` | Animus Workflow | | | CAYU invoca: `animus-forge run decision-support.yaml` |
-| `Parallel Code Analysis` | Animus Workflow | Multi-agent parallel analysis workflow demonstrating concurrent execution with dependencies | CAYU invoca: `animus-forge run parallel-analysis.yaml` |
-| `Three.js Scene Builder` | Animus Workflow | Create interactive 3D web scenes with Three.js - models, lighting, controls, and effects | CAYU invoca: `animus-forge run threejs-scene.yaml` |
-| `bounty-watcher` | Animus Workflow | Daily intel digest of Anthropic HackerOne program changes + Claude Code releases | CAYU invoca: `animus-forge run bounty-watcher.yaml` |
-| `Game Character Setup` | Animus Workflow | Full character pipeline - prefab structure, animator controller, and character controller script | CAYU invoca: `animus-forge run game-character-setup.yaml` |
-| `VFX Particle System` | Animus Workflow | Create particle effects and VFX for games - explosions, magic, environmental effects | CAYU invoca: `animus-forge run vfx-particle-system.yaml` |
-| `Feature Build` | Animus Workflow | Multi-agent workflow for building new features from requirements | CAYU invoca: `animus-forge run feature-build.yaml` |
-
+| `Core Functionality` | Core | Funcionalidad principal de Animus Forge. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `print_section` | Examples | Módulo en examples/ | Ver: learning_demo.py |
+| `main` | Scripts | Módulo en scripts/ | Ver: qwen_security_audit.py |
+| `count_errors` | Scripts | Módulo en scripts/ | Ver: mypy-ratchet.py |
+| `SimpleVersion` | Scripts | Módulo en scripts/ | Ver: check_version_alignment.py |
+| `github_slugify` | Scripts | Módulo en scripts/ | Ver: render_whitepaper_pdf.py |
+| `Finding` | Scripts | Módulo en scripts/ | Ver: pre_public_sanitize.py |
+| `_parse_version` | Scripts | Módulo en scripts/ | Ver: check_compatibility.py |
+| `error` | Scripts | Módulo en scripts/ | Ver: validate_contracts.py |
+| `CheckResult` | Scripts | Módulo en scripts/ | Ver: truth-baseline.py |
+| `review_file` | Scripts | Módulo en scripts/ | Ver: review.py |
+| `verify` | Scripts | Módulo en scripts/ | Ver: verify-code-sandbox.py |
+| `_read_text` | Scripts | Módulo en scripts/ | Ver: audit_executor_duplication.py |
+| `run` | Scripts | Módulo en scripts/ | Ver: compile_schemas.py |
 
 ---
+
 
 
 ## 🛠️ Detalle de Capacidades: Kallam AgentRuntime
@@ -161,6 +159,334 @@
 | `Session Memory` | Feature | Retención de contexto y memoria a través de sesiones de Claude Code / OpenCode. | CAYU consulta este módulo para mantener la continuidad en tareas de larga duración. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: ECC
+- **Repositorio Oficial:** [affaan-m/ECC](https://github.com/affaan-m/ECC)
+- **Ubicación Local:** `~/.local/share/ecc-harness`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de ECC. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `gui` | Src | LLM Abstraction Layer Provider-agnostic interface for multiple LLM backends. | Ver: __init__.py |
+| `prefilled_reasoning_from_env` | Src | Helpers for reasoning text that self-hosted models leave in message content. | Ver: reasoning.py |
+| `_to_openai_tool_call_param` | Src | Message adapters shared by OpenAI-compatible providers. | Ver: openai_compat.py |
+| `_parse_tool_arguments` | Src | Atlas Cloud OpenAI-compatible provider adapter. | Ver: atlas.py |
+| `_parse_tool_arguments` | Src | AI API (aiapi.network) OpenAI-compatible provider adapter. This route is opt-in: it is used only wh | Ver: aiapi_network.py |
+| `_parse_tool_arguments` | Src | Astraflow/UModelVerse OpenAI-compatible provider adapters. | Ver: astraflow.py |
+| `_token_usage` | Src | Ollama provider adapter for local models. | Ver: ollama.py |
+| `_parse_tool_arguments` | Src | Anubis Router OpenAI-compatible provider adapter. This route is opt-in: nothing reaches Anubis Rout | Ver: anubis_router.py |
+| `_requested_temperature` | Src | MiniMax OpenAI- and Anthropic-compatible provider adapter. | Ver: minimax.py |
+| `_model_version` | Src | Claude provider adapter. | Ver: claude.py |
+| `OpenAIProvider` | Src | OpenAI provider adapter. | Ver: openai.py |
+| `_strip_env_value` | Src | Provider factory and resolver. | Ver: resolver.py |
+| `read_model_env` | Src | Model environment parsing shared by the resolver and provider adapters. | Ver: model_config.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Beads
+- **Repositorio Oficial:** [gastownhall/beads](https://github.com/gastownhall/beads)
+- **Ubicación Local:** `~/.local/share/beads-memory`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Beads. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `BeadsAgent` | Examples | Módulo en examples/ | Ver: agent.py |
+| `main` | Scripts | Módulo en scripts/ | Ver: worker_env_autosync_push_fixture.py |
+| `check_git_branch` | Scripts | Módulo en scripts/ | Ver: generate-newsletter.py |
+| `coverage` | Scripts | Módulo en scripts/ | Ver: gen_proxied_shard_manifest.py |
+| `discover_inits_cost` | Scripts | Módulo en scripts/ | Ver: gen_embedded_cmd_shard_manifest.py |
+| `pack` | Scripts | Shared bin-packing/manifest-file machinery for the embedded-Dolt tier's Bazel-only shard generators  | Ver: _embedded_shard_manifest_lib.py |
+| `discover_inits_cost` | Scripts | Módulo en scripts/ | Ver: gen_embedded_storage_shard_manifest.py |
+| `a` | Docs | Módulo en docs/ | Ver: CLI_REFERENCE.md |
+| `a` | Docs | Módulo en docs/ | Ver: dolt.md |
+| `the` | Docs | Módulo en docs/ | Ver: index.md |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Mem0
+- **Repositorio Oficial:** [mem0ai/mem0](https://github.com/mem0ai/mem0)
+- **Ubicación Local:** `~/.local/share/mem0`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Mem0. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `get_assistant_response` | Examples | GitHub Repository Research Agent with Persistent Memory This example demonstrates how to build an A | Ver: strands_agent_aws_elasticache_neptune.py |
+| `store_user_preferences` | Examples | Simple Fitness Memory Tracker that tracks your fitness progress and knows your health priorities. Us | Ver: fitness_checker.py |
+| `setup_user_history` | Examples | Personalized Search Agent with Mem0 + Tavily Uses LangChain agent pattern with Tavily tools for pers | Ver: personalized_search.py |
+| `main` | Examples | Example of using vLLM with mem0 for high-performance memory operations. SETUP INSTRUCTIONS: 1. Inst | Ver: vllm_example.py |
+| `upload_pdf` | Examples | Create your personal AI Study Buddy that remembers what you’ve studied (and where you struggled), he | Ver: study_buddy.py |
+| `recommend_movie_with_memory` | Examples | Memory-Powered Movie Recommendation Assistant (Grok 3 + Mem0) This script builds a personalized movi | Ver: movie_recommendation_grok3.py |
+| `store_user_preferences` | Examples | Personal Voice Assistant with Memory (Whisper + CrewAI + Mem0 + ElevenLabs) This script creates a pe | Ver: voice_assistant_elevenlabs.py |
+| `get_team_knowledge` | Examples | Multi-LLM Research Team with Shared Knowledge Base Use Case: AI Research Team where each model has  | Ver: multillm_memory.py |
+| `get_food_recommendation` | Examples | Simple Voice Agent with Memory: Personal Food Assistant. A food assistant that remembers your dietar | Ver: diet_assistant_voice_cartesia.py |
+| `chat_user` | Examples | Create your personal AI Assistant powered by memory that supports both text and images and remembers | Ver: personal_assistant_agno.py |
+| `save_patient_info` | Examples | Módulo en examples/ | Ver: healthcare_assistant_google_adk.py |
+| `MultiAgentLearningSystem` | Examples | Multi-Agent Personal Learning System: Mem0 + LlamaIndex AgentWorkflow Example INSTALLATIONS: !pip i | Ver: llamaindex_learning_system.py |
+| `Mem0Teachability` | Examples | Módulo en examples/ | Ver: mem0_teachability.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Ruflo
+- **Repositorio Oficial:** [ruvnet/ruflo](https://github.com/ruvnet/ruflo)
+- **Ubicación Local:** `~/.local/share/ruflo`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Ruflo. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `RvfCollection` | Ruflo | Módulo en ruflo/ | Ver: ADR-038-RUVOCAL-FORK.md |
+| `AIProviderManager` | Ruflo | Módulo en ruflo/ | Ver: ADR-028-OPENAI-GPT5-INTEGRATION-COPY-BUTTON.md |
+| `FunctionExecutor` | Ruflo | Módulo en ruflo/ | Ver: ADR-014-CHAT-SYSTEM-ARCHITECTURE.md |
+| `embedded_paths` | Docs | Apply ruPro card styling to the artwork embedded in the root README. Run after regenerating artwork | Ver: theme_artwork.py |
+| `point` | Docs | Generate the conceptual Ruflo learning slideshow. No browser scripts required. | Ver: generate-learning-slideshow.py |
+| `path` | Docs | Deterministic conceptual trajectory animation. Run with Python 3. | Ver: generate-learning-cosmos.py |
+| `title` | Docs | Generate a 20-second RuVector capability trailer with outlined display type. | Ver: make-ruvector-promo-v2.py |
+| `display` | Docs | Generate the README's self-contained vector illustrations. Run with Python 3. | Ver: generate.py |
+| `text` | Docs | Render README panels using the typography and surfaces of the ruPro hero. | Ver: workspace_panels.py |
+| `as` | Docs | Módulo en docs/ | Ver: dream-gist-2026-10-13.md |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: SkillSpector
+- **Repositorio Oficial:** [SkillsLLM/skillspector](https://github.com/SkillsLLM/skillspector)
+- **Ubicación Local:** `~/.local/share/skillspector`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de SkillSpector. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Superpowers
+- **Repositorio Oficial:** [obra/superpowers](https://github.com/obra/superpowers)
+- **Ubicación Local:** `~/.local/share/superpowers`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Superpowers. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `list_items` | Docs | Módulo en docs/ | Ver: 2026-07-06-sdd-plan-scoped-workspace-eval-results.md |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Langfuse
+- **Repositorio Oficial:** [langfuse/langfuse](https://github.com/langfuse/langfuse)
+- **Ubicación Local:** `~/.local/share/langfuse`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Langfuse. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `main` | Scripts | Módulo en scripts/ | Ver: bootstrap-floci.py |
+| `ToolCall` | Scripts | Módulo en scripts/ | Ver: code_based_eval_handler.py |
+| `HaloAgent` | Packages | Harbor agent: Halo, the Langfuse in-app agent, driven the way the UI drives it. agents: [{import_pa | Ver: mcp_bench_halo.py |
+| `McpBenchLangfusePlugin` | Packages | Harbor job plugin: the Langfuse plugin, plus a user and a session per trace. harbor run ... --plugi | Ver: mcp_bench_langfuse.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Memanto
+- **Repositorio Oficial:** [moorcheh-ai/memanto](https://github.com/moorcheh-ai/memanto)
+- **Ubicación Local:** `~/.local/share/memanto`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Memanto. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `main` | Examples | Módulo en examples/ | Ver: run_writer.py |
+| `main` | Examples | Módulo en examples/ | Ver: run_contradiction.py |
+| `main` | Examples | Módulo en examples/ | Ver: run_full_pipeline.py |
+| `build_research_crew` | Examples | Crew orchestration for the CrewAI + Memanto integration example. Provides factory functions that wi | Ver: crew.py |
+| `create_research_agent` | Examples | Agent definitions for the CrewAI + Memanto integration example. Two agents share a single Memanto m | Ver: agents.py |
+| `main` | Examples | Módulo en examples/ | Ver: run_research.py |
+| `create_research_task` | Examples | Task definitions for the CrewAI + Memanto integration example. | Ver: tasks.py |
+| `run_memanto_dry_run` | Examples | Módulo en examples/ | Ver: run_demo.py |
+| `MigrationError` | Examples | Módulo en examples/ | Ver: migrate_mcp_memory.py |
+| `_repo_root` | Examples | Módulo en examples/ | Ver: validate_round_trip.py |
+| `_source_payloads` | Examples | Módulo en examples/ | Ver: reconstruct_mcp_memory.py |
+| `LiveCommand` | Examples | Módulo en examples/ | Ver: run_live_demo.py |
+| `McpStdioClient` | Examples | Módulo en examples/ | Ver: generate_real_source.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: AgentShield
+- **Repositorio Oficial:** [affaan-m/agentshield](https://github.com/affaan-m/agentshield)
+- **Ubicación Local:** `~/.local/share/agentshield`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de AgentShield. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Hindsight
+- **Repositorio Oficial:** [vectorize-io/hindsight](https://github.com/vectorize-io/hindsight)
+- **Ubicación Local:** `~/.local/share/hindsight`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Hindsight. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `Scene` | Scripts | Turn the docs' animated figures into text for the docs skill. A docs page shows a figure as `<Figur | Ver: docs_skill_figures.py |
+| `gh` | Scripts | Módulo en scripts/ | Ver: triage-labels.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: OpenViking
+- **Repositorio Oficial:** [volcengine/OpenViking](https://github.com/volcengine/OpenViking)
+- **Ubicación Local:** `~/.local/share/openviking`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de OpenViking. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `main` | Examples | Minimal GPU smoke test for OpenViking's cuVS dense-search backend. | Ver: cuvs_smoke.py |
+| `create_client` | Examples | Módulo en examples/ | Ver: resource_manager.py |
+| `Recipe` | Examples | Módulo en examples/ | Ver: recipe.py |
+| `main` | Examples | Módulo en examples/ | Ver: basic_usage.py |
+| `_optional_read` | Examples | Export a stable OV history snapshot for an explicit handoff to a host. Stop writes to the source se | Ver: export_history.py |
+| `unique_run_uri` | Examples | Módulo en examples/ | Ver: snapshot_example.py |
+| `build_headers` | Examples | Módulo en examples/ | Ver: shared_session_peer_id_http.py |
+| `expect_error` | Examples | Módulo en examples/ | Ver: admin_workflow.py |
+| `load_key_from_file` | Examples | Módulo en examples/ | Ver: bob.py |
+| `main` | Examples | Módulo en examples/ | Ver: setup_users.py |
+| `load_key_from_file` | Examples | Módulo en examples/ | Ver: alice.py |
+| `install_requirements` | Examples | Resolve the server at setup; retain verified native embedding packages. | Ver: local_packages.py |
+| `_ov` | Examples | Interactive ``hermes memory setup`` wizard for the OpenViking provider. Pure UI flow: prompts, menu | Ver: _setup.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: TencentDB Agent Memory
+- **Repositorio Oficial:** [TencentCloud/TencentDB-Agent-Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory)
+- **Ubicación Local:** `~/.local/share/tencentdb-agent-memory`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de TencentDB Agent Memory. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Agent Browser
+- **Repositorio Oficial:** [microsoft/playwright](https://github.com/microsoft/playwright)
+- **Ubicación Local:** `~/.local/share/playwright`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Agent Browser. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `Dispatcher` | Docs | Módulo en docs/ | Ver: library.md |
+| `TraceModel` | Docs | Módulo en docs/ | Ver: trace-system-guide.md |
+| `browser_context_args` | Docs | Módulo en docs/ | Ver: service-workers-js-python.md |
+| `run` | Docs | Módulo en docs/ | Ver: emulation.md |
+| `handle_dialog` | Docs | Módulo en docs/ | Ver: dialogs.md |
+| `data_dir` | Docs | Módulo en docs/ | Ver: webview2.md |
+| `message_handler` | Docs | Módulo en docs/ | Ver: release-notes-python.md |
+| `handle_page` | Docs | Módulo en docs/ | Ver: pages.md |
+| `pan` | Docs | Módulo en docs/ | Ver: touch-events.md |
+| `test_has_title` | Docs | Módulo en docs/ | Ver: intro-python.md |
+| `print_request_sent` | Docs | Módulo en docs/ | Ver: events.md |
+| `run` | Docs | Módulo en docs/ | Ver: network.md |
+| `run` | Docs | Módulo en docs/ | Ver: chrome-extensions-js-python.md |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Coder Eval
+- **Repositorio Oficial:** [UiPath/coder_eval](https://github.com/UiPath/coder_eval)
+- **Ubicación Local:** `~/.local/share/coder-eval`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de Coder Eval. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `ProtocolError` | Src | The adapter's side of the session protocol: JSON lines, standard library only. The host writes requ | Ver: base.py |
+| `taskkill_argv` | Src | What the host and the adapter process share to start and end a program on either OS. Windows has no | Ver: spawn.py |
+| `refuse_unless_undumpable` | Src | The adapter launcher: ``python -I run.py <adapter file> --kit <site-packages>``. `main` makes the p | Ver: run.py |
+| `here` | Src | The plugin SPI: every name a harness, criterion or environment package imports. A package outside t | Ver: spi.py |
+| `environment_names` | Src | The environment variables coder-eval reads: core ``Settings``, and the base of a plugin's own. Impo | Ver: settings.py |
+| `FinalStatus` | Src | The one place an outcome and a verdict become a status (arch#status-derived-never-stored). Status i | Ver: status.py |
+| `render_run_md` | Src | `run.md`: the run view through `run.md.j2`. | Ver: markdown.py |
+| `AggregateBlock` | Src | The suite verdicts and the judge findings of a run, for `run.md` and `run.html`. A suite's verdict  | Ver: suite_view.py |
+| `Note` | Src | The run-level view: what `run.md` and `run.html` show, built once from the index and the extracts. | Ver: run_view.py |
+| `Call` | Src | The conversation trace of `task.html`: turns grouped by iteration, their attempts and tool calls. A | Ver: trace_view.py |
+| `ReplicateExtract` | Src | What the run-level sections keep of each executed replicate, read one key at a time. `loaded` reads | Ver: extract.py |
+| `Paired` | Src | The variant comparison of a multi-variant run: aggregate metrics, win rates, per task, replicates.  | Ver: experiment_view.py |
+| `criterion_mark` | Src | The facts of one index row that `run_view` and `task_view` both show. Each view keeps its own absen | Ver: row_facts.py |
+
+---
+
+
+## 🛠️ Detalle de Capacidades: ToolBrain
+- **Repositorio Oficial:** [ToolBrain/ToolBrain](https://github.com/ToolBrain/ToolBrain)
+- **Ubicación Local:** `~/.local/share/toolbrain`
+- **Estado:** ✅ Discovered & Deep-Scanned (Refactorizado)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Core Functionality` | Core | Funcionalidad principal de ToolBrain. | Ver documentación oficial o scripts locales. |
+| `Integration Point` | Feature | Punto de integración con CAYU/OpenCode. | Invocar según el tipo: {TOOL_TYPE.upper()} |
+| `add` | Examples | Módulo en examples/ | Ver: 06_tool_retrieval.py |
+| `add` | Examples | ToolBrain Training Example This script demonstrates the new, ultra-simplified ToolBrain API: 1. Cre | Ver: 01_run_hello_world.py |
+| `calculate_compound_interest` | Examples | Módulo en examples/ | Ver: 03_generate_training_examples.py |
+| `multiply` | Examples | ToolBrain Training Example with LangChain Agent This example demonstrates how to train a LangChain  | Ver: 11_train_langchain_agent.py |
+| `add` | Examples | ToolBrain Training Example This script is similar to the standard hello-world example but running t | Ver: 13_hello_world_fp16.py |
+| `main` | Examples | ToolBrain Training Example - Simplified API with supervised learning This script demonstrates the n | Ver: 05_supervised_training.py |
+| `add` | Examples | ToolBrain Training Example - Flexible Rewards This script demonstrates different reward functions f | Ver: 09_flexible_rewards.py |
+| `add` | Examples | ToolBrain Distillation Example - Knowledge Transfer from Teacher to Student This script demonstrate | Ver: 08_distillation.py |
+| `add` | Examples | ToolBrain Training Example - Flexible Rewards This script demonstrates different reward functions f | Ver: 10_llm_as_judge.py |
+| `add` | Examples | ToolBrain Training Example This script demonstrates the new, ultra-simplified ToolBrain API: 1. Cre | Ver: 12_hello_world_bitsandbytes.py |
+| `_get_db_connection` | Examples | Email Environment Tools for the ART-E Use Case. This module provides the necessary tools for the To | Ver: email_tools.py |
+| `JudgeResponse` | Examples | Custom Reward Functions for the ART-E Email Agent Experiment. This module contains reward functions | Ver: custom_rewards.py |
+| `chat_interface` | Examples | Step 3: Live Agent Demonstration with Gradio. This script launches a Gradio web interface to provid | Ver: 3_gradio_live_demo.py |
 
 ---
 
