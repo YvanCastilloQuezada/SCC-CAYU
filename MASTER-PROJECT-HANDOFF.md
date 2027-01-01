@@ -3997,3 +3997,16 @@ CI del commit `813cf638a08cb9424304f676ee599517fa066116`: Security checks y P8 C
 ### Corrección técnica — TaskCreationDefaults upstream
 
 La inspección de CAYU 0.37.0 encontró que `TaskTypeSpec.creation` puede declarar `TaskCreationDefaults(restartable=True, max_restarts=N)`; `TaskCreationOperation` cubre esa declaración en su digest y `prepare_creation_operation()` aplica los defaults sin permitir que el caller los inyecte en `TaskCreate`. CAYU 0.28.0 no contiene ese campo. La sección 18 de `00-RUTA-COMPLETA-E2E-SCC-CAYU.md` fue corregida: no falta una capacidad upstream, falta evaluar una actualización compatible del pin 0.28.0 y sus migraciones. No cambiar el lock hasta completar esa evaluación.
+
+
+### 2026-12-31 — P7 worker trace continuation
+
+PR #82 adds a focused SCC cross-process trace-context readback test and a worker-side OpenTelemetry span under the recovered W3C parent:
+
+- `packages/scc_governance/tests/test_scc_trace_context_cross_process.py` verifies persisted traceparent retrieval from an independent SCC HTTP process with workload authentication.
+- `cayu-app/operations/opportunity_worker.py` now starts `cayu.opportunity.workflow` under the recovered parent context and records task type, claim generation, dispatch intent and authorization as span attributes.
+- `cayu-app/tests/test_opportunity_worker.py` asserts that the workflow observes the original trace ID.
+
+Commits: `40001ce1b888ebb6edddb1443cf5f7faf7a381f4`, `e5efc130f971842933bf2a28d36e69be943f3a97`, `848937eee1755736096aec28df404eacf8177c63`.
+
+The CI run for `40001ce` was superseded while CAYU pytest was still running; its CAYU pytest step was cancelled and the ArtifactStore adapter step skipped. The later code/test commits have not yet been validated by a completed exact-HEAD run. P7 remains PARTIAL: collector-observed three-process trace continuity, metrics instrumentation/export and live scrape verification are still open. No production enablement or PR merge.
