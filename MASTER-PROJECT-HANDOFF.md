@@ -4010,3 +4010,10 @@ PR #82 adds a focused SCC cross-process trace-context readback test and a worker
 Commits: `40001ce1b888ebb6edddb1443cf5f7faf7a381f4`, `e5efc130f971842933bf2a28d36e69be943f3a97`, `848937eee1755736096aec28df404eacf8177c63`.
 
 The CI run for `40001ce` was superseded while CAYU pytest was still running; its CAYU pytest step was cancelled and the ArtifactStore adapter step skipped. The later code/test commits have not yet been validated by a completed exact-HEAD run. P7 remains PARTIAL: collector-observed three-process trace continuity, metrics instrumentation/export and live scrape verification are still open. No production enablement or PR merge.
+
+
+### 2026-12-31 — P7 worker-local metrics
+
+The native opportunity worker now records bounded Prometheus attempt counters (`completed` / `failed`) and handler-duration histograms through the existing OPC telemetry registry. With `CAYU_WORKER_METRICS_PORT` configured, the worker process itself exposes metrics on loopback and closes the scrape server during shutdown. The separate CAYU HTTP process does not pretend to expose worker-process in-memory counters; an initially added HTTP-process metrics route was removed after checking the process boundary.
+
+Tests added/updated: `cayu-app/tests/test_p7_metrics_contract.py`, `cayu-app/tests/test_opportunity_worker.py`. Exact-head CI and a real Prometheus scrape against an independent worker are still required. P7 remains PARTIAL; no external listener or production configuration is enabled.
