@@ -113,6 +113,7 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
             assert workflow.kwargs["task_worker_id"] == "worker-1"
             assert workflow.kwargs["task_lease_expires_at"] == task.lease_expires_at
             assert workflow.kwargs["authorization_adapter"] is adapter
+            assert workflow.kwargs["traceparent"] == TRACEPARENT
             complete.assert_awaited_once()
             result = complete.await_args.args[3]
             assert result["workflow_status"] == "COMPLETED"
