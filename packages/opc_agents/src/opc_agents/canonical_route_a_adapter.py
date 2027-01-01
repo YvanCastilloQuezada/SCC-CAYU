@@ -7,7 +7,7 @@ decision authority.
 """
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 from typing import Any
@@ -45,6 +45,7 @@ class CanonicalRouteAEvidence:
     source_contract: str
     evidence_digest: str
     evidence: Any
+    predecessor_evidence_digest: str = ""
 
 
 _BINDINGS = (
@@ -212,16 +213,29 @@ def adapt_canonical_route_a_phase(stage: int, evidence: Any) -> CanonicalRouteAE
 
 
 
+def link_canonical_route_a_chain(
+    phases: tuple[CanonicalRouteAEvidence, ...],
+) -> tuple[CanonicalRouteAEvidence, ...]:
+    """Bind each canonical A2-A7 envelope to the exact preceding evidence digest.
+
+    Domain dossiers remain immutable and retain their historical contracts. The
+    predecessor link belongs to the canonical lifecycle envelope, avoiding a
+    second dossier schema or persistence store.
+    """
+    if not isinstance(phases, tuple) or len(phases) != 7:
+        raise CanonicalRouteAAdapterError("A1-A7 chain requires exactly seven adapted phases")
+    if tuple(item.stage for item in phases if isinstance(item, CanonicalRouteAEvidence)) != tuple(range(1, 8)):
+        raise CanonicalRouteAAdapterError("A1-A7 chain must be complete and ordered")
+    linked = [replace(phases[0], predecessor_evidence_digest="")]
+    for item in phases[1:]:
+        linked.append(replace(item, predecessor_evidence_digest=linked[-1].evidence_digest))
+    return validate_canonical_route_a_chain(tuple(linked))
+
+
 def validate_canonical_route_a_chain(
     phases: tuple[CanonicalRouteAEvidence, ...],
 ) -> tuple[CanonicalRouteAEvidence, ...]:
-    """Validate ordered A1-A7 evidence scope without inventing predecessor links.
-
-    Existing source dossier contracts expose project/request identity and their
-    own digest, but do not uniformly expose a predecessor-digest field. This
-    function therefore proves order and common scope only; it deliberately
-    does not claim cryptographic predecessor continuity.
-    """
+    """Validate ordered scope and exact SHA-256 predecessor continuity A1-A7."""
     if not isinstance(phases, tuple) or len(phases) != 7:
         raise CanonicalRouteAAdapterError("A1-A7 chain requires exactly seven adapted phases")
     if any(not isinstance(item, CanonicalRouteAEvidence) for item in phases):
@@ -243,4 +257,10 @@ def validate_canonical_route_a_chain(
                 f"A{expected_stage} evidence scope or canonical identity differs from the chain"
             )
         _validate_digest(item.evidence_digest, f"A{expected_stage}.evidence_digest")
+        expected_predecessor = "" if expected_stage == 1 else phases[expected_stage - 2].evidence_digest
+        if item.predecessor_evidence_digest != expected_predecessor:
+            raise CanonicalRouteAAdapterError(
+                f"A{expected_stage} predecessor evidence digest does not match A{expected_stage - 1}"
+                if expected_stage > 1 else "A1 must not declare a predecessor evidence digest"
+            )
     return phases
