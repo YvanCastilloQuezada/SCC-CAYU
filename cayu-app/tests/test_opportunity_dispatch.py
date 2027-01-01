@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from opc_agents.opportunity_digest import opportunity_request_digest
 from operations.opportunity_dispatch import submit_opportunity_evaluation
 from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
-from cayu.tasks import TaskTypeSpec
+from cayu.tasks import TaskCreationDefaults, TaskTypeSpec
 
 
 class FakeDispatchClient:
@@ -78,6 +78,7 @@ class FakeApp:
             name=name,
             description="SCC-governed opportunity evaluation",
             input_schema={"type": "object"},
+            creation=TaskCreationDefaults(restartable=True, max_restarts=2),
         )
 
     async def create_task_operation(self, request, operation):
@@ -153,8 +154,12 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         assert task.input["context"]["snapshot_digest"] == "a" * 64
         assert task.input["authorized_workstream_ids"] == ["new-api", "shared-auth"]
         assert len(app.created) == 1
+        # The exact TaskCreate request remains ordinary; restart policy is part
+        # of the immutable declaration covered by TaskCreationOperation digest.
         assert app.created[0][0].restartable is False
         assert app.created[0][0].max_restarts is None
+        assert app.created[0][1].declaration.creation.restartable is True
+        assert app.created[0][1].declaration.creation.max_restarts == 2
         assert client.calls == [
             ("get", "intent-1"),
             ("claim", "intent-1", "bridge-1", 90),
