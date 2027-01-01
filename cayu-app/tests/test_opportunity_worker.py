@@ -3,7 +3,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime, timezone
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
 from opc_agents.telemetry.metrics import cayu_worker_tasks_total
 from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
@@ -186,9 +186,11 @@ def test_worker_preserves_single_concurrency_and_abandoned_task_recovery():
         ],
     )
     stop = object()
+    metrics_server = SimpleNamespace(shutdown=Mock(), server_close=Mock())
+    metrics_thread = SimpleNamespace(join=Mock())
 
     async def exercise():
-        with patch(
+        with patch.dict("os.environ", {"CAYU_WORKER_METRICS_PORT": "9123"}), patch(
             "operations.opportunity_worker.preflight_opportunity_gpu_targets"
         ), patch(
             "operations.opportunity_worker.build_opportunity_authorization_adapter",
@@ -197,12 +199,19 @@ def test_worker_preserves_single_concurrency_and_abandoned_task_recovery():
             "operations.opportunity_worker.opportunity_task_handler",
             return_value=object(),
         ), patch(
+            "operations.opportunity_worker.start_http_server",
+            return_value=(metrics_server, metrics_thread),
+        ) as start_metrics, patch(
             "operations.opportunity_worker.run_task_worker",
             new_callable=AsyncMock,
             return_value=4,
         ) as run:
             result = await run_opportunity_worker(app, stop)
             assert result == 4
+            start_metrics.assert_called_once_with(9123, addr="127.0.0.1")
+            metrics_server.shutdown.assert_called_once()
+            metrics_server.server_close.assert_called_once()
+            metrics_thread.join.assert_called_once_with(timeout=5)
             kwargs = run.await_args.kwargs
             assert kwargs["concurrency"] == 1
             assert kwargs["lease_seconds"] == 1800
