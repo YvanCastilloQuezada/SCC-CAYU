@@ -4098,3 +4098,12 @@ A source-level review of the lowest-coverage OPC protection area found a substan
 
 PR #82 remains open, Draft and unmerged. No production enablement or certification claim.
 
+
+
+### 2027-01-01 — Legacy protected-resurrection caller assessment closed
+
+Inspected the exact PR branch composition boundary. `cayu-app/app.py` registers the supported CAYU agent/task composition but does not import or register `ProtectedResurrectionWorkflow` or `SecurityOrchestrator`. `ARCHITECTURE.md` likewise identifies these as OPC package components outside CAYU Runtime and marks protected workflows separately integrated pending explicit registration/dispatch and executable integration evidence. The PR's import smoke test proves only importability. No canonical lifecycle caller is evidenced.
+
+Decision: retain the old source for compatibility, but classify it as legacy, non-runtime and not approved for governed execution. Do not treat it as a CAYU security boundary, SCC authorization, sandbox or real rollback. Its rollback implementation remains defective and unchanged; no parallel security or rollback engine will be created. Future adoption requires SCC-governed capability contract, explicit registration/dispatch, actual recoverable snapshot semantics and negative/process-boundary tests. Detailed evidence and disposition: section 25 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
+
+PR #82 commit `043041d936672ddc19364ef05385d816b8c02669` passed exact-head CI: Tests run `53107092236` (4/4 jobs), P8 Quality run `53107092088` (2/2 jobs), Security run `53107092082` (2/2 jobs). This is CI evidence only. P8 remains PARTIAL; P9 remains blocked on human identity/session trust; P10 remains PREPARED / NOT ASSESSED; P7 production collector/monitoring and full failure/retry/receipt correlation remain unproven. PR #82 stays open and Draft; no merge or production enablement.
