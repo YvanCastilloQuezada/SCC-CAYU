@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:22
+**Última Actualización:** 2027-01-01 16:29
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -16,6 +16,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **SkillSpector** | ✅ CLI Verified & Runtime Active | Security & Skills Auditor CLI | CLI Commands: scan, audit, report | Ejecutar directamente vía CLI: `skillspector <comando>` |
 | **Superpowers** | ✅ Configured & Verified in OpenCode | OpenCode Plugin | Plugin Modules: Variable (según versión del plugin) | Cargado automáticamente por OpenCode al iniciar. Accesible vía sus skills/comandos registrados. |
 | **Langfuse** | ✅ Infrastructure Active & API Verified | Observability & Tracing Backend | Services: Web UI, Worker, Postgres, Redis, ClickHouse, MinIO | Vía API REST (http://localhost:3000) o SDKs de Python/JS integrados en los agentes. |
+| **Memanto** | ✅ Discovered & MCP Configuration Ready | Persistent Semantic Memory Agent / MCP | MCP Tools: store, retrieve, search, list (según spec MCP) | Vía CAYU `McpServerSpec` (command: ['python', '-m', 'memanto_mcp']) o CLI `memanto` |
 
 ---
 
@@ -139,6 +140,23 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `Score Tracking` | Feature | Registra métricas de calidad (ej. puntuaciones de QCID) asociadas a trazas específicas. | CAYU envía scores al finalizar una tarea para auditoría y mejora continua. |
 
 *(Nota: El catálogo completo de Langfuse reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: Memanto
+- **Repositorio Oficial:** [moorcheh-ai/memanto](https://github.com/moorcheh-ai/memanto)
+- **Ubicación Local:** `~/.local/share/memanto (Source) / pip package`
+- **Estado de Integración:** ✅ Discovered & MCP Configuration Ready
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `store` | MCP Tool | Almacena un nuevo hecho o memoria semántica en la base de conocimientos. | CAYU invoca para guardar aprendizajes o contextos clave de la sesión. |
+| `retrieve` | MCP Tool | Recupera memorias relevantes basadas en una consulta semántica. | CAYU consulta antes de responder para enriquecer el contexto con hechos pasados. |
+| `search` | MCP Tool | Búsqueda avanzada de memorias con filtros por agente o usuario. | Usar para auditoría o recuperación de contextos específicos de un proyecto. |
+| `list` | MCP Tool | Enumera las memorias o scopes disponibles. | Consultar para verificar el estado de la base de conocimientos. |
+
+*(Nota: El catálogo completo de Memanto reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
