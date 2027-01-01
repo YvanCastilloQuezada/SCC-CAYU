@@ -1001,3 +1001,38 @@ En el CI disparado por ese commit:
 - `cayu-app`: seguía en ejecución al registrar esta actualización; su log aún no estaba disponible.
 
 **Disposición:** la corrección elimina una expectativa de test demasiado estricta, no cambia la lógica de fencing ni debilita el control de concurrencia. P4 permanece **IN PROGRESS / NOT VERIFIED** hasta que el job `cayu-app` termine en este SHA y se inspeccione el resultado. No se habilita ejecución productiva ni se cambia el estado Draft del PR.
+
+
+## 47. CAYU 0.37.0 — CI completo aprobado y deuda de warnings clasificada — 2027-01-01
+
+### Resultado del SHA documental `5f204a727f0bca327ac07da6ba33a880c7057d84`
+
+El workflow **Tests** (`53128163805`) terminó en `success`. Todos sus jobs finalizaron correctamente:
+
+- `cayu-app (tests + check + OPC ArtifactStore)`: success.
+- Project scaffolding safety tests: success.
+- OPC agents: success.
+- SCC container build + isolated liveness: success.
+- SCC governance: success.
+
+En `cayu-app` se ejecutaron **225 pruebas aprobadas**, sin fallos, en 180.22 s. El check de CAYU 0.37.0 se ejecutó con `--fail-on warning` y devolvió `diagnostics: []`. La verificación de OPC ArtifactStore registró **4 pruebas aprobadas**. El artefacto de cobertura XML fue generado y cargado en el run `53128163805` (artifact ID `18397018355`).
+
+Los otros gates del mismo SHA también finalizaron correctamente:
+- QCID Incremental Clean Code Gate: success.
+- P8 Continuous Quality Gates: success.
+- Security checks: success.
+
+### Tratamiento de warnings
+
+El job de `cayu-app` reportó **49 warnings** aunque las 225 pruebas pasaron. El log identifica, entre otros:
+- `StarletteDeprecationWarning` por el uso de `httpx` con `starlette.testclient`.
+- `ResourceWarning` por conexiones SQLite no cerradas, con trazas en módulos de `cayu` (`_event_watcher_delivery.py`, `_phase_timing.py`, `_sqlite_eval_schema.py`) y fixtures de pytest.
+- Avisos de deprecación de Node.js en acciones de GitHub.
+
+No se suprimen ni se convierten en falsos errores. Se clasifican como deuda de mantenimiento observada; antes de atribuir cada fuga a SCC-CAYU hay que aislar si el origen es código propio, dependencia upstream o fixture. El check de CAYU no reportó diagnósticos bloqueantes.
+
+### Corrección de estado
+
+La ejecución anterior del run `53127828113` fue cancelada por una ejecución posterior; no constituye un fallo de pruebas. El run posterior `53128163805` terminó correctamente y aporta la evidencia final para este incremento.
+
+**Disposición:** la suite de CI de la rama queda **GREEN** para el SHA documentado; la prueba de recuperación SIGKILL queda verificada dentro de las 225 pruebas. Esto no equivale a certificar migración de datos operativos ni habilitar producción. La PR #82 permanece abierta y Draft; no se ha realizado merge ni migración sobre el servidor.
