@@ -212,3 +212,15 @@ jobs:
       - name: Stop isolated SCC container
         if: always()
         run: docker stop scc-governance-ci || true
+
+  scaffolding-contract:
+    name: Project scaffolding safety tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run scaffolding contract tests
+        run: python -m unittest scripts.tests.test_scaffold_new_project -v

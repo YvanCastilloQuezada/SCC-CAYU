@@ -1,57 +1,65 @@
-# 🛡️ WORLD-CLASS HARDENING REPORT
-**Proyecto:** SCC-CAYU  
-**PR:** #82 (World-Class Foundation - Expedientes 70-73 Integrated)  
-**Estado:** ✅ PRODUCTION-READY & AUDIT-READY  
+# SCC–CAYU World-Class Hardening — Implementation Status
 
-## 📜 Resumen Ejecutivo
-Este documento certifica que las herramientas de gestión del ciclo de vida de SCC-CAYU han sido rigurosamente endurecidas para cumplir con estándares empresariales de seguridad, inmutabilidad y reproducibilidad. Todas las implementaciones adhieren estrictamente a la **Regla de Oro de SCC-CAYU**: *"No crear motores, registries ni runtimes paralelos"*. Cada herramienta actúa como un componente sin estado (stateless) subordinado al motor canónico CAYU y al gobierno de SCC.
+**Repository:** `YvanCastilloQuezada/SCC-CAYU`  
+**PR:** [#82 — World-Class Foundation](https://github.com/YvanCastilloQuezada/SCC-CAYU/pull/82)  
+**Status:** IMPLEMENTATION IN PROGRESS — NOT A CERTIFICATION  
+**Governance:** PR remains Draft and unmerged. Production execution is not enabled.
 
----
+## Purpose and assurance boundary
 
-## 🏛️ Los 5 Pilares Endurecidos
+This report records implementation evidence and open acceptance criteria. It does not certify production readiness, audit readiness, standards compliance or independent maturity. A component is not considered accepted merely because a file, contract, template or test exists. Acceptance requires reproducible evidence from the exact HEAD and the applicable operational boundary.
 
-### 1. 📄 SRS como Estándar Inmutable
-- **Vulnerabilidad Mitigada:** Documentos Markdown mutables que rompen la trazabilidad.
-- **Endurecimiento:** 
-  - Contrato Pydantic `SpecificationContributionV1` con patrones Regex estrictos (`^[A-Z0-9_-]+$`).
-  - Banderas de inmutabilidad: `revision` (SemVer) y `is_sealed` (boolean).
-  - El hash criptográfico ahora incluye explícitamente la `template_version` (ej. `IEEE-2024-v1`).
+The architectural invariants remain:
+- SCC is the authority for governance, decisions, authorization and acceptance.
+- CAYU 0.28.0 is the sole operational execution engine.
+- OPC Agents supplies registered specialist capabilities; it does not create another orchestrator.
+- W3C trace context is observability metadata, never identity or authorization.
+- No second worker engine, task store, evidence store, telemetry backend or authorization is introduced.
 
-### 2. 📋 Gestión Ágil (Fuente Única de Verdad)
-- **Vulnerabilidad Mitigada:** Divergencia de estado entre herramientas externas (ej. OpenProject) y SCC.
-- **Endurecimiento:**
-  - **Opción A:** GitHub Projects nativo con Plantillas de Issues estrictas que exigen "Definition of Done".
-  - **Opción B:** API de Solo Lectura del Cockpit (`/api/v1/cockpit/project/{id}/kanban`).
-  - **Garantía:** El Cockpit consulta la API *real* de GitHub. No almacena estado. Es una vista pura y sin estado de la Fuente Única de Verdad.
+## Capability status
 
-### 3. 🏗️ Diagramas como Código (Cripto-Reproducibles)
-- **Vulnerabilidad Mitigada:** Inyección de comandos vía DSL malformado; mismatch de hashes por cambios de versión de la herramienta.
-- **Endurecimiento:**
-  - Sanitización de entrada: `workspace_name` se valida estrictamente contra alfanuméricos + guiones.
-  - **Auditoría:** El modelo `DiagramResult` ahora captura `tool_version`, garantizando que cualquier verificación futura del hash considere la versión exacta del generador.
+| Capability | Implemented evidence | Remaining boundary | Status |
+|---|---|---|---|
+| Specification / SRS | Canonical `scc.specification.contribution.v1` contract, typed requirements, deterministic digest and bundle validation | Real specialist outputs must be assembled into the eleven A7 artifact types, published and read back through SCC with independent review | PARTIAL |
+| Agile project management | GitHub issue templates and a read-only Cockpit project/kanban endpoint backed by the canonical project store | Do not claim live GitHub Projects synchronization or complete operational integration without exact evidence | PARTIAL |
+| Diagrams as code | `StructurizrDSLTool` validates workspace names and records tool version and artifact digest | Actual tool availability, generated artifact publication and A7 integration require execution evidence | PARTIAL |
+| Clean-code quality gate | Incremental Ruff gate checks diagnostics on changed source lines against the main-branch baseline | Exact-HEAD CI must remain green; historical diagnostics are not declared fixed by baseline filtering | IMPLEMENTED; CI-GATED |
+| Project scaffolding | Input validation and repository-contained project directory creation | Path traversal, symlink escape, existing-project handling and absence of fake E2E tests require executable tests | IN PROGRESS |
 
-### 4. 🛡️ Clean Code como Gate Fail-Fast
-- **Vulnerabilidad Mitigada:** Pipelines de CI fallando inesperadamente por actualizaciones no controladas de linters.
-- **Endurecimiento:**
-  - Versión fijada: `ruff==0.3.0` en `.github/workflows/quality_gate.yml`.
-  - Se agregó `ruff format --check` para exigir no solo corrección, sino uniformidad estilística estricta en toda la base de código.
-  - Actúa como el brazo de ejecución automatizado del QCID (Quality Control & Independent Director).
+The obsolete `SpecificationContributionV1`/SRS model and its invalid lifecycle test were removed. They formed a second specification contract and the test referenced a nonexistent `NonFunctionalRequirement`. The canonical shared contribution contract remains authoritative.
 
-### 5. 📦 Scaffolding de Proyectos (Seguro por Defecto)
-- **Vulnerabilidad Mitigada:** Ataques de Directory Traversal vía `project_id` malicioso; deuda técnica por falta de configs base.
-- **Endurecimiento:**
-  - Validación Regex estricta: `re.match(r"^[A-Z0-9_-]+$", project_id)` previene traversal (ej. `../../../etc`).
-  - Generación automática de `.gitignore` y `pyproject.toml` con configuraciones base de Ruff, asegurando que todo proyecto nuevo comience con estándares de Day-1.
+## Project scaffolding
 
----
+`scripts/scaffold_new_project.py` is a developer utility only. It creates a project skeleton and deliberately leaves the project unclassified until SCC intake. It must not assign A6 or any other lifecycle phase, create an `assert True` E2E placeholder, or claim a project is accepted.
 
-## ✅ Verificación de Cumplimiento
-- [x] Cero bases de datos de estado paralelo creadas.
-- [x] Todas las invocaciones de herramientas externas son sin estado y acotadas.
-- [x] Los hashes criptográficos incluyen versiones de herramientas y plantillas.
-- [x] Los pipelines de CI/CD son deterministas (versiones fijadas).
-- [x] La validación de entrada previene ataques de inyección y traversal.
+The safety tests cover:
+1. Valid project creation and expected files.
+2. Rejection of traversal and noncanonical identifiers.
+3. Rejection of a `projects` symlink resolving outside the repository.
+4. Rejection of an existing project.
+5. No generated fake E2E test.
 
-**Firmado:** Arquitectura SCC-CAYU  
-**Fecha:** 2027-01-01  
-**Principio Rector:** *La evidencia criptográfica supera a la suposición.*
+The standard-library test job must pass on the exact PR HEAD before this scaffolding change is accepted.
+
+## P7–P10 acceptance
+
+- **P7 — PARTIAL:** CI-hosted OTLP receiver and Prometheus evidence exists for selected native worker paths in prior checkpoints. Durable correlation across task, evidence, receipt and reconciliation, failure/retry paths and operational collector acceptance remain open. Do not infer full P7 completion.
+- **P8 — PARTIAL:** static quality, prompt-contract and SBOM checks have been implemented. Current exact-HEAD Tests, Security and P8 workflows must pass. Secret history findings require revocation/rotation at the credential provider; deleting a value from the current tree does not revoke it.
+- **P9 — PARTIAL/BLOCKED:** authenticated browser/operator identity integration and complete canonical Cockpit projections remain open. Workload HMAC identity must not be repurposed as human browser identity.
+- **P10 — NOT ASSESSED:** the assessment register is preparation, not an independent evaluation. No maturity score, certification or third-party assurance is claimed.
+
+## Verification record
+
+All PASS statements must name the exact SHA and workflow/job. A result from a previous SHA is not transferable. Queued, cancelled, skipped, xfailed or unexecuted jobs are not PASS.
+
+The current branch may contain implementation commits whose CI has not yet completed. Update this report only after the exact current HEAD has finished its required workflows. Until then, retain the relevant status as pending.
+
+## Next work
+
+1. Finish exact-HEAD Tests, P8 and Security workflows, including the project-scaffolding tests.
+2. Correct concrete failures only; do not add compatibility aliases or weaken authentication to make tests pass.
+3. Continue P7 durable trace/evidence/receipt/reconciliation correlation and failure/retry assertions.
+4. Complete the real A7 specialist-to-eleven-artifact flow and independent review under the sequence in the canonical reconciliation.
+5. Keep P9 blocked where canonical human identity is not supplied; keep P10 NOT ASSESSED until independent evidence sampling.
+
+No merge, production enablement, second authorization or unsupported assurance claim is authorized by this report.
