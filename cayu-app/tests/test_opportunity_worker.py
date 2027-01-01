@@ -395,48 +395,89 @@ def test_handler_records_failed_outcome_when_authorization_is_denied():
 
     asyncio.run(exercise())
 
+
 def test_handler_classifies_failures_with_bounded_metric_labels():
     from opc_agents.scc_authorization import SCCAuthorizationError
     from opc_agents.telemetry.metrics import cayu_worker_task_failures_total
     from scc_core.security_gate import SecurityGateError
 
-    cases = (
-        (SCCAuthorizationError("denied"), "authorization_denied"),
-        (SecurityGateError("blocked"), "security_rejected"),
-        (ValueError("invalid task"), "validation_error"),
-        (RuntimeError("store unavailable"), "execution_or_persistence_error"),
+    async def assert_failure(task, adapter, expected_error, failure_class, *, scan_error=None):
+        before = cayu_worker_task_failures_total.labels(
+            failure_class=failure_class
+        )._value.get()
+        app = SimpleNamespace(task_store=object())
+        handler = opportunity_task_handler(app, authorization_adapter=adapter)
+        with patch(
+            "operations.opportunity_worker._security_gate_scan",
+            side_effect=scan_error,
+        ) if scan_error is not None else _null_context():
+            try:
+                await handler(app, task, "worker-1")
+            except expected_error:
+                pass
+            else:
+                raise AssertionError("expected worker failure must propagate")
+        assert cayu_worker_task_failures_total.labels(
+            failure_class=failure_class
+        )._value.get() == before + 1
+
+    class NullContext:
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    def _null_context():
+        return NullContext()
+
+    valid_task = SimpleNamespace(
+        id="cayu-task-metric",
+        worker_id="worker-1",
+        claim_generation=1,
+        type=OPPORTUNITY_EVALUATION_TASK,
+        input={"project_id": "project-1"},
+        lease_expires_at=datetime(2099, 1, 1, tzinfo=timezone.utc),
     )
 
     async def exercise():
-        for error, failure_class in cases:
-            before = cayu_worker_task_failures_total.labels(
-                failure_class=failure_class
-            )._value.get()
-            task = SimpleNamespace(
-                id="cayu-task-metric",
-                worker_id="worker-1",
-                claim_generation=1,
-                type=OPPORTUNITY_EVALUATION_TASK,
-                input={"project_id": "project-1"},
-                lease_expires_at=datetime(2099, 1, 1, tzinfo=timezone.utc),
+        denied = SimpleNamespace(
+            verify=lambda request: (_ for _ in ()).throw(
+                SCCAuthorizationError("denied")
             )
-            adapter = SimpleNamespace(
-                verify=lambda request, current_error=error: (
-                    _ for _ in ()
-                ).throw(current_error)
-            )
-            app = SimpleNamespace(task_store=object())
-            handler = opportunity_task_handler(
-                app, authorization_adapter=adapter
-            )
-            try:
-                await handler(app, task, "worker-1")
-            except type(error):
-                pass
-            else:
-                raise AssertionError("failure must propagate to native CAYU worker")
-            assert cayu_worker_task_failures_total.labels(
-                failure_class=failure_class
-            )._value.get() == before + 1
+        )
+        await assert_failure(
+            valid_task, denied, SCCAuthorizationError, "authorization_denied"
+        )
+
+        security_adapter = FakeAuthorizationAdapter()
+        await assert_failure(
+            valid_task, security_adapter, SecurityGateError, "security_rejected",
+            scan_error=SecurityGateError("blocked"),
+        )
+
+        invalid_task = SimpleNamespace(
+            id="cayu-task-invalid",
+            worker_id="worker-1",
+            claim_generation=1,
+            type="unsupported.task",
+            input={"project_id": "project-1"},
+            lease_expires_at=datetime(2099, 1, 1, tzinfo=timezone.utc),
+        )
+        await assert_failure(
+            invalid_task, FakeAuthorizationAdapter(), ValueError, "validation_error"
+        )
+
+        no_lease_task = SimpleNamespace(
+            id="cayu-task-no-lease",
+            worker_id="worker-1",
+            claim_generation=1,
+            type=OPPORTUNITY_EVALUATION_TASK,
+            input={"project_id": "project-1"},
+            lease_expires_at=None,
+        )
+        await assert_failure(
+            no_lease_task, FakeAuthorizationAdapter(), RuntimeError,
+            "execution_or_persistence_error",
+        )
 
     asyncio.run(exercise())
