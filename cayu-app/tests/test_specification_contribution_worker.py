@@ -482,3 +482,48 @@ def test_incomplete_specialist_bundle_is_blocked_before_scc_publication_in_real_
             (project_id,),
         ).fetchone()[0]
     assert artifact_count == 0
+
+
+def test_contribution_task_captures_trusted_trace_and_replay_ignores_trace_metadata(monkeypatch):
+    import operations.specification_tasks as task_module
+
+    values = iter((
+        "00-11111111111111111111111111111111-2222222222222222-01",
+        "00-11111111111111111111111111111111-3333333333333333-01",
+    ))
+    monkeypatch.setattr(task_module, "capture_current_traceparent", lambda: next(values))
+
+    section = SpecificationSectionRequest(
+        section_id="requirements", title="Functional requirements",
+        description="Define verifiable requirements.",
+        agent_id="sdlc.business_analyst",
+        deliverables=("typed requirements",),
+        acceptance_criteria=("requirements are testable",),
+        source_refs=("evidence:intake-001",),
+    )
+    plan = compile_specification_prompt_plan(
+        _context(), "A", (section,),
+        model_profile_ref="model-profile:trace-test",
+        policy_ref="scc-policy:specification",
+        tools_ref="cayu-tools:specification",
+    )
+    entry = plan.entries[0]
+
+    async def exercise():
+        app = build_app(task_store=InMemoryTaskStore())
+        try:
+            first = await create_specification_contribution_task(
+                app, route="A", section_id=entry.section_id, agent_id=entry.agent_id,
+                prompt_manifest=asdict(entry.manifest), assignment=asdict(entry.assignment),
+            )
+            replay = await create_specification_contribution_task(
+                app, route="A", section_id=entry.section_id, agent_id=entry.agent_id,
+                prompt_manifest=asdict(entry.manifest), assignment=asdict(entry.assignment),
+            )
+            assert first.id == replay.id
+            assert first.input["traceparent"].endswith("-2222222222222222-01")
+            assert replay.input["traceparent"] == first.input["traceparent"]
+        finally:
+            await app.aclose()
+
+    asyncio.run(exercise())
