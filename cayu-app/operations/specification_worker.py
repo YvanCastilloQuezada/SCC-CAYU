@@ -86,6 +86,9 @@ def specification_task_handler(app: CayuApp):
         if current_app.task_store is None or not isinstance(task.input, Mapping):
             raise RuntimeError("CAYU task store and object input are required")
         request = dict(task.input)
+        # Correlation metadata is consumed by the worker wrapper, not exposed
+        # as specialist prompt/request content.
+        request.pop("traceparent", None)
         request["task_id"] = task.id
         workflow = SpecificationContributionWorkflow(current_app, request=request)
         try:
