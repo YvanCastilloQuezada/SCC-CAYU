@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:36
+**Última Actualización:** 2027-01-01 16:40
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -19,6 +19,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **Memanto** | ✅ Discovered & MCP Configuration Ready | Persistent Semantic Memory Agent / MCP | MCP Tools: store, retrieve, search, list | Vía CAYU `McpServerSpec` (command: ['python', '-m', 'memanto_mcp']) o CLI `memanto` |
 | **AgentShield** | ✅ Discovered & Security Integration Ready | Agent Security Scanner & Capability Evaluator | Security Checks: Secrets, permissions, hook injection, MCP configs | Ejecutar vía CLI: `agentshield scan` o mediante hooks de evaluación de ECC/CAYU. |
 | **Hindsight** | ✅ Discovered & MCP Configuration Ready | Long-Term Agent Memory / MCP Server | MCP Tools: retain, recall, reflect, status | Vía CAYU `McpServerSpec` (command: ['npx', '-y', 'hindsight-mcp'] o similar según spec oficial) |
+| **OpenViking** | ✅ Discovered & Plugin/MCP Ready | Self-Evolving Context Database & OpenCode Plugin | Capabilities: Unified Memory, Knowledge RAG, Skills (viking:// filesystem) | Vía Plugin nativo de OpenCode (`openviking/opencode-plugin`) o servidor MCP. |
 
 ---
 
@@ -192,6 +193,22 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `status` | MCP Tool | Verifica el estado de la base de datos de memoria y las métricas de uso. | Consultar para auditoría de salud del sistema de memoria. |
 
 *(Nota: El catálogo completo de Hindsight reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: OpenViking
+- **Repositorio Oficial:** [volcengine/OpenViking](https://github.com/volcengine/OpenViking)
+- **Ubicación Local:** `~/.local/share/openviking (Source) / OpenCode Plugin`
+- **Estado de Integración:** ✅ Discovered & Plugin/MCP Ready
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Auto-Recall` | Feature | Recuperación automática de contexto y habilidades desde el sistema de archivos viking://. | CAYU accede transparentemente a través del plugin al iniciar una sesión. |
+| `Session Capture` | Feature | Captura y confirma el contexto de la sesión para extracción de memoria a largo plazo. | Ejecutado en segundo plano al finalizar tareas complejas. |
+| `Unified Context` | System | Unifica memoria, documentos y skills en un solo árbol accesible para múltiples agentes. | CAYU lo utiliza como fuente única de verdad para el contexto del proyecto. |
+
+*(Nota: El catálogo completo de OpenViking reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
