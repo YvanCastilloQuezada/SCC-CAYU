@@ -15,7 +15,10 @@ import warnings
 from agents.agent import AGENT
 from configuration import resolve_configured_agent
 from memory.context import build_context_policy
-from configuration.model_catalog import model_catalog_for_agent
+from configuration.model_catalog import (
+    model_catalog_for_agent,
+    provider_options_for_agent,
+)
 from policies.context import build_compaction_policy
 from policies.tools import build_tool_exposure_policy, build_tool_policy
 from tools.registration import build_agent_tools, external_effect_tool_names
@@ -31,7 +34,14 @@ def _agent_for_provider_override(
     agent = resolve_configured_agent(agent)
     if provider is None:
         return agent
-    return agent.model_copy(update={"provider_name": provider.name})
+    return agent.model_copy(
+        update={
+            "provider_name": provider.name,
+            "provider_options": provider_options_for_agent(
+                provider_name=provider.name
+            ),
+        }
+    )
 
 
 def _primary_model_slot(app: CayuApp, model: str) -> str | None:
