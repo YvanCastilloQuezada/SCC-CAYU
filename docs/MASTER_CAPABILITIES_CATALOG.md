@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Security & Compliance Suite** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | VaultClient y generación de SBOM (SPDX/CycloneDX) |
+
 | **Resilience Patterns Library** | ✅ Native Core Verified | Native Python Module | Macro: 4, Micro: 0 | Decoradores y clases de resiliencia (Exp. 72) |
 
 | **SCC Governance Core** | ✅ Native Core Verified | Native Python Module | Macro: 2, Micro: 0 | Gobernanza, dossiers criptográficos y gates |
@@ -797,6 +799,23 @@ version` | Workflows | Pre-execution context mapping phase inspired by Blitzy �
 | `@retry_with_backoff Decorator` | Feature | Reintenta operaciones fallidas con un retraso exponencial para manejar fallos transitorios. | CAYU envuelve llamadas a servicios inestables con este decorador para mejorar la tasa de éxito. |
 | `CircuitBreaker Class` | Feature | Detiene las llamadas a un servicio que falla repetidamente, permitiendo que se recupere antes de reintentar. | CAYU monitorea la salud de dependencias externas y abre el circuito ante fallos consecutivos. |
 | `TokenBucket Rate Limiter` | Feature | Controla la tasa de ejecución de operaciones para prevenir la saturación de recursos o APIs. | CAYU utiliza este patrón para respetar los límites de cuota (rate limits) de proveedores externos. |
+
+*(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Security & Compliance Suite
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: VaultClient, SBOM SPDX + CycloneDX - Exp. 73)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `VaultClient Integration` | Core | Cliente nativo para la recuperación segura de secretos y credenciales desde un almacén cifrado (ej. HashiCorp Vault). | CAYU utiliza este cliente para inicializar conexiones a bases de datos o APIs sin exponer credenciales en el código. |
+| `SBOM Generation (SPDX)` | Feature | Generación automatizada de Software Bill of Materials en formato estándar SPDX. | CAYU ejecuta este módulo antes de los despliegues para cumplir con requisitos de auditoría de dependencias. |
+| `SBOM Generation (CycloneDX)` | Feature | Generación alternativa de SBOM en formato CycloneDX, optimizado para análisis de vulnerabilidades en CI/CD. | CAYU integra este formato en los pipelines de entrega continua para escaneo de seguridad. |
 
 *(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
 
