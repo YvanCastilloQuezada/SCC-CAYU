@@ -180,14 +180,6 @@ def opportunity_task_handler(
             )
 
         workflow_session_id = f"{WORKFLOW_SESSION_PREFIX}{task.id}"
-        workflow = OpportunityEvaluationWorkflow(
-            current_app,
-            request=request,
-            artifact_store=artifact_store,
-            environment_name=environment_name,
-            task_worker_id=worker_id,
-            task_lease_expires_at=task.lease_expires_at,
-            task_claim_generation=claim_generation,
         traceparent_value = authorization_adapter.get_trace_context(
             verified.dispatch_intent_id
         )
