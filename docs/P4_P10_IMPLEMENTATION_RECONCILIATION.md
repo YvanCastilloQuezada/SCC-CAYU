@@ -1204,3 +1204,10 @@ The change is committed to the PR #82 branch. CI for the new exact HEAD must com
 ### Next diagnostic step
 
 After exact-SHA CI, capture allocation tracebacks for remaining ResourceWarnings and classify each by allocating component and owner lifecycle. Fix only proven leaks, retaining warning visibility.
+
+
+## 25. Specification worker failure metrics — 2027-01-01
+
+The native specification-contribution worker records failed handler attempts in the shared bounded failure counter. Input/type validation failures are classified as `validation_error`; other uncategorized exceptions remain `execution_or_persistence_error`. Exceptions continue to propagate so CAYU retains its existing task failure and retry semantics. No authorization or security categories are attributed to this worker because its current handler does not own those checks.
+
+A focused regression test asserts both the terminal failed-attempt counter and the validation failure-class counter for an unsupported task type. This code-level change does not by itself prove end-to-end retry, lease-loss, external collector, or production telemetry acceptance. Exact-HEAD CI is required before this increment is considered validated.

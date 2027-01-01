@@ -665,3 +665,45 @@ def _reserve_test_port() -> int:
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         return int(listener.getsockname()[1])
+
+
+
+def test_specification_worker_classifies_validation_failures_with_bounded_metric_labels():
+    from types import SimpleNamespace
+
+    from opc_agents.telemetry.metrics import (
+        cayu_worker_task_failures_total,
+        cayu_worker_tasks_total,
+    )
+    from operations.specification_worker import specification_task_handler
+
+    async def exercise():
+        failure_before = cayu_worker_task_failures_total.labels(
+            failure_class="validation_error"
+        )._value.get()
+        outcome_before = cayu_worker_tasks_total.labels(outcome="failed")._value.get()
+        app = SimpleNamespace(task_store=object())
+        task = SimpleNamespace(
+            id="specification-invalid-type",
+            type="unsupported.specification.task",
+            input={},
+            lease_expires_at=None,
+            worker_id=None,
+            claim_generation=0,
+        )
+        handler = specification_task_handler(app)
+        try:
+            await handler(app, task, "worker-validation-test")
+        except ValueError as exc:
+            assert "unsupported specification task type" in str(exc)
+        else:
+            raise AssertionError("unsupported task type must fail validation")
+
+        assert cayu_worker_task_failures_total.labels(
+            failure_class="validation_error"
+        )._value.get() == failure_before + 1
+        assert cayu_worker_tasks_total.labels(
+            outcome="failed"
+        )._value.get() == outcome_before + 1
+
+    asyncio.run(exercise())

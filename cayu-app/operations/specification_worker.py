@@ -12,7 +12,11 @@ from typing import Any
 from cayu import CayuApp
 from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
 from opentelemetry import context as otel_context
-from opc_agents.telemetry.metrics import cayu_worker_task_duration_seconds, cayu_worker_tasks_total
+from opc_agents.telemetry.metrics import (
+    cayu_worker_task_duration_seconds,
+    cayu_worker_task_failures_total,
+    cayu_worker_tasks_total,
+)
 from operations.worker_observability import attach_remote_traceparent, start_loopback_worker_metrics_server, worker_tracer_for
 
 from opc_agents.cayu_specification_workflow import SpecificationContributionWorkflow
@@ -130,6 +134,7 @@ def specification_task_handler(app: CayuApp):
     async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
         started_at = time.monotonic()
         outcome = "failed"
+        failure_class = "execution_or_persistence_error"
         remote = attach_remote_traceparent(
             task.input.get("traceparent") if isinstance(task.input, Mapping) else None
         )
@@ -142,10 +147,17 @@ def specification_task_handler(app: CayuApp):
                 await _handle(current_app, task, worker_id)
                 outcome = "completed"
                 span.add_event("cayu.specification.contribution.completed")
+        except ValueError:
+            failure_class = "validation_error"
+            raise
         except Exception:
             raise
         finally:
             cayu_worker_tasks_total.labels(outcome=outcome).inc()
+            if outcome == "failed":
+                cayu_worker_task_failures_total.labels(
+                    failure_class=failure_class
+                ).inc()
             cayu_worker_task_duration_seconds.observe(max(0.0, time.monotonic() - started_at))
             otel_context.detach(context_token)
 
