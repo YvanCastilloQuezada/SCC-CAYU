@@ -409,6 +409,7 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
     data_root = tmp_path / "cayu-data"
     ready_file = tmp_path / "worker.ready"
     metrics_port = reserve_local_port()
+    traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
     service_token = "three-process-e2e-service-token-32-bytes"
     workload_secret = "three-process-e2e-workload-secret-32-bytes"
     cayu_token = "three-process-e2e-cayu-dispatch-token"
@@ -494,6 +495,7 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
             cayu_readback_token=cayu_token,
             expected_snapshot_id=fixture["snapshot"]["snapshot_id"],
             expected_snapshot_digest=fixture["snapshot"]["snapshot_digest"].removeprefix("sha256:"),
+            traceparent=traceparent,
             timeout=120.0,
         )
 
@@ -502,6 +504,10 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         assert result["dispatch"]["task_id"] == result["cayu_task"]["id"]
         assert result["replay"]["task_id"] == result["cayu_task"]["id"]
         assert result["intent_after_reconciliation"]["state"] == "SUCCEEDED"
+        from scc_core.execution_governance import ExecutionGovernanceStore
+        assert ExecutionGovernanceStore(scc_database).get_trace_context(
+            fixture["intent"].intent_id
+        ) == traceparent
         assert result["authorization"]["authorization_id"] == fixture["authorization"].authorization_id
         assert scc_database.is_file()
         assert cayu_database.is_file()
@@ -536,6 +542,7 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
             cayu_readback_token=cayu_token,
             expected_snapshot_id=fixture["snapshot"]["snapshot_id"],
             expected_snapshot_digest=fixture["snapshot"]["snapshot_digest"].removeprefix("sha256:"),
+            traceparent=traceparent,
             timeout=120.0,
         )
 
