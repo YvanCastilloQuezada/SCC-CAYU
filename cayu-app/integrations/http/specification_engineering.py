@@ -10,6 +10,7 @@ import os
 from typing import Any
 
 from fastapi import HTTPException
+from opentelemetry import context as otel_context, propagate
 
 
 async def handle_scc_specification_engineering(
@@ -67,6 +68,10 @@ async def handle_scc_specification_engineering(
                 status_code=422,
                 detail=f"invalid specification section: {type(exc).__name__}",
             ) from exc
+    # W3C context is correlation metadata only. The machine bearer check above
+    # remains the authorization boundary; never trust trace headers for identity.
+    parent_context = propagate.extract(dict(request.headers))
+    context_token = otel_context.attach(parent_context)
     try:
         return await compile_and_execute_specification_engineering_from_scc(
             app,
@@ -89,6 +94,8 @@ async def handle_scc_specification_engineering(
         )
     except SpecificationCoordinationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
+    finally:
+        otel_context.detach(context_token)
 
 
 async def handle_scc_specification_verification_execution(
@@ -149,6 +156,8 @@ async def handle_scc_specification_verification_execution(
         raise HTTPException(
             status_code=503, detail="SCC workload client is not configured correctly"
         ) from None
+    parent_context = propagate.extract(dict(request.headers))
+    context_token = otel_context.attach(parent_context)
     try:
         return await execute_and_reconcile_specification_verifications_from_scc(
             app,
@@ -170,6 +179,8 @@ async def handle_scc_specification_verification_execution(
         raise HTTPException(status_code=422, detail=str(exc)) from None
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=f"invalid verification request: {type(exc).__name__}") from None
+    finally:
+        otel_context.detach(context_token)
 
 
 
