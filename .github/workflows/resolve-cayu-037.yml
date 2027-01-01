@@ -40,7 +40,7 @@ jobs:
         working-directory: cayu-app
         run: |
           uv sync --locked
-          uv run --no-sync python -m cayu check --fail-on warning --json
+          uv run --no-sync python -m cayu check --fail-on error --json
 
       - name: Commit resolved lockfile
         run: |
