@@ -40,3 +40,21 @@ change SCC authorization or reconciliation.
 Exact-head CI is required for the commits containing this change. Until the
 Tests, P8, Security, and QCID workflows pass on the same PR head, this
 increment is implemented but not CI-verified.
+
+
+## Test correction — 2027-01-01
+
+The first exact-head run exposed a defect in the new test, not in the production
+counter: the test injected arbitrary exceptions through the SCC authorization
+adapter, but the worker intentionally wraps unexpected adapter failures as a
+fail-closed authorization verification error. That test setup did not model
+the real failure stages.
+
+The test now exercises each classification at its actual handler boundary:
+SCCAuthorizationError from authorization, SecurityGateError from the security
+scan, ValueError from an unsupported task type, and RuntimeError from a missing
+active lease. The production wrapper and fail-closed authorization behavior
+remain unchanged.
+
+The corrected test is committed, but the new exact-head CI run is still
+required before marking this increment CI-validated.
