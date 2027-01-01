@@ -529,3 +529,21 @@ A source review found one narrow consistency issue: the verification worker buil
 **P7 remains PARTIAL.** The current unit test verifies parent/child trace IDs and parent span ID in one process. Existing SCC multiprocess tests prove independent SCC HTTP process behavior and durable trace-context readback, but they do not run the two CAYU specification workers as independent processes with exported spans and scraped worker metrics. Still required: multiprocess SCC→CAYU contribution and verification tests, OTLP export/readback, worker-local scrape assertions, failure/retry metric assertions, and trace correlation through durable evidence/receipt/reconciliation. Deployment collector, retention, alerting and SLO acceptance remain separate operational evidence.
 
 No claim of P7 closure, production telemetry readiness, or end-to-end receipt traceability is made. PR #82 remains open and Draft; no merge or production enablement.
+
+
+## 30. P7 trace-contract regression tests and metrics exposition — 2027-01-01
+
+The existing three-process E2E harness was inspected before extending coverage. It already starts the native specification-contribution worker as a separate OS process and uses file-backed CAYU stores. The existing multiprocess tests demonstrate task execution, persistence and process restart, but do not yet export and inspect OpenTelemetry spans. No parallel harness was introduced.
+
+This increment adds focused regressions:
+
+- Contribution task creation captures the current trusted W3C traceparent. A repeated deterministic enqueue under a different current span returns the original task and does not change its first persisted trace context.
+- Verification task creation has the same capture and idempotency behavior.
+- The worker observability helper now has a loopback scrape test that starts the configured Prometheus endpoint, reads `/metrics`, and verifies that both existing shared worker instruments are exposed.
+- Shared Prometheus metric descriptions now refer to native CAYU workers generally, not only the opportunity worker.
+
+These tests prove task-contract behavior and scrape exposition in a test process. They do **not** prove that a real independent worker process exports spans to an OTLP collector, that a collector can read them back, or that contribution and verification worker outcomes are scraped from separate process registries. The current default Prometheus registry is process-local; independent worker processes require their own configured loopback scrape endpoints or a supported multiprocess collector topology. Do not aggregate process-local registries by assumption.
+
+**P7 remains PARTIAL.** Next implementation work is to extend the existing E2E process harness for verification-worker lifecycle and add a real OTLP receiver/export/readback test for both worker types, followed by durable evidence/receipt correlation. Keep exporter endpoints and test secrets loopback-scoped and test-only. Do not add a second registry or telemetry backend.
+
+The new tests and metric-description correction require exact-head CI. No test pass is claimed for these new commits until that run completes.
