@@ -30,6 +30,7 @@ from .models import OperationRequest, OperationStatus, TaskStatus, new_id
 from .planning import PlannedTask
 from .project_director import ProjectDirectorStore
 from .service import SCCService
+from .trace_context import traceparent_from_wsgi
 
 _MAX_BODY_BYTES = 1_048_576
 _COPILOT_USE_PERMISSION = "copilot:use"
@@ -896,7 +897,9 @@ def create_app(
                 if required_permission not in principal.permissions:
                     raise AuthorizationError("principal lacks required execution permission")
                 result, status = _route(
-                    service, director, method, path, query, body, principal=principal
+                    service, director, method, path, query, body,
+                    principal=principal,
+                    traceparent=traceparent_from_wsgi(environ),
                 )
             else:
                 result, status = _route(service, director, method, path, query, body)
@@ -1022,7 +1025,9 @@ def _copilot_route(copilot_sessions, principal_id: str, method: str, path: str,
     return {"error": "not_found"}, "404 Not Found"
 
 
-def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
+def _submit_to_cayu(
+    payload: dict[str, Any], *, traceparent: str | None = None
+) -> dict[str, Any]:
     """Submit one already-authorized SCC dispatch intent to the trusted CAYU route."""
     endpoint = os.environ.get("CAYU_SCC_DISPATCH_URL", "").strip()
     token = os.environ.get("CAYU_SCC_DISPATCH_TOKEN", "").strip()
@@ -1055,6 +1060,7 @@ def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
             "Accept": "application/json",
             "Content-Type": "application/json",
             "Authorization": f"Bearer {token}",
+            **({"traceparent": traceparent} if traceparent is not None else {}),
         },
         method="POST",
     )
@@ -1101,7 +1107,8 @@ def _submit_to_cayu(payload: dict[str, Any]) -> dict[str, Any]:
 
 def _route(service: SCCService, director: ProjectDirectorStore, method: str, path: str,
            query: dict[str, list[str]], body: dict[str, Any],
-           *, principal: AuthenticatedPrincipal | None = None):
+           *, principal: AuthenticatedPrincipal | None = None,
+           traceparent: str | None = None):
     if method == "POST" and path.startswith("/v1/execution-dispatch-intents/") and path.endswith("/dispatch"):
         if not isinstance(principal, AuthenticatedPrincipal):
             raise AuthorizationError("trusted execution principal is required")
@@ -1232,7 +1239,7 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             # CAYU's native operation_id is the dispatch intent ID. Replaying this
             # exact request is safe only because CAYU verifies its durable creation
             # receipt and rejects a payload conflict.
-            result = _submit_to_cayu(payload)
+            result = _submit_to_cayu(payload, traceparent=traceparent)
             if result.get("dispatch_intent_ref") != intent_id:
                 raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
             if not isinstance(result.get("task_id"), str) or not result["task_id"].strip():
