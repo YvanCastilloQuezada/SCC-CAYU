@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Claude-mem** | ✅ Discovered & Deep-Scanned | MCP Plugin/Memory | Macro: 2, Micro: 0 | Memoria dual-path y retención de sesión |
+
 | **AgentBench** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 18 | Evaluación multi-dominio de agentes de IA |
 
 | **AgentMesh** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 7 | Orquestación y memoria compartida multi-agente |
@@ -141,6 +143,22 @@
 | `Prompter` | Src | Módulo/archivo en src/ | Ver/Importar: fastchat_client.py |
 | `Claude` | Src | Módulo/archivo en src/ | Ver/Importar: claude_agent.py |
 | `DBBenchEnvironmentDelegation` | Src | Módulo/archivo en src/ | Ver/Importar: environment.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Claude-mem
+- **Repositorio Oficial:** [claude-mem/claude-mem](https://github.com/claude-mem/claude-mem)
+- **Ubicación Local:** `~/.local/share/claude_mem`
+- **Estado:** ✅ Discovered & Deep-Scanned (100% COMPLETE)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Dual Path Configuration` | Core | Soporte para configuración dual: plugin local y endpoint MCP remoto. | CAYU alterna entre modo local y remoto según la disponibilidad y latencia. |
+| `Session Memory` | Feature | Retención de contexto y memoria a través de sesiones de Claude Code / OpenCode. | CAYU consulta este módulo para mantener la continuidad en tareas de larga duración. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
