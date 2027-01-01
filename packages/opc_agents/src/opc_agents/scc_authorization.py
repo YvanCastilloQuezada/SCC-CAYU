@@ -79,6 +79,55 @@ class SCCAuthorizationAdapter:
             raise SCCAuthorizationError(f"Missing required authorization field: {field}")
         return value.strip()
 
+    def get_trace_context(self, dispatch_intent_id: str) -> str | None:
+        """Read the durable W3C parent for an already verified dispatch intent."""
+        if not isinstance(dispatch_intent_id, str) or not dispatch_intent_id.strip():
+            raise SCCAuthorizationError("dispatch_intent_id is required")
+        url = (
+            f"{self._base_url}/v1/execution-dispatch-intents/"
+            f"{quote(dispatch_intent_id.strip(), safe='')}/trace-context"
+        )
+        http_request = Request(
+            url,
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self._bearer_token}",
+            },
+            method="GET",
+        )
+        try:
+            with urlopen(http_request, timeout=self._timeout_seconds) as response:
+                status = getattr(response, "status", 200)
+                raw = response.read()
+        except HTTPError as exc:
+            raise SCCAuthorizationError(
+                f"SCC trace-context lookup failed with HTTP {exc.code}"
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise SCCAuthorizationError(
+                "SCC trace-context service is unavailable; execution is blocked"
+            ) from exc
+        if status != 200:
+            raise SCCAuthorizationError(
+                f"SCC trace-context lookup returned HTTP {status}"
+            )
+        try:
+            record = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SCCAuthorizationError("SCC returned an invalid trace-context document") from exc
+        if not isinstance(record, dict) or record.get("intent_id") != dispatch_intent_id:
+            raise SCCAuthorizationError("SCC trace-context intent identity mismatch")
+        traceparent = record.get("traceparent")
+        if traceparent is None:
+            return None
+        if not isinstance(traceparent, str):
+            raise SCCAuthorizationError("SCC traceparent must be a string or null")
+        from scc_core.trace_context import validated_traceparent
+        normalized = validated_traceparent(traceparent)
+        if normalized is None:
+            raise SCCAuthorizationError("SCC returned malformed W3C trace context")
+        return normalized
+
     def verify(self, request: Mapping[str, Any]) -> VerifiedSCCAuthorization:
         if not isinstance(request, Mapping):
             raise SCCAuthorizationError("CAYU task input must be an object")

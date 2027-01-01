@@ -866,6 +866,12 @@ def create_app(
                     copilot_sessions, principal.principal_id, method, path, query, body
                 )
             elif (
+                (
+                    method == "GET"
+                    and path.startswith("/v1/execution-dispatch-intents/")
+                    and path.endswith("/trace-context")
+                )
+                or (
                 method == "POST"
                 and (
                     path == "/v1/operations/dispatch"
@@ -879,7 +885,9 @@ def create_app(
                     )
                 )
             ):
-                is_worker_transition = path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
+                is_worker_transition = (
+                    method == "GET" and path.endswith("/trace-context")
+                ) or path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
                 resolver = workload_principal_resolver if is_worker_transition else principal_resolver
                 if resolver is None:
                     raise AuthorizationError("trusted workload identity resolver is required" if is_worker_transition else "trusted principal resolver is required for execution")
@@ -1235,6 +1243,9 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             intent_id=intent_id,
             request_digest=intent.request_digest,
         )
+        if traceparent is not None:
+            governance.capture_trace_context(intent_id, traceparent)
+
         try:
             # CAYU's native operation_id is the dispatch intent ID. Replaying this
             # exact request is safe only because CAYU verifies its durable creation
@@ -1304,6 +1315,20 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
                 "expires_at": authorization.expires_at,
                 "revoked_at": authorization.revoked_at,
             }, "200 OK"
+
+    if method == "GET" and path.startswith("/v1/execution-dispatch-intents/") and path.endswith("/trace-context"):
+        if not isinstance(principal, AuthenticatedPrincipal):
+            raise AuthorizationError("trusted workload principal is required")
+        if _EXECUTION_WORKER_PERMISSION not in principal.permissions:
+            raise AuthorizationError("principal lacks execution worker permission")
+        parts = path.strip("/").split("/")
+        if len(parts) != 4 or parts[3] != "trace-context" or not parts[2]:
+            raise NotFoundError("Dispatch intent trace context not found")
+        from .execution_governance import ExecutionGovernanceStore
+        traceparent_value = ExecutionGovernanceStore(
+            service.store.database
+        ).get_trace_context(parts[2])
+        return {"intent_id": parts[2], "traceparent": traceparent_value}, "200 OK"
 
     if method == "GET" and path.startswith("/v1/execution-dispatch-intents/"):
         parts = path.strip("/").split("/")

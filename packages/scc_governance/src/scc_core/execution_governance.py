@@ -1336,6 +1336,78 @@ class ExecutionGovernanceStore:
             raise ConflictError("Runtime submission event identity does not match intent")
         return rows[0]["occurred_at"]
 
+    def capture_trace_context(self, intent_id: str, traceparent: str) -> str:
+        """Persist the first validated W3C parent for an intent, idempotently.
+
+        A retry may arrive under a different inbound span. The first accepted
+        parent remains canonical; task creation metadata and its exact replay
+        digest are deliberately untouched.
+        """
+        from .trace_context import validated_traceparent
+
+        normalized = validated_traceparent(traceparent)
+        if normalized is None:
+            raise ValidationError("traceparent must be a valid W3C version 00 value")
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            exists = conn.execute(
+                "SELECT 1 FROM dispatch_intents WHERE intent_id=?", (intent_id,)
+            ).fetchone()
+            if exists is None:
+                raise NotFoundError(f"Dispatch intent not found: {intent_id}")
+            rows = conn.execute(
+                """SELECT payload_json FROM governance_events
+                   WHERE aggregate_type='dispatch_intent' AND aggregate_id=?
+                     AND event_type='execution.trace_context_captured'
+                   ORDER BY occurred_at ASC LIMIT 2""",
+                (intent_id,),
+            ).fetchall()
+            if not rows:
+                self._event(
+                    conn, "dispatch_intent", intent_id,
+                    "execution.trace_context_captured",
+                    {"traceparent": normalized, "format": "w3c-traceparent-v00"},
+                )
+                conn.commit()
+                return normalized
+            if len(rows) != 1:
+                raise ConflictError("Dispatch intent has ambiguous trace-context evidence")
+            try:
+                payload = json.loads(rows[0]["payload_json"])
+            except (TypeError, ValueError):
+                raise ConflictError("Dispatch intent trace-context evidence is invalid") from None
+            existing = payload.get("traceparent") if isinstance(payload, dict) else None
+            if validated_traceparent(existing) is None:
+                raise ConflictError("Dispatch intent trace-context evidence is malformed")
+            conn.commit()
+            return existing
+
+    def get_trace_context(self, intent_id: str) -> str | None:
+        """Read the immutable first W3C parent captured for a dispatch intent."""
+        from .trace_context import validated_traceparent
+
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                """SELECT payload_json FROM governance_events
+                   WHERE aggregate_type='dispatch_intent' AND aggregate_id=?
+                     AND event_type='execution.trace_context_captured'
+                   ORDER BY occurred_at ASC LIMIT 2""",
+                (intent_id,),
+            ).fetchall()
+        if not rows:
+            return None
+        if len(rows) != 1:
+            raise ConflictError("Dispatch intent has ambiguous trace-context evidence")
+        try:
+            payload = json.loads(rows[0]["payload_json"])
+        except (TypeError, ValueError):
+            raise ConflictError("Dispatch intent trace-context evidence is invalid") from None
+        traceparent = payload.get("traceparent") if isinstance(payload, dict) else None
+        normalized = validated_traceparent(traceparent)
+        if normalized is None:
+            raise ConflictError("Dispatch intent trace-context evidence is malformed")
+        return normalized
+
     def get_intent(self, intent_id: str) -> DispatchIntent:
         with closing(self._connect()) as conn:
             row = conn.execute(

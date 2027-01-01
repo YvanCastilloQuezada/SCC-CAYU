@@ -14,6 +14,7 @@ from typing import Any
 
 from cayu import CayuApp
 from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
+from opentelemetry import context as otel_context, propagate
 
 from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizationError
@@ -178,15 +179,27 @@ def opportunity_task_handler(
             authorization_adapter=authorization_adapter,
         )
 
+        traceparent_value = authorization_adapter.get_trace_context(
+            verified.dispatch_intent_id
+        )
+        attached_context = None
+        if traceparent_value is not None:
+            attached_context = otel_context.attach(
+                propagate.extract({"traceparent": traceparent_value})
+            )
         completion: dict[str, Any] | None = None
-        async for event in workflow.execute(workflow_session_id):
-            if getattr(event, "type", None) == "workflow.completed":
-                payload = getattr(event, "payload", None)
-                if not isinstance(payload, Mapping):
-                    raise RuntimeError(
-                        "completed opportunity workflow returned no result object"
-                    )
-                completion = dict(payload)
+        try:
+            async for event in workflow.execute(workflow_session_id):
+                if getattr(event, "type", None) == "workflow.completed":
+                    payload = getattr(event, "payload", None)
+                    if not isinstance(payload, Mapping):
+                        raise RuntimeError(
+                            "completed opportunity workflow returned no result object"
+                        )
+                    completion = dict(payload)
+        finally:
+            if attached_context is not None:
+                otel_context.detach(attached_context)
 
         if completion is None:
             raise RuntimeError(
