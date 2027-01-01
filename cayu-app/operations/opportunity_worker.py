@@ -14,7 +14,7 @@ from typing import Any
 
 from cayu import CayuApp
 from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
-from opentelemetry import context as otel_context, propagate
+from opentelemetry import context as otel_context, propagate, trace
 
 from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizationError
@@ -195,14 +195,27 @@ def opportunity_task_handler(
             )
         completion: dict[str, Any] | None = None
         try:
-            async for event in workflow.execute(workflow_session_id):
-                if getattr(event, "type", None) == "workflow.completed":
-                    payload = getattr(event, "payload", None)
-                    if not isinstance(payload, Mapping):
-                        raise RuntimeError(
-                            "completed opportunity workflow returned no result object"
-                        )
-                    completion = dict(payload)
+            # The SCC trace context is the remote parent. Create a real worker span
+            # beneath it so CAYU execution is visible as a distinct process segment.
+            with trace.get_tracer("scc-cayu.opportunity-worker").start_as_current_span(
+                "cayu.opportunity.workflow",
+                attributes={
+                    "cayu.task.type": task.type,
+                    "cayu.task.claim_generation": claim_generation,
+                    "scc.dispatch_intent_id": verified.dispatch_intent_id,
+                    "scc.authorization_id": verified.authorization_id,
+                },
+            ) as worker_span:
+                async for event in workflow.execute(workflow_session_id):
+                    if getattr(event, "type", None) == "workflow.completed":
+                        payload = getattr(event, "payload", None)
+                        if not isinstance(payload, Mapping):
+                            raise RuntimeError(
+                                "completed opportunity workflow returned no result object"
+                            )
+                        completion = dict(payload)
+                if completion is not None:
+                    worker_span.add_event("cayu.opportunity.workflow.completed")
         finally:
             if attached_context is not None:
                 otel_context.detach(attached_context)
