@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 
+from opc_agents.telemetry.metrics import cayu_worker_tasks_total
 from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
 from operations.opportunity_worker import (
     opportunity_task_handler,
@@ -65,6 +66,7 @@ class FakeWorkflow:
 
 def test_handler_verifies_scc_and_completes_with_correlated_receipt():
     FakeWorkflow.instances.clear()
+    completed_before = cayu_worker_tasks_total.labels(outcome="completed")._value.get()
     task = SimpleNamespace(
         id="cayu-task-1",
         worker_id="worker-1",
@@ -104,6 +106,7 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
             await handler(app, task, "worker-1")
             workflow = FakeWorkflow.instances[-1]
             assert FakeWorkflow.observed_trace_id == EXPECTED_TRACE_ID
+            assert cayu_worker_tasks_total.labels(outcome="completed")._value.get() == completed_before + 1
             assert adapter.calls[0]["task_id"] == "cayu-task-1"
             assert workflow.kwargs["request"]["scc_task_id"] == "scc-task-1"
             assert workflow.kwargs["artifact_store"] is artifact_store
