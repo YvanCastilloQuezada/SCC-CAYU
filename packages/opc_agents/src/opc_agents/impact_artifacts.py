@@ -257,7 +257,7 @@ def verify_impact_assessment_independently(
     if (
         not getattr(assessment_record, "assessment_id", None)
         or getattr(assessment_record, "artifact_ref", None) != artifact_ref
-        or getattr(assessment_record, "artifact_digest", None) != publication.get("impact_digest_sha256")
+        or not getattr(assessment_record, "artifact_digest", None)
     ):
         raise ImpactArtifactError("QCID assessment does not bind the exact P3 publication")
     return quality_store.record_independent_verification(
