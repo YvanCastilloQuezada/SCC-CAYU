@@ -11,9 +11,9 @@ from typing import Any
 
 from cayu import CayuApp
 from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
-from opentelemetry import context as otel_context, trace
+from opentelemetry import context as otel_context
 from opc_agents.telemetry.metrics import cayu_worker_task_duration_seconds, cayu_worker_tasks_total
-from operations.worker_observability import attach_remote_traceparent, start_loopback_worker_metrics_server
+from operations.worker_observability import attach_remote_traceparent, start_loopback_worker_metrics_server, worker_tracer_for
 
 from opc_agents.cayu_specification_workflow import SpecificationContributionWorkflow
 from opc_agents.specification_contribution import (
@@ -134,7 +134,7 @@ def specification_task_handler(app: CayuApp):
         )
         context_token = otel_context.attach(remote)
         try:
-            with trace.get_tracer("scc-cayu.specification-worker").start_as_current_span(
+            with worker_tracer_for(current_app, "scc-cayu.specification-worker").start_as_current_span(
                 "cayu.specification.contribution",
                 attributes={"cayu.task.type": task.type, "cayu.worker.id": worker_id},
             ) as span:
