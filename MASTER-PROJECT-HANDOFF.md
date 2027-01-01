@@ -4155,3 +4155,14 @@ Added regression tests for trusted traceparent capture in both native specificat
 The existing ThreeProcessHarness was inspected and reused; it already starts the contribution worker in a separate process. Its current E2E coverage does not yet prove OTLP span export/readback or independent-process metric collection. Prometheus default registries are process-local; do not assume counters from separate worker processes are aggregated. P7 remains PARTIAL. Detailed boundaries: section 30 of docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md.
 
 These newest test and documentation commits require exact-head CI. No pass is claimed until the run for the latest SHA completes.
+
+
+### 2027-01-01 — Verification worker multiprocess proof and exact-head CI
+
+PR #82 head `b700818f67a3ea405b9b78a0691a27607092fe0e` passed all required CI workflows: Tests run `53109968979` (4/4 jobs), P8 Quality run `53109968971`, and Security run `53109969026`. The CAYU job completed `cayu check`, pytest and OPC ArtifactStore adapter tests successfully.
+
+The existing ThreeProcessHarness now starts the native specification-verification worker in an independent process. Its multiprocess test exercises a trusted local HTTPS probe, shared file-backed CAYU stores, task execution, durable verification result, ArtifactStore SHA-256 readback, and a scrape of the worker-local Prometheus completed counter and duration histogram.
+
+This closes the immediate process-execution/readback/scrape gap for the verification worker at this exact SHA. It does not yet prove OTLP export/readback from that independent process, producer-to-worker parent/child span continuity in multiprocess execution, contribution-worker parity, failure/retry metrics, or trace correlation through evidence/receipt/reconciliation. P7 remains PARTIAL. Detailed evidence and acceptance boundaries are in section 31 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
+
+PR #82 remains open and Draft; no merge, production enablement or certification claim.
