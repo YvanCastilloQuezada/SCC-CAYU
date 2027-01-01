@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **SCC Governance Core** | ✅ Native Core Verified | Native Python Module | Macro: 2, Micro: 0 | Gobernanza, dossiers criptográficos y gates |
+
 | **Arete AI Skills** | ✅ Discovered & Deep-Scanned | Skills Library | Macro: 2, Micro: 18 | Biblioteca curada de skills y prompts estructurados |
 
 | **Arete Argus Overview** | ✅ Discovered & Deep-Scanned | Typescript Dashboard/Observability | Macro: 2, Micro: 2 | Monitorización en tiempo real y salud del ecosistema |
@@ -761,6 +763,22 @@ description` | Workflows | Evaluation-mode prompt scaffold. Use when you have ca
 version` | Workflows | Pre-execution context mapping phase inspired by Blitzy — maps codebase structure, identifies depende | Cargar desde: SKILL.md |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: SCC Governance Core
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: 763 tests en opc_agents, 89.53% cobertura en scc_governance)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Global Resolver & Gates` | Core | Mecanismo de resolución global de conflictos y gates de aprobación para cambios críticos. | CAYU invoca los gates antes de fusionar o desplegar cambios en el ecosistema. |
+| `Cryptographic Dossier Sealing` | Feature | Generación y sellado criptográfico encadenado de dossiers de expedientes técnicos. | CAYU utiliza este módulo para garantizar la integridad y no repudio de los documentos generados. |
+
+*(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
 
 ---
 
