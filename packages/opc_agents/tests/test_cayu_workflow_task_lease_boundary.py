@@ -67,3 +67,35 @@ def test_artifact_environment_default_matches_the_registered_local_environment()
         for arg, default in zip(init.args.kwonlyargs, init.args.kw_defaults)
     }
     assert ast.literal_eval(keyword_defaults["environment_name"]) == "local"
+
+
+def test_child_step_metadata_carries_remote_w3c_trace_context():
+    tree = _workflow_tree()
+    workflow_class = next(
+        node for node in tree.body
+        if isinstance(node, ast.ClassDef)
+        and node.name == "OpportunityEvaluationWorkflow"
+    )
+    init = next(
+        node for node in workflow_class.body
+        if isinstance(node, ast.FunctionDef) and node.name == "__init__"
+    )
+    assert any(
+        isinstance(node, ast.arg) and node.arg == "traceparent"
+        for node in ast.walk(init)
+    )
+    options = [
+        node for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "StepRunOptions"
+    ]
+    assert len(options) == 1
+    metadata = next(keyword.value for keyword in options[0].keywords if keyword.arg == "metadata")
+    assert any(
+        isinstance(node, ast.Attribute)
+        and node.attr == "traceparent"
+        and isinstance(node.value, ast.Name)
+        and node.value.id == "self"
+        for node in ast.walk(metadata)
+    )
