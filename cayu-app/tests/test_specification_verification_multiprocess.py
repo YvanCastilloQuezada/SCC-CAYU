@@ -199,6 +199,7 @@ def test_verification_worker_executes_in_independent_process_and_persists_readba
                 )
                 assert artifact.truncated is False
                 assert hashlib.sha256(artifact.content).hexdigest() == durable.result["evidence_digest_sha256"]
+                assert artifact.metadata.metadata["traceparent"] == expected_traceparent
             finally:
                 asyncio.run(reopened.aclose())
 
