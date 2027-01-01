@@ -27,7 +27,6 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from fastapi.responses import Response
 from opentelemetry import context as otel_context, propagate
 
 from cayu import CayuApp
@@ -48,7 +47,6 @@ from integrations.http.generated.task_runs import operator_tasks
 from integrations.http.overview_metrics import overview_metrics
 from knowledge.retrieval import KNOWLEDGE_NAMESPACE, build_knowledge_scope
 from opc_agents.scc_dispatch import SCCDispatchClient, SCCDispatchAPIError
-from opc_agents.telemetry.metrics import get_content_type, get_metrics
 from operations.opportunity_dispatch import (
     SCCDispatchSubmissionError,
     submit_opportunity_evaluation,
@@ -194,15 +192,6 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             supplied, f"Bearer {expected_token}"
         ):
             raise HTTPException(status_code=401, detail="unauthorized")
-
-    @router.get("/internal/metrics")
-    async def read_internal_metrics(request: Request) -> Response:
-        """Expose bounded Prometheus metrics behind the existing SCC machine credential."""
-        _require_scc_machine_token(request)
-        return Response(
-            content=get_metrics(),
-            headers={"Content-Type": get_content_type()},
-        )
 
     async def _load_scc_opportunity_task(task_id: str):
         if app.task_store is None:
