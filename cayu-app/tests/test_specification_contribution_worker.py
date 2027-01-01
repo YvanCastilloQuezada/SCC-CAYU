@@ -527,3 +527,140 @@ def test_contribution_task_captures_trusted_trace_and_replay_ignores_trace_metad
             await app.aclose()
 
     asyncio.run(exercise())
+
+
+def test_specification_contribution_worker_multiprocess_exports_otlp_parent_context(tmp_path, monkeypatch):
+    """Prove native contribution worker exports its producer parent over OTLP."""
+    import json
+    import os
+    import threading
+    import time
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    from opentelemetry import context as otel_context, propagate
+    from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
+
+    from e2e_support.orchestrator import ThreeProcessHarness
+    from e2e_support.runtime import build_app as build_e2e_app
+    from cayu.tasks import TaskStatus
+
+    database = tmp_path / "contribution.sqlite3"
+    data_root = tmp_path / "contribution-data"
+    ready_file = tmp_path / "contribution-worker.ready"
+    metrics_port = _reserve_test_port()
+    otlp_requests = []
+    otlp_lock = threading.Lock()
+
+    class Receiver(BaseHTTPRequestHandler):
+        def do_POST(self):
+            request = ExportTraceServiceRequest()
+            request.ParseFromString(self.rfile.read(int(self.headers.get("Content-Length", "0"))))
+            with otlp_lock:
+                otlp_requests.append(request)
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *_args):
+            pass
+
+    receiver = ThreadingHTTPServer(("127.0.0.1", 0), Receiver)
+    receiver_thread = threading.Thread(target=receiver.serve_forever, daemon=True)
+    receiver_thread.start()
+
+    monkeypatch.setenv("CAYU_DATABASE_URL", f"sqlite:///{database}")
+    monkeypatch.setenv("SCC_CAYU_E2E_DATA_DIR", str(data_root))
+    environment = os.environ.copy()
+    environment.update({
+        "CAYU_DATABASE_URL": f"sqlite:///{database}",
+        "SCC_CAYU_E2E_DATA_DIR": str(data_root),
+        "SCC_CAYU_E2E_SPECIFICATION_WORKER_READY_FILE": str(ready_file),
+        "CAYU_SPECIFICATION_WORKER_METRICS_PORT": str(metrics_port),
+        "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{receiver.server_port}",
+        "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+        "OTEL_TRACES_EXPORTER": "otlp",
+        "OTEL_METRICS_EXPORTER": "none",
+    })
+
+    expected_trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
+    expected_parent_span_id = "00f067aa0ba902b7"
+    app = build_e2e_app()
+    try:
+        section = SpecificationSectionRequest(
+            section_id="requirements", title="Functional requirements",
+            description="Define functional requirements with traceable evidence.",
+            agent_id="sdlc.business_analyst",
+            deliverables=("typed functional requirements", "evidence register"),
+            acceptance_criteria=("each requirement has evidence and a testable criterion",),
+            source_refs=("evidence:intake-001",),
+        )
+        plan = compile_specification_prompt_plan(
+            _context(), "A", (section,), model_profile_ref="model-profile:e2e",
+            policy_ref="scc-policy:specification", tools_ref="cayu-tools:specification",
+        )
+        entry = plan.entries[0]
+        remote = propagate.extract({
+            "traceparent": f"00-{expected_trace_id}-{expected_parent_span_id}-01"
+        })
+        token = otel_context.attach(remote)
+        try:
+            task = asyncio.run(create_specification_contribution_task(
+                app, route="A", section_id=entry.section_id, agent_id=entry.agent_id,
+                prompt_manifest=asdict(entry.manifest), assignment=asdict(entry.assignment),
+            ))
+        finally:
+            otel_context.detach(token)
+
+        with ThreeProcessHarness(environment=environment) as harness:
+            worker = harness.start_specification_worker()
+            deadline = time.monotonic() + 45
+            stored = None
+            while time.monotonic() < deadline:
+                stored = asyncio.run(app.task_store.load_task(task.id))
+                if stored is not None and stored.status in {
+                    TaskStatus.COMPLETED, TaskStatus.FAILED, TaskStatus.CANCELLED
+                }:
+                    break
+                time.sleep(0.1)
+            assert stored is not None and stored.status is TaskStatus.COMPLETED, (
+                f"native contribution worker did not complete: {stored!r}"
+            )
+            assert stored.result["contribution"]["contract"] == "scc.specification.contribution.v1"
+            assert worker.poll() is None
+            from urllib.request import urlopen
+            with urlopen(f"http://127.0.0.1:{metrics_port}/metrics", timeout=3) as response:
+                metrics = response.read().decode("utf-8")
+            assert 'scc_cayu_worker_task_attempts_total{outcome="completed"} 1.0' in metrics
+            assert "scc_cayu_worker_task_handler_duration_seconds_count 1.0" in metrics
+
+        exported_spans = []
+        deadline = time.monotonic() + 10
+        while time.monotonic() < deadline:
+            with otlp_lock:
+                exported_spans = [
+                    span for request in otlp_requests
+                    for resource in request.resource_spans
+                    for scope in resource.scope_spans
+                    for span in scope.spans
+                ]
+            if exported_spans:
+                break
+            time.sleep(0.05)
+        assert exported_spans, "contribution worker did not export OTLP spans"
+        assert any(
+            span.trace_id == bytes.fromhex(expected_trace_id)
+            and span.parent_span_id == bytes.fromhex(expected_parent_span_id)
+            for span in exported_spans
+        ), "contribution worker OTLP span lost producer trace context"
+    finally:
+        asyncio.run(app.aclose())
+        receiver.shutdown()
+        receiver.server_close()
+        receiver_thread.join(timeout=5)
+
+
+def _reserve_test_port() -> int:
+    import socket
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        return int(listener.getsockname()[1])
