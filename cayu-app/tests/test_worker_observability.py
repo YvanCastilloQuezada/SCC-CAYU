@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from opentelemetry import context as otel_context, propagate, trace
 from opentelemetry.sdk.trace import TracerProvider
-from opentelemetry.sdk.trace.export import SimpleSpanProcessor, InMemorySpanExporter
+from opentelemetry.sdk.trace.export import SimpleSpanProcessor
+from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
 from operations.worker_observability import (
     attach_remote_traceparent,
@@ -21,8 +22,6 @@ def test_capture_and_attach_preserve_w3c_parent_context():
     extracted = propagate.extract({"traceparent": traceparent})
     token = otel_context.attach(extracted)
     try:
-        carrier: dict[str, str] = {}
-        propagate.inject(carrier)
         captured = capture_current_traceparent()
         assert captured == traceparent
     finally:
