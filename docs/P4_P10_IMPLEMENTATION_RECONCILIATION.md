@@ -419,3 +419,22 @@ PR #82 head `3d856adab4d65b30ab4d7d4d27ffafd4a52c6397` passed:
 - Security run `53106298199`: both jobs success (Gitleaks and SAST/dependency audit).
 
 This validates the documented baseline and risk review on that exact head. It does not validate any code fix to the legacy protection/resurrection paths; none was made in this increment. PR remains open and Draft. The next head created by this documentation entry requires its own exact-head CI.
+
+
+## 25. Disposition of the legacy protected-resurrection workflow — 2027-01-01
+
+The caller check is now resolved at the canonical CAYU composition boundary. The exact PR branch source was inspected:
+
+- `cayu-app/app.py` imports and registers the supported agent and task types (including opportunity evaluation, specification contribution, specification verification and verified-work completion). It does not import or register `ProtectedResurrectionWorkflow` or `SecurityOrchestrator`.
+- `ARCHITECTURE.md` explicitly identifies the protection/resurrection code as OPC agent-package components, not CAYU Runtime internals, and states that the protected-workflow region is separately integrated until a registration/dispatch path and executable integration test exist.
+- The PR patch contains no added registration or dispatch caller for `ProtectedResurrectionWorkflow`; the only direct Python import found in the changed-file patch is the import-only smoke test `test_protection_and_inference_presets.py`. That test proves importability only, not execution or integration.
+- The class is not exported from `opc_agents.protection.__init__`; it remains directly importable by its module path. No canonical lifecycle caller is evidenced by the inspected composition path.
+
+**Decision:** classify `ProtectedResurrectionWorkflow` and its coupled `SecurityOrchestrator` as **legacy, non-runtime, not approved for governed execution**. Do not build a new rollback engine or security subsystem around them. Do not describe them as active CAYU protections, SCC authorization, a sandbox, or real rollback. Preserve the source for now to avoid an unreviewed compatibility break, but treat it as quarantined from the supported execution path. Any future adoption requires a new, explicit SCC-governed capability contract, an approved registration/dispatch route, actual recoverable snapshot semantics, and process/path/command-boundary tests before use. The current false-positive rollback success behavior remains a known defect in this isolated legacy module; it is not fixed by this disposition.
+
+**Exact-head CI:** PR #82 commit `043041d936672ddc19364ef05385d816b8c02669` completed all required workflows successfully:
+- Tests run `53107092236`: all four jobs successful, including OPC Agents, SCC governance, CAYU tests plus OPC ArtifactStore adapter tests, and SCC container build/liveness.
+- P8 Continuous Quality run `53107092088`: both SBOM/schema and static/prompt-contract jobs successful.
+- Security run `53107092082`: Gitleaks history scan and Bandit/locked dependency audit jobs successful.
+
+This establishes CI success for this exact commit only. P8 remains PARTIAL pending coverage-scope/exclusion review, a justified regression policy and documented secret-scan exception governance. P9 remains blocked on the deployment human-identity/session trust boundary. P10 remains PREPARED / NOT ASSESSED. P7 external collector/monitoring acceptance and full failure/retry/receipt trace correlation remain unproven. PR #82 remains open and Draft; no merge or production enablement.
