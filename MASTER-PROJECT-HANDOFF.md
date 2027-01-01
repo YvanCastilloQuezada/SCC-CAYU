@@ -4202,3 +4202,12 @@ El CI del HEAD `35689d8b9743d83497d5cf8006f86df43331dad9` falló en `cayu check`
 ## CI triage — 2027-01-01
 
 The exact-head run for `07dfcd3ad65b4003ec09c76029b8680fa524799d` failed for two causes unrelated to OTLP: missing Pydantic in the OPC Agents test extra, and eight CAYU import-safety findings (eager MCP server specs and Mem0 probe construction). The test dependency and lock were updated; MCP/probe construction was moved into callable entry points. A hard-coded Mem0 token was removed from the generated capability skeleton. It must be revoked/rotated because Git history may retain it. Security workflow passed; SCC governance and container jobs passed; OPC Agents and CAYU gates failed. Fixes are awaiting new exact-head CI evidence.
+
+
+## 2027-01-01 — Estado de continuidad tras expedientes 81–82
+
+Se regeneraron los lockfiles de OPC Agents y CAYU mediante uv 0.13.1 desde sus manifiestos; `uv lock --check` pasó en SCC Governance, OPC Agents y CAYU. La suite OPC ahora activa el extra declarado mediante `uv sync --locked --extra test`. Se retiró el test `test_lifecycle_integration.py` porque importaba un tipo inexistente y presentaba como flujo A6→A7 una composición que no ejecutaba el ciclo real. También se retiraron su SRS paralelo y dos utilidades sin consumidores. El contrato común `SpecificationContribution` sigue siendo el contrato compartido; no se añade un segundo modelo de especificación.
+
+El gate QCID es incremental y pasó en el HEAD `1ac79b7a46af50436cb5976fe08960c6ff629673`. En ese mismo HEAD, P8 static quality/prompt-contract tests pasó; SBOM seguía ejecutándose, Tests estaba en cola y Security pendiente. No declarar CI completo ni trasladar PASS a commits posteriores.
+
+**Siguiente trabajo:** cerrar CI del HEAD documental más reciente; después verificar en los tests multiproceso los workers de contribución y verificación, comprobar spans OTLP y parent-child, y completar correlación durable de trazas con tareas, evidencias, recibos y reconciliación, incluyendo fallos/reintentos. P7 sigue PARTIAL. Mantener SCC como autoridad, CAYU 0.28.0 como único motor, sin segunda autorización, sin alterar replay/digest y sin habilitar producción. PR #82 permanece Draft y sin merge.
