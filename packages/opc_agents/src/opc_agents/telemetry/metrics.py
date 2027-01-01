@@ -23,12 +23,12 @@ resolve_duration_seconds = Histogram(
 
 cayu_worker_tasks_total = Counter(
     "scc_cayu_worker_task_attempts_total",
-    "Native CAYU opportunity worker task-handler attempts by terminal handler outcome",
+    "Native CAYU worker task-handler attempts by terminal handler outcome",
     ["outcome"],
 )
 cayu_worker_task_duration_seconds = Histogram(
     "scc_cayu_worker_task_handler_duration_seconds",
-    "Duration of one native CAYU opportunity task-handler attempt in seconds",
+    "Duration of one native CAYU task-handler attempt in seconds",
     buckets=[0.1, 1.0, 5.0, 15.0, 60.0, 300.0, 900.0, 1800.0, 3600.0],
 )
 
