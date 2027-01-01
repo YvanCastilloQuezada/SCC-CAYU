@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **AgentBench** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 18 | Evaluación multi-dominio de agentes de IA |
+
 | **AgentMesh** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 7 | Orquestación y memoria compartida multi-agente |
 
 | **Tigerless Agent Memory** | ✅ Discovered & Deep-Scanned | Python Runtime | Macro: 2, Micro: 1 | Memoria a largo plazo local basada en Markdown |
@@ -105,6 +107,40 @@
 | `Handler` | Tests | Módulo/archivo en tests/ | Ver/Importar: fake_openai.py |
 | `add` | Tests | Tiny MCP backend exposed by Node B as a 'calculator' service. | Ver/Importar: calc_server.py |
 | `EchoExecutor` | Tests | Stock a2a-sdk echo agent for the e2e mesh CUJ: deterministic, no external APIs. The card deliberate | Ver/Importar: agent.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: AgentBench
+- **Repositorio Oficial:** [THUDM/AgentBench](https://github.com/THUDM/AgentBench)
+- **Ubicación Local:** `~/.local/share/agentbench`
+- **Estado:** ✅ Discovered & Deep-Scanned
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Multi-Domain Evaluation` | Core | Framework para evaluar agentes de IA en dominios como OS, DB, Knowledge Graph y Web. | CAYU ejecuta suites de pruebas para validar la competencia de sus agentes en entornos controlados. |
+| `Interactive Environments` | Feature | Entornos interactivos simulados (Dockerizados) para pruebas de agentes autónomos. | CAYU lanza contenedores efímeros para evaluar el comportamiento del agente sin riesgos. |
+| `std_out_err_redirect_tqdm` | Src | Módulo/archivo en src/ | Ver/Importar: assigner.py |
+| `deep_merge` | Src | Módulo/archivo en src/ | Ver/Importar: configs.py |
+| `analyze_output` | Src | Módulo/archivo en src/ | Ver/Importar: analysis.py |
+| `JsonEncoder` | Src | Módulo/archivo en src/ | Ver/Importar: others.py |
+| `Graph` | Src | Módulo/archivo en src/ | Ver/Importar: max_flow.py |
+| `RuleBase` | Src | Módulo/archivo en src/ | Ver/Importar: rules.py |
+| `AgentBenchException` | Src | Módulo/archivo en src/ | Ver/Importar: exception.py |
+| `InstanceFactory` | Src | Módulo/archivo en src/ | Ver/Importar: general.py |
+| `RegisterRequest` | Src | Módulo/archivo en src/ | Ver/Importar: request.py |
+| `ConcurrencyConfig` | Src | Módulo/archivo en src/ | Ver/Importar: config.py |
+| `SampleStatus` | Src | Módulo/archivo en src/ | Ver/Importar: status.py |
+| `TaskOutput` | Src | Módulo/archivo en src/ | Ver/Importar: output.py |
+| `AgentClient` | Src | Módulo/archivo en src/ | Ver/Importar: agent.py |
+| `TaskError` | Src | Módulo/archivo en src/ | Ver/Importar: task.py |
+| `no_ssl_verification` | Src | Módulo/archivo en src/ | Ver/Importar: http_agent.py |
+| `Prompter` | Src | Módulo/archivo en src/ | Ver/Importar: fastchat_client.py |
+| `Claude` | Src | Módulo/archivo en src/ | Ver/Importar: claude_agent.py |
+| `DBBenchEnvironmentDelegation` | Src | Módulo/archivo en src/ | Ver/Importar: environment.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
