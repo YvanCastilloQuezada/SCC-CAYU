@@ -152,6 +152,8 @@ async def _create_or_recover_task(
         type=OPPORTUNITY_EVALUATION_TASK,
         title="SCC-governed OPC opportunity evaluation",
         description="Execute only the opportunity evaluation authorized by SCC.",
+        restartable=True,
+        max_restarts=OPPORTUNITY_TASK_MAX_RESTARTS,
         input=request_input,
         metadata={
             "scc_dispatch_intent_id": intent_id,
