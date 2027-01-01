@@ -855,3 +855,21 @@ A regression assertion verifies that the exact native creation request carries b
 The pinned CAYU worker contract was inspected directly at tag `v0.28.0`: its worker heartbeats the claim lease at approximately one-third of the configured lease interval; claimed mutations use the claim generation; restartable abandoned tasks are returned to pending with an incremented restart count and restart history; tasks that are not restartable are not requeued by this option. CAYU also fences a started task after worker loss rather than assuming that lease expiry proves the old callback stopped. The application must not treat lease expiry alone as proof of quiescence.
 
 **Acceptance boundary:** the declaration and regression test are implemented in this PR branch. They are not considered validated until all required CI workflows pass on the exact resulting HEAD. This is bounded native CAYU worker-loss restart policy, not a general retry-on-exception policy and not proof that every workflow side effect is safe to repeat. P4 remains PARTIAL pending exact-HEAD CI and a real process-loss/restart test that proves the old claim is fenced, the restart count is bounded, the task identity and authorized payload remain unchanged, and duplicate publication/evidence cannot be accepted.
+
+
+## 41. Corrección de P4 — incompatibilidad real del contrato CAYU 0.28.0 — 2027-01-01
+
+La sección 40 contenía una conclusión incorrecta. La ejecución de CI del HEAD `0f2acb35f98224263d926716a195eee4008416ad` (Tests run `53123493136`) demostró que el contrato nativo de creación de CAYU 0.28.0 rechaza `TaskCreate(restartable=True)` con `ValueError: Declared creation must create a fresh ordinary root task.` Por tanto, la propuesta de declarar `restartable=True` y `max_restarts=2` en esta tarea no es compatible con la creación declarada que usa SCC.
+
+Se revoca expresamente la afirmación de la sección 40 de que la tarea de oportunidad puede declararse restartable mediante ese contrato. La implementación vuelve a crear una tarea raíz ordinaria, sin `restartable=True` ni `max_restarts`; la prueba de contrato verifica esos valores por defecto. No se cambia el contrato upstream, no se muta la tarea después de crearla y no se introduce un worker, store, ledger ni mecanismo de recuperación paralelo.
+
+### Evidencia de CI del HEAD anterior
+
+- QCID Incremental Clean Code Gate: SUCCESS.
+- P8 Continuous Quality Gates: SUCCESS.
+- Security checks: SUCCESS.
+- Tests: FAILURE; 216 passed, 7 failed. Los fallos de dispatch, multiproceso y E2E derivan de la validación de creación que rechaza la declaración restartable; los warnings de conexiones SQLite no se consideran resueltos por esta corrección.
+
+### Disposición
+
+**P4 permanece BLOCKED/PARTIAL.** La recuperación tras pérdida de proceso no puede habilitarse desde la integración SCC mientras CAYU 0.28.0 no exponga un contrato nativo compatible que preserve task ID, operation receipt/digest, claim generation y fencing. La próxima validación debe demostrar el soporte upstream real antes de reintroducir cualquier política de reinicio. La sección 40 debe leerse como antecedente revocado, no como estado implementado.
