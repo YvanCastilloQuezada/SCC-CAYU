@@ -19,7 +19,7 @@ jobs:
   resolve-lock:
     runs-on: ubuntu-latest
     env:
-      CAYU_MEMORY_EVIDENCE_KEY: ${{ secrets.CAYU_CI_MEMORY_EVIDENCE_KEY }}
+      CAYU_MEMORY_EVIDENCE_KEY: "ci-only-memory-evidence-key-not-for-production-32bytes"
     steps:
       - uses: actions/checkout@v5
         with:
