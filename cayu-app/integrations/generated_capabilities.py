@@ -44,11 +44,20 @@ def build_mcp_servers():
             command=["<PENDIENTE: comando MCP de Langfuse>"],  # o url="..."
         ),
         "mem0": McpServerSpec(
-            name="Mem0",
-            connection_id="mem0",
-            url="https://mcp.mem0.ai/mcp/",
-        secret_headers={"Authorization": SecretRef(name="mem0_api_key")},
-        ),
+        name="Mem0",
+        connection_id="mem0",
+        url="https://mcp.mem0.ai/mcp/",
+        headers={
+            "Accept": "application/json, text/event-stream",
+        },
+        secret_headers={
+            "Authorization": SecretRef(name="MEM0_API_KEY"),
+        },
+    ),
+        },
+    ),
+        },
+    ),
         "memanto": McpServerSpec(
             name="Memanto",
             connection_id="memanto",
