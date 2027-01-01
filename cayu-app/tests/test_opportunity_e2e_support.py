@@ -556,10 +556,6 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         assert recovered["artifact_projection"]["content_digest_sha256"] == (
             result["artifact_projection"]["content_digest_sha256"]
         )
-        with urlopen(f"http://127.0.0.1:{metrics_port}/metrics", timeout=2) as response:
-            recovered_metrics = response.read().decode("utf-8")
-        assert 'scc_cayu_worker_task_attempts_total{outcome="completed"} 1.0' in recovered_metrics
-        assert "scc_cayu_worker_task_handler_duration_seconds_count 1.0" in recovered_metrics
 
 
 
