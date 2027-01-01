@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **MLOps Prompt Registry & LLM-as-a-Judge** | ✅ Native Core Verified | Native Python Module | Macro: 2, Micro: 9 | PromptRegistry versionado y LLM-as-a-Judge (Exp. 72) |
+
 | **Operational Runbooks** | ✅ Native Core Verified | Native Documentation/Scripts | Macro: 3, Micro: 17 | Procedimientos de recuperación (governance-down, etc.) |
 
 | **Observability Stack** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | OpenTelemetry, structlog con trace_id y /metrics |
@@ -879,6 +881,31 @@ Status` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/SCC-GOVER
 | `Consolidaci` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/CONSOLIDATION_SCC_INTO_SCC_CAYU.md |
 
 *(Nota: Estos son procedimientos operativos nativos. CAYU los consulta para la resolución autónoma o asistida de incidentes).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: MLOps Prompt Registry & LLM-as-a-Judge
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: PromptRegistry, LLM-as-a-Judge, evaluate_prompts.py)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `PromptRegistry (Versioned)` | Core | Gestión centralizada y versionada de plantillas de prompts (ej. v1.0.0, current) para garantizar reproducibilidad. | CAYU carga la versión específica de un prompt desde este registro antes de cada invocación al modelo. |
+| `LLM-as-a-Judge Evaluation` | Feature | Scripts nativos para la evaluación automática de la calidad, coherencia y seguridad de las respuestas generadas. | CAYU ejecuta este módulo post-generación para validar que la salida cumple con los criterios QCID antes de entregarla. |
+| `AULT_CONFIG` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/ecc_capability_evaluator.py |
+| `run_evaluation` | Scripts | Script de Evaluación Continua de Prompts (LLM-as-a-Judge). Ejecuta casos de prueba contra el IntakeA | Importar/Usar desde: scripts/evaluate_prompts.py |
+| `_database_for_run` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/chaos_recovery_direct.py |
+| `digest` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/ecc_library_manager.py |
+| `create_project_structure` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/scaffold_new_project.py |
+| `generate_sbom_spdx` | Scripts | Generador de Software Bill of Materials (SBOM) para SCC-CAYU. Genera un reporte de dependencias en f | Importar/Usar desde: scripts/security/generate_sbom.py |
+| `main` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/agent-components-lab/validate_lab_package.py |
+| `git` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/agent-components-lab/discover_local_components.py |
+| `main` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/agent-components-lab/check_cayu_028_api.py |
+
+*(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
 
 ---
 
