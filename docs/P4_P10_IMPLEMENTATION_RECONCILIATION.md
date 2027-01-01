@@ -1088,3 +1088,46 @@ The two-restart test now explicitly checks two successful reconciled restarts fo
 6. Continue P7 by instrumenting authoritative lease/retry/reconciliation events and proving cross-process trace continuity; do not infer lease-loss metrics from handler exceptions.
 
 No production behavior or governance boundary is changed by this follow-up.
+
+
+## 2027-01-01 — exact-SHA CI result after generated-capabilities syntax repair
+
+**Validated commit:** `eab2948fd4d47b7ec4684fccae92f42694dc91d6`  
+**PR:** #82, open and Draft; not merged.
+
+### CI evidence
+
+The previous run was blocked at `cayu check` because `cayu-app/integrations/generated_capabilities.py` contained an `IndentationError` in `build_mcp_servers()`. The repair reconstructed the MCP declaration dictionary and preserved the nine declared entries, including the Mem0 `SecretRef`. It did not implement the placeholder tools or claim that those integrations are operational.
+
+The exact-SHA run `53187911341` completed successfully:
+- `cayu check --fail-on warning --json`: success.
+- `cayu-app` pytest: **226 passed**.
+- OPC ArtifactStore adapter tests against CAYU 0.37.0: **4 passed**.
+- SCC governance: success.
+- OPC Agents: success.
+- SCC container build and isolated liveness: success.
+- Project scaffolding safety tests: success.
+
+The companion exact-SHA gates also completed successfully:
+- QCID Incremental Clean Code Gate: success.
+- P8 Continuous Quality Gates: success.
+- Security checks: success.
+
+### Restart-limit evidence
+
+The test `test_native_opportunity_task_cancels_after_two_worker_loss_restarts` is included in the successful `cayu-app` suite. This closes the previous CI-pending status for that test. Its scope remains the persisted lease-expiry/reconciliation and fencing scenario described above; it is not evidence of every possible process-crash topology.
+
+### SQLite warnings remain open
+
+Despite the green test job, pytest reported **49 warnings**, including unclosed SQLite connection ResourceWarnings. Reported locations include CAYU memory-evidence schema code, CAYU validation and phase-timing code, pytest fixtures, and Pydantic context management.
+
+The warning locations do not identify the allocating owner. No suppression, speculative close, or upstream patch is accepted as a fix. Root-cause attribution still requires allocation tracebacks and a demonstrated owner/close lifecycle.
+
+### Disposition
+
+- TaskQuery import correction: **CI VERIFIED**.
+- Generated-capabilities syntax repair: **CI VERIFIED**.
+- Two-restart cap regression: **CI VERIFIED within the exact-SHA suite**.
+- SQLite ResourceWarnings: **OPEN — root cause not yet established**.
+- P7 distributed trace/metrics acceptance: **PARTIAL / OPEN**.
+- Production: **not enabled**; PR #82 remains Draft and unmerged.
