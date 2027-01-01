@@ -206,8 +206,8 @@ Los estados iniciales son `PLANNED`. No marcar ningún P como `IMPLEMENTED` por 
 | P | Estado inicial | Próximo resultado |
 |---|---|---|
 | P1 | PLANNED | Contrato de intake + registro/readback idempotente |
-| P2 | IN_PROGRESS | Catálogo y conformidad B/C, gates A8–A12; falta puente semántico canónico A1–A7 y evidencia de pruebas |
-| P3 | PLANNED | Baseline e impacto versionados |
+| P2 | IMPLEMENTATION_INCREMENT_ADDED — CI PENDING | Catálogo A/B/C, gates A8–A12, adaptador semántico A1–A7 y continuidad SHA-256 de predecesores en el sobre canónico; aceptación sujeta a CI del HEAD exacto |
+| P3 | IMPLEMENTATION_INCREMENT_ADDED — CI PENDING | Inventario explícito en baseline SCC aprobado, adaptadores B/C, análisis determinista, publicación/readback CAYU, registro QCID y guard de aceptación por verificación independiente exacta |
 | P4 | PLANNED | Recuperación activa con fault injection |
 | P5 | PLANNED | Matriz Zero Trust y pruebas negativas |
 | P6 | PLANNED | Catálogo de cinco capacidades y conformidad |
@@ -223,3 +223,18 @@ Los estados iniciales son `PLANNED`. No marcar ningún P como `IMPLEMENTED` por 
 - No se crean motores, bases de datos, registries ni workers paralelos.
 - No se declaran certificaciones, E2E completas ni capacidades terminadas.
 - No se cambia la arquitectura SCC → CAYU → SCC.
+
+
+### P2/P3 consolidation checkpoint — 2027-01-01
+
+P2 adds predecessor-digest continuity to the canonical Route A A1–A7 evidence
+envelope without modifying historical dossier contracts or introducing a
+parallel store. P3 adds independent QCID verification and an exact PASS
+acceptance guard on top of the existing approved-baseline, Route B/C adapter,
+ArtifactStore publication/readback and QCID assessment path.
+
+These are implementation increments, not accepted status claims. Both remain
+CI PENDING until the complete required workflows pass on the exact current
+branch HEAD. P3's independent QCID PASS verifies the published report digest;
+it does not promote referenced source evidence from
+`REFERENCED_NOT_VERIFIED` to verified.
