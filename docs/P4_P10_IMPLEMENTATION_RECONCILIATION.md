@@ -812,3 +812,14 @@ If the project later elects to retain a rollback capability, it must be implemen
 - P4 remains BLOCKED/PARTIAL; the legacy resurrection workflow does not satisfy active recovery, durable fencing or rollback.
 - No new parallel protection subsystem is introduced.
 - Deletion is deferred until a complete caller and import inventory proves it is safe; unsupported behavior is explicitly excluded from acceptance meanwhile.
+
+
+## 27. P7 — durable worker trace context in native task result (2027-01-01)
+
+The native CAYU opportunity worker now captures the active W3C trace context while its workflow span is current and persists it in the existing durable task result, alongside the explicit CAYU `task_id`. This reuses the native task result; it does not add a telemetry store, receipt ledger, exporter or second authorization.
+
+A focused worker test asserts that the task result retains the task identity and incoming traceparent after the authorized workflow completes.
+
+**Disposition:** implemented in source and covered by a focused test; exact-HEAD CI for the resulting commits is pending. This closes only the worker-result propagation segment. It does not demonstrate that SCC receipt creation or reconciliation persists/validates the trace context, nor does it prove failure/retry/lease-loss lifecycle metrics or external collector deployment. P7 remains PARTIAL.
+
+**Commits:** `3fde2dba47816a7bbd51ef8d502ccb29c9b5657d` and `1700f21442fa7dcf8cdfeea6e9bafb73df8933e2`.
