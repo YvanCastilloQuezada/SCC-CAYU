@@ -893,3 +893,30 @@ No se modifica ahora la declaración SCC ni se relaja el contrato. La capacidad 
 Siguiente paso aceptable: identificar una release upstream publicada que incluya `TaskCreationDefaults`; revisar sus notas, migraciones y cambios de fencing/restart; actualizar el pin solo en una propuesta controlada; adaptar la declaración `OPPORTUNITY_EVALUATION_TASK` para establecer `TaskCreationDefaults(restartable=True, max_restarts=2)`; y añadir pruebas de contrato que acrediten creación exacta, replay con el mismo operation receipt, persistencia, pérdida real de proceso, fencing del claim anterior y límite de reinicios. Si no hay release estable, mantener P4 bloqueado y no copiar parcialmente el código upstream.
 
 **Disposición:** descubrimiento upstream documentado; no implementado en SCC-CAYU. P4 continúa **BLOCKED/PARTIAL**. La sección 41 permanece válida para la dependencia actualmente fijada en `0.28.0`.
+
+
+## 43. P4 — adopción de restartability declarada en CAYU 0.30.0 — 2027-01-01
+
+Se identificó y adoptó la primera release estable que contiene el contrato requerido, evitando el salto innecesario a 0.37.0:
+
+- CAYU 0.30.0 fue publicada el 21-12-2026.
+- Sus notas de release documentan `TaskTypeSpec(creation=TaskCreationDefaults(...))` para declarar restart settings.
+- La release declara que no requiere migración de almacenamiento desde 0.29.0; storage permanece en revision 169 y compatibility floor 161. La actualización desde 0.28.0 pasa primero por el mismo esquema de almacenamiento 169, sujeto a comprobar el estado de la base de datos de la aplicación.
+- PyPI publicó wheel y sdist con provenance. SHA-256 del wheel: `a76e5adfc1901ed16155209d7cc820ea26facbfb52da95bd32b078644c23681e`.
+
+Cambios en esta rama:
+
+1. `cayu-app/pyproject.toml` fija `cayu[otel,server]==0.30.0`.
+2. `cayu-app/uv.lock` fija el artefacto wheel/sdist de 0.30.0 con sus hashes publicados y actualiza `requires-dist`.
+3. `cayu-app/operations/opportunity_tasks.py` declara `TaskCreationDefaults(restartable=True, max_restarts=2)`.
+4. `cayu-app/tests/test_opportunity_dispatch.py` comprueba que la política vive en la declaración inmutable del `TaskCreationOperation`, mientras que el `TaskCreate` enviado por SCC continúa siendo una raíz ordinaria sin overrides de restart.
+
+El contrato upstream 0.30.0 conserva la validación de creación exacta: los campos de restart no se admiten en el request directo; `prepare_creation_operation` aplica los defaults de la declaración, y la declaración forma parte del digest de la operación. Por tanto, el cambio no requiere mutar la tarea después de crearla ni debilitar el receipt nativo.
+
+### Límite de aceptación
+
+CAYU 0.30.0 documenta recuperación de tareas restartable después de pérdida del worker mediante fencing y reconciliación de claims abandonados; el worker single-process permite `restart_abandoned=True` y aplica el límite de reinicios declarado por la tarea. Su prueba upstream `tests/core/test_task_restartable.py` incluye continuidad SQLite entre dos procesos tras SIGTERM y verificación de la misma tarea durable. Eso no equivale por sí solo a una prueba SIGKILL del worker de oportunidad en este repositorio.
+
+**Disposición:** compatibilidad del contrato declarativo implementada en esta rama; falta CI exact-HEAD y prueba propia de pérdida abrupta del proceso CAYU de oportunidad, vencimiento del lease, fencing del claim previo, incremento de claim generation, recuperación de la misma task ID y rechazo al superar dos reinicios. P4 queda **IMPLEMENTED / NOT YET VERIFIED**, no VERIFIED. No habilitar ejecución productiva hasta cerrar esa evidencia.
+
+**Referencias upstream:** release `v0.30.0`; `src/cayu/tasks/types.py`; `src/cayu/tasks/operations.py`; `src/cayu/tasks/abandoned.py`; `tests/core/test_task_type_creation_defaults.py`; `tests/core/test_task_restartable.py`.
