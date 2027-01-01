@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:45
+**Última Actualización:** 2027-01-01 16:50
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -21,6 +21,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **Hindsight** | ✅ Discovered & MCP Configuration Ready | Long-Term Agent Memory / MCP Server | MCP Tools: retain, recall, reflect, status | Vía CAYU `McpServerSpec` (command: ['npx', '-y', 'hindsight-mcp'] o similar según spec oficial) |
 | **OpenViking** | ✅ Discovered & Plugin/MCP Ready | Self-Evolving Context Database & OpenCode Plugin | Capabilities: Unified Memory, Knowledge RAG, Skills (viking:// filesystem) | Vía Plugin nativo de OpenCode (`openviking/opencode-plugin`) o servidor MCP. |
 | **TencentDB Agent Memory** | ✅ Discovered & MCP Proxy Ready | Team-Level Memory Hub & MCP Proxy | Memory Assets: Chat Memory, Skill Memory, Wiki Memory, Code Memory | Vía CAYU `McpServerSpec` (proxy local) o configuración compartida de espacio de memoria. |
+| **Agent Browser** | ✅ Infrastructure Verified (Playwright) | Web Automation & Navigation CLI | Capabilities: Headless browsing, screenshot, DOM extraction, form filling | Vía CLI wrapper o scripts de Python/Node que invocan la API de Playwright. |
 
 ---
 
@@ -226,6 +227,22 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `Asset Retrieval` | MCP Tool | Recupera activos específicos de memoria (Chat, Skill, Wiki, Code) según la consulta. | CAYU invoca para obtener contexto histórico del equipo antes de generar código o respuestas. |
 
 *(Nota: El catálogo completo de TencentDB Agent Memory reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: Agent Browser
+- **Repositorio Oficial:** [microsoft/playwright (Core) / Agent Browser wrappers](https://github.com/microsoft/playwright (Core) / Agent Browser wrappers)
+- **Ubicación Local:** `~/.local/bin/playwright`
+- **Estado de Integración:** ✅ Infrastructure Verified (Playwright)
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Navigate` | Action | Abre y navega a una URL específica en un navegador headless. | CAYU invoca para visitar documentación web o interfaces de usuario para extracción de datos. |
+| `Extract DOM` | Action | Extrae la estructura del documento (HTML/texto) de la página actual. | CAYU usa para leer el contenido de una página web y responder preguntas sobre ella. |
+| `Interact` | Action | Realiza clics, rellena formularios o ejecuta scripts en la página. | CAYU ejecuta para completar flujos de trabajo web automatizados (ej. login, búsqueda). |
+
+*(Nota: El catálogo completo de Agent Browser reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
