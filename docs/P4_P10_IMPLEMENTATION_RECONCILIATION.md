@@ -1054,3 +1054,37 @@ Esta prueba ejercita el contrato real de reconciliación y persistencia de CAYU 
 Commit: `0b4f9b1f7e25a8700ce6f0ab72eb70d06a3c4449`.
 
 **Estado:** implementación añadida; pendiente de CI en el SHA exacto. No se declara aprobado hasta que el job `cayu-app` y el resto de gates terminen correctamente.
+
+---
+
+## 2027-01-01 — CI follow-up: restart-limit regression and SQLite resource warnings
+
+**Commit under validation:** `344f7e907914f29bb9bdfff414a709ead5b8847a`  
+**PR:** #82, still open and Draft; no merge and no production enablement.
+
+### 1. Restart-limit test import correction
+
+The previous CI run failed in `test_native_opportunity_task_cancels_after_two_worker_loss_restarts` because the test referenced `TaskQuery` without importing it. The correction adds the missing import from `cayu.tasks`. It changes no runtime code, task declaration, authorization, operation receipt, retry policy or worker behavior.
+
+The exact-SHA CI rerun has four workflows associated with the commit. QCID, P8 and Security have completed successfully. The Tests workflow is still running; the `cayu-app` pytest step has not yet produced a final result. Therefore this correction is **COMMITTED / CI PENDING**, not VERIFIED.
+
+### 2. ResourceWarning investigation
+
+The prior failed pytest run emitted 49 warnings. The extracted log identified 48 ResourceWarning entries across these reported locations: CAYU memory-evidence schema validation, CAYU validation, event-watcher delivery, phase timing, test fixtures and Pydantic. A warning's reported source location does not, by itself, establish ownership of the connection or prove which caller failed to close it.
+
+The current tests exercise real SQLite task stores, task-reader connections, application lifecycles and process-loss recovery. The next diagnostic step is to capture allocation tracebacks for unclosed SQLite connections and map each allocation to its owner and close path. Do not silence warnings, add speculative duplicate closes, or patch upstream CAYU without reproducing the ownership defect.
+
+### 3. P4 acceptance boundary
+
+The two-restart test now explicitly checks two successful reconciled restarts followed by cancellation on the third worker loss, with no further claim permitted. This is the intended durable cap. P4 remains **PARTIAL / CI PENDING** until the exact-SHA test suite passes and the test evidence is retained. The SIGKILL recovery test and this restart-limit test must both remain part of the required evidence.
+
+### 4. Next actions
+
+1. Obtain the final exact-SHA result for Tests, including `cayu-app` pytest and OPC ArtifactStore adapter tests.
+2. If pytest fails, inspect the failing assertion and traceback, then make the smallest contract-preserving correction.
+3. Re-run the complete CI on the new SHA; do not reuse results from a previous commit.
+4. Capture and attribute SQLite ResourceWarning allocation tracebacks; fix only proven ownership defects.
+5. Retain exact-SHA test evidence and update P4 status only after the above acceptance conditions pass.
+6. Continue P7 by instrumenting authoritative lease/retry/reconciliation events and proving cross-process trace continuity; do not infer lease-loss metrics from handler exceptions.
+
+No production behavior or governance boundary is changed by this follow-up.
