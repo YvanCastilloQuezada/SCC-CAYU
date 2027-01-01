@@ -51,6 +51,9 @@ def specification_verification_task_handler(app: CayuApp, registry: Specificatio
         outcome=execute_specification_test_case(case,runner_id=runner_id,registry=registry)
         task_result=build_specification_verification_task_result(
             case,outcome,task_id=task.id,executor_id=worker_id,claim_generation=generation)
+        traceparent = task.input.get("traceparent")
+        if isinstance(traceparent, str):
+            task_result = {**task_result, "traceparent": traceparent}
         try:
             environment=current_app.get_environment("local").environment
             artifact_store=environment.artifact_store
