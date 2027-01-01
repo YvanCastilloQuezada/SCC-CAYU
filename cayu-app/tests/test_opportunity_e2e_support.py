@@ -394,7 +394,9 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
     """Run one pre-authorized opportunity through independent SCC/CAYU/worker processes."""
     import json
     import os
+    from urllib.request import urlopen
 
+    from e2e_support.orchestrator import reserve_local_port
     from scc_core.dev_identity import DevelopmentIdentityProvider
     from scc_core.e2e_fixture import prepare_governed_e2e_fixture
     from e2e_support.orchestrator import (
@@ -406,6 +408,7 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
     cayu_database = tmp_path / "cayu.sqlite3"
     data_root = tmp_path / "cayu-data"
     ready_file = tmp_path / "worker.ready"
+    metrics_port = reserve_local_port()
     service_token = "three-process-e2e-service-token-32-bytes"
     workload_secret = "three-process-e2e-workload-secret-32-bytes"
     cayu_token = "three-process-e2e-cayu-dispatch-token"
@@ -456,6 +459,7 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         "SCC_WORKLOAD_TOKEN_AUDIENCE": "scc-workload-api",
         "SCC_CAYU_E2E_DATA_DIR": str(data_root),
         "SCC_CAYU_E2E_WORKER_READY_FILE": str(ready_file),
+        "CAYU_WORKER_METRICS_PORT": str(metrics_port),
         "CAYU_DATABASE_URL": f"sqlite:///{cayu_database}",
         "CAYU_SCC_DISPATCH_TOKEN": cayu_token,
         "SCC_API_TIMEOUT_SECONDS": "3",
@@ -502,6 +506,10 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         assert scc_database.is_file()
         assert cayu_database.is_file()
         assert (data_root / "artifacts").is_dir()
+        with urlopen(f"http://127.0.0.1:{metrics_port}/metrics", timeout=2) as response:
+            metrics = response.read().decode("utf-8")
+        assert 'scc_cayu_worker_task_attempts_total{outcome="completed"} 1.0' in metrics
+        assert "scc_cayu_worker_task_handler_duration_seconds_count 1.0" in metrics
 
     # Restart all three OS processes against the same durable SCC/CAYU SQLite
     # files and ArtifactStore. Re-submit only the exact original request: no
@@ -548,6 +556,10 @@ def test_three_process_governed_dispatch_executes_worker_and_reconciles(tmp_path
         assert recovered["artifact_projection"]["content_digest_sha256"] == (
             result["artifact_projection"]["content_digest_sha256"]
         )
+        with urlopen(f"http://127.0.0.1:{metrics_port}/metrics", timeout=2) as response:
+            recovered_metrics = response.read().decode("utf-8")
+        assert 'scc_cayu_worker_task_attempts_total{outcome="completed"} 1.0' in recovered_metrics
+        assert "scc_cayu_worker_task_handler_duration_seconds_count 1.0" in recovered_metrics
 
 
 
