@@ -28,6 +28,8 @@ SCC-CAYU fija `max_tokens=4096` como **techo operativo por solicitud** para
 este proveedor. Es una decisión de configuración de la aplicación, no una
 afirmación de que 4096 sea el máximo nativo del modelo o del servidor.
 
+El límite se resuelve desde el proveedor efectivo del agente, también cuando el registro recibe un `provider_override`; así se evita conservar opciones locales al cambiar a otro proveedor o perderlas al cambiar desde otro proveedor al adaptador `ik_llama`.
+
 El límite se aplica a:
 
 1. Las solicitudes normales del agente, mediante
