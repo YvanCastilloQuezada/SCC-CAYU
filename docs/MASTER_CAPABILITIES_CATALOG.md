@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **AgentMesh** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 7 | Orquestación y memoria compartida multi-agente |
+
 | **Tigerless Agent Memory** | ✅ Discovered & Deep-Scanned | Python Runtime | Macro: 2, Micro: 1 | Memoria a largo plazo local basada en Markdown |
 
 | **Kallam AgentRuntime** | ✅ Discovered & Deep-Scanned | Python SDK | Macro: 2, Micro: 0 | Ejecución y gestión de estado de agentes |
@@ -80,6 +82,29 @@
 | `Markdown Source of Truth` | Core | Memorias almacenadas como archivos Markdown simples, legibles y versionables. | CAYU lee y escribe directamente en el directorio de memorias. |
 | `Local Ranked Retrieval` | Feature | Motor de recuperación local clasificado sin dependencia de APIs externas. | CAYU consulta el índice SQLite local para obtener contexto relevante. |
 | `model` | Tests | Gating, recording and evidence shared by the authenticated Claude Code suites. | Ver/Importar: claude_live.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: AgentMesh
+- **Repositorio Oficial:** [google/agentmesh](https://github.com/google/agentmesh)
+- **Ubicación Local:** `~/.local/share/agentmesh`
+- **Estado:** ✅ Discovered & Deep-Scanned
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Multi-Agent Coordination` | Core | Framework para definir equipos de agentes de IA que comparten memoria y se comunican. | CAYU delega tareas complejas que requieren colaboración entre múltiples agentes especializados. |
+| `Shared Memory Layer` | Feature | Capa de gobernanza y memoria compartida entre sesiones de agentes locales. | Los agentes mantienen el contexto colectivo a través de este runtime compartido. |
+| `pct` | Tests | Módulo/archivo en tests/ | Ver/Importar: member-ladder-summary.py |
+| `echo` | Tests | Módulo/archivo en tests/ | Ver/Importar: stdio-mcp.py |
+| `check` | Tests | Módulo/archivo en tests/ | Ver/Importar: member-journey-summary.py |
+| `_b64url_uint` | Tests | Módulo/archivo en tests/ | Ver/Importar: mock_oidc.py |
+| `Handler` | Tests | Módulo/archivo en tests/ | Ver/Importar: fake_openai.py |
+| `add` | Tests | Tiny MCP backend exposed by Node B as a 'calculator' service. | Ver/Importar: calc_server.py |
+| `EchoExecutor` | Tests | Stock a2a-sdk echo agent for the e2e mesh CUJ: deterministic, no external APIs. The card deliberate | Ver/Importar: agent.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
