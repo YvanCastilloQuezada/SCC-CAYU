@@ -4123,3 +4123,10 @@ Current-branch source review confirms that OpenTelemetry propagation and the sha
 P7 remains PARTIAL. Do not inject an untrusted caller-supplied `traceparent` into task payloads. Next: trace the trusted SCC HTTP extraction and task-enqueue path, define the internal propagation contract at that boundary, instrument both specification workers with the existing bounded metric instruments, and prove cross-process parent/child spans plus success/failure metrics in multiprocess tests. No second telemetry service or registry is to be introduced. Detailed findings and acceptance evidence are in section 27 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
 
 The branch-instrumented exact-HEAD Tests run `53108025301` was still executing at this checkpoint: OPC Agents passed; SCC governance, CAYU pytest and SCC container liveness were in progress. P8 Quality run `53108025295` and Security run `53108025289` completed successfully. Do not claim full exact-HEAD test closure until run `53108025301` completes.
+
+
+### 2027-01-01 — P7 specification worker observability implementation started
+
+Implemented the next P7 increment on the current PR branch: authenticated specification HTTP boundaries now extract W3C trace context; native contribution and verification task creation persist the current traceparent as optional correlation metadata; both worker handlers create child spans and update the existing bounded worker outcome/duration metrics. Optional loopback scrape ports are configurable independently for the two workers. Traceparent is excluded from deterministic task identity comparisons and removed from specialist prompt input.
+
+Added `operations/worker_observability.py` and a focused unit test for W3C parent/child context continuity. This is not yet multiprocess proof. Still required: independent-process SCC-to-worker trace validation, OTLP export/readback, verification evidence/receipt correlation, and worker metrics scrape assertions. Exact-head CI is pending for the final documentation/code head. Detailed design and limits: section 28 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
