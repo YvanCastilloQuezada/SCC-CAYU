@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+from contextlib import contextmanager
+from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -48,20 +50,35 @@ def _connect() -> sqlite3.Connection:
     path = _database_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(str(path), timeout=30)
-    db.execute("PRAGMA busy_timeout=30000")
-    db.execute("""
-        CREATE TABLE IF NOT EXISTS scc_execution_results (
-            task_id TEXT PRIMARY KEY,
-            operation_id TEXT,
-            status TEXT NOT NULL,
-            events_json TEXT NOT NULL,
-            result_json TEXT,
-            error TEXT,
-            created_at TEXT NOT NULL,
-            updated_at TEXT NOT NULL
-        )
-    """)
+    try:
+        db.execute("PRAGMA busy_timeout=30000")
+        db.execute("""
+            CREATE TABLE IF NOT EXISTS scc_execution_results (
+                task_id TEXT PRIMARY KEY,
+                operation_id TEXT,
+                status TEXT NOT NULL,
+                events_json TEXT NOT NULL,
+                result_json TEXT,
+                error TEXT,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            )
+        """)
+    except BaseException:
+        db.close()
+        raise
     return db
+
+
+@contextmanager
+def _managed_connection() -> Iterator[sqlite3.Connection]:
+    """Commit or roll back the operation, then always release the SQLite handle."""
+    db = _connect()
+    try:
+        with db:
+            yield db
+    finally:
+        db.close()
 
 
 def save_execution(
@@ -81,7 +98,7 @@ def save_execution(
         _json_value(result), ensure_ascii=False, sort_keys=True,
         separators=(",", ":"), default=str,
     )
-    with _connect() as db:
+    with _managed_connection() as db:
         db.execute("""
             INSERT INTO scc_execution_results
                 (task_id, operation_id, status, events_json, result_json,
