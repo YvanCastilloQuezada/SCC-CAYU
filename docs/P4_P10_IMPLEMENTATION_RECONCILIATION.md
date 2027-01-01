@@ -1131,3 +1131,54 @@ The warning locations do not identify the allocating owner. No suppression, spec
 - SQLite ResourceWarnings: **OPEN — root cause not yet established**.
 - P7 distributed trace/metrics acceptance: **PARTIAL / OPEN**.
 - Production: **not enabled**; PR #82 remains Draft and unmerged.
+
+
+## 2027-01-01 — exact-HEAD CI consolidation after SQLite test correction
+
+**Validated PR head:** `ae07174bf0a5f687f3b01f2eeb21b49089c44e92`  
+**PR #82:** open, Draft, not merged. No production enablement.
+
+### Exact-SHA workflow results
+
+All four workflows associated with this exact commit completed successfully:
+
+| Workflow | Run | Result |
+|---|---:|---|
+| Tests | 53195922914 | SUCCESS — all 5 jobs |
+| P8 Continuous Quality Gates | 53195922925 | SUCCESS — both jobs |
+| Security checks | 53195923455 | SUCCESS — both jobs |
+| QCID Incremental Clean Code Gate | 53195922961 | SUCCESS |
+
+The relevant test outputs are:
+
+- SCC Governance: **993 passed**, 48 subtests passed, **848 warnings**, 37.14 s; branch coverage 76%.
+- CAYU app: **226 passed**, **49 warnings**, 164.33 s; branch coverage 72%.
+- OPC Agents: **778 passed, 2 skipped**, 30 warnings, 8.89 s; branch coverage 73%.
+- OPC Agent route-intake regression suite: **18 passed**.
+- OPC ArtifactStore adapter tests against CAYU 0.37.0: **4 passed**.
+- Project scaffolding safety job: success.
+- SCC container build and isolated liveness: success.
+- QCID: no new Ruff violations on changed source lines; 11,591 added/changed lines scanned.
+- P8: static quality and prompt-contract tests passed; CycloneDX SBOM conformed to official schema 1.6 and was retained as an artifact.
+- Security: SAST and locked dependency audit passed; pip-audit reported no known vulnerabilities for the three audited dependency sets; secret-history scan completed successfully.
+
+### SQLite connection regression correction
+
+The exact-SHA failure in the prior commit was caused by one remaining `Mock` reference in the second SQLite connection-close test. It was replaced with `MagicMock` in commit `ae07174bf0a5f687f3b01f2eeb21b49089c44e92`. Both SQLite connection-close regression tests are now included in the successful 993-test SCC Governance run. This verifies the test correction and the exercised close assertions; it does **not** prove that all 848 warnings are resolved.
+
+### Warnings and exclusions
+
+Warnings remain material and open: SCC Governance reported 848; CAYU app 49; OPC Agents 30. The current CI is green despite these warnings. Do not claim warning-free execution or infer that every warning is an SQLite leak. Allocation ownership and lifecycle still require attribution before modifying upstream or fixture code.
+
+Two OPC Agents tests were skipped; they are not counted as passed. The successful CI does not, by itself, establish a complete independent multi-process SCC → CAYU → SCC enterprise acceptance run, full A7 publication of eleven real artifacts, P9 authenticated human operator identity, or P10 independent assessment.
+
+### Disposition
+
+- Exact-SHA CI suite: **GREEN**.
+- SQLite regression test correction: **CI VERIFIED**.
+- P4 worker-loss/restart tests: **included in green suite**, with previously documented scenario boundaries; not a blanket guarantee for all crash topologies.
+- P7: **PARTIAL**; durable cross-process trace/receipt/reconciliation and complete lease/retry event metrics remain open.
+- P8 configured CI gates: **PASS** on this SHA; warnings and skipped tests remain visible.
+- P9: **PARTIAL/BLOCKED** on canonical human identity and full canonical projections.
+- P10: **PREPARED / NOT ASSESSED**; independent assessor not assigned.
+- PR #82 remains Draft and unmerged; production remains disabled.
