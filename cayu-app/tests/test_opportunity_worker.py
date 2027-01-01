@@ -410,7 +410,7 @@ def test_handler_classifies_failures_with_bounded_metric_labels():
         with patch(
             "operations.opportunity_worker._security_gate_scan",
             side_effect=scan_error,
-        ) if scan_error is not None else _null_context():
+        ):
             try:
                 await handler(app, task, "worker-1")
             except expected_error:
@@ -420,15 +420,6 @@ def test_handler_classifies_failures_with_bounded_metric_labels():
         assert cayu_worker_task_failures_total.labels(
             failure_class=failure_class
         )._value.get() == before + 1
-
-    class NullContext:
-        def __enter__(self):
-            return self
-        def __exit__(self, *args):
-            return False
-
-    def _null_context():
-        return NullContext()
 
     valid_task = SimpleNamespace(
         id="cayu-task-metric",
