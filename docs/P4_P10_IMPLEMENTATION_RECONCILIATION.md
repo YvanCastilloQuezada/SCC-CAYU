@@ -1036,3 +1036,21 @@ No se suprimen ni se convierten en falsos errores. Se clasifican como deuda de m
 La ejecución anterior del run `53127828113` fue cancelada por una ejecución posterior; no constituye un fallo de pruebas. El run posterior `53128163805` terminó correctamente y aporta la evidencia final para este incremento.
 
 **Disposición:** la suite de CI de la rama queda **GREEN** para el SHA documentado; la prueba de recuperación SIGKILL queda verificada dentro de las 225 pruebas. Esto no equivale a certificar migración de datos operativos ni habilitar producción. La PR #82 permanece abierta y Draft; no se ha realizado merge ni migración sobre el servidor.
+
+## 48. CAYU 0.37.0 — prueba durable del límite de reinicios por pérdida de worker — 2027-01-01
+
+Se añadió `test_native_opportunity_task_cancels_after_two_worker_loss_restarts` en `cayu-app/tests/test_opportunity_dispatch.py`.
+
+### Alcance de la prueba
+
+- Usa `SQLiteTaskStore` real y un reloj controlado para hacer determinista la expiración de leases.
+- Crea una tarea nativa con `restartable=True` y `max_restarts=2`.
+- Simula tres pérdidas consecutivas de worker sobre la misma tarea, cada una con claim y dispatch-start registrados, y hace reconciliación de abandono con evidencia `quiescent`.
+- Verifica que la primera y segunda pérdida reencolan la misma tarea, incrementan `restart_count` y añaden un registro a `restart_history`.
+- Verifica que la tercera pérdida no reencola la tarea: CAYU la deja `CANCELLED`, conserva `restart_count=2`, registra evidencia con prefijo `restart-limit-reached:` y no permite un nuevo claim.
+
+Esta prueba ejercita el contrato real de reconciliación y persistencia de CAYU 0.37.0. No se presenta como una tercera prueba SIGKILL de subprocess: la pérdida de worker se simula en el store mediante lease expirado y fencing, mientras que el test existente sigue cubriendo SIGKILL real para la primera recuperación.
+
+Commit: `0b4f9b1f7e25a8700ce6f0ab72eb70d06a3c4449`.
+
+**Estado:** implementación añadida; pendiente de CI en el SHA exacto. No se declara aprobado hasta que el job `cayu-app` y el resto de gates terminen correctamente.
