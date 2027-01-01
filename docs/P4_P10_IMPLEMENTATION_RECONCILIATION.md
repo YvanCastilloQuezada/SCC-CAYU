@@ -472,3 +472,20 @@ A source review was performed against the current PR branch after the P8 branch-
 **Decision:** P7 is PARTIAL. The opportunity-worker path must not be generalized into a claim that every CAYU worker has trace and metrics coverage. Do not add a caller-supplied `traceparent` field to a task contract without first tracing the trusted SCC HTTP boundary and the existing task-enqueue/authorization path. The next implementation increment must establish the authoritative extraction point, propagate a validated W3C context through the existing task metadata or an explicitly versioned internal contract, and test the parent/child span relationship in independent processes. Add bounded outcome/duration instrumentation to the two specification workers using the existing shared metric definitions; do not add project, request, task, worker or receipt identifiers as metric labels and do not introduce a second metrics registry/service.
 
 **Required evidence before P7 closure:** multiprocess tests covering SCC HTTP extraction, contribution worker continuity, verification worker continuity, parent/child span correlation, successful and failed task outcomes, scrape/export behavior, and trace correlation through the resulting evidence/receipt. Deployment-level collector availability, retention, alerting and SLO acceptance remain separate operational evidence and cannot be inferred from loopback tests.
+
+
+## 28. P7 native specification-worker trace and metrics increment — 2027-01-01
+
+An implementation increment has been committed to the PR branch after the section-27 gap review:
+
+- Added `operations/worker_observability.py` with W3C traceparent validation, extraction of a remote parent context, capture of the current trusted context at task creation, and an optional loopback-only Prometheus server using the existing default registry.
+- Added W3C extraction to the authenticated CAYU machine-to-machine HTTP handlers for specification contribution and specification verification. Extraction occurs only after the existing bearer-token check. Trace metadata is explicitly correlation-only and does not alter authorization.
+- Extended the two native specification task input schemas with an optional W3C traceparent field. The task creation functions capture the current context rather than accepting a caller-provided traceparent argument.
+- Wrapped both specification worker handlers in named OpenTelemetry spans and instrumented completed/failed outcomes and handler duration using the existing shared bounded-label Prometheus instruments.
+- Added optional loopback metrics ports: `CAYU_SPECIFICATION_WORKER_METRICS_PORT` and `CAYU_SPECIFICATION_VERIFICATION_WORKER_METRICS_PORT`. No port is opened unless its variable is configured.
+- Excluded traceparent from deterministic task identity comparisons, so a repeated enqueue of the same logical task under a different trace does not create a false idempotency conflict. The first persisted task retains its original trace parent.
+- The contribution worker removes traceparent from the specialist workflow request so correlation metadata is not passed into specialist prompt content.
+
+A focused helper test was added to verify capture/extraction and the parent trace/span relationship using an in-memory OpenTelemetry exporter. This is a unit-level contract test, not yet multiprocess evidence.
+
+**Current limitation:** this increment establishes the HTTP-to-task-to-worker propagation path for the two specification workers and adds optional per-process metrics exposition, but it does not yet prove distributed trace continuity in a real multi-process SCC/CAYU run, OTLP export/readback for these worker spans, or trace correlation embedded in specification evidence/receipts. Those tests remain required before P7 closure. CI for the evolving branch head is running; no success claim is made here.
