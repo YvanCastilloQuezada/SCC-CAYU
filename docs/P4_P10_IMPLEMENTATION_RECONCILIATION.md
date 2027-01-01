@@ -784,3 +784,31 @@ The following acceptance boundaries remain:
 7. Keep P10 NOT ASSESSED until an independent assessor samples the evidence register.
 
 No merge, production enablement, certification or full P1–P10 completion is authorized by this CI result.
+
+## 26. Legacy protection and resurrection workflow disposition — 2027-01-01
+
+### Source-level findings at the reviewed HEAD
+
+The legacy module `packages/opc_agents/src/opc_agents/protected_resurrection_workflow.py` is not a real protected recovery implementation:
+
+- `_validate_repository()` returns `True` unconditionally.
+- `_snapshot_workspace()` records file modification timestamps only; it does not preserve file bytes, metadata, deleted-file state or a content digest.
+- `_rollback()` only detects changed files and appends their paths to `restored_files`; it does not restore content. It nevertheless returns `success: True`.
+- The workflow's phase 4 records a synthetic audit change with literal `old_hash` and `new_hash`; it does not perform the repository update described by the workflow.
+- Its security orchestrator creates an ephemeral audit secret when none is provided and writes decision JSON without cross-process locking or atomic replacement.
+- The adjacent `SecurityGuard` evaluates blocked command patterns against the operation name, not a structured command payload. It is not a command sandbox, and its in-memory rate/violation state is not a cross-process security control.
+
+### Disposition
+
+These modules are **legacy, non-authoritative and not acceptable as production security or rollback controls**. They must not be called by the SCC authorization path, CAYU dispatch, native worker, or any execution acceptance gate. SCC remains the only governance authority; the legacy classes cannot grant permission or override an SCC decision.
+
+A repository search for the workflow class and its module name did not return a supported runtime caller in the indexed code results. Because GitHub code search indexing is not a complete proof of absence, this is not sufficient grounds to delete the files blindly. Until a complete repository-wide caller inventory is available, preserve the source for compatibility but label it deprecated/unsupported in architecture and operator documentation. Do not add tests that imply the fake rollback is valid, and do not count these modules toward P5 or P4 acceptance.
+
+If the project later elects to retain a rollback capability, it must be implemented as a separate, explicit contract over the canonical repository/worktree and must restore content, deletions, file modes and relevant metadata from a verified content-addressed checkpoint. It must reject path traversal and symlink escapes, verify the repository identity and baseline, and prove restoration after injected partial failure. It must not be represented as SCC authorization or as a second governance engine.
+
+### Acceptance impact
+
+- P5 remains PARTIAL; the legacy orchestrator and guard do not satisfy Zero Trust controls.
+- P4 remains BLOCKED/PARTIAL; the legacy resurrection workflow does not satisfy active recovery, durable fencing or rollback.
+- No new parallel protection subsystem is introduced.
+- Deletion is deferred until a complete caller and import inventory proves it is safe; unsupported behavior is explicitly excluded from acceptance meanwhile.
