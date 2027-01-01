@@ -323,3 +323,19 @@ The recovery half of the test deliberately does not expect another completed-han
 **Validation status:** the test change is committed, but it has not yet been executed locally or by a completed CI run at its resulting HEAD. Do not report live scrape acceptance until the CAYU test job passes on the exact HEAD and the assertion is confirmed. This test covers the successful handler outcome only; a real independent-worker failure scrape and retry/reconciliation metrics remain open.
 
 **OTLP remains separate:** `OpenTelemetryEventSink.from_environment()` is the existing CAYU export path. This change does not configure an OTLP receiver or assert collector readback, trace parent-child continuity, or receipt-to-reconciliation span correlation. P7 remains PARTIAL.
+
+
+## 19. P7 OTLP export/readback and exact-HEAD CI acceptance — 2027-01-01
+
+**Validated commit:** `b8d515d8ea96318bc306e9c795e38bc7005c764d` (PR #82 head; still open and Draft).
+
+The existing three-process governed opportunity E2E now runs a loopback OTLP HTTP/protobuf receiver and configures the existing CAYU `OpenTelemetryEventSink.from_environment()` path through standard OTEL environment variables. After the native worker process shuts down, the test reads the exported OTLP `ExportTraceServiceRequest` and asserts both the expected W3C trace ID and the expected parent span ID. The test uses the existing `ThreeProcessHarness`; it does not introduce a second worker, provider, or runtime.
+
+The exact-HEAD GitHub Actions runs completed successfully:
+- Tests: run `53091168101`; jobs `scc_governance`, `cayu-app`, `scc-container`, and `opc_agents`: success.
+- Security checks: run `53091168082`; SAST and locked dependency audit: success.
+- P8 Continuous Quality Gates: run `53091168114`; static quality/prompt-contract tests and SBOM generation/schema validation: success.
+
+**Accepted evidence:** CI executed the existing three-process test with an in-process loopback OTLP receiver and verified the exported trace ID and parent span ID. The same E2E includes the worker-local Prometheus scrape assertions documented in section 18.
+
+**Remaining limits:** this is not a deployment test against an independently operated OTLP Collector/Prometheus server; it does not establish production collector availability, network policy, retention, alerting, service-level objectives, full receipt-to-reconciliation span coverage, or all lifecycle failure/retry metric coverage. P7 is therefore **CI-validated for the implemented cross-process trace/export and successful worker scrape path, but operational acceptance remains partial** until external collector/deployment topology and lifecycle coverage are exercised. No production enablement or PR merge is authorized.
