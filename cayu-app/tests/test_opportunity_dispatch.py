@@ -997,3 +997,107 @@ def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path
         if first.poll() is None:
             first.kill()
             first.communicate(timeout=10)
+
+
+def test_native_opportunity_task_cancels_after_two_worker_loss_restarts(tmp_path):
+    """Exercise CAYU's durable restart cap against a real SQLite task store."""
+    from datetime import UTC, datetime, timedelta
+
+    from cayu.tasks import (
+        AbandonedTaskEvidence,
+        TaskCreate,
+        TaskStatus,
+        cancelled_at_restart_limit,
+        reconcile_abandoned_tasks,
+    )
+    from cayu.storage.sqlite import SQLiteTaskStore
+
+    class Clock:
+        def __init__(self):
+            self.value = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=1)
+
+        def __call__(self):
+            return self.value
+
+    async def exercise():
+        clock = Clock()
+        store = SQLiteTaskStore(tmp_path / "restart-limit.sqlite", ownership_clock=clock)
+        task_id = "scc-opportunity-restart-limit"
+        try:
+            await store.create_task(
+                TaskCreate(
+                    task_id=task_id,
+                    type=OPPORTUNITY_EVALUATION_TASK,
+                    restartable=True,
+                    max_restarts=2,
+                )
+            )
+
+            async def lose_worker(worker_id):
+                claimed = await store.claim_task(
+                    worker_id,
+                    TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+                    lease_seconds=60,
+                )
+                assert claimed is not None and claimed.id == task_id
+                started = await store.mark_claimed_task_execution_started(
+                    task_id,
+                    worker_id,
+                    claim_generation=claimed.claim_generation,
+                )
+                assert started.worker_id == worker_id
+                assert started.lease_expires_at is not None
+                clock.value = started.lease_expires_at + timedelta(seconds=1)
+                await store.reclaim_expired(query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK))
+                fenced = await store.load_task(task_id)
+                assert fenced is not None
+                assert fenced.status is TaskStatus.CLAIMED
+                assert fenced.status_reason == "cancellation_requested"
+                assert fenced.status_payload["error"]["code"] == "task_worker_lease_expired_after_dispatch"
+                return fenced
+
+            async def reconcile_loss():
+                return await reconcile_abandoned_tasks(
+                    store,
+                    live_worker_ids=(),
+                    validator_id="scc-cayu.worker-loss-test",
+                    validator_version="1",
+                    evidence_for=lambda _task: AbandonedTaskEvidence(
+                        evidence_id="isolated-process-loss",
+                        outcome="quiescent",
+                    ),
+                    settlement="restart",
+                    query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+                )
+
+            for expected_restart in (1, 2):
+                await lose_worker(f"lost-worker-{expected_restart}")
+                settled = await reconcile_loss()
+                assert [task.id for task in settled] == [task_id]
+                task = await store.load_task(task_id)
+                assert task is not None
+                assert task.status is TaskStatus.PENDING
+                assert task.restart_count == expected_restart
+                assert len(task.restart_history) == expected_restart
+
+            await lose_worker("lost-worker-third-attempt")
+            settled = await reconcile_loss()
+            assert [task.id for task in settled] == [task_id]
+            terminal = await store.load_task(task_id)
+            assert terminal is not None
+            assert terminal.status is TaskStatus.CANCELLED
+            assert terminal.restart_count == 2
+            assert len(terminal.restart_history) == 2
+            assert cancelled_at_restart_limit(terminal)
+            assert terminal.status_payload["cancellation_reconciliation"]["evidence"]["evidence_id"].startswith(
+                "restart-limit-reached:"
+            )
+            assert await store.claim_task(
+                "must-not-reclaim",
+                TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+                lease_seconds=60,
+            ) is None
+        finally:
+            await store.close()
+
+    asyncio.run(exercise())
