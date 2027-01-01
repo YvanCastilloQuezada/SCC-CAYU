@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **DeepSeek Harness** | ✅ Discovered & Deep-Scanned | Python Harness/CLI | Macro: 2, Micro: 18 | Orquestación de agentes y sistema de plugins Cordis |
+
 | **Agentic Project Management** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 0 | Gestión autónoma de proyectos y sprints |
 
 | **Agentic Project Management** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 0 | Gestión autónoma de proyectos y sprints |
@@ -521,6 +523,40 @@
 |--------|------|-------------------------|------------------------------------|
 | `Autonomous Sprint Management` | Core | Capacidad para que los agentes gestionen sprints, estimen esfuerzos y asignen tareas automáticamente. | CAYU delega la planificación de iteraciones a este framework. |
 | `Epic to Task Breakdown` | Feature | Descomposición automática de requisitos de alto nivel (Epics) en tareas técnicas ejecutables. | CAYU invoca este módulo al iniciar un nuevo proyecto o feature. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: DeepSeek Harness
+- **Repositorio Oficial:** [deepseek-ai/deepseek-harness](https://github.com/deepseek-ai/deepseek-harness)
+- **Ubicación Local:** `~/.local/share/deepseek-harness`
+- **Estado:** ✅ Discovered & Deep-Scanned (Nueva Ola Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Everything-is-a-Plugin Architecture` | Core | Arquitectura modular donde cada capacidad (documentos, código, tareas) es un plugin componible. | CAYU carga plugins específicos bajo demanda para extender sus habilidades. |
+| `Cordis Plugin System` | Feature | Sistema de gestión de plugins que permite la ejecución segura y aislada de herramientas externas. | CAYU invoca herramientas a través de este runtime para mantener la seguridad y el aislamiento. |
+| `fixed_zip` | Packages | Generate replayable XLSX cases using independent writers and equivalent ZIP/XML encodings. | Ver/Importar: generate.py |
+| `bundle_digest` | Packages | Build, sign and publish immutable Computer Use application generations. | Ver/Importar: build_app.py |
+| `wait_exited` | Packages | Check real LaunchServices startup failures with owned apps and no permission prompts. | Ver/Importar: startup_e2e.py |
+| `remaining` | Packages | Opt-in, read-only getState comparison on owned AppKit windows with 35 and 400 static rows. Only fix | Ver/Importar: observation_benchmark.py |
+| `check_file_panel` | Packages | Opt-in macOS integration against a disposable two-window AppKit application. Build dsh-cua-native f | Ver/Importar: e2e.py |
+| `write_json` | Packages | Opt-in macOS Blender GUI keyboard regression. Requires --blender pointing to an existing official B | Ver/Importar: blender_keyboard_e2e.py |
+| `main` | Packages | Verify nested helper extraction and concurrent launchers without granting macOS permissions. | Ver/Importar: nested_application_e2e.py |
+| `wait_for_state` | Packages | Opt-in controlled AppKit checks for cold launch, paste, selection and physical input identities. | Ver/Importar: capabilities_e2e.py |
+| `request` | Packages | JSONL admission and EOF regression without desktop observations or input. Every request is malforme | Ver/Importar: protocol_e2e.py |
+| `main` | Packages | Discover, capture and operate an owned nonactivating floating panel on macOS. | Ver/Importar: floating_windows_e2e.py |
+| `main` | Packages | Verify independent helper responsibility across nested GUI launchers and helper reuse; no TCC grants | Ver/Importar: launcher_identity_e2e.py |
+| `Connection` | Packages | Shared helper process lifetime, scoped handles and request-local screenshot deadlines. Uses an owne | Ver/Importar: shared_helper_e2e.py |
+| `payload` | Packages | Opt-in macOS text-input comparison on fresh owned Blender Text Editors. Run after other desktop aut | Ver/Importar: text_input_benchmark.py |
+| `main` | Packages | Compare listActions with direct AX reads and use getActionSchema to operate the listed controls. | Ver/Importar: action_inventory_e2e.py |
+| `main` | Packages | Opt-in native CUA check against an isolated Electron/Chromium application. Pass --electron /absolut | Ver/Importar: electron_e2e.py |
+| `arguments` | Packages | Blender-side observer for an owned Text Editor keyboard regression. Only initialization writes Text | Ver/Importar: blender_keyboard_fixture.py |
+| `main` | Packages | Verify bundle and executable-path consent, optionally with fixture-only GUI operations. | Ver/Importar: application_consent_e2e.py |
+| `focus_fixture` | Packages | Opt-in AX-present -> AXless -> AX-present window regression; requires an unlocked Mac. Build the he | Ver/Importar: axless_e2e.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
