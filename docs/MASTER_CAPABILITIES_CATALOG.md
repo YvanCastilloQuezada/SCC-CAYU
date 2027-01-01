@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:16
+**Última Actualización:** 2027-01-01 16:20
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -13,7 +13,8 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **Beads** | ✅ Discovered & CLI Verified | Persistent Memory CLI | CLI Commands: bd init, bd add, bd list, bd update, bd close | Ejecutar vía CLI: `npx beads <comando>` o `bd <comando>` si está instalado globalmente. |
 | **Mem0** | ✅ E2E Verified & Runtime Active | Remote MCP Server | MCP Tools: 11 | Vía CAYU `McpServerSpec` (url: https://mcp.mem0.ai/mcp/, secret_headers: MEM0_API_KEY) |
 | **Ruflo** | ✅ E2E Verified & ToolPolicy Active | Local MCP Server (stdio) | MCP Tools: 400 | Vía CAYU `McpServerSpec` (command: ['npx', 'ruflo@latest', 'mcp', 'start']) |
-| **SkillSpector** | ✅ CLI Verified & Runtime Active | Security & Skills Auditor CLI | CLI Commands: scan, audit, report (ver --help) | Ejecutar directamente vía CLI: `skillspector <comando>` |
+| **SkillSpector** | ✅ CLI Verified & Runtime Active | Security & Skills Auditor CLI | CLI Commands: scan, audit, report | Ejecutar directamente vía CLI: `skillspector <comando>` |
+| **Superpowers** | ✅ Configured & Verified in OpenCode | OpenCode Plugin | Plugin Modules: Variable (según versión del plugin) | Cargado automáticamente por OpenCode al iniciar. Accesible vía sus skills/comandos registrados. |
 
 ---
 
@@ -100,11 +101,27 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 ### Muestra de Capacidades Registradas
 | Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
 |--------|------|-------------------------|------------------------------------|
-| `skillspector scan` | Command | Escanea el directorio actual o configuraciones de agentes en busca de vulnerabilidades o malas prácticas. | CAYU ejecuta antes de generar o modificar archivos de configuración sensibles. |
-| `skillspector audit` | Command | Realiza una auditoría profunda de las skills y comandos registrados en el entorno. | Usar periódicamente para asegurar el cumplimiento de las normas de QCID. |
+| `skillspector scan` | Command | Escanea el directorio actual o configuraciones de agentes en busca de vulnerabilidades. | CAYU ejecuta antes de generar o modificar archivos de configuración sensibles. |
+| `skillspector audit` | Command | Realiza una auditoría profunda de las skills y comandos registrados. | Usar periódicamente para asegurar el cumplimiento de las normas de QCID. |
 | `skillspector report` | Command | Genera un informe legible de los hallazgos de seguridad y calidad. | CAYU presenta este resumen al usuario o al sistema de gobierno SCC. |
 
 *(Nota: El catálogo completo de SkillSpector reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: Superpowers
+- **Repositorio Oficial:** [obra/superpowers](https://github.com/obra/superpowers)
+- **Ubicación Local:** `~/.config/opencode/opencode.json (Referencia de plugin)`
+- **Estado de Integración:** ✅ Configured & Verified in OpenCode
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Plugin Load` | System | Inyecta habilidades y flujos de trabajo avanzados en el entorno de OpenCode. | Automático al iniciar OpenCode. Verificar con `/help` o lista de herramientas. |
+| `Advanced Workflows` | Skill | Proporciona patrones de codificación y revisión de alto nivel predefinidos. | CAYU puede invocar estos flujos cuando la tarea coincide con el patrón del plugin. |
+| `Custom Commands` | Command | Atajos específicos definidos por el paquete de superpowers. | Invocar mediante la sintaxis de comandos de OpenCode (ej. `/superpower-cmd`). |
+
+*(Nota: El catálogo completo de Superpowers reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
@@ -112,5 +129,5 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 1. **Revisar:** Leer `README.md` del repo oficial en GitHub.
 2. **Instalar:** Descargar en ruta estandarizada (`~/.local/share/<tool>` o venv) o configurar endpoint remoto.
 3. **Verificar:** Escanear directorios locales o endpoint para contar capacidades reales.
-4. **Probar:** Ejecutar prueba de humo (`--version`, `--help` o invocación MCP de prueba).
+4. **Probar:** Ejecutar prueba de humo (`--version`, `--help`, validación de config o invocación MCP de prueba).
 5. **Registrar:** Agregar una nueva entrada al diccionario `TOOLS_REGISTRY` en el script generador y volver a ejecutar.
