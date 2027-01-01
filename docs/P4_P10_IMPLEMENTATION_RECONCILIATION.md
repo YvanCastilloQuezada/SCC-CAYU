@@ -301,3 +301,14 @@ Set `CAYU_WORKER_METRICS_PORT` to an available port in the worker process enviro
 The metrics implementation has not yet been observed from a running independent worker process or collected by Prometheus. No scrape evidence, metric baseline, SLO or production readiness is claimed. Exact-head CI must include the worker metrics tests and all CAYU ArtifactStore tests.
 
 **Status: P7 PARTIAL.** Worker-side metric instrumentation and a loopback scrape seam are implemented; real process scrape, collector readback, cross-process trace observation and lifecycle-wide failure/retry/reconciliation metrics remain open.
+
+
+## 18. P7 live worker scrape added to the existing three-process E2E — 2027-01-01
+
+The existing governed E2E in `cayu-app/tests/test_opportunity_e2e_support.py` now allocates a per-run loopback metrics port, passes it as `CAYU_WORKER_METRICS_PORT` to the independent native worker, and scrapes `http://127.0.0.1:<port>/metrics` after the governed dispatch has completed. The test asserts the worker's bounded `completed` attempt counter and histogram observation count. This uses the existing `ThreeProcessHarness` and worker-local Prometheus server; it creates no second harness, metrics registry, HTTP-process proxy, or runtime.
+
+The recovery half of the test deliberately does not expect another completed-handler observation: exact replay of an already completed task must not execute the task a second time. The first process's scrape is the evidence target for the nominal execution.
+
+**Validation status:** the test change is committed, but it has not yet been executed locally or by a completed CI run at its resulting HEAD. Do not report live scrape acceptance until the CAYU test job passes on the exact HEAD and the assertion is confirmed. This test covers the successful handler outcome only; a real independent-worker failure scrape and retry/reconciliation metrics remain open.
+
+**OTLP remains separate:** `OpenTelemetryEventSink.from_environment()` is the existing CAYU export path. This change does not configure an OTLP receiver or assert collector readback, trace parent-child continuity, or receipt-to-reconciliation span correlation. P7 remains PARTIAL.
