@@ -884,6 +884,7 @@ def create_app(
                         and path.endswith(("/claim", "/claim-submission-recovery", "/submission-started", "/runtime-submission"))
                     )
                 )
+                )
             ):
                 is_worker_transition = (
                     method == "GET" and path.endswith("/trace-context")
