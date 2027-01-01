@@ -11,6 +11,9 @@ from operations.opportunity_worker import (
     require_opportunity_runtime,
 )
 
+TRACEPARENT = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+EXPECTED_TRACE_ID = int("4bf92f3577b34da6a3ce929d0e0e4736", 16)
+
 
 class FakeAuthorizationAdapter:
     def __init__(self):
@@ -18,7 +21,7 @@ class FakeAuthorizationAdapter:
 
     def get_trace_context(self, dispatch_intent_id):
         assert dispatch_intent_id == "intent-1"
-        return None
+        return TRACEPARENT
 
     def verify(self, request):
         self.calls.append(dict(request))
@@ -36,6 +39,7 @@ class FakeAuthorizationAdapter:
 
 class FakeWorkflow:
     instances = []
+    observed_trace_id = None
 
     def __init__(self, app, **kwargs):
         self.app = app
@@ -43,6 +47,11 @@ class FakeWorkflow:
         self.__class__.instances.append(self)
 
     async def execute(self, session_id):
+        from opentelemetry import trace
+
+        self.__class__.observed_trace_id = (
+            trace.get_current_span().get_span_context().trace_id
+        )
         yield SimpleNamespace(
             type="workflow.completed",
             payload={
@@ -94,6 +103,7 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
         ) as complete:
             await handler(app, task, "worker-1")
             workflow = FakeWorkflow.instances[-1]
+            assert FakeWorkflow.observed_trace_id == EXPECTED_TRACE_ID
             assert adapter.calls[0]["task_id"] == "cayu-task-1"
             assert workflow.kwargs["request"]["scc_task_id"] == "scc-task-1"
             assert workflow.kwargs["artifact_store"] is artifact_store
