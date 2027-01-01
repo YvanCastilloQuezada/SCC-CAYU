@@ -588,3 +588,26 @@ P7 remains **PARTIAL**. Verified now: contribution/verification task-context cap
 Do not infer process aggregation of the default Prometheus registry. Each worker's endpoint remains process-local and must be scraped accordingly. No second telemetry backend or registry is introduced.
 
 PR #82 remains open and Draft. No merge, production enablement or certification claim is made.
+
+
+## 32. Reconciliación de evidencia OTLP multiproceso existente — 2027-01-01
+
+La revisión del código actual corrige una omisión del apartado 31: **ya existe** una prueba real de exportación OTLP y readback protobuf en un ciclo multiproceso SCC → CAYU → worker. Está en `cayu-app/tests/test_opportunity_e2e_support.py::test_three_process_governed_dispatch_executes_worker_and_reconciles`.
+
+La prueba:
+
+- Levanta un receptor OTLP HTTP de prueba en loopback y configura el proceso CAYU con `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf`, `OTEL_TRACES_EXPORTER=otlp` y el endpoint temporal.
+- Ejecuta SCC HTTP, CAYU HTTP y el worker en procesos independientes mediante `ThreeProcessHarness`.
+- Inyecta un traceparent W3C conocido en el ciclo gobernado.
+- Decodifica el payload real `ExportTraceServiceRequest` recibido y comprueba que existe un span exportado con el trace ID esperado y el parent span ID esperado.
+- Comprueba además el resultado de dispatch/reconciliación y el endpoint de métricas del worker.
+
+Por tanto, no corresponde volver a implementar un receptor OTLP genérico ni duplicar esta prueba. La limitación es de **alcance**: esa evidencia cubre el worker del flujo de oportunidad gobernada; no demuestra por sí sola que el nuevo worker independiente de verificación de especificaciones exporte su propio span OTLP, ni que la contribución de especificaciones tenga paridad multiproceso equivalente.
+
+### Estado P7 reconciliado
+
+- **Demostrado:** continuidad de trace ID y parent span ID a través de un worker real independiente del flujo de oportunidad; exportación OTLP HTTP/protobuf y readback del payload; métricas locales del worker.
+- **Demostrado en otro flujo:** worker independiente de verificación de especificaciones, persistencia de evidencia, readback de ArtifactStore y scrape de métricas locales.
+- **Pendiente:** prueba OTLP específica del worker de verificación; prueba multiproceso equivalente para el worker de contribución; correlación durable explícita del trace ID/span ID con evidencia, reconciliación y receipt; assertions de métricas de fallo/reintento; aceptación operativa de collector, retención, alertas y SLO.
+
+La prueba OTLP ya existente debe conservarse como evidencia canónica. Cualquier ampliación debe reutilizar su patrón y el harness existente, sin crear un segundo backend, registry ni proceso de prueba paralelo. El estado P7 continúa **PARTIAL** hasta cerrar los puntos pendientes.
