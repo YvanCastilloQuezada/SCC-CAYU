@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Arete AI Skills** | ✅ Discovered & Deep-Scanned | Skills Library | Macro: 2, Micro: 18 | Biblioteca curada de skills y prompts estructurados |
+
 | **Arete Argus Overview** | ✅ Discovered & Deep-Scanned | Typescript Dashboard/Observability | Macro: 2, Micro: 2 | Monitorización en tiempo real y salud del ecosistema |
 
 | **Arete Evals** | ✅ Discovered & Deep-Scanned | Python Evaluation Framework | Macro: 2, Micro: 4 | Benchmarking automatizado y métricas de calidad QCID |
@@ -710,6 +712,53 @@
 | `Real-time Governance Monitoring` | Feature | Monitorización en vivo del cumplimiento de las reglas QCID y detección de anomalías en la ejecución. | CAYU recibe alertas o consulta este módulo para auditar el comportamiento de sus sub-agentes. |
 | `bar` | Docs | Componente/módulo en docs/ | Ver: ux-report-v33.md |
 | `WindowInfo` | Docs | Componente/módulo en docs/ | Ver: API.md |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Arete AI Skills
+- **Repositorio Oficial:** [AreteDriver/ai-skills](https://github.com/AreteDriver/ai-skills)
+- **Ubicación Local:** `~/.local/share/ai-skills`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Gobernanza Arete)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Curated Skill Library` | Core | Colección curada de habilidades, plantillas de prompts y flujos de trabajo reutilizables para agentes de IA. | CAYU carga estas skills bajo demanda para tareas específicas de redacción, análisis o estrategia. |
+| `Domain-Specific Workflows` | Feature | Flujos de trabajo especializados listos para ser invocados según el contexto. | CAYU selecciona el workflow adecuado para optimizar la calidad de la respuesta. |
+| `Multi-Agent Supervisor Orchestration` | Prompts | Skill/plantilla en prompts/ | Cargar desde: multi-agent-supervisor.md |
+| `Linux Certification Mentor` | Prompts | Skill/plantilla en prompts/ | Cargar desde: linux-certification-mentor.md |
+| `Development Prompt Collection
+
+Battle-tested promp` | Prompts | Skill/plantilla en prompts/ | Cargar desde: development-collection.md |
+| `EVE Rebellion Rust Rewrite` | Prompts | = | Cargar desde: eve-rebellion-rust-rewrite.md |
+| `Enterprise Workflow Automation Design` | Prompts | Skill/plantilla en prompts/ | Cargar desde: workflow-automation-design.md |
+| `Senior Software Engineer Persona` | Prompts | Skill/plantilla en prompts/ | Cargar desde: senior-software-engineer.md |
+| `EVE Online ESI Integration` | Prompts | Skill/plantilla en prompts/ | Cargar desde: eve-esi-integration.md |
+| `conductor
+version` | Workflows | Context-driven development workflow — interactive setup, spec generation, TDD implementation with ch | Cargar desde: SKILL.md |
+| `agent-pipeline
+version` | Workflows | Automated Issue-to-PR-to-Merge pipeline using GitHub Actions and AI agents with review loops | Cargar desde: SKILL.md |
+| `specification
+description` | Workflows | Specification-mode prompt scaffold. Use when the decision is made and you need a buildable, testable | Cargar desde: SKILL.md |
+| `session-start
+version` | Workflows | Session bootstrap workflow — audits project context, suggests session template, checks service healt | Cargar desde: SKILL.md |
+| `goal
+description` | Workflows | Manage the build-mode goal-loop — set, inspect, pause, resume, extend, or clear a durable build obje | Cargar desde: SKILL.md |
+| `exploration
+description` | Workflows | Exploration-mode prompt scaffold. Use when the option space isn't mapped yet — generate distinct alt | Cargar desde: SKILL.md |
+| `feature-implementation
+version` | Workflows | End-to-end feature implementation workflow using WHY/WHAT/HOW framework — from requirements through  | Cargar desde: SKILL.md |
+| `production
+description` | Workflows | Production-mode prompt scaffold. Use when the decision is made and spec is clear — produce the final | Cargar desde: SKILL.md |
+| `feature-pipeline
+version` | Workflows | Multi-phase feature development with checkpoint gates, parallel agent streams, and phased artifact o | Cargar desde: SKILL.md |
+| `evaluation
+description` | Workflows | Evaluation-mode prompt scaffold. Use when you have candidates (options, outputs, PRs, copy variants, | Cargar desde: SKILL.md |
+| `context-mapper
+version` | Workflows | Pre-execution context mapping phase inspired by Blitzy — maps codebase structure, identifies depende | Cargar desde: SKILL.md |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
