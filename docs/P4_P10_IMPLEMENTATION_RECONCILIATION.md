@@ -836,3 +836,8 @@ A negative verifier test rejects all-zero W3C trace and parent IDs. The test and
 **Disposition:** SCC-side validation and digest binding implemented; end-to-end persistence/readback of trace linkage through a real multiprocess reconciliation run remains to be demonstrated. P7 remains PARTIAL.
 
 **Commits:** `3255dcf7703ca4bbe9c320e2c923946b769c9e8c`, `3738cb15ee4b1cfe25492a52ae4d089d22d0403f`.
+
+
+The SCC verifier coverage now includes both a negative case for an all-zero W3C trace/parent ID and a positive binding check: changing a valid worker trace context changes the canonical evidence digest. This confirms the trace context is not merely accepted as an unverified side field; when supplied, it is included in the evidence commitment. The digest remains the existing SCC reconciliation evidence digest, not a new persistence mechanism.
+
+**Additional test commit:** `3ad9e55e952a9957873b2983d260ca1750a45274`.
