@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import sys
+import traceback
 from pathlib import Path
 
 from cayu import CayuApp
@@ -15,7 +16,7 @@ from operations.opportunity_tasks import (
 
 
 async def main() -> None:
-    database, ready_path, mode = sys.argv[1:]
+    database, ready_path, mode = sys.argv[1:4]
     store = SQLiteTaskStore(database)
     app = CayuApp(task_store=store, enable_logging=False)
     register_opportunity_evaluation_task_type(app)
@@ -65,4 +66,8 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    try:
+        asyncio.run(main())
+    except BaseException:
+        Path(sys.argv[2] + ".error").write_text(traceback.format_exc(), encoding="utf-8")
+        raise
