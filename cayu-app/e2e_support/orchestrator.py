@@ -461,13 +461,15 @@ def post_exact_request_with_recovery(
         return http_json(
             "POST", url, body=payload, bearer_token=bearer_token,
             user_authorization_token=user_authorization_token,
-            traceparent=traceparent, timeout=timeout,
+            **({} if traceparent is None else {"traceparent": traceparent}),
+            timeout=timeout,
         )
     except (OSError, TimeoutError, urllib.error.URLError):
         return http_json(
             "POST", url, body=payload, bearer_token=bearer_token,
             user_authorization_token=user_authorization_token,
-            traceparent=traceparent, timeout=timeout,
+            **({} if traceparent is None else {"traceparent": traceparent}),
+            timeout=timeout,
         )
 
 
@@ -541,7 +543,8 @@ def run_scc_governed_opportunity_http_cycle(
     replay_status, replay = http_json(
         "POST", dispatch_url, body=dispatch_payload,
         bearer_token=scc_token, user_authorization_token=scc_user_token,
-        traceparent=traceparent, timeout=20.0,
+        **({} if traceparent is None else {"traceparent": traceparent}),
+        timeout=20.0,
     )
     if replay_status != 202 or replay.get("status") != "SUBMITTED":
         raise E2EProcessError(
