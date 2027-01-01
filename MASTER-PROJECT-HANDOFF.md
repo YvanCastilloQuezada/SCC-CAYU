@@ -4067,3 +4067,19 @@ Package coverage artifacts were retained:
 - CAYU SHA-256: `309193452879434ac2d2a5aa2f8355074d6b36fd0843aad88b9a930cf02fe9bc`.
 
 Coverage report generation and retention are proven; the actual report values, exclusions and baseline have not yet been reviewed, so no coverage percentage or threshold is claimed. P8 remains PARTIAL pending that analysis and a documented secret-scan exception policy. PR remains open and Draft; no merge or production enablement.
+
+
+### 2027-01-01 — P8 exact-HEAD CI and first coverage baseline measured
+
+PR #82 head `2cb935bd124728b9d7a4bd25d414fdc653073477` completed all three workflows successfully:
+- Tests run `53105805199`: all four jobs passed (OPC Agents, SCC governance, CAYU pytest + ArtifactStore, SCC container build/liveness).
+- P8 Quality run `53105805189`: static/prompt-contract tests and CycloneDX SBOM generation/schema validation passed.
+- Security run `53105805230`: Gitleaks full-history scan, Bandit and locked dependency audit passed.
+
+The retained XML reports were downloaded and parsed:
+- OPC Agents: 8,804/11,364 lines = **77.47%**; artifact SHA-256 `06e7f2870430e6814cfe7eaa68a8c47bb7bb2dc0de474d5a179a92241f212c76`.
+- SCC governance: 11,689/14,628 lines = **79.91%**; artifact SHA-256 `896890ca5467a0b9822136175b8a46f0535b0686ab78a218329596d0f85d543e`.
+- CAYU: 1,967/2,574 lines = **76.42%**; artifact SHA-256 `d7c33db251c981c659587a81e8c554d38a2431e0780a040df1efd8816df03ce0`.
+
+These are initial line-coverage baselines only. Branch coverage is not measured in these reports. Lower-coverage areas include OPC `protection` (49.75%) and `security` (62.79%), and CAYU `operations` (72.44%). No regression threshold has been set; module scope, exclusions and risk-based targets require review. Gitleaks passed on this exact SHA. P8 remains PARTIAL pending coverage policy and documented secret-scan exception handling. PR remains open and Draft; no merge or production enablement.
+
