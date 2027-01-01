@@ -7,6 +7,7 @@ from opc_agents.canonical_route_a_adapter import (
     CanonicalRouteAEvidence,
     adapt_canonical_route_a_phase,
     canonical_route_a_bindings,
+    link_canonical_route_a_chain,
     resolve_canonical_route_a_decision,
     validate_canonical_route_a_chain,
 )
@@ -194,7 +195,7 @@ def test_a6_scc_resolution_rejects_wrong_digest_and_unauthorized_principal(tmp_p
 
 
 def _chain(project_id: str = "PRJ-1", request_id: str = "REQ-1"):
-    return tuple(
+    phases = tuple(
         CanonicalRouteAEvidence(
             project_id=project_id, request_id=request_id, stage=stage,
             phase_id=canonical_route_a(stage).phase_id,
@@ -204,6 +205,7 @@ def _chain(project_id: str = "PRJ-1", request_id: str = "REQ-1"):
         )
         for stage in range(1, 8)
     )
+    return link_canonical_route_a_chain(phases)
 
 
 def test_a1_a7_chain_requires_complete_order_and_common_scope() -> None:
@@ -226,3 +228,23 @@ def test_a1_a7_chain_requires_complete_order_and_common_scope() -> None:
 def test_a1_a7_chain_rejects_unassigned_project_scope() -> None:
     with pytest.raises(CanonicalRouteAAdapterError, match="project scope must be bound"):
         validate_canonical_route_a_chain(_chain(project_id="UNASSIGNED"))
+
+
+def test_a1_a7_chain_rejects_missing_or_mismatched_predecessor_digest() -> None:
+    phases = _chain()
+    missing_link = (*phases[:3], CanonicalRouteAEvidence(
+        project_id=phases[3].project_id, request_id=phases[3].request_id,
+        stage=4, phase_id=phases[3].phase_id, source_contract=phases[3].source_contract,
+        evidence_digest=phases[3].evidence_digest, evidence=phases[3].evidence,
+    ), *phases[4:])
+    with pytest.raises(CanonicalRouteAAdapterError, match="predecessor evidence digest"):
+        validate_canonical_route_a_chain(missing_link)
+
+    wrong_link = (*phases[:4], CanonicalRouteAEvidence(
+        project_id=phases[4].project_id, request_id=phases[4].request_id,
+        stage=5, phase_id=phases[4].phase_id, source_contract=phases[4].source_contract,
+        evidence_digest=phases[4].evidence_digest, evidence=phases[4].evidence,
+        predecessor_evidence_digest="f" * 64,
+    ), *phases[5:])
+    with pytest.raises(CanonicalRouteAAdapterError, match="predecessor evidence digest"):
+        validate_canonical_route_a_chain(wrong_link)
