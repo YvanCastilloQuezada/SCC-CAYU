@@ -39,7 +39,7 @@ class _HealthHandler(http.server.BaseHTTPRequestHandler):
 
 
 def test_verification_worker_executes_in_independent_process_and_persists_readback(
-    tmp_path,
+    tmp_path, monkeypatch,
 ):
     """Prove task execution through a separate process and trusted local HTTPS probe."""
     cert = tmp_path / "probe-cert.pem"
@@ -102,6 +102,9 @@ def test_verification_worker_executes_in_independent_process_and_persists_readba
             }
         },
     }
+    monkeypatch.setenv("CAYU_DATABASE_URL", f"sqlite:///{database}")
+    monkeypatch.setenv("SCC_CAYU_E2E_DATA_DIR", str(data_root))
+    monkeypatch.setenv("SSL_CERT_FILE", str(cert))
     environment = os.environ.copy()
     environment.update({
         "CAYU_DATABASE_URL": f"sqlite:///{database}",
