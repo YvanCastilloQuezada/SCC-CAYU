@@ -27,6 +27,7 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from opentelemetry import context as otel_context, propagate
 
 from cayu import CayuApp
 from cayu.server.app_errors import AppErrorRoute
@@ -146,6 +147,11 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
                 status_code=503,
                 detail="SCC dispatch client is not configured correctly",
             ) from None
+        # Extract W3C context at the trusted machine HTTP boundary. This is
+        # correlation metadata only; bearer/workload authentication above
+        # remains the sole authorization mechanism.
+        parent_context = propagate.extract(dict(request.headers))
+        context_token = otel_context.attach(parent_context)
         try:
             task = await submit_opportunity_evaluation(
                 app,
@@ -170,6 +176,8 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
                 detail = f"{detail}: {str(exc)[:384]}"
             raise HTTPException(status_code=422, detail=detail) from None
+        finally:
+            otel_context.detach(context_token)
         return {
             "task_id": task.id,
             "task_type": task.type,
