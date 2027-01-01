@@ -4046,3 +4046,9 @@ PR #82 head `907712d3e79e7b29d2c664e06ef08a110c689b6b` completed all three workf
 - Security checks run `53093400425`: success.
 
 This validates the current documentation head, not production operation. P8 still lacks package-scoped coverage baselines and explicit secret scanning. P9 remains blocked at the missing deployment human-identity/session bridge. P10 remains PREPARED / NOT ASSESSED. P7 external collector/scrape topology and full failure/retry/receipt correlation remain unproven. PR remains open and Draft; no merge or production enablement.
+
+### 2027-01-01 — P8 coverage and secret-scan gates added
+
+The existing package test jobs now emit retained, package-scoped coverage reports for OPC Agents, SCC governance and CAYU. The initial runs will establish measured data only; no coverage threshold is asserted until the reports, exclusions and baseline are reviewed. Security workflow now includes full-history Gitleaks scanning with PR comments disabled. Commits: `95f744c61cd523ad63272db70bc01155a650f993` and `7bf075269b9dad9515c63a62f9a8594d73883699`.
+
+The new jobs have not yet passed on their resulting HEAD. Do not report secret-scan cleanliness or coverage baseline until exact-SHA artifacts and workflow results are inspected. Confirmed secret findings require credential rotation/revocation. P8 remains PARTIAL pending validation and baseline review.
