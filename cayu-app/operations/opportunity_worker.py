@@ -16,7 +16,6 @@ from typing import Any
 from cayu import CayuApp
 from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
 from opentelemetry import context as otel_context, propagate, trace
-from prometheus_client import start_http_server
 
 from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizationError
@@ -29,6 +28,11 @@ from agents.opportunity_gpu_registration import preflight_opportunity_gpu_target
 from operations.opportunity_tasks import (
     OPPORTUNITY_EVALUATION_TASK,
     OPPORTUNITY_TASK_MAX_RESTARTS,
+)
+from operations.worker_observability import (
+    attach_remote_traceparent,
+    start_loopback_worker_metrics_server,
+    worker_tracer_for,
 )
 
 # --- Phase 0-5 hardening imports ---
@@ -197,13 +201,15 @@ def opportunity_task_handler(
         attached_context = None
         if traceparent_value is not None:
             attached_context = otel_context.attach(
-                propagate.extract({"traceparent": traceparent_value})
+                attach_remote_traceparent(traceparent_value)
             )
         completion: dict[str, Any] | None = None
         try:
             # The SCC trace context is the remote parent. Create a real worker span
             # beneath it so CAYU execution is visible as a distinct process segment.
-            with trace.get_tracer("scc-cayu.opportunity-worker").start_as_current_span(
+            with worker_tracer_for(
+                current_app, "scc-cayu.opportunity-worker"
+            ).start_as_current_span(
                 "cayu.opportunity.workflow",
                 attributes={
                     "cayu.task.type": task.type,
@@ -315,20 +321,16 @@ async def run_opportunity_worker(
     _worker_log("worker_polling_started", worker_id=worker_id,
                 concurrency=1, lease_seconds=LEASE_SECONDS,
                 poll_interval_seconds=POLL_INTERVAL_SECONDS)
-    metrics_server = None
-    metrics_thread = None
-    metrics_port = os.environ.get("CAYU_WORKER_METRICS_PORT", "").strip()
-    if metrics_port:
-        try:
-            port = int(metrics_port)
-        except ValueError as exc:
-            raise RuntimeError("CAYU_WORKER_METRICS_PORT must be an integer") from exc
-        if not 1 <= port <= 65535:
-            raise RuntimeError("CAYU_WORKER_METRICS_PORT must be between 1 and 65535")
-        # Loopback-only by default: a local Prometheus agent/sidecar can scrape
-        # this worker process without exposing metrics on the public service edge.
-        metrics_server, metrics_thread = start_http_server(port, addr="127.0.0.1")
-        _worker_log("worker_metrics_started", host="127.0.0.1", port=port)
+    metrics_server, metrics_thread = start_loopback_worker_metrics_server(
+        os.environ.get("CAYU_WORKER_METRICS_PORT"),
+        setting_name="CAYU_WORKER_METRICS_PORT",
+    )
+    if metrics_server is not None:
+        _worker_log(
+            "worker_metrics_started",
+            host="127.0.0.1",
+            port=os.environ.get("CAYU_WORKER_METRICS_PORT", "").strip(),
+        )
 
     try:
         completed = await run_task_worker(
