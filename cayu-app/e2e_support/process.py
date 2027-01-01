@@ -94,6 +94,51 @@ async def run_native_specification_worker() -> None:
 
 
 
+async def run_native_specification_verification_worker() -> None:
+    """Run the native verification worker with process-trusted probe configuration."""
+    import os
+    from operations.specification_verification_worker import (
+        _run_specification_verification_worker,
+    )
+    from opc_agents.specification_test_cases import (
+        build_service_contract_runner_registry_from_environment,
+    )
+
+    app = _build_app()
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for signum in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(signum, stop.set)
+        except NotImplementedError:
+            pass
+    marker_value = os.environ.get(
+        "SCC_CAYU_E2E_SPECIFICATION_VERIFICATION_WORKER_READY_FILE", ""
+    ).strip()
+    if not marker_value:
+        raise RuntimeError(
+            "SCC_CAYU_E2E_SPECIFICATION_VERIFICATION_WORKER_READY_FILE is required"
+        )
+    marker = Path(marker_value).expanduser().resolve()
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        if app.task_store is None:
+            raise RuntimeError("verification worker task store is unavailable")
+        # Runner definitions are loaded only from the worker process environment;
+        # task input can select an ID but cannot supply URL, method or probe data.
+        registry = build_service_contract_runner_registry_from_environment()
+        if not registry.runner_ids():
+            raise RuntimeError("verification worker has no trusted runners")
+        marker.write_text("ready\\n", encoding="utf-8")
+        await _run_specification_verification_worker(app, stop, registry=registry)
+    finally:
+        close = getattr(app, "close", None)
+        if callable(close):
+            result: Any = close()
+            if asyncio.iscoroutine(result):
+                await result
+
+
 def serve_scc(*, host: str, port: int) -> None:
     """Run the actual SCC WSGI deployment against its configured SQLite file."""
     from socketserver import ThreadingMixIn
@@ -113,7 +158,7 @@ def serve_scc(*, host: str, port: int) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="SCC-CAYU E2E process entrypoint")
-    parser.add_argument("role", choices=("scc-http", "cayu-http", "cayu-worker", "cayu-specification-worker"))
+    parser.add_argument("role", choices=("scc-http", "cayu-http", "cayu-worker", "cayu-specification-worker", "cayu-specification-verification-worker"))
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
@@ -123,8 +168,10 @@ def main() -> None:
         serve_cayu(host=args.host, port=args.port)
     elif args.role == "cayu-worker":
         asyncio.run(run_native_worker())
-    else:
+    elif args.role == "cayu-specification-worker":
         asyncio.run(run_native_specification_worker())
+    else:
+        asyncio.run(run_native_specification_verification_worker())
 
 
 if __name__ == "__main__":
