@@ -403,7 +403,7 @@ def test_handler_classifies_failures_with_bounded_metric_labels():
     cases = (
         (SCCAuthorizationError("denied"), "authorization_denied"),
         (SecurityGateError("blocked"), "security_rejected"),
-        (ValueError("invalid task"), "task_contract_error"),
+        (ValueError("invalid task"), "validation_error"),
         (RuntimeError("store unavailable"), "execution_or_persistence_error"),
     )
 
