@@ -15,6 +15,7 @@ from opc_agents.impact_artifacts import (
     verify_impact_assessment_independently,
     require_impact_assessment_independent_pass,
 )
+from scc_core.errors import NotFoundError, ValidationError
 from scc_core.quality_director import QualityDirectorStore
 from scc_core.store import SQLiteStore
 
@@ -142,7 +143,7 @@ def test_p3_requires_independent_qcid_pass_for_acceptance(tmp_path):
         record = record_impact_assessment_qcid(
             quality, assessment, publication, assessor_id="p3-author",
         )
-        with pytest.raises(Exception):
+        with pytest.raises(NotFoundError, match="Exact independent QCID verification"):
             require_impact_assessment_independent_pass(
                 quality, record, publication, verifier_id="p3-reviewer",
             )
@@ -157,7 +158,7 @@ def test_p3_requires_independent_qcid_pass_for_acceptance(tmp_path):
         )
         assert accepted["result"] == "PASS"
         assert accepted["artifact_digest"] == assessment.digest_sha256
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError, match="Independent verifier must differ"):
             verify_impact_assessment_independently(
                 quality, record, publication,
                 verifier_id="p3-author", result="PASS",
