@@ -21,6 +21,7 @@ from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizationError
 from opc_agents.telemetry.metrics import (
     cayu_worker_task_duration_seconds,
+    cayu_worker_task_failures_total,
     cayu_worker_tasks_total,
 )
 
@@ -283,11 +284,27 @@ def opportunity_task_handler(
     async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
         started_at = time.monotonic()
         outcome = "failed"
+        failure_class = "execution_or_persistence_error"
         try:
             await _handle(current_app, task, worker_id)
             outcome = "completed"
+        except SCCAuthorizationError:
+            failure_class = "authorization_denied"
+            raise
+        except SecurityGateError:
+            failure_class = "security_rejected"
+            raise
+        except ValueError:
+            failure_class = "task_contract_error"
+            raise
+        except Exception:
+            raise
         finally:
             cayu_worker_tasks_total.labels(outcome=outcome).inc()
+            if outcome == "failed":
+                cayu_worker_task_failures_total.labels(
+                    failure_class=failure_class
+                ).inc()
             cayu_worker_task_duration_seconds.observe(
                 max(0.0, time.monotonic() - started_at)
             )
