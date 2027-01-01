@@ -305,3 +305,17 @@ The register remains PREPARED / NOT ASSESSED. CI validates register structure on
 4. P10: keep NOT ASSESSED until P1–P9 evidence is available for independent sampling.
 
 No PR merge, production enablement, external identity provider, parallel runtime or unsupported assurance claim is authorized by this checkpoint.
+
+
+## 15. P8 exact-HEAD validation and initial coverage baseline — 2027-01-01
+
+PR #82 head `2cb935bd124728b9d7a4bd25d414fdc653073477` passed all three workflows: Tests `53105805199` (four jobs), P8 Quality `53105805189`, and Security `53105805230`. All jobs completed successfully, including CAYU pytest/ArtifactStore tests, SCC container build/liveness, static/prompt contract tests, CycloneDX SBOM schema validation, Gitleaks, Bandit and locked dependency audit.
+
+The exact-HEAD retained coverage artifacts were retrieved and parsed:
+- OPC Agents: **77.47%** line coverage (8,804/11,364).
+- SCC governance: **79.91%** (11,689/14,628).
+- CAYU app: **76.42%** (1,967/2,574).
+
+CAYU subscopes: `integrations.http` 78.19%, `integrations.http.generated` 83.58%, `operations` 72.44%. OPC subscopes include `protection` 49.75%, `security` 62.79%, `agent_director` 91.19%, and `resilience` 99.01%. The reports contain no measured branch data; branch coverage remains unavailable. These measurements establish a first line-coverage baseline only. They do not justify a global threshold. Next P8 action: inspect exclusions and risk-weighted module gaps, then propose defensible per-package or per-critical-module regression thresholds. Document ownership, rationale and expiry for any Gitleaks false-positive exception; confirmed credentials must be rotated/revoked.
+
+P8 remains PARTIAL pending that policy work. P9 remains blocked at the missing canonical human identity/session bridge. P7 external telemetry deployment and full lifecycle correlation remain partial. P10 remains NOT ASSESSED pending independent sampling.
