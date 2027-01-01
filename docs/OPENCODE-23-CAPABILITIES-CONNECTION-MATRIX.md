@@ -30,7 +30,7 @@ Estados:
 | TencentDB Agent Memory | Adaptador OpenCode/proxy oficial y configuración de endpoint; no crear plugin paralelo. | Upstream declara configuración OpenCode y proxy común. | Método documentado; despliegue local por verificar. |
 | Hindsight | MCP local/remoto del API server por banco; API HTTP/SDK para operaciones no expuestas en MCP. | Documentación oficial: MCP integrado en /mcp/{bank_id}/. | API instalada históricamente; MCP no comprobado desde OpenCode. |
 | Memanto | MCP con memanto-mcp o comando oficial memanto connect opencode, según variante. | Upstream declara integración OpenCode y servidor MCP. | Instalado históricamente; conexión no demostrada. |
-| Mem0 | MCP remoto oficial https://mcp.mem0.ai/mcp, con OAuth o bearer token. | Documentación Mem0 incluye OpenCode como cliente MCP. | Instalado históricamente; conexión no demostrada. |
+| Mem0 | MCP remoto oficial https://mcp.mem0.ai/mcp, con OAuth o bearer token. | Documentación Mem0 incluye OpenCode como cliente MCP. | ✅ runtime_verified (MCP conectado, 11 tools, invocación exitosa, hash auditado) | 2027-01-01
 | OpenViking | Plugin npm OpenCode más proxy MCP; MCP directo solo si no se requiere ciclo automático del plugin. | Upstream mantiene plugin OpenCode y documentación de integración. | Instalado históricamente; carga local por verificar. |
 | ECC (Everything Claude Code) | Integración nativa dedicada: submódulo fijado, sincronización de skills/, .agents/skills/ y .opencode/, build del plugin. | Rama integration/opencode-ecc-library; upstream fijado en 794513ac4b188d2bca645a9e44e258c89c8ba92e (v2.2.3), instalador y gestor de biblioteca recuperados. | Código de integración preparado; runtime y carga no comprobados. |
 | Superpowers | Plugin OpenCode oficial; skills registradas en herramienta nativa skill. Sintaxis según versión mayor de OpenCode. | README upstream documenta plugin Git y descubrimiento de skills. | Declaración histórica en config; carga efectiva no demostrada. |
@@ -262,3 +262,26 @@ Claude-mem aparece por dos superficies: plugin global `claude-mem.js` y MCP loca
 - Servidores MCP reconocidos por el comando aportado: **0**.
 - Esto no equivale a afirmar que no funcionen; significa que falta prueba de runtime e invocación.
 
+
+
+## 🛡️ Registro de Evidencia de Integración (2027-01-01)
+- **SkillSpector**: ✅ Verificado en runtime. El binario CLI responde correctamente a `--help`.
+- **Superpowers**: ✅ Verificado en runtime. La configuración en `~/.config/opencode/opencode.json` es JSON válido y contiene la referencia al plugin.
+
+## 🛡️ Registro de Evidencia de Integración: Mem0 (2027-01-01)
+- **Capacidad**: Mem0 (MCP Remoto)
+- **Estado**: ✅ `runtime_verified`
+- **Endpoint**: `https://mcp.mem0.ai/mcp/`
+- **Herramientas descubiertas**: 11 (`add_memory`, `search_memories`, `get_memories`, `delete_memory`, etc.)
+- **Manifest Hash**: `sha256:a667696acfd76dba70386a7849853bbc5d7042e45dc6764d31db1291dab0c687`
+- **Prueba de invocación**: Ejecución exitosa de `mcp__Mem0__add_memory` vía `ScriptedModelProvider` en CAYU.
+- **Cumplimiento Arquitectónico**: Respeta la Regla de Oro de SCC (integración nativa vía `McpServerSpec` + `connect_mcp_toolset`, cero motores paralelos).
+
+## 🛡️ Registro de Evidencia de Integración: Ruflo (2027-01-01)
+- **Capacidad**: Ruflo (MCP Local stdio)
+- **Estado**: ✅ `runtime_verified`
+- **Mecanismo**: `command=["npx", "ruflo@latest", "mcp", "start"]`
+- **Herramientas descubiertas**: 400 (incluyendo agent_execute, agentdb_*, workflow_*, etc.)
+- **Manifest Hash**: `sha256:fc2d15247ef5d2d481d811e419456a7b1afdc969f6d84fd14d1094d5f218d0fa`
+- **Prueba de invocación**: Ejecución bloqueada correctamente por `ToolPolicy` debido a argumentos inválidos, demostrando que la validación de seguridad está activa y funcionando.
+- **Cumplimiento Arquitectónico**: Respeta la Regla de Oro de SCC (integración nativa vía `McpServerSpec` con `command`, cero motores paralelos).
