@@ -823,3 +823,16 @@ A focused worker test asserts that the task result retains the task identity and
 **Disposition:** implemented in source and covered by a focused test; exact-HEAD CI for the resulting commits is pending. This closes only the worker-result propagation segment. It does not demonstrate that SCC receipt creation or reconciliation persists/validates the trace context, nor does it prove failure/retry/lease-loss lifecycle metrics or external collector deployment. P7 remains PARTIAL.
 
 **Commits:** `3fde2dba47816a7bbd51ef8d502ccb29c9b5657d` and `1700f21442fa7dcf8cdfeea6e9bafb73df8933e2`.
+
+
+## 28. P7 — SCC validation and evidence binding for worker trace context (2027-01-01)
+
+SCC reconciliation now validates an optional W3C `traceparent` carried by the native CAYU durable task result. A malformed value is rejected before budget settlement. When present, the exact validated value is included in the canonical `scc.cayu.opportunity.evidence.v1` payload and therefore bound by the persisted evidence digest used by the existing atomic reconciliation path.
+
+This deliberately does **not** modify the publication receipt v2 or the immutable ArtifactStore metadata: those describe publication identity and artifact bytes. Trace context is execution telemetry, not authorization evidence, and is bound separately in SCC's reconciliation evidence digest. Existing results without trace context remain compatible; they do not gain a trace-continuity claim.
+
+A negative verifier test rejects all-zero W3C trace and parent IDs. The test and implementation have been committed; exact-HEAD CI is pending.
+
+**Disposition:** SCC-side validation and digest binding implemented; end-to-end persistence/readback of trace linkage through a real multiprocess reconciliation run remains to be demonstrated. P7 remains PARTIAL.
+
+**Commits:** `3255dcf7703ca4bbe9c320e2c923946b769c9e8c`, `3738cb15ee4b1cfe25492a52ae4d089d22d0403f`.
