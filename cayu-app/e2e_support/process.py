@@ -18,6 +18,18 @@ def _build_app():
     return build_app()
 
 
+
+async def _close_app(app: Any) -> None:
+    """Close the CAYU app through its async lifecycle so owned telemetry flushes."""
+    close = getattr(app, "aclose", None)
+    if not callable(close):
+        close = getattr(app, "close", None)
+    if callable(close):
+        result = close()
+        if asyncio.iscoroutine(result):
+            await result
+
+
 def serve_cayu(*, host: str, port: int) -> None:
     """Run the real CAYU ASGI server and mount the SCC machine router."""
     import uvicorn
@@ -46,11 +58,7 @@ async def run_native_worker() -> None:
     try:
         await run_worker(app, stop)
     finally:
-        close = getattr(app, "close", None)
-        if callable(close):
-            result: Any = close()
-            if asyncio.iscoroutine(result):
-                await result
+        await _close_app(app)
 
 async def run_native_specification_worker() -> None:
     """Run the native specification worker in its own OS process."""
@@ -86,11 +94,7 @@ async def run_native_specification_worker() -> None:
     try:
         await _run_specification_worker(app, stop, runtime_preflight=preflight)
     finally:
-        close = getattr(app, "close", None)
-        if callable(close):
-            result: Any = close()
-            if asyncio.iscoroutine(result):
-                await result
+        await _close_app(app)
 
 
 
@@ -132,11 +136,7 @@ async def run_native_specification_verification_worker() -> None:
         marker.write_text("ready\n", encoding="utf-8")
         await _run_specification_verification_worker(app, stop, registry=registry)
     finally:
-        close = getattr(app, "close", None)
-        if callable(close):
-            result: Any = close()
-            if asyncio.iscoroutine(result):
-                await result
+        await _close_app(app)
 
 
 def serve_scc(*, host: str, port: int) -> None:
