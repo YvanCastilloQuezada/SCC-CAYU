@@ -4192,3 +4192,8 @@ Commit de código: `47bf659329010531815977c03b2f006a08820baf`. La documentación
 Se identificó la causa raíz de los spans OTLP ausentes: el EventSink crea un `TracerProvider` privado, mientras que los workers abrían spans con el proveedor global no-op. El flush asíncrono anterior era necesario para el cierre, pero no suficiente. Se cambió la composición para asociar el tracer del EventSink a cada instancia CAYU y hacer que los workers de contribución/verificación abran sus spans con ese tracer, sin `trace.set_tracer_provider()`, sin segundo exporter y sin modificar el contrato de tareas.
 
 Implementación en HEAD `c06309dd4361bf093752527bd28ac39763f58595` (PR #82). CI exacto de este HEAD pendiente. P7 permanece PARTIAL hasta verificar en CI ambos payloads OTLP multiproceso y completar correlación durable, métricas de fallo/reintento y aceptación operacional del collector.
+
+
+### 2027-01-01 — P7: corrección de import-safety detectada por CAYU check
+
+El CI del HEAD `35689d8b9743d83497d5cf8006f86df43331dad9` falló en `cayu check` antes de ejecutar pytest: el registro `WeakKeyDictionary()` se construía al importar `worker_observability.py`, lo que viola la política de import-safety del scaffold. Se cambió a inicialización lazy en el punto de registro app-scoped. Commit `3ed9d78072f62a32caaed5aaaa4e310a777c00b9`. CI exacto pendiente; P7 continúa PARTIAL.
