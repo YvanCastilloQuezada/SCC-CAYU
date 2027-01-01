@@ -661,3 +661,15 @@ El CI exacto de `35689d8b9743d83497d5cf8006f86df43331dad9` ejecutó correctament
 Se corrigió inicializando el registro de forma lazy dentro de `register_app_worker_tracer()`. A nivel de módulo queda únicamente una referencia opcional inicializada a `None`; no se crea el diccionario durante el import. El lookup mantiene fallback al tracer no-op de OpenTelemetry cuando no hay EventSink configurado. Esto conserva el aislamiento por instancia y evita efectos secundarios de importación.
 
 Commit: `3ed9d78072f62a32caaed5aaaa4e310a777c00b9`. El siguiente CI debe confirmar que `cayu check` supera este bloqueo y que después se ejecutan pytest y los dos tests OTLP multiproceso. P7 sigue PARTIAL.
+
+
+## 37. CI regression triage — 2027-01-01
+
+The exact-head CI run for `07dfcd3ad65b4003ec09c76029b8680fa524799d` exposed two independent pre-existing integration issues after the durable trace metadata changes:
+
+- OPC Agents test collection failed because `tests/test_lifecycle_integration.py` imports Pydantic while the package test extra did not declare it. Pydantic was added to the test extra and the package lock was updated; it is not a runtime dependency.
+- CAYU `cayu check` rejected eager `McpServerSpec` construction in `integrations/generated_capabilities.py` and eager probe setup in three root-level Mem0 probe scripts. The declarations were moved into callable entry points so importing the scaffold stays side-effect-free.
+
+A hard-coded Mem0 authorization token was also found in the generated capability skeleton and removed. Treat that credential as compromised and revoke/rotate it at the Mem0 provider; removing it from the current tree does not erase Git history. The generated capability now references a vault-backed `SecretRef`, without embedding a token.
+
+The CI run also showed SCC governance and the SCC container passing, while OPC Agents and CAYU failed at collection/import-safety gates. Fixes are committed on the PR branch; they are not considered validated until the new exact-head CI completes. No production readiness or P7 completion claim is made.
