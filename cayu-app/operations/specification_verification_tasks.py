@@ -4,6 +4,7 @@ import hashlib
 from typing import Any
 from cayu import CayuApp
 from cayu.tasks import Task, TaskCreate, TaskTypeSpec
+from operations.worker_observability import capture_current_traceparent
 from opc_agents.specification_test_cases import SpecificationTestCase
 
 SPECIFICATION_VERIFICATION_TASK = "scc.specification.verify"
@@ -22,6 +23,7 @@ SPECIFICATION_VERIFICATION_INPUT_SCHEMA: dict[str, Any] = {
         "acceptance_criterion":{"type":"string","minLength":1,"maxLength":8192},
         "verification_method":{"type":"string","minLength":1,"maxLength":4096},
         "runner_id":{"type":"string","pattern":"^scc\\.verification\\.runner\\.[a-z0-9][a-z0-9.-]{0,127}$"},
+        "traceparent":{"type":"string","pattern":"^00-[a-f0-9]{32}-[a-f0-9]{16}-[a-f0-9]{2}$"},
     },
 }
 
@@ -47,6 +49,9 @@ async def create_specification_verification_task(app: CayuApp, *, case: Specific
     }
     if case.section_id:
         task_input["section_id"] = case.section_id
+    traceparent = capture_current_traceparent()
+    if traceparent is not None:
+        task_input["traceparent"] = traceparent
     task_id = "specv_" + hashlib.sha256(f"{case.project_id}:{case.request_id}:{case.route}:{case.test_case_id}".encode()).hexdigest()[:32]
     existing = await app.task_store.load_task(task_id)
     if existing is not None:
