@@ -117,6 +117,8 @@ def test_handler_verifies_scc_and_completes_with_correlated_receipt():
             complete.assert_awaited_once()
             result = complete.await_args.args[3]
             assert result["workflow_status"] == "COMPLETED"
+            assert result["task_id"] == "cayu-task-1"
+            assert result["traceparent"] == TRACEPARENT
             assert result["executor_id"] == "worker-1"
             assert result["status"] == "READY_FOR_SCC_REVIEW"
             assert result["receipt"]["receipt_contract"] == "scc.opportunity.dossier.receipt.v2"
