@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Kallam AgentRuntime** | ✅ Discovered & Deep-Scanned | Python SDK | Macro: 2, Micro: 0 | Ejecución y gestión de estado de agentes |
+
 | **SCC-CAYU** | ✅ Core Runtime | Motor Principal | Gobierno, Orquestación, Validación QCID, Project Director | Nativo (Lógica interna de CAYU) |
 | **Animus Forge** | ✅ Discovered & Deep-Scanned | Personal AI OS & Multi-Agent Orchestration CLI | Capabilities: Macro: 3, Micro-Workflows/Agents: 15 | Vía CLI `animus-forge run <workflow.yml>` o ejecución directa de scripts del repo. |
 
@@ -45,6 +47,22 @@
 | `VFX Particle System` | Animus Workflow | Create particle effects and VFX for games - explosions, magic, environmental effects | CAYU invoca: `animus-forge run vfx-particle-system.yaml` |
 | `Feature Build` | Animus Workflow | Multi-agent workflow for building new features from requirements | CAYU invoca: `animus-forge run feature-build.yaml` |
 
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Kallam AgentRuntime
+- **Repositorio Oficial:** [kallam-ai/agent-runtime](https://github.com/kallam-ai/agent-runtime)
+- **Ubicación Local:** `~/.local/share/kallam`
+- **Estado:** ✅ Discovered & Deep-Scanned
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Agent Execution` | Core | Motor de ejecución para agentes de IA con gestión de estado. | CAYU delega la ejecución de loops de agentes a este runtime. |
+| `State Management` | Feature | Gestión persistente del estado y contexto entre iteraciones del agente. | El runtime mantiene el contexto automáticamente entre pasos. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
