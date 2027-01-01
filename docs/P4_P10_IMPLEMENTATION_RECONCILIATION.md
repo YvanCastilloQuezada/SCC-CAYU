@@ -365,4 +365,14 @@ Reports are uploaded with 30-day retention, including after a failed test step w
 
 The security workflow now adds a full-history Gitleaks scan using the maintained v3 action and a full checkout. PR comments are disabled; the job has read-only repository contents permission. This is a newly configured gate, not yet evidence of a clean scan until its first exact-HEAD run succeeds. Any finding must be triaged; a confirmed credential exposure requires rotation/revocation, not merely an allowlist entry.
 
-**Validation state:** implementation committed in `95f744c61cd523ad63272db70bc01155a650f993` (coverage workflow) and `7bf075269b9dad9515c63a62f9a8594d73883699` (secret scan workflow). CI for the resulting HEAD is pending. P8 remains PARTIAL until those runs pass and coverage baselines/exception policy are reviewed.
+**Exact-HEAD validation:** PR #82 head `88cb7711122db9588384d1a93bea302fc85020fa` passed all three workflows:
+- Tests run `53104314135`: all four jobs passed, including full CAYU pytest and OPC ArtifactStore adapter tests; all three package coverage artifacts were retained.
+- P8 Quality run `53104314136`: static/prompt-contract tests and CycloneDX SBOM generation/schema validation passed.
+- Security run `53104314140`: full-history Gitleaks, Bandit and locked dependency audit passed.
+
+Retained package coverage artifacts (all tied to the exact HEAD above):
+- OPC Agents: `coverage-opc-agents-856c4fb9e08b94a59965190744cb82b9ff466b29`, SHA-256 `fc0bf761aa643d7b8b94c42113f472b982ca9afc516b361bdc6bbc1dc8a06f86`.
+- SCC governance: `coverage-scc-governance-856c4fb9e08b94a59965190744cb82b9ff466b29`, SHA-256 `a60e604041842e6b1a198f564dff9775e864b5eb2a2d0225c5f08087ff549782`.
+- CAYU: `coverage-cayu-app-856c4fb9e08b94a59965190744cb82b9ff466b29`, SHA-256 `309193452879434ac2d2a5aa2f8355074d6b36fd0843aad88b9a930cf02fe9bc`.
+
+The workflow results prove report generation and retention, not a reviewed coverage baseline or approved threshold. The report contents, package exclusions and baseline values still require analysis. Gitleaks passed on this SHA; this is evidence that the configured scan found no blocking issue in this run, not a guarantee that secrets were never exposed outside the scanned repository history. P8 remains PARTIAL pending coverage review and documented exception policy.
