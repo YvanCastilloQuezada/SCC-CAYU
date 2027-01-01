@@ -4114,3 +4114,12 @@ PR #82 commit `043041d936672ddc19364ef05385d816b8c02669` passed exact-head CI: T
 Updated the existing package test workflow to enable pytest-cov branch measurement for the existing OPC Agents, SCC governance and CAYU package scopes (commit `220cfad8318cee66f6b20b9dbbd4201293c504cd`). This does not change test selection or introduce a new runtime. The next exact-HEAD XML reports must be inspected before branch coverage values can be stated. Historical section-22 figures remain line-only measurements for their original SHA.
 
 No aggregate coverage threshold has been set: file/module scope, generated-code treatment and exclusions must first be reviewed against reproducible line and branch reports. P8 remains PARTIAL until branch artifacts are reviewed, coverage policy is approved and secret-scan exception governance is documented. Detailed rationale: section 26 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
+
+
+### 2027-01-01 — P7 specification-worker gap confirmed
+
+Current-branch source review confirms that OpenTelemetry propagation and the shared Prometheus worker instruments are present in the opportunity worker, but not in the native specification-contribution or specification-verification workers. Their task schemas reject undeclared fields, and the task creation functions inspected do not add W3C trace context. Existing receipt traceability tests validate deterministic bundle traceability, not distributed span continuity.
+
+P7 remains PARTIAL. Do not inject an untrusted caller-supplied `traceparent` into task payloads. Next: trace the trusted SCC HTTP extraction and task-enqueue path, define the internal propagation contract at that boundary, instrument both specification workers with the existing bounded metric instruments, and prove cross-process parent/child spans plus success/failure metrics in multiprocess tests. No second telemetry service or registry is to be introduced. Detailed findings and acceptance evidence are in section 27 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
+
+The branch-instrumented exact-HEAD Tests run `53108025301` was still executing at this checkpoint: OPC Agents passed; SCC governance, CAYU pytest and SCC container liveness were in progress. P8 Quality run `53108025295` and Security run `53108025289` completed successfully. Do not claim full exact-HEAD test closure until run `53108025301` completes.
