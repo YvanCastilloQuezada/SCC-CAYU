@@ -3,16 +3,12 @@ import asyncio, sys
 from cayu.mcp import HttpMcpClient, McpServerSpec, connect_mcp_toolset
 from cayu.vaults import LocalEnvVault, SecretRef
 
-vault = LocalEnvVault({"mem0_api_key": "MEM0_API_KEY"})
-
-spec = McpServerSpec(
-    name="Mem0",
-    connection_id="mem0",
-    url="https://mcp.mem0.ai/mcp/",
-    secret_headers={"Authorization": SecretRef(name="mem0_api_key")},
-)
-
 async def main():
+    vault = LocalEnvVault({"mem0_api_key": "MEM0_API_KEY"})
+    spec = McpServerSpec(
+        name="Mem0", connection_id="mem0", url="https://mcp.mem0.ai/mcp/",
+        secret_headers={"Authorization": SecretRef(name="mem0_api_key")},
+    )
     print(f"Intentando conectar MCP con auth: {spec.name} -> {spec.url}")
     try:
         toolset = await connect_mcp_toolset(
@@ -30,4 +26,5 @@ async def main():
         print(f"  - {getattr(t, 'name', t)}")
     await toolset.close()
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
