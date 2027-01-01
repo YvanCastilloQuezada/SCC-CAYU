@@ -253,3 +253,29 @@ The exact-head CI for `e71d26975ca35049995f7a1043c84229a5e7fc0f` completed succe
 This closes the regression recorded as pending in section 14. It validates the adapter-compatibility correction at this SHA; it does **not** validate independent-worker W3C trace continuation, real OTLP export, or a full multiprocess E2E with an external collector.
 
 The CAYU task-creation contract remains a hard constraint: the exact native creation receipt binds the request's immutable task content, including metadata. Therefore a traceparent captured on a later retry cannot simply overwrite metadata without risking a content conflict. The original context must be recovered from the durable first submission or a stable causal identifier, then validated and attached by the worker. No such recovery mechanism is claimed in this change set.
+
+
+## 16. P7 durable worker continuation increment — 2026-12-31
+
+### Implemented on PR #82
+
+The following changes extend the prior SCC HTTP-boundary work without changing the CAYU task-creation contract or introducing a second trace store:
+
+- Commit `40001ce1b888ebb6edddb1443cf5f7faf7a381f4` adds `test_scc_trace_context_cross_process.py`. It creates the governed intent and validated W3C parent in the canonical SCC SQLite store, starts an independent threaded SCC HTTP process, verifies that a request with only the service bearer is rejected, and verifies that the authenticated workload can read back the exact persisted `traceparent`.
+- Commit `e5efc130f971842933bf2a28d36e69be943f3a97` changes the native CAYU opportunity worker to create a named OpenTelemetry worker span while the recovered SCC parent context is attached. The span records bounded-schema execution attributes (task type and claim generation) plus trace attributes for the dispatch intent and authorization. It does not use those identifiers as Prometheus labels.
+- Commit `848937eee1755736096aec28df404eacf8177c63` updates the opportunity-worker regression test to supply a valid W3C parent and assert that the workflow executes under the same trace ID.
+
+### Evidence and limits
+
+The exact-head CI run for predecessor commit `40001ce1b888ebb6edddb1443cf5f7faf7a381f4` was superseded before the CAYU application pytest job completed: its CAYU pytest step was cancelled and the ArtifactStore adapter step was skipped. SCC governance, OPC Agents and SCC container jobs passed; P8 and Security checks passed. Those results do not validate the later worker-span and test changes at `848937eee1755736096aec28df404eacf8177c63`.
+
+The new worker test is a focused regression assertion. It does not yet prove that an OTLP collector receives the worker span, that the parent/child relationship is visible in a trace backend, or that all business identifiers are correlated through receipt and SCC reconciliation. No metrics scrape endpoint or operational metric export is claimed by this increment.
+
+### Next acceptance steps
+
+1. Run the complete test workflow on the exact current PR HEAD, including the CAYU pytest and ArtifactStore adapter jobs.
+2. Add/execute a three-process E2E that observes SCC HTTP → CAYU HTTP → native worker spans under one trace ID and verifies parent/child relationships from an OTLP collector.
+3. Wire bounded-cardinality operational counters and histograms to actual worker success/failure/retry/reconciliation events and expose them through an authenticated scrape boundary in the existing CAYU router.
+4. Test the metrics endpoint from a running independent CAYU process and verify representative failure/retry counters; do not treat helper definitions or generated exposition text as live collection evidence.
+
+**Status: P7 PARTIAL.** Durable SCC context readback and worker-side child-span creation are implemented in code; exact-head CI and exported three-process trace evidence remain required.
