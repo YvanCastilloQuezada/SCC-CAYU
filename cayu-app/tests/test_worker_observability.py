@@ -43,3 +43,29 @@ def test_capture_and_attach_preserve_w3c_parent_context():
 def test_invalid_or_absent_traceparent_is_not_propagated():
     assert attach_remote_traceparent(None) is not None
     assert attach_remote_traceparent("not-a-w3c-traceparent") is not None
+
+
+def test_worker_metrics_endpoint_is_loopback_scrapable():
+    import socket
+    from urllib.request import urlopen
+
+    from operations.worker_observability import start_loopback_worker_metrics_server
+
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        port = listener.getsockname()[1]
+
+    server, thread = start_loopback_worker_metrics_server(
+        str(port), setting_name="TEST_WORKER_METRICS_PORT"
+    )
+    try:
+        assert server is not None
+        assert thread is not None
+        with urlopen(f"http://127.0.0.1:{port}/metrics", timeout=2) as response:
+            body = response.read().decode("utf-8")
+        assert "scc_cayu_worker_task_attempts_total" in body
+        assert "scc_cayu_worker_task_handler_duration_seconds" in body
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=2)
