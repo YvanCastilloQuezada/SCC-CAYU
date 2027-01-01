@@ -4185,3 +4185,10 @@ Commit de código: `47bf659329010531815977c03b2f006a08820baf`. La documentación
 
 
 **Corrección OTLP multiproceso — 2027-01-01:** CI en `071d44104d47080b9cde643d33bc16c905417737` falló en los tests OTLP de los workers de contribución y verificación (219 passed, 2 failed). La causa identificada fue el cierre incorrecto de la aplicación en `e2e_support/process.py`: se llamaba `app.close()` en lugar de esperar `app.aclose()`, que es el lifecycle async que cierra los recursos/event sinks y permite el flush OTLP. Se corrigieron los tres entrypoints nativos con `_close_app()` (prioriza `aclose()`, fallback `close()`) en commit `44f88f37002a6d2712acc6ac4257c7a8555dea40`. **Pendiente de CI posterior; no declarar P7 cerrado hasta verificar exportación OTLP real.**
+
+
+### 2027-01-01 — P7: tracer del EventSink compartido con workers nativos
+
+Se identificó la causa raíz de los spans OTLP ausentes: el EventSink crea un `TracerProvider` privado, mientras que los workers abrían spans con el proveedor global no-op. El flush asíncrono anterior era necesario para el cierre, pero no suficiente. Se cambió la composición para asociar el tracer del EventSink a cada instancia CAYU y hacer que los workers de contribución/verificación abran sus spans con ese tracer, sin `trace.set_tracer_provider()`, sin segundo exporter y sin modificar el contrato de tareas.
+
+Implementación en HEAD `c06309dd4361bf093752527bd28ac39763f58595` (PR #82). CI exacto de este HEAD pendiente. P7 permanece PARTIAL hasta verificar en CI ambos payloads OTLP multiproceso y completar correlación durable, métricas de fallo/reintento y aceptación operacional del collector.
