@@ -116,6 +116,7 @@ def specification_task_handler(app: CayuApp):
             "assignment_task_id": task.id,
             "executor_id": worker_id,
             "claim_generation": generation,
+            **({"traceparent": task.input["traceparent"]} if isinstance(task.input.get("traceparent"), str) else {}),
             "manifest_id": completed["manifest_id"],
             "manifest_digest_sha256": completed["manifest_digest_sha256"],
             "contribution": contribution,
