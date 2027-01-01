@@ -56,5 +56,4 @@ scan, ValueError from an unsupported task type, and RuntimeError from a missing
 active lease. The production wrapper and fail-closed authorization behavior
 remain unchanged.
 
-The corrected test is committed, but the new exact-head CI run is still
-required before marking this increment CI-validated.
+The corrected test is included in exact-head commit `ae07174bf0a5f687f3b01f2eeb21b49089c44e92`. Tests workflow `53195922914` completed successfully; CAYU app reported 226 passed and the worker failure-metric regressions are included in the suite. P7 remains PARTIAL because queue polling, lease loss, abandoned-task recovery, retry counters, full cross-process trace continuity and external collector acceptance are not demonstrated by this handler-level metric.
