@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from datetime import datetime, timezone
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any
@@ -18,6 +19,10 @@ from opentelemetry import context as otel_context, propagate, trace
 
 from opc_agents.cayu_opportunity_workflow import OpportunityEvaluationWorkflow
 from opc_agents.scc_authorization import SCCAuthorizationAdapter, SCCAuthorizationError
+from opc_agents.telemetry.metrics import (
+    cayu_worker_task_duration_seconds,
+    cayu_worker_tasks_total,
+)
 
 from agents.opportunity_gpu_registration import preflight_opportunity_gpu_targets
 from operations.opportunity_tasks import (
@@ -132,7 +137,7 @@ def opportunity_task_handler(
 ) -> Callable[[CayuApp, Task, str], Awaitable[None]]:
     """Create a handler bound to a trusted SCC client, never task-supplied URLs."""
 
-    async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+    async def _handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
         _worker_log("task_claimed", task_id=task.id, task_type=task.type, worker_id=worker_id)
         if task.type != OPPORTUNITY_EVALUATION_TASK:
             raise ValueError(f"unsupported opportunity task type: {task.type}")
@@ -259,6 +264,18 @@ def opportunity_task_handler(
         )
         _worker_log("task_completed", task_id=task.id, worker_id=worker_id,
                     workflow_session_id=workflow_session_id)
+
+    async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+        started_at = time.monotonic()
+        outcome = "failed"
+        try:
+            await _handle(current_app, task, worker_id)
+            outcome = "completed"
+        finally:
+            cayu_worker_tasks_total.labels(outcome=outcome).inc()
+            cayu_worker_task_duration_seconds.observe(
+                max(0.0, time.monotonic() - started_at)
+            )
 
     return handle
 
