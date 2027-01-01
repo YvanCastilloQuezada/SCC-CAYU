@@ -409,3 +409,13 @@ The initial coverage report identifies OPC Agents `protection` at 49.75% and `se
 
 **Disposition:** do not raise a coverage threshold to make these legacy paths appear mature. Keep the current P8 line baseline as a measurement, not an acceptance target. Mark the legacy protection/resurrection implementation as not suitable to claim production-grade protection or rollback until its contract is corrected and negative tests prove the behavior. The immediate next technical decision is to determine whether this legacy workflow has any supported caller in the canonical lifecycle. If it is not part of an approved execution path, quarantine/deprecate it and remove unsupported claims rather than building a parallel security subsystem. If it is retained, harden the existing implementation in place, add process/concurrency/path/command boundary tests, and implement actual recoverable rollback before claiming completion. No second security authority is to be introduced; SCC remains governance authority.
 
+
+
+## 24. Exact-head CI closure after coverage and risk documentation — 2027-01-01
+
+PR #82 head `3d856adab4d65b30ab4d7d4d27ffafd4a52c6397` passed:
+- Tests run `53106298252`: all four jobs success (OPC Agents, SCC governance, CAYU pytest + ArtifactStore, SCC container build/liveness).
+- P8 Quality run `53106298177`: both jobs success (static/prompt contracts and SBOM schema).
+- Security run `53106298199`: both jobs success (Gitleaks and SAST/dependency audit).
+
+This validates the documented baseline and risk review on that exact head. It does not validate any code fix to the legacy protection/resurrection paths; none was made in this increment. PR remains open and Draft. The next head created by this documentation entry requires its own exact-head CI.
