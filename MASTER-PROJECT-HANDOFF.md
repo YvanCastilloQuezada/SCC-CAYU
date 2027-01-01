@@ -4166,3 +4166,12 @@ The existing ThreeProcessHarness now starts the native specification-verificatio
 This closes the immediate process-execution/readback/scrape gap for the verification worker at this exact SHA. It does not yet prove OTLP export/readback from that independent process, producer-to-worker parent/child span continuity in multiprocess execution, contribution-worker parity, failure/retry metrics, or trace correlation through evidence/receipt/reconciliation. P7 remains PARTIAL. Detailed evidence and acceptance boundaries are in section 31 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
 
 PR #82 remains open and Draft; no merge, production enablement or certification claim.
+
+
+## 2027-01-01 — Reconciliación P7: OTLP multiproceso ya demostrado en dispatch gobernado
+
+La prueba `cayu-app/tests/test_opportunity_e2e_support.py::test_three_process_governed_dispatch_executes_worker_and_reconciles` ya levanta un receptor OTLP HTTP/protobuf real en loopback, ejecuta SCC HTTP, CAYU HTTP y worker en procesos independientes, y valida en el payload protobuf exportado el trace ID y parent span ID del traceparent W3C de entrada. También verifica dispatch/reconciliación y métricas locales. No duplicar este mecanismo.
+
+La cobertura OTLP existente corresponde al worker del flujo de oportunidad gobernada. La cobertura nueva del worker de verificación de especificaciones demuestra ejecución independiente, persistencia/readback de evidencia y scrape local de métricas, pero todavía no exportación OTLP propia. El worker de contribución tampoco tiene aún evidencia multiproceso equivalente. P7 sigue PARTIAL hasta completar esos dos flujos, correlación durable con evidence/receipt y métricas de fallo/reintento; collector, retención, alertas y SLO requieren aceptación operativa separada.
+
+El apartado 32 de `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md` contiene la reconciliación técnica detallada. Mantener PR #82 abierta en Draft; no mergear ni habilitar producción.
