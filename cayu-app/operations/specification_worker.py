@@ -4,12 +4,16 @@ from __future__ import annotations
 import json
 import os
 import sys
+import time
 from collections.abc import Mapping
 from datetime import datetime, timezone
 from typing import Any
 
 from cayu import CayuApp
 from cayu.tasks import Task, TaskQuery, complete_managed_task, run_task_worker
+from opentelemetry import context as otel_context, trace
+from opc_agents.telemetry.metrics import cayu_worker_task_duration_seconds, cayu_worker_tasks_total
+from operations.worker_observability import attach_remote_traceparent, start_loopback_worker_metrics_server
 
 from opc_agents.cayu_specification_workflow import SpecificationContributionWorkflow
 from opc_agents.specification_contribution import (
@@ -70,7 +74,7 @@ def _validate_contribution(raw: Mapping[str, Any], task_input: Mapping[str, Any]
 
 def specification_task_handler(app: CayuApp):
     """Execute a single Director assignment and persist its validated task result."""
-    async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+    async def _handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
         _worker_log("task_claimed", task_id=task.id, worker_id=worker_id)
         if task.type != SPECIFICATION_CONTRIBUTION_TASK:
             raise ValueError(f"unsupported specification task type: {task.type}")
@@ -119,6 +123,28 @@ def specification_task_handler(app: CayuApp):
         await complete_managed_task(current_app.task_store, task, worker_id, result)
         _worker_log("task_completed", task_id=task.id, worker_id=worker_id,
                     manifest_digest_sha256=result["manifest_digest_sha256"])
+    async def handle(current_app: CayuApp, task: Task, worker_id: str) -> None:
+        started_at = time.monotonic()
+        outcome = "failed"
+        remote = attach_remote_traceparent(
+            task.input.get("traceparent") if isinstance(task.input, Mapping) else None
+        )
+        context_token = otel_context.attach(remote)
+        try:
+            with trace.get_tracer("scc-cayu.specification-worker").start_as_current_span(
+                "cayu.specification.contribution",
+                attributes={"cayu.task.type": task.type, "cayu.worker.id": worker_id},
+            ) as span:
+                await _handle(current_app, task, worker_id)
+                outcome = "completed"
+                span.add_event("cayu.specification.contribution.completed")
+        except Exception:
+            raise
+        finally:
+            cayu_worker_tasks_total.labels(outcome=outcome).inc()
+            cayu_worker_task_duration_seconds.observe(max(0.0, time.monotonic() - started_at))
+            otel_context.detach(context_token)
+
     return handle
 
 
@@ -133,16 +159,27 @@ async def _run_specification_worker(
     if runtime_preflight is not None:
         runtime_preflight(app)
     worker_id = f"scc-specification-{os.getpid()}"
-    return await run_task_worker(
-        app, app.task_store, specification_task_handler(app),
-        worker_id=worker_id,
-        query=TaskQuery(type=SPECIFICATION_CONTRIBUTION_TASK),
-        stop=stop, concurrency=1, lease_seconds=1800, poll_interval_s=1.0,
-        max_tasks=max_tasks, execution_timeout_s=3600,
-        reconcile_abandoned_after_s=120 if recover_abandoned else None,
-        restart_abandoned=True if recover_abandoned else None,
-        max_abandoned_restarts=SPECIFICATION_TASK_MAX_RESTARTS if recover_abandoned else None,
+    metrics_server, metrics_thread = start_loopback_worker_metrics_server(
+        os.environ.get("CAYU_SPECIFICATION_WORKER_METRICS_PORT"),
+        setting_name="CAYU_SPECIFICATION_WORKER_METRICS_PORT",
     )
+    try:
+        return await run_task_worker(
+            app, app.task_store, specification_task_handler(app),
+            worker_id=worker_id,
+            query=TaskQuery(type=SPECIFICATION_CONTRIBUTION_TASK),
+            stop=stop, concurrency=1, lease_seconds=1800, poll_interval_s=1.0,
+            max_tasks=max_tasks, execution_timeout_s=3600,
+            reconcile_abandoned_after_s=120 if recover_abandoned else None,
+            restart_abandoned=True if recover_abandoned else None,
+            max_abandoned_restarts=SPECIFICATION_TASK_MAX_RESTARTS if recover_abandoned else None,
+        )
+    finally:
+        if metrics_server is not None:
+            metrics_server.shutdown()
+            metrics_server.server_close()
+        if metrics_thread is not None:
+            metrics_thread.join(timeout=5)
 
 
 async def run_specification_worker(app: CayuApp, stop) -> None:
