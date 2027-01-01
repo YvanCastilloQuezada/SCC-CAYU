@@ -242,3 +242,14 @@ The three SCC failures returned HTTP 500 where the existing adapter tests expect
 **Durable worker trace limitation:** the authenticated CAYU HTTP boundary extracts and attaches W3C context during synchronous task submission and callbacks. Independent workers execute later, after that request context has ended. Although native CAYU tasks carry metadata, inserting the incoming traceparent directly into the native creation request is not yet safe: exact task-creation replay must remain byte/contract stable across retries, while a retry may arrive under a different parent span. No new metadata field or side store is introduced until the original trace context can be durably and deterministically recovered without weakening CAYU's native creation-receipt contract.
 
 **Acceptance remains open:** worker-side trace continuation across process boundaries, end-to-end span correlation, OTLP export/readback, and multiprocess verification against a real collector have not been demonstrated. Existing metric definitions alone do not establish an exposed Prometheus endpoint or exported delivery metrics.
+
+## 15. CI acceptance of dispatch adapter compatibility
+
+The exact-head CI for `e71d26975ca35049995f7a1043c84229a5e7fc0f` completed successfully:
+- Tests workflow: all four jobs passed (CAYU app, SCC governance, OPC Agents, SCC container).
+- Security checks: SAST and locked dependency audit passed.
+- P8 Continuous Quality Gates: SBOM generation/schema validation and static quality/prompt-contract tests passed.
+
+This closes the regression recorded as pending in section 14. It validates the adapter-compatibility correction at this SHA; it does **not** validate independent-worker W3C trace continuation, real OTLP export, or a full multiprocess E2E with an external collector.
+
+The CAYU task-creation contract remains a hard constraint: the exact native creation receipt binds the request's immutable task content, including metadata. Therefore a traceparent captured on a later retry cannot simply overwrite metadata without risking a content conflict. The original context must be recovered from the durable first submission or a stable causal identifier, then validated and attached by the worker. No such recovery mechanism is claimed in this change set.
