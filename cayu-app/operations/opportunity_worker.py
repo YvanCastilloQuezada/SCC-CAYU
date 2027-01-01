@@ -31,6 +31,7 @@ from operations.opportunity_tasks import (
 )
 from operations.worker_observability import (
     attach_remote_traceparent,
+    capture_current_traceparent,
     start_loopback_worker_metrics_server,
     worker_tracer_for,
 )
@@ -204,6 +205,7 @@ def opportunity_task_handler(
                 attach_remote_traceparent(traceparent_value)
             )
         completion: dict[str, Any] | None = None
+        worker_traceparent: str | None = None
         try:
             # The SCC trace context is the remote parent. Create a real worker span
             # beneath it so CAYU execution is visible as a distinct process segment.
@@ -228,6 +230,9 @@ def opportunity_task_handler(
                         completion = dict(payload)
                 if completion is not None:
                     worker_span.add_event("cayu.opportunity.workflow.completed")
+                # Persist the active worker context with the task result so the
+                # downstream SCC receipt/reconciliation path can retain trace linkage.
+                worker_traceparent = capture_current_traceparent()
         finally:
             if attached_context is not None:
                 otel_context.detach(attached_context)
@@ -239,6 +244,7 @@ def opportunity_task_handler(
 
         durable_result = {
             **completion,
+            "task_id": task.id,
             "workflow_session_id": workflow_session_id,
             "workflow": "scc-opportunity-evaluation-five-phase",
             "workflow_status": "COMPLETED",
@@ -253,6 +259,8 @@ def opportunity_task_handler(
             "request_digest": verified.request_digest,
             "policy_version": verified.policy_version,
         }
+        if worker_traceparent is not None:
+            durable_result["traceparent"] = worker_traceparent
 
         try:
             _record_observation(
