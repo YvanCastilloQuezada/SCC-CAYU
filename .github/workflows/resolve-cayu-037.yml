@@ -18,6 +18,8 @@ concurrency:
 jobs:
   resolve-lock:
     runs-on: ubuntu-latest
+    env:
+      CAYU_MEMORY_EVIDENCE_KEY: ${{ secrets.CAYU_CI_MEMORY_EVIDENCE_KEY }}
     steps:
       - uses: actions/checkout@v5
         with:
