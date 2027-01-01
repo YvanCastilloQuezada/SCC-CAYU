@@ -13,4 +13,5 @@ suite_id = "agent-output"
 
 # What a proposed change may edit. A person approves every change.
 [mutable_surfaces]
+scope = "restricted"
 body_paths = ["prompts"]
