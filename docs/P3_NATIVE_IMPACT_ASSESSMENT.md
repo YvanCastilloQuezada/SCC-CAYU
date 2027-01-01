@@ -128,3 +128,35 @@ un nuevo store ni una tabla específica para P3.
 Se añadió una prueba que crea el proyecto en SQLite SCC, publica el informe en
 ArtifactStore y registra el resultado en QCID. La ejecución de esta prueba
 también permanece pendiente de CI/local.
+
+
+## Consolidated P3 increment — independent QCID review and acceptance
+
+The approved-baseline integration is implemented through
+`impact_input_from_approved_route_b` and
+`impact_input_from_approved_route_c`. Both resolve the exact approved SCC
+baseline and its explicit impact inventory; caller-supplied asset inventories
+are not accepted by these governed entry points. When a Snapshot is supplied,
+its project, request, baseline ID, revision and digest must match the approved
+baseline.
+
+Publication remains in CAYU's existing ArtifactStore and is read back against
+the exact content and report digests. The publication receipt is registered in
+SCC's existing append-only `QualityDirectorStore`.
+
+The P3 QCID path now also exposes:
+- `verify_impact_assessment_independently`: records PASS/FAIL against the exact
+  QCID assessment digest and requires a verifier distinct from the assessor.
+- `require_impact_assessment_independent_pass`: read-only acceptance guard
+  binding project, artifact reference, report digest and verifier to the exact
+  persisted independent PASS.
+
+A publication receipt or QCID assessment alone is not acceptance. P3 may be
+treated as independently accepted only when the exact independent QCID PASS
+is present. Evidence references inside the analytical report remain
+`REFERENCED_NOT_VERIFIED`; the QCID verification concerns the exact published
+report, not the truth of every referenced source item.
+
+Focused tests cover the no-verification rejection, independent PASS acceptance,
+digest binding and rejection of self-review. CI on the exact resulting HEAD is
+the remaining verification step for this increment.
