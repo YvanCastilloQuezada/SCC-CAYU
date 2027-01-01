@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Operational Runbooks** | ✅ Native Core Verified | Native Documentation/Scripts | Macro: 3, Micro: 17 | Procedimientos de recuperación (governance-down, etc.) |
+
 | **Observability Stack** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | OpenTelemetry, structlog con trace_id y /metrics |
 
 | **Security & Compliance Suite** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | VaultClient y generación de SBOM (SPDX/CycloneDX) |
@@ -837,6 +839,46 @@ version` | Workflows | Pre-execution context mapping phase inspired by Blitzy �
 | `/metrics Endpoint` | Feature | Endpoint compatible con Prometheus que expone métricas de rendimiento, uso de recursos y salud del sistema. | CAYU consulta o expone este endpoint para que sistemas de monitoreo externos evalúen su estado en tiempo real. |
 
 *(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Operational Runbooks
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: Runbooks para governance-down, provider-degraded, worker-stuck)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Governance-Down Response` | Core | Procedimiento paso a paso para recuperar el sistema cuando el módulo de gobernanza principal falla o no responde. | CAYU o el equipo de operaciones ejecuta este runbook para restaurar los gates y el resolvedor global. |
+| `Provider-Degraded Mitigation` | Feature | Protocolo de actuación cuando un proveedor de IA externo experimenta alta latencia o errores intermitentes. | CAYU consulta este procedimiento para activar fallbacks, cambiar de modelo o activar el CircuitBreaker. |
+| `Worker-Stuck Recovery` | Feature | Guía de diagnóstico y reinicio seguro para agentes o workers que han entrado en un estado de bloqueo o bucle infinito. | CAYU utiliza las señales de este runbook para auto-terminar y reiniciar tareas huérfanas. |
+| `Operations runbook` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/OPERATIONS.md |
+| `P9` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/P9_COCKPIT_AUTHENTICATED_READ_ONLY_CONTRACT.md |
+| `SCC` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/WORLD_CLASS_HARDENING_REPORT.md |
+| `Extension Conformance Policy` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/EXTENSION_CONFORMANCE_POLICY.md |
+| `Model provider selection
+
+The initial scaffold uses the offi` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/PROVIDER_SELECTION.md |
+| `Registro de centralizaci` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/INSTALLATION-REGISTER-24-PRODUCTS.md |
+| `D3-D` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md |
+| `Recepci` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/PROJECT_INTAKE_AND_AGENT_ROUTING.md |
+| `P3` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/P3_NATIVE_IMPACT_ASSESSMENT.md |
+| `SCC-CAYU Cockpit` | Docs | runbooks, SLO/SLA, monitoring, incidents/support, maintenance/security, backup/recovery, costs and e | Consultar en: docs/SCC_CAYU_COCKPIT_LIFECYCLE_OBSERVABILITY.md |
+| `Contrato de Especificaci` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/SRS_REQUIREMENTS_GOVERNANCE_CONTRACT.md |
+| `SCC resource-scoped decision persistence foundation
+
+Date` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/SCC-RESOURCE-DECISIONS-FOUNDATION.md |
+| `SCC-CAYU` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/PROGRAM_P1_P10_WORLD_CLASS_EXCELLENCE.md |
+| `P4` | Docs | protocolos en cada store/adapter propio; no basta con que los nombres de métodos coincidan. | Consultar en: docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md |
+| `SCC governance decision service boundary
+
+Status` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/SCC-GOVERNANCE-DECISION-SERVICE.md |
+| `Route A` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md |
+| `Consolidaci` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/CONSOLIDATION_SCC_INTO_SCC_CAYU.md |
+
+*(Nota: Estos son procedimientos operativos nativos. CAYU los consulta para la resolución autónoma o asistida de incidentes).*
 
 ---
 
