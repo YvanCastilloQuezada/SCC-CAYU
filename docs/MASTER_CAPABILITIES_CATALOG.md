@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:10
+**Última Actualización:** 2027-01-01 16:14
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -12,6 +12,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **ECC (Everything Claude Code)** | ✅ Integrated & Verified | Agent Harness / Plugin | Skills: 330, Agents: 72, Commands: 99, Hooks: 5 | Plugin nativo de OpenCode (.opencode/) o delegación por prompt |
 | **Beads** | ✅ Discovered & CLI Verified | Persistent Memory CLI | CLI Commands: bd init, bd add, bd list, bd update, bd close | Ejecutar vía CLI: `npx beads <comando>` o `bd <comando>` si está instalado globalmente. |
 | **Mem0** | ✅ E2E Verified & Runtime Active | Remote MCP Server | MCP Tools: 11 | Vía CAYU `McpServerSpec` (url: https://mcp.mem0.ai/mcp/, secret_headers: MEM0_API_KEY) |
+| **Ruflo** | ✅ E2E Verified & ToolPolicy Active | Local MCP Server (stdio) | MCP Tools: 400 | Vía CAYU `McpServerSpec` (command: ['npx', 'ruflo@latest', 'mcp', 'start']) |
 
 ---
 
@@ -58,6 +59,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 
 ## 🛠️ Detalle de Capacidades: Mem0
 - **Repositorio Oficial:** [mem0ai/mem0](https://github.com/mem0ai/mem0)
+- **Ubicación Local:** N/A (Remote HTTP Endpoint)
 - **Estado de Integración:** ✅ E2E Verified & Runtime Active
 
 ### Muestra de Capacidades Registradas
@@ -69,6 +71,23 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `delete_memory` | MCP Tool | Elimina una memoria específica por su ID. | Ejecutar solo bajo aprobación explícita del usuario (ToolPolicy EXTERNAL). |
 
 *(Nota: El catálogo completo de Mem0 reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: Ruflo
+- **Repositorio Oficial:** [ruvnet/ruflo](https://github.com/ruvnet/ruflo)
+- **Ubicación Local:** Ejecutado vía npx (sin instalación global)
+- **Estado de Integración:** ✅ E2E Verified & ToolPolicy Active
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `agent_execute` | MCP Tool | Ejecuta o delega una tarea a un subagente especializado de Ruflo. | CAYU delega tareas complejas que requieren orquestación multi-agente. |
+| `agentdb_graph-query` | MCP Tool | Consulta el grafo de conocimiento o memoria persistente de Ruflo. | Invocar para recuperar contexto estructurado de sesiones anteriores. |
+| `workflow_execute` | MCP Tool | Ejecuta un flujo de trabajo predefinido en el orquestador. | CAYU invoca para automatizar secuencias de tareas repetitivas. |
+| `system_health` | MCP Tool | Verifica el estado y métricas del entorno de ejecución de Ruflo. | Consultar antes de iniciar tareas de larga duración para asegurar recursos. |
+
+*(Nota: El catálogo completo de Ruflo reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
