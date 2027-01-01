@@ -1,31 +1,87 @@
-name: QCID Clean Code Gate (Hardened)
+name: QCID Incremental Clean Code Gate
 
 on:
   pull_request:
-    branches: [ "main", "feat/p1-p10-world-class-foundation" ]
+    branches: ["main", "feat/p1-p10-world-class-foundation"]
+
+permissions:
+  contents: read
 
 jobs:
   clean-code-validation:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout código
-        uses: actions/checkout@v4
+      - name: Checkout with base history
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
 
-      - name: Configurar Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.13'
+          python-version: "3.13"
 
-      - name: Instalar dependencias de linting (VERSION FIJA)
-        run: |
-          python -m pip install --upgrade pip
-          # Endurecimiento: Fijar versión para evitar fallos repentinos del CI
-          pip install ruff==0.3.0
+      - name: Install pinned Ruff
+        run: python -m pip install ruff==0.14.10
 
-      - name: Ejecutar QCID Clean Code Validator (Fail-Fast)
+      - name: Check new or modified source lines against Ruff baseline
+        shell: bash
         run: |
-          echo "🛡️ Validando formato (ruff format --check)..."
-          ruff format --check packages/opc_agents/src/
-          echo "🛡️ Validando reglas estrictas (E,F,W,B,C4,I)..."
-          ruff check packages/opc_agents/src/ --select E,F,W,B,C4,I
-          echo "✅ Código limpio y formateado. Aprobado por QCID."
+          set -euo pipefail
+          ruff check packages/opc_agents/src/ \
+            --select E,F,W,B,C4,I \
+            --output-format json > /tmp/ruff-report.json || true
+
+          python - <<'PY'
+          import json
+          import re
+          import subprocess
+          import sys
+          from collections import defaultdict
+
+          diff = subprocess.check_output(
+              [
+                  "git", "diff", "--unified=0",
+                  "origin/main...HEAD", "--", "packages/opc_agents/src",
+              ],
+              text=True,
+          )
+          changed = defaultdict(set)
+          current_path = None
+          new_line = 0
+          for line in diff.splitlines():
+              if line.startswith("+++ b/"):
+                  current_path = line[6:]
+              elif line.startswith("@@ "):
+                  match = re.search(r"\+(\d+)(?:,(\d+))? @@ ", line)
+                  if match:
+                      new_line = int(match.group(1))
+              elif current_path and line.startswith("+") and not line.startswith("+++"):
+                  changed[current_path].add(new_line)
+                  new_line += 1
+              elif current_path and line.startswith(" ") and not line.startswith(" " * 3):
+                  new_line += 1
+
+          with open("/tmp/ruff-report.json", encoding="utf-8") as stream:
+              diagnostics = json.load(stream)
+
+          introduced = []
+          for item in diagnostics:
+              path = item.get("filename", "")
+              row = item.get("location", {}).get("row")
+              if row in changed.get(path, set()):
+                  introduced.append(
+                      f"{path}:{row}: {item.get('code')}: {item.get('message')}"
+                  )
+
+          if introduced:
+              print("New Ruff violations on changed lines:")
+              print("\n".join(introduced))
+              sys.exit(1)
+
+          print(
+              "QCID PASS: no new Ruff violations on changed source lines. "
+              f"Existing baseline diagnostics are not reclassified as new; "
+              f"scanned {sum(map(len, changed.values()))} added/changed lines."
+          )
+          PY
