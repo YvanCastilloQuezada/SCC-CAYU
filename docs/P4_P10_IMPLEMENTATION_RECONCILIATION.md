@@ -489,3 +489,43 @@ An implementation increment has been committed to the PR branch after the sectio
 A focused helper test was added to verify capture/extraction and the parent trace/span relationship using an in-memory OpenTelemetry exporter. This is a unit-level contract test, not yet multiprocess evidence.
 
 **Current limitation:** this increment establishes the HTTP-to-task-to-worker propagation path for the two specification workers and adds optional per-process metrics exposition, but it does not yet prove distributed trace continuity in a real multi-process SCC/CAYU run, OTLP export/readback for these worker spans, or trace correlation embedded in specification evidence/receipts. Those tests remain required before P7 closure. CI for the evolving branch head is running; no success claim is made here.
+
+
+## 29. P7 implementation review and P8 exact-head branch coverage — 2027-01-01
+
+### Exact-head CI
+
+PR #82 head `30c80f5b74ec693c16b3304bd43318c87557d66f` completed all required workflows successfully:
+
+- Tests run `53108650581`: all four jobs passed, including CAYU pytest, CAYU `cayu check`, OPC ArtifactStore adapter tests, OPC Agents, SCC governance and SCC container build/liveness.
+- P8 quality run `53108650568`: both jobs passed, including static quality/prompt-contract tests and CycloneDX SBOM schema validation.
+- Security run `53108650621`: both jobs passed, including Bandit, locked dependency audit and full-history Gitleaks scan.
+
+### Branch-coverage report values
+
+The three retained XML coverage artifacts from the exact-head test run were downloaded and parsed. These are package-scoped measurements, not quality thresholds:
+
+| Scope | Lines covered / valid | Line coverage | Branches covered / valid | Branch coverage |
+|---|---:|---:|---:|---:|
+| OPC Agents | 8,804 / 11,364 | 77.47% | 2,743 / 4,428 | 61.95% |
+| SCC governance | 11,689 / 14,628 | 79.91% | 3,866 / 5,966 | 64.80% |
+| CAYU app | 2,058 / 2,683 | 76.71% | 527 / 916 | 57.53% |
+
+The previous CAYU line baseline was 76.42% at a different source SHA and scope snapshot; the current exact-head value is 76.71%. Do not compare the values as a regression without confirming identical source/test scope. No exclusions or thresholds are inferred from aggregate data. P8 remains PARTIAL pending module-level review, explicit generated-code/exclusion policy, regression governance and secret-scan exception ownership.
+
+### P7 implementation review
+
+The code now establishes the intended correlation path at the implementation level:
+
+1. Authenticated CAYU specification HTTP handlers extract W3C context only after bearer-token validation.
+2. Task creation captures the active context into optional internal task metadata.
+3. Both native specification workers attach the remote context and create child spans.
+4. Both workers update the existing bounded outcome counter and duration histogram.
+5. Optional worker-local Prometheus endpoints bind to loopback only and use the existing default registry.
+6. Trace metadata is excluded from task idempotency identity; the contribution worker removes it from specialist request content.
+
+A source review found one narrow consistency issue: the verification worker builds its case from a typed allowlist of fields, so the extra traceparent key is not passed to the runner or persisted as case data. This is safe for the current case builder; a future cleanup may remove it from the temporary request mapping for symmetry, but no contract change is required for that reason.
+
+**P7 remains PARTIAL.** The current unit test verifies parent/child trace IDs and parent span ID in one process. Existing SCC multiprocess tests prove independent SCC HTTP process behavior and durable trace-context readback, but they do not run the two CAYU specification workers as independent processes with exported spans and scraped worker metrics. Still required: multiprocess SCC→CAYU contribution and verification tests, OTLP export/readback, worker-local scrape assertions, failure/retry metric assertions, and trace correlation through durable evidence/receipt/reconciliation. Deployment collector, retention, alerting and SLO acceptance remain separate operational evidence.
+
+No claim of P7 closure, production telemetry readiness, or end-to-end receipt traceability is made. PR #82 remains open and Draft; no merge or production enablement.
