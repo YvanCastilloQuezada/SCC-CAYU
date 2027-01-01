@@ -2,13 +2,8 @@
 import asyncio, sys
 from cayu.mcp import McpServerSpec, connect_mcp_toolset
 
-spec = McpServerSpec(
-    name="Mem0",
-    connection_id="mem0",
-    url="https://mcp.mem0.ai/mcp/",
-)
-
 async def main():
+    spec = McpServerSpec(name="Mem0", connection_id="mem0", url="https://mcp.mem0.ai/mcp/")
     print(f"Intentando conectar MCP: {spec.name} -> {spec.url}")
     try:
         toolset = await connect_mcp_toolset(spec)
@@ -22,4 +17,5 @@ async def main():
     for t in tools[:10]:
         print(f"  - {getattr(t, 'name', t)}")
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
