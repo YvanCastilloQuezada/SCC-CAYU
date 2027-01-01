@@ -232,3 +232,71 @@ def record_impact_assessment_qcid(
         evidence=evidence,
         assessor_id=assessor_id,
     )
+
+
+def verify_impact_assessment_independently(
+    quality_store: Any,
+    assessment_record: Any,
+    publication: dict[str, Any],
+    *,
+    verifier_id: str,
+    result: str,
+    rationale: str,
+) -> str:
+    """Record independent QCID verification of the exact published P3 report."""
+    from scc_core.quality_director import QualityDirectorStore
+
+    if not isinstance(quality_store, QualityDirectorStore):
+        raise ImpactArtifactError("SCC QualityDirectorStore is required")
+    if not isinstance(publication, dict) or publication.get("readback_verified") is not True:
+        raise ImpactArtifactError("verified P3 publication read-back is required")
+    artifact_ref = (
+        f"cayu-artifact://{publication.get('store_id', 'unknown')}/"
+        f"{publication.get('artifact_id', '')}"
+    )
+    if (
+        not getattr(assessment_record, "assessment_id", None)
+        or getattr(assessment_record, "artifact_ref", None) != artifact_ref
+        or getattr(assessment_record, "artifact_digest", None) != publication.get("impact_digest_sha256")
+    ):
+        raise ImpactArtifactError("QCID assessment does not bind the exact P3 publication")
+    return quality_store.record_independent_verification(
+        assessment_id=assessment_record.assessment_id,
+        verifier_id=verifier_id,
+        artifact_digest=assessment_record.artifact_digest,
+        result=result,
+        rationale=rationale,
+    )
+
+
+def require_impact_assessment_independent_pass(
+    quality_store: Any,
+    assessment_record: Any,
+    publication: dict[str, Any],
+    *,
+    verifier_id: str,
+) -> dict[str, str]:
+    """Require exact independent QCID PASS before treating P3 as accepted."""
+    from scc_core.quality_director import QualityDirectorStore
+
+    if not isinstance(quality_store, QualityDirectorStore):
+        raise ImpactArtifactError("SCC QualityDirectorStore is required")
+    if not isinstance(publication, dict) or publication.get("readback_verified") is not True:
+        raise ImpactArtifactError("verified P3 publication read-back is required")
+    artifact_ref = (
+        f"cayu-artifact://{publication.get('store_id', 'unknown')}/"
+        f"{publication.get('artifact_id', '')}"
+    )
+    if (
+        not getattr(assessment_record, "assessment_id", None)
+        or getattr(assessment_record, "artifact_ref", None) != artifact_ref
+        or getattr(assessment_record, "artifact_digest", None) != publication.get("impact_digest_sha256")
+    ):
+        raise ImpactArtifactError("QCID assessment does not bind the exact P3 publication")
+    return quality_store.require_independent_pass(
+        assessment_id=assessment_record.assessment_id,
+        project_id=assessment_record.project_id,
+        artifact_ref=artifact_ref,
+        artifact_digest=assessment_record.artifact_digest,
+        verifier_id=verifier_id,
+    )
