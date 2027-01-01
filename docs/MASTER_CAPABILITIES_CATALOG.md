@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Arete MCP Manager** | ✅ Discovered & Deep-Scanned | Typescript Infrastructure | Macro: 2, Micro: 2 | Enrutamiento y gestión de ciclo de vida MCP |
+
 | **Hatch** | ✅ Discovered & Deep-Scanned | Python CLI/Build System | Macro: 2, Micro: 18 | Gestión de entornos, builds y publicación Python |
 
 | **Huly Platform** | ✅ Discovered & Deep-Scanned | Typescript Platform | Macro: 2, Micro: 18 | Gestión de trabajo unificada y API extensible |
@@ -629,6 +631,24 @@
 | `Source` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: sources.py |
 | `parse_script_command` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: utils.py |
 | `Project` | Src/hatch | Módulo/comando en src/hatch/ | Ver/Importar: core.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Arete MCP Manager
+- **Repositorio Oficial:** [AreteDriver/mcp-manager](https://github.com/AreteDriver/mcp-manager)
+- **Ubicación Local:** `~/.local/share/mcp-manager`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Gobernanza Arete)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `MCP Routing & Discovery` | Core | Enrutamiento dinámico y descubrimiento automático de servidores MCP registrados en el ecosistema. | CAYU consulta al manager para encontrar el endpoint activo de una herramienta específica (ej. Mem0, Ruflo). |
+| `Lifecycle Management` | Feature | Inicio, detención y monitorización de salud (health checks) de procesos MCP locales. | CAYU invoca comandos para reiniciar un servidor MCP que haya fallado o esté inactivo. |
+| `MarketplaceServer` | Docs | Módulo/configuración en docs/ | Ver: spec-p5-marketplace.md |
+| `AuthProfile` | Docs | Módulo/configuración en docs/ | Ver: oauth2-device-flow.md |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
