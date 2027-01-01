@@ -885,3 +885,106 @@ def test_native_declared_creation_persists_bounded_restart_policy_and_receipt():
         await app.aclose()
 
     asyncio.run(exercise())
+
+
+def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path):
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from cayu.tasks import TaskCreate, TaskCreationOperation, TaskQuery
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    database = tmp_path / "opportunity-worker-loss.sqlite"
+    ready = tmp_path / "worker-ready"
+    helper = Path(__file__).with_name("opportunity_worker_loss_process.py")
+    task_id = "scc-opportunity-worker-loss"
+
+    async def create_native_task():
+        store = SQLiteTaskStore(database)
+        app = CayuApp(task_store=store, enable_logging=False)
+        register_opportunity_evaluation_task_type(app)
+        declaration = app.get_task_type(OPPORTUNITY_EVALUATION_TASK)
+        task = await app.create_task_operation(
+            TaskCreate(
+                task_id=task_id,
+                type=OPPORTUNITY_EVALUATION_TASK,
+                input={
+                    "project_id": "project-1",
+                    "plan_id": "plan-1",
+                    "scc_task_id": "scc-task-1",
+                    "request_id": "request-1",
+                    "authorization_ref": "auth-1",
+                    "dispatch_intent_ref": "intent-worker-loss",
+                    "request_digest": "b" * 64,
+                    "idea": "Prove worker process-loss recovery",
+                },
+            ),
+            TaskCreationOperation(
+                operation_id="intent-worker-loss",
+                declaration=declaration,
+            ),
+        )
+        assert task.restartable is True and task.max_restarts == 2
+        await app.aclose()
+        await store.close()
+
+    asyncio.run(create_native_task())
+    first = subprocess.Popen(
+        [sys.executable, str(helper), str(database), str(ready), "block"],
+        cwd=Path(__file__).resolve().parents[1],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 15
+        while not ready.exists() and first.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert ready.exists(), "first worker did not claim the native opportunity task"
+        first_claim = ready.read_text(encoding="utf-8")
+        assert first_claim.startswith(f"{task_id}:1:0")
+
+        first.kill()
+        first.communicate(timeout=10)
+        assert first.returncode == -9
+
+        second = subprocess.run(
+            [sys.executable, str(helper), str(database), str(ready), "finish"],
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        assert second.returncode == 0, second.stdout + second.stderr
+
+        async def inspect_recovered_task():
+            store = SQLiteTaskStore(database)
+            try:
+                tasks = await store.list_tasks(TaskQuery(type=OPPORTUNITY_EVALUATION_TASK))
+                assert len(tasks) == 1
+                recovered = tasks[0]
+                assert recovered.id == task_id
+                assert recovered.status.value == "completed"
+                assert recovered.restartable is True
+                assert recovered.max_restarts == 2
+                assert recovered.restart_count == 1
+                assert recovered.claim_generation == 2
+                assert len(recovered.restart_history) == 1
+                assert recovered.result == {
+                    "task_id": task_id,
+                    "claim_generation": 2,
+                    "restart_count": 1,
+                    "restart_history_length": 1,
+                }
+            finally:
+                await store.close()
+
+        asyncio.run(inspect_recovered_task())
+    finally:
+        if first.poll() is None:
+            first.kill()
+            first.communicate(timeout=10)
