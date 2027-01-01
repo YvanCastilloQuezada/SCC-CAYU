@@ -147,7 +147,12 @@ async def create_specification_contribution_task(
     task_input = _json_value(task_input_raw)
     existing = await app.task_store.load_task(task_id)
     if existing is not None:
-        if existing.type != SPECIFICATION_CONTRIBUTION_TASK or existing.input != task_input:
+        existing_input = dict(existing.input) if isinstance(existing.input, Mapping) else existing.input
+        if isinstance(existing_input, dict):
+            existing_input.pop("traceparent", None)
+        comparable_input = dict(task_input)
+        comparable_input.pop("traceparent", None)
+        if existing.type != SPECIFICATION_CONTRIBUTION_TASK or existing_input != comparable_input:
             raise ValueError("deterministic specification task ID already exists with different content")
         return existing
     return await app.create_task(TaskCreate(
