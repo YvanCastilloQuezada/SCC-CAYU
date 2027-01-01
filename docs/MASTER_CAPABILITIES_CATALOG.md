@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Arete Argus Overview** | ✅ Discovered & Deep-Scanned | Typescript Dashboard/Observability | Macro: 2, Micro: 2 | Monitorización en tiempo real y salud del ecosistema |
+
 | **Arete Evals** | ✅ Discovered & Deep-Scanned | Python Evaluation Framework | Macro: 2, Micro: 4 | Benchmarking automatizado y métricas de calidad QCID |
 
 | **Arete Agent Lint** | ✅ Discovered & Deep-Scanned | Typescript Linter/Validator | Macro: 2, Micro: 1 | Validación estática de prompts y llamadas a herramientas |
@@ -690,6 +692,24 @@
 | `write_receipt` | Scripts | Record only observations made by the fixed repository acceptance script. | Ver/Importar: receipt_for_acceptance.py |
 | `snapshot` | Scripts | Trusted repository acceptance commands; never executes manifest commands. | Ver/Importar: verify_project.py |
 | `main` | Scripts | Run the canonical offline replay through the adopted evalcore engine. | Ver/Importar: reproduce_on_evalcore.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Arete Argus Overview
+- **Repositorio Oficial:** [AreteDriver/Argus_Overview](https://github.com/AreteDriver/Argus_Overview)
+- **Ubicación Local:** `~/.local/share/argus-overview`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Gobernanza Arete)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Unified Observability Dashboard` | Core | Vista centralizada de la salud, latencia y consumo de tokens de todos los agentes y servidores MCP. | CAYU consulta este dashboard para obtener métricas agregadas del ecosistema en tiempo real. |
+| `Real-time Governance Monitoring` | Feature | Monitorización en vivo del cumplimiento de las reglas QCID y detección de anomalías en la ejecución. | CAYU recibe alertas o consulta este módulo para auditar el comportamiento de sus sub-agentes. |
+| `bar` | Docs | Componente/módulo en docs/ | Ver: ux-report-v33.md |
+| `WindowInfo` | Docs | Componente/módulo en docs/ | Ver: API.md |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
