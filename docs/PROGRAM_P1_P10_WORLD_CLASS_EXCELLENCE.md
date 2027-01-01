@@ -1,7 +1,7 @@
 # SCC-CAYU — Programa P1–P10 de excelencia de ingeniería
 
 **Estado:** propuesta de evolución en PR Draft. Esta entrega establece el programa y una base contractual inicial; no declara completadas las diez capacidades.
-**Autoridad:** SCC. **Motor operativo único:** CAYU 0.28.0.
+**Autoridad:** SCC. **Motor operativo único:** CAYU 0.37.0 (versión objetivo de esta rama; no confundir con el registro histórico de CAYU 0.28.0).
 **Principio:** ampliar los componentes canónicos existentes; no crear motores, stores, registries, workers ni autoridades paralelas.
 
 ## Objetivo
