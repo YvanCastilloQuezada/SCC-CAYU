@@ -87,6 +87,7 @@ def http_json(
     body: dict[str, Any] | None = None,
     bearer_token: str | None = None,
     user_authorization_token: str | None = None,
+    traceparent: str | None = None,
     timeout: float = 10.0,
 ) -> tuple[int, dict[str, Any]]:
     headers = {"Accept": "application/json"}
@@ -98,6 +99,8 @@ def http_json(
         headers["Authorization"] = f"Bearer {bearer_token}"
     if user_authorization_token is not None:
         headers["X-SCC-User-Authorization"] = f"Bearer {user_authorization_token}"
+    if traceparent is not None:
+        headers["traceparent"] = traceparent
     request = urllib.request.Request(url, data=payload, headers=headers, method=method)
     try:
         response_context = urllib.request.urlopen(request, timeout=timeout)
@@ -445,6 +448,7 @@ def post_exact_request_with_recovery(
     *,
     bearer_token: str,
     user_authorization_token: str | None = None,
+    traceparent: str | None = None,
     timeout: float = 20.0,
 ) -> tuple[int, dict[str, Any]]:
     """Retry the identical POST once when the first response is lost.
@@ -456,12 +460,14 @@ def post_exact_request_with_recovery(
     try:
         return http_json(
             "POST", url, body=payload, bearer_token=bearer_token,
-            user_authorization_token=user_authorization_token, timeout=timeout,
+            user_authorization_token=user_authorization_token,
+            traceparent=traceparent, timeout=timeout,
         )
     except (OSError, TimeoutError, urllib.error.URLError):
         return http_json(
             "POST", url, body=payload, bearer_token=bearer_token,
-            user_authorization_token=user_authorization_token, timeout=timeout,
+            user_authorization_token=user_authorization_token,
+            traceparent=traceparent, timeout=timeout,
         )
 
 
@@ -476,6 +482,7 @@ def run_scc_governed_opportunity_http_cycle(
     cayu_readback_token: str,
     expected_snapshot_id: str,
     expected_snapshot_digest: str,
+    traceparent: str | None = None,
     timeout: float = 120.0,
 ) -> dict[str, Any]:
     """Exercise the SCC-governed dispatch boundary through independent HTTP services.
@@ -518,7 +525,8 @@ def run_scc_governed_opportunity_http_cycle(
     dispatch_url = f"{scc_root}/v1/execution-dispatch-intents/{intent_id}/dispatch"
     status, submission = post_exact_request_with_recovery(
         dispatch_url, dispatch_payload, bearer_token=scc_token,
-        user_authorization_token=scc_user_token, timeout=20.0,
+        user_authorization_token=scc_user_token,
+        traceparent=traceparent, timeout=20.0,
     )
     if status != 202 or submission.get("status") != "SUBMITTED":
         raise E2EProcessError(
@@ -532,7 +540,8 @@ def run_scc_governed_opportunity_http_cycle(
 
     replay_status, replay = http_json(
         "POST", dispatch_url, body=dispatch_payload,
-        bearer_token=scc_token, user_authorization_token=scc_user_token, timeout=20.0,
+        bearer_token=scc_token, user_authorization_token=scc_user_token,
+        traceparent=traceparent, timeout=20.0,
     )
     if replay_status != 202 or replay.get("status") != "SUBMITTED":
         raise E2EProcessError(
