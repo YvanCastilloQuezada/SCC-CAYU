@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Resilience Patterns Library** | ✅ Native Core Verified | Native Python Module | Macro: 4, Micro: 0 | Decoradores y clases de resiliencia (Exp. 72) |
+
 | **SCC Governance Core** | ✅ Native Core Verified | Native Python Module | Macro: 2, Micro: 0 | Gobernanza, dossiers criptográficos y gates |
 
 | **Arete AI Skills** | ✅ Discovered & Deep-Scanned | Skills Library | Macro: 2, Micro: 18 | Biblioteca curada de skills y prompts estructurados |
@@ -777,6 +779,24 @@ version` | Workflows | Pre-execution context mapping phase inspired by Blitzy �
 |--------|------|-------------------------|------------------------------------|
 | `Global Resolver & Gates` | Core | Mecanismo de resolución global de conflictos y gates de aprobación para cambios críticos. | CAYU invoca los gates antes de fusionar o desplegar cambios en el ecosistema. |
 | `Cryptographic Dossier Sealing` | Feature | Generación y sellado criptográfico encadenado de dossiers de expedientes técnicos. | CAYU utiliza este módulo para garantizar la integridad y no repudio de los documentos generados. |
+
+*(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Resilience Patterns Library
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: CircuitBreaker, @idempotent, @retry_with_backoff, TokenBucket)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `@idempotent Decorator` | Core | Garantiza que la ejecución repetida de una función no tenga efectos secundarios adicionales. | CAYU aplica este decorador a operaciones de escritura o llamadas a APIs externas para prevenir duplicados. |
+| `@retry_with_backoff Decorator` | Feature | Reintenta operaciones fallidas con un retraso exponencial para manejar fallos transitorios. | CAYU envuelve llamadas a servicios inestables con este decorador para mejorar la tasa de éxito. |
+| `CircuitBreaker Class` | Feature | Detiene las llamadas a un servicio que falla repetidamente, permitiendo que se recupere antes de reintentar. | CAYU monitorea la salud de dependencias externas y abre el circuito ante fallos consecutivos. |
+| `TokenBucket Rate Limiter` | Feature | Controla la tasa de ejecución de operaciones para prevenir la saturación de recursos o APIs. | CAYU utiliza este patrón para respetar los límites de cuota (rate limits) de proveedores externos. |
 
 *(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
 
