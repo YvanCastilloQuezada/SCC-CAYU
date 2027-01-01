@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:29
+**Última Actualización:** 2027-01-01 16:33
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -16,7 +16,8 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **SkillSpector** | ✅ CLI Verified & Runtime Active | Security & Skills Auditor CLI | CLI Commands: scan, audit, report | Ejecutar directamente vía CLI: `skillspector <comando>` |
 | **Superpowers** | ✅ Configured & Verified in OpenCode | OpenCode Plugin | Plugin Modules: Variable (según versión del plugin) | Cargado automáticamente por OpenCode al iniciar. Accesible vía sus skills/comandos registrados. |
 | **Langfuse** | ✅ Infrastructure Active & API Verified | Observability & Tracing Backend | Services: Web UI, Worker, Postgres, Redis, ClickHouse, MinIO | Vía API REST (http://localhost:3000) o SDKs de Python/JS integrados en los agentes. |
-| **Memanto** | ✅ Discovered & MCP Configuration Ready | Persistent Semantic Memory Agent / MCP | MCP Tools: store, retrieve, search, list (según spec MCP) | Vía CAYU `McpServerSpec` (command: ['python', '-m', 'memanto_mcp']) o CLI `memanto` |
+| **Memanto** | ✅ Discovered & MCP Configuration Ready | Persistent Semantic Memory Agent / MCP | MCP Tools: store, retrieve, search, list | Vía CAYU `McpServerSpec` (command: ['python', '-m', 'memanto_mcp']) o CLI `memanto` |
+| **AgentShield** | ✅ Discovered & Security Integration Ready | Agent Security Scanner & Capability Evaluator | Security Checks: Secrets, permissions, hook injection, MCP configs | Ejecutar vía CLI: `agentshield scan` o mediante hooks de evaluación de ECC/CAYU. |
 
 ---
 
@@ -157,6 +158,22 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `list` | MCP Tool | Enumera las memorias o scopes disponibles. | Consultar para verificar el estado de la base de conocimientos. |
 
 *(Nota: El catálogo completo de Memanto reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: AgentShield
+- **Repositorio Oficial:** [affaan-m/agentshield](https://github.com/affaan-m/agentshield)
+- **Ubicación Local:** `~/.local/share/agentshield (Source) / Integrado en ECC`
+- **Estado de Integración:** ✅ Discovered & Security Integration Ready
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `scan` | Command | Escanea configuraciones de agentes (ej. ~/.claude/) en busca de secretos hardcodeados y permisos inseguros. | CAYU ejecuta antes de desplegar o modificar configuraciones de agentes sensibles. |
+| `evaluate_capability` | Hook | Evalúa si una herramienta solicitada cumple con las políticas de seguridad (ToolPolicy). | Ejecutado automáticamente por el harness antes de permitir la ejecución de una Tool EXTERNAL. |
+| `library_manager` | Module | Gestiona y valida las bibliotecas y dependencias permitidas para los agentes. | CAYU consulta para asegurar que las herramientas importadas no tienen vulnerabilidades conocidas. |
+
+*(Nota: El catálogo completo de AgentShield reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
