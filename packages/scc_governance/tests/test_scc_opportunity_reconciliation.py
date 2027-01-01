@@ -231,6 +231,7 @@ def _fixture():
         "scc_task_id": "scc-task-1",
         "request_digest": "a" * 64,
         "policy_version": "opc-v1",
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
         "task_id": "cayu-task-1",
         "human_decision_required": True,
         "artifact_id": "artifact-1",
@@ -318,6 +319,16 @@ def test_verifier_rejects_missing_or_blocking_independent_reviewer(mutation, mes
             raw, authorization=auth, intent=intent, snapshot=snapshot,
             artifact_reader=lambda _task_id, _artifact_id: artifact,
         )
+
+def test_verifier_rejects_malformed_worker_trace_context():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    raw["result"]["traceparent"] = "00-00000000000000000000000000000000-0000000000000000-01"
+    with pytest.raises(ValidationError, match="invalid W3C trace context"):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
+
 
 def test_verifier_rejects_artifact_bytes_that_do_not_match_receipt():
     auth, intent, raw, artifact, snapshot = _fixture()
