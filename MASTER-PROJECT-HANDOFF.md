@@ -4175,3 +4175,10 @@ La prueba `cayu-app/tests/test_opportunity_e2e_support.py::test_three_process_go
 La cobertura OTLP existente corresponde al worker del flujo de oportunidad gobernada. La cobertura nueva del worker de verificación de especificaciones demuestra ejecución independiente, persistencia/readback de evidencia y scrape local de métricas, pero todavía no exportación OTLP propia. El worker de contribución tampoco tiene aún evidencia multiproceso equivalente. P7 sigue PARTIAL hasta completar esos dos flujos, correlación durable con evidence/receipt y métricas de fallo/reintento; collector, retención, alertas y SLO requieren aceptación operativa separada.
 
 El apartado 32 de `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md` contiene la reconciliación técnica detallada. Mantener PR #82 abierta en Draft; no mergear ni habilitar producción.
+
+
+## 2027-01-01 — P7: prueba multiproceso OTLP para contribución de especificaciones
+
+Se incorporó una prueba en `cayu-app/tests/test_specification_contribution_worker.py` que encola una asignación nativa con traceparent W3C conocido, arranca el worker de contribución en proceso independiente, valida el contrato de contribución y métricas Prometheus locales, y lee el payload OTLP HTTP/protobuf para comprobar trace ID y parent span ID. Reutiliza `ThreeProcessHarness` y el proveedor determinista E2E existente; no introduce otro motor ni backend.
+
+Commit de código: `47bf659329010531815977c03b2f006a08820baf`. La documentación detallada está en la sección 33 de `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`. La prueba permanece pendiente de CI verde en el HEAD más reciente; no marcar como demostrada antes de ese resultado. P7 también conserva pendientes de correlación durable con evidence/receipt, fallos/reintentos y aceptación operacional de collector/retención/alertas/SLO.
