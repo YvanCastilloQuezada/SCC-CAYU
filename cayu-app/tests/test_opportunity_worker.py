@@ -200,7 +200,7 @@ def test_worker_preserves_single_concurrency_and_abandoned_task_recovery():
             "operations.opportunity_worker.opportunity_task_handler",
             return_value=object(),
         ), patch(
-            "operations.opportunity_worker.start_http_server",
+            "operations.opportunity_worker.start_loopback_worker_metrics_server",
             return_value=(metrics_server, metrics_thread),
         ) as start_metrics, patch(
             "operations.opportunity_worker.run_task_worker",
@@ -209,7 +209,9 @@ def test_worker_preserves_single_concurrency_and_abandoned_task_recovery():
         ) as run:
             result = await run_opportunity_worker(app, stop)
             assert result == 4
-            start_metrics.assert_called_once_with(9123, addr="127.0.0.1")
+            start_metrics.assert_called_once_with(
+                "9123", setting_name="CAYU_WORKER_METRICS_PORT"
+            )
             metrics_server.shutdown.assert_called_once()
             metrics_server.server_close.assert_called_once()
             metrics_thread.join.assert_called_once_with(timeout=5)
@@ -351,5 +353,42 @@ def test_handler_security_gate_rejects_request_before_workflow_execution():
             workflow.assert_not_called()
             complete.assert_not_awaited()
             assert len(adapter.calls) == 1
+
+    asyncio.run(exercise())
+
+
+def test_handler_records_failed_outcome_when_authorization_is_denied():
+    from opc_agents.scc_authorization import SCCAuthorizationError
+
+    failed_before = cayu_worker_tasks_total.labels(outcome="failed")._value.get()
+    task = SimpleNamespace(
+        id="cayu-task-failed",
+        worker_id="worker-1",
+        claim_generation=1,
+        type=OPPORTUNITY_EVALUATION_TASK,
+        input={"project_id": "project-1"},
+        lease_expires_at=datetime(2099, 1, 1, tzinfo=timezone.utc),
+    )
+    adapter = SimpleNamespace(
+        verify=lambda request: (_ for _ in ()).throw(
+            SCCAuthorizationError("authorization denied")
+        )
+    )
+    app = SimpleNamespace(task_store=object())
+    handler = opportunity_task_handler(app, authorization_adapter=adapter)
+
+    async def exercise():
+        with patch(
+            "operations.opportunity_worker.complete_managed_task",
+            new_callable=AsyncMock,
+        ) as complete:
+            try:
+                await handler(app, task, "worker-1")
+            except SCCAuthorizationError:
+                pass
+            else:
+                raise AssertionError("authorization denial must fail the task handler")
+            complete.assert_not_awaited()
+            assert cayu_worker_tasks_total.labels(outcome="failed")._value.get() == failed_before + 1
 
     asyncio.run(exercise())
