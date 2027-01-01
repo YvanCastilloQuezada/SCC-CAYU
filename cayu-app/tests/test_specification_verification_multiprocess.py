@@ -14,6 +14,8 @@ import time
 from e2e_support.orchestrator import ThreeProcessHarness
 from e2e_support.runtime import build_app as build_e2e_app
 from operations.specification_verification_tasks import create_specification_verification_task
+from opentelemetry import context as otel_context, propagate
+from opentelemetry.proto.collector.trace.v1.trace_service_pb2 import ExportTraceServiceRequest
 from opc_agents.specification_test_cases import (
     SpecificationTestCase,
     service_contract_runner_id,
@@ -105,6 +107,29 @@ def test_verification_worker_executes_in_independent_process_and_persists_readba
     monkeypatch.setenv("CAYU_DATABASE_URL", f"sqlite:///{database}")
     monkeypatch.setenv("SCC_CAYU_E2E_DATA_DIR", str(data_root))
     monkeypatch.setenv("SSL_CERT_FILE", str(cert))
+    otlp_requests = []
+    otlp_lock = threading.Lock()
+
+    class _OTLPReceiver(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            length = int(self.headers.get("Content-Length", "0"))
+            request = ExportTraceServiceRequest()
+            request.ParseFromString(self.rfile.read(length))
+            with otlp_lock:
+                otlp_requests.append(request)
+            self.send_response(200)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, _format, *_args):
+            pass
+
+    otlp_server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _OTLPReceiver)
+    otlp_thread = threading.Thread(target=otlp_server.serve_forever, daemon=True)
+    otlp_thread.start()
+    expected_trace_id = "4bf92f3577b34da6a3ce929d0e0e4736"
+    expected_parent_span_id = "00f067aa0ba902b7"
+
     environment = os.environ.copy()
     environment.update({
         "CAYU_DATABASE_URL": f"sqlite:///{database}",
@@ -113,14 +138,23 @@ def test_verification_worker_executes_in_independent_process_and_persists_readba
         "SCC_SPECIFICATION_VERIFICATION_PROBES_JSON": json.dumps(config),
         "SSL_CERT_FILE": str(cert),
         "CAYU_SPECIFICATION_VERIFICATION_WORKER_METRICS_PORT": str(metrics_port),
+        "OTEL_EXPORTER_OTLP_ENDPOINT": f"http://127.0.0.1:{otlp_server.server_port}",
+        "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+        "OTEL_TRACES_EXPORTER": "otlp",
+        "OTEL_METRICS_EXPORTER": "none",
     })
 
     app = build_e2e_app()
     worker = None
     try:
-        task = asyncio.run(
-            create_specification_verification_task(app, case=case, runner_id=runner_id)
-        )
+        remote = propagate.extract({"traceparent": f"00-{expected_trace_id}-{expected_parent_span_id}-01"})
+        context_token = otel_context.attach(remote)
+        try:
+            task = asyncio.run(
+                create_specification_verification_task(app, case=case, runner_id=runner_id)
+            )
+        finally:
+            otel_context.detach(context_token)
         with ThreeProcessHarness(environment=environment) as harness:
             worker = harness.start_specification_verification_worker()
             deadline = time.monotonic() + 40
@@ -165,7 +199,33 @@ def test_verification_worker_executes_in_independent_process_and_persists_readba
                 assert hashlib.sha256(artifact.content).hexdigest() == durable.result["evidence_digest_sha256"]
             finally:
                 asyncio.run(reopened.aclose())
+
+        # Read back actual OTLP protobuf emitted by the independent worker after
+        # graceful harness shutdown flushes its BatchSpanProcessor.
+        deadline = time.monotonic() + 10
+        exported_spans = []
+        while time.monotonic() < deadline:
+            with otlp_lock:
+                exported_spans = [
+                    span
+                    for request in otlp_requests
+                    for resource in request.resource_spans
+                    for scope in resource.scope_spans
+                    for span in scope.spans
+                ]
+            if exported_spans:
+                break
+            time.sleep(0.05)
+        assert exported_spans, "verification worker did not export OTLP spans"
+        assert any(
+            span.trace_id == bytes.fromhex(expected_trace_id)
+            and span.parent_span_id == bytes.fromhex(expected_parent_span_id)
+            for span in exported_spans
+        ), "verification worker OTLP span lost the producer trace context"
     finally:
+        otlp_server.shutdown()
+        otlp_server.server_close()
+        otlp_thread.join(timeout=5)
         asyncio.run(app.aclose())
         probe.shutdown()
         probe.server_close()
