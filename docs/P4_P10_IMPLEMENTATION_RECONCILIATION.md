@@ -979,3 +979,25 @@ La aplicación SCC-CAYU tiene adaptadores y endpoints que consumen contratos CAY
 Se confirma 0.37.0 como versión objetivo. No se cambia todavía el pin de 0.30.0: la migración de storage y los cambios de API requieren adaptación y lock generado por el resolver. Un pin actualizado con lock viejo o una migración no probada dejarían el repositorio inconsistente. La adopción se considera **IN PROGRESS / NOT VERIFIED** hasta cerrar todos los gates anteriores.
 
 Fuente primaria: release notes upstream de CAYU v0.37.0 y provenance del wheel publicado en PyPI.
+
+## 46. CAYU 0.37.0 — primer CI de compatibilidad y corrección de fencing — 2027-01-01
+
+El primer CI completo posterior a la adopción de 0.37.0 terminó con 224 pruebas aprobadas y un fallo en `test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim`. El fallo no fue una pérdida de la tarea ni un error de recuperación: el readback observó `claim_generation=4`, mientras la prueba exigía el valor rígido `2`. CAYU 0.37.0 puede avanzar la generación durante las operaciones de supervisión/reclamación de lease; la generación es un token de fencing monotónico, no un contador que deba incrementarse exactamente una vez.
+
+Se corrigió la aserción de la prueba para comprobar el contrato semántico:
+- la generación recuperada es estrictamente mayor que la generación reclamada por el primer proceso;
+- el resultado durable registra la generación final efectivamente reclamada;
+- se mantiene la exigencia de una única tarea, mismo ID, estado `completed`, un reinicio lógico y una entrada de historial.
+
+Commit de corrección: `218d353120b1d26090ef854fa64dcd06ce01d07b`.
+
+En el CI disparado por ese commit:
+- QCID Incremental Clean Code Gate: success.
+- Static quality and prompt-contract tests: success.
+- SBOM generation/schema validation: success.
+- SAST + locked dependency audit: success.
+- Git history/working-tree secret scan: success.
+- SCC governance, scaffolding safety, SCC container y OPC agents: success.
+- `cayu-app`: seguía en ejecución al registrar esta actualización; su log aún no estaba disponible.
+
+**Disposición:** la corrección elimina una expectativa de test demasiado estricta, no cambia la lógica de fencing ni debilita el control de concurrencia. P4 permanece **IN PROGRESS / NOT VERIFIED** hasta que el job `cayu-app` termine en este SHA y se inspeccione el resultado. No se habilita ejecución productiva ni se cambia el estado Draft del PR.
