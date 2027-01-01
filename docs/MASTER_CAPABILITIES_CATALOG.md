@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Arete Evals** | ✅ Discovered & Deep-Scanned | Python Evaluation Framework | Macro: 2, Micro: 4 | Benchmarking automatizado y métricas de calidad QCID |
+
 | **Arete Agent Lint** | ✅ Discovered & Deep-Scanned | Typescript Linter/Validator | Macro: 2, Micro: 1 | Validación estática de prompts y llamadas a herramientas |
 
 | **Arete MCP Manager** | ✅ Discovered & Deep-Scanned | Typescript Infrastructure | Macro: 2, Micro: 2 | Enrutamiento y gestión de ciclo de vida MCP |
@@ -668,6 +670,26 @@
 | `Prompt Structure Validation` | Core | Análisis estático de prompts para detectar inyecciones, ambigüedades o violaciones de formato. | CAYU ejecuta el linter sobre los prompts generados antes de enviarlos al modelo. |
 | `Tool Call Safety Check` | Feature | Verificación de que los argumentos de las herramientas cumplen con los esquemas de seguridad definidos. | CAYU intercepta y valida las llamadas a herramientas externas mediante este linter. |
 | `ParsedWorkflow` | Docs | Regla/módulo en docs/ | Ver: models.md |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Arete Evals
+- **Repositorio Oficial:** [AreteDriver/arete-evals](https://github.com/AreteDriver/arete-evals)
+- **Ubicación Local:** `~/.local/share/arete-evals`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Gobernanza Arete)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Automated Benchmarking` | Core | Ejecución automatizada de suites de pruebas para medir la precisión, latencia y costo de los agentes. | CAYU lanza estas evals periódicamente para calibrar sus propios modelos y prompts. |
+| `Quality Metrics Tracking` | Feature | Registro y visualización de métricas de calidad (QCID) a lo largo del tiempo para detectar regresiones. | CAYU consulta estos reportes para decidir si un agente necesita re-entrenamiento o ajuste de parámetros. |
+| `main` | Scripts | Validate canonical suites, schemas, and explicitly historical artifacts. | Ver/Importar: validate_repo.py |
+| `write_receipt` | Scripts | Record only observations made by the fixed repository acceptance script. | Ver/Importar: receipt_for_acceptance.py |
+| `snapshot` | Scripts | Trusted repository acceptance commands; never executes manifest commands. | Ver/Importar: verify_project.py |
+| `main` | Scripts | Run the canonical offline replay through the adopted evalcore engine. | Ver/Importar: reproduce_on_evalcore.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
