@@ -16,6 +16,7 @@ from .reconciliation import ReconciliationResult, VerifiedExecutionEvidence
 from .project_context_snapshot import canonical_json, verify_snapshot_digest
 from .project_context_snapshot_store import ProjectContextSnapshotStore
 from .store import SQLiteStore
+from .trace_context import validated_traceparent
 
 
 _TERMINAL = {"SUCCEEDED", "FAILED", "CANCELLED"}
@@ -426,8 +427,14 @@ def verify_cayu_opportunity_evidence(
         raise ConflictError("CAYU dossier digest does not match its publication receipt")
     _verify_dossier_structure(dossier)
 
+    traceparent = result.get("traceparent")
+    if traceparent is not None:
+        if not isinstance(traceparent, str) or validated_traceparent(traceparent) != traceparent:
+            raise ValidationError("CAYU durable result contains invalid W3C trace context")
+
     evidence_payload = {
         "contract": "scc.cayu.opportunity.evidence.v1",
+        "traceparent": traceparent,
         "authorization_id": authorization.authorization_id,
         "intent_id": intent.intent_id,
         "project_id": intent.project_id,
