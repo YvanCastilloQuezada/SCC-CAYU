@@ -5,8 +5,13 @@ one authorization from SCC and verifies its exact scope before model execution.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import re
+import secrets
+import time
 from dataclasses import dataclass
 from datetime import datetime, UTC
 from typing import Any
@@ -51,6 +56,12 @@ class SCCAuthorizationAdapter:
         bearer_token: str,
         timeout_seconds: float = 5.0,
         allow_insecure_internal_http: bool = False,
+        workload_key_id: str = "",
+        workload_secret: str = "",
+        workload_issuer: str = "",
+        workload_principal_id: str = "",
+        workload_motor_id: str = "",
+        workload_audience: str = "scc-workload-api",
     ) -> None:
         if not isinstance(base_url, str) or not base_url.strip():
             raise ValueError("SCC base_url is required")
@@ -71,6 +82,50 @@ class SCCAuthorizationAdapter:
         self._base_url = base_url.rstrip("/")
         self._bearer_token = bearer_token
         self._timeout_seconds = float(timeout_seconds)
+        self._workload_key_id = workload_key_id.strip()
+        self._workload_secret = workload_secret
+        self._workload_issuer = workload_issuer.strip()
+        self._workload_principal_id = workload_principal_id.strip()
+        self._workload_motor_id = workload_motor_id.strip()
+        self._workload_audience = workload_audience.strip() or "scc-workload-api"
+        credentials = (
+            self._workload_key_id, self._workload_secret, self._workload_issuer,
+            self._workload_principal_id, self._workload_motor_id,
+        )
+        if any(credentials) and not all(credentials):
+            raise ValueError("all SCC workload credential settings must be provided together")
+        if self._workload_secret and len(self._workload_secret.encode("utf-8")) < 32:
+            raise ValueError("SCC workload HMAC secret must contain at least 32 bytes")
+
+    def _workload_token(self) -> str:
+        if not self._workload_secret:
+            raise SCCAuthorizationError("SCC workload identity is not configured")
+
+        def encode(raw: bytes) -> str:
+            return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+        header = {"alg": "HS256", "typ": "SCC-WORKLOAD", "kid": self._workload_key_id}
+        issued = int(time.time())
+        claims = {
+            "iss": self._workload_issuer,
+            "sub": self._workload_principal_id,
+            "motor_id": self._workload_motor_id,
+            "aud": self._workload_audience,
+            "iat": issued,
+            "exp": issued + 60,
+            "jti": secrets.token_urlsafe(24),
+        }
+        signing = encode(json.dumps(
+            header, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")) + "." + encode(json.dumps(
+            claims, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8"))
+        signature = hmac.new(
+            self._workload_secret.encode("utf-8"),
+            signing.encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        return signing + "." + encode(signature)
 
     @staticmethod
     def _required_text(request: Mapping[str, Any], field: str) -> str:
@@ -92,6 +147,7 @@ class SCCAuthorizationAdapter:
             headers={
                 "Accept": "application/json",
                 "Authorization": f"Bearer {self._bearer_token}",
+                "X-SCC-Workload-Token": self._workload_token(),
             },
             method="GET",
         )

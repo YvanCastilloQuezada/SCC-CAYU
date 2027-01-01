@@ -16,6 +16,10 @@ class FakeAuthorizationAdapter:
     def __init__(self):
         self.calls = []
 
+    def get_trace_context(self, dispatch_intent_id):
+        assert dispatch_intent_id == "intent-1"
+        return None
+
     def verify(self, request):
         self.calls.append(dict(request))
         return SimpleNamespace(

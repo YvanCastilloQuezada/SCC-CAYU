@@ -75,6 +75,12 @@ def build_opportunity_authorization_adapter() -> SCCAuthorizationAdapter:
         allow_insecure_internal_http=(
             os.environ.get("SCC_API_ALLOW_INTERNAL_HTTP", "").strip().lower() == "true"
         ),
+        workload_key_id=os.environ.get("SCC_WORKLOAD_KEY_ID", ""),
+        workload_secret=os.environ.get("SCC_WORKLOAD_HMAC_SECRET", ""),
+        workload_issuer=os.environ.get("SCC_WORKLOAD_ISSUER", ""),
+        workload_principal_id=os.environ.get("SCC_WORKLOAD_PRINCIPAL_ID", ""),
+        workload_motor_id=os.environ.get("SCC_WORKLOAD_MOTOR_ID", ""),
+        workload_audience=os.environ.get("SCC_WORKLOAD_TOKEN_AUDIENCE", "scc-workload-api"),
     )
 
 
