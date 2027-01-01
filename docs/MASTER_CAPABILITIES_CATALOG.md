@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:40
+**Última Actualización:** 2027-01-01 16:45
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -20,6 +20,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **AgentShield** | ✅ Discovered & Security Integration Ready | Agent Security Scanner & Capability Evaluator | Security Checks: Secrets, permissions, hook injection, MCP configs | Ejecutar vía CLI: `agentshield scan` o mediante hooks de evaluación de ECC/CAYU. |
 | **Hindsight** | ✅ Discovered & MCP Configuration Ready | Long-Term Agent Memory / MCP Server | MCP Tools: retain, recall, reflect, status | Vía CAYU `McpServerSpec` (command: ['npx', '-y', 'hindsight-mcp'] o similar según spec oficial) |
 | **OpenViking** | ✅ Discovered & Plugin/MCP Ready | Self-Evolving Context Database & OpenCode Plugin | Capabilities: Unified Memory, Knowledge RAG, Skills (viking:// filesystem) | Vía Plugin nativo de OpenCode (`openviking/opencode-plugin`) o servidor MCP. |
+| **TencentDB Agent Memory** | ✅ Discovered & MCP Proxy Ready | Team-Level Memory Hub & MCP Proxy | Memory Assets: Chat Memory, Skill Memory, Wiki Memory, Code Memory | Vía CAYU `McpServerSpec` (proxy local) o configuración compartida de espacio de memoria. |
 
 ---
 
@@ -209,6 +210,22 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `Unified Context` | System | Unifica memoria, documentos y skills en un solo árbol accesible para múltiples agentes. | CAYU lo utiliza como fuente única de verdad para el contexto del proyecto. |
 
 *(Nota: El catálogo completo de OpenViking reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: TencentDB Agent Memory
+- **Repositorio Oficial:** [TencentCloud/TencentDB-Agent-Memory](https://github.com/TencentCloud/TencentDB-Agent-Memory)
+- **Ubicación Local:** `~/.local/share/tencentdb-agent-memory (Source)`
+- **Estado de Integración:** ✅ Discovered & MCP Proxy Ready
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Shared Space` | Feature | Un único espacio de memoria compartido por Claude Code, Codex, Cursor y cualquier cliente MCP. | CAYU se conecta a este hub para acceder al conocimiento colectivo del equipo. |
+| `4-Tier Pipeline` | System | Pipeline progresivo de 4 niveles para memoria a largo plazo totalmente local. | Procesa y organiza automáticamente las interacciones en activos reutilizables. |
+| `Asset Retrieval` | MCP Tool | Recupera activos específicos de memoria (Chat, Skill, Wiki, Code) según la consulta. | CAYU invoca para obtener contexto histórico del equipo antes de generar código o respuestas. |
+
+*(Nota: El catálogo completo de TencentDB Agent Memory reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
