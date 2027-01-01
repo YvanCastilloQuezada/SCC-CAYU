@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from opentelemetry import context as otel_context, propagate
+from opentelemetry import context as otel_context, propagate, trace
 from prometheus_client import start_http_server
 
 _TRACEPARENT_V00 = re.compile(r"^00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$")
@@ -30,8 +30,7 @@ def attach_remote_traceparent(value: str | None):
     if not _valid_traceparent(value):
         return otel_context.Context()
     extracted = propagate.extract({"traceparent": value})
-    span_context = otel_context.get_value("current-span", extracted)
-    if span_context is None:
+    if not trace.get_current_span(extracted).get_span_context().is_valid:
         return otel_context.Context()
     return extracted
 
