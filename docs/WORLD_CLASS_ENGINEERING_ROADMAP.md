@@ -287,7 +287,7 @@ The existing three-process E2E now sends W3C context through the governed SCC→
 
 ### P8 — quality gates
 
-The exact-HEAD quality workflow completed successfully, including Ruff checks, P10 register structural validation, prompt-contract tests, CycloneDX SBOM generation and official schema validation. The exact-HEAD security workflow also passed SAST and locked third-party dependency audit. P8 therefore has current CI evidence for those configured gates. Remaining work is separate: secret scanning is not evidenced by these workflows; package-scoped coverage reports/baselines and justified regression thresholds are not yet established; retained artifact digests and an evidence manifest still need consolidation. No coverage percentage or quality threshold is inferred.
+The exact-HEAD quality workflow completed successfully, including Ruff checks, P10 register structural validation, prompt-contract tests, CycloneDX SBOM generation and official schema validation. The exact-HEAD security workflow also passed SAST and locked third-party dependency audit. P8 therefore has current CI evidence for those configured gates. Follow-up implementation now adds package-scoped coverage XML/terminal reports to the existing OPC Agents, SCC governance and CAYU test jobs, with exact-SHA artifacts retained for 30 days. A full-history Gitleaks secret-scan job is also added to the security workflow. These new gates are not accepted until they complete on the exact current PR head. The first coverage reports are measurement evidence only: the baseline must be reviewed and recorded before setting justified regression thresholds. False-positive/exception handling and evidence-manifest/digest consolidation remain open. No coverage percentage or quality threshold is inferred.
 
 ### P9 — authenticated cockpit
 
@@ -299,7 +299,7 @@ The register remains PREPARED / NOT ASSESSED. CI validates register structure on
 
 ### Priorities after this checkpoint
 
-1. P8: add measured, package-scoped coverage reporting and retain a baseline before considering thresholds; add an explicit secret-scanning gate with a defined false-positive/exception process; consolidate exact-SHA evidence references and artifact digests.
+1. P8: validate the new coverage reports and Gitleaks gate on exact HEAD; inspect the first coverage results, record package baselines and exclusions, then define regression thresholds; document secret-scan exception handling and consolidate exact-SHA artifact digests.
 2. P9: obtain the canonical deployment identity/session integration contract; then implement the browser-to-SCC adapter using that mechanism and add expiry/revocation, cross-project denial and UI freshness/error-state tests. Do not expose workload credentials to the browser.
 3. P7: exercise the same OTLP and Prometheus paths against the actual intended deployment topology and extend correlation through receipt/reconciliation and failure/retry paths.
 4. P10: keep NOT ASSESSED until P1–P9 evidence is available for independent sampling.
