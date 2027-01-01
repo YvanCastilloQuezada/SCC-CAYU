@@ -12,6 +12,8 @@ from opc_agents.impact_analysis import (
 )
 from opc_agents.impact_artifacts import (
     persist_impact_assessment, record_impact_assessment_qcid,
+    verify_impact_assessment_independently,
+    require_impact_assessment_independent_pass,
 )
 from scc_core.quality_director import QualityDirectorStore
 from scc_core.store import SQLiteStore
@@ -114,4 +116,51 @@ def test_p3_publication_is_registered_in_existing_qcid_store(tmp_path):
         assert record.artifact_ref.endswith(publication["artifact_id"])
         assert record.artifact_digest
         assert record.lifecycle_stage == "P3_NATIVE_IMPACT_ASSESSMENT"
+    asyncio.run(scenario())
+
+
+
+def test_p3_requires_independent_qcid_pass_for_acceptance(tmp_path):
+    async def scenario():
+        database = tmp_path / "scc.sqlite3"
+        project = SQLiteStore(database).create_project("P3 independent QCID project")
+        quality = QualityDirectorStore(database)
+        assessment = build_impact_assessment(ImpactAssessmentInput(
+            project_id=project.project_id,
+            request_id="REQ-P3-INDEPENDENT",
+            baseline_version="baseline-p3:1",
+            baseline_digest_sha256="d" * 64,
+            assets=(ImpactAsset("service-api", "service", "v1", "HIGH"),),
+            changes=(ImpactChange(
+                "change-api", "Update API", ("service-api",), "ROUTE_B_CHANGE",
+            ),),
+        ))
+        artifact_store = LocalArtifactStore(tmp_path / "artifacts")
+        publication = await persist_impact_assessment(
+            artifact_store, assessment, environment_name="local",
+        )
+        record = record_impact_assessment_qcid(
+            quality, assessment, publication, assessor_id="p3-author",
+        )
+        with pytest.raises(Exception):
+            require_impact_assessment_independent_pass(
+                quality, record, publication, verifier_id="p3-reviewer",
+            )
+        verification_id = verify_impact_assessment_independently(
+            quality, record, publication,
+            verifier_id="p3-reviewer", result="PASS",
+            rationale="Exact published P3 report and digest independently reviewed.",
+        )
+        assert verification_id
+        accepted = require_impact_assessment_independent_pass(
+            quality, record, publication, verifier_id="p3-reviewer",
+        )
+        assert accepted["result"] == "PASS"
+        assert accepted["artifact_digest"] == assessment.digest_sha256
+        with pytest.raises(Exception):
+            verify_impact_assessment_independently(
+                quality, record, publication,
+                verifier_id="p3-author", result="PASS",
+                rationale="Self-review must be rejected.",
+            )
     asyncio.run(scenario())
