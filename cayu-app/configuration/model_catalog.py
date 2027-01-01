@@ -8,6 +8,14 @@ LOCAL_IK_LLAMA_OUTPUT_CAP = 4_096
 _LOCAL_CATALOG_VERSION = "scc-cayu-local-runtime-v1"
 
 
+def provider_options_for_agent(*, provider_name: str) -> dict[str, dict[str, int]]:
+    """Return only provider-scoped controls supported by the configured adapter."""
+
+    if provider_name == "ik_llama":
+        return {"ik_llama": {"max_tokens": LOCAL_IK_LLAMA_OUTPUT_CAP}}
+    return {}
+
+
 def model_catalog_for_agent(*, provider_name: str, model: str) -> ModelCatalog | None:
     """Return an explicit catalog only for the inspected local IK-LLama target.
 
