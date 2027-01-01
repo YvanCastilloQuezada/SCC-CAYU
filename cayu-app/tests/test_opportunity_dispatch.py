@@ -841,3 +841,47 @@ def test_dispatch_bridge_preserves_explicitly_empty_authorized_workstream_scope(
     assert task_input["snapshot_id"] == "snapshot-c10-1"
     assert task_input["snapshot_digest_sha256"] == "a" * 64
 
+
+
+def test_native_declared_creation_persists_bounded_restart_policy_and_receipt():
+    from cayu import CayuApp
+    from cayu.tasks import InMemoryTaskStore, TaskCreate, TaskCreationOperation
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    async def exercise():
+        store = InMemoryTaskStore()
+        app = CayuApp(task_store=store, enable_logging=False)
+        register_opportunity_evaluation_task_type(app)
+        declaration = app.get_task_type(OPPORTUNITY_EVALUATION_TASK)
+        request_input = {
+            "project_id": "project-1",
+            "plan_id": "plan-1",
+            "scc_task_id": "scc-task-1",
+            "request_id": "request-1",
+            "authorization_ref": "auth-1",
+            "dispatch_intent_ref": "intent-1",
+            "request_digest": "a" * 64,
+            "idea": "Native declared restart contract",
+        }
+        request = TaskCreate(
+            task_id="scc-opportunity-intent-1",
+            type=OPPORTUNITY_EVALUATION_TASK,
+            input=request_input,
+        )
+        operation = TaskCreationOperation(
+            operation_id="intent-1",
+            declaration=declaration,
+        )
+
+        created = await app.create_task_operation(request, operation)
+        replayed = await app.create_task_operation(request, operation)
+        assert created.id == replayed.id == "scc-opportunity-intent-1"
+        assert created.restartable is True
+        assert created.max_restarts == 2
+        assert created.restart_count == 0
+        assert created.claim_generation == 0
+        assert created.input == request_input
+        assert replayed.restartable is True and replayed.max_restarts == 2
+        await app.aclose()
+
+    asyncio.run(exercise())
