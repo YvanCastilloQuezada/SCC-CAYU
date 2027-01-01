@@ -27,6 +27,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # The OPC lockfile is structurally unreadable by uv (ambiguous
+          # cryptography references). Rebuild it from the authoritative
+          # pyproject instead of editing lock entries by hand.
+          rm -f packages/opc_agents/uv.lock
           for project in packages/scc_governance packages/opc_agents cayu-app; do
             echo "=== ${project} ==="
             uv lock --project "${project}"
