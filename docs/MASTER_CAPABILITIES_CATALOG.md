@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Global Resolver API & W3C Trace Propagation** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | API FastAPI de resolución y validación W3C traceparent |
+
 | **MLOps Prompt Registry & LLM-as-a-Judge** | ✅ Native Core Verified | Native Python Module | Macro: 2, Micro: 9 | PromptRegistry versionado y LLM-as-a-Judge (Exp. 72) |
 
 | **Operational Runbooks** | ✅ Native Core Verified | Native Documentation/Scripts | Macro: 3, Micro: 17 | Procedimientos de recuperación (governance-down, etc.) |
@@ -904,6 +906,23 @@ Status` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/SCC-GOVER
 | `main` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/agent-components-lab/validate_lab_package.py |
 | `git` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/agent-components-lab/discover_local_components.py |
 | `main` | Scripts | Componente MLOps en scripts/ | Importar/Usar desde: scripts/agent-components-lab/check_cayu_028_api.py |
+
+*(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Global Resolver API & W3C Trace Propagation
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: Global Resolver API, W3C traceparent validation, IntakeAnalyzer spans)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Global Resolver FastAPI Router` | Core | Endpoints nativos (`/api/v1/resolve`, `/reopen`, `/evidence`, `/intake/analyze`) para la resolución distribuida de tareas. | CAYU expone o consume estos endpoints para orquestar el flujo de resolución de expedientes técnicos. |
+| `W3C Traceparent Validation` | Feature | Validación estricta y extracción del contexto de traza W3C en los límites de despacho de la máquina CAYU. | CAYU asegura que cada solicitud entrante tenga un `traceparent` válido antes de propagarlo a los sub-agentes. |
+| `IntakeAnalyzer Instrumentation` | Feature | Instrumentación con spans de trazas distribuidas integradas directamente en el analizador de admisión. | CAYU utiliza estos spans para medir la latencia y el comportamiento del análisis inicial de cada tarea. |
 
 *(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
 
