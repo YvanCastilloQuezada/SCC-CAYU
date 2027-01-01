@@ -299,7 +299,7 @@ The register remains PREPARED / NOT ASSESSED. CI validates register structure on
 
 ### Priorities after this checkpoint
 
-1. P8: validate the new coverage reports and Gitleaks gate on exact HEAD; inspect the first coverage results, record package baselines and exclusions, then define regression thresholds; document secret-scan exception handling and consolidate exact-SHA artifact digests.
+1. P8: inspect the three retained coverage reports, calculate and record package baselines and exclusions, then define justified regression thresholds; document secret-scan exception handling and consolidate exact-SHA evidence.
 2. P9: obtain the canonical deployment identity/session integration contract; then implement the browser-to-SCC adapter using that mechanism and add expiry/revocation, cross-project denial and UI freshness/error-state tests. Do not expose workload credentials to the browser.
 3. P7: exercise the same OTLP and Prometheus paths against the actual intended deployment topology and extend correlation through receipt/reconciliation and failure/retry paths.
 4. P10: keep NOT ASSESSED until P1–P9 evidence is available for independent sampling.
