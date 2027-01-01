@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Observability Stack** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | OpenTelemetry, structlog con trace_id y /metrics |
+
 | **Security & Compliance Suite** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | VaultClient y generación de SBOM (SPDX/CycloneDX) |
 
 | **Resilience Patterns Library** | ✅ Native Core Verified | Native Python Module | Macro: 4, Micro: 0 | Decoradores y clases de resiliencia (Exp. 72) |
@@ -816,6 +818,23 @@ version` | Workflows | Pre-execution context mapping phase inspired by Blitzy �
 | `VaultClient Integration` | Core | Cliente nativo para la recuperación segura de secretos y credenciales desde un almacén cifrado (ej. HashiCorp Vault). | CAYU utiliza este cliente para inicializar conexiones a bases de datos o APIs sin exponer credenciales en el código. |
 | `SBOM Generation (SPDX)` | Feature | Generación automatizada de Software Bill of Materials en formato estándar SPDX. | CAYU ejecuta este módulo antes de los despliegues para cumplir con requisitos de auditoría de dependencias. |
 | `SBOM Generation (CycloneDX)` | Feature | Generación alternativa de SBOM en formato CycloneDX, optimizado para análisis de vulnerabilidades en CI/CD. | CAYU integra este formato en los pipelines de entrega continua para escaneo de seguridad. |
+
+*(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Observability Stack
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: OpenTelemetry instrumentado, structlog con trace_id, endpoint /metrics - Exp. 71)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `OpenTelemetry Instrumentation` | Core | Instrumentación nativa para la recolección distribuida de trazas, métricas y logs. | CAYU utiliza este módulo para generar trazas de extremo a extremo en todas sus operaciones críticas. |
+| `Structured Logging (structlog + trace_id)` | Feature | Sistema de logging estructurado que inyecta automáticamente `trace_id` para correlación de eventos. | CAYU emite todos sus logs a través de este wrapper para permitir búsquedas y depuración contextual en herramientas como Loki o Datadog. |
+| `/metrics Endpoint` | Feature | Endpoint compatible con Prometheus que expone métricas de rendimiento, uso de recursos y salud del sistema. | CAYU consulta o expone este endpoint para que sistemas de monitoreo externos evalúen su estado en tiempo real. |
 
 *(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
 
