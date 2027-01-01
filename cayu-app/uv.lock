@@ -54,7 +54,7 @@ wheels = [
 
 [[package]]
 name = "cayu"
-version = "0.28.0"
+version = "0.30.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "anyio" },
@@ -67,9 +67,9 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "tzdata", marker = "sys_platform == 'win32'" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/a3/67/5f02407c97288fdd8f247485641ef34d3bb6e174931c58b9779c11084405/cayu-0.28.0.tar.gz", hash = "sha256:b27b3e5a862fadaca45f43077949418b1f14c21b28327b60403dbb2693469ba7", size = 14827546, upload-time = "2026-12-16T15:18:31.002Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/2d/20/65664ed263c06bd8f22391924056b650f61c970ba93bdc3c2cfca4c6df94/cayu-0.30.0.tar.gz", hash = "sha256:1c32ae98cc0ffc8916c6d3e5293ce506437b115e0f6e3278ae7ff5215e8f3e16", size = 15066465 }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/8d/62/4a21e9294ab90a86973285bc3b8db0209838bf2fa87b3c52c629e497cf1d/cayu-0.28.0-py3-none-any.whl", hash = "sha256:dd86a4c105606fdb05195a3c8a4b24dfc7f3f44f01903c220a976c484ac05e6e", size = 16271111, upload-time = "2026-12-16T15:18:28.234Z" },
+    { url = "https://files.pythonhosted.org/packages/88/03/ad074db9e5faf541043e6eab823bb969fd3d7d9b52da8494c0cbf0db6f10/cayu-0.30.0-py3-none-any.whl", hash = "sha256:a76e5adfc1901ed16155209d7cc820ea26facbfb52da95bd32b078644c23681e", size = 16532786 },
 ]
 
 [package.optional-dependencies]
@@ -105,7 +105,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cayu", extras = ["otel", "server"], specifier = "==0.28.0" },
+    { name = "cayu", extras = ["otel", "server"], specifier = "==0.30.0" },
     { name = "scc-governance", editable = "../packages/scc_governance" },
     { name = "scc-opc-agents", editable = "../packages/opc_agents" },
 ]
