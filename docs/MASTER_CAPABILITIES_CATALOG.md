@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:14
+**Última Actualización:** 2027-01-01 16:16
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -13,6 +13,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **Beads** | ✅ Discovered & CLI Verified | Persistent Memory CLI | CLI Commands: bd init, bd add, bd list, bd update, bd close | Ejecutar vía CLI: `npx beads <comando>` o `bd <comando>` si está instalado globalmente. |
 | **Mem0** | ✅ E2E Verified & Runtime Active | Remote MCP Server | MCP Tools: 11 | Vía CAYU `McpServerSpec` (url: https://mcp.mem0.ai/mcp/, secret_headers: MEM0_API_KEY) |
 | **Ruflo** | ✅ E2E Verified & ToolPolicy Active | Local MCP Server (stdio) | MCP Tools: 400 | Vía CAYU `McpServerSpec` (command: ['npx', 'ruflo@latest', 'mcp', 'start']) |
+| **SkillSpector** | ✅ CLI Verified & Runtime Active | Security & Skills Auditor CLI | CLI Commands: scan, audit, report (ver --help) | Ejecutar directamente vía CLI: `skillspector <comando>` |
 
 ---
 
@@ -88,6 +89,22 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | `system_health` | MCP Tool | Verifica el estado y métricas del entorno de ejecución de Ruflo. | Consultar antes de iniciar tareas de larga duración para asegurar recursos. |
 
 *(Nota: El catálogo completo de Ruflo reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: SkillSpector
+- **Repositorio Oficial:** [SkillsLLM / Local Tool](https://github.com/SkillsLLM / Local Tool)
+- **Ubicación Local:** `~/.local/bin/skillspector`
+- **Estado de Integración:** ✅ CLI Verified & Runtime Active
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `skillspector scan` | Command | Escanea el directorio actual o configuraciones de agentes en busca de vulnerabilidades o malas prácticas. | CAYU ejecuta antes de generar o modificar archivos de configuración sensibles. |
+| `skillspector audit` | Command | Realiza una auditoría profunda de las skills y comandos registrados en el entorno. | Usar periódicamente para asegurar el cumplimiento de las normas de QCID. |
+| `skillspector report` | Command | Genera un informe legible de los hallazgos de seguridad y calidad. | CAYU presenta este resumen al usuario o al sistema de gobierno SCC. |
+
+*(Nota: El catálogo completo de SkillSpector reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
