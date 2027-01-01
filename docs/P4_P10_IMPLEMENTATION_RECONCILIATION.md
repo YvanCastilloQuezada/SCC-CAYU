@@ -1182,3 +1182,25 @@ Two OPC Agents tests were skipped; they are not counted as passed. The successfu
 - P9: **PARTIAL/BLOCKED** on canonical human identity and full canonical projections.
 - P10: **PREPARED / NOT ASSESSED**; independent assessor not assigned.
 - PR #82 remains Draft and unmerged; production remains disabled.
+
+## 2027-01-01 — SQLite result-store read-path ownership correction
+
+**Implementation commits:** `033bcbe8053a66aedb29c686cbe719bdcb1e5d54` and `52a7008cb6517f8675e8362202c3cc119c66f2a7`.
+
+### Finding
+
+Inspection of the current SCC result store found that `save_execution()` used the managed connection context, but `get_execution()` still used `with _connect() as db`. The sqlite3 connection context manager commits or rolls back a transaction; it does not close the connection. This left a concrete SCC-owned read-path resource leak.
+
+### Correction
+
+- Changed `get_execution()` to use the existing `_managed_connection()` context manager.
+- Added `test_cayu_result_store_closes_connection_after_successful_read`, asserting both returned persisted values and explicit connection closure.
+- Reused the existing connection lifecycle helper; no new store, pool, or connection abstraction was introduced.
+
+### Validation boundary
+
+The change is committed to the PR #82 branch. CI for the new exact HEAD must complete before this correction is marked CI-verified. This finding establishes one SCC-owned leak; it does not attribute or resolve the remaining warnings from CAYU, fixtures, Pydantic, or other packages.
+
+### Next diagnostic step
+
+After exact-SHA CI, capture allocation tracebacks for remaining ResourceWarnings and classify each by allocating component and owner lifecycle. Fix only proven leaks, retaining warning visibility.
