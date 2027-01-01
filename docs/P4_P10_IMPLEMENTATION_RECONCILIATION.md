@@ -673,3 +673,18 @@ The exact-head CI run for `07dfcd3ad65b4003ec09c76029b8680fa524799d` exposed two
 A hard-coded Mem0 authorization token was also found in the generated capability skeleton and removed. Treat that credential as compromised and revoke/rotate it at the Mem0 provider; removing it from the current tree does not erase Git history. The generated capability now references a vault-backed `SecretRef`, without embedding a token.
 
 The CI run also showed SCC governance and the SCC container passing, while OPC Agents and CAYU failed at collection/import-safety gates. Fixes are committed on the PR branch; they are not considered validated until the new exact-head CI completes. No production readiness or P7 completion claim is made.
+
+
+## 38. Integridad de lockfiles y reconciliación de pruebas OPC — 2027-01-01
+
+La validación exacta del HEAD detectó primero dos problemas de dependencias: el lockfile de OPC Agents contenía referencias ambiguas a `cryptography` y el lockfile de CAYU no correspondía al manifiesto vigente. No se editaron entradas a mano. Se regeneraron los lockfiles desde los tres `pyproject.toml` con uv 0.13.1 y se verificaron con `uv lock --check`. SCC Governance ya estaba sincronizado; se actualizaron OPC Agents y CAYU. La regeneración quedó en el commit `752fd09f0a8c3495b57c6063b60c80137ad15a4f`.
+
+La siguiente ejecución mostró que el job OPC sincronizaba el entorno con `uv sync --locked`, sin activar el extra `test` declarado por el paquete. Se corrigió a `uv sync --locked --extra test`; los plugins pytest-asyncio y pytest-cov se instalan aparte. No se trasladó Pydantic a las dependencias base: se respeta la declaración actual del extra de pruebas.
+
+Después de activar el extra, la colección encontró que el test nuevo `test_lifecycle_integration.py` importaba `NonFunctionalRequirement`, inexistente en el módulo `srs_contract.py`. La prueba también construía un segundo modelo `SpecificationContributionV1`, ajeno al contrato canónico `SpecificationContribution`, y etiquetaba como E2E A6→A7 una combinación de utilidades sin ejecución real del workflow. La reconciliación de referencias del PR confirmó que esos símbolos solo se utilizaban en ese test. Se retiraron el test obsoleto, el contrato SRS duplicado y dos utilidades no conectadas que solo consumía dicho test (`clean_code_validator.py` y `diagram_generator.py`). Se conserva el contrato común de contribuciones y la herramienta C4 `architecture_diagram_tool.py`.
+
+El gate QCID se cambió a validación incremental: Ruff analiza el paquete, pero el gate rechaza únicamente diagnósticos que recaen en líneas añadidas/modificadas respecto de `origin/main`. Así no se confunde deuda histórica con regresiones introducidas por el incremento. QCID pasó en el HEAD `1ac79b7a46af50436cb5976fe08960c6ff629673`.
+
+**Estado CI de ese HEAD al documentar:** QCID PASS; P8 static quality/prompt-contract tests PASS; generación/validación SBOM en ejecución; suite Tests en cola; Security pendiente. No transferir esos resultados a un SHA posterior ni declarar el HEAD completo validado hasta que terminen los cuatro workflows.
+
+P7 permanece **PARTIAL**. Esta corrección no demuestra exportación OTLP ni correlación durable. Tras cerrar el CI, continuar con los tests multiproceso de contribución/verificación, inspeccionar los payloads OTLP y la relación parent-child, y completar el vínculo durable `trace_id → task_id → evidence_digest → artifact_id → receipt_id → reconciliation_id`, incluyendo fallos y reintentos. No modificar autorización, digest/replay de tareas CAYU ni crear otro store, worker o exporter. PR #82 permanece abierta y Draft, sin merge ni habilitación productiva.
