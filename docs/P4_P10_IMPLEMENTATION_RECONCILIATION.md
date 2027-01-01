@@ -396,3 +396,16 @@ CAYU package breakdown: `integrations.http` 78.19% (233/298), `integrations.http
 
 **Decision:** coverage artifact generation, retention, retrieval and initial line-baseline calculation are complete for this SHA. P8 remains PARTIAL until package/module scope and exclusions are reviewed, a justified regression policy is documented, and secret-scan exception governance is recorded. The Gitleaks job passed on this same SHA; that is evidence of a successful configured scan, not proof that no credential was ever exposed elsewhere.
 
+
+
+## 23. Security coverage risk review — 2027-01-01
+
+The initial coverage report identifies OPC Agents `protection` at 49.75% and `security` at 62.79%. Source inspection of the exact validated PR head found that this is not merely a missing-test-count issue:
+
+- `protection/security_guard.py` implements an in-memory rate limiter and agent block list; its violation log is appended to a JSON file without an inter-process lock or atomic replacement. The command-pattern check examines the `operation` string, not a command payload. This class must not be treated as a complete command-execution sandbox.
+- `protection/security_orchestrator.py` generates an ephemeral secret key when one is not supplied, records decisions in a JSON file without cross-process coordination, and catches broad execution exceptions while returning their text. It is not a substitute for SCC authorization or workload identity.
+- `protected_resurrection_workflow.py` describes its rollback as real, but `_rollback` only detects changed files and appends their paths to a result; it does not restore file contents. Its repository validation method currently returns `True` unconditionally. This is a correctness/claim mismatch, not a coverage-only gap.
+- The current Vault client is separately fail-closed by default and allows environment fallback/defaults only when explicitly enabled in development. This is the safer existing secret boundary; do not reintroduce permissive defaults.
+
+**Disposition:** do not raise a coverage threshold to make these legacy paths appear mature. Keep the current P8 line baseline as a measurement, not an acceptance target. Mark the legacy protection/resurrection implementation as not suitable to claim production-grade protection or rollback until its contract is corrected and negative tests prove the behavior. The immediate next technical decision is to determine whether this legacy workflow has any supported caller in the canonical lifecycle. If it is not part of an approved execution path, quarantine/deprecate it and remove unsupported claims rather than building a parallel security subsystem. If it is retained, harden the existing implementation in place, add process/concurrency/path/command boundary tests, and implement actual recoverable rollback before claiming completion. No second security authority is to be introduced; SCC remains governance authority.
+
