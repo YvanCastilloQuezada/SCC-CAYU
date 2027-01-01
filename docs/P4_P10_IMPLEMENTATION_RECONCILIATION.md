@@ -547,3 +547,44 @@ These tests prove task-contract behavior and scrape exposition in a test process
 **P7 remains PARTIAL.** Next implementation work is to extend the existing E2E process harness for verification-worker lifecycle and add a real OTLP receiver/export/readback test for both worker types, followed by durable evidence/receipt correlation. Keep exporter endpoints and test secrets loopback-scoped and test-only. Do not add a second registry or telemetry backend.
 
 The new tests and metric-description correction require exact-head CI. No test pass is claimed for these new commits until that run completes.
+
+
+
+## 31. P7 independent verification-worker execution and exact-head CI — 2027-01-01
+
+### Exact-head CI
+
+PR #82 head `b700818f67a3ea405b9b78a0691a27607092fe0e` completed all required workflows successfully:
+
+- Tests run `53109968979`: all four jobs succeeded, including OPC Agents, SCC governance, CAYU pytest plus OPC ArtifactStore adapter tests, and SCC container build/liveness.
+- P8 Continuous Quality Gates run `53109968971`: success.
+- Security checks run `53109969026`: success.
+
+This is exact-SHA CI evidence. It does not constitute production acceptance or close P7 operational controls.
+
+### Independent verification-worker evidence
+
+The existing ThreeProcessHarness was extended to start the native specification-verification worker as an independent OS process. The new multiprocess test:
+
+- Starts a local HTTPS probe with a test-only certificate and trusted process configuration.
+- Uses the existing file-backed CAYU SQLite and ArtifactStore paths shared across independently constructed processes.
+- Enqueues a typed specification verification task and waits for the independent worker to complete it.
+- Asserts a PASS result, durable verification link, artifact-store identity and evidence digest.
+- Scrapes the worker-local loopback Prometheus endpoint and checks the completed outcome counter and handler-duration histogram.
+- Reopens the CAYU application and verifies durable task state and artifact bytes by SHA-256 readback.
+
+This is executable evidence for independent verification-worker execution, persistence, ArtifactStore readback and worker-local metric exposition. The existing unit-level W3C test verifies trace ID and parent span ID propagation in a single process. The new multiprocess test does **not** yet prove that a parent span created by the producer is exported by the independent worker to an OTLP receiver and read back from that receiver.
+
+### P7 status and remaining acceptance
+
+P7 remains **PARTIAL**. Verified now: contribution/verification task-context capture code, worker child-span code, independent verification-worker process execution, evidence persistence/readback and local worker metrics scrape. Still required:
+
+1. An independent-process producer-parent / worker-child trace test.
+2. Real OTLP export and receiver readback for the worker span, validating trace ID and parent span ID.
+3. Trace correlation carried through durable verification evidence, reconciliation and receipt without turning correlation metadata into authorization.
+4. Equivalent multiprocess evidence for the contribution worker and explicit failure/retry outcome assertions.
+5. Deployment-level collector availability, retention, alerting and SLO acceptance.
+
+Do not infer process aggregation of the default Prometheus registry. Each worker's endpoint remains process-local and must be scraped accordingly. No second telemetry backend or registry is introduced.
+
+PR #82 remains open and Draft. No merge, production enablement or certification claim is made.
