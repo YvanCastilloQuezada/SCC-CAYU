@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Huly Platform** | ✅ Discovered & Deep-Scanned | Typescript Platform | Macro: 2, Micro: 18 | Gestión de trabajo unificada y API extensible |
+
 | **DeepSeek Harness** | ✅ Discovered & Deep-Scanned | Python Harness/CLI | Macro: 2, Micro: 18 | Orquestación de agentes y sistema de plugins Cordis |
 
 | **Agentic Project Management** | ✅ Discovered & Deep-Scanned | Python Framework | Macro: 2, Micro: 0 | Gestión autónoma de proyectos y sprints |
@@ -557,6 +559,40 @@
 | `arguments` | Packages | Blender-side observer for an owned Text Editor keyboard regression. Only initialization writes Text | Ver/Importar: blender_keyboard_fixture.py |
 | `main` | Packages | Verify bundle and executable-path consent, optionally with fixture-only GUI operations. | Ver/Importar: application_consent_e2e.py |
 | `focus_fixture` | Packages | Opt-in AX-present -> AXless -> AX-present window regression; requires an unlocked Mac. Build the he | Ver/Importar: axless_e2e.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Huly Platform
+- **Repositorio Oficial:** [hcengineering/platform](https://github.com/hcengineering/platform)
+- **Ubicación Local:** `~/.local/share/huly-platform`
+- **Estado:** ✅ Discovered & Deep-Scanned (Nueva Ola Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Unified Work Management` | Core | Plataforma todo-en-uno que combina gestión de proyectos, documentos y chat en una sola interfaz. | CAYU interactúa vía API o scripts para crear/actualizar tareas y extraer contexto de requisitos. |
+| `Extensible Plugin Architecture` | Feature | Arquitectura modular que permite añadir nuevos tipos de trabajo, vistas e integraciones. | CAYU puede desarrollar o invocar plugins específicos para conectar su flujo de trabajo con Huly. |
+| `ExtractImagesOptions` | Packages | Módulo/paquete en packages/ | Ver: preprocessors.ts |
+| `validateSchema` | Packages | Módulo/paquete en packages/ | Ver: validation.ts |
+| `StringFieldType` | Packages | Módulo/paquete en packages/ | Ver: schema.ts |
+| `DocumentMetadata` | Packages | Módulo/paquete en packages/ | Ver: notion.ts |
+| `ClickupTask` | Packages | Módulo/paquete en packages/ | Ver: clickup.ts |
+| `FileUploadError` | Packages | Módulo/paquete en packages/ | Ver: frontUploader.ts |
+| `getClient` | Packages | Módulo/paquete en packages/ | Ver: client.ts |
+| `getClient` | Packages | Módulo/paquete en packages/ | Ver: client.ts |
+| `setDefaultLanguage` | Packages | Módulo/paquete en packages/ | Ver: index.ts |
+| `ThemeVariant` | Packages | Módulo/paquete en packages/ | Ver: variants.ts |
+| `getIntegrationClient` | Packages | Módulo/paquete en packages/ | Ver: client.ts |
+| `getIntegrationEventBus` | Packages | Módulo/paquete en packages/ | Ver: events.ts |
+| `isWorkspaceIntegration` | Packages | Módulo/paquete en packages/ | Ver: utils.ts |
+| `grammars` | Packages | Módulo/paquete en packages/ | Ver: index.ts |
+| `vlang` | Packages | Módulo/paquete en packages/ | Ver: vlang.ts |
+| `svelte` | Packages | Módulo/paquete en packages/ | Ver: svelte.ts |
+| `createConfirmGate` | Packages | Módulo/paquete en packages/ | Ver: confirm-gate.ts |
+| `initial` | Packages | Módulo/paquete en packages/ | Ver: pinch-zoom.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
