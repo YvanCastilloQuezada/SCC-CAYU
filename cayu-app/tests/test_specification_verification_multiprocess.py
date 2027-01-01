@@ -140,6 +140,16 @@ def test_verification_worker_executes_in_independent_process_and_persists_readba
             assert stored.result["evidence_digest_sha256"]
             assert worker.poll() is None
 
+            # Scrape the real worker-local Prometheus endpoint while its
+            # independent process remains alive; assert bounded outcome labels.
+            import urllib.request
+            with urllib.request.urlopen(
+                f"http://127.0.0.1:{metrics_port}/metrics", timeout=3
+            ) as response:
+                metrics_text = response.read().decode("utf-8")
+            assert 'scc_cayu_worker_task_attempts_total{outcome="completed"} 1.0' in metrics_text
+            assert "scc_cayu_worker_task_handler_duration_seconds_count 1.0" in metrics_text
+
             reopened = build_e2e_app()
             try:
                 durable = asyncio.run(reopened.task_store.load_task(task.id))
