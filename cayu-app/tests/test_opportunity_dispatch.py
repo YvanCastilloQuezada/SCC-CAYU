@@ -900,6 +900,7 @@ def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path
 
     database = tmp_path / "opportunity-worker-loss.sqlite"
     ready = tmp_path / "worker-ready"
+    worker_error = tmp_path / "worker-ready.error"
     helper = Path(__file__).with_name("opportunity_worker_loss_process.py")
     task_id = "scc-opportunity-intent-worker-loss"
 
@@ -942,9 +943,15 @@ def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path
     )
     try:
         deadline = time.monotonic() + 15
-        while not ready.exists() and first.poll() is None and time.monotonic() < deadline:
+        while not ready.exists() and not worker_error.exists() and first.poll() is None and time.monotonic() < deadline:
             time.sleep(0.02)
-        assert ready.exists(), "first worker did not claim the native opportunity task"
+        if worker_error.exists():
+            raise AssertionError("first worker failed before claiming the task:\\n" + worker_error.read_text(encoding="utf-8"))
+        if not ready.exists():
+            if first.poll() is None:
+                first.kill()
+            stdout, stderr = first.communicate(timeout=10)
+            raise AssertionError(f"first worker did not claim task; returncode={first.returncode}\\nstdout={stdout}\\nstderr={stderr}")
         first_claim = ready.read_text(encoding="utf-8")
         assert first_claim.startswith(f"{task_id}:1:0")
 
@@ -952,6 +959,7 @@ def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path
         first.communicate(timeout=10)
         assert first.returncode == -9
 
+        worker_error.unlink(missing_ok=True)
         second = subprocess.run(
             [sys.executable, str(helper), str(database), str(ready), "finish"],
             cwd=Path(__file__).resolve().parents[1],
@@ -959,7 +967,7 @@ def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path
             text=True,
             timeout=20,
         )
-        assert second.returncode == 0, second.stdout + second.stderr
+        assert second.returncode == 0, second.stdout + second.stderr + (worker_error.read_text(encoding="utf-8") if worker_error.exists() else "")
 
         async def inspect_recovered_task():
             store = SQLiteTaskStore(database)
