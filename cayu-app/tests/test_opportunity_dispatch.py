@@ -901,7 +901,7 @@ def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path
     database = tmp_path / "opportunity-worker-loss.sqlite"
     ready = tmp_path / "worker-ready"
     helper = Path(__file__).with_name("opportunity_worker_loss_process.py")
-    task_id = "scc-opportunity-worker-loss"
+    task_id = "scc-opportunity-intent-worker-loss"
 
     async def create_native_task():
         store = SQLiteTaskStore(database)
