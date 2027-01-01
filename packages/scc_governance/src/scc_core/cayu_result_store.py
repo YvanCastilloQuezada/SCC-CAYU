@@ -118,7 +118,7 @@ def save_execution(
 
 
 def get_execution(task_id: str) -> dict[str, Any] | None:
-    with _connect() as db:
+    with _managed_connection() as db:
         row = db.execute("""
             SELECT task_id, operation_id, status, events_json,
                    result_json, error, created_at, updated_at
