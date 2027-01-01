@@ -142,7 +142,7 @@ class NativeCayuIntegrationTests(unittest.TestCase):
         from unittest.mock import MagicMock, patch
 
         connection = MagicMock()
-        connection.__enter__ = Mock(return_value=connection)
+        connection.__enter__ = MagicMock(return_value=connection)
         connection.__exit__ = Mock(return_value=False)
         connection.execute.side_effect = RuntimeError("simulated sqlite failure")
         with patch("scc_core.cayu_result_store._connect", return_value=connection):
