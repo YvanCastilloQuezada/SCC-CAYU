@@ -678,3 +678,23 @@ def test_real_scc_process_dispatches_one_native_cayu_task_over_http(tmp_path, mo
         except subprocess.TimeoutExpired:
             process.kill()
             process.wait(timeout=5)
+
+
+def test_internal_prometheus_metrics_are_machine_authenticated_and_bounded(monkeypatch):
+    monkeypatch.setenv("CAYU_SCC_DISPATCH_TOKEN", "metrics-test-machine-token")
+    with _client(_app(), auth=_signed_in("nobody")) as client:
+        denied = client.get("/app/internal/metrics")
+        assert denied.status_code == 401
+
+        response = client.get(
+            "/app/internal/metrics",
+            headers={"Authorization": "Bearer metrics-test-machine-token"},
+        )
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/plain")
+        assert "scc_cayu_worker_task_attempts_total" in response.text
+        assert "scc_cayu_worker_task_handler_duration_seconds" in response.text
+        # Business identifiers must never appear as metric label dimensions.
+        assert 'project_id="' not in response.text
+        assert 'task_id="' not in response.text
+        assert 'dispatch_intent_id="' not in response.text
