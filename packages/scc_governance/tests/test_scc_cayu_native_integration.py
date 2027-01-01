@@ -125,9 +125,9 @@ class NativeCayuIntegrationTests(unittest.TestCase):
 
 
     def test_cayu_result_store_closes_connection_after_successful_write(self):
-        from unittest.mock import Mock, patch
+        from unittest.mock import MagicMock, patch
 
-        connection = Mock()
+        connection = MagicMock()
         connection.__enter__ = Mock(return_value=connection)
         connection.__exit__ = Mock(return_value=False)
         with patch("scc_core.cayu_result_store._connect", return_value=connection):
