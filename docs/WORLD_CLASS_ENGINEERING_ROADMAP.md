@@ -275,3 +275,33 @@ P8 secret scanning and SBOM validation remain NOT_DEMONSTRATED. They are not inf
 - **P10 PREPARED / NOT ASSESSED:** `docs/P10_INDEPENDENT_MATURITY_ASSESSMENT_REGISTER.md` establishes a control register and sampling protocol. Independent assessor and evidence sampling are absent. No maturity or certification claim is made.
 
 The three workstreams are not closed. Continue implementation and same-HEAD validation; do not proceed to the full P1–P10 E2E acceptance run until P8/P9 gates and their required dependencies are implemented. P10's independent assessment may run only after objective P1–P9 evidence is available.
+
+
+## 14. Exact-HEAD checkpoint — 2027-01-01
+
+**Validated PR head:** `b8d515d8ea96318bc306e9c795e38bc7005c764d` (PR #82 remains open and Draft).
+
+### P7 — cross-process trace/export and worker scrape
+
+The existing three-process E2E now sends W3C context through the governed SCC→CAYU→native-worker path, configures the existing CAYU OTLP sink to a loopback HTTP/protobuf receiver, and reads back the exported request. It asserts the expected trace ID and parent span ID. The same test scrapes the independent worker's loopback Prometheus endpoint and asserts the completed counter and duration histogram observation. Exact-HEAD CI passed: Tests run `53091168101` (all four jobs success), Security run `53091168082` (success), and P8 quality run `53091168114` (success). This is CI-hosted receiver/scrape evidence, not proof of an externally deployed collector, production topology, retention, alerting, SLOs or complete lifecycle telemetry. P7 implementation path is CI-validated; operational acceptance remains PARTIAL.
+
+### P8 — quality gates
+
+The exact-HEAD quality workflow completed successfully, including Ruff checks, P10 register structural validation, prompt-contract tests, CycloneDX SBOM generation and official schema validation. The exact-HEAD security workflow also passed SAST and locked third-party dependency audit. P8 therefore has current CI evidence for those configured gates. Remaining work is separate: secret scanning is not evidenced by these workflows; package-scoped coverage reports/baselines and justified regression thresholds are not yet established; retained artifact digests and an evidence manifest still need consolidation. No coverage percentage or quality threshold is inferred.
+
+### P9 — authenticated cockpit
+
+The existing SCC read-only project workspace endpoint and its authorization tests are present. The browser cockpit is not connected. Deployment review confirms there is no configured human operator identity issuer/session verifier or browser-session-to-`AuthenticatedPrincipal` bridge. The HMAC workload token is machine identity and must not be repurposed for browser authentication. This is a genuine external integration dependency, not a reason to invent a second identity provider or accept a caller-supplied principal. P9 remains PARTIAL/BLOCKED at the browser integration boundary until the deployment's canonical human identity mechanism is supplied and can be tested. Additional CAYU worker/task, artifact/receipt, audit and telemetry projections also remain open.
+
+### P10 — independent assessment
+
+The register remains PREPARED / NOT ASSESSED. CI validates register structure only. No independent assessor, evidence sampling, signed report, maturity score or certification is claimed. The latest P8/P7 CI evidence may be referenced by a future assessor but does not self-close P10 controls.
+
+### Priorities after this checkpoint
+
+1. P8: add measured, package-scoped coverage reporting and retain a baseline before considering thresholds; add an explicit secret-scanning gate with a defined false-positive/exception process; consolidate exact-SHA evidence references and artifact digests.
+2. P9: obtain the canonical deployment identity/session integration contract; then implement the browser-to-SCC adapter using that mechanism and add expiry/revocation, cross-project denial and UI freshness/error-state tests. Do not expose workload credentials to the browser.
+3. P7: exercise the same OTLP and Prometheus paths against the actual intended deployment topology and extend correlation through receipt/reconciliation and failure/retry paths.
+4. P10: keep NOT ASSESSED until P1–P9 evidence is available for independent sampling.
+
+No PR merge, production enablement, external identity provider, parallel runtime or unsupported assurance claim is authorized by this checkpoint.
