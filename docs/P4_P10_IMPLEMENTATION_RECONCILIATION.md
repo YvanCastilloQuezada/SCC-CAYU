@@ -920,3 +920,20 @@ CAYU 0.30.0 documenta recuperación de tareas restartable después de pérdida d
 **Disposición:** compatibilidad del contrato declarativo implementada en esta rama; falta CI exact-HEAD y prueba propia de pérdida abrupta del proceso CAYU de oportunidad, vencimiento del lease, fencing del claim previo, incremento de claim generation, recuperación de la misma task ID y rechazo al superar dos reinicios. P4 queda **IMPLEMENTED / NOT YET VERIFIED**, no VERIFIED. No habilitar ejecución productiva hasta cerrar esa evidencia.
 
 **Referencias upstream:** release `v0.30.0`; `src/cayu/tasks/types.py`; `src/cayu/tasks/operations.py`; `src/cayu/tasks/abandoned.py`; `tests/core/test_task_type_creation_defaults.py`; `tests/core/test_task_restartable.py`.
+
+
+## 44. P4 — prueba de proceso independiente con SIGKILL — 2027-01-01
+
+Se añadió una prueba de integración propia, no una simulación con mocks:
+
+- `cayu-app/tests/test_opportunity_dispatch.py::test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim` crea la tarea con `CayuApp.create_task_operation`, su ID determinista y el receipt nativo.
+- `cayu-app/tests/opportunity_worker_loss_process.py` ejecuta el worker real de CAYU en un proceso independiente, con SQLite compartido, lease corto de prueba y `restart_abandoned=True`.
+- El primer proceso reclama la tarea y queda dentro del handler; el test termina ese proceso con SIGKILL, sin cleanup cooperativo.
+- Un segundo proceso abre el mismo SQLite, espera el vencimiento del lease, deja que CAYU aplique fencing/reconciliación y procesa la misma tarea.
+- El readback exige una sola tarea, el mismo task ID, estado completed, restart_count=1, claim_generation=2, un registro en restart_history y resultado persistido que identifica la segunda generación.
+
+El límite de reinicios permanece declarado en el tipo (`max_restarts=2`); el worker mantiene `max_abandoned_restarts=2` como fallback del runtime, no como un segundo ledger.
+
+Se actualizó también el nombre del gate de ArtifactStore en `.github/workflows/test.yml` para identificar la versión CAYU 0.30.0.
+
+**Estado de evidencia:** código y test añadidos; CI del HEAD más reciente aún no está disponible en la lectura actual. Hasta que el job `cayu-app` complete en el SHA exacto, P4 permanece **IMPLEMENTED / NOT YET VERIFIED**. La prueba de SIGKILL cubre una recuperación; la aceptación final debe además comprobar que una tercera pérdida después de dos reinicios termina cancelada por el límite, sin crear otra tarea.
