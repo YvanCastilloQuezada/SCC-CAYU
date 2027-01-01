@@ -11,7 +11,7 @@ This report records implementation evidence and open acceptance criteria. It doe
 
 The architectural invariants remain:
 - SCC is the authority for governance, decisions, authorization and acceptance.
-- CAYU 0.28.0 is the sole operational execution engine.
+- CAYU 0.37.0 is the sole operational execution engine.
 - OPC Agents supplies registered specialist capabilities; it does not create another orchestrator.
 - W3C trace context is observability metadata, never identity or authorization.
 - No second worker engine, task store, evidence store, telemetry backend or authorization is introduced.
@@ -74,3 +74,8 @@ The native contribution and verification worker OTLP fixes are included in the g
 A7 remains PARTIAL until nine real specialist/model outputs generate the eleven typed artifacts and SCC publication/readback is demonstrated in one governed run. Synthetic providers are not real-model evidence. P9 remains blocked on canonical human identity/session integration; P10 remains NOT ASSESSED. Review the 49 CAYU warnings and retained package coverage reports before defining regression thresholds.
 
 No production readiness, audit certification, merge or production enablement is claimed.
+
+
+## Exact-HEAD CI update — 2027-01-01
+
+PR #82 head `ae07174bf0a5f687f3b01f2eeb21b49089c44e92` passed Tests (5/5 jobs), P8 (2/2), Security (2/2) and QCID (1/1). Exact outputs: SCC Governance 993 passed, 48 subtests passed, 848 warnings (76% branch coverage); CAYU app 226 passed, 49 warnings (72%); OPC Agents 778 passed, 2 skipped, 30 warnings (73%), plus 18 route-intake regressions; OPC ArtifactStore 4 passed. SBOM schema validation, static/prompt tests, SAST/dependency audit and secret scan succeeded. Warnings and two skipped tests remain visible. P7 is still PARTIAL; P9 PARTIAL/BLOCKED; P10 NOT ASSESSED. PR remains Draft and unmerged.
