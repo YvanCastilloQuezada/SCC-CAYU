@@ -24,7 +24,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install uv
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
@@ -62,7 +62,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-opc-agents-${{ github.sha }}
+          name: coverage-opc-agents-${{ github.event.pull_request.head.sha || github.sha }}
           path: packages/opc_agents/coverage-opc-agents.xml
           if-no-files-found: warn
           retention-days: 30
@@ -83,7 +83,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install uv
         if: hashFiles('cayu-app/pyproject.toml') != ''
@@ -125,7 +125,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-cayu-app-${{ github.sha }}
+          name: coverage-cayu-app-${{ github.event.pull_request.head.sha || github.sha }}
           path: cayu-app/coverage-cayu-app.xml
           if-no-files-found: warn
           retention-days: 30
@@ -141,6 +141,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -167,7 +169,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: coverage-scc-governance-${{ github.sha }}
+          name: coverage-scc-governance-${{ github.event.pull_request.head.sha || github.sha }}
           path: packages/scc_governance/coverage-scc-governance.xml
           if-no-files-found: warn
           retention-days: 30
@@ -177,6 +179,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Validate Compose service graph
         run: |
