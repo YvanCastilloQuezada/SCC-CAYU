@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import Any
 
 from cayu import CayuApp
-from cayu.tasks import TaskTypeSpec
+from cayu.tasks import TaskCreationDefaults, TaskTypeSpec
 
 OPPORTUNITY_EVALUATION_TASK = "scc.opportunity.evaluate"
 OPPORTUNITY_TASK_MAX_RESTARTS = 2
@@ -55,5 +55,9 @@ def register_opportunity_evaluation_task_type(app: CayuApp) -> None:
                 "verified before model inference and revalidated at phase boundaries."
             ),
             input_schema=OPPORTUNITY_EVALUATION_INPUT_SCHEMA,
+            creation=TaskCreationDefaults(
+                restartable=True,
+                max_restarts=OPPORTUNITY_TASK_MAX_RESTARTS,
+            ),
         )
     )
