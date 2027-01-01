@@ -688,3 +688,48 @@ El gate QCID se cambió a validación incremental: Ruff analiza el paquete, pero
 **Estado CI de ese HEAD al documentar:** QCID PASS; P8 static quality/prompt-contract tests PASS; generación/validación SBOM en ejecución; suite Tests en cola; Security pendiente. No transferir esos resultados a un SHA posterior ni declarar el HEAD completo validado hasta que terminen los cuatro workflows.
 
 P7 permanece **PARTIAL**. Esta corrección no demuestra exportación OTLP ni correlación durable. Tras cerrar el CI, continuar con los tests multiproceso de contribución/verificación, inspeccionar los payloads OTLP y la relación parent-child, y completar el vínculo durable `trace_id → task_id → evidence_digest → artifact_id → receipt_id → reconciliation_id`, incluyendo fallos y reintentos. No modificar autorización, digest/replay de tareas CAYU ni crear otro store, worker o exporter. PR #82 permanece abierta y Draft, sin merge ni habilitación productiva.
+
+
+## 39. Reconciliación integral del expediente 82 y CI exacto — 2027-01-01
+
+El expediente 82 documenta la secuencia real desde el checkpoint 5cad850, las pruebas iniciales de persistencia W3C, la instrumentación de los workers, la prueba de oportunidad gobernada en tres procesos, la incorporación de contribución y verificación, los fallos de exportación OTLP, la corrección del lifecycle asíncrono, el problema de propiedad del TracerProvider, la inicialización lazy para import-safety, los fallos de lockfiles y la posterior reconciliación de dependencias y contratos de pruebas. No se debe reabrir como trabajo pendiente una incidencia que ya quedó corregida y validada en un HEAD posterior.
+
+### 39.1 Estado exacto del repositorio
+
+La PR #82 está abierta, en Draft y sin merge. El HEAD consultado es `faf24d125bd7c5719e12f094eb26618ffbdd313c`. En ese SHA terminaron satisfactoriamente los cuatro workflows requeridos:
+
+| Workflow | Run | Resultado |
+|---|---:|---|
+| Tests | 53117292400 | SUCCESS — 5/5 jobs |
+| P8 Continuous Quality Gates | 53117292395 | SUCCESS — 2/2 jobs |
+| Security checks | 53117292391 | SUCCESS — 2/2 jobs |
+| QCID Incremental Clean Code Gate | 53117292409 | SUCCESS — 1/1 job |
+
+En Tests, los jobs SCC Governance, SCC Container, CAYU App, OPC Agents y Project scaffolding safety terminaron en SUCCESS. El job CAYU registró 221 pruebas aprobadas y 49 warnings; el adaptador ArtifactStore registró 4 pruebas aprobadas. El scaffolder registró 4 pruebas unittest aprobadas. Los warnings no se deben ocultar: requieren clasificación y eliminación cuando sean deuda propia, pero no convierten este run en fallo.
+
+### 39.2 Incidencias de lockfiles y contrato OPC cerradas para este HEAD
+
+Los lockfiles se regeneraron desde los manifiestos con uv 0.13.1 y se verificaron con `uv lock --check`. El job OPC activa el extra de test con `uv sync --locked --extra test`. Se retiró el test SRS desconectado que importaba `NonFunctionalRequirement`, inexistente, y que proponía un segundo contrato `SpecificationContributionV1`; también se retiraron el SRS paralelo y dos utilidades sin consumidores. Se conserva `SpecificationContribution` como contrato canónico y la herramienta de diagramas C4 existente. El QCID incremental evita confundir diagnósticos históricos con nuevas infracciones.
+
+La corrección del scaffolder también queda validada en este HEAD: cuatro pruebas verifican creación, ausencia de E2E ficticio, rechazo de traversal, rechazo de symlink externo y rechazo de proyecto existente.
+
+### 39.3 Reconciliación P7: qué queda probado y qué no
+
+El historial del expediente 82 debe leerse por flujos y no como una sola capacidad indiferenciada:
+
+- Oportunidad gobernada: existe una prueba de tres procesos SCC HTTP → CAYU HTTP → worker, receptor OTLP HTTP/protobuf, readback del payload protobuf, continuidad del trace ID/parent span y métricas locales; incluye reconciliación.
+- Contribución de especificaciones: se añadió prueba multiproceso del worker nativo, captura confiable de traceparent, exportación OTLP y métricas Prometheus; su ejecución forma parte de la suite CAYU que pasó en el HEAD actual.
+- Verificación de especificaciones: existe prueba multiproceso con worker independiente, probe HTTPS local, stores file-backed, resultado durable, ArtifactStore SHA-256 readback, payload OTLP HTTP/protobuf y scrape de métricas del worker; su ejecución forma parte de la suite CAYU que pasó en el HEAD actual.
+- La causa de los dos fallos OTLP fue corregida: los entrypoints cerraban con `app.close()` en vez de esperar `app.aclose()`; además, los workers creaban spans con el proveedor global no-op y no con el TracerProvider privado del EventSink. El cierre async y el tracer app-scoped asociado al EventSink quedaron integrados; la inicialización lazy corrigió el import-safety de CAYU.
+
+Esto eleva la evidencia CI de los tres recorridos de worker, pero **P7 sigue PARTIAL**. No se debe inferir por ello correlación durable de extremo a extremo entre `trace_id → task_id → evidence_digest → artifact_id → verification_link → receipt_id → reconciliation_id` para todos los ciclos, ni métricas de fallo/reintento completas. Tampoco existe aceptación operativa de collector externo, retención, alertas o SLO. La telemetría no es autorización y no se debe alterar el digest/replay idempotente de tareas.
+
+### 39.4 Estado P1–P10 y orden de continuidad
+
+- A7: la ruta de ensamblaje/publicación de once tipos está implementada y los tests sintéticos de publisher/readback existen. Sigue pendiente demostrar una ejecución integral con nueve especialistas produciendo contribuciones reales mediante el proveedor/modelos configurados, once artefactos publicados y leídos desde SCC, y revisión independiente. Los providers deterministas prueban contratos y orquestación, no inferencia real.
+- P7: parcial, con evidencia CI de los tres flujos nativos; falta correlación durable, fallos/reintentos y aceptación operativa.
+- P8: workflows configurados de calidad, contratos, SBOM y seguridad pasaron en el HEAD indicado. La cobertura generada es evidencia de medición; revisar los tres artefactos por módulo, exclusiones y ramas antes de establecer umbrales. No confundir un baseline de líneas con branch coverage si el informe no lo aporta. Mantener política de excepciones de Gitleaks con dueño, razón y expiración.
+- P9: bloqueado en el puente de identidad humana/sesión del despliegue. HMAC de workload no autentica operadores ni debe exponerse al navegador.
+- P10: PREPARED / NOT ASSESSED; requiere evaluador independiente y muestreo de evidencia.
+
+Siguiente secuencia: (1) inspeccionar los tres informes de cobertura y clasificar los 49 warnings CAYU; (2) cerrar la correlación durable P7 y pruebas de fallo/reintento sin crear stores/exporters; (3) completar y ejecutar el E2E A7 con proveedor/modelos reales y readback SCC; (4) obtener contrato canónico de identidad humana para P9; (5) conservar P10 como no evaluado hasta evaluación independiente. Mantener la PR #82 en Draft, sin merge ni habilitación productiva.

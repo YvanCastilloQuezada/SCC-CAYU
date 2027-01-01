@@ -319,3 +319,24 @@ The exact-HEAD retained coverage artifacts were retrieved and parsed:
 CAYU subscopes: `integrations.http` 78.19%, `integrations.http.generated` 83.58%, `operations` 72.44%. OPC subscopes include `protection` 49.75%, `security` 62.79%, `agent_director` 91.19%, and `resilience` 99.01%. The reports contain no measured branch data; branch coverage remains unavailable. These measurements establish a first line-coverage baseline only. They do not justify a global threshold. Next P8 action: inspect exclusions and risk-weighted module gaps, then propose defensible per-package or per-critical-module regression thresholds. Document ownership, rationale and expiry for any Gitleaks false-positive exception; confirmed credentials must be rotated/revoked.
 
 P8 remains PARTIAL pending that policy work. P9 remains blocked at the missing canonical human identity/session bridge. P7 external telemetry deployment and full lifecycle correlation remain partial. P10 remains NOT ASSESSED pending independent sampling.
+
+
+## 16. Reconciliación del expediente 82 — CI y continuidad P7 al HEAD actual
+
+PR #82 remains open and Draft, with no merge. Exact validated HEAD: `faf24d125bd7c5719e12f094eb26618ffbdd313c`.
+
+All required workflows passed on that exact SHA:
+- Tests run `53117292400`: five of five jobs succeeded (SCC Governance, SCC Container, CAYU App, OPC Agents, project scaffolding safety).
+- P8 Continuous Quality Gates run `53117292395`: both jobs succeeded.
+- Security checks run `53117292391`: both jobs succeeded.
+- QCID run `53117292409`: clean-code validation succeeded.
+
+CAYU pytest reported 221 passed and 49 warnings; OPC ArtifactStore adapter reported 4 passed; scaffolding safety reported 4 passed. Review warnings rather than treating a successful exit as proof that they are harmless.
+
+The earlier OTLP failures in contribution and verification workers were traced to two distinct defects: asynchronous app shutdown was not awaited, and worker spans used the global no-op provider instead of the EventSink-owned provider. The native process entrypoints now await `aclose()`; worker tracers are app-scoped and obtained from the configured EventSink; lazy registry initialization preserves import-safety. The contribution and verification multiprocess tests are included in the green CAYU suite. The governed opportunity three-process test continues to validate OTLP protobuf readback and local metrics.
+
+P7 remains PARTIAL. Remaining acceptance: durable correlation across task/evidence/artifact/verification link/receipt/reconciliation, failure and retry semantics, and operational validation against the intended collector topology including retention, alerting and SLO. Do not add another exporter, registry or store.
+
+A7 remains unproven with real model inference: synthetic provider tests validate contracts and publication/readback mechanics, not nine real specialist outputs. P8 exact-head configured gates passed, but package coverage reports, exclusions, branch data and the 49 CAYU warnings require review before setting defensible thresholds. P9 remains blocked on the deployment's canonical human identity/session bridge. P10 remains PREPARED / NOT ASSESSED until independent evidence sampling.
+
+Next order: inspect coverage and warnings; finish P7 durable correlation/failure-retry; run real-model A7 end-to-end with eleven SCC readbacks; obtain P9's canonical identity contract; retain P10 as not assessed. No merge, production enablement, second authorization or unsupported certification claim.

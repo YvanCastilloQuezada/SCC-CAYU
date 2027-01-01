@@ -24,7 +24,7 @@ The architectural invariants remain:
 | Agile project management | GitHub issue templates and a read-only Cockpit project/kanban endpoint backed by the canonical project store | Do not claim live GitHub Projects synchronization or complete operational integration without exact evidence | PARTIAL |
 | Diagrams as code | `StructurizrDSLTool` validates workspace names and records tool version and artifact digest | Actual tool availability, generated artifact publication and A7 integration require execution evidence | PARTIAL |
 | Clean-code quality gate | Incremental Ruff gate checks diagnostics on changed source lines against the main-branch baseline | Exact-HEAD CI must remain green; historical diagnostics are not declared fixed by baseline filtering | IMPLEMENTED; CI-GATED |
-| Project scaffolding | Input validation and repository-contained project directory creation | Path traversal, symlink escape, existing-project handling and absence of fake E2E tests require executable tests | IN PROGRESS |
+| Project scaffolding | Input validation and repository-contained project directory creation; four safety tests passed on exact HEAD | No fake E2E placeholder; SCC intake still owns lifecycle classification | IMPLEMENTED; CI PASS |
 
 The obsolete `SpecificationContributionV1`/SRS model and its invalid lifecycle test were removed. They formed a second specification contract and the test referenced a nonexistent `NonFunctionalRequirement`. The canonical shared contribution contract remains authoritative.
 
@@ -63,3 +63,14 @@ The current branch may contain implementation commits whose CI has not yet compl
 5. Keep P9 blocked where canonical human identity is not supplied; keep P10 NOT ASSESSED until independent evidence sampling.
 
 No merge, production enablement, second authorization or unsupported assurance claim is authorized by this report.
+
+
+## Exact-HEAD verification update — 2027-01-01
+
+The current PR #82 HEAD `faf24d125bd7c5719e12f094eb26618ffbdd313c` passed all four configured workflows: Tests (5/5 jobs), P8 Quality (2/2), Security (2/2), and QCID (1/1). CAYU pytest: 221 passed, 49 warnings; OPC ArtifactStore adapter: 4 passed; scaffolding safety: 4 passed. These results apply only to this SHA.
+
+The native contribution and verification worker OTLP fixes are included in the green CAYU suite: asynchronous shutdown awaits `aclose()`, and workers use the tracer associated with their app's configured EventSink rather than the global no-op provider. P7 nevertheless remains PARTIAL because durable end-to-end receipt/reconciliation correlation, failure/retry evidence, and external collector/retention/alert/SLO acceptance remain open.
+
+A7 remains PARTIAL until nine real specialist/model outputs generate the eleven typed artifacts and SCC publication/readback is demonstrated in one governed run. Synthetic providers are not real-model evidence. P9 remains blocked on canonical human identity/session integration; P10 remains NOT ASSESSED. Review the 49 CAYU warnings and retained package coverage reports before defining regression thresholds.
+
+No production readiness, audit certification, merge or production enablement is claimed.

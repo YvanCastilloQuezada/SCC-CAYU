@@ -4211,3 +4211,18 @@ Se regeneraron los lockfiles de OPC Agents y CAYU mediante uv 0.13.1 desde sus m
 El gate QCID es incremental y pasó en el HEAD `1ac79b7a46af50436cb5976fe08960c6ff629673`. En ese mismo HEAD, P8 static quality/prompt-contract tests pasó; SBOM seguía ejecutándose, Tests estaba en cola y Security pendiente. No declarar CI completo ni trasladar PASS a commits posteriores.
 
 **Siguiente trabajo:** cerrar CI del HEAD documental más reciente; después verificar en los tests multiproceso los workers de contribución y verificación, comprobar spans OTLP y parent-child, y completar correlación durable de trazas con tareas, evidencias, recibos y reconciliación, incluyendo fallos/reintentos. P7 sigue PARTIAL. Mantener SCC como autoridad, CAYU 0.28.0 como único motor, sin segunda autorización, sin alterar replay/digest y sin habilitar producción. PR #82 permanece Draft y sin merge.
+
+
+### 2027-01-01 — Expediente 82 reconciliado y CI exacto cerrado
+
+Se revisó el PDF completo del expediente 82 (77 páginas) y se contrastó su último estado con GitHub. La PR #82 sigue abierta, Draft y sin merge. HEAD validado: `faf24d125bd7c5719e12f094eb26618ffbdd313c`.
+
+Los cuatro workflows de ese SHA están SUCCESS: Tests run `53117292400` (5/5 jobs), P8 Quality `53117292395` (2/2), Security `53117292391` (2/2) y QCID `53117292409` (1/1). En CAYU, pytest terminó con 221 passed y 49 warnings; OPC ArtifactStore adapter: 4 passed; scaffolding safety: 4 passed. No trasladar estos resultados a un SHA posterior.
+
+Las correcciones de exportación OTLP de workers nativos ya están incluidas en el HEAD verde: lifecycle async mediante `aclose()`, tracer app-scoped del EventSink en lugar del provider global no-op y registro lazy para cumplir import-safety. La suite incluye la prueba de contribución multiproceso y la prueba de verificación multiproceso. El flujo de oportunidad gobernada conserva su prueba de tres procesos y readback OTLP. P7 sigue PARTIAL: falta correlación durable completa hasta receipt/reconciliation, cobertura de fallos/reintentos y aceptación operacional de collector/retención/alertas/SLO.
+
+El scaffolder quedó validado con cuatro pruebas de seguridad; el test E2E ficticio fue eliminado. Los lockfiles se regeneraron con uv y el job OPC activa el extra test. El test SRS desconectado y el segundo contrato de contribución fueron retirados; `SpecificationContribution` permanece como contrato canónico.
+
+Prioridades: analizar los informes de cobertura por paquete y los 49 warnings CAYU; completar correlación P7 en evidencia/receipt/reconciliación y fallos/reintentos; demostrar A7 con nueve especialistas/modelos reales y once artefactos publicados con readback SCC; desbloquear P9 con identidad humana canónica del despliegue; mantener P10 NOT ASSESSED hasta evaluación independiente. Providers simulados no se deben presentar como ejecución real de modelos.
+
+Mantener invariantes: SCC gobierna, CAYU 0.28.0 ejecuta, sin segunda autorización, sin stores/workers/exporters paralelos, sin modificar replay/digest y sin producción.
