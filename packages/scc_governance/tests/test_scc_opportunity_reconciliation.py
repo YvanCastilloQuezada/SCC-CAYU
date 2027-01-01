@@ -320,6 +320,23 @@ def test_verifier_rejects_missing_or_blocking_independent_reviewer(mutation, mes
             artifact_reader=lambda _task_id, _artifact_id: artifact,
         )
 
+def test_verifier_binds_worker_trace_context_into_evidence_digest():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    first = verify_cayu_opportunity_evidence(
+        raw, authorization=auth, intent=intent, snapshot=snapshot,
+        artifact_reader=lambda _task_id, _artifact_id: artifact,
+    )
+    changed = json.loads(json.dumps(raw))
+    changed["result"]["traceparent"] = (
+        "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01"
+    )
+    second = verify_cayu_opportunity_evidence(
+        changed, authorization=auth, intent=intent, snapshot=snapshot,
+        artifact_reader=lambda _task_id, _artifact_id: artifact,
+    )
+    assert first.evidence_digest != second.evidence_digest
+
+
 def test_verifier_rejects_malformed_worker_trace_context():
     auth, intent, raw, artifact, snapshot = _fixture()
     raw["result"]["traceparent"] = "00-00000000000000000000000000000000-0000000000000000-01"
