@@ -353,3 +353,16 @@ All three required workflow runs for this exact SHA completed successfully:
 This closes the previously documented exact-HEAD CI gap for the documentation commits through this SHA. It does not close the substantive P8 gaps: package-scoped coverage reports/baselines and explicit secret scanning remain absent. It also does not change P9's blocked browser identity boundary or P10's NOT ASSESSED disposition. P7's CI-hosted OTLP readback and worker-local Prometheus scrape remain distinct from production collector/monitoring acceptance.
 
 **Decision:** accept this SHA as CI-green only. Do not infer production readiness, certification, coverage percentage, secret-scan coverage, P9 browser integration, or P10 assessment.
+
+## 21. P8 coverage measurement and secret scanning implementation — 2027-01-01
+
+The existing test workflow now installs `pytest-cov` in the three existing package test environments and emits package-scoped XML/terminal coverage reports:
+- `opc_agents`: `--cov=opc_agents`, retained as `coverage-opc-agents-<sha>`.
+- SCC governance: `--cov=scc_core`, retained as `coverage-scc-governance-<sha>`.
+- CAYU app: `--cov=operations --cov=integrations --cov=app`, retained as `coverage-cayu-app-<sha>`.
+
+Reports are uploaded with 30-day retention, including after a failed test step when the report exists. No threshold has been introduced: the first exact-HEAD report is measurement evidence, not a preselected quality target. The package scopes, exclusions and baseline must be reviewed before regression thresholds are adopted.
+
+The security workflow now adds a full-history Gitleaks scan using the maintained v3 action and a full checkout. PR comments are disabled; the job has read-only repository contents permission. This is a newly configured gate, not yet evidence of a clean scan until its first exact-HEAD run succeeds. Any finding must be triaged; a confirmed credential exposure requires rotation/revocation, not merely an allowlist entry.
+
+**Validation state:** implementation committed in `95f744c61cd523ad63272db70bc01155a650f993` (coverage workflow) and `7bf075269b9dad9515c63a62f9a8594d73883699` (secret scan workflow). CI for the resulting HEAD is pending. P8 remains PARTIAL until those runs pass and coverage baselines/exception policy are reviewed.
