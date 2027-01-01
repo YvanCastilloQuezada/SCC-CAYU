@@ -129,7 +129,7 @@ async def run_native_specification_verification_worker() -> None:
         registry = build_service_contract_runner_registry_from_environment()
         if not registry.runner_ids():
             raise RuntimeError("verification worker has no trusted runners")
-        marker.write_text("ready\\n", encoding="utf-8")
+        marker.write_text("ready\n", encoding="utf-8")
         await _run_specification_verification_worker(app, stop, registry=registry)
     finally:
         close = getattr(app, "close", None)
