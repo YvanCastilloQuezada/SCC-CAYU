@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Tigerless Agent Memory** | ✅ Discovered & Deep-Scanned | Python Runtime | Macro: 2, Micro: 1 | Memoria a largo plazo local basada en Markdown |
+
 | **Kallam AgentRuntime** | ✅ Discovered & Deep-Scanned | Python SDK | Macro: 2, Micro: 0 | Ejecución y gestión de estado de agentes |
 
 | **SCC-CAYU** | ✅ Core Runtime | Motor Principal | Gobierno, Orquestación, Validación QCID, Project Director | Nativo (Lógica interna de CAYU) |
@@ -61,6 +63,23 @@
 |--------|------|-------------------------|------------------------------------|
 | `Agent Execution` | Core | Motor de ejecución para agentes de IA con gestión de estado. | CAYU delega la ejecución de loops de agentes a este runtime. |
 | `State Management` | Feature | Gestión persistente del estado y contexto entre iteraciones del agente. | El runtime mantiene el contexto automáticamente entre pasos. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Tigerless Agent Memory
+- **Repositorio Oficial:** [tigerless-labs/agent-memory](https://github.com/tigerless-labs/agent-memory)
+- **Ubicación Local:** `~/.local/share/agent-memory`
+- **Estado:** ✅ Discovered & Deep-Scanned
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Markdown Source of Truth` | Core | Memorias almacenadas como archivos Markdown simples, legibles y versionables. | CAYU lee y escribe directamente en el directorio de memorias. |
+| `Local Ranked Retrieval` | Feature | Motor de recuperación local clasificado sin dependencia de APIs externas. | CAYU consulta el índice SQLite local para obtener contexto relevante. |
+| `model` | Tests | Gating, recording and evidence shared by the authenticated Claude Code suites. | Ver/Importar: claude_live.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
