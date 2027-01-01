@@ -295,7 +295,7 @@ def opportunity_task_handler(
             failure_class = "security_rejected"
             raise
         except ValueError:
-            failure_class = "task_contract_error"
+            failure_class = "validation_error"
             raise
         except Exception:
             raise
