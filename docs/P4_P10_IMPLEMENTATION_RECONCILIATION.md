@@ -841,3 +841,17 @@ A negative verifier test rejects all-zero W3C trace and parent IDs. The test and
 The SCC verifier coverage now includes both a negative case for an all-zero W3C trace/parent ID and a positive binding check: changing a valid worker trace context changes the canonical evidence digest. This confirms the trace context is not merely accepted as an unverified side field; when supplied, it is included in the evidence commitment. The digest remains the existing SCC reconciliation evidence digest, not a new persistence mechanism.
 
 **Additional test commit:** `3ad9e55e952a9957873b2983d260ca1750a45274`.
+
+## 40. P4 — explicit native CAYU restartability and bounded worker-loss recovery — 2027-01-01
+
+Inspection of the pinned upstream CAYU `v0.28.0` implementation exposed a missing declaration in the SCC-governed opportunity task creation contract. The worker already called `run_task_worker(..., restart_abandoned=True, max_abandoned_restarts=OPPORTUNITY_TASK_MAX_RESTARTS)`, and the project constant was set to two, but the `TaskCreate` request did not set `restartable=True`. CAYU's native worker only requeues abandoned tasks that were explicitly created as restartable. Therefore the worker-level setting alone did not establish the intended restart policy for this task.
+
+The dispatch request now declares both fields on the existing native `TaskCreate`:
+- `restartable=True`
+- `max_restarts=OPPORTUNITY_TASK_MAX_RESTARTS` (currently 2)
+
+A regression assertion verifies that the exact native creation request carries both values. The existing deterministic task ID, native task-creation operation ID, immutable payload comparison and durable creation receipt remain unchanged. No second queue, retry store, recovery ledger or worker has been introduced.
+
+The pinned CAYU worker contract was inspected directly at tag `v0.28.0`: its worker heartbeats the claim lease at approximately one-third of the configured lease interval; claimed mutations use the claim generation; restartable abandoned tasks are returned to pending with an incremented restart count and restart history; tasks that are not restartable are not requeued by this option. CAYU also fences a started task after worker loss rather than assuming that lease expiry proves the old callback stopped. The application must not treat lease expiry alone as proof of quiescence.
+
+**Acceptance boundary:** the declaration and regression test are implemented in this PR branch. They are not considered validated until all required CI workflows pass on the exact resulting HEAD. This is bounded native CAYU worker-loss restart policy, not a general retry-on-exception policy and not proof that every workflow side effect is safe to repeat. P4 remains PARTIAL pending exact-HEAD CI and a real process-loss/restart test that proves the old claim is fenced, the restart count is bounded, the task identity and authorized payload remain unchanged, and duplicate publication/evidence cannot be accepted.
