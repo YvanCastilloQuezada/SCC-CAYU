@@ -224,3 +224,21 @@ This increment establishes HTTP-boundary propagation for the synchronous dispatc
 The CAYU `OpenTelemetryEventSink` is configured only when its environment exporter endpoint is present. A successful CI test does not prove an OTLP collector is reachable or receiving spans. Prometheus metric definitions are not proof of a live scrape endpoint. Metrics endpoint/exporter wiring, bounded-cardinality review, cross-process worker continuation, and an observed exported trace remain open acceptance items.
 
 **Status: P7 PARTIAL.** Same-HEAD CI must validate this increment. No full distributed trace, metrics export, or real-host E2E acceptance is claimed.
+
+## 14. Dispatch adapter compatibility and durable trace continuation
+
+**Change:** the SCC dispatch call now preserves the original one-argument adapter invocation when no validated inbound W3C `traceparent` exists. It forwards the keyword only when a real trace context is present. This avoids imposing a new optional keyword on injected transports that do not participate in tracing.
+
+**Evidence:** the exact-head CI run for predecessor SHA `39d8aea0aee225511e63a9e458b2ce3ab85b7c49` completed with:
+- CAYU app: success.
+- SCC container: success.
+- OPC Agents: success.
+- SCC governance: 982 passed, 48 subtests passed, 3 failed.
+- Security checks: success.
+- P8 quality gates: success.
+
+The three SCC failures returned HTTP 500 where the existing adapter tests expected 202 or 503. Their adapter callbacks accepted only the historical `payload` argument, while the dispatch path passed `traceparent=None` as a keyword. Commit `2433a511ef0fc7ca90dd6ec05209d8566f10ed58` changes the call to forward the keyword only when a traceparent is present. The fix is **pending exact-head CI verification**; it is not yet claimed as green.
+
+**Durable worker trace limitation:** the authenticated CAYU HTTP boundary extracts and attaches W3C context during synchronous task submission and callbacks. Independent workers execute later, after that request context has ended. Although native CAYU tasks carry metadata, inserting the incoming traceparent directly into the native creation request is not yet safe: exact task-creation replay must remain byte/contract stable across retries, while a retry may arrive under a different parent span. No new metadata field or side store is introduced until the original trace context can be durably and deterministically recovered without weakening CAYU's native creation-receipt contract.
+
+**Acceptance remains open:** worker-side trace continuation across process boundaries, end-to-end span correlation, OTLP export/readback, and multiprocess verification against a real collector have not been demonstrated. Existing metric definitions alone do not establish an exposed Prometheus endpoint or exported delivery metrics.
