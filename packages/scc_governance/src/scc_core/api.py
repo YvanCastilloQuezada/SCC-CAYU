@@ -1239,7 +1239,15 @@ def _route(service: SCCService, director: ProjectDirectorStore, method: str, pat
             # CAYU's native operation_id is the dispatch intent ID. Replaying this
             # exact request is safe only because CAYU verifies its durable creation
             # receipt and rejects a payload conflict.
-            result = _submit_to_cayu(payload, traceparent=traceparent)
+            # Preserve the legacy adapter call when no inbound trace context exists.
+            # This keeps injected transports/adapters compatible and avoids emitting
+            # an empty propagation field; validated W3C context is forwarded only
+            # when present at the authenticated SCC boundary.
+            result = (
+                _submit_to_cayu(payload)
+                if traceparent is None
+                else _submit_to_cayu(payload, traceparent=traceparent)
+            )
             if result.get("dispatch_intent_ref") != intent_id:
                 raise RuntimeUnavailableError("CAYU returned a mismatched dispatch intent")
             if not isinstance(result.get("task_id"), str) or not result["task_id"].strip():
