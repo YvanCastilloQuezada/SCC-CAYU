@@ -50,13 +50,22 @@ jobs:
       - name: Install pytest (not in opc_agents deps)
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
-        run: uv pip install --python .venv/bin/python pytest pytest-asyncio
+        run: uv pip install --python .venv/bin/python pytest pytest-asyncio pytest-cov
 
       - name: Run tests
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
         run: |
-          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q
+          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q --cov=opc_agents --cov-report=term-missing --cov-report=xml:coverage-opc-agents.xml
+
+      - name: Retain OPC Agents package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-opc-agents-${{ github.sha }}
+          path: packages/opc_agents/coverage-opc-agents.xml
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Route A intake persistence regression tests
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
@@ -100,7 +109,7 @@ jobs:
       - name: Install pytest (not in cayu-app deps)
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: uv pip install --python .venv/bin/python pytest
+        run: uv pip install --python .venv/bin/python pytest pytest-cov
 
       - name: cayu check (gating)
         if: hashFiles('cayu-app/pyproject.toml') != ''
@@ -110,7 +119,16 @@ jobs:
       - name: pytest
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: uv run --no-sync python -m pytest -q
+        run: uv run --no-sync python -m pytest -q --cov=operations --cov=integrations --cov=app --cov-report=term-missing --cov-report=xml:coverage-cayu-app.xml
+
+      - name: Retain CAYU package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-cayu-app-${{ github.sha }}
+          path: cayu-app/coverage-cayu-app.xml
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: OPC ArtifactStore adapter tests (CAYU 0.28.0)
         if: hashFiles('cayu-app/pyproject.toml') != ''
@@ -137,9 +155,22 @@ jobs:
         working-directory: packages/scc_governance
         run: uv sync --extra test
 
+      - name: Install coverage reporter
+        working-directory: packages/scc_governance
+        run: uv pip install --python .venv/bin/python pytest-cov
+
       - name: Run complete SCC governance test suite
         working-directory: packages/scc_governance
-        run: uv run --extra test python -m pytest -q
+        run: uv run --extra test python -m pytest -q --cov=scc_core --cov-report=term-missing --cov-report=xml:coverage-scc-governance.xml
+
+      - name: Retain SCC governance package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-scc-governance-${{ github.sha }}
+          path: packages/scc_governance/coverage-scc-governance.xml
+          if-no-files-found: warn
+          retention-days: 30
 
   scc-container:
     name: scc-container (build + isolated liveness smoke)
