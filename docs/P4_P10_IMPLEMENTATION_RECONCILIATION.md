@@ -438,3 +438,18 @@ The caller check is now resolved at the canonical CAYU composition boundary. The
 - Security run `53107092082`: Gitleaks history scan and Bandit/locked dependency audit jobs successful.
 
 This establishes CI success for this exact commit only. P8 remains PARTIAL pending coverage-scope/exclusion review, a justified regression policy and documented secret-scan exception governance. P9 remains blocked on the deployment human-identity/session trust boundary. P10 remains PREPARED / NOT ASSESSED. P7 external collector/monitoring acceptance and full failure/retry/receipt trace correlation remain unproven. PR #82 remains open and Draft; no merge or production enablement.
+
+
+## 26. P8 branch-coverage measurement enabled — 2027-01-01
+
+The initial coverage artifacts documented in section 22 measured line coverage only; their XML reports contained no branch measurements. To remove that observability gap, the existing package test workflow was updated in commit `220cfad8318cee66f6b20b9dbbd4201293c504cd` to enable pytest-cov branch measurement for the same three existing package scopes:
+
+- OPC Agents: `--cov=opc_agents --cov-branch`.
+- SCC governance: `--cov=scc_core --cov-branch`.
+- CAYU app: `--cov=operations --cov=integrations --cov=app --cov-branch`.
+
+No package scope, test suite, runtime, worker, data store or coverage threshold was changed. The change only enables branch instrumentation in the existing CI test jobs. The next exact-HEAD XML artifacts must be parsed to establish branch totals and covered branches; until then, branch coverage remains **measurement pending** for the new configuration. The historical line-only baseline in section 22 remains valid for its source SHA and must not be retroactively described as branch coverage.
+
+**Coverage policy decision:** do not set a numeric regression threshold from aggregate percentages alone. First retain and review line and branch counts at file/module level, identify generated code and intentional exclusions explicitly (none are assumed here), and compare risk-bearing modules against their own exact-SHA baseline. Any future threshold must be introduced only after the report scope is reproducible and the team has approved a policy that prevents tests from being excluded or source files from being silently omitted to improve the percentage.
+
+The branch-instrumented workflow is awaiting exact-HEAD test completion. P8 remains PARTIAL until the new artifacts are available and reviewed, coverage scope/exclusions are documented, a defensible regression policy is approved, and Gitleaks exception governance is documented.
