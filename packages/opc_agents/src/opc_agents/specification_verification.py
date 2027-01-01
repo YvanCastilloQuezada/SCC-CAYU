@@ -407,6 +407,13 @@ async def persist_specification_verification_evidence(
     }
     if task_result.get("section_id"):
         metadata_payload["section_id"] = _required(task_result["section_id"], "section_id")
+    traceparent = task_result.get("traceparent")
+    if traceparent is not None:
+        from .telemetry.tracer import validated_traceparent
+        normalized_traceparent = validated_traceparent(traceparent)
+        if normalized_traceparent is None:
+            raise SpecificationVerificationError("task_result traceparent is invalid")
+        metadata_payload["traceparent"] = normalized_traceparent
     metadata_payload["evidence_digest_sha256"] = evidence_digest
     stored = await artifact_store.put_bytes(
         evidence_content,
