@@ -17,70 +17,62 @@ from cayu.vaults import SecretRef
 # SECCIÓN 1: MCP — McpServerSpec (completar command/url)
 # ============================================================
 def build_mcp_servers():
-        """Build MCP declarations lazily; importing this module stays side-effect free."""
-        return {
+    """Build MCP declarations lazily; importing this module stays side-effect free."""
+    return {
         "agentmesh_ai": McpServerSpec(
             name="AgentMesh AI",
             connection_id="agentmesh_ai",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de AgentMesh AI>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de AgentMesh AI>"],
         ),
         "claude_mem": McpServerSpec(
             name="Claude-mem",
             connection_id="claude_mem",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de Claude-mem>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de Claude-mem>"],
         ),
         "hindsight": McpServerSpec(
             name="Hindsight",
             connection_id="hindsight",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de Hindsight>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de Hindsight>"],
         ),
         "langfuse": McpServerSpec(
             name="Langfuse",
             connection_id="langfuse",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de Langfuse>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de Langfuse>"],
         ),
         "mem0": McpServerSpec(
-        name="Mem0",
-        connection_id="mem0",
-        url="https://mcp.mem0.ai/mcp/",
-        headers={
-            "Accept": "application/json, text/event-stream",
-        },
-        secret_headers={
-            "Authorization": SecretRef(name="MEM0_API_KEY"),
-        },
-    ),
-        },
-    ),
-        },
-    ),
+            name="Mem0",
+            connection_id="mem0",
+            url="https://mcp.mem0.ai/mcp/",
+            headers={"Accept": "application/json, text/event-stream"},
+            secret_headers={"Authorization": SecretRef(name="MEM0_API_KEY")},
+        ),
         "memanto": McpServerSpec(
             name="Memanto",
             connection_id="memanto",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de Memanto>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de Memanto>"],
         ),
         "openviking": McpServerSpec(
             name="OpenViking",
             connection_id="openviking",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de OpenViking>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de OpenViking>"],
         ),
         "ruflo": McpServerSpec(
             name="Ruflo",
             connection_id="ruflo",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de Ruflo>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de Ruflo>"],
         ),
         "tencentdb_agent_memory": McpServerSpec(
             name="TencentDB Agent Memory",
             connection_id="tencentdb_agent_memory",
-            transport="stdio",  # o "http" — <PENDIENTE verificar>
-            command=["<PENDIENTE: comando MCP de TencentDB Agent Memory>"],  # o url="..."
+            transport="stdio",
+            command=["<PENDIENTE: comando MCP de TencentDB Agent Memory>"],
         ),
     }
 
