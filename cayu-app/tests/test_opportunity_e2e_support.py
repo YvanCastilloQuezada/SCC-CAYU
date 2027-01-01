@@ -994,3 +994,45 @@ def test_harness_starts_specification_worker_as_independent_process(tmp_path, mo
         ("cayu-specification-worker", None),
         (str(marker.resolve()), process),
     ]
+
+
+
+def test_http_json_forwards_validated_w3c_traceparent_header(monkeypatch):
+    import json
+    import urllib.request
+
+    from e2e_support import orchestrator
+
+    captured = {}
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def read(self):
+            return json.dumps({"ok": True}).encode("utf-8")
+
+    def fake_urlopen(request, timeout):
+        captured["request"] = request
+        captured["timeout"] = timeout
+        return Response()
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    traceparent = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+
+    status, payload = orchestrator.http_json(
+        "POST",
+        "http://127.0.0.1:8080/v1/test",
+        body={"test": True},
+        bearer_token="service-token",
+        traceparent=traceparent,
+    )
+
+    assert status == 200
+    assert payload == {"ok": True}
+    assert captured["request"].get_header("Traceparent") == traceparent
