@@ -29,6 +29,7 @@ from knowledge.retrieval import build_knowledge_scope
 from operations.completion import register_verified_work
 from operations.opportunity_tasks import register_opportunity_evaluation_task_type
 from operations.specification_tasks import register_specification_contribution_task_type
+from operations.worker_observability import register_app_worker_tracer
 from operations.specification_verification_tasks import register_specification_verification_task_type
 from operations.specification_service import (
     compile_and_execute_specification_engineering,
@@ -99,6 +100,7 @@ def build_app(
                 *runtime.event_sinks,
             ),
         )
+        register_app_worker_tracer(app, runtime.worker_tracer)
         selected_provider = provider if provider is not None else configured_provider()
         app.register_provider(selected_provider, default=True)
         environment = build_local_environment(
