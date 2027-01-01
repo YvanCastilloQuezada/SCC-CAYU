@@ -55,7 +55,12 @@ async def create_specification_verification_task(app: CayuApp, *, case: Specific
     task_id = "specv_" + hashlib.sha256(f"{case.project_id}:{case.request_id}:{case.route}:{case.test_case_id}".encode()).hexdigest()[:32]
     existing = await app.task_store.load_task(task_id)
     if existing is not None:
-        if existing.type != SPECIFICATION_VERIFICATION_TASK or existing.input != task_input:
+        existing_input = dict(existing.input) if isinstance(existing.input, dict) else existing.input
+        if isinstance(existing_input, dict):
+            existing_input.pop("traceparent", None)
+        comparable_input = dict(task_input)
+        comparable_input.pop("traceparent", None)
+        if existing.type != SPECIFICATION_VERIFICATION_TASK or existing_input != comparable_input:
             raise ValueError("deterministic verification task ID exists with different content")
         return existing
     return await app.create_task(TaskCreate(task_id=task_id,type=SPECIFICATION_VERIFICATION_TASK,input=task_input))
