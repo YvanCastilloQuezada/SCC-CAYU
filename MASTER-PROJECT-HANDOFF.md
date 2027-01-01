@@ -4107,3 +4107,10 @@ Inspected the exact PR branch composition boundary. `cayu-app/app.py` registers 
 Decision: retain the old source for compatibility, but classify it as legacy, non-runtime and not approved for governed execution. Do not treat it as a CAYU security boundary, SCC authorization, sandbox or real rollback. Its rollback implementation remains defective and unchanged; no parallel security or rollback engine will be created. Future adoption requires SCC-governed capability contract, explicit registration/dispatch, actual recoverable snapshot semantics and negative/process-boundary tests. Detailed evidence and disposition: section 25 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
 
 PR #82 commit `043041d936672ddc19364ef05385d816b8c02669` passed exact-head CI: Tests run `53107092236` (4/4 jobs), P8 Quality run `53107092088` (2/2 jobs), Security run `53107092082` (2/2 jobs). This is CI evidence only. P8 remains PARTIAL; P9 remains blocked on human identity/session trust; P10 remains PREPARED / NOT ASSESSED; P7 production collector/monitoring and full failure/retry/receipt correlation remain unproven. PR #82 stays open and Draft; no merge or production enablement.
+
+
+### 2027-01-01 — P8 branch coverage measurement enabled
+
+Updated the existing package test workflow to enable pytest-cov branch measurement for the existing OPC Agents, SCC governance and CAYU package scopes (commit `220cfad8318cee66f6b20b9dbbd4201293c504cd`). This does not change test selection or introduce a new runtime. The next exact-HEAD XML reports must be inspected before branch coverage values can be stated. Historical section-22 figures remain line-only measurements for their original SHA.
+
+No aggregate coverage threshold has been set: file/module scope, generated-code treatment and exclusions must first be reviewed against reproducible line and branch reports. P8 remains PARTIAL until branch artifacts are reviewed, coverage policy is approved and secret-scan exception governance is documented. Detailed rationale: section 26 of `docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md`.
