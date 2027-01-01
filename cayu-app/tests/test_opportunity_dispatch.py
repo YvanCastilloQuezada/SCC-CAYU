@@ -153,6 +153,8 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         assert task.input["context"]["snapshot_digest"] == "a" * 64
         assert task.input["authorized_workstream_ids"] == ["new-api", "shared-auth"]
         assert len(app.created) == 1
+        assert app.created[0][0].restartable is True
+        assert app.created[0][0].max_restarts == 2
         assert client.calls == [
             ("get", "intent-1"),
             ("claim", "intent-1", "bridge-1", 90),
