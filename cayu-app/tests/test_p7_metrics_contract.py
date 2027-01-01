@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from prometheus_client import REGISTRY
-
 from opc_agents.telemetry.metrics import (
     cayu_worker_task_duration_seconds,
     cayu_worker_tasks_total,
