@@ -164,3 +164,21 @@ Focused tests were added for exact A6 SCC read-back, wrong digest, unauthorized
 principal, A1-A7 order, shared scope and unassigned project rejection.
 Runtime verification remains pending. No test result or CI success is claimed
 for the current branch HEAD.
+
+
+## Consolidated P2 increment — canonical A1–A7 predecessor continuity
+
+The canonical Route A evidence envelope now carries
+`predecessor_evidence_digest`. `link_canonical_route_a_chain()` binds A2–A7
+to the exact SHA-256 evidence digest of the immediately preceding canonical
+phase. `validate_canonical_route_a_chain()` rejects missing, reordered,
+cross-scope, malformed or mismatched predecessor links. A1 must not declare a
+predecessor.
+
+This preserves the existing domain dossier contracts and historical A ordinal
+slots. The chain is represented in the canonical adapter envelope; it does not
+rewrite source dossiers or introduce a second lifecycle store.
+
+Focused regression coverage verifies the linked chain and rejects missing or
+tampered predecessor digests. Final acceptance remains tied to successful CI
+for the exact commit containing this increment.
