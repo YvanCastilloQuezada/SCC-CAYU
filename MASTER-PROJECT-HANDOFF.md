@@ -4052,3 +4052,18 @@ This validates the current documentation head, not production operation. P8 stil
 The existing package test jobs now emit retained, package-scoped coverage reports for OPC Agents, SCC governance and CAYU. The initial runs will establish measured data only; no coverage threshold is asserted until the reports, exclusions and baseline are reviewed. Security workflow now includes full-history Gitleaks scanning with PR comments disabled. Commits: `95f744c61cd523ad63272db70bc01155a650f993` and `7bf075269b9dad9515c63a62f9a8594d73883699`.
 
 The new jobs have not yet passed on their resulting HEAD. Do not report secret-scan cleanliness or coverage baseline until exact-SHA artifacts and workflow results are inspected. Confirmed secret findings require credential rotation/revocation. P8 remains PARTIAL pending validation and baseline review.
+
+
+### 2027-01-01 — P8 exact-HEAD validation completed
+
+PR #82 head `88cb7711122db9588384d1a93bea302fc85020fa` passed:
+- Tests run `53104314135`: all four jobs success, including CAYU pytest and OPC ArtifactStore adapter tests.
+- P8 Quality run `53104314136`: success.
+- Security run `53104314140`: success, including Gitleaks, Bandit and locked dependency audit.
+
+Package coverage artifacts were retained:
+- OPC Agents SHA-256: `fc0bf761aa643d7b8b94c42113f472b982ca9afc516b361bdc6bbc1dc8a06f86`.
+- SCC governance SHA-256: `a60e604041842e6b1a198f564dff9775e864b5eb2a2d0225c5f08087ff549782`.
+- CAYU SHA-256: `309193452879434ac2d2a5aa2f8355074d6b36fd0843aad88b9a930cf02fe9bc`.
+
+Coverage report generation and retention are proven; the actual report values, exclusions and baseline have not yet been reviewed, so no coverage percentage or threshold is claimed. P8 remains PARTIAL pending that analysis and a documented secret-scan exception policy. PR remains open and Draft; no merge or production enablement.
