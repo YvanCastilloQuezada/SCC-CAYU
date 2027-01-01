@@ -47,3 +47,10 @@
 
 
 ---
+
+## 📜 Protocolo de Adición de Nuevas Herramientas
+1. **Revisar:** Leer README.md del repo oficial en GitHub.
+2. **Instalar:** Descargar en ruta estandarizada (~/.local/share/<tool> o venv).
+3. **Verificar:** Escanear directorios locales para contar capacidades reales.
+4. **Probar:** Ejecutar prueba de humo (--version, --help, o invocación MCP).
+5. **Registrar:** Agregar una nueva entrada al diccionario TOOLS_REGISTRY y volver a ejecutar.
