@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:33
+**Última Actualización:** 2027-01-01 16:36
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -18,6 +18,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **Langfuse** | ✅ Infrastructure Active & API Verified | Observability & Tracing Backend | Services: Web UI, Worker, Postgres, Redis, ClickHouse, MinIO | Vía API REST (http://localhost:3000) o SDKs de Python/JS integrados en los agentes. |
 | **Memanto** | ✅ Discovered & MCP Configuration Ready | Persistent Semantic Memory Agent / MCP | MCP Tools: store, retrieve, search, list | Vía CAYU `McpServerSpec` (command: ['python', '-m', 'memanto_mcp']) o CLI `memanto` |
 | **AgentShield** | ✅ Discovered & Security Integration Ready | Agent Security Scanner & Capability Evaluator | Security Checks: Secrets, permissions, hook injection, MCP configs | Ejecutar vía CLI: `agentshield scan` o mediante hooks de evaluación de ECC/CAYU. |
+| **Hindsight** | ✅ Discovered & MCP Configuration Ready | Long-Term Agent Memory / MCP Server | MCP Tools: retain, recall, reflect, status | Vía CAYU `McpServerSpec` (command: ['npx', '-y', 'hindsight-mcp'] o similar según spec oficial) |
 
 ---
 
@@ -169,11 +170,28 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 ### Muestra de Capacidades Registradas
 | Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
 |--------|------|-------------------------|------------------------------------|
-| `scan` | Command | Escanea configuraciones de agentes (ej. ~/.claude/) en busca de secretos hardcodeados y permisos inseguros. | CAYU ejecuta antes de desplegar o modificar configuraciones de agentes sensibles. |
+| `scan` | Command | Escanea configuraciones de agentes en busca de secretos hardcodeados y permisos inseguros. | CAYU ejecuta antes de desplegar o modificar configuraciones de agentes sensibles. |
 | `evaluate_capability` | Hook | Evalúa si una herramienta solicitada cumple con las políticas de seguridad (ToolPolicy). | Ejecutado automáticamente por el harness antes de permitir la ejecución de una Tool EXTERNAL. |
 | `library_manager` | Module | Gestiona y valida las bibliotecas y dependencias permitidas para los agentes. | CAYU consulta para asegurar que las herramientas importadas no tienen vulnerabilidades conocidas. |
 
 *(Nota: El catálogo completo de AgentShield reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+## 🛠️ Detalle de Capacidades: Hindsight
+- **Repositorio Oficial:** [vectorize-io/hindsight](https://github.com/vectorize-io/hindsight)
+- **Ubicación Local:** `~/.local/share/hindsight (Source) / npm package`
+- **Estado de Integración:** ✅ Discovered & MCP Configuration Ready
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `retain` | MCP Tool | Almacena hechos, experiencias pasadas y patrones de aprendizaje a largo plazo. | CAYU invoca al final de una sesión exitosa para consolidar el aprendizaje. |
+| `recall` | MCP Tool | Recupera memorias de largo plazo basadas en la consulta actual del agente. | CAYU consulta al inicio de una tarea compleja para evitar repetir errores pasados. |
+| `reflect` | MCP Tool | Analiza patrones de éxito/fracaso en las ejecuciones previas del agente. | CAYU usa para auto-corregir su propio comportamiento en bucles de mejora continua. |
+| `status` | MCP Tool | Verifica el estado de la base de datos de memoria y las métricas de uso. | Consultar para auditoría de salud del sistema de memoria. |
+
+*(Nota: El catálogo completo de Hindsight reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
