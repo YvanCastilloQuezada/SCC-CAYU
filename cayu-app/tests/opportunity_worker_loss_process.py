@@ -6,6 +6,11 @@ import sys
 import traceback
 from pathlib import Path
 
+# Executed as a file by subprocess; Python otherwise puts only tests/ on sys.path.
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
 from cayu import CayuApp
 from cayu.storage.sqlite import SQLiteTaskStore
 from cayu.tasks import TaskQuery, complete_managed_task, run_task_worker
