@@ -937,3 +937,45 @@ El límite de reinicios permanece declarado en el tipo (`max_restarts=2`); el wo
 Se actualizó también el nombre del gate de ArtifactStore en `.github/workflows/test.yml` para identificar la versión CAYU 0.30.0.
 
 **Estado de evidencia:** código y test añadidos; CI del HEAD más reciente aún no está disponible en la lectura actual. Hasta que el job `cayu-app` complete en el SHA exacto, P4 permanece **IMPLEMENTED / NOT YET VERIFIED**. La prueba de SIGKILL cubre una recuperación; la aceptación final debe además comprobar que una tercera pérdida después de dos reinicios termina cancelada por el límite, sin crear otra tarea.
+
+
+## 45. CAYU 0.37.0 — compatibilidad, migración y decisión de adopción — 2027-01-01
+
+### Release verificada
+
+- Versión objetivo: `cayu[otel,server]==0.37.0`.
+- Tag/source commit upstream: `91812190ec5058a1548cf55b998fc50c682669f3`.
+- Wheel universal: `cayu-0.37.0-py3-none-any.whl`.
+- SHA-256 publicado por PyPI: `1d225a6e611258dfae8bb1a4cf981e8feb71337b5107e6dc3254eb05ca29cb90`.
+- Provenance de PyPI vincula el artefacto al repositorio `cayu-dev/cayu`, al commit anterior y al workflow de publicación upstream.
+
+### Cambios incompatibles identificados en release notes
+
+1. Migración de almacenamiento obligatoria: revision 183 → 194; compatibility floor 161.
+2. SQLite: detener todos los procesos 0.36.x antes de migrar. Un proceso viejo que escriba después de migrar puede perder sus escrituras.
+3. PostgreSQL: despliegue escalonado solo bajo las condiciones de drenaje documentadas por upstream; no se debe asumir que cualquier rolling deploy es seguro.
+4. Completar sesiones/turnos/closures pendientes y resolver perfiles de ejecución que 0.37.0 ya no acepta sin adopción explícita.
+5. Contratos de stores personalizados cambian, incluyendo `TaskStore.release_task(status_reason)`, `SessionStore.retire_continuation(events)`, `NoticeStore.raise_notice(reopen_if_changed)` y métodos de revisión/borrado de `KnowledgeStore`.
+6. Cambia el comportamiento de dispatch sin worker elegible: queda `pending` con `status_reason`, no se debe interpretar como fallo terminal.
+7. Tareas restartable recuperan `pending` al perder lease. Se debe verificar la semántica del fencing y no confundir reintentos de handler con reinicios por pérdida del worker.
+8. Se incorporan recuperaciones automáticas de aprobaciones y sesiones al arrancar; el impacto sobre efectos externos e idempotencia debe revisarse antes de habilitar servicios.
+
+### Alcance de esta rama
+
+La aplicación SCC-CAYU tiene adaptadores y endpoints que consumen contratos CAYU, pero la búsqueda de código no constituye una prueba completa de compatibilidad. El test de worker SIGKILL en esta rama también estaba fallando sin mostrar el traceback del subprocess. Se corrigió el fixture para escribir un archivo `.error` con el traceback y para incluir stdout/stderr en el fallo; esto mejora el diagnóstico, pero no declara el test verde.
+
+### Gate obligatorio antes de fijar 0.37.0
+
+- [ ] Resolver dependencias desde el manifiesto exacto `cayu[otel,server]==0.37.0` con uv y generar lock reproducible; nunca editar hashes manualmente.
+- [ ] Revisar todos los imports usados por `cayu-app` contra los exports de 0.37.0.
+- [ ] Revisar e implementar los cambios de protocolos en cada store/adapter propio; no basta con que los nombres de métodos coincidan.
+- [ ] Ejecutar pruebas unitarias y de contrato de SCC-CAYU, incluido dispatch, receipts, replay, cancellation, fencing y worker-loss.
+- [ ] Validar migración 169 → 194 en una copia desechable de SQLite y, si se usa, PostgreSQL de prueba; comprobar integridad y rollback operativo.
+- [ ] Ejecutar CI completa en el SHA exacto y conservar logs/artifacts.
+- [ ] Mantener PR Draft y no migrar datos operativos ni activar workers productivos durante esta adopción.
+
+### Decisión
+
+Se confirma 0.37.0 como versión objetivo. No se cambia todavía el pin de 0.30.0: la migración de storage y los cambios de API requieren adaptación y lock generado por el resolver. Un pin actualizado con lock viejo o una migración no probada dejarían el repositorio inconsistente. La adopción se considera **IN PROGRESS / NOT VERIFIED** hasta cerrar todos los gates anteriores.
+
+Fuente primaria: release notes upstream de CAYU v0.37.0 y provenance del wheel publicado en PyPI.
