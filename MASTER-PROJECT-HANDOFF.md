@@ -4197,3 +4197,8 @@ Implementación en HEAD `c06309dd4361bf093752527bd28ac39763f58595` (PR #82). CI 
 ### 2027-01-01 — P7: corrección de import-safety detectada por CAYU check
 
 El CI del HEAD `35689d8b9743d83497d5cf8006f86df43331dad9` falló en `cayu check` antes de ejecutar pytest: el registro `WeakKeyDictionary()` se construía al importar `worker_observability.py`, lo que viola la política de import-safety del scaffold. Se cambió a inicialización lazy en el punto de registro app-scoped. Commit `3ed9d78072f62a32caaed5aaaa4e310a777c00b9`. CI exacto pendiente; P7 continúa PARTIAL.
+
+
+## CI triage — 2027-01-01
+
+The exact-head run for `07dfcd3ad65b4003ec09c76029b8680fa524799d` failed for two causes unrelated to OTLP: missing Pydantic in the OPC Agents test extra, and eight CAYU import-safety findings (eager MCP server specs and Mem0 probe construction). The test dependency and lock were updated; MCP/probe construction was moved into callable entry points. A hard-coded Mem0 token was removed from the generated capability skeleton. It must be revoked/rotated because Git history may retain it. Security workflow passed; SCC governance and container jobs passed; OPC Agents and CAYU gates failed. Fixes are awaiting new exact-head CI evidence.
