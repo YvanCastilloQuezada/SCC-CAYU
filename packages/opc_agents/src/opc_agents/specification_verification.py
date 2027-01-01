@@ -20,6 +20,7 @@ class SpecificationVerificationError(ValueError):
 
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _REQUIREMENT_ID = re.compile(r"[A-Z][A-Z0-9]*-[0-9]{3,}")
+_TRACEPARENT = re.compile(r"^00-([0-9a-f]{32})-([0-9a-f]{16})-[0-9a-f]{2}$")
 
 
 def _required(value: str, field: str) -> str:
@@ -409,11 +410,10 @@ async def persist_specification_verification_evidence(
         metadata_payload["section_id"] = _required(task_result["section_id"], "section_id")
     traceparent = task_result.get("traceparent")
     if traceparent is not None:
-        from .telemetry.tracer import validated_traceparent
-        normalized_traceparent = validated_traceparent(traceparent)
-        if normalized_traceparent is None:
+        match = _TRACEPARENT.fullmatch(traceparent) if isinstance(traceparent, str) else None
+        if match is None or match.group(1) == "0" * 32 or match.group(2) == "0" * 16:
             raise SpecificationVerificationError("task_result traceparent is invalid")
-        metadata_payload["traceparent"] = normalized_traceparent
+        metadata_payload["traceparent"] = traceparent
     metadata_payload["evidence_digest_sha256"] = evidence_digest
     stored = await artifact_store.put_bytes(
         evidence_content,
