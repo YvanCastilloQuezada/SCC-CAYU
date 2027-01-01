@@ -611,3 +611,14 @@ Por tanto, no corresponde volver a implementar un receptor OTLP genérico ni dup
 - **Pendiente:** prueba OTLP específica del worker de verificación; prueba multiproceso equivalente para el worker de contribución; correlación durable explícita del trace ID/span ID con evidencia, reconciliación y receipt; assertions de métricas de fallo/reintento; aceptación operativa de collector, retención, alertas y SLO.
 
 La prueba OTLP ya existente debe conservarse como evidencia canónica. Cualquier ampliación debe reutilizar su patrón y el harness existente, sin crear un segundo backend, registry ni proceso de prueba paralelo. El estado P7 continúa **PARTIAL** hasta cerrar los puntos pendientes.
+
+
+## 33. Paridad multiproceso OTLP del worker de contribución — 2027-01-01
+
+Se añadió una prueba al archivo existente `cayu-app/tests/test_specification_contribution_worker.py`; no se creó un segundo harness. La prueba construye una asignación nativa de especialista con el proveedor determinista de E2E, captura un traceparent W3C conocido en el productor, persiste la tarea en SQLite compartido y arranca `cayu-specification-worker` como proceso independiente mediante `ThreeProcessHarness.start_specification_worker()`.
+
+La prueba configura un receptor OTLP HTTP/protobuf local, espera la finalización durable de la contribución, comprueba el contrato `scc.specification.contribution.v1`, raspa el endpoint Prometheus local del proceso worker y decodifica el payload OTLP para verificar trace ID y parent span ID. Esto complementa la prueba equivalente del worker de verificación y la evidencia previa del worker de oportunidad.
+
+**Estado de evidencia:** implementación de prueba incorporada en el commit `47bf659329010531815977c03b2f006a08820baf`; CI de ese SHA todavía debe completar antes de declarar la prueba verde. No afirmar paridad demostrada hasta que el job `cayu-app` termine con éxito.
+
+Una vez verde, los tres tipos de worker tendrán evidencia de exportación OTLP y continuidad padre/hijo en procesos independientes: oportunidad gobernada (prueba preexistente), verificación de especificaciones (prueba añadida en el incremento anterior) y contribución de especificaciones (esta prueba). Esto no cierra por sí solo la correlación durable de trace/span IDs con el evidence envelope, reconciliation y receipt, ni los escenarios de fallo/reintento, ni la aceptación operacional del collector/retención/alertas/SLO. P7 continúa PARTIAL hasta demostrar y aceptar esos puntos.
