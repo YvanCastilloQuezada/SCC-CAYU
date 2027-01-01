@@ -622,3 +622,14 @@ La prueba configura un receptor OTLP HTTP/protobuf local, espera la finalizació
 **Estado de evidencia:** implementación de prueba incorporada en el commit `47bf659329010531815977c03b2f006a08820baf`; CI de ese SHA todavía debe completar antes de declarar la prueba verde. No afirmar paridad demostrada hasta que el job `cayu-app` termine con éxito.
 
 Una vez verde, los tres tipos de worker tendrán evidencia de exportación OTLP y continuidad padre/hijo en procesos independientes: oportunidad gobernada (prueba preexistente), verificación de especificaciones (prueba añadida en el incremento anterior) y contribución de especificaciones (esta prueba). Esto no cierra por sí solo la correlación durable de trace/span IDs con el evidence envelope, reconciliation y receipt, ni los escenarios de fallo/reintento, ni la aceptación operacional del collector/retención/alertas/SLO. P7 continúa PARTIAL hasta demostrar y aceptar esos puntos.
+
+
+## 34. Corrección de cierre del ciclo de vida CAYU y flush OTLP — 2027-01-01
+
+La ejecución CI del HEAD `071d44104d47080b9cde643d33bc16c905417737` detectó dos fallos en los nuevos tests multiproceso OTLP: los workers de contribución y verificación completaban sus tareas y exponían métricas Prometheus, pero no se recibían spans OTLP antes de terminar la prueba.
+
+La inspección identificó una causa común en `cayu-app/e2e_support/process.py`: los tres entrypoints nativos intentaban cerrar la aplicación con `app.close()`, aunque la aplicación CAYU gestiona sus recursos propios mediante `aclose()`. Por tanto, el cierre no esperaba el ciclo de vida asíncrono ni garantizaba el flush de los EventSink/BatchSpanProcessor que exporta OTLP. El test del worker de oportunidad podía pasar por la duración de su flujo, pero los dos flujos nativos cortos exponían la omisión.
+
+Se incorporó `_close_app()` que prioriza `aclose()` y conserva `close()` como fallback compatible; los tres entrypoints nativos usan ahora el helper y esperan su finalización. No se añadió otro exporter, proveedor, registry ni backend de telemetría. El cambio está en el commit `44f88f37002a6d2712acc6ac4257c7a8555dea40`.
+
+**Estado de validación:** corrección implementada; pendiente de CI en el HEAD posterior. No se considera resuelto hasta que los dos tests OTLP y el job completo `cayu-app` terminen en verde. Si falla, inspeccionar el log de worker y el lifecycle del EventSink antes de modificar contratos o añadir instrumentación.
