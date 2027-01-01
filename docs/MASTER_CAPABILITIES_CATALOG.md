@@ -1,6 +1,6 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 16:20
+**Última Actualización:** 2027-01-01 16:22
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU. 
 Este documento centraliza el inventario, propósito y método de invocación de TODAS las herramientas integradas en el ecosistema SCC-CAYU.
 CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de buscar en múltiples directorios.
@@ -15,6 +15,7 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 | **Ruflo** | ✅ E2E Verified & ToolPolicy Active | Local MCP Server (stdio) | MCP Tools: 400 | Vía CAYU `McpServerSpec` (command: ['npx', 'ruflo@latest', 'mcp', 'start']) |
 | **SkillSpector** | ✅ CLI Verified & Runtime Active | Security & Skills Auditor CLI | CLI Commands: scan, audit, report | Ejecutar directamente vía CLI: `skillspector <comando>` |
 | **Superpowers** | ✅ Configured & Verified in OpenCode | OpenCode Plugin | Plugin Modules: Variable (según versión del plugin) | Cargado automáticamente por OpenCode al iniciar. Accesible vía sus skills/comandos registrados. |
+| **Langfuse** | ✅ Infrastructure Active & API Verified | Observability & Tracing Backend | Services: Web UI, Worker, Postgres, Redis, ClickHouse, MinIO | Vía API REST (http://localhost:3000) o SDKs de Python/JS integrados en los agentes. |
 
 ---
 
@@ -125,9 +126,25 @@ CAYU consulta este archivo para decidir qué herramienta usar sin necesidad de b
 
 ---
 
+## 🛠️ Detalle de Capacidades: Langfuse
+- **Repositorio Oficial:** [langfuse/langfuse](https://github.com/langfuse/langfuse)
+- **Ubicación Local:** `Docker Containers (langfuse-web, langfuse-worker, postgres, etc.)`
+- **Estado de Integración:** ✅ Infrastructure Active & API Verified
+
+### Muestra de Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Trace Ingestion` | API Endpoint | Recibe eventos de trazas, spans y generaciones de los agentes. | CAYU envía payloads JSON al endpoint `/api/public/ingestion` tras cada ejecución. |
+| `Prompt Management` | Feature | Almacena y versiona prompts para que los agentes los consuman dinámicamente. | CAYU consulta la API de Langfuse para obtener la versión activa de un prompt antes de ejecutarlo. |
+| `Score Tracking` | Feature | Registra métricas de calidad (ej. puntuaciones de QCID) asociadas a trazas específicas. | CAYU envía scores al finalizar una tarea para auditoría y mejora continua. |
+
+*(Nota: El catálogo completo de Langfuse reside en su directorio local o documentación oficial. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
 ## 📜 Protocolo de Adición de Nuevas Herramientas
 1. **Revisar:** Leer `README.md` del repo oficial en GitHub.
 2. **Instalar:** Descargar en ruta estandarizada (`~/.local/share/<tool>` o venv) o configurar endpoint remoto.
 3. **Verificar:** Escanear directorios locales o endpoint para contar capacidades reales.
-4. **Probar:** Ejecutar prueba de humo (`--version`, `--help`, validación de config o invocación MCP de prueba).
+4. **Probar:** Ejecutar prueba de humo (`--version`, `--help`, validación de config, health check o invocación MCP de prueba).
 5. **Registrar:** Agregar una nueva entrada al diccionario `TOOLS_REGISTRY` en el script generador y volver a ejecutar.
