@@ -2,17 +2,11 @@
 import asyncio, sys
 from cayu.mcp import McpServerSpec, connect_mcp_toolset
 
-spec = McpServerSpec(
-    name="Mem0",
-    connection_id="mem0",
-    url="https://mcp.mem0.ai/mcp/",
-    headers={
-        "Authorization": "Token m0-1YgURg5UhPZ6IYyr8vzsEdWRiK1iYGXybdUFALXV",
-        "Accept": "application/json, text/event-stream",
-    },
-)
-
 async def main():
+    spec = McpServerSpec(
+        name="Mem0", connection_id="mem0", url="https://mcp.mem0.ai/mcp/",
+        headers={"Accept": "application/json, text/event-stream"},
+    )
     print("Conectando a Mem0 con header Accept...")
     try:
         toolset = await connect_mcp_toolset(spec)
@@ -27,4 +21,5 @@ async def main():
         print(f"  - {getattr(t, 'name', t)}")
     await toolset.close()
 
-asyncio.run(main())
+if __name__ == "__main__":
+    asyncio.run(main())
