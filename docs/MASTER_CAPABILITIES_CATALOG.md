@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Flowise** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Orquestación visual, arquitectura de nodos y despliegue API |
+
 | **OpenTelemetry Collector** | ✅ Discovered & Deep-Scanned | GO Telemetry Pipeline | Macro: 3, Micro: 17 | Ingestión unificada, procesamiento y enrutamiento flexible |
 
 | **vLLM** | ✅ Discovered & Deep-Scanned | Python Inference Engine | Macro: 3, Micro: 17 | PagedAttention, continuous batching y API compatible con OpenAI |
@@ -1728,6 +1730,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `ExporterBuilder` | Service | Copyright The OpenTelemetry Authors | Ver: exporter.go |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este collector como el núcleo de su arquitectura de observabilidad unificada).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Flowise
+- **Repositorio Oficial:** [FlowiseAI/Flowise](https://github.com/FlowiseAI/Flowise)
+- **Ubicación Local:** `~/.local/share/flowise`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Visual Drag-and-Drop Orchestration` | Core | Interfaz visual para construir flujos de trabajo de LLM conectando nodos de modelos, cadenas, herramientas y memoria. | CAYU puede leer, validar y generar archivos JSON de flujos de Flowise para auditar la lógica de agentes creados por usuarios no técnicos. |
+| `Extensible Node Architecture` | Feature | Sistema de plugins que permite registrar nodos personalizados (LLMs, Vector Stores, Tools, Chains) mediante una API estandarizada. | CAYU expone sus herramientas nativas (QCID, ArtifactStore) como nodos personalizados dentro del ecosistema de Flowise. |
+| `API & Webhook Deployment` | Feature | Capacidad de exponer cualquier flujo visual construido como un endpoint REST API o un webhook ejecutable. | CAYU invoca estos endpoints para delegar tareas específicas a flujos visuales pre-aprobados y monitoreados. |
+| `copyIcons` | Components | Componente o nodo en packages/components/ | Ver: gulpfile.ts |
+| `GithubApi` | Components | Componente o nodo en packages/components/ | Ver: GithubApi.credential.ts |
+| `ChromaApi` | Components | Componente o nodo en packages/components/ | Ver: ChromaApi.credential.ts |
+| `PineconeApi` | Components | Componente o nodo en packages/components/ | Ver: PineconeApi.credential.ts |
+| `SambanovaApi` | Components | Componente o nodo en packages/components/ | Ver: SambanovaApi.credential.ts |
+| `ZepMemoryApi` | Components | Componente o nodo en packages/components/ | Ver: ZepMemoryApi.credential.ts |
+| `DynamodbMemoryApi` | Components | Componente o nodo en packages/components/ | Ver: DynamodbMemoryApi.credential.ts |
+| `AzureOpenAIApi` | Components | Componente o nodo en packages/components/ | Ver: AzureOpenAIApi.credential.ts |
+| `TeradataVectorStoreApiCredentials` | Components | Componente o nodo en packages/components/ | Ver: TeradataVectorStoreApi.credential.ts |
+| `JiraApi` | Components | Componente o nodo en packages/components/ | Ver: JiraApi.credential.ts |
+| `TeradataBearerTokenCredential` | Components | Componente o nodo en packages/components/ | Ver: TeradataBearerToken.credential.ts |
+| `Neo4jApi` | Components | Componente o nodo en packages/components/ | Ver: Neo4jApi.credential.ts |
+| `scopes` | Components | Componente o nodo en packages/components/ | Ver: GoogleSheetsOAuth2.credential.ts |
+| `OxylabsApiCredential` | Components | Componente o nodo en packages/components/ | Ver: OxylabsApi.credential.ts |
+| `SearchApi` | Components | Componente o nodo en packages/components/ | Ver: SearchApi.credential.ts |
+| `VoyageAIApi` | Components | Componente o nodo en packages/components/ | Ver: VoyageAIApi.credential.ts |
+| `ElectricsearchAPI` | Components | Componente o nodo en packages/components/ | Ver: ElasticsearchAPI.credential.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para validar, auditar e integrar flujos de agentes visuales).*
 
 ---
 
