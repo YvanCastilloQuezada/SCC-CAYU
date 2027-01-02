@@ -510,7 +510,7 @@ def test_nine_a7_specialists_publish_and_read_back_eleven_drafts_across_independ
                 project_id=project_id, request_id=request_id,
                 requirements_artifact=requirements_artifact,
                 specialist_artifacts=specialist_artifacts,
-                review_context={"context_digest_sha256": "a7e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2"},
+                review_context={"context_digest_sha256": receipt["scc_specification_context_digest_sha256"]},
             )
             package_receipt = asyncio.run(
                 publish_design_package_artifacts_from_scc(
