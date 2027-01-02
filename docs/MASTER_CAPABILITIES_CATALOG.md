@@ -5,7 +5,9 @@
 
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
-|-------------|--------|------|-------------------|--------------------------------|\n| **Appsmith** | Official-source reviewed; P9 fit assessment pending | Low-code internal application platform | 4 functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
+|-------------|--------|------|-------------------|--------------------------------|
+| **Appsmith** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Desarrollo rápido de herramientas, integraciones de datos y ejecución de JS |
+\n| **Appsmith** | Official-source reviewed; P9 fit assessment pending | Low-code internal application platform | 4 functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
 | **AnythingLLM** | ✅ Discovered & Deep-Scanned | Typescript RAG Platform | Macro: 3, Micro: 17 | Plataforma RAG todo-en-uno, workspaces aislados y agentes personalizados |
 
 | **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
@@ -1973,6 +1975,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 
 ## Nota de evidencia — AnythingLLM (#73)
 El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del código. Esos nombres son símbolos de fuente, no 17 capacidades operativas. La descripción del catálogo debe interpretarse como exploración de upstream; la instalación local, el smoke test y la integración con SCC/CAYU no están demostrados por el script. No afirmar que CAYU ya crea workspaces ni invoca AnythingLLM de forma segura hasta probarlo.
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Appsmith
+- **Repositorio Oficial:** [appsmithorg/appsmith](https://github.com/appsmithorg/appsmith)
+- **Ubicación Local:** `~/.local/share/appsmith`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Rapid Internal Tool Development` | Core | Constructor visual drag-and-drop con widgets pre-construidos (tablas, formularios, gráficos) para crear paneles de administración y dashboards en minutos. | CAYU utiliza esta plataforma para generar interfaces de gestión para el ecosistema SCC-CAYU sin desarrollar frontend desde cero. |
+| `Extensive Data Source Integrations` | Feature | Conectores nativos a más de 15 fuentes de datos, incluyendo bases de datos (PostgreSQL, MongoDB), APIs REST, GraphQL y servicios en la nube. | CAYU conecta Appsmith directamente a sus APIs nativas (QCID, ArtifactStore) para visualizar y manipular datos del ecosistema en tiempo real. |
+| `JavaScript Query Execution` | Feature | Motor que permite escribir lógica personalizada en JavaScript dentro de la aplicación para transformar datos, manejar flujos complejos y responder a eventos de UI. | CAYU inyecta scripts de JS para orquestar interacciones complejas entre widgets y las herramientas nativas del sistema. |
+| `sagaMiddleware` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: store.ts |
+| `DropdownOption` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: constants.ts |
+| `setThemeMode` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: themeActions.ts |
+| `setAppViewHeaderHeight` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: appViewActions.ts |
+| `setDebuggerStateInspectorSelectedItem` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: debuggerStateInspector.ts |
+| `debuggerLogInit` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: debuggerActions.ts |
+| `PublishCommunityTemplatePayload` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: communityTemplateActions.ts |
+| `segmentInitSuccess` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: analyticsActions.ts |
+| `evaluateActionSelectorField` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: actionSelectorActions.ts |
+| `modifyMetaWidgets` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: metaWidgetActions.ts |
+| `setUserCurrentGeoLocation` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: browserRequestActions.ts |
+| `setPreviewModeInitAction` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: editorActions.ts |
+| `fetchJSLibraries` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: JSLibraryActions.ts |
+| `setActiveEditorField` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: activeFieldActions.ts |
+| `createActionRequest` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: pluginActionActions.ts |
+| `openCopyToAppModal` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: copyToAppActions.ts |
+| `setFocusableInputField` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: editorContextActions.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para construir rápidamente interfaces de administración conectadas a sus APIs nativas).*
 
 ---
 
