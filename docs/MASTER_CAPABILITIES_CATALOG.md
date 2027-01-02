@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Automated Scaffolding & Validation** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 7 | Andamiaje de proyectos y validación de puertas de calidad |
+
 | **ECC Advanced Management** | ✅ Native Core Verified | Native Python Scripts | Macro: 3, Micro: 3 | Evaluación, gestión de biblioteca y planes de prueba ECC |
 
 | **Chaos Engineering & Traceability Recovery** | ✅ Native Core Verified | Native Python Scripts | Macro: 2, Micro: 4 | Scripts de inyección de caos y recuperación de trazas |
@@ -1047,6 +1049,30 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `ecc_test_plan_manager` | ECC Management Script | Script de gestión ECC: ecc_test_plan_manager.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/ecc_test_plan_manager.py` |
 
 *(Nota: Estos son scripts operativos nativos para la gestión del harness de agentes. CAYU los invoca para auto-evaluarse y gestionar sus habilidades).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Automated Scaffolding & Validation
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./scripts/` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: scaffold_new_project, validate, verify_pc0_p1, verify_pc0_p1_p2)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Project Scaffolding` | Core | Generación automatizada de la estructura base de nuevos proyectos o módulos, aplicando plantillas estandarizadas. | CAYU ejecuta este script para inicializar nuevos componentes con la configuración de gobernanza y pruebas predefinida. |
+| `Quality Gate Validation (PC0/P1/P2)` | Feature | Scripts de validación que verifican el cumplimiento de las puertas de calidad (Pre-Commit, Nivel 1, Nivel 2) antes de permitir fusiones. | CAYU invoca estas validaciones en el pipeline de CI/CD o localmente para asegurar que el código cumple con los estándares de excelencia. |
+| `Global Validation Orchestrator` | Feature | Orquestador que ejecuta suites completas de validación de estructura, linting y pruebas unitarias. | CAYU utiliza este orquestador para realizar chequeos de salud integral antes de marcar una tarea como completada. |
+| `scaffold_new_project` | Validation/Scaffolding Script | Script de validación/andamiaje: scaffold_new_project.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/scaffold_new_project.py` o `bash /home/arki/SCC-CAYU/scripts/scaffold_new_project.py` |
+| `test_scaffold_new_project` | Validation/Scaffolding Script | Script de validación/andamiaje: test_scaffold_new_project.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/tests/test_scaffold_new_project.py` o `bash /home/arki/SCC-CAYU/scripts/tests/test_scaffold_new_project.py` |
+| `validate_lab_package` | Validation/Scaffolding Script | Script de validación/andamiaje: validate_lab_package.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/agent-components-lab/validate_lab_package.py` o `bash /home/arki/SCC-CAYU/scripts/agent-components-lab/validate_lab_package.py` |
+| `validate_assessment_register` | Validation/Scaffolding Script | Validate P10 independent-assessment register structure and claim controls. This validator does not assess controls, ver | Ejecutar: `python /home/arki/SCC-CAYU/scripts/p10/validate_assessment_register.py` o `bash /home/arki/SCC-CAYU/scripts/p10/validate_assessment_register.py` |
+| `validate` | Validation/Scaffolding Script | Script de validación/andamiaje: validate.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/validate.sh` o `bash /home/arki/SCC-CAYU/scripts/validate.sh` |
+| `verify_pc0_p1_p2` | Validation/Scaffolding Script | Script de validación/andamiaje: verify_pc0_p1_p2.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/verify_pc0_p1_p2.sh` o `bash /home/arki/SCC-CAYU/scripts/verify_pc0_p1_p2.sh` |
+| `verify_pc0_p1` | Validation/Scaffolding Script | Script de validación/andamiaje: verify_pc0_p1.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/verify_pc0_p1.sh` o `bash /home/arki/SCC-CAYU/scripts/verify_pc0_p1.sh` |
+
+*(Nota: Estos son scripts operativos nativos para la automatización de la calidad y la estructura del proyecto. CAYU los invoca para garantizar el cumplimiento de los estándares).*
 
 ---
 
