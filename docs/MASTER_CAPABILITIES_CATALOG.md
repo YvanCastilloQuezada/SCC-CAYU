@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Dify** | ✅ Discovered & Deep-Scanned | Python LLM Platform | Macro: 3, Micro: 17 | Orquestación visual de flujos, RAG integrado y framework de agentes |
+
 | **Arize Phoenix** | ✅ Discovered & Deep-Scanned | Python Observability Platform | Macro: 3, Micro: 17 | Visualización de trazas, evaluación LLM y experimentación |
 
 | **Giskard** | ✅ Discovered & Deep-Scanned | Python Security Framework | Macro: 3, Micro: 0 | Escaneo de vulnerabilidades, Red Teaming y gates de CI/CD |
@@ -1493,6 +1495,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `get_project_name` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: project.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para la depuración visual y el monitoreo de calidad de sus agentes).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Dify
+- **Repositorio Oficial:** [langgenius/dify](https://github.com/langgenius/dify)
+- **Ubicación Local:** `~/.local/share/dify`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Visual Workflow Orchestration` | Core | Motor de orquestación basado en nodos que permite construir flujos de trabajo LLM complejos (Chatflow, Workflow) de forma visual. | CAYU utiliza esta arquitectura como referencia para permitir al Project Director diseñar y ejecutar flujos de agentes sin código. |
+| `Built-in RAG Pipeline` | Feature | Pipeline integrado de ingestión, chunking, embedding y recuperación de documentos con múltiples estrategias de indexación. | CAYU integra estos patrones para mejorar la ingesta y recuperación de expedientes técnicos y normativas. |
+| `Extensible Agent & Tool Framework` | Feature | Marco de trabajo nativo para conectar agentes con herramientas externas (búsqueda web, APIs, bases de datos) mediante plugins. | CAYU expone sus herramientas nativas (QCID, ArtifactStore) para que sean consumibles a través de este tipo de interfaces de plugins. |
+| `_session_surface_error` | Api | Módulo de orquestación o RAG en api/ | Ver/Importar: app_factory.py |
+| `_SpawnStartMethod` | Api | Cold-spawn bootstrap for the dedicated External Agent process pool. The Celery pool remains prefork | Ver/Importar: external_agent_celery_entrypoint.py |
+| `create_external_agent_worker_app` | Api | Broker-only parent and isolated runtime for the External Agent worker. The parent registers the sam | Ver/Importar: external_agent_worker_app.py |
+| `DifyApp` | Api | Módulo de orquestación o RAG en api/ | Ver/Importar: dify_app.py |
+| `prepare_native_call_trace` | Api | Keep native child telemetry independent from dispatch and settlement. | Ver/Importar: agent_call_native_observability.py |
+| `AgentCallParentRuntime` | Api | Map server-resolved Agent App and Workflow runtime builds to durable Parent authority. | Ver/Importar: agent_call_parent_runtime.py |
+| `ConsoleAgentCallTargetAccess` | Api | Reuse Console Agent selection, edit and External connection permissions. | Ver/Importar: agent_call_target_access.py |
+| `_time` | Api | Prepare isolated native child runs and fence their durable history before Call completion. | Ver/Importar: agent_call_native.py |
+| `ResolvedRuntimeSkill` | Api | Capture only the capabilities resolved for an admitted Parent execution. | Ver/Importar: agent_call_temporary_plan.py |
+| `_nanoseconds` | Api | Attach admitted calls to a frozen application trace and report observed usage. | Ver/Importar: agent_call_tracing.py |
+| `_UploadMaterial` | Api | Read-only material admission from trusted Parent-run UploadFile grants. | Ver/Importar: agent_call_material_access.py |
+| `RuntimeAgentCallAccess` | Api | Use the original live execution principal for delegated access checks. | Ver/Importar: agent_call_runtime_access.py |
+| `TemporaryRunPreparer` | Api | Execute asset-free Temporary Calls in context-owned empty workspaces. Only API-captured effective s | Ver/Importar: agent_call_temporary.py |
+| `lock_live_dispatch` | Api | Fences around detached native and temporary child workspace allocation. | Ver/Importar: agent_call_workspace.py |
+| `_DeliveryReceipt` | Api | Prepare private Agent Call capabilities from actual API runtime contexts. | Ver/Importar: agent_call_launch.py |
+| `_Ticket` | Api | Bridge scoped Agent Call files to the existing storage and signed file data plane. | Ver/Importar: agent_call_files.py |
+| `parent_call_config_from_soul` | Api | Capture delegation authority from the Soul already selected by a trusted runtime producer. | Ver/Importar: agent_call_parent.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta arquitectura como referencia para sus propios flujos visuales y de integración).*
 
 ---
 
