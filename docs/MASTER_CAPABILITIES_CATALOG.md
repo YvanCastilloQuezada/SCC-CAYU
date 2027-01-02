@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **DeepEval** | ✅ Discovered & Deep-Scanned | Python Evaluation Framework | Macro: 3, Micro: 17 | Métricas LLM-as-a-Judge, CI/CD y datos sintéticos |
+
 | **Composio** | ✅ Discovered & Deep-Scanned | Python Tooling Platform | Macro: 3, Micro: 17 | Catálogo unificado de herramientas y triggers externos |
 
 | **LangGraph** | ✅ Discovered & Deep-Scanned | Python Orchestration | Macro: 3, Micro: 17 | Grafos con estado, HITL y bucles de auto-corrección |
@@ -1227,6 +1229,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `ToolResponse` | Python | Unattended CI checks, restricted to the read-only tools from approvals.py. | Ver/Importar: verify_approvals.py |
 | `authorize_app` | Python | Integración o herramienta en python/ | Ver/Importar: fastapi_app.py |
 | `basic_session_example` | Python | Example demonstrating the use of ToolRouter in Composio SDK. This example shows how to create a too | Ver/Importar: experimental_tool_router_example.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: DeepEval
+- **Repositorio Oficial:** [confident-ai/deepeval](https://github.com/confident-ai/deepeval)
+- **Ubicación Local:** `~/.local/share/deepeval`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Potenciación Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `LLM-as-a-Judge Metrics` | Core | Evaluación automatizada de respuestas de LLMs usando métricas avanzadas como Faithfulness, Answer Relevancy, Contextual Precision y Toxicity. | CAYU ejecuta estas métricas post-generación para asegurar que las respuestas cumplan con los estándares QCID antes de ser entregadas. |
+| `CI/CD Integration (pytest)` | Feature | Integración nativa con pytest, permitiendo ejecutar pruebas de evaluación de agentes como parte del pipeline de CI/CD. | CAYU bloquea fusiones o despliegues si las pruebas de DeepEval fallan, garantizando que no se introduzcan regresiones en el comportamiento del agente. |
+| `Synthetic Data Generation` | Feature | Generación de conjuntos de datos de prueba sintéticos para evaluar el rendimiento del agente en escenarios edge-case o de alta complejidad. | CAYU utiliza esta capacidad para expandir la cobertura de pruebas sin depender exclusivamente de datos de prueba manuales. |
+| `make_model_config` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: utils.py |
+| `DeepEvalError` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: errors.py |
+| `_secret_env_keys` | Deepeval | File for handling API key | Ver/Importar: key_handler.py |
+| `_expose_public_api` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: __init__.py |
+| `ProviderSlug` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: constants.py |
+| `progress_context` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: progress_context.py |
+| `FiltrationConfig` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: config.py |
+| `ContextWithSources` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: synthesizer.py |
+| `pytest_addoption` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: plugin.py |
+| `_infer_region_from_api_key` | Deepeval | Métrica o módulo de evaluación en deepeval/ | Ver/Importar: api.py |
+| `turn_kind_of` | Deepeval | Run-scoped accumulation. Per-test-case and per-metric events are in-memory counters folded into a s | Ver/Importar: context.py |
+| `Prop` | Deepeval | Property keys, closed value sets, and the typed payload. Keys use lowercase dotted namespaces. That | Ver/Importar: properties.py |
+| `Identity` | Deepeval | Anonymous identity, stored once per machine rather than once per folder. The store lives in the use | Ver/Importar: identity.py |
+| `_known_model_names` | Deepeval | Which model is doing the judging. Both halves read the source of truth instead of restating it. The | Ver/Importar: judge.py |
+| `names` | Deepeval | The canonical event surface. Every event name that can reach an analytics backend is a member of `E | Ver/Importar: events.py |
+| `_in_notebook` | Deepeval | Where deepeval is running. Computed once at import. Known blind spots, accepted: self-hosted runner | Ver/Importar: runtime.py |
+| `_migrate_project_files` | Deepeval | deepeval telemetry. Events model what the user did, not which code path fired. One `Evaluation` eve | Ver/Importar: __init__.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
