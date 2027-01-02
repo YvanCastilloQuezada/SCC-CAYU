@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
+
 | **n8n** | ✅ Discovered & Deep-Scanned | Typescript Automation Platform | Macro: 3, Micro: 17 | Motor de flujos visuales, ecosistema de nodos y ejecución de código |
 
 | **Open WebUI** | ✅ Discovered & Deep-Scanned | Python/TS Full-Stack Platform | Macro: 3, Micro: 17 | Interfaz unificada, RAG nativo y funciones personalizadas |
@@ -1872,6 +1874,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `assertExecutionDataExists` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: assertions.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para orquestar, auditar y extender automatizaciones híbridas entre agentes de IA y servicios externos).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Activepieces
+- **Repositorio Oficial:** [activepieces/activepieces](https://github.com/activepieces/activepieces)
+- **Ubicación Local:** `~/.local/share/activepieces`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `100% Open-Source Automation (MIT)` | Core | Motor de automatización de flujos de trabajo con licencia MIT, garantizando cero vendor lock-in y soberanía total del código para despliegues on-premise. | CAYU utiliza esta plataforma como la opción predeterminada de bajo peso y máxima libertad para automatizaciones que no requieren la complejidad empresarial de n8n. |
+| `Extensible Pieces Architecture` | Feature | Sistema modular donde las integraciones ('Pieces') se construyen en TypeScript de forma estandarizada, facilitando la creación de conectores personalizados. | CAYU desarrolla y registra sus herramientas nativas (QCID, ArtifactStore) como 'Pieces' oficiales, apareciendo de forma nativa en el constructor visual. |
+| `AI-Native Workflow Components` | Feature | Nodos y acciones nativas diseñadas específicamente para integrar modelos de lenguaje (LLMs) dentro de flujos de automatización cotidianos. | CAYU orquesta estos componentes para conectar sus agentes de IA con aplicaciones de productividad (Slack, Notion, GitHub) de manera fluida y validada. |
+| `query` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: query.ts |
+| `httpMethodDropdownOptions` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: props.ts |
+| `connections` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: index.ts |
+| `markdown` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: read-connection.ts |
+| `webhook` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: index.ts |
+| `HTTP_STATUS_OK` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: return-response.ts |
+| `liveMarkdown` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: catch-hook.ts |
+| `csv` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: index.ts |
+| `jsonToCsvActionOutputSchema` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: output-schemas.ts |
+| `csvToJsonAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: convert-csv-to-json.ts |
+| `createCsvFileAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: create-csv-file.ts |
+| `sortCsvRowsAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: sort-csv-rows.ts |
+| `removeDuplicateCsvRowsAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: remove-duplicate-csv-rows.ts |
+| `markdown` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: convert-json-to-csv.ts |
+| `splitCsvAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: split-csv.ts |
+| `filterCsvRowsAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: filter-csv-rows.ts |
+| `excelToCsvAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: convert-excel-to-csv.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma como la alternativa 100% libre y ligera para la automatización de flujos de trabajo).*
 
 ---
 
