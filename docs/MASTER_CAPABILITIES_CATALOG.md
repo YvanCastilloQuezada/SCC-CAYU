@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **LlamaIndex** | ✅ Discovered & Deep-Scanned | Python Data Framework | Macro: 3, Micro: 17 | Ingestión avanzada, patrones RAG y Data Agents |
+
 | **Microsoft GraphRAG** | ✅ Discovered & Deep-Scanned | Python RAG Framework | Macro: 3, Micro: 6 | Indexación de grafos de conocimiento y consultas globales |
 
 | **DeepEval** | ✅ Discovered & Deep-Scanned | Python Evaluation Framework | Macro: 3, Micro: 17 | Métricas LLM-as-a-Judge, CI/CD y datos sintéticos |
@@ -1288,6 +1290,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `Global` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: global_search.md |
 | `ault_chat_model` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: yaml.md |
 | `MyCustomCompletionModel` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: models.md |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: LlamaIndex
+- **Repositorio Oficial:** [run-llama/llama_index](https://github.com/run-llama/llama_index)
+- **Ubicación Local:** `~/.local/share/llama_index`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Advanced Data Ingestion` | Core | Pipeline robusta para parsear, limpiar y estructurar datos de múltiples fuentes (PDFs, bases de datos, APIs) antes de la indexación. | CAYU utiliza estos conectores para ingerir expedientes técnicos y normativas en formatos complejos. |
+| `Advanced RAG Patterns` | Feature | Implementación nativa de patrones como Sub-Question Querying, Router Query Engine y Auto-Merging Retrieval. | CAYU aplica estos patrones para mejorar la precisión de las respuestas cuando una sola consulta vectorial no es suficiente. |
+| `Data Agents & Query Engines` | Feature | Agentes especializados que pueden decidir dinámicamente qué herramienta de consulta (SQL, Vector Store, Knowledge Graph) usar para responder una pregunta. | CAYU despliega estos data agents para permitir consultas en lenguaje natural sobre bases de datos estructuradas y no estructuradas. |
+| `BaseRateLimiter` | Llama-index-core | Rate limiters for LLM and embedding API calls. | Ver/Importar: rate_limiter.py |
+| `GlobalsHelper` | Llama-index-core | General utils functions. | Ver/Importar: utils.py |
+| `get_asyncio_module` | Llama-index-core | Async utils. | Ver/Importar: async_utils.py |
+| `AULT_TEXT_NODE_TMPL` | Llama-index-core | Base schema for data structures. | Ver/Importar: schema.py |
+| `_Settings` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: settings.py |
+| `ServiceContext` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: service_context.py |
+| `BaseOutputParser` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: types.py |
+| `BaseImageRetriever` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: image_retriever.py |
+| `AULT_TEMPERATURE` | Llama-index-core | Set of constants. | Ver/Importar: constants.py |
+| `AULT_PERSIST_FNAME` | Llama-index-core | Base object types. | Ver/Importar: base_node_mapping.py |
+| `SQLTableSchema` | Llama-index-core | Table node mapping. | Ver/Importar: table_node_mapping.py |
+| `FnNodeMapping` | Llama-index-core | Table node mapping. | Ver/Importar: fn_node_mapping.py |
+| `get_object_mapping` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: utils.py |
+| `ObjectRetriever` | Llama-index-core | Base object types. | Ver/Importar: base.py |
+| `convert_tool_to_node` | Llama-index-core | Tool mapping. | Ver/Importar: tool_node_mapping.py |
+| `MockLLM` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: mock.py |
+| `ToolSelection` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: llm.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
