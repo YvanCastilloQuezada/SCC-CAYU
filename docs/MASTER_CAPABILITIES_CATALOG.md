@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Portkey** | ✅ Discovered & Deep-Scanned | Python AI Gateway | Macro: 3, Micro: 0 | Gestión de prompts, enrutamiento inteligente y observabilidad |
+
 | **Continue** | ✅ Discovered & Deep-Scanned | Typescript Copilot Extension | Macro: 3, Micro: 17 | Modelos locales, proveedores de contexto y comandos personalizados |
 
 | **Dify** | ✅ Discovered & Deep-Scanned | Python LLM Platform | Macro: 3, Micro: 17 | Orquestación visual de flujos, RAG integrado y framework de agentes |
@@ -1565,6 +1567,23 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `LanceDbIndex` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: LanceDbIndex.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta arquitectura para construir su propio Copiloto empresarial seguro y personalizado).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Portkey
+- **Repositorio Oficial:** [Portkey-AI/portkey](https://github.com/Portkey-AI/portkey)
+- **Ubicación Local:** `~/.local/share/portkey`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Prompt Management & Versioning` | Core | Sistema centralizado para almacenar, versionar y gestionar prompts, permitiendo actualizaciones sin cambiar el código de la aplicación. | CAYU utiliza este gateway para gestionar los prompts de sus agentes, facilitando pruebas A/B y rollbacks inmediatos. |
+| `Intelligent Routing & Fallbacks` | Feature | Motor de enrutamiento que distribuye solicitudes entre múltiples proveedores de LLM basándose en costos, latencia o disponibilidad, con fallbacks automáticos. | CAYU configura reglas de enrutamiento para garantizar alta disponibilidad, cambiando automáticamente a un proveedor alternativo si el principal falla. |
+| `Unified Observability & Analytics` | Feature | Panel unificado que rastrea métricas detalladas de cada llamada a LLM, incluyendo latencia, tokens, costos y calificaciones de calidad. | CAYU exporta sus trazas a Portkey para obtener visibilidad completa del rendimiento y costo de su ecosistema de agentes en tiempo real. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este gateway para centralizar y optimizar todas sus interacciones con modelos de lenguaje).*
 
 ---
 
