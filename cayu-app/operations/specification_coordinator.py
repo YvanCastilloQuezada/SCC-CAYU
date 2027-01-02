@@ -619,17 +619,28 @@ async def execute_specification_plan(
             reference.strip()
             for reference in payload["scc_design_artifact_request"]["evidence_refs"]
         })
-        if (
-            not isinstance(scc_readback, Mapping)
-            or scc_readback.get("artifact_id") != design_artifact_id
-            or scc_readback.get("project_id") != plan.project_id
-            or scc_readback.get("artifact_type") != "REQUIREMENTS_SPECIFICATION"
-            or scc_readback.get("content_digest_sha256") != scc_design_artifact_content_digest_sha256
-            or scc_readback.get("content") != expected_content
-            or scc_readback.get("evidence_refs") != expected_evidence_refs
-            or scc_readback.get("review_status") != "DRAFT"
-        ):
-            raise SpecificationCoordinationError("SCC Design Package readback identity/content/digest/evidence mismatch")
+        if not isinstance(scc_readback, Mapping):
+            raise SpecificationCoordinationError(
+                "SCC Design Package readback returned a non-object payload"
+            )
+        mismatched_fields = [
+            field
+            for field, expected in (
+                ("artifact_id", design_artifact_id),
+                ("project_id", plan.project_id),
+                ("artifact_type", "REQUIREMENTS_SPECIFICATION"),
+                ("content_digest_sha256", scc_design_artifact_content_digest_sha256),
+                ("content", expected_content),
+                ("evidence_refs", expected_evidence_refs),
+                ("review_status", "DRAFT"),
+            )
+            if scc_readback.get(field) != expected
+        ]
+        if mismatched_fields:
+            raise SpecificationCoordinationError(
+                "SCC Design Package readback mismatch in fields: "
+                + ", ".join(mismatched_fields)
+            )
         scc_design_artifact_readback_verified = True
 
     return {
