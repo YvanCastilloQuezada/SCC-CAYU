@@ -1,5 +1,9 @@
 # Roadmap
 
+## Version and status note
+
+The current CAYU dependency pinned by `cayu-app/pyproject.toml` is 0.37.0. Any older 0.28.0 reference in this roadmap is historical and must not be used as an implementation target. The checkboxes below remain roadmap items unless supported by current implementation evidence.
+
 ## Phase 0 — Basic foundation and documentation
 - [x] Consolidate strategic vision and intended uses.
 - [x] Document SCC/CAYU/OpenCode boundaries.
@@ -44,7 +48,7 @@
 - [ ] Define cancellation and recovery semantics.
 - [ ] Define usage/cost metering and unknown-value semantics.
 - [ ] Define capability declaration and registry ownership.
-- [ ] Check CAYU 0.28.0 native support before implementation.
+- [ ] Check CAYU 0.37.0 native support before implementation.
 
 ## Phase 3 — First end-to-end demonstration
 Use the scientific calculator task:
@@ -102,7 +106,7 @@ The detailed software-production lifecycle and its acceptance gates are normativ
 
 Before feature implementation:
 1. Complete the documentation baseline and reconcile conflicting/stale architecture claims.
-2. Build an evidence-backed capability/gap map across SCC, CAYU 0.28.0, OpenCode and UCE.
+2. Build an evidence-backed capability/gap map across SCC, CAYU 0.37.0, OpenCode and UCE.
 3. Close the SCC authorization, authenticated workload identity, dispatch, idempotency, receipt, reconciliation and evidence chain.
 4. Integrate the six transversal capabilities, including the independent Quality & Continuous Improvement Director.
 5. Establish risk-based quality gates, metrics and controlled improvement/rollback.
