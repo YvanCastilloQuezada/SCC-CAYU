@@ -507,6 +507,21 @@ async def execute_specification_plan(
         bundle, plan, task_traceability=task_traceability,
         baseline=baseline, change_intent=change_intent,
     )
+    # Rebuild typed verification cases in this scope for the publication receipt.
+    # _bundle_payload owns its local list; its serialized plan remains the source
+    # of truth for the durable bundle, while these typed cases feed the runner map.
+    typed_verification_cases = []
+    for contribution in bundle.contributions:
+        typed_verification_cases.extend(
+            derive_specification_test_cases(
+                contribution.requirements,
+                project_id=contribution.project_id,
+                request_id=contribution.request_id,
+                route=contribution.route,
+                contribution_digest_sha256=contribution.digest_sha256,
+                default_section_id=contribution.scope,
+            )
+        )
     content = json.dumps(
         payload, ensure_ascii=False, sort_keys=True,
         separators=(",", ":"), allow_nan=False,
