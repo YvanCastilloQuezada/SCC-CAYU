@@ -544,7 +544,7 @@ def test_nine_a7_specialists_publish_and_read_back_eleven_drafts_across_independ
             "WHERE project_id=? AND artifact_type='REQUIREMENTS_SPECIFICATION'",
             (project_id,),
         ).fetchone()[0]
-    assert artifact_count == 0
+    assert artifact_count == 1
 
 
 def test_contribution_task_captures_trusted_trace_and_replay_ignores_trace_metadata(monkeypatch):

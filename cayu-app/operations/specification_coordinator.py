@@ -614,7 +614,11 @@ async def execute_specification_plan(
                 f"SCC Design Package readback failed: {type(exc).__name__}"
             ) from exc
         expected_content = payload["scc_design_artifact_request"]["content"]
-        expected_evidence_refs = payload["scc_design_artifact_request"]["evidence_refs"]
+        # SCC canonicalizes evidence references before persistence: trim, deduplicate, and sort.
+        expected_evidence_refs = sorted({
+            reference.strip()
+            for reference in payload["scc_design_artifact_request"]["evidence_refs"]
+        })
         if (
             not isinstance(scc_readback, Mapping)
             or scc_readback.get("artifact_id") != design_artifact_id
