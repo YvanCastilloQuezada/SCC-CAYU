@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **CAYU Daily Guardian** | ✅ Native Core Verified | Python Automation | Macro: 3, Micro: 0 | Vigilancia de licencias, actualización automática y registro en cron |
+
 | **AI Code Generation & Starters Ecosystem** | ✅ Discovered & Deep-Scanned | Typescript Ecosystem | Macro: 3, Micro: 12 | Generación de código AI, motores de diseño y starters minimalistas |
 
 | **React Modern UI Ecosystem** | ✅ Discovered & Deep-Scanned | Typescript Ecosystem | Macro: 3, Micro: 12 | Tailwind CSS, Framer Motion y Refine: UI moderna, animaciones y paneles headless |
@@ -2210,6 +2212,23 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `libraryName` | Packages/react | Módulo o generador en packages/react/ | Ver: rollup.config.ts |
 
 *(Nota: Este lote final cierra la integración de las 20 herramientas estratégicas de UI/No-Code, dotando a CAYU de la capacidad completa de generar, validar y desplegar interfaces de usuario de producción).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: CAYU Daily Guardian
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./scripts/cayu_daily_guardian.py`
+- **Estado:** ✅ Native Core Verified (Evidencia: script python + tarea cron activa)
+
+### Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Automated License Verification` | Core | Consulta diaria a la API de GitHub para verificar que las herramientas utilizadas mantengan licencias Open Source aprobadas (MIT, Apache, GPL, etc.). | CAYU bloquea automáticamente la actualización de cualquier herramienta que cambie a un modelo de licencia restrictivo o de pago. |
+| `Silent Auto-Update & Dependency Sync` | Feature | Ejecución de `git reset --hard` y actualización de dependencias con `uv` en segundo plano, sin intervención humana. | El sistema se mantiene al día con las últimas correcciones de seguridad y características de los repositorios upstream. |
+| `Cron-Driven Daily Execution` | Feature | Programación nativa en el sistema operativo para ejecutar la vigilancia todos los días a las 03:00 AM, generando un log de auditoría. | CAYU revisa el archivo docs/daily_update_log.md para verificar el estado de salud de sus dependencias externas. |
+
+*(Nota: Este sistema garantiza que el ecosistema SCC-CAYU se mantenga actualizado y legalmente compliant de forma autónoma).*
 
 ---
 
