@@ -613,7 +613,13 @@ async def execute_specification_plan(
             raise SpecificationCoordinationError(
                 f"SCC Design Package readback failed: {type(exc).__name__}"
             ) from exc
-        expected_content = payload["scc_design_artifact_request"]["content"]
+        expected_content = json.loads(json.dumps(
+            payload["scc_design_artifact_request"]["content"],
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+            allow_nan=False,
+        ))
         # SCC canonicalizes evidence references before persistence: trim, deduplicate, and sort.
         expected_evidence_refs = sorted({
             reference.strip()
