@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **CAYU Auto-Update Hardening** | ✅ Native Core Verified | Python Resilience | Macro: 3, Micro: 0 | Snapshots, auto-rollback y alertas críticas de actualización |
+
 | **CAYU Core Auto-Sync** | ✅ Native Core Verified | Python Automation | Macro: 3, Micro: 0 | Auto-sincronización segura, actualización de dependencias y health check |
 
 | **CAYU Daily Guardian** | ✅ Native Core Verified | Python Automation | Macro: 3, Micro: 0 | Vigilancia de licencias, actualización automática y registro en cron |
@@ -2248,6 +2250,22 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `Safe-Fail Rollback Mechanism` | Feature | Si el rebase o la validación fallan, el sistema aborta la operación de forma segura sin corromper el estado local. | Protege el trabajo en progreso del Arquitecto, priorizando la integridad del entorno de desarrollo sobre la automatización ciega. |
 
 *(Nota: Este sistema complementa al Daily Guardian, asegurando que tanto las herramientas externas como el núcleo de CAYU se mantengan actualizados, saludables y compliant).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: CAYU Auto-Update Hardening
+- **Ubicación Local:** `./scripts/cayu_daily_guardian.py` y `./scripts/cayu_core_sync.py` (Versión Hardened)
+- **Estado:** ✅ Native Core Verified
+
+### Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Pre-Update Snapshots` | Core | Creación automática de tags git de respaldo antes de cualquier operación de actualización o sincronización. | Garantiza un punto de restauración conocido e inmediato en caso de fallos catastróficos. |
+| `Automated Health-Check Rollback` | Feature | Si la validación de sintaxis o importación falla tras una actualización, el sistema ejecuta `git reset --hard` al snapshot previo automáticamente. | Protege el entorno de producción/desarrollo de quedar en un estado inservible ('bricked') por una dependencia rota. |
+| `Network Resilience & Critical Alerting` | Feature | Reintentos exponenciales (exponential backoff) para la API de GitHub y generación de archivo `CRITICAL_ALERTS.md` para fallos de licencia o rollback. | El Arquitecto solo necesita revisar este archivo por la mañana para saber si el sistema tuvo que defenderse de un cambio no deseado. |
+
+*(Nota: El sistema de actualización ahora es autónomo, resiliente y capaz de autocurarse ante fallos).*
 
 ---
 
