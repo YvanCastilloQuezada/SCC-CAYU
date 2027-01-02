@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Chaos Engineering & Traceability Recovery** | ✅ Native Core Verified | Native Python Scripts | Macro: 2, Micro: 4 | Scripts de inyección de caos y recuperación de trazas |
+
 | **Extension Conformance & Dependency Boundaries** | ✅ Native Core Verified | Native Documentation/Policy | Macro: 3, Micro: 17 | Política de conformidad y límites de dependencia (Exp. 79) |
 
 | **Local Model & Provider Controls** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | Catálogo de capacidad, presupuestos de contexto y controles de salida |
@@ -1003,6 +1005,26 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `SCC-CAYU opportunity worker` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC_CAYU_OPPORTUNITY_WORKER.md |
 
 *(Nota: Estas son políticas y límites arquitectónicos nativos. CAYU los aplica para mantener la integridad del ecosistema).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Chaos Engineering & Traceability Recovery
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./scripts/` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: chaos_recovery_direct.py, reintegrate_traceability_coordinator.py)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Chaos Recovery Direct` | Core | Script nativo para inyectar fallos controlados y ejecutar procedimientos de recuperación automática del sistema. | CAYU ejecuta este script en entornos de staging para validar la resiliencia de los agentes ante caídas de proveedores. |
+| `Traceability Reintegration Coordinator` | Feature | Mecanismo para reconstruir y re-enlazar cadenas de trazabilidad (trace_id) que se hayan fragmentado o perdido durante una falla. | CAYU invoca este coordinador post-incidente para garantizar que el expediente QCID quede completo y auditable. |
+| `fix_traceability_dataclass` | SRE Script | Script de resiliencia: fix_traceability_dataclass.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/fix_traceability_dataclass.py` o `bash /home/arki/SCC-CAYU/scripts/fix_traceability_dataclass.py` |
+| `chaos_recovery_direct` | SRE Script | Script de resiliencia: chaos_recovery_direct.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/chaos_recovery_direct.py` o `bash /home/arki/SCC-CAYU/scripts/chaos_recovery_direct.py` |
+| `reintegrate_traceability_coordinator` | SRE Script | Script de resiliencia: reintegrate_traceability_coordinator.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/reintegrate_traceability_coordinator.py` o `bash /home/arki/SCC-CAYU/scripts/reintegrate_traceability_coordinator.py` |
+| `add_traceability_to_receipt` | SRE Script | Script de resiliencia: add_traceability_to_receipt.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/add_traceability_to_receipt.py` o `bash /home/arki/SCC-CAYU/scripts/add_traceability_to_receipt.py` |
+
+*(Nota: Estos son scripts operativos nativos de SRE. CAYU los ejecuta para validar y restaurar la integridad del sistema).*
 
 ---
 
