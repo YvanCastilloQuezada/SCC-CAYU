@@ -195,11 +195,13 @@ def test_e2e_provider_uses_actual_cayu_request_metadata_for_specialist_identity(
     from e2e_support.runtime import _structured_result
     from opc_agents.cayu_specification_workflow import CONTRIBUTION_OUTPUT_SCHEMA
 
-    # Mirrors the fields CAYU's ModelRequest exposes to ModelProvider.stream().
-    # The prompt/messages deliberately contain no agent or contract markers.
-    def request(agent_id):
+    def request(agent_id, prompt=""):
+        message = SimpleNamespace(
+            role=SimpleNamespace(value="user"),
+            content=[SimpleNamespace(text=prompt)],
+        )
         return SimpleNamespace(
-            messages=[],
+            messages=[message],
             tools=[],
             options={
                 "structured_output": {
@@ -213,16 +215,49 @@ def test_e2e_provider_uses_actual_cayu_request_metadata_for_specialist_identity(
             },
         )
 
+    # Legacy requirements-only contributions remain supported for BA and SA.
     business_result = _structured_result(request("sdlc.business_analyst"))
     assert business_result["contract"] == "scc.specification.contribution.v1"
     assert business_result["contributor_agent_id"] == "sdlc.business_analyst"
     assert business_result["requirements"][0]["requirement_id"] == "E2EBA-001"
-
     architecture_result = _structured_result(request("sdlc.solution_architect"))
-    assert architecture_result["contributor_agent_id"] == "sdlc.solution_architect"
     assert architecture_result["requirements"][0]["requirement_id"] == "E2ESA-001"
 
-    # Missing or unknown identity must fail closed; never silently impersonate BA.
+    assignments = {
+        "PRODUCT_BRIEF": "sdlc.product_manager",
+        "UX_UI_DESIGN": "sdlc.ux_ui",
+        "ARCHITECTURE_DESIGN": "sdlc.solution_architect",
+        "ADR_REGISTER": "sdlc.solution_architect",
+        "THREAT_MODEL": "sdlc.security",
+        "INTEGRATION_CONTRACTS": "sdlc.solution_architect",
+        "TEST_STRATEGY": "sdlc.qa",
+        "OPERATIONAL_DESIGN": "sdlc.reliability",
+        "IMPLEMENTATION_BASELINE": "sdlc.devops",
+    }
+    for artifact_type, agent_id in assignments.items():
+        result = _structured_result(request(
+            agent_id,
+            f"Produce exactly one {artifact_type} artifact. Return artifact_type={artifact_type}.",
+        ))
+        assert result["artifact_type"] == artifact_type
+        assert result["contributor_agent_id"] == agent_id
+        assert result["artifact_payload"]["fixture_only"] is True
+        assert all(value for key, value in result["artifact_payload"].items() if key != "fixture_only")
+        Draft202012Validator(CONTRIBUTION_OUTPUT_SCHEMA).validate(result)
+
+    with pytest.raises(ValueError, match="identity mismatch"):
+        _structured_result(request(
+            "sdlc.security", "Produce exactly one PRODUCT_BRIEF. Return artifact_type=PRODUCT_BRIEF."
+        ))
+    with pytest.raises(ValueError, match="unsupported E2E A7 artifact type"):
+        _structured_result(request(
+            "sdlc.security", "Produce exactly one UNKNOWN_ARTIFACT. Return artifact_type=UNKNOWN_ARTIFACT."
+        ))
+    with pytest.raises(ValueError, match="exactly one artifact_type"):
+        _structured_result(request(
+            "sdlc.solution_architect",
+            "Return artifact_type=ADR_REGISTER and artifact_type=ARCHITECTURE_DESIGN.",
+        ))
     with pytest.raises(ValueError, match="unsupported E2E specialist identity"):
         _structured_result(request("sdlc.unassigned_agent"))
 

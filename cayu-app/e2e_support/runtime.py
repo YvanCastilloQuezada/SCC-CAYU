@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from pathlib import Path
 from typing import Any
 
@@ -24,14 +25,50 @@ from app import build_app as build_production_app
 from operations.opportunity_worker import run_opportunity_worker
 
 
-def _structured_result(request: ModelRequest) -> dict[str, Any]:
-    """Return deterministic output using CAYU's explicit request metadata.
+_A7_AGENT_BY_TYPE = {
+    "PRODUCT_BRIEF": "sdlc.product_manager",
+    "UX_UI_DESIGN": "sdlc.ux_ui",
+    "ARCHITECTURE_DESIGN": "sdlc.solution_architect",
+    "ADR_REGISTER": "sdlc.solution_architect",
+    "THREAT_MODEL": "sdlc.security",
+    "INTEGRATION_CONTRACTS": "sdlc.solution_architect",
+    "TEST_STRATEGY": "sdlc.qa",
+    "OPERATIONAL_DESIGN": "sdlc.reliability",
+    "IMPLEMENTATION_BASELINE": "sdlc.devops",
+}
 
-    Do not infer the active agent or output contract from prompt prose: CAYU
-    already supplies both as structured request options. This keeps the E2E
-    provider aligned with the actual provider boundary and catches regressions
-    in that boundary instead of passing only synthetic text fixtures.
-    """
+
+def _render_messages(messages: Any) -> str:
+    rendered = []
+    for message in messages or ():
+        content = getattr(message, "content", "")
+        if isinstance(content, str):
+            rendered.append(content)
+        elif isinstance(content, (list, tuple)):
+            rendered.extend(
+                part.text for part in content
+                if isinstance(getattr(part, "text", None), str)
+            )
+    return "\n".join(rendered)
+
+
+def _a7_artifact_type(request: ModelRequest) -> str | None:
+    markers = set(re.findall(
+        r"\bartifact_type=([A-Z][A-Z0-9_]*)\b",
+        _render_messages(getattr(request, "messages", ())),
+    ))
+    if not markers:
+        return None
+    if len(markers) != 1:
+        raise ValueError("E2E A7 request must contain exactly one artifact_type")
+    artifact_type = next(iter(markers))
+    if artifact_type not in _A7_AGENT_BY_TYPE:
+        raise ValueError(f"unsupported E2E A7 artifact type: {artifact_type}")
+    return artifact_type
+
+
+def _structured_result(request: ModelRequest) -> dict[str, Any]:
+    """Return deterministic, explicitly synthetic output for isolated E2E tests."""
     request_options = getattr(request, "options", {})
     options = request_options if isinstance(request_options, dict) else {}
     output_spec = options.get("structured_output")
@@ -50,28 +87,8 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
         and contract_schema.get("const") == "scc.specification.contribution.v1"
     )
     agent_id = agent_metadata.get("scc_agent_id")
-    if is_specification_request and agent_id not in {
-        "sdlc.business_analyst", "sdlc.solution_architect"
-    }:
-        raise ValueError(f"unsupported E2E specialist identity: {agent_id!r}")
-
     if not is_specification_request:
-        # Preserve the pre-existing deterministic fixtures for the opportunity
-        # workflow. Only the new specification contract uses explicit agent IDs.
-        rendered = json.dumps(
-            [
-                {
-                    "role": message.role.value,
-                    "content": [
-                        getattr(part, "text", "")
-                        for part in message.content
-                        if isinstance(getattr(part, "text", None), str)
-                    ],
-                }
-                for message in request.messages
-            ],
-            ensure_ascii=False,
-        ).lower()
+        rendered = _render_messages(getattr(request, "messages", ())).lower()
         if any(marker in rendered for marker in (
             "independent quality review",
             "audita de forma independiente la coherencia del expediente",
@@ -105,12 +122,29 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
             "confidence": 0.5,
         }
 
+    artifact_type = _a7_artifact_type(request)
+    if artifact_type is not None:
+        expected_agent = _A7_AGENT_BY_TYPE[artifact_type]
+        if agent_id != expected_agent:
+            raise ValueError(
+                f"E2E A7 identity mismatch for {artifact_type}: expected {expected_agent}, got {agent_id!r}"
+            )
+    elif agent_id not in {"sdlc.business_analyst", "sdlc.solution_architect"}:
+        raise ValueError(f"unsupported E2E specialist identity: {agent_id!r}")
+
     is_architecture = agent_id == "sdlc.solution_architect"
-    requirement_id = "E2ESA-001" if is_architecture else "E2EBA-001"
-    contribution_id = (
-        "contribution:e2e-solution-architecture"
-        if is_architecture else "contribution:e2e-business-analysis"
+    requirement_id = (
+        "E2E" + re.sub(r"[^A-Z0-9]", "", artifact_type)[:18] + "-001"
+        if artifact_type else ("E2ESA-001" if is_architecture else "E2EBA-001")
     )
+    contribution_id = (
+        "contribution:e2e-a7-" + artifact_type.lower()
+        if artifact_type else (
+            "contribution:e2e-solution-architecture"
+            if is_architecture else "contribution:e2e-business-analysis"
+        )
+    )
+    fixture_note = "SYNTHETIC E2E FIXTURE ONLY — production evidence was not supplied."
     output = {
         "contract": "scc.specification.contribution.v1",
         "project_id": "PROJECT-SPEC-E2E",
@@ -119,39 +153,49 @@ def _structured_result(request: ModelRequest) -> dict[str, Any]:
         "contributor_agent_id": agent_id,
         "contribution_id": contribution_id,
         "scope": (
-            "Technical architecture boundaries and component interfaces."
-            if is_architecture
-            else "Functional requirements for the governed service request flow."
+            f"Synthetic fixture for {artifact_type}."
+            if artifact_type else (
+                "Technical architecture boundaries and component interfaces."
+                if is_architecture
+                else "Functional requirements for the governed service request flow."
+            )
         ),
         "requirements": [{
             "requirement_id": requirement_id,
-            "statement": (
-                "The service shall expose a versioned interface between the request API and durable storage."
-                if is_architecture
-                else "The system shall persist each accepted request with a stable unique identifier."
-            ),
+            "statement": fixture_note,
             "requirement_type": "TECHNICAL" if is_architecture else "FUNCTIONAL",
             "priority": "MUST",
-            "source_refs": ["evidence:intake-001"],
-            "acceptance_criteria": [
-                "An integration test verifies the interface contract and durable request identity."
-                if is_architecture
-                else "An integration test creates a request and reads the same stable identifier."
-            ],
-            "verification_method": "Automated integration test against the durable CAYU TaskStore.",
-            "component_refs": ["component:request-api", "component:task-store"],
+            "source_refs": ["e2e:synthetic-fixture"],
+            "acceptance_criteria": [fixture_note],
+            "verification_method": "Synthetic fixture validation only; not a production verification.",
+            "component_refs": ["component:e2e-fixture"],
             "depends_on": [],
         }],
-        "evidence_refs": ["evidence:intake-001"],
+        "evidence_refs": ["e2e:synthetic-fixture"],
         "dependencies": [],
         "workstream_id": "",
         "workstream_kind": "",
         "existing_asset_id": "",
-        "assumptions": ["The test intake evidence is authoritative within this isolated E2E fixture."],
-        "unknowns": ["Production deployment topology is outside this test."],
+        "assumptions": ["Synthetic deterministic test fixture; not authoritative project evidence."],
+        "unknowns": ["All production facts, design decisions and evidence remain unknown."],
         "version": "1.0.0",
     }
-    # Validate against the exact schema CAYU placed on this provider request.
+    if artifact_type is not None:
+        required_fields = {
+            "PRODUCT_BRIEF": ("mandate", "sponsor", "problem_statement"),
+            "UX_UI_DESIGN": ("ux", "ui", "accessibility", "usability_validation", "design_system_refs"),
+            "ARCHITECTURE_DESIGN": ("architecture", "architecture_quality_attributes"),
+            "ADR_REGISTER": ("adr_refs",),
+            "THREAT_MODEL": ("threat_model", "data_classification", "security_controls", "privacy_assessment", "failure_modes", "observability"),
+            "INTEGRATION_CONTRACTS": ("integration_contracts",),
+            "TEST_STRATEGY": ("test_strategy",),
+            "OPERATIONAL_DESIGN": ("operational_model", "observability", "backup_restore", "continuity_recovery", "support_runbooks"),
+            "IMPLEMENTATION_BASELINE": ("technical_specification", "implementation_plan", "baseline_acceptance_criteria", "release_strategy", "rollback_strategy", "resource_baseline", "change_control"),
+        }[artifact_type]
+        output["artifact_type"] = artifact_type
+        output["artifact_payload"] = {field: fixture_note for field in required_fields}
+        output["artifact_payload"]["fixture_only"] = True
+
     errors = sorted(
         Draft202012Validator(schema).iter_errors(output),
         key=lambda error: tuple(str(part) for part in error.absolute_path),
@@ -223,6 +267,12 @@ def build_app():
         "scc.reviewer",
         "sdlc.business_analyst",
         "sdlc.solution_architect",
+        "sdlc.product_manager",
+        "sdlc.ux_ui",
+        "sdlc.security",
+        "sdlc.qa",
+        "sdlc.reliability",
+        "sdlc.devops",
     ):
         app.register_agent(
             AgentSpec(
