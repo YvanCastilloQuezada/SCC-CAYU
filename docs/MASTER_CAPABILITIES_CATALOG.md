@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **OpenDevin** | ✅ Discovered & Deep-Scanned | Python Autonomous Agent | Macro: 3, Micro: 0 | Ejecución en sandbox, bucle de acción autónomo y manipulación de FS |
+
 | **CrewAI** | ✅ Discovered & Deep-Scanned | Python Multi-Agent Framework | Macro: 3, Micro: 0 | Definición por roles, procesos secuenciales y agregación de salidas |
 
 | **Microsoft AutoGen** | ✅ Discovered & Deep-Scanned | Python Multi-Agent Framework | Macro: 3, Micro: 0 | Conversación multi-agente, debate y GroupChat |
@@ -1419,6 +1421,23 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `Crew Output Aggregation` | Feature | Consolidación automática de los resultados de múltiples agentes y tareas en un único entregable cohesivo y estructurado. | CAYU recopila la salida final del 'Crew' para generar el expediente técnico o el informe de impacto final. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: OpenDevin
+- **Repositorio Oficial:** [All-Hands-AI/OpenDevin](https://github.com/All-Hands-AI/OpenDevin)
+- **Ubicación Local:** `~/.local/share/opendevin`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Sandboxed Execution Environment` | Core | Aislamiento seguro de la ejecución de código y comandos de terminal mediante contenedores Docker o entornos virtuales aislados. | CAYU utiliza este patrón para permitir que los agentes escriban y ejecuten scripts sin riesgo de comprometer el sistema host. |
+| `Autonomous Planning & Action Loop` | Feature | Ciclo continuo de observación, pensamiento, planificación y ejecución de acciones (leer archivo, escribir código, ejecutar comando). | CAYU adopta este bucle de control para que los agentes puedan resolver tareas de desarrollo de software de forma iterativa y autónoma. |
+| `Browser & File System Interaction` | Feature | Herramientas nativas para que el agente navegue por la web, inspeccione elementos y manipule el sistema de archivos de forma estructurada. | CAYU integra estas herramientas para tareas de scraping, revisión de documentación web o refactorización de código a gran escala. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza estos patrones arquitectónicos para construir sus propios agentes de codificación seguros).*
 
 ---
 
