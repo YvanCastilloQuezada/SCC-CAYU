@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Guardrails AI** | ✅ Discovered & Deep-Scanned | Python Validation Framework | Macro: 3, Micro: 17 | Validación estructural, detección de alucinaciones y auto-corrección |
+
 | **LocalAI** | ✅ Discovered & Deep-Scanned | GO Inference Engine | Macro: 3, Micro: 17 | API compatible con OpenAI, multi-modelo y RAG local |
 
 | **Portkey** | ✅ Discovered & Deep-Scanned | Python AI Gateway | Macro: 3, Micro: 0 | Gestión de prompts, enrutamiento inteligente y observabilidad |
@@ -1620,6 +1622,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `modelSearchKey` | Core | modelSearchKey is the key of the list of sources a person turned off, among | Ver: modelsearch_sources.go |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este motor para garantizar la soberanía, privacidad y control total sobre la inferencia de IA).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Guardrails AI
+- **Repositorio Oficial:** [guardrails-ai/guardrails](https://github.com/guardrails-ai/guardrails)
+- **Ubicación Local:** `~/.local/share/guardrails`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Structural & Semantic Validation` | Core | Validación de la salida de LLMs contra esquemas Pydantic o reglas personalizadas antes de que los datos sean procesados o almacenados. | CAYU envuelve las llamadas a LLM con Guardrails para garantizar que los expedientes técnicos generados cumplan estrictamente con el formato QCID requerido. |
+| `Hallucination & Toxicity Detection` | Feature | Validadores integrados que detectan y bloquean alucinaciones, información falsa o contenido tóxico/inseguro en las respuestas del modelo. | CAYU aplica estos filtros de seguridad para evitar que datos no verificados o peligrosos lleguen al ArtifactStore o al usuario final. |
+| `Automatic Correction & Retry` | Feature | Mecanismo que, ante una validación fallida, reenvía automáticamente el error al LLM para que corrija su propia salida sin intervención humana. | CAYU utiliza esta capacidad para auto-reparar respuestas mal formateadas, mejorando la tasa de éxito de las tareas autónomas. |
+| `GuardrailsApiClient` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: api_client.py |
+| `EmbeddingBase` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: embedding.py |
+| `Guard` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: guard.py |
+| `Document` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: document_store.py |
+| `AsyncGuard` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: async_guard.py |
+| `configure_logging` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: logging_utils.py |
+| `nonchat_prompt` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: llm_providers.py |
+| `Settings` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: settings.py |
+| `split_sentence_str` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: validator_base.py |
+| `ScopeHandler` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: logger.py |
+| `example_formatter` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: text2sql.py |
+| `parse_on_fail_handlers` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: rail_schema.py |
+| `get_value_from_path` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: parser.py |
+| `_resolve_alias` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: pydantic_schema.py |
+| `SchemaValidationError` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: validator.py |
+| `primitive_to_schema` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: primitive_schema.py |
+| `get_decimal_places` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: generator.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este framework como puerta de enlace obligatoria antes de persistir cualquier dato generado por IA).*
 
 ---
 
