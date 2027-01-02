@@ -1,11 +1,14 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
 **Última Actualización:** 2027-01-02
-**Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU.
+**Propósito:** inventario de capacidades y su estado de evidencia; no concede permisos ni sustituye el registro/gobierno de SCC.
+
+**Regla de lectura:** los estados históricos `Discovered & Deep-Scanned` de entradas anteriores no equivalen por sí solos a instalación, smoke test, adaptador, integración ni aceptación. Deben reconciliarse contra la evidencia de cada herramienta antes de usarse para decisiones operativas.
 
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
-|-------------|--------|------|-------------------|--------------------------------|\n| **Appsmith** | Official-source reviewed; P9 candidate documented; local/runtime verification pending | Low-code internal application platform | 4 documented functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
+|-------------|--------|------|-------------------|--------------------------------|
+| **Appsmith** | Official-source reviewed; P9 candidate documented; local/runtime verification pending | Low-code internal application platform | 4 documented functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
 | **AnythingLLM** | Official-source reviewed; local verification pending | TypeScript RAG application | 3 documented functional areas; 0 locally verified | RAG/document ingestion, workspaces and agent/MCP extensibility (upstream capabilities; no SCC-CAYU adapter verified) |
 
 | **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
