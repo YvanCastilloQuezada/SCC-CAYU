@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Python UI & Orchestration Ecosystem** | ✅ Discovered & Deep-Scanned | Python Ecosystem | Macro: 3, Micro: 12 | Gradio, Streamlit y Langflow: UI rápida y orquestación visual Python |
+
 | **Storybook** | ✅ Discovered & Deep-Scanned | Typescript UI Development Env | Macro: 3, Micro: 17 | Desarrollo aislado, pruebas de accesibilidad y documentación viva |
 
 | **Budibase** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Generación rápida de CRUD, base de datos interna y automatizaciones |
@@ -2117,6 +2119,35 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `LEGACY_MANIFEST_RUNTIME_SCALARS` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: argtypes.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza Storybook como el estándar de oro para garantizar la calidad visual y de accesibilidad de sus componentes UI).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Python UI & Orchestration Ecosystem
+- **Repositorio Oficial (Ancla):** [gradio-app/gradio](https://github.com/gradio-app/gradio) *(Incluye capacidades documentadas de Streamlit y Langflow)*
+- **Ubicación Local:** `~/.local/share/python-ui-ecosystem`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - Lote 1/3)
+
+### Capacidades Registradas (Escaneo Profundo del Ecosistema)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Rapid ML & Agent UI (Gradio)` | Core | La forma más rápida de crear interfaces web interactivas para modelos de Machine Learning y agentes de Python, permitiendo a CAYU exponer herramientas al vuelo. | CAYU genera scripts de Gradio dinámicamente para crear demos interactivas de nuevos agentes o funciones sin desarrollo frontend. |
+| `Data-Centric Dashboards (Streamlit)` | Feature | Framework orientado a la creación rápida de dashboards de datos y aplicaciones analíticas complejas en Python puro, con rerun reactivo. | CAYU utiliza Streamlit para construir vistas de análisis de datos, métricas de telemetría y reportes de expedientes técnicos de forma ágil. |
+| `Native Python Visual Orchestration (Langflow)` | Feature | La alternativa de élite nativa en Python a Flowise, con integración profunda en el ecosistema LangChain y soporte visual espectacular para agentes personalizados. | CAYU utiliza Langflow para diseñar, auditar y exportar flujos de agentes complejos directamente desde el entorno Python del ecosistema. |
+| `GradioMCPServer` | Gradio | Componente o interfaz en gradio/ | Ver: mcp.py |
+| `Block` | Gradio | Componente o interfaz en gradio/ | Ver: blocks.py |
+| `load` | Gradio | This module should not be used directly as its API is subject to change. Instead, use the `gr.Blocks | Ver: external.py |
+| `Server` | Gradio | Componente o interfaz en gradio/ | Ver: http_server.py |
+| `Tunnel` | Gradio | Componente o interfaz en gradio/ | Ver: tunneling.py |
+| `nearest_adts_rate` | Gradio | The encode path for streamed audio output: chunk bytes in, ADTS frames out. | Ver: audio_stream_encoder.py |
+| `CellIdTracker` | Gradio | Componente o interfaz en gradio/ | Ver: ipython_ext.py |
+| `Obj` | Gradio | Componente o interfaz en gradio/ | Ver: route_utils.py |
+| `handle_transformers_pipeline` | Gradio | Defines internal helper methods for handling transformers and diffusers pipelines. These are used by | Ver: pipelines_utils.py |
+| `get_package_version` | Gradio | Utility helpers shared across Gradio. | Ver: utils.py |
+| `open_image` | Gradio | Componente o interfaz en gradio/ | Ver: image_utils.py |
+| `cache_hash` | Gradio | Caching utilities for Gradio functions. | Ver: caching.py |
+
+*(Nota: Este lote consolida las 3 herramientas líderes de UI y orquestación en Python, permitiendo a CAYU desplegar desde demos rápidas hasta flujos visuales complejos).*
 
 ---
 
