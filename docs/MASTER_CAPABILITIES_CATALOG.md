@@ -5,7 +5,7 @@
 
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
-|-------------|--------|------|-------------------|--------------------------------|\n| **Appsmith** | Official-source reviewed; P9 fit assessment pending | Low-code internal application platform | 4 functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
+|-------------|--------|------|-------------------|--------------------------------|\n| **Appsmith** | Official-source reviewed; P9 candidate documented; local/runtime verification pending | Low-code internal application platform | 4 documented functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
 | **AnythingLLM** | Official-source reviewed; local verification pending | TypeScript RAG application | 3 documented functional areas; 0 locally verified | RAG/document ingestion, workspaces and agent/MCP extensibility (upstream capabilities; no SCC-CAYU adapter verified) |
 
 | **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
@@ -1978,9 +1978,43 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 
 ---
 
-## 📜 Protocolo de Adición de Nuevas Herramientas
-1. **Revisar:** Leer README.md del repo oficial en GitHub.
-2. **Instalar:** Descargar en ruta estandarizada (~/.local/share/<tool> o venv).
-3. **Verificar:** Escanear directorios locales para contar capacidades reales.
-4. **Probar:** Ejecutar prueba de humo (--version, --help, o invocación MCP).
-5. **Registrar:** Agregar una nueva entrada al diccionario TOOLS_REGISTRY y volver a ejecutar.
+## Protocolo de Admisión de Herramientas (evidencia obligatoria)
+
+Este protocolo sustituye el flujo histórico que confundía descubrimiento, instalación e integración. Una herramienta solo avanza de estado cuando existe evidencia verificable y atribuible a una versión o commit.
+
+### Estados válidos
+
+1. **Candidate identified:** nombre, problema que resuelve y categoría; todavía no se atribuyen capacidades.
+2. **Official-source reviewed:** repositorio, documentación, licencia, mantenimiento y límites revisados. Las capacidades se describen desde documentación upstream.
+3. **Source inspected:** checkout fijado a tag/commit; inventario de módulos y símbolos separado de capacidades funcionales. Los símbolos no se cuentan como features.
+4. **Installed:** instalación reproducible registrada con versión, origen, dependencias y configuración. No equivale a ejecutable.
+5. **Smoke-tested:** proceso o API arrancó y respondió a una comprobación funcional mínima. La mera presencia de carpetas o binarios no es smoke test.
+6. **Adapter implemented:** adaptador real en SCC/CAYU con contrato, configuración, identidad, manejo de errores y límites de seguridad explícitos.
+7. **Integrated:** pruebas de contrato y de extremo a extremo demuestran el flujo real; se registran logs/receipts y SHA exacto.
+8. **Accepted:** revisión de seguridad, operación, coste, mantenimiento, licencia y decisión de arquitectura aprobadas.
+
+### Reglas de ejecución
+
+- No instalar ni ejecutar software de terceros automáticamente durante el descubrimiento. Proponer primero el plan, versión fijada, superficie de permisos y reversibilidad.
+- No usar `sudo`, no exponer secretos, no reutilizar credenciales de producción y no conectar herramientas externas directamente a stores de SCC/CAYU.
+- No hacer `git add -A`, `git pull`, `git commit` ni `git push` desde scripts de evaluación. Los cambios del repositorio se revisan y publican como operación separada.
+- No llamar “deep scan” a una búsqueda de identificadores con regex. Registrar por separado: capacidades documentadas, módulos inspeccionados, símbolos encontrados y pruebas realizadas.
+- Cada registro debe indicar estado, versión/commit, fecha, fuente, evidencia y limitaciones. Los campos no verificados deben decir explícitamente `PENDING` o `NOT VERIFIED`.
+- La integración debe respetar SCC como autoridad de identidad, autorización y gobierno. Una UI o plataforma externa nunca emite autorizaciones ni realiza dispatch por cuenta propia.
+- No repetir suites de CI ya aprobadas para el mismo SHA. Antes de ejecutar, comprobar los checks del HEAD exacto; los resultados de otro SHA no se heredan.
+
+### Plantilla mínima de evidencia por herramienta
+
+| Campo | Contenido requerido |
+|---|---|
+| Identidad | Nombre, repositorio oficial, licencia |
+| Fijación | Tag/release y commit SHA inspeccionado |
+| Capacidades | Funciones documentadas, con enlaces a fuente primaria |
+| Inspección | Rutas/módulos revisados; símbolos separados |
+| Instalación | Método, versión, dependencias y resultado |
+| Smoke test | Comando, resultado y artefacto |
+| Integración | Adaptador, contrato, permisos y pruebas |
+| Riesgos | Secretos, red, filesystem, aislamiento, actualización |
+| Decisión | Candidate / Hold / Adopt / Reject, con responsable y motivo |
+
+---
