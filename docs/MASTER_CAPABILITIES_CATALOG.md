@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Local Model & Provider Controls** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | Catálogo de capacidad, presupuestos de contexto y controles de salida |
+
 | **CAYU ArtifactStore & QCID Evidence** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | ArtifactStore y registro de evidencia QCID canónica |
 
 | **Global Resolver API & W3C Trace Propagation** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | API FastAPI de resolución y validación W3C traceparent |
@@ -942,6 +944,23 @@ Status` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/SCC-GOVER
 | `CAYU ArtifactStore` | Core | Almacén centralizado para la publicación y versionado de informes de impacto y artefactos generados por el agente. | CAYU guarda los resultados finales de sus tareas en este almacén para garantizar la persistencia y la auditoría. |
 | `QCID Evidence Adapter` | Feature | Adaptador que transforma los resultados de las tareas en evidencia estructurada compatible con el estándar QCID canónico. | CAYU utiliza este adaptador para registrar formalmente que una tarea cumplió con los criterios de Calidad, Costo, Cumplimiento y Entrega. |
 | `Evidence Publication Registry` | Feature | Registro inmutable de la evidencia de publicación, vinculando artefactos con sus metadatos de ejecución y trazas. | CAYU consulta este registro para demostrar el cumplimiento normativo o para análisis post-mortem. |
+
+*(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Local Model & Provider Controls
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: Local model capacity catalog, provider-scoped output controls, Gemma context budget)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Local Model Capacity Catalog` | Core | Catálogo explícito y centralizado de las capacidades, límites de contexto y presupuestos de tokens para modelos locales. | CAYU consulta este catálogo antes de asignar una tarea a un modelo local para garantizar que tenga capacidad suficiente. |
+| `Provider-Scoped Output Controls` | Feature | Límites de seguridad y formato centralizados aplicados específicamente a la salida de cada proveedor de IA. | CAYU aplica estos controles para truncar, validar o rechazar respuestas que excedan los límites de seguridad o longitud definidos. |
+| `Gemma Context Budgeting` | Feature | Configuración verificada de presupuestos de contexto y límites de salida (output caps) específicos para el modelo Gemma. | CAYU utiliza estos parámetros para optimizar el rendimiento y evitar desbordamientos de memoria en ejecuciones locales. |
 
 *(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
 
