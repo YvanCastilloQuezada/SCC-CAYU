@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **ECC Advanced Management** | ✅ Native Core Verified | Native Python Scripts | Macro: 3, Micro: 3 | Evaluación, gestión de biblioteca y planes de prueba ECC |
+
 | **Chaos Engineering & Traceability Recovery** | ✅ Native Core Verified | Native Python Scripts | Macro: 2, Micro: 4 | Scripts de inyección de caos y recuperación de trazas |
 
 | **Extension Conformance & Dependency Boundaries** | ✅ Native Core Verified | Native Documentation/Policy | Macro: 3, Micro: 17 | Política de conformidad y límites de dependencia (Exp. 79) |
@@ -1025,6 +1027,26 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `add_traceability_to_receipt` | SRE Script | Script de resiliencia: add_traceability_to_receipt.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/add_traceability_to_receipt.py` o `bash /home/arki/SCC-CAYU/scripts/add_traceability_to_receipt.py` |
 
 *(Nota: Estos son scripts operativos nativos de SRE. CAYU los ejecuta para validar y restaurar la integridad del sistema).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: ECC Advanced Management
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./scripts/` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: ecc_capability_evaluator, ecc_library_manager, ecc_test_plan_manager)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `ECC Capability Evaluator` | Core | Módulo nativo para evaluar y puntuar las habilidades y el rendimiento de los agentes dentro del harness ECC. | CAYU ejecuta este evaluador para auditar si un agente cumple con los umbrales de calidad antes de ser desplegado. |
+| `ECC Library Manager` | Feature | Gestor centralizado para registrar, versionar y recuperar habilidades (skills) y herramientas disponibles para los agentes. | CAYU consulta esta biblioteca para descubrir y cargar dinámicamente nuevas capacidades según el contexto de la tarea. |
+| `ECC Test Plan Manager` | Feature | Orquestador de planes de prueba específicos para flujos de trabajo de agentes, asegurando la cobertura de casos de uso críticos. | CAYU utiliza este gestor para generar y ejecutar suites de validación antes de fusionar cambios en el comportamiento del agente. |
+| `ecc_capability_evaluator` | ECC Management Script | Script de gestión ECC: ecc_capability_evaluator.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/ecc_capability_evaluator.py` |
+| `ecc_library_manager` | ECC Management Script | Script de gestión ECC: ecc_library_manager.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/ecc_library_manager.py` |
+| `ecc_test_plan_manager` | ECC Management Script | Script de gestión ECC: ecc_test_plan_manager.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/ecc_test_plan_manager.py` |
+
+*(Nota: Estos son scripts operativos nativos para la gestión del harness de agentes. CAYU los invoca para auto-evaluarse y gestionar sus habilidades).*
 
 ---
 
