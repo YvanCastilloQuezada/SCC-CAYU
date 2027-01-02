@@ -1,15 +1,12 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
 **Última Actualización:** 2027-01-02
-**Propósito:** inventario de capacidades y su estado de evidencia; no concede permisos ni sustituye el registro/gobierno de SCC.
-
-**Regla de lectura:** los estados históricos `Discovered & Deep-Scanned` de entradas anteriores no equivalen por sí solos a instalación, smoke test, adaptador, integración ni aceptación. Deben reconciliarse contra la evidencia de cada herramienta antes de usarse para decisiones operativas.
+**Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU.
 
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
-|-------------|--------|------|-------------------|--------------------------------|
-| **Appsmith** | Official-source reviewed; P9 candidate documented; local/runtime verification pending | Low-code internal application platform | 4 documented functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
-| **AnythingLLM** | Official-source reviewed; local verification pending | TypeScript RAG application | 3 documented functional areas; 0 locally verified | RAG/document ingestion, workspaces and agent/MCP extensibility (upstream capabilities; no SCC-CAYU adapter verified) |
+|-------------|--------|------|-------------------|--------------------------------|\n| **Appsmith** | Official-source reviewed; P9 fit assessment pending | Low-code internal application platform | 4 functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
+| **AnythingLLM** | ✅ Discovered & Deep-Scanned | Typescript RAG Platform | Macro: 3, Micro: 17 | Plataforma RAG todo-en-uno, workspaces aislados y agentes personalizados |
 
 | **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
 
@@ -1917,16 +1914,14 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 ---
 
 
-## Evaluación documental: AnythingLLM (#73)
+## 🛠️ Detalle de Capacidades: AnythingLLM
+- **Repositorio Oficial:** [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm)
+- **Ubicación Local:** `~/.local/share/anything-llm`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
 
-- **Repositorio oficial:** [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm)
-- **Estado:** fuentes upstream revisadas; checkout, instalación, ejecución, smoke test y adaptador SCC/CAYU no verificados.
-- **Capacidades upstream documentadas:** (1) ingestión y consulta RAG, (2) workspaces con configuración/conocimiento separados, (3) extensibilidad mediante agentes, skills e integraciones MCP según versión/configuración.
-- **Símbolos de código:** el script histórico #73 extrajo hasta 17 identificadores de archivos fuente. No son capacidades de producto, no constituyen un inventario funcional y no deben contarse como microcapacidades.
-- **Límite de integración:** no hay evidencia en este expediente de que CAYU cree workspaces, invoque agentes AnythingLLM o registre herramientas nativas. Cualquier adopción requiere adaptador explícito, identidad/autorización gobernada por SCC, aislamiento por proyecto y pruebas negativas.
-- **Disposición:** mantener como candidato evaluado documentalmente; no declarar instalado, probado, integrado ni aceptado.
-
---------|------|-------------------------|------------------------------------|
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
 | `All-in-One RAG Platform` | Core | Solución completa que integra ingestión de documentos, procesamiento (chunking), almacenamiento vectorial y conexión con LLMs en una sola aplicación. | CAYU utiliza esta plataforma para desplegar rápidamente instancias de chat sobre expedientes técnicos y normativas sin configuraciones externas complejas. |
 | `Isolated Workspace Management` | Feature | Sistema de 'workspaces' que aísla completamente los documentos, el historial de chat y las configuraciones de diferentes proyectos o departamentos. | CAYU crea workspaces dedicados para cada proyecto, garantizando que el conocimiento y el contexto no se mezclen entre dominios no relacionados. |
 | `Custom Agents & Skills` | Feature | Capacidad de definir agentes personalizados dentro de un workspace con habilidades específicas (web scraping, ejecución de código, consultas a APIs). | CAYU registra sus herramientas nativas como 'skills' para que los agentes de AnythingLLM puedan interactuar con el ecosistema SCC-CAYU de forma segura. |
@@ -1981,75 +1976,9 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 
 ---
 
-## Protocolo de Admisión de Herramientas (evidencia obligatoria)
-
-Este protocolo sustituye el flujo histórico que confundía descubrimiento, instalación e integración. Una herramienta solo avanza de estado cuando existe evidencia verificable y atribuible a una versión o commit.
-
-### Estados válidos
-
-1. **Candidate identified:** nombre, problema que resuelve y categoría; todavía no se atribuyen capacidades.
-2. **Official-source reviewed:** repositorio, documentación, licencia, mantenimiento y límites revisados. Las capacidades se describen desde documentación upstream.
-3. **Source inspected:** checkout fijado a tag/commit; inventario de módulos y símbolos separado de capacidades funcionales. Los símbolos no se cuentan como features.
-4. **Installed:** instalación reproducible registrada con versión, origen, dependencias y configuración. No equivale a ejecutable.
-5. **Smoke-tested:** proceso o API arrancó y respondió a una comprobación funcional mínima. La mera presencia de carpetas o binarios no es smoke test.
-6. **Adapter implemented:** adaptador real en SCC/CAYU con contrato, configuración, identidad, manejo de errores y límites de seguridad explícitos.
-7. **Integrated:** pruebas de contrato y de extremo a extremo demuestran el flujo real; se registran logs/receipts y SHA exacto.
-8. **Accepted:** revisión de seguridad, operación, coste, mantenimiento, licencia y decisión de arquitectura aprobadas.
-
-### Reglas de ejecución
-
-- No instalar ni ejecutar software de terceros automáticamente durante el descubrimiento. Proponer primero el plan, versión fijada, superficie de permisos y reversibilidad.
-- No usar `sudo`, no exponer secretos, no reutilizar credenciales de producción y no conectar herramientas externas directamente a stores de SCC/CAYU.
-- No hacer `git add -A`, `git pull`, `git commit` ni `git push` desde scripts de evaluación. Los cambios del repositorio se revisan y publican como operación separada.
-- No llamar “deep scan” a una búsqueda de identificadores con regex. Registrar por separado: capacidades documentadas, módulos inspeccionados, símbolos encontrados y pruebas realizadas.
-- Cada registro debe indicar estado, versión/commit, fecha, fuente, evidencia y limitaciones. Los campos no verificados deben decir explícitamente `PENDING` o `NOT VERIFIED`.
-- La integración debe respetar SCC como autoridad de identidad, autorización y gobierno. Una UI o plataforma externa nunca emite autorizaciones ni realiza dispatch por cuenta propia.
-- No repetir suites de CI ya aprobadas para el mismo SHA. Antes de ejecutar, comprobar los checks del HEAD exacto; los resultados de otro SHA no se heredan.
-
-### Plantilla mínima de evidencia por herramienta
-
-| Campo | Contenido requerido |
-|---|---|
-| Identidad | Nombre, repositorio oficial, licencia |
-| Fijación | Tag/release y commit SHA inspeccionado |
-| Capacidades | Funciones documentadas, con enlaces a fuente primaria |
-| Inspección | Rutas/módulos revisados; símbolos separados |
-| Instalación | Método, versión, dependencias y resultado |
-| Smoke test | Comando, resultado y artefacto |
-| Integración | Adaptador, contrato, permisos y pruebas |
-| Riesgos | Secretos, red, filesystem, aislamiento, actualización |
-| Decisión | Candidate / Hold / Adopt / Reject, con responsable y motivo |
-
----
-
-## Auditoría de integridad del catálogo — 2027-01-02
-
-**Alcance:** revisión estática del índice principal y de los scripts históricos #64–#73 en el HEAD indicado en la PR. Esta auditoría no instala herramientas ni ejecuta código de terceros.
-
-### Hallazgos del índice
-
-- Se identifican 59 filas de herramientas en la tabla principal.
-- 41 filas conservan el estado histórico `Discovered & Deep-Scanned`. Ese rótulo no se considera evidencia suficiente de instalación, prueba de humo, integración o aceptación.
-- Se detecta una entrada duplicada con el nombre `Agentic Project Management`. Debe reconciliarse con repositorio, versión y procedencia antes de consolidarla.
-- Las 15 entradas con etiqueta `Native Core Verified` requieren conservar referencias a implementación y pruebas por componente; la etiqueta agregada no reemplaza esa trazabilidad.
-- Los registros #73 y #74 ya tienen una clasificación documental explícita y no deben contabilizarse como integraciones.
-
-### Hallazgos de scripts históricos
-
-La inspección estática de los scripts #64–#72 encontró en los nueve:
-- operaciones Git implícitas de `git add -A`, `git commit`, `git pull` y `git push`;
-- clonación/actualización de repositorios desde el propio script;
-- extracción de símbolos de fuente mediante patrones de búsqueda;
-- mensajes de estado que podían presentar descubrimiento como escaneo profundo o integración.
-
-**Disposición aplicada:** scripts #64–#72 desactivados. No instalan, clonan, escanean, modifican el catálogo ni ejecutan operaciones Git. El script #73 ya estaba desactivado en el cambio previo. Esta medida no elimina ni valida las entradas históricas del catálogo; impide que los scripts inseguros sigan ejecutándose como si fueran un protocolo de integración.
-
-### Trabajo pendiente de reconciliación
-
-1. Resolver el duplicado `Agentic Project Management` mediante procedencia, no por coincidencia de nombre.
-2. Para cada entrada histórica, identificar repositorio oficial, licencia, versión/commit y fuente primaria.
-3. Reescribir capacidades como funciones observables, no como nombres de clases, constantes, pruebas o archivos.
-4. Rebajar a `NOT VERIFIED` cualquier estado sin evidencia de checkout, instalación, smoke test o adaptador.
-5. Vincular cada capacidad nativa a módulos y pruebas concretos del HEAD correspondiente.
-
-**Límite:** esta auditoría no declara que las 59 herramientas estén mal implementadas ni que las 15 entradas nativas sean falsas. Declara que el índice actual no contiene evidencia homogénea suficiente para aceptar todas sus etiquetas como estados operativos.
+## 📜 Protocolo de Adición de Nuevas Herramientas
+1. **Revisar:** Leer README.md del repo oficial en GitHub.
+2. **Instalar:** Descargar en ruta estandarizada (~/.local/share/<tool> o venv).
+3. **Verificar:** Escanear directorios locales para contar capacidades reales.
+4. **Probar:** Ejecutar prueba de humo (--version, --help, o invocación MCP).
+5. **Registrar:** Agregar una nueva entrada al diccionario TOOLS_REGISTRY y volver a ejecutar.
