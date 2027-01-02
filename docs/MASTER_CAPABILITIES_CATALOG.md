@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Microsoft GraphRAG** | ✅ Discovered & Deep-Scanned | Python RAG Framework | Macro: 3, Micro: 6 | Indexación de grafos de conocimiento y consultas globales |
+
 | **DeepEval** | ✅ Discovered & Deep-Scanned | Python Evaluation Framework | Macro: 3, Micro: 17 | Métricas LLM-as-a-Judge, CI/CD y datos sintéticos |
 
 | **Composio** | ✅ Discovered & Deep-Scanned | Python Tooling Platform | Macro: 3, Micro: 17 | Catálogo unificado de herramientas y triggers externos |
@@ -1263,6 +1265,29 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `names` | Deepeval | The canonical event surface. Every event name that can reach an analytics backend is a member of `E | Ver/Importar: events.py |
 | `_in_notebook` | Deepeval | Where deepeval is running. Computed once at import. Known blind spots, accepted: self-hosted runner | Ver/Importar: runtime.py |
 | `_migrate_project_files` | Deepeval | deepeval telemetry. Events model what the user did, not which code path fired. One `Evaluation` eve | Ver/Importar: __init__.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Microsoft GraphRAG
+- **Repositorio Oficial:** [microsoft/graphrag](https://github.com/microsoft/graphrag)
+- **Ubicación Local:** `~/.local/share/graphrag`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Potenciación Estratégica - FINAL)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Knowledge Graph Indexing` | Core | Construcción automática de grafos de conocimiento a partir de documentos de texto, extrayendo entidades, relaciones y declaraciones. | CAYU utiliza este motor para indexar expedientes técnicos y normativas, permitiendo consultas que requieren comprensión global del documento. |
+| `Global Summarization Queries` | Feature | Capacidad de responder preguntas de alto nivel que resumen temas, patrones o relaciones a través de todo el corpus de documentos. | CAYU invoca este tipo de consulta cuando el usuario pide un resumen ejecutivo o análisis de tendencias en múltiples expedientes. |
+| `Local Search with Graph Context` | Feature | Búsqueda local que combina la recuperación vectorial tradicional con el contexto enriquecido de las relaciones del grafo. | CAYU utiliza este modo para respuestas precisas que requieren tanto datos específicos como el contexto de sus relaciones. |
+| `Dataflow` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: default_dataflow.md |
+| `Basic` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: architecture.md |
+| `Local` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: local_search.md |
+| `Global` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: global_search.md |
+| `ault_chat_model` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: yaml.md |
+| `MyCustomCompletionModel` | Docs | Módulo de grafo o consulta en docs/ | Ver/Importar: models.md |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
