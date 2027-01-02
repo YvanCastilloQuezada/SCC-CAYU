@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **CAYU Utility & Bootstrap Toolkit** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 7 | Bootstrap, benchmarking y gestión de hallazgos de auditoría |
+
 | **Telemetry & Provider Health** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 3 | Pruebas de telemetría local y smoke tests de proveedores |
 
 | **Automated Scaffolding & Validation** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 7 | Andamiaje de proyectos y validación de puertas de calidad |
@@ -1095,6 +1097,30 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `provider-smoke` | Health/Telemetry Script | Script de verificación de salud/telemetría: provider-smoke.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/provider-smoke.sh` o `bash /home/arki/SCC-CAYU/scripts/provider-smoke.sh` |
 
 *(Nota: Estos son scripts operativos nativos para la validación de la infraestructura de observabilidad y conectividad. CAYU los invoca para garantizar la salud del sistema).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: CAYU Utility & Bootstrap Toolkit
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./scripts/` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: bootstrap, run_local_benchmark, traceability/a6_a7 scripts)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Environment Bootstrap & Setup` | Core | Scripts unificados (`bootstrap.sh`, `install-ecc-opencode.sh`) para la inicialización rápida y estandarizada del entorno de desarrollo y producción. | CAYU o el equipo de operaciones ejecuta estos scripts para garantizar una configuración de entorno reproducible y libre de errores. |
+| `Local Benchmarking Runner` | Feature | Utilidad (`run_local_benchmark.sh`) para ejecutar pruebas de rendimiento y latencia de los modelos y agentes en el entorno local. | CAYU invoca este benchmark antes de aprobar cambios en la configuración de los proveedores de IA. |
+| `Traceability & Audit Findings Manager` | Feature | Conjunto de scripts (`add_traceability_to_receipt.py`, `apply_a6_a7_endpoint.py`, `write_a6_a7_findings.py`) para gestionar y corregir la trazabilidad de los expedientes y hallazgos de auditoría. | CAYU utiliza estas herramientas para asegurar que cada artefacto generado cumpla con los requisitos de trazabilidad A6/A7 antes de su sellado. |
+| `fix_traceability_dataclass` | Utility Script | Utilidad de soporte: fix_traceability_dataclass.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/fix_traceability_dataclass.py` o `bash /home/arki/SCC-CAYU/scripts/fix_traceability_dataclass.py` |
+| `write_a6_a7_findings` | Utility Script | Utilidad de soporte: write_a6_a7_findings.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/write_a6_a7_findings.py` o `bash /home/arki/SCC-CAYU/scripts/write_a6_a7_findings.py` |
+| `apply_a6_a7_endpoint` | Utility Script | Utilidad de soporte: apply_a6_a7_endpoint.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/apply_a6_a7_endpoint.py` o `bash /home/arki/SCC-CAYU/scripts/apply_a6_a7_endpoint.py` |
+| `add_traceability_to_receipt` | Utility Script | Utilidad de soporte: add_traceability_to_receipt.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/add_traceability_to_receipt.py` o `bash /home/arki/SCC-CAYU/scripts/add_traceability_to_receipt.py` |
+| `install-ecc-opencode` | Utility Script | Utilidad de soporte: install-ecc-opencode.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/install-ecc-opencode.sh` o `bash /home/arki/SCC-CAYU/scripts/install-ecc-opencode.sh` |
+| `run_local_benchmark` | Utility Script | Utilidad de soporte: run_local_benchmark.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/run_local_benchmark.sh` o `bash /home/arki/SCC-CAYU/scripts/run_local_benchmark.sh` |
+| `bootstrap` | Utility Script | Utilidad de soporte: bootstrap.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/bootstrap.sh` o `bash /home/arki/SCC-CAYU/scripts/bootstrap.sh` |
+
+*(Nota: Estas son utilidades operativas nativas de soporte. CAYU las invoca para tareas de inicialización, benchmarking y corrección de trazabilidad).*
 
 ---
 
