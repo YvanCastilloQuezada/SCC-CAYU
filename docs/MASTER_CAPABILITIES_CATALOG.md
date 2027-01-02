@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Budibase** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Generación rápida de CRUD, base de datos interna y automatizaciones |
+
 | **ToolJet** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Constructor ligero MIT, integraciones amplias y ejecución de código |
 
 | **Appsmith** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Desarrollo rápido de herramientas, integraciones de datos y ejecución de JS |
@@ -2045,6 +2047,40 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `hasCustomComponentAccess` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: customComponentAccess.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma como la alternativa ligera y 100% libre para herramientas internas).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Budibase
+- **Repositorio Oficial:** [Budibase/budibase](https://github.com/Budibase/budibase)
+- **Ubicación Local:** `~/.local/share/budibase`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Rapid CRUD & Admin Panel Generation` | Core | Generación automática de interfaces de usuario (tablas, formularios, detalles) a partir de esquemas de bases de datos, acelerando el desarrollo de herramientas internas. | CAYU utiliza Budibase para crear rápidamente paneles de administración para gestionar los datos del ArtifactStore y los registros QCID. |
+| `Internal Budibase DB & External Connectors` | Feature | Base de datos interna optimizada para prototipado rápido, junto con conectores nativos a PostgreSQL, MySQL, MongoDB, REST APIs y GraphQL. | CAYU conecta Budibase directamente a las fuentes de datos del ecosistema, permitiendo una gestión visual y segura de la información sin capas intermedias. |
+| `Built-in Automation & Webhooks` | Feature | Motor de automatización integrado que permite ejecutar acciones (enviar correos, actualizar filas, llamar a APIs) basadas en desencadenantes como cambios en filas o webhooks entrantes. | CAYU configura automatizaciones para que eventos en los paneles de Budibase disparen flujos de trabajo en los agentes o actualicen el estado de los expedientes. |
+| `UpdateReferenceAction` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: dataBinding.ts |
+| `newClient` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: api.ts |
+| `PaginationStore` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: pagination.ts |
+| `createPublicResourceStatus` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: publicResourceStatus.ts |
+| `hasFormContext` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: formFields.ts |
+| `buildHomePath` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: workspaceHomeNavigation.ts |
+| `findComponent` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: components.ts |
+| `SyncURLToStateOptions` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: urlStateSync.ts |
+| `extractRelationships` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: bindings.ts |
+| `getIntegrationIcon` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: integrationIcons.ts |
+| `normalizeEndpointLabel` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: restTemplates.ts |
+| `BuilderWorkspaceRouteOptions` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: routes.ts |
+| `getAutoColumnInformation` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: utils.ts |
+| `STORAGE_PREFIX` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: chatPreviewSession.ts |
+| `publishTableToProduction` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: publishTableToProduction.ts |
+| `MAX_PROMPT_HISTORY_LENGTH` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: chatPreviewPromptHistory.ts |
+| `automationSchema` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: automationFixtures.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para construir herramientas internas de gestión de datos de forma rápida y conectada).*
 
 ---
 
