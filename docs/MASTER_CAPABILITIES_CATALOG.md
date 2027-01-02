@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **OpenTelemetry Collector** | ✅ Discovered & Deep-Scanned | GO Telemetry Pipeline | Macro: 3, Micro: 17 | Ingestión unificada, procesamiento y enrutamiento flexible |
+
 | **vLLM** | ✅ Discovered & Deep-Scanned | Python Inference Engine | Macro: 3, Micro: 17 | PagedAttention, continuous batching y API compatible con OpenAI |
 
 | **Guardrails AI** | ✅ Discovered & Deep-Scanned | Python Validation Framework | Macro: 3, Micro: 17 | Validación estructural, detección de alucinaciones y auto-corrección |
@@ -1692,6 +1694,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `_get_torch_root` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: env_override.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este motor para garantizar la máxima velocidad y eficiencia en la inferencia de modelos locales).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: OpenTelemetry Collector
+- **Repositorio Oficial:** [open-telemetry/opentelemetry-collector](https://github.com/open-telemetry/opentelemetry-collector)
+- **Ubicación Local:** `~/.local/share/otelcol`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - Lista Estratégica 100% Completa)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Unified Telemetry Ingestion` | Core | Punto central de recepción de trazas, métricas y logs desde múltiples fuentes y protocolos (OTLP, Prometheus, Zipkin, etc.). | CAYU configura todos sus agentes y servicios para exportar telemetría a este collector, simplificando la arquitectura de observabilidad. |
+| `Processing & Data Enrichment` | Feature | Capacidad de procesar datos en tránsito: filtrar atributos sensibles (PII), agregar metadatos, o agrupar lotes (batching) para optimizar el rendimiento. | CAYU utiliza procesadores para enmascarar datos confidenciales de los expedientes antes de que las trazas salgan del perímetro de seguridad. |
+| `Flexible Routing & Export` | Feature | Enrutamiento condicional de datos de telemetría a múltiples backends simultáneamente (ej. Langfuse para LLMs, Prometheus para métricas, archivo local para auditoría). | CAYU duplica las trazas críticas: una copia va al dashboard de monitoreo en tiempo real y otra al almacenamiento frío de auditoría QCID. |
+| `ModuleInfo` | Service | Copyright The OpenTelemetry Authors | Ver: service.go |
+| `Config` | Service | Copyright The OpenTelemetry Authors | Ver: config.go |
+| `node` | Service | Copyright The OpenTelemetry Authors | Ver: graph.go |
+| `Config` | Service | Copyright The OpenTelemetry Authors | Ver: config.go |
+| `zExtensionName` | Service | Copyright The OpenTelemetry Authors | Ver: extensions.go |
+| `LoggerSettings` | Service | Copyright The OpenTelemetry Authors | Ver: telemetry.go |
+| `ModuleInfo` | Service | Copyright The OpenTelemetry Authors | Ver: interfaces.go |
+| `Config` | Service | Copyright The OpenTelemetry Authors | Ver: config.go |
+| `NewProfiles` | Service | Copyright The OpenTelemetry Authors | Ver: profiles.go |
+| `NewMetrics` | Service | Copyright The OpenTelemetry Authors | Ver: metrics.go |
+| `NewTraces` | Service | Copyright The OpenTelemetry Authors | Ver: traces.go |
+| `NewLogs` | Service | Copyright The OpenTelemetry Authors | Ver: logs.go |
+| `logStabilityLevel` | Service | Copyright The OpenTelemetry Authors | Ver: builders.go |
+| `ProcessorBuilder` | Service | Copyright The OpenTelemetry Authors | Ver: processor.go |
+| `Extension` | Service | Copyright The OpenTelemetry Authors | Ver: extension.go |
+| `errDataTypes` | Service | Copyright The OpenTelemetry Authors | Ver: connector.go |
+| `ExporterBuilder` | Service | Copyright The OpenTelemetry Authors | Ver: exporter.go |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este collector como el núcleo de su arquitectura de observabilidad unificada).*
 
 ---
 
