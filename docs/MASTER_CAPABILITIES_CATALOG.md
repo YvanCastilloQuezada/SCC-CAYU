@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **CAYU Core Auto-Sync** | ✅ Native Core Verified | Python Automation | Macro: 3, Micro: 0 | Auto-sincronización segura, actualización de dependencias y health check |
+
 | **CAYU Daily Guardian** | ✅ Native Core Verified | Python Automation | Macro: 3, Micro: 0 | Vigilancia de licencias, actualización automática y registro en cron |
 
 | **AI Code Generation & Starters Ecosystem** | ✅ Discovered & Deep-Scanned | Typescript Ecosystem | Macro: 3, Micro: 12 | Generación de código AI, motores de diseño y starters minimalistas |
@@ -2229,6 +2231,23 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `Cron-Driven Daily Execution` | Feature | Programación nativa en el sistema operativo para ejecutar la vigilancia todos los días a las 03:00 AM, generando un log de auditoría. | CAYU revisa el archivo docs/daily_update_log.md para verificar el estado de salud de sus dependencias externas. |
 
 *(Nota: Este sistema garantiza que el ecosistema SCC-CAYU se mantenga actualizado y legalmente compliant de forma autónoma).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: CAYU Core Auto-Sync
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./scripts/cayu_core_sync.py`
+- **Estado:** ✅ Native Core Verified (Evidencia: script python + tarea cron activa a las 03:15 AM)
+
+### Capacidades Registradas
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Automated Core Synchronization` | Core | Verificación diaria de cambios remotos y ejecución segura de `git pull --rebase` solo si el árbol de trabajo local está limpio. | Garantiza que la base de código de SCC-CAYU esté siempre alineada con la última versión estable del repositorio remoto. |
+| `Dependency Freshness & Health Checks` | Feature | Actualización automática de dependencias internas con `uv` seguida de una validación de sintaxis/salud para detectar regresiones tempranas. | CAYU se auto-valida cada mañana, asegurando que las actualizaciones no introduzcan errores de importación o dependencia. |
+| `Safe-Fail Rollback Mechanism` | Feature | Si el rebase o la validación fallan, el sistema aborta la operación de forma segura sin corromper el estado local. | Protege el trabajo en progreso del Arquitecto, priorizando la integridad del entorno de desarrollo sobre la automatización ciega. |
+
+*(Nota: Este sistema complementa al Daily Guardian, asegurando que tanto las herramientas externas como el núcleo de CAYU se mantengan actualizados, saludables y compliant).*
 
 ---
 
