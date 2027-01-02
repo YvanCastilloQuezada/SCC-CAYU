@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **AnythingLLM** | ✅ Discovered & Deep-Scanned | Typescript RAG Platform | Macro: 3, Micro: 17 | Plataforma RAG todo-en-uno, workspaces aislados y agentes personalizados |
+
 | **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
 
 | **n8n** | ✅ Discovered & Deep-Scanned | Typescript Automation Platform | Macro: 3, Micro: 17 | Motor de flujos visuales, ecosistema de nodos y ejecución de código |
@@ -1908,6 +1910,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `excelToCsvAction` | Packages/pieces | Componente o pieza en packages/pieces/ | Ver/Importar: convert-excel-to-csv.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma como la alternativa 100% libre y ligera para la automatización de flujos de trabajo).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: AnythingLLM
+- **Repositorio Oficial:** [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm)
+- **Ubicación Local:** `~/.local/share/anything-llm`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `All-in-One RAG Platform` | Core | Solución completa que integra ingestión de documentos, procesamiento (chunking), almacenamiento vectorial y conexión con LLMs en una sola aplicación. | CAYU utiliza esta plataforma para desplegar rápidamente instancias de chat sobre expedientes técnicos y normativas sin configuraciones externas complejas. |
+| `Isolated Workspace Management` | Feature | Sistema de 'workspaces' que aísla completamente los documentos, el historial de chat y las configuraciones de diferentes proyectos o departamentos. | CAYU crea workspaces dedicados para cada proyecto, garantizando que el conocimiento y el contexto no se mezclen entre dominios no relacionados. |
+| `Custom Agents & Skills` | Feature | Capacidad de definir agentes personalizados dentro de un workspace con habilidades específicas (web scraping, ejecución de código, consultas a APIs). | CAYU registra sus herramientas nativas como 'skills' para que los agentes de AnythingLLM puedan interactuar con el ecosistema SCC-CAYU de forma segura. |
+| `express` | Server | Componente o módulo en server/ | Ver/Importar: index.js |
+| `workspaceParsedFilesEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: workspacesParsedFiles.js |
+| `MCPCompatibilityLayer` | Server | Componente o módulo en server/ | Ver/Importar: mcpServers.js |
+| `modelRouterEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: modelRouter.js |
+| `fs` | Server | Componente o módulo en server/ | Ver/Importar: system.js |
+| `inviteEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: invite.js |
+| `fs` | Server | Componente o módulo en server/ | Ver/Importar: document.js |
+| `allowedAttachments` | Server | Componente o módulo en server/ | Ver/Importar: chat.js |
+| `createFilesLib` | Server | Componente o módulo en server/ | Ver/Importar: agentFileServer.js |
+| `communityHubEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: communityHub.js |
+| `workspaceThreadEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: workspaceThreads.js |
+| `MAX_CONTEXT_PAGES` | Server | Componente o módulo en server/ | Ver/Importar: browserExtension.js |
+| `isCustomSkillsAndMcpAvailable` | Server | Componente o módulo en server/ | Ver/Importar: agentSkillWhitelist.js |
+| `backgroundService` | Server | Componente o módulo en server/ | Ver/Importar: scheduledJobs.js |
+| `telegramEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: telegram.js |
+| `utilEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: utils.js |
+| `agentFlowEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: agentFlows.js |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para desplegar soluciones RAG empresariales de forma rápida, segura y aislada).*
 
 ---
 
