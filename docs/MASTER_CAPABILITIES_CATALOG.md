@@ -1,11 +1,11 @@
 # 📚 MASTER CAPABILITIES CATALOG
 
-**Última Actualización:** 2027-01-01 17:03
+**Última Actualización:** 2027-01-02
 **Propósito:** Única Fuente de Verdad (Single Source of Truth) para CAYU.
 
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
-|-------------|--------|------|-------------------|--------------------------------|
+|-------------|--------|------|-------------------|--------------------------------|\n| **Appsmith** | Official-source reviewed; P9 fit assessment pending | Low-code internal application platform | 4 functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
 | **AnythingLLM** | ✅ Discovered & Deep-Scanned | Typescript RAG Platform | Macro: 3, Micro: 17 | Plataforma RAG todo-en-uno, workspaces aislados y agentes personalizados |
 
 | **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
@@ -1944,6 +1944,35 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `agentFlowEndpoints` | Server | Componente o módulo en server/ | Ver/Importar: agentFlows.js |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para desplegar soluciones RAG empresariales de forma rápida, segura y aislada).*
+
+---
+
+## 🛠️ Evaluación de Capacidades: Appsmith (#74)
+- **Repositorio oficial:** [appsmithorg/appsmith](https://github.com/appsmithorg/appsmith)
+- **Licencia:** Apache-2.0 (ver LICENSE del repositorio).
+- **Estado:** revisión de fuentes oficiales completada; instalación, smoke test y conexión SCC/CAYU pendientes.
+- **Clasificación:** candidato para interfaces internas y posible alternativa de frontend del Cockpit P9; no es un motor de agentes ni un sustituto de SCC/CAYU.
+
+### Áreas funcionales
+| Área | Capacidad | Evidencia / límite |
+|---|---|---|
+| UI low-code | Constructor visual con widgets preconstruidos para dashboards, formularios, tablas y paneles administrativos. | Documentado en README y documentación oficial. |
+| Conectividad de datos | Datasources para bases de datos y APIs REST/GraphQL. | Cada datasource necesita configuración, scopes y pruebas de acceso. |
+| Lógica de aplicación | JavaScript para consultas, transformaciones y comportamiento de widgets. | La lógica de UI no debe convertirse en lógica de autorización de SCC. |
+| SDLC y despliegue | Versionado Git, ramas y despliegue de aplicaciones; self-hosting mediante Docker/Kubernetes. | La funcionalidad y los controles exactos dependen de la edición y configuración. |
+
+### Decisión de encaje con SCC-CAYU
+- **Oportunidad real:** evaluar Appsmith como capa de presentación para el Cockpit P9 si reduce el trabajo de conectar la UI existente con las APIs autenticadas de SCC.
+- **No duplicar:** ya existe un Cockpit SCC-CAYU en el repositorio. No crear un segundo cockpit en paralelo sin una comparación funcional y una decisión explícita de sustitución.
+- **Límite de seguridad:** Appsmith consume APIs; no debe recibir secretos de workload, firmar autorizaciones, emitir Snapshots ni decidir dispatch. La sesión humana debe resolverse en el límite de SCC y la UI debe consumir endpoints con identidad y permisos verificables.
+- **Prueba de adopción:** prototipo aislado de solo lectura contra el endpoint de proyectos SCC; verificación OIDC/SSO, autorización por proyecto, trazabilidad y ausencia de secretos en navegador; comparar con el Cockpit actual antes de elegir.
+
+**Fuentes primarias:** [README del repositorio](https://github.com/appsmithorg/appsmith), [documentación oficial](https://docs.appsmith.com/), [introducción de Appsmith](https://docs.appsmith.com/).
+
+---
+
+## Nota de evidencia — AnythingLLM (#73)
+El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del código. Esos nombres son símbolos de fuente, no 17 capacidades operativas. La descripción del catálogo debe interpretarse como exploración de upstream; la instalación local, el smoke test y la integración con SCC/CAYU no están demostrados por el script. No afirmar que CAYU ya crea workspaces ni invoca AnythingLLM de forma segura hasta probarlo.
 
 ---
 
