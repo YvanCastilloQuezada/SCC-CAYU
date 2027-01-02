@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Open WebUI** | ✅ Discovered & Deep-Scanned | Python/TS Full-Stack Platform | Macro: 3, Micro: 17 | Interfaz unificada, RAG nativo y funciones personalizadas |
+
 | **Vercel AI SDK & shadcn/ui** | ✅ Discovered & Deep-Scanned | Typescript UI/UX Framework | Macro: 3, Micro: 17 | Hooks de streaming, validación de esquemas y agnosticismo de proveedor |
 
 | **Flowise** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Orquestación visual, arquitectura de nodos y despliegue API |
@@ -1800,6 +1802,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `TelemetryDispatcher` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: telemetry.ts |
 
 *(Nota: Este ecosistema permite a CAYU generar, validar e interactuar con interfaces de usuario de nivel mundial, combinando la lógica de streaming con componentes accesibles).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Open WebUI
+- **Repositorio Oficial:** [open-webui/open-webui](https://github.com/open-webui/open-webui)
+- **Ubicación Local:** `~/.local/share/open-webui`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Unified Local LLM Interface` | Core | Interfaz de usuario completa y responsive para interactuar con múltiples modelos locales (vLLM, LocalAI, Ollama) y proveedores compatibles con OpenAI. | CAYU utiliza esta plataforma como el punto de entrada principal para que los usuarios finales interactúen con los agentes de forma segura y sin fugas de datos. |
+| `Built-in RAG & Document Management` | Feature | Sistema nativo de carga, procesamiento (chunking) y consulta de documentos (PDF, TXT, MD) integrado con bases de datos vectoriales (ChromaDB). | CAYU aprovecha este módulo para permitir que los usuarios suban expedientes técnicos y los consulten mediante chat sin configuración adicional. |
+| `Custom Functions & Tool Calling` | Feature | Motor que permite escribir funciones en Python que se exponen como herramientas nativas para que los modelos las invoquen durante la generación de respuestas. | CAYU registra sus herramientas nativas (QCID, ArtifactStore) como funciones personalizadas dentro de Open WebUI para ampliar las capacidades de los agentes. |
+| `apply_response_stream_events` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: runs.py |
+| `SPAStaticFiles` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: main.py |
+| `JSONFormatter` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: env.py |
+| `EndpointFilter` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: config.py |
+| `EventDefinition` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: events.py |
+| `_error_message` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: constants.py |
+| `JSON` | Backend/open_webui | Outbound app sockets. Each WebUI worker owns its own authenticated connections. | Ver: apps.py |
+| `comment_room` | Backend/open_webui | Small, authorized subscriptions on the existing Socket.IO server. | Ver: comments.py |
+| `RedisLock` | Backend/open_webui | Redis-backed distributed data structures for WebSocket state management. | Ver: utils.py |
+| `get_room_sid_map` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: main.py |
+| `AsyncRedisRoomChannelManager` | Backend/open_webui | Per-room redis channels let instances skip the decode and packet encode for rooms with no local memb | Ver: redis_room_channels.py |
+| `Rejected` | Backend/open_webui | Volatile packet relay. Only account bindings and liveness enter coordination storage. | Ver: encryption.py |
+| `TextSplitter` | Backend/open_webui | Text splitters matching the langchain-text-splitters behaviour Open WebUI used before dropping LangC | Ver: splitters.py |
+| `_get_path` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: external.py |
+| `is_youtube_url` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: utils.py |
+| `get_app_url_origin` | Backend/open_webui | App credentials, authenticated events, and access checks. | Ver: apps.py |
+| `MessageSplit` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: context_compaction.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma como el frontend de élite para toda su infraestructura de modelos locales).*
 
 ---
 
