@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Telemetry & Provider Health** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 3 | Pruebas de telemetría local y smoke tests de proveedores |
+
 | **Automated Scaffolding & Validation** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 7 | Andamiaje de proyectos y validación de puertas de calidad |
 
 | **ECC Advanced Management** | ✅ Native Core Verified | Native Python Scripts | Macro: 3, Micro: 3 | Evaluación, gestión de biblioteca y planes de prueba ECC |
@@ -1073,6 +1075,26 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `verify_pc0_p1` | Validation/Scaffolding Script | Script de validación/andamiaje: verify_pc0_p1.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/verify_pc0_p1.sh` o `bash /home/arki/SCC-CAYU/scripts/verify_pc0_p1.sh` |
 
 *(Nota: Estos son scripts operativos nativos para la automatización de la calidad y la estructura del proyecto. CAYU los invoca para garantizar el cumplimiento de los estándares).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Telemetry & Provider Health
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./scripts/` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: test_telemetry_local, provider-smoke, probe_https_server)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Local Telemetry Testing` | Core | Script para validar localmente la instrumentación de OpenTelemetry, asegurando que las trazas y métricas se exportan correctamente. | CAYU ejecuta esta prueba antes de desplegar cambios en la configuración de observabilidad. |
+| `Provider Smoke Tests` | Feature | Pruebas de humo rápidas para verificar la conectividad, latencia y respuesta básica de los proveedores de IA configurados. | CAYU invoca este script periódicamente o antes de asignar tareas críticas para descartar proveedores degradados. |
+| `HTTPS Server Probing` | Feature | Utilidad para verificar la disponibilidad y validez de certificados de endpoints internos o externos. | CAYU utiliza esta herramienta para validar la infraestructura de red antes de intentar conexiones seguras. |
+| `test_telemetry_local` | Health/Telemetry Script | Script de verificación de salud/telemetría: test_telemetry_local.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/test_telemetry_local.py` o `bash /home/arki/SCC-CAYU/scripts/test_telemetry_local.py` |
+| `probe_https_server` | Health/Telemetry Script | Script de verificación de salud/telemetría: probe_https_server.py | Ejecutar: `python /home/arki/SCC-CAYU/scripts/probe_https_server.py` o `bash /home/arki/SCC-CAYU/scripts/probe_https_server.py` |
+| `provider-smoke` | Health/Telemetry Script | Script de verificación de salud/telemetría: provider-smoke.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/provider-smoke.sh` o `bash /home/arki/SCC-CAYU/scripts/provider-smoke.sh` |
+
+*(Nota: Estos son scripts operativos nativos para la validación de la infraestructura de observabilidad y conectividad. CAYU los invoca para garantizar la salud del sistema).*
 
 ---
 
