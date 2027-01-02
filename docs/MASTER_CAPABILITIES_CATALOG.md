@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **ToolJet** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Constructor ligero MIT, integraciones amplias y ejecución de código |
+
 | **Appsmith** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Desarrollo rápido de herramientas, integraciones de datos y ejecución de JS |
 \n| **Appsmith** | Official-source reviewed; P9 fit assessment pending | Low-code internal application platform | 4 functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
 | **AnythingLLM** | ✅ Discovered & Deep-Scanned | Typescript RAG Platform | Macro: 3, Micro: 17 | Plataforma RAG todo-en-uno, workspaces aislados y agentes personalizados |
@@ -2009,6 +2011,40 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `setFocusableInputField` | App/client/src | Componente o módulo en app/client/src/ | Ver/Importar: editorContextActions.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para construir rápidamente interfaces de administración conectadas a sus APIs nativas).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: ToolJet
+- **Repositorio Oficial:** [ToolJet/ToolJet](https://github.com/ToolJet/ToolJet)
+- **Ubicación Local:** `~/.local/share/tooljet`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Lightweight Open-Source Builder` | Core | Plataforma de desarrollo de aplicaciones internas con licencia MIT, diseñada para ser más ligera y fácil de desplegar que alternativas enterprise. | CAYU utiliza ToolJet como la opción predeterminada para dashboards rápidos y herramientas de administración que no requieren la complejidad de Appsmith. |
+| `Broad Integration Marketplace` | Feature | Catálogo de integraciones nativas con bases de datos (PostgreSQL, MySQL), APIs, hojas de cálculo y servicios SaaS, extensible mediante plugins comunitarios. | CAYU conecta sus APIs nativas (QCID, ArtifactStore) a ToolJet para exponer datos del ecosistema de forma segura y controlada. |
+| `Custom JS & Python Code Execution` | Feature | Motor que permite ejecutar fragmentos de código JavaScript o Python directamente en el navegador o en el servidor para transformar datos y manejar lógica de negocio. | CAYU inyecta scripts personalizados para validar datos o formatear respuestas de sus agentes antes de mostrarlos en la interfaz de usuario. |
+| `BuiltinPacksState` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: builtinPacksStore.ts |
+| `CustomComponentLibrariesState` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: customComponentLibrariesStore.ts |
+| `BreadCrumbContext` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: BreadCrumbContext.ts |
+| `BuiltinPack` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: builtinPacks.ts |
+| `libraryFileUrl` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: customComponentLibrariesStoreUtils.ts |
+| `isChunkLoadError` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: chunkReloadGuard.ts |
+| `MAX_ENCODED_PROMPT_LENGTH` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: aiOnboardingCookies.ts |
+| `StreamDevBundleUpdatesOptions` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: customComponentLibraries.service.ts |
+| `list` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: builtinPacks.service.ts |
+| `ErrorReportInput` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: errorReport.ts |
+| `DepPath` | Frontend/src | * Ref-counted batch manager for Zustand + Immer stores. Buffers mutations and dependency * paths, a | Ver/Importar: batchManager.ts |
+| `FILE_HANDLE_REF_MARKER` | Frontend/src | * FileHandleRegistry — main-thread registry for large file payloads. * * Widgets that read files ( | Ver/Importar: fileHandleRegistry.ts |
+| `ACTION_FN_BUCKETS` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: scriptAnalysis.ts |
+| `MOUNT_WAIT_MS` | Frontend/src | * Whether a pack (or custom) component's actions are ready to call, by module and component. A pack  | Ver/Importar: sdkActionReadiness.ts |
+| `matchMark` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: codeSearchHighlight.ts |
+| `SDK_COMPONENT_TYPES` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: sdkComponentTypes.ts |
+| `hasCustomComponentAccess` | Frontend/src | Componente o módulo en frontend/src/ | Ver/Importar: customComponentAccess.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma como la alternativa ligera y 100% libre para herramientas internas).*
 
 ---
 
