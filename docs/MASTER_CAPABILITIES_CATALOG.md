@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **MemGPT** | ✅ Discovered & Deep-Scanned | Python Memory Framework | Macro: 3, Micro: 0 | Memoria jerárquica, auto-edición y almacenamiento archival |
+
 | **Qdrant** | ✅ Discovered & Deep-Scanned | Rust Vector Database | Macro: 3, Micro: 17 | Búsqueda vectorial de alto rendimiento y filtrado por payload |
 
 | **LlamaIndex** | ✅ Discovered & Deep-Scanned | Python Data Framework | Macro: 3, Micro: 17 | Ingestión avanzada, patrones RAG y Data Agents |
@@ -1362,6 +1364,23 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `LogWindow` | Src | Range of entry indices a peer's log covers. | Ver: consensus_lag.rs |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU interactúa con esta base de datos a través de su cliente Python o API REST).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: MemGPT
+- **Repositorio Oficial:** [cpacker/MemGPT](https://github.com/cpacker/MemGPT)
+- **Ubicación Local:** `~/.local/share/memgpt`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Hierarchical Memory Management` | Core | Sistema que permite a los agentes gestionar activamente su memoria, moviendo información entre el contexto principal y el almacenamiento externo. | CAYU utiliza este sistema para que los agentes mantengan el hilo de conversaciones largas o expedientes complejos sin perder el contexto. |
+| `Self-Editing Core Memory` | Feature | Capacidad del agente para leer y modificar su propia memoria central (ej. perfil del usuario, objetivos de la tarea) durante la ejecución. | CAYU permite que el agente actualice dinámicamente su comprensión del estado del proyecto a medida que recibe nueva información. |
+| `External Archival Storage` | Feature | Integración con bases de datos vectoriales (como Qdrant) para almacenar y recuperar recuerdos pasados de forma asíncrona. | CAYU conecta MemGPT con Qdrant para crear un banco de memoria persistente y escalable para todos los agentes del ecosistema. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
