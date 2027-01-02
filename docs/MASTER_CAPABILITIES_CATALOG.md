@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **LiteLLM** | ✅ Discovered & Deep-Scanned | Python Proxy/Router | Macro: 3, Micro: 17 | Enrutamiento inteligente, fallbacks y control de costos |
+
 | **CAYU Utility & Bootstrap Toolkit** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 7 | Bootstrap, benchmarking y gestión de hallazgos de auditoría |
 
 | **Telemetry & Provider Health** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 3 | Pruebas de telemetría local y smoke tests de proveedores |
@@ -1121,6 +1123,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `bootstrap` | Utility Script | Utilidad de soporte: bootstrap.sh | Ejecutar: `python /home/arki/SCC-CAYU/scripts/bootstrap.sh` o `bash /home/arki/SCC-CAYU/scripts/bootstrap.sh` |
 
 *(Nota: Estas son utilidades operativas nativas de soporte. CAYU las invoca para tareas de inicialización, benchmarking y corrección de trazabilidad).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: LiteLLM
+- **Repositorio Oficial:** [BerriAI/litellm](https://github.com/BerriAI/litellm)
+- **Ubicación Local:** `~/.local/share/litellm`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Potenciación Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Intelligent Routing & Fallbacks` | Core | Enrutamiento dinámico de solicitudes a múltiples proveedores de IA con reintentos automáticos y fallbacks a modelos locales en caso de degradación. | CAYU configura reglas de enrutamiento para garantizar la disponibilidad continua del servicio, ejecutando el runbook 'provider-degraded' de forma automática. |
+| `Unified Cost & Usage Tracking` | Feature | Normalización y seguimiento unificado de costos, tokens y latencia a través de todos los proveedores de IA utilizados. | CAYU consulta estas métricas para optimizar la asignación de tareas según el costo-beneficio de cada modelo. |
+| `Local Model Proxy (OpenAI Compatible)` | Feature | Exposición de modelos locales (ej. Gemma, Llama) a través de una API idéntica a la de OpenAI, facilitando cambios de proveedor sin modificar el código del agente. | CAYU utiliza este proxy para cambiar transparentemente entre proveedores cloud y locales según la política de selección. |
+| `GetAnthropicBetaHeadersConfig` | Litellm | Centralized manager for Anthropic beta headers across different providers. This module provides uti | Ver/Importar: anthropic_beta_headers_manager.py |
+| `LogFacility` | Litellm | Named logging facilities, each with its own level, configured from the proxy's ``logging_settings``  | Ver/Importar: _logging_facilities.py |
+| `request_from_call` | Litellm | One router attempt, as the host runs it: the request for the deployment the router core picked. The | Ver/Importar: router_attempt.py |
+| `retrying_call` | Litellm | Internal request context for LiteLLM. Provides a ContextVar-based mechanism for internal signals th | Ver/Importar: _internal_context.py |
+| `_betas_unlocking` | Litellm | Body fields that an ``anthropic-beta`` value gates. ``anthropic_beta_headers_config.json`` says whi | Ver/Importar: anthropic_beta_gated_fields.py |
+| `_is_plain_text` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: budget_manager.py |
+| `_accepts_fallback_depth_kwarg_for_class` | Litellm | Utility helpers for LiteLLM core request handling and provider support. | Ver/Importar: utils.py |
+| `AzureAccessToken` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: _redis_credential_provider.py |
+| `_ServiceSpanLogger` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: _service_logger.py |
+| `_note` | Litellm | DeprecatedRouterMembers: the Router members that outside code used before the entry points. ``litel | Ver/Importar: router_deprecated.py |
+| `_resolve_control_options` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: main.py |
+| `get_default_encoding` | Litellm | Resolve the attributes of the modules in `LAZY_ATTRIBUTES` that are imported on first access. | Ver/Importar: _lazy_imports.py |
+| `CompressionPolicy` | Litellm | RouterHost: what the router asks of the application it runs in. The router used to import three pro | Ver/Importar: router_host.py |
+| `Kind` | Litellm | The Router's entry points and the typed views they return. ``litellm.Router`` exposes its endpoint  | Ver/Importar: router_api.py |
+| `PythonHost` | Litellm | ``PythonHost``: what the router core reaches outside itself, served from the litellm package. The c | Ver/Importar: router_python_host.py |
+| `SchedulerCacheKeys` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: scheduler.py |
+| `RateLimitErrorCategory` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: exceptions.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
 ---
 
