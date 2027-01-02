@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Microsoft AutoGen** | ✅ Discovered & Deep-Scanned | Python Multi-Agent Framework | Macro: 3, Micro: 0 | Conversación multi-agente, debate y GroupChat |
+
 | **MemGPT** | ✅ Discovered & Deep-Scanned | Python Memory Framework | Macro: 3, Micro: 0 | Memoria jerárquica, auto-edición y almacenamiento archival |
 
 | **Qdrant** | ✅ Discovered & Deep-Scanned | Rust Vector Database | Macro: 3, Micro: 17 | Búsqueda vectorial de alto rendimiento y filtrado por payload |
@@ -1379,6 +1381,23 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `Hierarchical Memory Management` | Core | Sistema que permite a los agentes gestionar activamente su memoria, moviendo información entre el contexto principal y el almacenamiento externo. | CAYU utiliza este sistema para que los agentes mantengan el hilo de conversaciones largas o expedientes complejos sin perder el contexto. |
 | `Self-Editing Core Memory` | Feature | Capacidad del agente para leer y modificar su propia memoria central (ej. perfil del usuario, objetivos de la tarea) durante la ejecución. | CAYU permite que el agente actualice dinámicamente su comprensión del estado del proyecto a medida que recibe nueva información. |
 | `External Archival Storage` | Feature | Integración con bases de datos vectoriales (como Qdrant) para almacenar y recuperar recuerdos pasados de forma asíncrona. | CAYU conecta MemGPT con Qdrant para crear un banco de memoria persistente y escalable para todos los agentes del ecosistema. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Microsoft AutoGen
+- **Repositorio Oficial:** [microsoft/autogen](https://github.com/microsoft/autogen)
+- **Ubicación Local:** `~/.local/share/autogen`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Conversable Agent Framework` | Core | Marco de trabajo para crear agentes que pueden conversar entre sí, usar herramientas y mantener estado a través de mensajes. | CAYU despliega estos agentes para dividir tareas complejas en sub-tareas manejadas por especialistas. |
+| `Group Chat & Debate Patterns` | Feature | Patrones nativos para orquestar conversaciones grupales donde múltiples agentes debaten, revisan y refinan soluciones antes de finalizarlas. | CAYU utiliza GroupChatManager para facilitar revisiones de código o validación de expedientes entre un agente escritor y un agente auditor. |
+| `Human-in-the-Loop (HITL) Integration` | Feature | Mecanismos integrados para pausar la conversación multi-agente y solicitar entrada o aprobación humana. | CAYU interrumpe el flujo de AutoGen cuando se requiere una decisión de negocio o una aprobación de seguridad crítica. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
