@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Continue** | ✅ Discovered & Deep-Scanned | Typescript Copilot Extension | Macro: 3, Micro: 17 | Modelos locales, proveedores de contexto y comandos personalizados |
+
 | **Dify** | ✅ Discovered & Deep-Scanned | Python LLM Platform | Macro: 3, Micro: 17 | Orquestación visual de flujos, RAG integrado y framework de agentes |
 
 | **Arize Phoenix** | ✅ Discovered & Deep-Scanned | Python Observability Platform | Macro: 3, Micro: 17 | Visualización de trazas, evaluación LLM y experimentación |
@@ -1529,6 +1531,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `parent_call_config_from_soul` | Api | Capture delegation authority from the Soul already selected by a trusted runtime producer. | Ver/Importar: agent_call_parent.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta arquitectura como referencia para sus propios flujos visuales y de integración).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Continue
+- **Repositorio Oficial:** [continuedev/continue](https://github.com/continuedev/continue)
+- **Ubicación Local:** `~/.local/share/continue`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Local & Custom Model Integration` | Core | Capacidad de conectar el copiloto a modelos locales (vía Ollama, vLLM) o proveedores privados, manteniendo los datos de código dentro del perímetro de seguridad. | CAYU integra este patrón para que su Copiloto utilice los modelos locales gestionados por LiteLLM sin fugas de datos. |
+| `Custom Context Providers` | Feature | Sistema extensible para que el agente de código acceda a documentación interna, issues de Jira, o bases de datos de la empresa como contexto. | CAYU desarrolla proveedores de contexto personalizados para que el Copiloto entienda la arquitectura específica de SCC-CAYU. |
+| `Slash Commands & Autocomplete` | Feature | Interfaz de chat con comandos personalizados (ej. /test, /refactor) y autocompletado en línea impulsado por LLM. | CAYU define comandos slash que ejecutan sus scripts nativos de validación o generan pruebas unitarias automáticamente. |
+| `ChunkWithoutID` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: index.d.ts |
+| `Core` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: core.ts |
+| `DEFAULT_DEV_DATA_LEVEL` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: log.ts |
+| `DevDataSqliteDb` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: devdataSqlite.ts |
+| `LineStream` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: util.ts |
+| `autocompleteCachePromise` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: CompletionProvider.ts |
+| `class` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: index.ts |
+| `initFilename` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: initPrompt.ts |
+| `DEFAULT_PROMPTS_FOLDER_V1` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: index.ts |
+| `FIRST_TIME_DEFAULT_PROMPT_FILE` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: createNewPromptFile.ts |
+| `INFINITE_STREAM_SAFETY` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: recursiveStream.ts |
+| `constructEditPrompt` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: streamDiffLines.ts |
+| `testIde` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: fixtures.ts |
+| `rifWithContentsToContextItem` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: util.ts |
+| `EmbeddingsCacheChunk` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: interface.ts |
+| `DEFAULT_SECURITY_IGNORE_FILETYPES` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: ignore.ts |
+| `LanceDbIndex` | Core | Módulo de copiloto o contexto en core/ | Ver/Importar: LanceDbIndex.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta arquitectura para construir su propio Copiloto empresarial seguro y personalizado).*
 
 ---
 
