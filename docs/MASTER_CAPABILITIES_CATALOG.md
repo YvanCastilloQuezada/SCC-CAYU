@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Arize Phoenix** | ✅ Discovered & Deep-Scanned | Python Observability Platform | Macro: 3, Micro: 17 | Visualización de trazas, evaluación LLM y experimentación |
+
 | **Giskard** | ✅ Discovered & Deep-Scanned | Python Security Framework | Macro: 3, Micro: 0 | Escaneo de vulnerabilidades, Red Teaming y gates de CI/CD |
 
 | **OpenDevin** | ✅ Discovered & Deep-Scanned | Python Autonomous Agent | Macro: 3, Micro: 0 | Ejecución en sandbox, bucle de acción autónomo y manipulación de FS |
@@ -1457,6 +1459,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `CI/CD Quality Gates Integration` | Feature | Integración nativa con pipelines de CI/CD para bloquear despliegues si el modelo no cumple con los umbrales de calidad y seguridad definidos. | CAYU configura gates automáticos que fallan la build si Giskard detecta regresiones en la seguridad o el rendimiento del modelo. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este framework para auditar proactivamente la seguridad de sus agentes).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Arize Phoenix
+- **Repositorio Oficial:** [Arize-ai/phoenix](https://github.com/Arize-ai/phoenix)
+- **Ubicación Local:** `~/.local/share/phoenix`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `LLM Tracing & Visualization` | Core | Interfaz visual interactiva para inspeccionar trazas, spans y metadatos de ejecuciones de LLMs y agentes. | CAYU exporta sus trazas a Phoenix para permitir a los desarrolladores depurar visualmente flujos de agentes complejos. |
+| `Automated LLM Evaluation` | Feature | Evaluadores integrados (ej. alucinación, toxicidad, relevancia) que se ejecutan sobre conjuntos de datos de trazas. | CAYU ejecuta estas evaluaciones periódicamente para detectar degradación en la calidad de las respuestas de los agentes. |
+| `Dataset Curation & Experiment Tracking` | Feature | Gestión de datasets de prompts/respuestas y seguimiento de experimentos para comparar el rendimiento de diferentes versiones de modelos o prompts. | CAYU utiliza esta capacidad para realizar pruebas A/B y seleccionar la configuración óptima antes del despliegue. |
+| `detached_otel_context` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: tracers.py |
+| `PhoenixException` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: exceptions.py |
+| `aults` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: config.py |
+| `SessionAggregate` | Src/phoenix | Single source for per-session aggregate SQL. Every session metric (``num_traces``, token totals, co | Ver/Importar: session_aggregates.py |
+| `_is_retryable_span_error` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: bulk_inserter.py |
+| `printif` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: migrate.py |
+| `_status_in` | Src/phoenix | Work-unit status vocabulary and the schema predicates derived from it. This module imports nothing  | Ver/Importar: eval_work.py |
+| `Facilitator` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: facilitator.py |
+| `TraceAggregate` | Src/phoenix | Single source for per-trace aggregate SQL. | Ver/Importar: trace_aggregates.py |
+| `_apply_pragmas` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: engines.py |
+| `AULT_LISTED_PROJECT_KINDS` | Src/phoenix | Project-kind names and lifecycle SQL predicates shared by models, queries, and services. This modul | Ver/Importar: lifecycle.py |
+| `SupportedSQLDialect` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: helpers.py |
+| `SubValues` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: models.py |
+| `AULT_PROJECT_TRACE_RETENTION_POLICY_ID` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: constants.py |
+| `PhoenixJSONFormatter` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: _formatter.py |
+| `_TerminalQueueHandler` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: _config.py |
+| `get_project_name` | Src/phoenix | Módulo de observabilidad o evaluación en src/phoenix/ | Ver/Importar: project.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para la depuración visual y el monitoreo de calidad de sus agentes).*
 
 ---
 
