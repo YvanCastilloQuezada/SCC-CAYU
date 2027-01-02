@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **LangGraph** | ✅ Discovered & Deep-Scanned | Python Orchestration | Macro: 3, Micro: 17 | Grafos con estado, HITL y bucles de auto-corrección |
+
 | **LiteLLM** | ✅ Discovered & Deep-Scanned | Python Proxy/Router | Macro: 3, Micro: 17 | Enrutamiento inteligente, fallbacks y control de costos |
 
 | **CAYU Utility & Bootstrap Toolkit** | ✅ Native Core Verified | Native Scripts (Python/Bash) | Macro: 3, Micro: 7 | Bootstrap, benchmarking y gestión de hallazgos de auditoría |
@@ -1155,6 +1157,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `PythonHost` | Litellm | ``PythonHost``: what the router core reaches outside itself, served from the litellm package. The c | Ver/Importar: router_python_host.py |
 | `SchedulerCacheKeys` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: scheduler.py |
 | `RateLimitErrorCategory` | Litellm | Módulo de enrutamiento en litellm/ | Ver/Importar: exceptions.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: LangGraph
+- **Repositorio Oficial:** [langchain-ai/langgraph](https://github.com/langchain-ai/langgraph)
+- **Ubicación Local:** `~/.local/share/langgraph`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Potenciación Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Stateful Graph Execution` | Core | Orquestación de flujos de trabajo complejos donde el estado (memoria, variables) se mantiene y actualiza a través de múltiples nodos y agentes. | CAYU utiliza esto para que el Project Director coordine tareas de varios pasos sin perder el contexto entre ellas. |
+| `Human-in-the-Loop (HITL)` | Feature | Puntos de interrupción (breakpoints) que permiten la revisión y aprobación humana antes de que el agente ejecute acciones críticas o irreversibles. | CAYU pausa la ejecución y solicita aprobación en el cockpit antes de fusionar código o enviar expedientes. |
+| `Cyclic Workflows & Self-Correction` | Feature | Soporte nativo para bucles y ciclos, permitiendo que los agentes evalúen su propio trabajo, detecten errores y se corrijan automáticamente. | CAYU integra este patrón con Agent Lint para crear bucles de 'Generar -> Validar -> Corregir' hasta alcanzar la calidad QCID. |
+| `add_descriptions_to_schema` | Libs | Módulo de orquestación en libs/ | Ver/Importar: generate_schema.py |
+| `LangGraphError` | Libs | Módulo de orquestación en libs/ | Ver/Importar: errors.py |
+| `ines` | Libs | Data models for interacting with the LangGraph API. | Ver/Importar: schema.py |
+| `_ServerRuntimeBase` | Libs | Módulo de orquestación en libs/ | Ver/Importar: runtime.py |
+| `BytesLineDecoder` | Libs | Adapted from httpx_sse to split lines on \n, \r, \r\n per the SSE spec. | Ver/Importar: sse.py |
+| `_ReplayableHarness` | Libs | Public conformance helper for the transport replay contract. Usage: from tests.streaming.asser | Ver/Importar: assert_transport_replays.py |
+| `_base` | Libs | Builders for protocol `Event` payloads used in tests. Mirrors `libs/sdk/src/client/stream/test/even | Ver/Importar: _events.py |
+| `SyncStreamScript` | Libs | Synchronous fake v3 protocol server for sync streaming tests. | Ver/Importar: _sync_fake_server.py |
+| `_AsyncSseByteStream` | Libs | In-process ASGI fake of the v3 protocol endpoints. Mirrors the production endpoints just closely en | Ver/Importar: _fake_server.py |
+| `_get_api_key` | Libs | Shared utility functions for async and sync clients. | Ver/Importar: utilities.py |
+| `LangGraphBetaWarning` | Libs | Custom encryption support for LangGraph. .. warning:: This API is in beta and may change in fut | Ver/Importar: __init__.py |
+| `DecryptResult` | Libs | Encryption and decryption types for LangGraph. This module defines the core types used for custom a | Ver/Importar: types.py |
+| `HttpClient` | Libs | HTTP client for async operations. | Ver/Importar: http.py |
+| `CronClient` | Libs | Async client for managing recurrent runs (cron jobs) in LangGraph. | Ver/Importar: cron.py |
+| `RunsClient` | Libs | Async client for managing runs in LangGraph. | Ver/Importar: runs.py |
+| `InterruptPayload` | Libs | Async thread-centric streaming surface for the v3 protocol. `AsyncThreadStream` is an async context | Ver/Importar: stream.py |
+| `AssistantsClient` | Libs | Async client for managing assistants in LangGraph. | Ver/Importar: assistants.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
