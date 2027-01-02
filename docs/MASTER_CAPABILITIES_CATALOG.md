@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Vercel AI SDK & shadcn/ui** | ✅ Discovered & Deep-Scanned | Typescript UI/UX Framework | Macro: 3, Micro: 17 | Hooks de streaming, validación de esquemas y agnosticismo de proveedor |
+
 | **Flowise** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Orquestación visual, arquitectura de nodos y despliegue API |
 
 | **OpenTelemetry Collector** | ✅ Discovered & Deep-Scanned | GO Telemetry Pipeline | Macro: 3, Micro: 17 | Ingestión unificada, procesamiento y enrutamiento flexible |
@@ -1764,6 +1766,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `ElectricsearchAPI` | Components | Componente o nodo en packages/components/ | Ver: ElasticsearchAPI.credential.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para validar, auditar e integrar flujos de agentes visuales).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Vercel AI SDK & shadcn/ui
+- **Repositorio Oficial:** [vercel/ai](https://github.com/vercel/ai) *(Compañero nativo: shadcn-ui/ui)*
+- **Ubicación Local:** `~/.local/share/vercel-ai-sdk`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Streaming UI Hooks (useChat, useCompletion)` | Core | Hooks de React listos para usar que manejan automáticamente el estado, el streaming de tokens y la gestión de errores en interfaces de chat. | CAYU utiliza estos patrones para generar o interactuar con frontends que muestran respuestas de agentes en tiempo real, mejorando la experiencia de usuario. |
+| `Tool Calling & Zod Schema Validation` | Feature | Integración nativa con esquemas Zod para validar estructuralmente las llamadas a herramientas y las respuestas del LLM antes de renderizarlas. | CAYU combina esto con componentes de shadcn/ui para generar formularios y dashboards validados que reflejan con precisión los datos estructurados del agente. |
+| `Provider Agnostic Architecture` | Feature | API unificada que permite cambiar entre proveedores (OpenAI, Anthropic, modelos locales vía LocalAI/vLLM) sin modificar el código del frontend. | CAYU apunta este SDK a su infraestructura de modelos locales, garantizando que las interfaces de usuario funcionen con soberanía total de datos. |
+| `getRuntimeChunkName` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: tsdown.config.ts |
+| `BROWSER_LIMIT` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: check-bundle-size.ts |
+| `simulateReadableStream` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: index.ts |
+| `ProviderRegistryProvider` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: provider-registry.ts |
+| `name` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: no-such-provider-error.ts |
+| `customProvider` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: custom-provider.ts |
+| `validateCompatibleTools` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: batch.ts |
+| `isStreamingSpeechModel` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: is-streaming-speech-model.ts |
+| `streamSpeech` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: stream-speech.ts |
+| `experimental_generateSpeech` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: index.ts |
+| `originalGenerateCallId` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: generate-speech.ts |
+| `GeneratedAudioFile` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: generated-audio-file.ts |
+| `SpeechResult` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: generate-speech-result.ts |
+| `StreamSpeechResult` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: stream-speech-result.ts |
+| `redactTelemetryCredentials` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: redact-telemetry-credentials.ts |
+| `filterIncludedContext` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: filter-included-context.ts |
+| `TelemetryDispatcher` | Packages/ai | Función o componente en packages/ai/ | Ver/Importar: telemetry.ts |
+
+*(Nota: Este ecosistema permite a CAYU generar, validar e interactuar con interfaces de usuario de nivel mundial, combinando la lógica de streaming con componentes accesibles).*
 
 ---
 
