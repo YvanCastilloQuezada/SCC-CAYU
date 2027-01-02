@@ -353,7 +353,7 @@ def test_specification_worker_executes_tasks_and_reopens_sqlite_but_blocks_incom
             asyncio.run(reopened.aclose())
 
 
-def test_incomplete_specialist_bundle_is_blocked_before_scc_publication_in_real_processes(
+def test_nine_a7_specialists_publish_and_read_back_eleven_drafts_across_independent_processes(
     tmp_path, monkeypatch,
 ):
     import json
@@ -444,26 +444,19 @@ def test_incomplete_specialist_bundle_is_blocked_before_scc_publication_in_real_
     monkeypatch.setenv("SCC_WORKLOAD_MOTOR_ID", motor_id)
     monkeypatch.setenv("SCC_WORKLOAD_TOKEN_AUDIENCE", audience)
 
-    sections = (
-        SpecificationSectionRequest(
-            section_id="functional",
-            title="Functional requirements",
-            description="Define functional requirements with traceable evidence.",
-            agent_id="sdlc.business_analyst",
-            deliverables=("typed functional requirements", "evidence register"),
-            acceptance_criteria=("each requirement has evidence and a testable criterion",),
-            source_refs=("evidence:intake-001",),
-        ),
-        SpecificationSectionRequest(
-            section_id="solution-architecture",
-            title="Solution architecture",
-            description="Define component boundaries and verifiable technical interfaces.",
-            agent_id="sdlc.solution_architect",
-            deliverables=("component architecture", "interface requirements"),
-            acceptance_criteria=("each interface has a verifiable contract",),
-            source_refs=("evidence:intake-001",),
-        ),
+    from operations.specification_service import (
+        A7_SPECIALIST_ARTIFACT_TYPES,
+        assemble_a7_design_package_proposals,
+        build_a7_specialist_section_requests,
+        extract_a7_specialist_artifacts_from_requirements_artifact,
+        publish_design_package_artifacts_from_scc,
     )
+    sections = build_a7_specialist_section_requests()
+    assert len(sections) == 9
+    assert {item.agent_id for item in sections} == {
+        "sdlc.product_manager", "sdlc.ux_ui", "sdlc.solution_architect",
+        "sdlc.security", "sdlc.qa", "sdlc.reliability", "sdlc.devops",
+    }
     context = _context()
     assert context.project_id == project_id
     assert context.request_id == request_id
@@ -482,30 +475,65 @@ def test_incomplete_specialist_bundle_is_blocked_before_scc_publication_in_real_
         worker = harness.start_specification_worker()
         app = build_e2e_app()
         try:
-            with pytest.raises(
-                SpecificationCoordinationError,
-                match="Route A validation failed",
-            ):
-                asyncio.run(
-                    execute_specification_engineering(
-                        app,
-                        plan,
-                        timeout_seconds=30,
-                        poll_interval_seconds=0.05,
-                    )
+            receipt = asyncio.run(
+                execute_specification_engineering(
+                    app, plan, timeout_seconds=60, poll_interval_seconds=0.05,
+                    required_artifact_types=A7_SPECIALIST_ARTIFACT_TYPES,
                 )
+            )
+            assert receipt["scc_design_artifact_persisted"] is True
+            assert receipt["scc_design_artifact_readback_verified"] is True
+            assert receipt["approval_granted"] is False
+            assert receipt["snapshot_created"] is False
+            assert receipt["execution_authorized"] is False
 
-            # Both specialists really ran in the independent CAYU worker. The
-            # incomplete two-section bundle is then rejected before any bundle
-            # or SCC DesignStandard artifact can be published.
             for entry in plan.entries:
-                stored_task = asyncio.run(
-                    app.task_store.load_task(entry.assignment.task_id)
-                )
+                stored_task = asyncio.run(app.task_store.load_task(entry.assignment.task_id))
                 assert stored_task.status is TaskStatus.COMPLETED
                 assert stored_task.result["agent_id"] == entry.agent_id
-                assert stored_task.result["contribution"]["contributor_agent_id"] == entry.agent_id
+                contribution = stored_task.result["contribution"]
+                assert contribution["contributor_agent_id"] == entry.agent_id
+                assert contribution["artifact_type"] == entry.section_id.removeprefix("a7.").upper()
+                assert contribution["artifact_payload"]
                 assert stored_task.result["manifest_digest_sha256"] == entry.manifest.digest_sha256
+
+            from opc_agents.scc_dispatch import SCCDispatchClient
+            scc_client = SCCDispatchClient.from_environment()
+            requirements_artifact = asyncio.run(
+                scc_client.get_design_artifact(receipt["scc_design_artifact_id"])
+            )
+            specialist_artifacts = extract_a7_specialist_artifacts_from_requirements_artifact(
+                requirements_artifact
+            )
+            assert set(specialist_artifacts) == set(A7_SPECIALIST_ARTIFACT_TYPES)
+            proposals = assemble_a7_design_package_proposals(
+                project_id=project_id, request_id=request_id,
+                requirements_artifact=requirements_artifact,
+                specialist_artifacts=specialist_artifacts,
+                review_context={"context_digest_sha256": "a7e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2e2"},
+            )
+            package_receipt = asyncio.run(
+                publish_design_package_artifacts_from_scc(
+                    project_id=project_id, request_id=request_id, route="A",
+                    artifact_proposals=proposals,
+                    evidence_refs=requirements_artifact["evidence_refs"],
+                    scc_design_client=scc_client,
+                )
+            )
+            assert package_receipt["artifact_count"] == 11
+            assert package_receipt["publication_status"] == "DRAFT_COMPLETE_PENDING_INDEPENDENT_REVIEW"
+            assert package_receipt["approval_granted"] is False
+            assert package_receipt["snapshot_created"] is False
+            assert package_receipt["execution_authorized"] is False
+            recovered_types = set()
+            for item in package_receipt["artifacts"]:
+                artifact = asyncio.run(scc_client.get_design_artifact(item["artifact_id"]))
+                assert artifact["project_id"] == project_id
+                assert artifact["artifact_type"] == item["artifact_type"]
+                assert artifact["review_status"] == "DRAFT"
+                assert artifact["content_digest_sha256"] == item["content_digest_sha256"]
+                recovered_types.add(artifact["artifact_type"])
+            assert len(recovered_types) == 11
         finally:
             asyncio.run(app.aclose())
         assert worker.poll() is None
