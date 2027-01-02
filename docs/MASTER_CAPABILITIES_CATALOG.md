@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **n8n** | ✅ Discovered & Deep-Scanned | Typescript Automation Platform | Macro: 3, Micro: 17 | Motor de flujos visuales, ecosistema de nodos y ejecución de código |
+
 | **Open WebUI** | ✅ Discovered & Deep-Scanned | Python/TS Full-Stack Platform | Macro: 3, Micro: 17 | Interfaz unificada, RAG nativo y funciones personalizadas |
 
 | **Vercel AI SDK & shadcn/ui** | ✅ Discovered & Deep-Scanned | Typescript UI/UX Framework | Macro: 3, Micro: 17 | Hooks de streaming, validación de esquemas y agnosticismo de proveedor |
@@ -1836,6 +1838,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `MessageSplit` | Backend/open_webui | Componente o módulo en backend/open_webui/ | Ver: context_compaction.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma como el frontend de élite para toda su infraestructura de modelos locales).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: n8n
+- **Repositorio Oficial:** [n8n-io/n8n](https://github.com/n8n-io/n8n)
+- **Ubicación Local:** `~/.local/share/n8n`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Visual Workflow Automation Engine` | Core | Motor de ejecución de flujos de trabajo basado en nodos, con soporte para lógica condicional, bucles y manejo de errores robusto. | CAYU puede leer, validar y generar archivos JSON de workflows de n8n para auditar y desplegar automatizaciones complejas de forma segura. |
+| `Extensive Node Ecosystem (300+ Integrations)` | Feature | Biblioteca nativa de cientos de nodos pre-construidos para interactuar con APIs, bases de datos, servicios en la nube y herramientas de productividad. | CAYU utiliza estos nodos como bloques de construcción para conectar sus agentes con el mundo exterior (GitHub, Slack, SAP, etc.) sin escribir código de integración desde cero. |
+| `Custom Code & AI Node Execution` | Feature | Capacidad de ejecutar fragmentos de código JavaScript o Python dentro del flujo, incluyendo nodos nativos de IA para procesamiento de lenguaje natural. | CAYU inyecta lógica personalizada o invoca sus propias herramientas nativas (QCID, ArtifactStore) como nodos de código o webhooks dentro de los flujos de n8n. |
+| `originalUserFolder` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: setup-mocks.ts |
+| `mockInstance` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: utils.ts |
+| `IResponseError` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: interfaces.ts |
+| `getExecutePollFunctions` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: node-execute-functions.ts |
+| `CredentialDataError` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: credentials.ts |
+| `DataDeduplicationService` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: data-deduplication-service.ts |
+| `CUSTOM_EXTENSION_ENV` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: constants.ts |
+| `isWebhookHtmlSandboxingDisabled` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: html-sandbox.ts |
+| `EXECUTION_DATA_STORAGE_MODES` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: storage.config.ts |
+| `LoadNodesAndCredentials` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: load-nodes-and-credentials.ts |
+| `InlineBinaryDataService` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: inline-binary-data-service.ts |
+| `NodeTypes` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: node-types.ts |
+| `CredentialTypes` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: credential-types.ts |
+| `CredentialsHelper` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: credentials-helper.ts |
+| `serializeBuffer` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: serialized-buffer.ts |
+| `HITL_CALLBACK_PREFIX` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: hitl-callback-reference.ts |
+| `assertExecutionDataExists` | Packages/core | Componente o nodo en packages/core/ | Ver/Importar: assertions.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para orquestar, auditar y extender automatizaciones híbridas entre agentes de IA y servicios externos).*
 
 ---
 
