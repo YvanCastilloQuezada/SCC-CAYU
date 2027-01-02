@@ -998,7 +998,7 @@ def extract_a7_specialist_artifacts_from_requirements_artifact(
         if artifact_type not in expected:
             raise SpecificationCoordinationError("A7 contribution declares an unsupported specialist artifact type")
         if artifact_type in extracted:
-            raise SpecificationCoordinationError(f"A7 specialist artifact type was produced more than once: {artifact_type}")
+            raise SpecificationCoordinationError(f"duplicate A7 specialist artifact type: {artifact_type}")
         if not isinstance(payload, Mapping):
             raise SpecificationCoordinationError(f"{artifact_type} specialist contribution has no typed artifact_payload")
         extracted[artifact_type] = dict(payload)
