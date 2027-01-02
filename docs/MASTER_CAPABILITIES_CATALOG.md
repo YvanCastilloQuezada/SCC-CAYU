@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Qdrant** | ✅ Discovered & Deep-Scanned | Rust Vector Database | Macro: 3, Micro: 17 | Búsqueda vectorial de alto rendimiento y filtrado por payload |
+
 | **LlamaIndex** | ✅ Discovered & Deep-Scanned | Python Data Framework | Macro: 3, Micro: 17 | Ingestión avanzada, patrones RAG y Data Agents |
 
 | **Microsoft GraphRAG** | ✅ Discovered & Deep-Scanned | Python RAG Framework | Macro: 3, Micro: 6 | Indexación de grafos de conocimiento y consultas globales |
@@ -1326,6 +1328,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `ToolSelection` | Llama-index-core | Módulo de datos o RAG en llama-index-core/ | Ver/Importar: llm.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Qdrant
+- **Repositorio Oficial:** [qdrant/qdrant](https://github.com/qdrant/qdrant)
+- **Ubicación Local:** `~/.local/share/qdrant`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `High-Performance Vector Search` | Core | Motor de búsqueda de similitud de vectores optimizado en Rust, capaz de manejar millones de embeddings con baja latencia. | CAYU utiliza este motor para recuperar fragmentos de expedientes técnicos y normativas de forma instantánea. |
+| `Advanced Payload Filtering` | Feature | Filtrado preciso de resultados de búsqueda basado en metadatos (payload) antes o después de la búsqueda vectorial. | CAYU aplica filtros como 'solo expedientes del año 2024' o 'solo documentos con estado aprobado' para refinar las recuperaciones. |
+| `Hybrid Search (Dense + Sparse)` | Feature | Soporte nativo para búsqueda híbrida que combina embeddings densos (semántica) con vectores dispersos (BM25/lexical) para máxima precisión. | CAYU activa este modo para consultas que requieren coincidencia exacta de términos técnicos además de comprensión semántica. |
+| `Consensus` | Src | How many times a new peer retries joining the cluster through its bootstrap peer. | Ver: consensus.rs |
+| `SnapshotMapping` | Src | Mapping from the `config.json` of a full snapshot unpacked into `unpack_dir` | Ver: snapshots.rs |
+| `actix` | Src | Qdrant (read: quadrant ) is a vector similarity search engine. | Ver: main.rs |
+| `Args` | Src | Path to the segment folder. May be a list | Ver: segment_inspector.rs |
+| `main` | Src | Módulo o API en src/ | Ver: wal_pop.rs |
+| `get_init_file_path` | Src | Creates a file that indicates that the server has been started. | Ver: startup.rs |
+| `main` | Src | Executable to inspect the content of a write ahead log folder (collection OR consensus WAL). | Ver: wal_inspector.rs |
+| `setup_subscribers` | Src | Módulo o API en src/ | Ver: issues_setup.rs |
+| `init_remote_indexing` | Src | Header with the entry point API key. | Ver: remote_indexing.rs |
+| `ServiceConfig` | Src | If specified, qdrant will serve a separate service for `/metrics` on this port. | Ver: settings.rs |
+| `actix` | Src | Módulo o API en src/ | Ver: schema_generator.rs |
+| `TelemetryReporter` | Src | Módulo o API en src/ | Ver: telemetry_reporting.rs |
+| `load_tls_client_config` | Src | Load client TLS configuration. | Ver: helpers.rs |
+| `HealthChecker` | Src | Cluster commit as seen by the other peers | Ver: health.rs |
+| `audit` | Src | Módulo o API en src/ | Ver: mod.rs |
+| `UncheckedTocProvider` | Src | Trait for different ways of providing something with `toc` that may do additional checks eg. for Str | Ver: strict_mode.rs |
+| `LogWindow` | Src | Range of entry indices a peer's log covers. | Ver: consensus_lag.rs |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU interactúa con esta base de datos a través de su cliente Python o API REST).*
 
 ---
 
