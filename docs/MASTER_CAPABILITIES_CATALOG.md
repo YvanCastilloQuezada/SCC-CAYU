@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **CrewAI** | ✅ Discovered & Deep-Scanned | Python Multi-Agent Framework | Macro: 3, Micro: 0 | Definición por roles, procesos secuenciales y agregación de salidas |
+
 | **Microsoft AutoGen** | ✅ Discovered & Deep-Scanned | Python Multi-Agent Framework | Macro: 3, Micro: 0 | Conversación multi-agente, debate y GroupChat |
 
 | **MemGPT** | ✅ Discovered & Deep-Scanned | Python Memory Framework | Macro: 3, Micro: 0 | Memoria jerárquica, auto-edición y almacenamiento archival |
@@ -1398,6 +1400,23 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `Conversable Agent Framework` | Core | Marco de trabajo para crear agentes que pueden conversar entre sí, usar herramientas y mantener estado a través de mensajes. | CAYU despliega estos agentes para dividir tareas complejas en sub-tareas manejadas por especialistas. |
 | `Group Chat & Debate Patterns` | Feature | Patrones nativos para orquestar conversaciones grupales donde múltiples agentes debaten, revisan y refinan soluciones antes de finalizarlas. | CAYU utiliza GroupChatManager para facilitar revisiones de código o validación de expedientes entre un agente escritor y un agente auditor. |
 | `Human-in-the-Loop (HITL) Integration` | Feature | Mecanismos integrados para pausar la conversación multi-agente y solicitar entrada o aprobación humana. | CAYU interrumpe el flujo de AutoGen cuando se requiere una decisión de negocio o una aprobación de seguridad crítica. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: CrewAI
+- **Repositorio Oficial:** [joaomdmoura/crewai](https://github.com/joaomdmoura/crewai)
+- **Ubicación Local:** `~/.local/share/crewai`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Role-Based Agent Definition` | Core | Creación de agentes con roles, objetivos y 'backstories' específicos, lo que mejora la calidad y el enfoque de sus respuestas. | CAYU define equipos especializados (ej. 'Auditor de Seguridad', 'Redactor Técnico') para abordar tareas complejas con perspectiva experta. |
+| `Sequential & Hierarchical Processes` | Feature | Orquestación de tareas en flujos de trabajo secuenciales (una tras otra) o jerárquicos (un agente gerente delega a otros). | CAYU utiliza procesos secuenciales para flujos de 'Investigación -> Redacción -> Revisión' garantizando un orden lógico y controlado. |
+| `Crew Output Aggregation` | Feature | Consolidación automática de los resultados de múltiples agentes y tareas en un único entregable cohesivo y estructurado. | CAYU recopila la salida final del 'Crew' para generar el expediente técnico o el informe de impacto final. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
