@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Extension Conformance & Dependency Boundaries** | ✅ Native Core Verified | Native Documentation/Policy | Macro: 3, Micro: 17 | Política de conformidad y límites de dependencia (Exp. 79) |
+
 | **Local Model & Provider Controls** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | Catálogo de capacidad, presupuestos de contexto y controles de salida |
 
 | **CAYU ArtifactStore & QCID Evidence** | ✅ Native Core Verified | Native Python Module | Macro: 3, Micro: 0 | ArtifactStore y registro de evidencia QCID canónica |
@@ -963,6 +965,44 @@ Status` | Docs | Procedimiento operativo en docs/ | Consultar en: docs/SCC-GOVER
 | `Gemma Context Budgeting` | Feature | Configuración verificada de presupuestos de contexto y límites de salida (output caps) específicos para el modelo Gemma. | CAYU utiliza estos parámetros para optimizar el rendimiento y evitar desbordamientos de memoria en ejecuciones locales. |
 
 *(Nota: Estas son capacidades nativas del core. CAYU las importa directamente del código base).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Extension Conformance & Dependency Boundaries
+- **Repositorio Oficial:** [YvanCastilloQuezada/SCC-CAYU (Native)](https://github.com/YvanCastilloQuezada/SCC-CAYU (Native))
+- **Ubicación Local:** `./` (Raíz del proyecto SCC-CAYU)
+- **Estado:** ✅ Native Core Verified (Evidencia: EXTENSION_CONFORMANCE_POLICY.md, SCC_CAYU_DEPENDENCY_BOUNDARIES.md)
+
+### Capacidades Registradas (Escaneo Profundo Interno)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Extension Conformance Policy` | Core | Requisitos versionados de admisión y conformidad que toda extensión o plugin debe cumplir para ser integrado en el ecosistema. | CAYU valida que cualquier nuevo módulo cumpla con esta política antes de permitir su carga o ejecución. |
+| `Dependency Boundaries Definition` | Feature | Definición estricta de los límites de autoridad, llamadas permitidas y persistencia de datos entre componentes del sistema. | CAYU utiliza estas reglas para bloquear intentos de acceso no autorizado o violaciones de aislamiento entre módulos. |
+| `World-Class Engineering Roadmap` | Feature | Hoja de ruta integrada con reglas de secuencia y evidencia para mantener el estándar de ingeniería de clase mundial. | CAYU consulta este documento para alinear las nuevas funcionalidades con los objetivos arquitectónicos a largo plazo. |
+| `P9` | Docs | boundary; it does not claim that live integration exists. | Consultar en: docs/P9_COCKPIT_AUTHENTICATED_READ_ONLY_CONTRACT.md |
+| `SCC` | Docs | boundary. | Consultar en: docs/WORLD_CLASS_HARDENING_REPORT.md |
+| `Extension Conformance Policy` | Docs | conformance remains required. | Consultar en: docs/EXTENSION_CONFORMANCE_POLICY.md |
+| `D3-D` | Docs | boundary. | Consultar en: docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md |
+| `P3` | Docs | Política o límite definido en docs/ | Consultar en: docs/P3_NATIVE_IMPACT_ASSESSMENT.md |
+| `SCC-CAYU Cockpit` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC_CAYU_COCKPIT_LIFECYCLE_OBSERVABILITY.md |
+| `Contrato de Especificaci` | Docs | Reglas de negocio (`RN-. | Consultar en: docs/SRS_REQUIREMENTS_GOVERNANCE_CONTRACT.md |
+| `SCC resource-scoped decision persistence foundation
+
+Date` | Docs | boundary. | Consultar en: docs/SCC-RESOURCE-DECISIONS-FOUNDATION.md |
+| `SCC-CAYU` | Docs | límites que falten. | Consultar en: docs/PROGRAM_P1_P10_WORLD_CLASS_EXCELLENCE.md |
+| `P4` | Docs | conformance contracts. | Consultar en: docs/P4_P10_IMPLEMENTATION_RECONCILIATION.md |
+| `SCC governance decision service boundary
+
+Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-GOVERNANCE-DECISION-SERVICE.md |
+| `Route A` | Docs | Política o límite definido en docs/ | Consultar en: docs/ROUTE-A-PHASE-CONTRACT-MAPPING.md |
+| `Security and deployment boundary` | Docs | boundary. | Consultar en: docs/SECURITY.md |
+| `D3-D` | Docs | boundary; no productive provider or approval endpoint is enabled. | Consultar en: docs/D3-D-FIELD-PROVENANCE-MATRIX.md |
+| `Matriz t` | Docs | Regla de Oro de SCC (integración nativa vía `McpServerSpec` + `connect_mcp_toolset`, cero motores pa | Consultar en: docs/OPENCODE-23-CAPABILITIES-CONNECTION-MATRIX.md |
+| `SCC-CAYU` | Docs | boundary plus an injected trusted principal resolver. | Consultar en: docs/DESIGN_STANDARD_ENFORCEMENT.md |
+| `SCC-CAYU opportunity worker` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC_CAYU_OPPORTUNITY_WORKER.md |
+
+*(Nota: Estas son políticas y límites arquitectónicos nativos. CAYU los aplica para mantener la integridad del ecosistema).*
 
 ---
 
