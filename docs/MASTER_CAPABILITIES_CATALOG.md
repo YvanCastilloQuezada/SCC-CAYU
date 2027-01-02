@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **LocalAI** | ✅ Discovered & Deep-Scanned | GO Inference Engine | Macro: 3, Micro: 17 | API compatible con OpenAI, multi-modelo y RAG local |
+
 | **Portkey** | ✅ Discovered & Deep-Scanned | Python AI Gateway | Macro: 3, Micro: 0 | Gestión de prompts, enrutamiento inteligente y observabilidad |
 
 | **Continue** | ✅ Discovered & Deep-Scanned | Typescript Copilot Extension | Macro: 3, Micro: 17 | Modelos locales, proveedores de contexto y comandos personalizados |
@@ -1584,6 +1586,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `Unified Observability & Analytics` | Feature | Panel unificado que rastrea métricas detalladas de cada llamada a LLM, incluyendo latencia, tokens, costos y calificaciones de calidad. | CAYU exporta sus trazas a Portkey para obtener visibilidad completa del rendimiento y costo de su ecosistema de agentes en tiempo real. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este gateway para centralizar y optimizar todas sus interacciones con modelos de lenguaje).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: LocalAI
+- **Repositorio Oficial:** [mudler/LocalAI](https://github.com/mudler/LocalAI)
+- **Ubicación Local:** `~/.local/share/localai`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `OpenAI API Drop-in Replacement` | Core | Compatibilidad total con la API de OpenAI, permitiendo que cualquier aplicación o agente cambie de proveedor cloud a local sin modificar una sola línea de código. | CAYU apunta sus clientes de LiteLLM o LangChain a este endpoint local para garantizar la soberanía de datos y la continuidad operativa. |
+| `Multi-Model & Multi-Backend Support` | Feature | Ejecución simultánea de diversos modelos open-source (Llama, Gemma, Mistral) y tareas (texto, audio/Whisper, imágenes) utilizando backends optimizados como llama.cpp. | CAYU despliega diferentes modelos según la tarea: uno pequeño y rápido para clasificación, y uno grande para razonamiento complejo, todo en la misma infraestructura. |
+| `Local RAG & Function Calling` | Feature | Soporte nativo integrado para pipelines de RAG local y ejecución de herramientas (function calling) sin depender de servicios externos. | CAYU utiliza estas capacidades para procesar expedientes técnicos sensibles manteniendo los embeddings y la inferencia 100% dentro del perímetro de seguridad. |
+| `Level` | Core | Package privacy carries the incognito level of a request. | Ver: privacy.go |
+| `addonPinSweepEvery` | Core | SPDX-License-Identifier: MIT | Ver: addon_pins.go |
+| `userMintMu` | Core | userMintMu makes the limit checks and the mint of a user invite one step on | Ver: p2pnet_users.go |
+| `preloadModelByName` | Core | preloadModelByName is a seam over backend.PreloadModelByName so tests can | Ver: failover.go |
+| `addonToolBackend` | Core | SPDX-License-Identifier: MIT | Ver: addon_gateway.go |
+| `singleMachineRevisions` | Core | singleMachineRevisions is the revision lifecycle of an instance that is not | Ver: worker_pool_revisions.go |
+| `autoRunActor` | Core | The automatic update passes (backends and library backends in the update | Ver: auto_runs.go |
+| `deviceSessionPath` | Core | deviceSessionPath exchanges the credential of a paired sign-in device for a | Ver: p2pnet_signin.go |
+| `chooseHelperModel` | Core | chooseHelperModel returns the model a media tool uses: the one the setting | Ver: studio_media.go |
+| `libraryOwner` | Core | SPDX-License-Identifier: MIT | Ver: library_owner.go |
+| `studioAssistant` | Core | studioAssistant gives the chats the LocalAI assistant. It looks the holder up | Ver: studio_assistant.go |
+| `redeemPath` | Core | redeemPath is the one route an unpaired peer may call, over P2P only. | Ver: p2pnet.go |
+| `lazyScorer` | Core | adapterConfig resolves a model name to its runtime ModelConfig, or nil when | Ver: router_factories.go |
+| `elsewhere` | Core | StudioTriggers returns the trigger host of the chats, or nil when it could | Ver: studio_triggers.go |
+| `externalAtNetwork` | Core | studioModelReach is the serving chain of a chat's model, with the external | Ver: studio_reach.go |
+| `studioMaxFileSize` | Core | studioMaxFileSize limits one file of a workspace. | Ver: studio_files.go |
+| `modelSearchKey` | Core | modelSearchKey is the key of the list of sources a person turned off, among | Ver: modelsearch_sources.go |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este motor para garantizar la soberanía, privacidad y control total sobre la inferencia de IA).*
 
 ---
 
