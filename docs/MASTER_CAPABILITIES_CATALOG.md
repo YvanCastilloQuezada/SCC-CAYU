@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Storybook** | ✅ Discovered & Deep-Scanned | Typescript UI Development Env | Macro: 3, Micro: 17 | Desarrollo aislado, pruebas de accesibilidad y documentación viva |
+
 | **Budibase** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Generación rápida de CRUD, base de datos interna y automatizaciones |
 
 | **ToolJet** | ✅ Discovered & Deep-Scanned | Typescript Low-Code Platform | Macro: 3, Micro: 17 | Constructor ligero MIT, integraciones amplias y ejecución de código |
@@ -2081,6 +2083,40 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `automationSchema` | Packages/builder | Componente o módulo en packages/builder/ | Ver/Importar: automationFixtures.ts |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza esta plataforma para construir herramientas internas de gestión de datos de forma rápida y conectada).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Storybook
+- **Repositorio Oficial:** [storybookjs/storybook](https://github.com/storybookjs/storybook)
+- **Ubicación Local:** `~/.local/share/storybook`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Isolated Component Development` | Core | Entorno de desarrollo que permite construir y visualizar componentes de UI (React, Vue, Angular, etc.) de forma aislada, independientemente de la lógica de la aplicación. | CAYU utiliza Storybook para generar y previsualizar componentes de interfaz antes de integrarlos en el frontend principal, garantizando robustez. |
+| `Visual & Accessibility (a11y) Testing` | Feature | Addons nativos para probar estados visuales (hover, loading, error) y verificar el cumplimiento de estándares de accesibilidad web (WCAG) automáticamente. | CAYU ejecuta pruebas de accesibilidad en cada componente generado para asegurar que las interfaces sean inclusivas y cumplan con normativas de calidad. |
+| `Living Documentation & Design Systems` | Feature | Generación automática de documentación interactiva a partir de los archivos de historias (.stories), sirviendo como fuente única de verdad para sistemas de diseño. | CAYU mantiene un catálogo vivo de componentes reutilizables (botones, tablas, formularios) que los agentes pueden consultar y ensamblar. |
+| `mockEntries` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: build-config.ts |
+| `resolveManifestFile` | Code/lib | * Development harness: the docs tools of this package over a stdio transport, which is easier to *  | Ver/Importar: bin.ts |
+| `CompodocExtractOptions` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: browser.ts |
+| `Method` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: compodoc-types.ts |
+| `CompodocParsingLogger` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: extract-arg-types.ts |
+| `StorybookIdField` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: types.ts |
+| `StorybookMcpHandlerOptions` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: index.ts |
+| `toSourceManifests` | Code/lib | * The package's published multi-source manifest API. * * The docs tools no longer go through this  | Ver/Importar: multi-source-manifests.ts |
+| `errorToMCPContent` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: error-to-mcp-content.ts |
+| `LIST_TOOL_NAME` | Code/lib | * Registers the docs tools of a hosted Storybook from the shared core toolset. * * Everything an M | Ver/Importar: register.ts |
+| `marketplaceRoot` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: validate-marketplace.ts |
+| `configPath` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: remove-plugin.ts |
+| `packageRoot` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: render-codex-skills.ts |
+| `renderCodexSkill` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: codex-skill.ts |
+| `Violation` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: types.ts |
+| `DeclaredDefaultOmission` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: expect-current-or-better.ts |
+| `LEGACY_MANIFEST_RUNTIME_SCALARS` | Code/lib | Módulo o addon en code/lib/ | Ver/Importar: argtypes.ts |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza Storybook como el estándar de oro para garantizar la calidad visual y de accesibilidad de sus componentes UI).*
 
 ---
 
