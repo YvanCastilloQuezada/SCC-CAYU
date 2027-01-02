@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **vLLM** | ✅ Discovered & Deep-Scanned | Python Inference Engine | Macro: 3, Micro: 17 | PagedAttention, continuous batching y API compatible con OpenAI |
+
 | **Guardrails AI** | ✅ Discovered & Deep-Scanned | Python Validation Framework | Macro: 3, Micro: 17 | Validación estructural, detección de alucinaciones y auto-corrección |
 
 | **LocalAI** | ✅ Discovered & Deep-Scanned | GO Inference Engine | Macro: 3, Micro: 17 | API compatible con OpenAI, multi-modelo y RAG local |
@@ -1656,6 +1658,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `get_decimal_places` | Guardrails | Validador o módulo en guardrails/ | Ver/Importar: generator.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este framework como puerta de enlace obligatoria antes de persistir cualquier dato generado por IA).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: vLLM
+- **Repositorio Oficial:** [vllm-project/vllm](https://github.com/vllm-project/vllm)
+- **Ubicación Local:** `~/.local/share/vllm`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `PagedAttention & Continuous Batching` | Core | Algoritmos de gestión de memoria y programación de requests que maximizan el throughput y minimizan la latencia en la generación de tokens. | CAYU utiliza este motor para servir múltiples solicitudes de agentes simultáneamente con una eficiencia de memoria óptima. |
+| `OpenAI-Compatible API Server` | Feature | Servidor HTTP integrado que expone un endpoint idéntico al de OpenAI, facilitando la integración con cualquier cliente o framework (LiteLLM, LangChain, etc.). | CAYU apunta sus agentes a este servidor local para obtener respuestas de modelos open-source con la misma interfaz que los proveedores cloud. |
+| `Broad Model Architecture Support` | Feature | Soporte nativo y optimizado para una amplia gama de arquitecturas de modelos (Llama, Gemma, Mistral, Qwen, etc.) y técnicas como speculative decoding. | CAYU despliega el modelo específico más adecuado para cada tarea (ej. Gemma para razonamiento rápido, Llama-3 para tareas complejas) sin cambiar la infraestructura base. |
+| `NanRepr` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: scalar_type.py |
+| `BatchDescriptor` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: forward_context.py |
+| `_get_module_info` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: model_inspection.py |
+| `run` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: collect_env.py |
+| `HTTPResponseSizeExceededError` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: connections.py |
+| `create_fp4_scale_tensor` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: _custom_ops.py |
+| `mla_decode_kvcache_cpu` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: _cpu_ops.py |
+| `get_default_cache_root` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: envs.py |
+| `_verify_num_sequences` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: sampling_params.py |
+| `Logprob` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: logprobs.py |
+| `LateInteractionParams` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: pooling_params.py |
+| `VLLMError` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: exceptions.py |
+| `RequestError` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: outputs.py |
+| `_is_fp8_e4m3_tensor` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: _aiter_ops.py |
+| `_gemma_rms_norm_impl` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: _xpu_ops.py |
+| `_VllmLogRecordFactory` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: logger.py |
+| `_get_torch_root` | Vllm | Módulo de inferencia o motor en vllm/ | Ver/Importar: env_override.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este motor para garantizar la máxima velocidad y eficiencia en la inferencia de modelos locales).*
 
 ---
 
