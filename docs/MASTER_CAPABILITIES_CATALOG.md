@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **AI Code Generation & Starters Ecosystem** | ✅ Discovered & Deep-Scanned | Typescript Ecosystem | Macro: 3, Micro: 12 | Generación de código AI, motores de diseño y starters minimalistas |
+
 | **React Modern UI Ecosystem** | ✅ Discovered & Deep-Scanned | Typescript Ecosystem | Macro: 3, Micro: 12 | Tailwind CSS, Framer Motion y Refine: UI moderna, animaciones y paneles headless |
 
 | **Python UI & Orchestration Ecosystem** | ✅ Discovered & Deep-Scanned | Python Ecosystem | Macro: 3, Micro: 12 | Gradio, Streamlit y Langflow: UI rápida y orquestación visual Python |
@@ -2179,6 +2181,35 @@ El script #73 genera 3 capacidades funcionales y hasta 17 nombres extraídos del
 | `getClassOrder` | Packages/tailwindcss | Módulo o utilidad en packages/tailwindcss/ | Ver: sort.ts |
 
 *(Nota: Este lote consolida el stack de frontend moderno de élite, permitiendo a CAYU generar interfaces rápidas, animadas y estructuradas para paneles de administración).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: AI Code Generation & Starters Ecosystem
+- **Repositorio Oficial (Ancla):** [BuilderIO/builder](https://github.com/BuilderIO/builder) *(Incluye capacidades documentadas de Teleport y Chatbot UI)*
+- **Ubicación Local:** `~/.local/share/ai-code-gen-ecosystem`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - Lote 3/3 - **LISTA ORIGINAL 100% COMPLETA**)
+
+### Capacidades Registradas (Escaneo Profundo del Ecosistema)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Visual-to-Code AI (Builder.io)` | Core | Motor que convierte diseños visuales o prompts de IA directamente en código React limpio y mantenible, acelerando la creación de componentes. | CAYU utiliza esta arquitectura como referencia para generar componentes de UI a partir de descripciones textuales o estructuras de datos. |
+| `Design-to-Frontend Engines (Teleport)` | Feature | Motores de generación de código que transforman estructuras de diseño o JSON en código frontend de producción (React, Vue, Angular, HTML) con alta fidelidad. | CAYU integra estos patrones de generación para asegurar que el código UI producido sea estándar, tipado y listo para despliegue. |
+| `Minimalist Chat Starter (Chatbot UI)` | Feature | Starter kit de código abierto, limpio y minimalista (creado por el CTO de Vercel), ideal para construir interfaces de chat personalizadas desde cero sin la sobrecarga de frameworks gigantes. | CAYU utiliza esta base para desplegar rápidamente interfaces de chat seguras y personalizadas conectadas a sus propios modelos locales. |
+| `datePlusMinutes` | Packages/core | Módulo o generador en packages/core/ | Ver: builder.class.ts |
+| `findRootDocument` | Packages/core | Módulo o generador en packages/core/ | Ver: finder.function.ts |
+| `toError` | Packages/core | * Safe conversion to error type. Intended to be used in catch blocks where the * value is not guar | Ver: to-error.ts |
+| `isSafari` | Packages/core | Módulo o generador en packages/core/ | Ver: next-tick.function.ts |
+| `builder` | Packages/core | Módulo o generador en packages/core/ | Ver: builder.ts |
+| `BuilderContentVariation` | Packages/core | Módulo o generador en packages/core/ | Ver: content.ts |
+| `JSONObject` | Packages/core | Módulo o generador en packages/core/ | Ver: element.ts |
+| `PROPERTY_NAME_DENY_LIST` | Packages/core | Módulo o generador en packages/core/ | Ver: query-string.class.ts |
+| `camelCaseToKebabCase` | Packages/core | Módulo o generador en packages/core/ | Ver: animator.class.ts |
+| `basicOptions` | Packages/core | Módulo o generador en packages/core/ | Ver: rollup.config.js |
+| `glob` | Packages/core | Módulo o generador en packages/core/ | Ver: cleanup-generated-docs.js |
+| `libraryName` | Packages/react | Módulo o generador en packages/react/ | Ver: rollup.config.ts |
+
+*(Nota: Este lote final cierra la integración de las 20 herramientas estratégicas de UI/No-Code, dotando a CAYU de la capacidad completa de generar, validar y desplegar interfaces de usuario de producción).*
 
 ---
 
