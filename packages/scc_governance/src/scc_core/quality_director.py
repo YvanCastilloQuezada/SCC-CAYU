@@ -290,6 +290,98 @@ class QualityDirectorStore:
                           item.assessor_id, item.created_at))
         return item
 
+    def record_reconciled_execution_assessment(
+        self, *, intent_id: str, lifecycle_stage: str,
+        assessor_id: str, lifecycle_stage_id: str | None = None,
+    ) -> QualityAssessment:
+        """Create QCID assessment only from SCC's durable reconciled proof.
+
+        The caller supplies an intent reference and assessor identity, never an
+        artifact digest or evidence payload. Project scope, artifact reference
+        and digest are derived from the canonical settled execution records.
+        """
+        from .budget_ledger import BudgetLedger
+
+        intent = _text(intent_id, "intent_id")
+        stage = _text(lifecycle_stage, "lifecycle_stage")
+        assessor = _text(assessor_id, "assessor_id")
+        canonical_stage_id = (
+            require_lifecycle_stage_id(lifecycle_stage_id)
+            if lifecycle_stage_id is not None else None
+        )
+        proof = BudgetLedger(self.database).get_verified_execution_proof(intent)
+        project = _text(proof["project_id"], "project_id")
+        artifact_ref = f"cayu-evidence:{intent}"
+        proof_digest = proof["evidence_digest"]
+        if isinstance(proof_digest, str) and proof_digest.startswith("sha256:"):
+            proof_digest = proof_digest.removeprefix("sha256:")
+        if not isinstance(proof_digest, str) or len(proof_digest) != 64 or any(
+            char not in "0123456789abcdef" for char in proof_digest
+        ):
+            raise ConflictError("Reconciled execution proof has an invalid evidence digest")
+        digest = proof_digest
+        with closing(self._connect()) as conn:
+            # Serialize retries from independent SCC API workers. The identity
+            # of a reconciled assessment is the durable execution evidence plus
+            # its canonical lifecycle stage, not a client-generated request ID.
+            conn.execute("BEGIN IMMEDIATE")
+            try:
+                if not conn.execute(
+                    "SELECT 1 FROM projects WHERE project_id=?", (project,)
+                ).fetchone():
+                    raise NotFoundError("Project not found")
+                existing_rows = conn.execute(
+                    """SELECT assessment_id,project_id,lifecycle_stage,
+                              lifecycle_stage_id,artifact_ref,artifact_digest,
+                              assessor_id,created_at
+                       FROM qcid_assessments
+                       WHERE project_id=? AND artifact_ref=?
+                         AND COALESCE(lifecycle_stage_id,'')=COALESCE(?,'')
+                         AND (? IS NOT NULL OR lifecycle_stage=?)
+                       ORDER BY created_at,assessment_id""",
+                    (project, artifact_ref, canonical_stage_id,
+                     canonical_stage_id, stage),
+                ).fetchall()
+                if len(existing_rows) > 1:
+                    raise ConflictError(
+                        "Duplicate reconciled QCID assessments already exist for this execution stage"
+                    )
+                if existing_rows:
+                    row = existing_rows[0]
+                    exact_replay = (
+                        row["artifact_digest"] == digest
+                        and row["assessor_id"] == assessor
+                    )
+                    if not exact_replay:
+                        raise ConflictError(
+                            "Reconciled QCID assessment replay conflicts with persisted evidence or assessor"
+                        )
+                    item = QualityAssessment(
+                        row["assessment_id"], row["project_id"],
+                        row["lifecycle_stage"], row["artifact_ref"],
+                        row["artifact_digest"], row["assessor_id"],
+                        row["created_at"], row["lifecycle_stage_id"],
+                    )
+                else:
+                    item = QualityAssessment(
+                        new_id("qca"), project, stage, artifact_ref, digest,
+                        assessor, utc_now(), canonical_stage_id,
+                    )
+                    conn.execute(
+                        """INSERT INTO qcid_assessments
+                           (assessment_id,project_id,lifecycle_stage,lifecycle_stage_id,
+                            artifact_ref,artifact_digest,assessor_id,created_at)
+                           VALUES(?,?,?,?,?,?,?,?)""",
+                        (item.assessment_id, item.project_id, item.lifecycle_stage,
+                         item.lifecycle_stage_id, item.artifact_ref, item.artifact_digest,
+                         item.assessor_id, item.created_at),
+                    )
+                conn.commit()
+            except Exception:
+                conn.rollback()
+                raise
+        return item
+
     def add_finding(self, *, assessment_id: str, severity: str, category: str,
                     description: str, evidence_ref: str) -> QualityFinding:
         severity = _text(severity, "severity").upper()
@@ -337,6 +429,49 @@ class QualityDirectorStore:
             except sqlite3.IntegrityError as exc:
                 raise ConflictError("Verifier has already verified this assessment") from exc
         return verification_id
+
+    def require_independent_pass(
+        self, *, assessment_id: str, project_id: str, artifact_ref: str,
+        artifact_digest: str, verifier_id: str,
+    ) -> dict[str, str]:
+        """Return the exact QCID PASS record only when all scope fields match.
+
+        This is a read-only acceptance guard. It does not create or modify
+        assessments, findings, verifications, or gate decisions.
+        """
+        assessment = _text(assessment_id, "assessment_id")
+        project = _text(project_id, "project_id")
+        ref = _text(artifact_ref, "artifact_ref")
+        digest = _text(artifact_digest, "artifact_digest")
+        verifier = _text(verifier_id, "verifier_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT a.assessment_id,a.project_id,a.artifact_ref,
+                          a.artifact_digest,a.assessor_id,v.verifier_id,
+                          v.result,v.verification_id
+                   FROM qcid_assessments a
+                   JOIN qcid_verifications v ON v.assessment_id=a.assessment_id
+                   WHERE a.assessment_id=? AND a.project_id=?
+                     AND a.artifact_ref=? AND a.artifact_digest=?
+                     AND v.verifier_id=? AND v.artifact_digest=?
+                   ORDER BY v.created_at DESC,v.rowid DESC LIMIT 1""",
+                (assessment, project, ref, digest, verifier, digest),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("Exact independent QCID verification was not found")
+        if row["assessor_id"] == row["verifier_id"]:
+            raise ValidationError("QCID verification is not independent")
+        if row["result"] != "PASS":
+            raise ConflictError("Independent QCID verification did not PASS")
+        return {
+            "assessment_id": row["assessment_id"],
+            "project_id": row["project_id"],
+            "artifact_ref": row["artifact_ref"],
+            "artifact_digest": row["artifact_digest"],
+            "verifier_id": row["verifier_id"],
+            "verification_id": row["verification_id"],
+            "result": row["result"],
+        }
 
     def record_mitigation_verification(
         self, *, finding_id: str, verifier_id: str, evidence_ref: str,

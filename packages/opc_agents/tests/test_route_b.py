@@ -296,3 +296,164 @@ def test_change_execution_records_are_rejected_outside_b5():
     review = approve(b1)
     with pytest.raises(RouteBValidationError, match="only valid in B5"):
         build_route_b_dossier(stage_input(2, b1, review, changes=(change,)))
+
+
+def test_route_b_store_persists_immutable_dossier_and_review_across_reopen(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    database = tmp_path / "scc.sqlite3"
+    first = SQLiteRouteBStore(database)
+    first.put_dossier("dossier-b1", dossier)
+    first.put_review("dossier-b1", review)
+
+    reopened = SQLiteRouteBStore(database)
+    assert reopened.get_dossier("dossier-b1") == dossier
+    assert reopened.get_review(review.review_id) == review
+    assert reopened.get_dossier_for_review(review.review_id) == dossier
+    assert reopened.put_dossier("dossier-b1", dossier) == "dossier-b1"
+    changed = build_route_b_dossier(stage_input(1, product_version="v2.4.2"))
+    with pytest.raises(RouteBStoreError, match="different content"):
+        reopened.put_dossier("dossier-b1", changed)
+
+
+def test_route_b_store_requires_exact_review_and_immutable_decision_binding(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    store.put_dossier("dossier-b1", dossier)
+    store.put_review("dossier-b1", review)
+    binding = {
+        "review_id": review.review_id,
+        "decision_id": "decision-b1",
+        "decision_record_digest_sha256": "a" * 64,
+        "created_at": "2026-12-28T00:00:00+00:00",
+    }
+    store.bind_review_decision(**binding)
+    assert store.get_review_decision_binding(review.review_id) == binding
+    store.bind_review_decision(**binding)
+    with pytest.raises(RouteBStoreError, match="already bound"):
+        store.bind_review_decision(
+            review_id=review.review_id, decision_id="decision-b1-other",
+            decision_record_digest_sha256="b" * 64,
+            created_at="2026-12-28T00:01:00+00:00",
+        )
+
+
+def test_route_b_store_rejects_review_not_bound_to_persisted_dossier(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    store.put_dossier("dossier-b1", dossier)
+    review = approve(dossier)
+    forged = replace(review, decision=RouteBDecision.REJECTED, comments=["Rejected"])
+    with pytest.raises(RouteBStoreError, match="does not match"):
+        store.put_review("dossier-b1", forged)
+
+
+def test_route_b_lifecycle_persists_and_binds_exact_human_scc_decision(tmp_path):
+    from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
+    from opc_agents.lifecycle_service import build_route_b_lifecycle_service
+
+    principals = {
+        "human-owner": Principal(
+            "human:owner", "HUMAN",
+            frozenset({"scc.governance.approve", "scc.governance.transition"}),
+            frozenset({"PRJ-B"}),
+        ),
+        "transition-only": Principal(
+            "human:auditor", "HUMAN",
+            frozenset({"scc.governance.transition"}),
+            frozenset({"PRJ-B"}),
+        ),
+    }
+    database = tmp_path / "canonical-scc.sqlite3"
+    governance = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    lifecycle = build_route_b_lifecycle_service(governance_store=governance)
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    governance.record_decision(
+        credential="human-owner", decision_id="DEC-B1",
+        idempotency_key="DEC-B1-IDEM", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="B", stage=1,
+        dossier_digest_sha256=dossier.digest_sha256, decision="APPROVED",
+        rationale="Human SCC approval of the exact Route B dossier.",
+    )
+    transition = lifecycle.advance(
+        credential="human-owner", route="B", dossier=dossier, review=review,
+        decision_id="DEC-B1", transition_id="TR-B1",
+        idempotency_key="TR-B1-IDEM",
+    )
+    assert transition["route"] == "B"
+    assert lifecycle.route_b_store.get_dossier_for_review(review.review_id) == dossier
+    binding = lifecycle.route_b_store.get_review_decision_binding(review.review_id)
+    assert binding["decision_id"] == "DEC-B1"
+    assert binding["decision_record_digest_sha256"] == transition["approval_record_digest_sha256"]
+    resolved = lifecycle.resolve_approved_route_b_stage(
+        credential="transition-only", review_id=review.review_id,
+    )
+    assert resolved["dossier"] == dossier
+    assert resolved["review"] == review
+    assert resolved["transition"]["transition_digest_sha256"] == transition["transition_digest_sha256"]
+
+
+def test_route_b_lifecycle_fails_closed_without_canonical_store(tmp_path):
+    from opc_agents.governance_gate import Principal, SQLiteGovernanceStore
+    from opc_agents.lifecycle_service import LifecycleGovernanceService, LifecycleServiceError
+
+    principal = Principal(
+        "human:owner", "HUMAN",
+        frozenset({"scc.governance.approve", "scc.governance.transition"}),
+        frozenset({"PRJ-B"}),
+    )
+    governance = SQLiteGovernanceStore(tmp_path / "scc.sqlite3", lambda credential: principal if credential == "owner" else None)
+    service = LifecycleGovernanceService(governance)
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    governance.record_decision(
+        credential="owner", decision_id="DEC-B-MISSING-STORE",
+        idempotency_key="DEC-B-MISSING-STORE-IDEM", project_id=dossier.project_id,
+        request_id=dossier.request_id, route="B", stage=1,
+        dossier_digest_sha256=dossier.digest_sha256, decision="APPROVED",
+        rationale="Human SCC approval of exact Route B dossier.",
+    )
+    with pytest.raises(LifecycleServiceError, match="registry is not configured"):
+        service.advance(
+            credential="owner", route="B", dossier=dossier, review=review,
+            decision_id="DEC-B-MISSING-STORE", transition_id="TR-B",
+            idempotency_key="TR-B-IDEM",
+        )
+
+
+def test_route_b_store_resolves_exact_scope_and_rejects_ambiguous_versions(tmp_path):
+    from opc_agents.route_b_store import RouteBStoreError, SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    store.put_dossier("dossier-b1", dossier)
+    assert store.get_dossier_by_scope(
+        project_id=dossier.project_id, request_id=dossier.request_id, stage=1,
+    ) == dossier
+    with pytest.raises(RouteBStoreError, match="multiple dossier versions"):
+        changed = build_route_b_dossier(stage_input(
+            1, product_version="v2.4.2",
+        ))
+        store.put_dossier("dossier-b1-v2", changed)
+        store.get_dossier_by_scope(
+            project_id=dossier.project_id, request_id=dossier.request_id, stage=1,
+        )
+
+
+def test_route_b_store_lists_only_reviews_verified_against_selected_dossier(tmp_path):
+    from opc_agents.route_b_store import SQLiteRouteBStore
+
+    store = SQLiteRouteBStore(tmp_path / "scc.sqlite3")
+    dossier = build_route_b_dossier(stage_input(1))
+    review = approve(dossier)
+    store.put_dossier("dossier-b1", dossier)
+    store.put_review("dossier-b1", review)
+    assert store.list_reviews_for_dossier("dossier-b1") == (review,)

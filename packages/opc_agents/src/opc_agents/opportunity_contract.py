@@ -5,8 +5,9 @@ and an independent SCC reviewer. Deterministic verification remains code.
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
-from typing import Any, Mapping
+from datetime import datetime, UTC
+from typing import Any
+from collections.abc import Mapping
 import hashlib
 import json
 import re
@@ -207,7 +208,7 @@ def build_opportunity_dossier(
             "5_scc_governance_handoff": "PENDING_SCC_DECISION",
         },
         "verification_status": "VERIFIED", "human_decision_required": True,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     dossier = {**body, "digest_sha256": canonical_digest(body)}
     verify_opportunity_dossier(dossier)

@@ -4,14 +4,14 @@ This preset defines two independent local inference services for the Arki-001 ho
 
 | Service | Model | GPU selector | Port | Context | Generation limit |
 |---|---|---:|---:|---:|
-| `scc-llama-3060` | Gemma 4 12B Agentic Q6_K | `CUDA0` | 11810 | 98,304 | 2,048 tokens |
-| `scc-llama-a400` | Gemma 4 E2B IT Q6_K | `CUDA1` | 11811 | 49,152 | 2,048 tokens |
+| `scc-llama-3060` | Gemma 4 12B Agentic Q6_K | `CUDA0` | 11800 | 98,304 | 2,048 tokens |
+| `scc-llama-a400` | Gemma 4 E2B IT Q6_K | `CUDA1` | 11801 | 49,152 | 2,048 tokens |
 
 The selectors preserve the mapping observed in the running host processes. Do not infer CUDA numbering from the `nvidia-smi` index. Confirm the mapping from the server startup logs and per-process GPU memory after any driver, runtime, or visibility change.
 
 ## Important evidence boundary
 
-The host reported ik_llama.cpp server version `5413 (528fc2ab)`. The 12B and E2B processes were observed running on ports 11810 and 11811 respectively. The E2B GGUF path below is the path recorded in the repository benchmark evidence.
+The host reported ik_llama.cpp server version `5413 (528fc2ab)`. The 12B and E2B processes were observed running on ports 11800 and 11801 respectively. The E2B GGUF path below is the path recorded in the repository benchmark evidence.
 
 Both services use ik_llama.cpp `--predict 2048`, which sets the default maximum generation budget to 2,048 tokens per inference (subject to any per-request API override). This is a generation limit, not a change to the prompt context window.
 
@@ -35,7 +35,7 @@ sudo bash deploy/inference/install.sh
 
 The installer refuses to overwrite an existing `/etc/default/scc-llama` unless `SCC_INFERENCE_OVERWRITE_ENV=1` is explicitly supplied. Review the environment file before starting the services.
 
-If ports 11810 or 11811 are already occupied by manually launched servers, installation will place and enable the units but will not kill or replace those processes. Migrate deliberately:
+If ports 11800 or 11801 are already occupied by manually launched servers, installation will place and enable the units but will not kill or replace those processes. Migrate deliberately:
 
 ```bash
 sudo systemctl start scc-llama-3060.service
@@ -59,8 +59,8 @@ nvidia-smi
 
 Both endpoints bind to `127.0.0.1`; they are not exposed to the LAN. CAYU/SCC integrations should consume the OpenAI-compatible API endpoints:
 
-- `http://127.0.0.1:11810/v1`
-- `http://127.0.0.1:11811/v1`
+- `http://127.0.0.1:11800/v1`
+- `http://127.0.0.1:11801/v1`
 
 Do not configure credentials or secrets in this preset. Do not add model binaries to Git.
 

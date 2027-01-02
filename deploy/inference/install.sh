@@ -66,7 +66,7 @@ main() {
   # Never kill or take over manually launched processes.
   local ports_in_use=0
   local port
-  for port in 11810 11811; do
+  for port in 11800 11801; do
     if ss -lntH "sport = :${port}" 2>/dev/null | grep -q .; then
       printf 'Port %s is already occupied; leaving its process untouched.\n' "${port}"
       ports_in_use=1

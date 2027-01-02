@@ -168,9 +168,7 @@ __all__ += [
 ]
 
 from .agent_lifecycle import (
-    AgentIntake, AgentIntakeRecord, AgentCreationWorkflow, AgentLifecycleError,
-    AgentLifecycleRecord, SCCDecisionPort, SQLiteAgentIntakeStore,
-    SQLiteAgentLifecycleLedger, SCCAgentLifecycleService,
+    AgentIntakeRecord, AgentCreationWorkflow, SQLiteAgentIntakeStore,
 )
 
 __all__ += [
@@ -279,4 +277,71 @@ from .lifecycle_preparation import (
 __all__ += [
     "LifecyclePreparationInputs",
     "build_lifecycle_preparation_adapter",
+]
+
+
+from .project_intake_store import (
+    ProjectIntakeStoreError, SQLiteProjectIntakeStore,
+)
+
+__all__ += ["ProjectIntakeStoreError", "SQLiteProjectIntakeStore"]
+
+
+from .route_a_prefeasibility import (
+    PrefeasibilityEvidenceStatus, PrefeasibilityDimensionStatus,
+    PrefeasibilityRecommendation, PrefeasibilityReviewDecision,
+    PrefeasibilityEvidence, PrefeasibilityDimension, RouteAPrefeasibilityInput,
+    RouteAPrefeasibilityDossier, RouteAPrefeasibilityReview,
+    RouteAPrefeasibilityError, build_route_a_prefeasibility_dossier,
+    record_route_a_prefeasibility_review, verify_route_a_prefeasibility_dossier,
+    verify_route_a_prefeasibility_review,
+)
+
+__all__ += [
+    "PrefeasibilityEvidenceStatus", "PrefeasibilityDimensionStatus",
+    "PrefeasibilityRecommendation", "PrefeasibilityReviewDecision",
+    "PrefeasibilityEvidence", "PrefeasibilityDimension", "RouteAPrefeasibilityInput",
+    "RouteAPrefeasibilityDossier", "RouteAPrefeasibilityReview",
+    "RouteAPrefeasibilityError", "build_route_a_prefeasibility_dossier",
+    "record_route_a_prefeasibility_review", "verify_route_a_prefeasibility_dossier",
+    "verify_route_a_prefeasibility_review",
+]
+
+from .route_a_prefeasibility_store import (
+    RouteAPrefeasibilityStoreError, SQLiteRouteAPrefeasibilityStore,
+)
+
+__all__ += ["RouteAPrefeasibilityStoreError", "SQLiteRouteAPrefeasibilityStore"]
+
+
+
+from .impact_analysis import (
+    ImpactAssessmentError, ImpactAsset, ImpactChange, ImpactAssessmentInput,
+    ImpactAssessment, build_impact_assessment, verify_impact_assessment,
+)
+
+__all__ += [
+    "ImpactAssessmentError", "ImpactAsset", "ImpactChange", "ImpactAssessmentInput",
+    "ImpactAssessment", "build_impact_assessment", "verify_impact_assessment",
+]
+
+from .impact_route_adapters import (
+    impact_input_from_route_b, impact_input_from_route_c,
+    impact_input_from_approved_route_b, impact_input_from_approved_route_c,
+)
+
+__all__ += [
+    "impact_input_from_route_b", "impact_input_from_route_c",
+    "impact_input_from_approved_route_b", "impact_input_from_approved_route_c",
+]
+
+
+from .impact_artifacts import (
+    ImpactArtifactError, persist_impact_assessment,
+    record_impact_assessment_qcid,
+)
+
+__all__ += [
+    "ImpactArtifactError", "persist_impact_assessment",
+    "record_impact_assessment_qcid",
 ]

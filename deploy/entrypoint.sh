@@ -1,12 +1,18 @@
 #!/bin/sh
-set -eu
 
-cd /opt/cayu
+if ! cd /opt/cayu; then
+  echo "Cannot enter /opt/cayu" >&2
+  false
+fi
 
 case "${1:-serve}" in
   serve)
     shift
     exec uv run --no-sync cayu serve "$@"
+    ;;
+  worker)
+    shift
+    exec uv run --no-sync cayu worker "$@"
     ;;
   app-check)
     exec uv run --no-sync cayu check --fail-on warning --json
@@ -16,7 +22,7 @@ case "${1:-serve}" in
     ;;
   *)
     echo "Unsupported command: $1" >&2
-    echo "Allowed: serve, app-check, inspect" >&2
-    exit 64
+    echo "Allowed: serve, worker, app-check, inspect" >&2
+    false
     ;;
 esac

@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import io
 import json
+import hashlib
+import sqlite3
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -241,6 +243,87 @@ class TestLifecyclePreparationAPI:
         assert second["created"] is False
         assert len(calls) == 1
 
+
+    def test_transversal_event_is_enqueued_after_readback_and_replay_is_idempotent(self, tmp_path):
+        self.setup(tmp_path)
+        from scc_core.lifecycle_context import LifecycleContextAssembler
+        from scc_core.transversal_agents import TransversalAgentCoordinator, TransversalAgentEventStore
+        phases = [
+            "RECEPCION_CONTINUIDAD", "INVESTIGACION_CLASIFICACION", "DISCOVERY",
+            "PREFACTIBILIDAD", "FACTIBILIDAD", "DECISION_INVERSION_SCC",
+            "DEFINICION_PRODUCTO_REQUISITOS", "SNAPSHOT_AUTORIZACION",
+            "DISPATCH_EJECUCION", "RESULTADOS_EVIDENCIA",
+            "QCID_ACEPTACION", "REPLANIFICACION_CONTINUIDAD",
+        ]
+        intake = {
+            "project_id": self.project.project_id, "request_id": "req-1",
+            "lifecycle_route": "A", "status": "ROUTE_SELECTED",
+            "lifecycle_phases": phases,
+        }
+        encoded = json.dumps(intake, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        digest = hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+        with sqlite3.connect(self.database) as db:
+            db.execute("""CREATE TABLE scc_project_intakes (
+                intake_id TEXT PRIMARY KEY, project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+                lifecycle_route TEXT NOT NULL, status TEXT NOT NULL, content_json TEXT NOT NULL,
+                content_digest_sha256 TEXT NOT NULL, created_at TEXT NOT NULL,
+                UNIQUE(project_id, request_id)
+            )""")
+            db.execute("INSERT INTO scc_project_intakes VALUES(?,?,?,?,?,?,?,?)", (
+                "intake-1", self.project.project_id, "req-1", "A", "ROUTE_SELECTED",
+                encoded, digest, "2026-12-28T00:00:00+00:00",
+            ))
+            db.execute("""CREATE TABLE route_a_phase_records (
+                project_id TEXT NOT NULL, request_id TEXT NOT NULL, phase_id TEXT NOT NULL,
+                route TEXT NOT NULL, state TEXT NOT NULL, digest_sha256 TEXT NOT NULL,
+                decided_by TEXT NOT NULL, decided_at TEXT NOT NULL,
+                PRIMARY KEY(project_id, request_id, phase_id)
+            )""")
+            db.executemany("INSERT INTO route_a_phase_records VALUES(?,?,?,?,?,?,?,?)", [
+                (
+                    self.project.project_id, "req-1", f"A{phase}", "ROUTE_A", "ACCEPTED",
+                    hashlib.sha256(f"route-a-phase-A{phase}".encode("utf-8")).hexdigest(),
+                    "scc-reviewer", "2026-12-28T00:01:00+00:00",
+                )
+                for phase in range(1, 8)
+            ])
+        route_resolver = lambda project_id, request_id: LifecycleContextAssembler.resolve_preparation_route(
+            self.database, project_id=project_id, request_id=request_id,
+        )
+        route_progress_resolver = lambda project_id, request_id, route: LifecycleContextAssembler.resolve_route_progress(
+            self.database, project_id=project_id, request_id=request_id, route=route,
+        )
+        event_store = TransversalAgentEventStore(self.database)
+        coordinator = TransversalAgentCoordinator(event_store, {})
+        calls = []
+
+        def adapter(context):
+            calls.append(context.context_digest)
+            assert context.route_id == "A"
+            assert context.route_phase_id == "SNAPSHOT_AUTORIZACION"
+            assert context.route_progress["accepted_count"] == 7
+            assert context.route_progress["next_phase_id"] == "A8"
+            return FakePreparationResult(FakeEvidence(evidence_for(context)))
+
+        app = create_app(
+            self.service, "test-token", principal_resolver=resolver,
+            lifecycle_preparation_adapter=adapter,
+            lifecycle_route_resolver=route_resolver,
+            lifecycle_route_progress_resolver=route_progress_resolver,
+            transversal_event_coordinator=coordinator,
+        )
+        first_status, first = request(app, body=self.body())
+        second_status, second = request(app, body=self.body())
+        assert first_status["status"] == "201 Created"
+        assert second_status["status"] == "200 OK"
+        assert first["transversal_event_id"] == second["transversal_event_id"]
+        assert first["transversal_event_id"] is not None
+        assert len(calls) == 1
+        assert event_store.list_pending_event_ids(limit=10) == (first["transversal_event_id"],)
+        deliveries = event_store.list_deliveries(first["transversal_event_id"])
+        assert {item.agent_role for item in deliveries} == {"PROJECT_DIRECTOR", "MEMORY_MANAGER", "QCID"}
+        assert all(item.state == "PENDING" for item in deliveries)
+        assert event_store.get_event(first["transversal_event_id"]).authorization_id is None
 
     def test_authenticated_principal_without_lifecycle_permission_is_rejected(self, tmp_path):
         self.setup(tmp_path)

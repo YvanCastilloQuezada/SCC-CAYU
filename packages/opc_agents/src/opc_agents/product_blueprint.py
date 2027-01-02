@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from enum import Enum
-from typing import Any, Mapping, Sequence
+from typing import Any
+from collections.abc import Mapping, Sequence
 import hashlib
 import json
 
@@ -64,6 +65,9 @@ class ProductRequirement:
     requirement_type: str = "FUNCTIONAL"
     source_user_segments: tuple[str, ...] = ()
     evidence_refs: tuple[str, ...] = ()
+    verification_method: str = ""
+    component_refs: tuple[str, ...] = ()
+    depends_on: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -268,6 +272,12 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
         if unknown_segments:
             raise BlueprintValidationError(f"{rid} references unknown user segments: {sorted(unknown_segments)}")
         req_evidence = _strings(req.evidence_refs, f"{rid}.evidence_refs")
+        verification_method = (
+            _required(req.verification_method, f"{rid}.verification_method")
+            if req.verification_method else ""
+        )
+        component_refs = _strings(req.component_refs, f"{rid}.component_refs")
+        depends_on = _strings(req.depends_on, f"{rid}.depends_on")
         requirements.append({
             "requirement_id": rid,
             "description": _required(req.description, f"{rid}.description"),
@@ -277,8 +287,38 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
             "acceptance_criteria": criteria,
             "source_user_segments": source_segments,
             "evidence_refs": req_evidence,
+            "verification_method": verification_method,
+            "component_refs": component_refs,
+            "depends_on": depends_on,
         })
     requirement_ids = _unique_ids(requirements, "requirement_id", "requirement_id")
+    requirement_map = {item["requirement_id"]: set(item["depends_on"]) for item in requirements}
+    for requirement in requirements:
+        rid = requirement["requirement_id"]
+        unknown_dependencies = requirement_map[rid] - requirement_ids
+        if unknown_dependencies:
+            raise BlueprintValidationError(
+                f"{rid} depends on unknown requirements: {sorted(unknown_dependencies)}"
+            )
+
+    visiting_requirements: set[str] = set()
+    visited_requirements: set[str] = set()
+
+    def visit_requirement(requirement_id: str) -> None:
+        if requirement_id in visiting_requirements:
+            raise BlueprintValidationError(
+                f"requirement dependency cycle detected at {requirement_id}"
+            )
+        if requirement_id in visited_requirements:
+            return
+        visiting_requirements.add(requirement_id)
+        for dependency in sorted(requirement_map[requirement_id]):
+            visit_requirement(dependency)
+        visiting_requirements.remove(requirement_id)
+        visited_requirements.add(requirement_id)
+
+    for requirement_id in sorted(requirement_map):
+        visit_requirement(requirement_id)
 
     components: list[dict[str, Any]] = []
     for index, comp in enumerate(architecture_in):
@@ -292,6 +332,12 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
             "requirement_ids": _strings(comp.requirement_ids, f"{comp.component_id}.requirement_ids"),
         })
     component_ids = _unique_ids(components, "component_id", "architecture component")
+    for requirement in requirements:
+        unknown_components = set(requirement["component_refs"]) - component_ids
+        if unknown_components:
+            raise BlueprintValidationError(
+                f"{requirement['requirement_id']} references unknown architecture components: {sorted(unknown_components)}"
+            )
     dependency_map = {item["component_id"]: set(item["dependencies"]) for item in components}
     for component in components:
         cid = component["component_id"]
@@ -349,7 +395,7 @@ def build_product_blueprint(data: BlueprintInput) -> ProductBlueprint:
         "decision_conditions": conditions,
         "human_acceptance_required": True,
         "funding_authorized": False,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     return ProductBlueprint(**body, digest_sha256=_digest(body))
 
@@ -408,7 +454,7 @@ def record_blueprint_review(
         "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
         "comments": normalized_comments,
         "conditions": normalized_conditions,
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "reviewed_at": datetime.now(UTC).isoformat(),
         "funding_authorized": False,
     }
     return BlueprintReview(**body, digest_sha256=_digest(body))
@@ -433,9 +479,27 @@ def verify_blueprint_review(review: BlueprintReview, blueprint: ProductBlueprint
         return False
 
 
+def verify_product_blueprint_payload(payload: Mapping[str, Any]) -> bool:
+    """Verify a serialized blueprint payload without trusting its dataclass wrapper."""
+    if not isinstance(payload, Mapping):
+        return False
+    try:
+        body = dict(payload)
+        expected = body.pop("digest_sha256", None)
+        return (
+            body.get("contract") == CONTRACT
+            and isinstance(expected, str)
+            and expected == _digest(body)
+        )
+    except (TypeError, ValueError):
+        return False
+
+
 def blueprint_to_dict(blueprint: ProductBlueprint) -> dict[str, Any]:
     if not isinstance(blueprint, ProductBlueprint):
         raise TypeError("blueprint must be ProductBlueprint")
+    if not verify_product_blueprint(blueprint):
+        raise BlueprintValidationError("cannot serialize a blueprint with an invalid digest")
     return asdict(blueprint)
 
 

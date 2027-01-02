@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from opc_agents.opportunity_digest import opportunity_request_digest
 from operations.opportunity_dispatch import submit_opportunity_evaluation
 from operations.opportunity_tasks import OPPORTUNITY_EVALUATION_TASK
-from cayu.tasks import TaskTypeSpec
+from cayu.tasks import TaskCreationDefaults, TaskTypeSpec
 
 
 class FakeDispatchClient:
@@ -78,6 +78,7 @@ class FakeApp:
             name=name,
             description="SCC-governed opportunity evaluation",
             input_schema={"type": "object"},
+            creation=TaskCreationDefaults(restartable=True, max_restarts=2),
         )
 
     async def create_task_operation(self, request, operation):
@@ -114,12 +115,19 @@ def valid_request():
         "scc_task_id": "scc-task-1",
         "request_id": "request-1",
         "authorization_ref": "auth-1",
+        "authorization_id": "auth-1",
+        "authorization_request_digest": "c" * 64,
         "dispatch_intent_ref": "intent-1",
         "idea": "Evaluate a new service",
-        "context": {"sector": "software", "snapshot_id": "pcs-1", "snapshot_digest": "sha256:" + "a" * 64},
+        "context": {"sector": "software", "snapshot_id": "snapshot-c10-1", "snapshot_digest": "a" * 64},
         "snapshot_id": "snapshot-c10-1",
         "snapshot_digest_sha256": "a" * 64,
         "authorized_workstream_ids": ["new-api", "shared-auth"],
+        "project_context_snapshot": {
+            "snapshot_id": "snapshot-c10-1",
+            "snapshot_digest": "a" * 64,
+            "project_id": "project-1",
+        },
     }
     request["request_digest"] = opportunity_request_digest(request)
     return request
@@ -137,10 +145,21 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         assert task.id == "scc-opportunity-intent-1"
         assert task.type == OPPORTUNITY_EVALUATION_TASK
         assert task.input["dispatch_intent_ref"] == "intent-1"
+        assert task.input["authorization_id"] == "auth-1"
+        assert task.input["authorization_request_digest"] == "c" * 64
+        assert task.input["project_context_snapshot"] == request["project_context_snapshot"]
         assert task.input["snapshot_id"] == "snapshot-c10-1"
         assert task.input["snapshot_digest_sha256"] == "a" * 64
+        assert task.input["context"]["snapshot_id"] == "snapshot-c10-1"
+        assert task.input["context"]["snapshot_digest"] == "a" * 64
         assert task.input["authorized_workstream_ids"] == ["new-api", "shared-auth"]
         assert len(app.created) == 1
+        # The exact TaskCreate request remains ordinary; restart policy is part
+        # of the immutable declaration covered by TaskCreationOperation digest.
+        assert app.created[0][0].restartable is False
+        assert app.created[0][0].max_restarts is None
+        assert app.created[0][1].declaration.creation.restartable is True
+        assert app.created[0][1].declaration.creation.max_restarts == 2
         assert client.calls == [
             ("get", "intent-1"),
             ("claim", "intent-1", "bridge-1", 90),
@@ -149,6 +168,26 @@ def test_dispatch_bridge_creates_one_native_cayu_task_and_records_exact_identity
         ]
     asyncio.run(exercise())
 
+
+def test_dispatch_bridge_normalizes_prefixed_snapshot_digest_in_context():
+    async def exercise():
+        app = FakeApp()
+        client = FakeDispatchClient()
+        request = valid_request()
+        digest = request["snapshot_digest_sha256"]
+        request["context"]["snapshot_digest"] = f"sha256:{digest}"
+        request["request_digest"] = opportunity_request_digest(request)
+        client.intent["request_digest"] = request["request_digest"]
+        task = await submit_opportunity_evaluation(
+            app, request=request, scc_dispatch_client=client, worker_id="bridge-prefixed-digest"
+        )
+        assert task.input["snapshot_digest_sha256"] == digest
+        # context is hashed by opportunity_request_digest, so it must be
+        # preserved verbatim from the authorized request (prefix included);
+        # only Route C fields normalize to the canonical hex digest.
+        assert task.input["context"]["snapshot_digest"] == f"sha256:{digest}"
+        assert task.input["project_context_snapshot"]["snapshot_digest"] == digest
+    asyncio.run(exercise())
 
 def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
     async def exercise():
@@ -164,12 +203,15 @@ def test_dispatch_bridge_recovers_existing_task_without_creating_a_duplicate():
             "request_id": request["request_id"],
             "authorization_ref": request["authorization_ref"],
             "dispatch_intent_ref": request["dispatch_intent_ref"],
+            "authorization_id": request["authorization_id"],
+            "authorization_request_digest": request["authorization_request_digest"],
             "request_digest": request["request_digest"],
             "idea": request["idea"],
             "context": request["context"],
             "snapshot_id": request["snapshot_id"],
             "snapshot_digest_sha256": request["snapshot_digest_sha256"],
             "authorized_workstream_ids": request["authorized_workstream_ids"],
+            "project_context_snapshot": request["project_context_snapshot"],
         }
         # A legacy task without CAYU's retained native operation receipt
         # must not be adopted as an exact replay.
@@ -255,8 +297,7 @@ def test_dispatch_bridge_replays_native_creation_after_lost_acknowledgement():
         request = valid_request()
         task_id = "scc-opportunity-intent-1"
         client.intent.update(
-            request_digest=request["request_digest"],
-            runtime_name="cayu",
+            request_digest=request["request_digest"],            runtime_name="cayu",
             runtime_execution_id=task_id,
         )
         app.fail_after_native_commit_once = True
@@ -555,8 +596,7 @@ def test_dispatch_bridge_multiprocess_sqlite_replay_creates_one_task(tmp_path):
             assert len(tasks) == 1
             assert tasks[0].id == "scc-opportunity-intent-1"
             assert tasks[0].input == outcomes[0][2]
-        finally:
-            await app.aclose()
+        finally:            await app.aclose()
 
     asyncio.run(verify_one_task())
 
@@ -787,3 +827,278 @@ def test_sqlite_rejects_truncated_backup_before_restore(tmp_path):
     with pytest.raises(sqlite3.DatabaseError):
         with sqlite3.connect(f"file:{truncated}?mode=ro", uri=True) as connection:
             connection.execute("PRAGMA integrity_check").fetchone()
+
+def test_dispatch_bridge_preserves_explicitly_empty_authorized_workstream_scope():
+    from operations.opportunity_dispatch import _task_input
+
+    request = valid_request()
+    request["authorized_workstream_ids"] = []
+    task_input = _task_input(request, "intent-empty-workstreams")
+
+    assert task_input["authorized_workstream_ids"] == []
+    assert task_input["snapshot_id"] == "snapshot-c10-1"
+    assert task_input["snapshot_digest_sha256"] == "a" * 64
+
+
+
+def test_native_declared_creation_persists_bounded_restart_policy_and_receipt():
+    from cayu import CayuApp
+    from cayu.tasks import InMemoryTaskStore, TaskCreate, TaskCreationOperation
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+
+    async def exercise():
+        store = InMemoryTaskStore()
+        app = CayuApp(task_store=store, enable_logging=False)
+        register_opportunity_evaluation_task_type(app)
+        declaration = app.get_task_type(OPPORTUNITY_EVALUATION_TASK)
+        request_input = {
+            "project_id": "project-1",
+            "plan_id": "plan-1",
+            "scc_task_id": "scc-task-1",
+            "request_id": "request-1",
+            "authorization_ref": "auth-1",
+            "dispatch_intent_ref": "intent-1",
+            "request_digest": "a" * 64,
+            "idea": "Native declared restart contract",
+        }
+        request = TaskCreate(
+            task_id="scc-opportunity-intent-1",
+            type=OPPORTUNITY_EVALUATION_TASK,
+            input=request_input,
+        )
+        operation = TaskCreationOperation(
+            operation_id="intent-1",
+            declaration=declaration,
+        )
+
+        created = await app.create_task_operation(request, operation)
+        replayed = await app.create_task_operation(request, operation)
+        assert created.id == replayed.id == "scc-opportunity-intent-1"
+        assert created.restartable is True
+        assert created.max_restarts == 2
+        assert created.restart_count == 0
+        assert created.claim_generation == 0
+        assert created.input == request_input
+        assert replayed.restartable is True and replayed.max_restarts == 2
+        await app.aclose()
+
+    asyncio.run(exercise())
+
+
+def test_sigkill_recovery_reuses_exact_native_task_and_fences_old_claim(tmp_path):
+    import subprocess
+    import sys
+    import time
+    from pathlib import Path
+
+    from cayu import CayuApp
+    from cayu.storage.sqlite import SQLiteTaskStore
+    from cayu.tasks import TaskCreate, TaskCreationOperation, TaskQuery
+    from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+    database = tmp_path / "opportunity-worker-loss.sqlite"
+    ready = tmp_path / "worker-ready"
+    worker_error = tmp_path / "worker-ready.error"
+    helper = Path(__file__).with_name("opportunity_worker_loss_process.py")
+    task_id = "scc-opportunity-intent-worker-loss"
+
+    async def create_native_task():
+        store = SQLiteTaskStore(database)
+        app = CayuApp(task_store=store, enable_logging=False)
+        register_opportunity_evaluation_task_type(app)
+        declaration = app.get_task_type(OPPORTUNITY_EVALUATION_TASK)
+        task = await app.create_task_operation(
+            TaskCreate(
+                task_id=task_id,
+                type=OPPORTUNITY_EVALUATION_TASK,
+                input={
+                    "project_id": "project-1",
+                    "plan_id": "plan-1",
+                    "scc_task_id": "scc-task-1",
+                    "request_id": "request-1",
+                    "authorization_ref": "auth-1",
+                    "dispatch_intent_ref": "intent-worker-loss",
+                    "request_digest": "b" * 64,
+                    "idea": "Prove worker process-loss recovery",
+                },
+            ),
+            TaskCreationOperation(
+                operation_id="intent-worker-loss",
+                declaration=declaration,
+            ),
+        )
+        assert task.restartable is True and task.max_restarts == 2
+        await app.aclose()
+        await store.close()
+
+    asyncio.run(create_native_task())
+    first = subprocess.Popen(
+        [sys.executable, str(helper), str(database), str(ready), "block"],
+        cwd=Path(__file__).resolve().parents[1],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        deadline = time.monotonic() + 15
+        while not ready.exists() and not worker_error.exists() and first.poll() is None and time.monotonic() < deadline:
+            time.sleep(0.02)
+        if worker_error.exists():
+            raise AssertionError("first worker failed before claiming the task:\\n" + worker_error.read_text(encoding="utf-8"))
+        if not ready.exists():
+            if first.poll() is None:
+                first.kill()
+            stdout, stderr = first.communicate(timeout=10)
+            raise AssertionError(f"first worker did not claim task; returncode={first.returncode}\\nstdout={stdout}\\nstderr={stderr}")
+        first_claim = ready.read_text(encoding="utf-8")
+        assert first_claim.startswith(f"{task_id}:1:0")
+
+        first.kill()
+        first.communicate(timeout=10)
+        assert first.returncode == -9
+
+        worker_error.unlink(missing_ok=True)
+        second = subprocess.run(
+            [sys.executable, str(helper), str(database), str(ready), "finish"],
+            cwd=Path(__file__).resolve().parents[1],
+            capture_output=True,
+            text=True,
+            timeout=20,
+        )
+        assert second.returncode == 0, second.stdout + second.stderr + (worker_error.read_text(encoding="utf-8") if worker_error.exists() else "")
+
+        async def inspect_recovered_task():
+            store = SQLiteTaskStore(database)
+            try:
+                tasks = await store.list_tasks(TaskQuery(type=OPPORTUNITY_EVALUATION_TASK))
+                assert len(tasks) == 1
+                recovered = tasks[0]
+                assert recovered.id == task_id
+                assert recovered.status.value == "completed"
+                assert recovered.restartable is True
+                assert recovered.max_restarts == 2
+                assert recovered.restart_count == 1
+                # CAYU 0.37.0 may advance the fencing generation while its
+                # worker supervisor renews/reclaims leases. The contract is
+                # monotonic fencing, not a fixed increment of exactly one.
+                first_generation = int(first_claim.split(":")[1])
+                assert recovered.claim_generation > first_generation
+                assert len(recovered.restart_history) == 1
+                assert recovered.result == {
+                    "task_id": task_id,
+                    "claim_generation": recovered.claim_generation,
+                    "restart_count": 1,
+                    "restart_history_length": 1,
+                }
+            finally:
+                await store.close()
+
+        asyncio.run(inspect_recovered_task())
+    finally:
+        if first.poll() is None:
+            first.kill()
+            first.communicate(timeout=10)
+
+
+def test_native_opportunity_task_cancels_after_two_worker_loss_restarts(tmp_path):
+    """Exercise CAYU's durable restart cap against a real SQLite task store."""
+    from datetime import UTC, datetime, timedelta
+
+    from cayu.tasks import (
+        AbandonedTaskEvidence,
+        TaskCreate,
+        TaskQuery,
+        TaskStatus,
+        cancelled_at_restart_limit,
+        reconcile_abandoned_tasks,
+    )
+    from cayu.storage.sqlite import SQLiteTaskStore
+
+    class Clock:
+        def __init__(self):
+            self.value = datetime.now(UTC).replace(microsecond=0) - timedelta(hours=1)
+
+        def __call__(self):
+            return self.value
+
+    async def exercise():
+        clock = Clock()
+        store = SQLiteTaskStore(tmp_path / "restart-limit.sqlite", ownership_clock=clock)
+        task_id = "scc-opportunity-restart-limit"
+        try:
+            await store.create_task(
+                TaskCreate(
+                    task_id=task_id,
+                    type=OPPORTUNITY_EVALUATION_TASK,
+                    restartable=True,
+                    max_restarts=2,
+                )
+            )
+
+            async def lose_worker(worker_id):
+                claimed = await store.claim_task(
+                    worker_id,
+                    TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+                    lease_seconds=60,
+                )
+                assert claimed is not None and claimed.id == task_id
+                started = await store.mark_claimed_task_execution_started(
+                    task_id,
+                    worker_id,
+                    claim_generation=claimed.claim_generation,
+                )
+                assert started.worker_id == worker_id
+                assert started.lease_expires_at is not None
+                clock.value = started.lease_expires_at + timedelta(seconds=1)
+                await store.reclaim_expired(query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK))
+                fenced = await store.load_task(task_id)
+                assert fenced is not None
+                assert fenced.status is TaskStatus.CLAIMED
+                assert fenced.status_reason == "cancellation_requested"
+                assert fenced.status_payload["error"]["code"] == "task_worker_lease_expired_after_dispatch"
+                return fenced
+
+            async def reconcile_loss():
+                return await reconcile_abandoned_tasks(
+                    store,
+                    live_worker_ids=(),
+                    validator_id="scc-cayu.worker-loss-test",
+                    validator_version="1",
+                    evidence_for=lambda _task: AbandonedTaskEvidence(
+                        evidence_id="isolated-process-loss",
+                        outcome="quiescent",
+                    ),
+                    settlement="restart",
+                    query=TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+                )
+
+            for expected_restart in (1, 2):
+                await lose_worker(f"lost-worker-{expected_restart}")
+                settled = await reconcile_loss()
+                assert [task.id for task in settled] == [task_id]
+                task = await store.load_task(task_id)
+                assert task is not None
+                assert task.status is TaskStatus.PENDING
+                assert task.restart_count == expected_restart
+                assert len(task.restart_history) == expected_restart
+
+            await lose_worker("lost-worker-third-attempt")
+            settled = await reconcile_loss()
+            assert [task.id for task in settled] == [task_id]
+            terminal = await store.load_task(task_id)
+            assert terminal is not None
+            assert terminal.status is TaskStatus.CANCELLED
+            assert terminal.restart_count == 2
+            assert len(terminal.restart_history) == 2
+            assert cancelled_at_restart_limit(terminal)
+            assert terminal.status_payload["cancellation_reconciliation"]["evidence"]["evidence_id"].startswith(
+                "restart-limit-reached:"
+            )
+            assert await store.claim_task(
+                "must-not-reclaim",
+                TaskQuery(type=OPPORTUNITY_EVALUATION_TASK),
+                lease_seconds=60,
+            ) is None
+        finally:
+            await store.close()
+
+    asyncio.run(exercise())

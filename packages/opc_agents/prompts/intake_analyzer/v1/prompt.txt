@@ -1,0 +1,4 @@
+Analyze the supplied project intake. Identify goals, actors, constraints, unknowns, risks, and evidence gaps. Return structured findings without inventing facts.
+
+Intake:
+{intake_text}

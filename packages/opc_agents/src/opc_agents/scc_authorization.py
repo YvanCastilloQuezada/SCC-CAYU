@@ -5,11 +5,17 @@ one authorization from SCC and verifies its exact scope before model execution.
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
 import json
 import re
+import secrets
+import time
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Mapping
+from datetime import datetime, UTC
+from typing import Any
+from collections.abc import Mapping
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
@@ -50,6 +56,12 @@ class SCCAuthorizationAdapter:
         bearer_token: str,
         timeout_seconds: float = 5.0,
         allow_insecure_internal_http: bool = False,
+        workload_key_id: str = "",
+        workload_secret: str = "",
+        workload_issuer: str = "",
+        workload_principal_id: str = "",
+        workload_motor_id: str = "",
+        workload_audience: str = "scc-workload-api",
     ) -> None:
         if not isinstance(base_url, str) or not base_url.strip():
             raise ValueError("SCC base_url is required")
@@ -70,6 +82,50 @@ class SCCAuthorizationAdapter:
         self._base_url = base_url.rstrip("/")
         self._bearer_token = bearer_token
         self._timeout_seconds = float(timeout_seconds)
+        self._workload_key_id = workload_key_id.strip()
+        self._workload_secret = workload_secret
+        self._workload_issuer = workload_issuer.strip()
+        self._workload_principal_id = workload_principal_id.strip()
+        self._workload_motor_id = workload_motor_id.strip()
+        self._workload_audience = workload_audience.strip() or "scc-workload-api"
+        credentials = (
+            self._workload_key_id, self._workload_secret, self._workload_issuer,
+            self._workload_principal_id, self._workload_motor_id,
+        )
+        if any(credentials) and not all(credentials):
+            raise ValueError("all SCC workload credential settings must be provided together")
+        if self._workload_secret and len(self._workload_secret.encode("utf-8")) < 32:
+            raise ValueError("SCC workload HMAC secret must contain at least 32 bytes")
+
+    def _workload_token(self) -> str:
+        if not self._workload_secret:
+            raise SCCAuthorizationError("SCC workload identity is not configured")
+
+        def encode(raw: bytes) -> str:
+            return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+        header = {"alg": "HS256", "typ": "SCC-WORKLOAD", "kid": self._workload_key_id}
+        issued = int(time.time())
+        claims = {
+            "iss": self._workload_issuer,
+            "sub": self._workload_principal_id,
+            "motor_id": self._workload_motor_id,
+            "aud": self._workload_audience,
+            "iat": issued,
+            "exp": issued + 60,
+            "jti": secrets.token_urlsafe(24),
+        }
+        signing = encode(json.dumps(
+            header, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8")) + "." + encode(json.dumps(
+            claims, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+        ).encode("utf-8"))
+        signature = hmac.new(
+            self._workload_secret.encode("utf-8"),
+            signing.encode("ascii"),
+            hashlib.sha256,
+        ).digest()
+        return signing + "." + encode(signature)
 
     @staticmethod
     def _required_text(request: Mapping[str, Any], field: str) -> str:
@@ -77,6 +133,56 @@ class SCCAuthorizationAdapter:
         if not isinstance(value, str) or not value.strip():
             raise SCCAuthorizationError(f"Missing required authorization field: {field}")
         return value.strip()
+
+    def get_trace_context(self, dispatch_intent_id: str) -> str | None:
+        """Read the durable W3C parent for an already verified dispatch intent."""
+        if not isinstance(dispatch_intent_id, str) or not dispatch_intent_id.strip():
+            raise SCCAuthorizationError("dispatch_intent_id is required")
+        url = (
+            f"{self._base_url}/v1/execution-dispatch-intents/"
+            f"{quote(dispatch_intent_id.strip(), safe='')}/trace-context"
+        )
+        http_request = Request(
+            url,
+            headers={
+                "Accept": "application/json",
+                "Authorization": f"Bearer {self._bearer_token}",
+                "X-SCC-Workload-Token": self._workload_token(),
+            },
+            method="GET",
+        )
+        try:
+            with urlopen(http_request, timeout=self._timeout_seconds) as response:
+                status = getattr(response, "status", 200)
+                raw = response.read()
+        except HTTPError as exc:
+            raise SCCAuthorizationError(
+                f"SCC trace-context lookup failed with HTTP {exc.code}"
+            ) from exc
+        except (URLError, TimeoutError, OSError) as exc:
+            raise SCCAuthorizationError(
+                "SCC trace-context service is unavailable; execution is blocked"
+            ) from exc
+        if status != 200:
+            raise SCCAuthorizationError(
+                f"SCC trace-context lookup returned HTTP {status}"
+            )
+        try:
+            record = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise SCCAuthorizationError("SCC returned an invalid trace-context document") from exc
+        if not isinstance(record, dict) or record.get("intent_id") != dispatch_intent_id:
+            raise SCCAuthorizationError("SCC trace-context intent identity mismatch")
+        traceparent = record.get("traceparent")
+        if traceparent is None:
+            return None
+        if not isinstance(traceparent, str):
+            raise SCCAuthorizationError("SCC traceparent must be a string or null")
+        from scc_core.trace_context import validated_traceparent
+        normalized = validated_traceparent(traceparent)
+        if normalized is None:
+            raise SCCAuthorizationError("SCC returned malformed W3C trace context")
+        return normalized
 
     def verify(self, request: Mapping[str, Any]) -> VerifiedSCCAuthorization:
         if not isinstance(request, Mapping):
@@ -152,8 +258,11 @@ class SCCAuthorizationAdapter:
                 raise SCCAuthorizationError("Route C requires an exact Snapshot ID")
             if not isinstance(route_c_snapshot_digest, str) or not re.fullmatch(r"[0-9a-f]{64}", route_c_snapshot_digest):
                 raise SCCAuthorizationError("Route C Snapshot digest must be lowercase SHA-256")
-            if not isinstance(route_c_workstreams, (list, tuple)) or not route_c_workstreams:
-                raise SCCAuthorizationError("Route C requires a non-empty authorized workstream scope")
+            # An explicitly authorized empty workstream scope is valid: SCC
+            # authorized the dispatch with no workstream. Only a non-list/non-tuple
+            # scope is rejected here; item validation follows below.
+            if not isinstance(route_c_workstreams, (list, tuple)):
+                raise SCCAuthorizationError("Route C authorized workstream scope must be a list or tuple")
             if any(not isinstance(item, str) or not item.strip() for item in route_c_workstreams):
                 raise SCCAuthorizationError("Route C workstream scope contains invalid IDs")
             normalized_workstreams = tuple(sorted(set(item.strip() for item in route_c_workstreams)))
@@ -195,7 +304,7 @@ class SCCAuthorizationAdapter:
             raise SCCAuthorizationError("SCC authorization expiry is invalid") from exc
         if expiry.tzinfo is None:
             raise SCCAuthorizationError("SCC authorization expiry must include a timezone")
-        if expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+        if expiry.astimezone(UTC) <= datetime.now(UTC):
             raise SCCAuthorizationError("SCC authorization has expired")
 
         policy_version = record.get("policy_version")

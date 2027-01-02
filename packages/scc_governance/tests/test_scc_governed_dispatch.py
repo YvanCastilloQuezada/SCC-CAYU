@@ -642,6 +642,9 @@ def test_real_governed_dispatch_resolves_exact_persisted_snapshot(tmp_path):
         },
         expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
         request_digest=snapshot["snapshot_digest"],
+        snapshot_id=snapshot["snapshot_id"],
+        snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
+        authorized_workstream_ids=[],
     )
     runtime = CountingRuntime()
     coordinator = GovernedDispatchCoordinator(
@@ -659,7 +662,12 @@ def test_real_governed_dispatch_resolves_exact_persisted_snapshot(tmp_path):
         action="opportunity.evaluate",
         payload={
             "authorization_ref": authorization.authorization_id,
+            "request_id": idempotency_key,
+            "idea": "Evaluate governed opportunity against the approved project context",
             "project_context_snapshot": snapshot,
+            "snapshot_id": snapshot["snapshot_id"],
+            "snapshot_digest_sha256": snapshot["snapshot_digest"].removeprefix("sha256:"),
+            "authorized_workstream_ids": [],
             "context": {
                 "snapshot_id": snapshot["snapshot_id"],
                 "snapshot_digest": snapshot["snapshot_digest"],
@@ -675,6 +683,110 @@ def test_real_governed_dispatch_resolves_exact_persisted_snapshot(tmp_path):
     resolved = PersistedSnapshotResolver(str(database))(intent)
 
     assert resolved == snapshot
-    assert intent.approved_snapshot_digest == snapshot["snapshot_digest"]
+    assert intent.approved_snapshot_digest == snapshot["snapshot_digest"].removeprefix("sha256:")
     assert runtime.submit_calls == 1
 
+
+def test_route_c_dispatch_persists_exact_operation_request_and_immutable_snapshot():
+    """The real coordinator must create the durable chain consumed by reconciliation."""
+    from scc_core.execution_governance import ExecutionGovernanceStore
+    from scc_core.opportunity_reconciliation import PersistedSnapshotResolver
+    from scc_core.project_context_snapshot import snapshot_digest
+    from scc_core.project_context_snapshot_store import ProjectContextSnapshotStore
+
+    with tempfile.TemporaryDirectory() as temp:
+        database = Path(temp) / "scc.sqlite3"
+        store = SQLiteStore(database)
+        project = store.create_project("Route C persisted dispatch")
+        task = store.create_task(project.project_id, "Evaluate opportunity")
+        director = ProjectDirectorStore(database)
+        objective = director.create_objective(project.project_id, "Evaluate")
+        draft = director.create_plan_revision(
+            objective.objective_id, [PlannedTask(task.task_id)]
+        )
+        plan = director.publish_plan_revision(draft.plan_id)
+
+        snapshot = {
+            "contract": "scc.project_context_snapshot",
+            "version": "1.0",
+            "snapshot_id": "snapshot-route-c-persisted-001",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+            "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat(),
+            "project": {"project_id": project.project_id, "plan_id": plan.plan_id},
+            "request": {
+                "principal_id": "test-principal",
+                "task_id": task.task_id,
+                "idempotency_key": "route-c-persisted-001",
+            },
+            "context": {"approved": True},
+        }
+        snapshot["snapshot_digest"] = snapshot_digest(snapshot)
+        persisted = ProjectContextSnapshotStore(database).save(snapshot)
+        assert persisted == snapshot
+
+        governance = ExecutionGovernanceStore(database)
+        authorization_request_digest = "authorization-request-digest-001"
+        authorization = governance.authorize(
+            project_id=project.project_id,
+            plan_id=plan.plan_id,
+            task_id=task.task_id,
+            principal_id="test-principal",
+            decision="ALLOW",
+            policy_version="route-c-persisted-test-v1",
+            limits={
+                "allowed_actions": ["opportunity.evaluate"],
+                "allowed_motor_ids": ["cayu"],
+                "max_tokens": 1000,
+            },
+            expires_at=(datetime.now(timezone.utc) + timedelta(minutes=5)).isoformat(),
+            request_digest=authorization_request_digest,
+            snapshot_id=snapshot["snapshot_id"],
+            snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
+            authorized_workstream_ids=["opportunity-assessment"],
+        )
+        runtime = CountingRuntime()
+        coordinator = GovernedDispatchCoordinator(
+            store=store,
+            runtime=runtime,
+            governance=governance,
+            execution_enabled=True,
+        )
+        payload = {
+            "request_id": "route-c-persisted-001",
+            "idea": "Evaluate the Route C opportunity against the approved Snapshot",
+            "project_context_snapshot": snapshot,
+            "context": {
+                "snapshot_id": snapshot["snapshot_id"],
+                "snapshot_digest": snapshot["snapshot_digest"],
+            },
+            "snapshot_id": snapshot["snapshot_id"],
+            "snapshot_digest_sha256": snapshot["snapshot_digest"].removeprefix("sha256:"),
+            "authorized_workstream_ids": ["opportunity-assessment"],
+        }
+        operation = coordinator.dispatch(
+            principal_id="test-principal",
+            project_id=project.project_id,
+            plan_id=plan.plan_id,
+            task_id=task.task_id,
+            action="opportunity.evaluate",
+            payload=payload,
+            idempotency_key="route-c-persisted-001",
+            authorization_id=authorization.authorization_id,
+            authorization_request_digest=authorization_request_digest,
+            motor_id="cayu",
+        )
+        intent = coordinator.get_intent_for_operation(operation.operation_id)
+
+        resolved = PersistedSnapshotResolver(str(database))(intent)
+        assert resolved == snapshot
+        assert runtime.submit_calls == 1
+        with sqlite3.connect(database) as connection:
+            authorization_count = connection.execute(
+                "SELECT COUNT(*) FROM execution_authorizations"
+            ).fetchone()[0]
+            link_count = connection.execute(
+                "SELECT COUNT(*) FROM dispatch_operation_links WHERE intent_id=?",
+                (intent.intent_id,),
+            ).fetchone()[0]
+        assert authorization_count == 1
+        assert link_count == 1

@@ -19,6 +19,7 @@ from .models import new_id
 _RESOURCE_TYPES = frozenset({
     "project_profile_revision",
     "preparation_bundle_revision",
+    "prompt_validation_policy_revision",
 })
 _MAX_CONTENT_BYTES = 1_048_576
 
@@ -54,7 +55,8 @@ class GovernanceResourceStore:
                     sequence INTEGER PRIMARY KEY AUTOINCREMENT,
                     project_id TEXT NOT NULL REFERENCES projects(project_id),
                     resource_type TEXT NOT NULL CHECK(resource_type IN (
-                        'project_profile_revision', 'preparation_bundle_revision'
+                        'project_profile_revision', 'preparation_bundle_revision',
+                        'prompt_validation_policy_revision'
                     )),
                     resource_id TEXT NOT NULL,
                     revision INTEGER NOT NULL CHECK(revision > 0),
@@ -78,6 +80,64 @@ class GovernanceResourceStore:
                         SELECT RAISE(ABORT, 'governance resource revisions cannot be deleted');
                     END;
             """)
+            # Upgrade the original CHECK constraint without creating a second table
+            # or changing existing revision rows. SQLite cannot alter CHECK in place.
+            row = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='governance_resource_revisions'"
+            ).fetchone()
+            table_sql = "" if row is None else row["sql"]
+            if "prompt_validation_policy_revision" not in table_sql:
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute("""
+                    CREATE TABLE governance_resource_revisions_v2 (
+                        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                        project_id TEXT NOT NULL REFERENCES projects(project_id),
+                        resource_type TEXT NOT NULL CHECK(resource_type IN (
+                            'project_profile_revision', 'preparation_bundle_revision',
+                            'prompt_validation_policy_revision'
+                        )),
+                        resource_id TEXT NOT NULL,
+                        revision INTEGER NOT NULL CHECK(revision > 0),
+                        content_json TEXT NOT NULL,
+                        content_digest TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        UNIQUE(project_id, resource_type, resource_id, revision)
+                    )
+                """)
+                conn.execute("""
+                    INSERT INTO governance_resource_revisions_v2(
+                        sequence, project_id, resource_type, resource_id, revision,
+                        content_json, content_digest, created_at
+                    )
+                    SELECT sequence, project_id, resource_type, resource_id, revision,
+                           content_json, content_digest, created_at
+                    FROM governance_resource_revisions
+                """)
+                conn.execute("DROP TABLE governance_resource_revisions")
+                conn.execute(
+                    "ALTER TABLE governance_resource_revisions_v2 RENAME TO governance_resource_revisions"
+                )
+                conn.execute("""
+                    CREATE INDEX idx_governance_resource_current
+                    ON governance_resource_revisions(
+                        project_id, resource_type, resource_id, revision DESC
+                    )
+                """)
+                conn.execute("""
+                    CREATE TRIGGER governance_resource_no_update
+                    BEFORE UPDATE ON governance_resource_revisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance resource revisions are immutable');
+                    END
+                """)
+                conn.execute("""
+                    CREATE TRIGGER governance_resource_no_delete
+                    BEFORE DELETE ON governance_resource_revisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance resource revisions cannot be deleted');
+                    END
+                """)
+                conn.commit()
 
     @staticmethod
     def _validate_identity(project_id: str, resource_type: str, resource_id: str) -> None:
@@ -203,3 +263,19 @@ class GovernanceResourceStore:
             "content": content,
             "created_at": row["created_at"],
         }
+
+    def validate_revision(
+        self, *, project_id: str, resource_type: str, resource_id: str,
+        revision: int,
+    ) -> dict[str, Any]:
+        """Read back, verify digest and validate the strict domain schema."""
+        from .governance_resource_schemas import validate_governance_resource
+
+        binding = self.get_revision(
+            project_id=project_id, resource_type=resource_type,
+            resource_id=resource_id, revision=revision,
+        )
+        validate_governance_resource(
+            resource_type, binding["content"], project_id=project_id,
+        )
+        return binding

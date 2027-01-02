@@ -185,3 +185,64 @@ La salida `lifecycle_phases` de intake representa la secuencia de ruta, pero no 
 - QCID/SCC no aceptan por mera finalización de workflow.
 
 Estas pruebas son requisitos de aceptación, no resultados ejecutados. No se declara enforcement completo hasta comprobarlo contra el servicio SCC y CAYU reales.
+
+## Estado de integración E2E Ruta A — verificación 2026-12-26
+
+La revisión del repositorio confirma que `build_project_intake()` selecciona NEW→Ruta A y devuelve doce fases y asignaciones iniciales, pero es una función de clasificación/propuesta. No persiste el proyecto ni encola trabajo. La prueba `test_project_intake.py` valida ese contrato, no un proyecto ejecutado.
+
+No existe un harness que ejecute A1–A12. Playwright cubre la UI; `test_scc_cross_process_workload_e2e.py` cubre parte del transporte/identidad SCC; las pruebas de `LifecycleGovernanceService` validan contratos históricos A1–A10. Ninguna conecta todos esos elementos en un único proyecto nuevo.
+
+Brechas runtime confirmadas:
+- El lifecycle service persiste transiciones A1–A10 y no orquesta tareas CAYU.
+- La preparación OPC es preparation-only.
+- La API deployment SCC conserva `_UnavailableRuntime` y no está conectada al bridge de despacho CAYU.
+- El worker nativo de oportunidad no es un ejecutor genérico de las doce fases de proyecto.
+- La relación entre las doce fases Route A y los diez contratos históricos aún no constituye un ledger runtime integrado y probado.
+
+No se debe añadir una prueba con fakes que simule el recorrido y se presente como E2E completo. La especificación de aceptación y el orden de implementación quedan en `00-RUTA-COMPLETA-E2E-SCC-CAYU.md`, §24. Estado: **NOT IMPLEMENTED / NOT RUN**.
+
+
+
+## Implementación incremental: persistencia durable de intake — 2026-12-26
+
+Se añadió `packages/opc_agents/src/opc_agents/project_intake_store.py` con `SQLiteProjectIntakeStore`, usando SQLite file-backed y esquema append-only. La implementación:
+- persiste la salida completa de `build_project_intake()` con digest SHA-256 canónico;
+- impone unicidad por `(project_id, request_id)` e identidad `intake_id`;
+- permite reintento idempotente únicamente cuando identidad y contenido coinciden exactamente;
+- rechaza rebind de un mismo expediente a contenido distinto;
+- bloquea UPDATE/DELETE mediante triggers SQLite;
+- permite recuperar el expediente tras cerrar y reabrir la conexión y valida el digest antes de reconstruir el objeto tipado.
+
+Pruebas añadidas en `packages/opc_agents/tests/test_project_intake_store.py`: recuperación Route A tras reopen, idempotencia, conflicto de contenido y append-only.
+
+**Límite explícito:** esto persiste la clasificación/plan inicial de intake en una tabla SCC SQLite, pero todavía no integra la recepción HTTP autenticada, no enlaza con el Project Director como registro maestro, no persiste el ledger A1–A12, no crea tareas CAYU y no ejecuta gates. Por tanto no cambia el estado de aceptación: Route A E2E completa sigue NOT IMPLEMENTED / NOT RUN hasta que se conecten esos componentes y el harness multiproceso.
+
+
+## Registro de validación y CI — 2026-12-26 (continuación)
+
+Se incorporó un paso independiente al workflow `.github/workflows/test.yml`:
+
+```bash
+cd packages/opc_agents
+PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_project_intake.py tests/test_project_intake_store.py
+```
+
+El paso separa visiblemente la regresión de clasificación NEW→A y la persistencia del intake del resto de la suite OPC. La suite general continúa ejecutando todos los tests del paquete; este paso no reemplaza ni reduce cobertura.
+
+**Resultado observado en GitHub:** el HEAD consultado es `4ed7b888a42bd7fc08745e8e28c38e64cd81de7f`. La consulta de ejecuciones asociadas a ese SHA no devolvió runs `push` ni `pull_request`. Por tanto, no hay log de pytest disponible y el estado de ejecución es **NOT OBSERVED / NOT VERIFIED**, no PASS ni FAIL. La causa de la ausencia de runs no está determinada; no se atribuye a un fallo de código.
+
+**Comando reproducible de validación focalizada** (en el checkout de la rama):
+`PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_project_intake.py tests/test_project_intake_store.py`
+
+**Comando de suite completa OPC**:
+`PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q`
+
+No se declara que ninguno de estos comandos haya sido ejecutado por esta sesión. La ejecución debe quedar acreditada por un job CI o log reproducible antes de marcar pruebas como aprobadas.
+
+## Endurecimiento de validación del intake — 2026-12-26
+
+La frontera de persistencia se endureció para rechazar objetos de dominio malformados antes de serializarlos o abrir una transacción de escritura. Ahora valida tipos y presencia de `project_id`, `request_id`, `description` y `lifecycle_route`; enumera los tipos esperados para `project_kind` y `status`; exige una ruta canónica para `ROUTE_SELECTED` y `UNDECIDED` para `CLARIFICATION_REQUIRED`; y valida `initial_stage`, colecciones de roles/fases y workstreams.
+
+Se añadieron cuatro casos parametrizados de regresión: identificador nulo, estado con tipo incorrecto, contradicción entre estado de aclaración y ruta seleccionada, y etapa booleana (que Python trataría como entero si no se excluye expresamente).
+
+**Validación CI:** el commit anterior `dbc45ff73cc82bb7c85370859638a12a29b856ac` sí tiene dos ejecuciones SUCCESS (push y pull_request, cuatro jobs cada una), pero esas ejecuciones preceden a este endurecimiento. Los nuevos casos quedan pendientes de la siguiente ejecución CI; no se les atribuye PASS todavía.

@@ -123,5 +123,62 @@ class NativeCayuIntegrationTests(unittest.TestCase):
             )
 
 
+
+    def test_cayu_result_store_closes_connection_after_successful_write(self):
+        from unittest.mock import MagicMock, patch
+
+        connection = MagicMock()
+        connection.__enter__ = MagicMock(return_value=connection)
+        connection.__exit__ = MagicMock(return_value=False)
+        with patch("scc_core.cayu_result_store._connect", return_value=connection):
+            from scc_core.cayu_result_store import save_execution
+
+            save_execution("task-close-001", "operation-001", "completed", [], {"ok": True})
+
+        connection.__exit__.assert_called_once_with(None, None, None)
+        connection.close.assert_called_once_with()
+
+    def test_cayu_result_store_closes_connection_when_write_fails(self):
+        from unittest.mock import MagicMock, patch
+
+        connection = MagicMock()
+        connection.__enter__ = MagicMock(return_value=connection)
+        connection.__exit__ = MagicMock(return_value=False)
+        connection.execute.side_effect = RuntimeError("simulated sqlite failure")
+        with patch("scc_core.cayu_result_store._connect", return_value=connection):
+            from scc_core.cayu_result_store import save_execution
+
+            with self.assertRaisesRegex(RuntimeError, "simulated sqlite failure"):
+                save_execution("task-close-002", "operation-002", "failed", [])
+
+        connection.close.assert_called_once_with()
+
+
+    def test_cayu_result_store_closes_connection_after_successful_read(self):
+        from unittest.mock import MagicMock, patch
+
+        connection = MagicMock()
+        connection.__enter__ = MagicMock(return_value=connection)
+        connection.__exit__ = MagicMock(return_value=False)
+        connection.execute.return_value.fetchone.return_value = (
+            "task-read-001",
+            "operation-001",
+            "completed",
+            "[]",
+            '{"ok":true}',
+            None,
+            "2027-01-01T00:00:00+00:00",
+            "2027-01-01T00:00:01+00:00",
+        )
+        with patch("scc_core.cayu_result_store._connect", return_value=connection):
+            from scc_core.cayu_result_store import get_execution
+
+            result = get_execution("task-read-001")
+
+        self.assertEqual(result["task_id"], "task-read-001")
+        self.assertEqual(result["result"], {"ok": True})
+        connection.close.assert_called_once_with()
+
+
 if __name__ == "__main__":
     unittest.main()

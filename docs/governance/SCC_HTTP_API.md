@@ -187,13 +187,17 @@ The legacy `POST /v1/operations/dispatch` endpoint remains a separate general-pu
 
 - `POST /v1/execution-dispatch-intents/{intent_id}/dispatch`
   - Requires the SCC API bearer token and a trusted `AuthenticatedPrincipal` with `execution:dispatch`.
-  - The request body is limited to `project_id`, `plan_id`, `scc_task_id`, `request_id`, `authorization_ref`, `request_digest`, `idea` and `context`.
+  - The request body requires `project_id`, `plan_id`, `scc_task_id`, `request_id`, `authorization_ref`, `request_digest`, `idea` and `context`. For Snapshot-bound intents, it must additionally include the exact `snapshot_id`, `snapshot_digest_sha256` and `authorized_workstream_ids` persisted in the intent and authorization. These three fields are rejected for legacy intents without a Snapshot; partial or mismatched Snapshot scope is rejected.
   - SCC checks the durable intent and authorization scope, ALLOW decision, expiry, revocation state and canonical request digest before making the CAYU call.
   - SCC adds the path-bound `dispatch_intent_ref` and sends the request to the configured CAYU machine route using `CAYU_SCC_DISPATCH_URL` and `CAYU_SCC_DISPATCH_TOKEN`.
-  - A previously submitted intent with a persisted runtime ID returns that same identity; it does not create a replacement task.
-  - A CAYU receipt with a mismatched intent, missing task ID or non-SUBMITTED status is treated as runtime-unavailable and must be reconciled, not blindly retried under a new intent.
+  - SCC persists one idempotent OperationRequest and its link to the existing DispatchIntent before calling CAYU. Exact HTTP replay resolves that same operation/link; conflicting payload reuse is rejected.
+  - SCC does **not** claim, start or record the runtime submission before the CAYU call. CAYU is the sole owner of the fenced submission lifecycle: it claims the existing intent, records the deterministic task identity in SCC, then creates/replays the native task under its durable TaskCreationOperation receipt.
+  - A replay for an intent already in SUBMITTED with a runtime identity is still sent to CAYU. CAYU must verify/replay its exact native creation receipt; SCC must not treat a recorded identity alone as proof that task creation completed.
+  - An ambiguous response is retried only by replaying the same intent-bound request to CAYU. CAYU's deterministic task ID and durable operation receipt must return the exact same task or reject a content conflict. SCC never creates a replacement intent or task ID.
+  - After CAYU responds, SCC reads the durable intent back and requires runtime_name=cayu, the exact returned task ID and an accepted persisted submission state before moving the linked OperationRequest to QUEUED.
+  - If CAYU is still in SUBMISSION_STARTED with a live lease, the retry is deferred/rejected until the lease expires; it must not bypass fencing.
 
-The human/service principal authorizes the dispatch at SCC. CAYU then claims the same intent with a fencing token, creates the deterministic native task and records the returned runtime identity through the machine lifecycle endpoints above.
+The human/service principal authorizes the dispatch at SCC. CAYU alone owns the workload claim, fencing token, deterministic native task creation and runtime-identity recording. SCC owns authorization, intent, OperationRequest correlation, budget reservation and post-response verification.
 
 
 ### CAYU opportunity task and artifact readback transport
@@ -252,3 +256,25 @@ Los artefactos actuales `Dockerfile`, `compose.yaml` y `deploy/entrypoint.sh` de
 La rama contiene un builder de integración nativa IPC y tests de contrato con un socket simulado, pero no contiene el gateway Unix socket productivo del lado CAYU. No se debe declarar el transporte IPC como operativo hasta que el gateway real exista y pase pruebas de contrato/seguridad. La integración HTTP existente tampoco constituye un deployment SCC.
 
 La configuración `.env.example` solo documenta credenciales del operador CAYU; no define credenciales SCC, identidad humana/workload ni policy contextual. No añadir secretos de ejemplo reutilizables ni inventar resolvers en el composition root.
+
+
+## Design Package — contribución de Specification Engineering
+
+El transporte autenticado de CAYU utiliza los endpoints existentes:
+
+- `POST /v1/design/artifacts`
+  - Requiere el bearer de servicio SCC y un token HMAC de workload en `X-SCC-Workload-Token`.
+  - SCC resuelve el principal mediante `workload_principal_resolver` y verifica su binding activo en Motor Registry.
+  - Exige `design:submit`.
+  - Para workload solo acepta `REQUIREMENTS_SPECIFICATION` y los campos exactos `project_id`, `artifact_type`, `content`, `evidence_refs`.
+  - SCC fuerza `review_status=DRAFT` y deriva `owner_id` del principal autenticado. No acepta identidad, revisor, decisión o estado de revisión declarados por CAYU.
+
+- `GET /v1/design/artifacts/{artifact_id}`
+  - Requiere bearer de servicio y workload HMAC cuando se usa el cliente OPC/CAYU.
+  - Exige `design:read` y binding activo en Motor Registry.
+  - Recupera el registro del SQLite canónico mediante `DesignStandardStore.get_artifact()`, que vuelve a calcular el digest del contenido persistido.
+  - El acceso humano de lectura sigue disponible mediante el principal humano confiable cuando no se presenta token de workload.
+
+La identidad workload con `design:submit`/`design:read` no obtiene `design:manage`, `design:review`, `design:authorize-execution`, `design:verify` ni `design:accept`. Las operaciones humanas siguen usando `principal_resolver`; no se acepta un token de worker como sustituto de una persona que aprueba.
+
+El recibo CAYU debe compararse con el readback SCC: artifact ID, project ID, artifact type, content digest, evidence refs y estado DRAFT. La publicación y el readback no aprueban el producto, no crean Snapshot y no autorizan ejecución.

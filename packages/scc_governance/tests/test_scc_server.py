@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 from scc_core.errors import ValidationError
 from scc_core.server import create_deployment_app
+from scc_core.transversal_agents import AGENT_ROLES
 
 
 class SCCDeploymentAppTests(unittest.TestCase):
@@ -41,6 +42,26 @@ class SCCDeploymentAppTests(unittest.TestCase):
             with patch.dict(os.environ, env, clear=True):
                 with self.assertRaises(ValidationError):
                     create_deployment_app()
+
+
+    def test_lifecycle_preparation_refuses_an_empty_transversal_runtime(self):
+        with patch.dict(os.environ, self.environment, clear=True):
+            with self.assertRaisesRegex(ValidationError, "complete six-agent runtime composition"):
+                create_deployment_app(lifecycle_preparation_adapter=lambda _context: {})
+
+    def test_transversal_runtime_requires_exactly_six_callable_handlers(self):
+        handlers = {role: (lambda _event: {"mode": "TEST"}) for role in AGENT_ROLES}
+        with patch.dict(os.environ, self.environment, clear=True):
+            with self.assertRaisesRegex(ValidationError, "missing"):
+                create_deployment_app(
+                    lifecycle_preparation_adapter=lambda _context: {},
+                    transversal_agent_handlers={"PROJECT_DIRECTOR": handlers["PROJECT_DIRECTOR"]},
+                )
+            app = create_deployment_app(
+                lifecycle_preparation_adapter=lambda _context: {},
+                transversal_agent_handlers=handlers,
+            )
+        self.assertTrue(callable(app))
 
     def test_liveness_is_minimal_and_does_not_expose_database_or_secrets(self):
         with patch.dict(os.environ, self.environment, clear=True):

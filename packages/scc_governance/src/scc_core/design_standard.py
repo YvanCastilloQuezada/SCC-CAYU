@@ -215,6 +215,27 @@ class DesignStandardStore:
                 snapshot_digest TEXT NOT NULL, result TEXT NOT NULL CHECK(result IN ('ACCEPTED','REJECTED')),
                 evidence_json TEXT NOT NULL, accepted_by TEXT NOT NULL, created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS specification_verification_receipts(
+                receipt_id TEXT PRIMARY KEY,
+                project_id TEXT NOT NULL REFERENCES projects(project_id),
+                request_id TEXT NOT NULL,
+                route TEXT NOT NULL CHECK(route IN ('A','B','C')),
+                specification_artifact_id TEXT NOT NULL REFERENCES design_artifacts(artifact_id),
+                verification_plan_digest_sha256 TEXT NOT NULL,
+                receipt_digest_sha256 TEXT NOT NULL,
+                receipt_json TEXT NOT NULL,
+                submitted_by TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                UNIQUE(project_id, request_id, route, specification_artifact_id, verification_plan_digest_sha256)
+            );
+            CREATE INDEX IF NOT EXISTS idx_spec_verification_receipts_project_request
+                ON specification_verification_receipts(project_id, request_id, created_at);
+            CREATE TRIGGER IF NOT EXISTS specification_verification_receipts_no_update
+            BEFORE UPDATE ON specification_verification_receipts
+            BEGIN SELECT RAISE(ABORT, 'specification verification receipts are immutable'); END;
+            CREATE TRIGGER IF NOT EXISTS specification_verification_receipts_no_delete
+            BEFORE DELETE ON specification_verification_receipts
+            BEGIN SELECT RAISE(ABORT, 'specification verification receipts cannot be deleted'); END;
             CREATE TRIGGER IF NOT EXISTS design_artifacts_no_update BEFORE UPDATE ON design_artifacts
             BEGIN SELECT RAISE(ABORT, 'design artifacts are append-only; create a new version'); END;
             CREATE TRIGGER IF NOT EXISTS design_artifacts_no_delete BEFORE DELETE ON design_artifacts
@@ -234,17 +255,35 @@ class DesignStandardStore:
             if "route" not in review_columns:
                 conn.execute("ALTER TABLE design_reviews ADD COLUMN route TEXT NOT NULL DEFAULT 'A'")
     
-    def record_phase(self, *, project_id: str, route: str, phase: int,
-                     status: str, evidence: dict, recorded_by: str) -> str:
+    def record_phase(
+        self,
+        *,
+        project_id: str,
+        route: str,
+        phase: int,
+        status: str,
+        evidence: dict,
+        recorded_by: str,
+        a12_governance_finalization: bool = False,
+    ) -> str:
         route = _required(route, "route").upper()
         if route not in ROUTES: raise ValidationError("route must be A, B, C or Q")
         if not isinstance(phase, int) or isinstance(phase, bool) or not 0 <= phase <= 11:
             raise ValidationError("phase must be an integer from 0 to 11")
         if status not in {"READY", "BLOCKED", "NOT_APPLICABLE"}:
             raise ValidationError("invalid phase status")
+        if route == "A" and phase == 11 and a12_governance_finalization is not True:
+            raise ConflictError(
+                "Route A A12 must be recorded through the evidence-bound A12 governance finalizer"
+            )
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("phase evidence must be a non-empty object")
         required_fields = set(PHASE_REQUIRED_FIELDS.get(phase, set()))
+        # Route A's canonical phase ledger is request-scoped. Keep that scope
+        # inside the immutable evidence payload so a project-level DesignStandard
+        # row cannot be replayed to accept a different request for the same project.
+        if route == "A":
+            required_fields.add("request_id")
         if phase == 0:
             required_fields.add(ROUTE_INTAKE_FIELDS[route])
         if phase == 10:
@@ -328,7 +367,7 @@ class DesignStandardStore:
                     return prior["evidence_id"]
                 raise ConflictError("phase evidence is immutable; create a governed new project revision")
 
-            if phase > 0:
+            if phase > 0 and not (route == "A" and phase == 11 and a12_governance_finalization is True):
                 predecessor = conn.execute("SELECT status FROM design_phase_evidence WHERE project_id=? AND route=? AND phase=?",
                                            (project_id, route, phase-1)).fetchone()
                 if predecessor is None or predecessor["status"] != "READY":
@@ -348,6 +387,15 @@ class DesignStandardStore:
                 required = {"snapshot_id", "snapshot_digest", "authorization_id"}
                 if not required.issubset(evidence):
                     raise ValidationError("phase 10 requires exact Snapshot ID, digest and existing SCC authorization ID")
+                snapshot = conn.execute(
+                    "SELECT project_id,route,digest,status FROM design_snapshots WHERE snapshot_id=?",
+                    (evidence["snapshot_id"],),
+                ).fetchone()
+                if snapshot is None:
+                    raise NotFoundError("A11 Snapshot not found")
+                if (snapshot["project_id"] != project_id or snapshot["route"] != route
+                        or snapshot["digest"] != evidence["snapshot_digest"]):
+                    raise ConflictError("A11 authorization must bind the exact Snapshot for this project and route")
                 self.authorize_execution(snapshot_id=evidence["snapshot_id"],
                                          snapshot_digest=evidence["snapshot_digest"],
                                          authorization_id=evidence["authorization_id"])
@@ -356,11 +404,20 @@ class DesignStandardStore:
                 if not required.issubset(evidence):
                     raise ValidationError("phase 11 requires Snapshot ID, digest and SCC acceptance reference")
                 accepted = conn.execute(
-                    "SELECT 1 FROM design_acceptance WHERE acceptance_id=? AND snapshot_id=? AND snapshot_digest=? AND result='ACCEPTED'",
-                    (evidence["acceptance_id"], evidence["snapshot_id"], evidence["snapshot_digest"]),
+                    """SELECT 1
+                       FROM design_acceptance a
+                       JOIN design_snapshots s ON s.snapshot_id=a.snapshot_id
+                       WHERE a.acceptance_id=? AND a.snapshot_id=? AND a.snapshot_digest=?
+                         AND a.result='ACCEPTED' AND s.project_id=? AND s.route=?
+                         AND s.digest=? AND s.status='ACCEPTED'""",
+                    (evidence["acceptance_id"], evidence["snapshot_id"],
+                     evidence["snapshot_digest"], project_id, route,
+                     evidence["snapshot_digest"]),
                 ).fetchone()
                 if accepted is None:
-                    raise ConflictError("phase 11 requires accepted evidence for the exact Snapshot")
+                    raise ConflictError(
+                        "phase 11 requires accepted evidence for the exact Snapshot, project and route"
+                    )
             evidence_id = new_id("phase_evidence")
             conn.execute("INSERT INTO design_phase_evidence VALUES(?,?,?,?,?,?,?,?,?)",
                          (evidence_id, project_id, route, phase, status, evidence_json,
@@ -377,15 +434,70 @@ class DesignStandardStore:
         if not refs: raise ValidationError("artifact requires evidence references")
         if review_status != "DRAFT":
             raise ValidationError("artifact authors can only create DRAFT; reviewers must use review_artifact")
+        content_json = _json(content)
+        content_digest = hashlib.sha256(content_json.encode("utf-8")).hexdigest()
+        owner = _required(owner_id, "owner_id")
         with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            # Exact-content retries are idempotent. A changed specification digest
+            # creates a new append-only version; an identical retry reuses its ID.
+            existing = conn.execute(
+                "SELECT artifact_id, evidence_refs_json FROM design_artifacts "
+                "WHERE project_id=? AND artifact_type=? AND content_digest=? "
+                "ORDER BY version DESC LIMIT 1",
+                (project_id, kind, content_digest),
+            ).fetchone()
+            if existing is not None:
+                if existing["evidence_refs_json"] != _json(refs):
+                    raise ConflictError(
+                        "identical design artifact content was submitted with different evidence references"
+                    )
+                conn.commit()
+                return str(existing["artifact_id"])
             row = conn.execute("SELECT COALESCE(MAX(version),0) AS v FROM design_artifacts WHERE project_id=? AND artifact_type=?",
                                (project_id, kind)).fetchone()
             version = int(row["v"]) + 1
             artifact_id = new_id("design_artifact")
             conn.execute("INSERT INTO design_artifacts VALUES(?,?,?,?,?,?,?,?,?,?)",
-                         (artifact_id, project_id, kind, version, _json(content), _digest(content),
-                          _required(owner_id, "owner_id"), _json(refs), review_status, utc_now()))
+                         (artifact_id, project_id, kind, version, content_json, content_digest,
+                          owner, _json(refs), review_status, utc_now()))
+            conn.commit()
             return artifact_id
+
+    def get_artifact(self, *, artifact_id: str) -> dict[str, Any]:
+        """Read one persisted artifact and independently verify its canonical digest."""
+        artifact_id = _required(artifact_id, "artifact_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT artifact_id, project_id, artifact_type, version, content_json, "
+                "content_digest, owner_id, evidence_refs_json, review_status, created_at "
+                "FROM design_artifacts WHERE artifact_id=?",
+                (artifact_id,),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design artifact not found")
+        try:
+            content = json.loads(row["content_json"])
+            evidence_refs = json.loads(row["evidence_refs_json"])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ConflictError("design artifact persisted JSON is invalid") from exc
+        actual_digest = hashlib.sha256(row["content_json"].encode("utf-8")).hexdigest()
+        if actual_digest != row["content_digest"]:
+            raise ConflictError("design artifact content digest verification failed")
+        if not isinstance(content, dict) or not isinstance(evidence_refs, list):
+            raise ConflictError("design artifact persisted shape is invalid")
+        return {
+            "artifact_id": row["artifact_id"],
+            "project_id": row["project_id"],
+            "artifact_type": row["artifact_type"],
+            "version": row["version"],
+            "content": content,
+            "content_digest_sha256": actual_digest,
+            "owner_id": row["owner_id"],
+            "evidence_refs": evidence_refs,
+            "review_status": row["review_status"],
+            "created_at": row["created_at"],
+        }
 
     def review_artifact(self, *, artifact_id: str, reviewer_id: str,
                         decision: str, rationale: str) -> str:
@@ -545,6 +657,95 @@ class DesignStandardStore:
                                   conn.execute("SELECT created_at FROM design_snapshots WHERE snapshot_id=?",
                                                (snapshot_id,)).fetchone()["created_at"])
 
+    def get_snapshot(self, *, snapshot_id: str, project_id: str) -> DesignSnapshot:
+        """Read back a frozen design Snapshot and verify its canonical manifest digest."""
+        snapshot_id = _required(snapshot_id, "snapshot_id")
+        project_id = _required(project_id, "project_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT snapshot_id,project_id,route,revision,digest,manifest_json,status,created_at
+                   FROM design_snapshots WHERE snapshot_id=? AND project_id=?""",
+                (snapshot_id, project_id),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design snapshot not found for project")
+        try:
+            manifest = json.loads(row["manifest_json"])
+        except (TypeError, ValueError, json.JSONDecodeError):
+            raise ValidationError("persisted design Snapshot manifest is malformed") from None
+        if not isinstance(manifest, dict):
+            raise ConflictError("persisted design Snapshot manifest is not an object")
+        if manifest.get("snapshot_source") == "scc.project_context_snapshot":
+            if manifest.get("snapshot_id") != row["snapshot_id"] or manifest.get("snapshot_digest") != "sha256:" + row["digest"]:
+                raise ConflictError("project context Snapshot projection identity or digest mismatch")
+        elif _digest(manifest) != row["digest"]:
+            raise ConflictError("persisted design Snapshot manifest digest verification failed")
+        if row["status"] not in {"FROZEN", "AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
+            raise ValidationError("persisted design Snapshot status is invalid")
+        return DesignSnapshot(
+            row["snapshot_id"], row["project_id"], row["route"], row["revision"],
+            row["digest"], row["status"], row["created_at"],
+        )
+
+    def register_project_context_snapshot(self, *, snapshot: dict[str, Any], created_by: str) -> str:
+        """Register a compact, read-only DesignStandard projection of the canonical SCC Snapshot.
+
+        ProjectContextSnapshotStore remains the source of truth. This projection
+        exists only to preserve the existing DesignStandard verification/acceptance
+        foreign-key contract; it stores the source ID and digest, not a second copy
+        of the Snapshot payload.
+        """
+        from .project_context_snapshot import verify_snapshot_digest
+
+        if not isinstance(snapshot, dict) or not verify_snapshot_digest(snapshot):
+            raise ValidationError("cannot project an invalid Project Context Snapshot")
+        project = snapshot.get("project")
+        if not isinstance(project, dict) or not isinstance(project.get("project_id"), str):
+            raise ValidationError("Project Context Snapshot has no project identity")
+        snapshot_id = snapshot.get("snapshot_id")
+        digest_value = snapshot.get("snapshot_digest")
+        if not isinstance(snapshot_id, str) or not snapshot_id.strip():
+            raise ValidationError("Project Context Snapshot ID is required")
+        if not isinstance(digest_value, str) or not digest_value.startswith("sha256:"):
+            raise ValidationError("Project Context Snapshot digest is invalid")
+        if not isinstance(created_by, str) or not created_by.strip():
+            raise ValidationError("Snapshot projection creator is required")
+        project_id = project["project_id"]
+        digest = digest_value.removeprefix("sha256:")
+        manifest = {
+            "snapshot_source": "scc.project_context_snapshot",
+            "snapshot_id": snapshot_id,
+            "snapshot_digest": digest_value,
+        }
+        manifest_json = json.dumps(manifest, ensure_ascii=False, sort_keys=True,
+                                   separators=(",", ":"), allow_nan=False)
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT project_id,route,digest,manifest_json,status FROM design_snapshots WHERE snapshot_id=?",
+                (snapshot_id,),
+            ).fetchone()
+            if existing is not None:
+                if (
+                    existing["project_id"] != project_id or existing["route"] != "A"
+                    or existing["digest"] != digest or existing["manifest_json"] != manifest_json
+                ):
+                    raise ConflictError("DesignStandard Snapshot projection conflicts with the canonical Project Context Snapshot")
+                conn.commit()
+                return snapshot_id
+            revision = conn.execute(
+                "SELECT COALESCE(MAX(revision),0)+1 FROM design_snapshots WHERE project_id=?",
+                (project_id,),
+            ).fetchone()[0]
+            conn.execute(
+                "INSERT INTO design_snapshots "
+                "(snapshot_id,project_id,route,revision,digest,manifest_json,status,created_by,created_at) "
+                "VALUES(?,?,'A',?,?,?,'FROZEN',?,?)",
+                (snapshot_id, project_id, revision, digest, manifest_json, created_by, utc_now()),
+            )
+            conn.commit()
+        return snapshot_id
+
     def authorize_execution(self, *, snapshot_id: str, snapshot_digest: str,
                             authorization_id: str) -> str:
         """Validate and bind the existing SCC execution authorization; never mint one."""
@@ -569,14 +770,15 @@ class DesignStandardStore:
             snapshot = conn.execute("SELECT digest,status FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("snapshot digest mismatch")
-            if snapshot["status"] != "FROZEN":
-                raise ConflictError("snapshot is not available for authorization")
-            changed = conn.execute(
-                "UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=? AND digest=? AND status='FROZEN'",
-                (snapshot_id, snapshot_digest),
-            ).rowcount
-            if changed != 1:
-                raise ConflictError("Snapshot authorization was concurrently consumed or changed")
+            if snapshot["status"] == "FROZEN":
+                changed = conn.execute(
+                    "UPDATE design_snapshots SET status='AUTHORIZED' WHERE snapshot_id=? AND digest=? AND status='FROZEN'",
+                    (snapshot_id, snapshot_digest),
+                ).rowcount
+                if changed != 1:
+                    raise ConflictError("Snapshot authorization was concurrently consumed or changed")
+            elif snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
+                raise ConflictError("Snapshot is not available for this exact existing authorization")
             conn.commit()
         return authorization.authorization_id
     def verify_execution(self, *, snapshot_id: str, snapshot_digest: str,
@@ -590,10 +792,12 @@ class DesignStandardStore:
             raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
         if not isinstance(evidence, dict) or not evidence:
             raise ValidationError("verification evidence is required")
-        _required(verified_by, "verified_by")
+        verifier = _required(verified_by, "verified_by")
         governance = ExecutionGovernanceStore(self.database)
         authorization = governance.get_authorization(_required(authorization_id, "authorization_id"))
         intent = governance.get_intent(_required(intent_id, "intent_id"))
+        from .budget_ledger import BudgetLedger
+        execution_proof = BudgetLedger(self.database).get_verified_execution_proof(intent.intent_id)
         from datetime import datetime, timezone
         if authorization.decision != "ALLOW" or authorization.revoked_at is not None:
             raise ConflictError("verification requires an active ALLOW authorization")
@@ -604,22 +808,240 @@ class DesignStandardStore:
             raise ConflictError("CAYU dispatch intent must be SUCCEEDED before verification")
         if intent.authorization_id != authorization.authorization_id:
             raise ConflictError("dispatch intent does not consume the supplied SCC authorization")
+        if authorization.project_id != intent.project_id:
+            raise ConflictError("SCC authorization and CAYU intent belong to different projects")
+        if authorization.plan_id != intent.plan_id or authorization.task_id != intent.task_id:
+            raise ConflictError("SCC authorization and CAYU intent have different plan/task scope")
+        if authorization.request_digest != intent.request_digest:
+            raise ConflictError("SCC authorization and CAYU intent request digests differ")
         if authorization.snapshot_id != snapshot_id or authorization.snapshot_digest_sha256 != snapshot_digest:
             raise ConflictError("SCC authorization does not match the exact design Snapshot")
         if intent.snapshot_id != snapshot_id or intent.approved_snapshot_digest != snapshot_digest:
             raise ConflictError("CAYU dispatch intent does not match the exact design Snapshot")
+        if (execution_proof["project_id"] != intent.project_id
+                or execution_proof["authorization_id"] != authorization_id
+                or execution_proof["snapshot_id"] != snapshot_id
+                or execution_proof["snapshot_digest"] != snapshot_digest
+                or execution_proof["runtime_execution_id"] != intent.runtime_execution_id
+                or execution_proof["terminal_status"] != "SUCCEEDED"):
+            raise ConflictError("Durable reconciliation proof does not match the exact authorized execution")
+        # Validate the authorization and intent before requiring downstream QCID
+        # evidence. This preserves deterministic not-found and scope errors for
+        # invalid dispatch references without weakening the independent QCID gate.
+        qcid = evidence.get("qcid")
+        if not isinstance(qcid, dict):
+            raise ValidationError("verification requires an exact independent QCID record")
+        qcid_fields = ("assessment_id", "artifact_digest", "verifier_id")
+        if any(not isinstance(qcid.get(field), str) or not qcid[field].strip()
+               for field in qcid_fields):
+            raise ValidationError("verification QCID reference is incomplete")
+        qcid_verifier = qcid["verifier_id"].strip()
+        if qcid_verifier == verifier:
+            raise ConflictError("Design verifier must differ from the independent QCID verifier")
         with closing(self._connect()) as conn:
-            snapshot = conn.execute("SELECT status,digest FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
+            # Serialize the unique (Snapshot, intent) verification decision so
+            # concurrent exact replays cannot race between read and insert.
+            conn.execute("BEGIN IMMEDIATE")
+            snapshot = conn.execute("SELECT status,digest,project_id FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("verification Snapshot digest mismatch")
-            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING"}:
+            if snapshot["project_id"] != intent.project_id:
+                raise ConflictError("design Snapshot and CAYU intent belong to different projects")
+            if snapshot["project_id"] != authorization.project_id:
+                raise ConflictError("design Snapshot and SCC authorization belong to different projects")
+            if snapshot["status"] not in {"AUTHORIZED", "EXECUTING", "VERIFIED", "ACCEPTED"}:
                 raise ConflictError("Snapshot is not in an executable state")
+            project_row = conn.execute(
+                "SELECT project_id FROM design_snapshots WHERE snapshot_id=?",
+                (snapshot_id,),
+            ).fetchone()
+            if project_row is None:
+                raise NotFoundError("design snapshot not found")
+            expected_artifact_ref = f"cayu-evidence:{intent_id}"
+            if qcid.get("artifact_ref") != expected_artifact_ref:
+                raise ConflictError("QCID assessment does not reference this CAYU dispatch intent")
+            authoritative_digest = execution_proof["evidence_digest"].removeprefix("sha256:")
+            if qcid.get("artifact_digest") != authoritative_digest:
+                raise ConflictError("QCID digest does not match the durable reconciled execution evidence")
+            from .quality_director import QualityDirectorStore
+            QualityDirectorStore(self.database).require_independent_pass(
+                assessment_id=qcid["assessment_id"],
+                project_id=project_row["project_id"],
+                artifact_ref=expected_artifact_ref,
+                artifact_digest=qcid["artifact_digest"],
+                verifier_id=qcid_verifier,
+            )
+            # Reuse an exact prior verification after restart; reject changed evidence.
+            evidence_json = _json(evidence)
+            prior = conn.execute(
+                "SELECT verification_id,snapshot_digest,authorization_id,intent_id,evidence_json,verified_by "
+                "FROM design_verifications WHERE snapshot_id=? AND intent_id=?",
+                (snapshot_id, intent_id),
+            ).fetchone()
+            if prior is not None:
+                if (prior["snapshot_digest"] != snapshot_digest
+                        or prior["authorization_id"] != authorization_id
+                        or prior["evidence_json"] != evidence_json
+                        or prior["verified_by"] != verifier):
+                    raise ConflictError("existing execution verification conflicts with the A12 replay")
+                conn.commit()
+                return prior["verification_id"]
+            if snapshot["status"] == "ACCEPTED":
+                raise ConflictError("accepted Snapshot has no matching persisted verification to replay")
             verification_id = new_id("design_verification")
             conn.execute("INSERT INTO design_verifications VALUES(?,?,?,?,?,?,?,?)",
                          (verification_id, snapshot_id, snapshot_digest, authorization_id, intent_id,
                           _json(evidence), _required(verified_by, "verified_by"), utc_now()))
             conn.execute("UPDATE design_snapshots SET status='VERIFIED' WHERE snapshot_id=?", (snapshot_id,))
+            conn.commit()
             return verification_id
+
+    def record_specification_verification_receipt(
+        self, *, receipt: dict[str, Any], submitted_by: str
+    ) -> dict[str, Any]:
+        """Persist an immutable, idempotent SCC verification receipt."""
+        from .specification_verification_receipt import (
+            compute_receipt_digest_sha256, compute_receipt_idempotency_key,
+            validate_specification_verification_receipt,
+        )
+        principal = _required(submitted_by, "submitted_by")
+        if not isinstance(receipt, dict):
+            raise ValidationError("specification verification receipt must be an object")
+        artifact_id = receipt.get("specification_artifact_id")
+        if not isinstance(artifact_id, str) or not artifact_id.strip():
+            raise ValidationError("specification_artifact_id is required")
+        artifact = self.get_artifact(artifact_id=artifact_id.strip())
+        try:
+            normalized = validate_specification_verification_receipt(receipt, artifact=artifact)
+        except ValueError as exc:
+            raise ValidationError(str(exc)) from exc
+        key = compute_receipt_idempotency_key(normalized)
+        receipt_id = "svr_" + key[:32]
+        digest = compute_receipt_digest_sha256(normalized, submitted_by=principal)
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT receipt_id, receipt_digest_sha256, receipt_json, submitted_by, created_at "
+                "FROM specification_verification_receipts WHERE project_id=? AND request_id=? "
+                "AND route=? AND specification_artifact_id=? AND verification_plan_digest_sha256=?",
+                (normalized["project_id"], normalized["request_id"], normalized["route"],
+                 normalized["specification_artifact_id"], normalized["verification_plan_digest_sha256"]),
+            ).fetchone()
+            if existing is not None:
+                if existing["receipt_digest_sha256"] != digest or existing["submitted_by"] != principal:
+                    conn.rollback()
+                    raise ConflictError("verification receipt idempotency key reused with different content or identity")
+                stored = json.loads(existing["receipt_json"])
+                conn.commit()
+                return {
+                    "receipt_id": existing["receipt_id"], "receipt_digest_sha256": existing["receipt_digest_sha256"],
+                    "submitted_by": existing["submitted_by"], "created_at": existing["created_at"],
+                    "idempotent_replay": True, "receipt": stored,
+                }
+            created_at = utc_now()
+            stored = {
+                **normalized, "receipt_id": receipt_id, "submitted_by": principal,
+                "created_at": created_at, "receipt_digest_sha256": digest,
+            }
+            conn.execute(
+                "INSERT INTO specification_verification_receipts("
+                "receipt_id, project_id, request_id, route, specification_artifact_id, "
+                "verification_plan_digest_sha256, receipt_digest_sha256, receipt_json, submitted_by, created_at"
+                ") VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (receipt_id, normalized["project_id"], normalized["request_id"], normalized["route"],
+                 normalized["specification_artifact_id"], normalized["verification_plan_digest_sha256"],
+                 digest, _json(stored), principal, created_at),
+            )
+            conn.commit()
+        return {
+            "receipt_id": receipt_id, "receipt_digest_sha256": digest, "submitted_by": principal,
+            "created_at": created_at, "idempotent_replay": False, "receipt": stored,
+        }
+
+    def get_specification_verification_receipt(self, *, receipt_id: str) -> dict[str, Any]:
+        """Read back and revalidate one immutable receipt."""
+        from .specification_verification_receipt import (
+            compute_receipt_digest_sha256, validate_specification_verification_receipt,
+        )
+        identifier = _required(receipt_id, "receipt_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT receipt_digest_sha256, receipt_json, submitted_by, created_at "
+                "FROM specification_verification_receipts WHERE receipt_id=?", (identifier,)
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("specification verification receipt not found")
+        stored = json.loads(row["receipt_json"])
+        artifact = self.get_artifact(artifact_id=stored.get("specification_artifact_id", ""))
+        server_fields = {"receipt_id", "submitted_by", "created_at", "receipt_digest_sha256"}
+        body = {key: value for key, value in stored.items() if key not in server_fields}
+        try:
+            normalized = validate_specification_verification_receipt(body, artifact=artifact)
+        except ValueError as exc:
+            raise ValidationError("persisted specification verification receipt failed validation") from exc
+        digest = compute_receipt_digest_sha256(normalized, submitted_by=row["submitted_by"])
+        if digest != row["receipt_digest_sha256"] or stored.get("receipt_digest_sha256") != digest:
+            raise ValidationError("persisted specification verification receipt digest mismatch")
+        if stored.get("submitted_by") != row["submitted_by"] or stored.get("created_at") != row["created_at"]:
+            raise ValidationError("persisted specification verification receipt metadata mismatch")
+        return stored
+
+    def get_execution_verification(self, *, verification_id: str) -> dict[str, Any]:
+        """Read back one immutable execution verification from canonical SQLite."""
+        verification_id = _required(verification_id, "verification_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT verification_id,snapshot_id,snapshot_digest,authorization_id,
+                          intent_id,evidence_json,verified_by,created_at
+                   FROM design_verifications WHERE verification_id=?""",
+                (verification_id,),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design execution verification not found")
+        try:
+            evidence = json.loads(row["evidence_json"])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ConflictError("persisted execution verification evidence is invalid") from exc
+        if not isinstance(evidence, dict):
+            raise ConflictError("persisted execution verification evidence has invalid shape")
+        return {
+            "verification_id": row["verification_id"],
+            "snapshot_id": row["snapshot_id"],
+            "snapshot_digest": row["snapshot_digest"],
+            "authorization_id": row["authorization_id"],
+            "intent_id": row["intent_id"],
+            "evidence": evidence,
+            "verified_by": row["verified_by"],
+            "created_at": row["created_at"],
+        }
+
+    def get_acceptance(self, *, acceptance_id: str) -> dict[str, Any]:
+        """Read back one immutable acceptance decision from canonical SQLite."""
+        acceptance_id = _required(acceptance_id, "acceptance_id")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT acceptance_id,snapshot_id,snapshot_digest,result,
+                          evidence_json,accepted_by,created_at
+                   FROM design_acceptance WHERE acceptance_id=?""",
+                (acceptance_id,),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("design acceptance record not found")
+        try:
+            evidence = json.loads(row["evidence_json"])
+        except (TypeError, json.JSONDecodeError) as exc:
+            raise ConflictError("persisted acceptance evidence is invalid") from exc
+        if not isinstance(evidence, dict):
+            raise ConflictError("persisted acceptance evidence has invalid shape")
+        return {
+            "acceptance_id": row["acceptance_id"],
+            "snapshot_id": row["snapshot_id"],
+            "snapshot_digest": row["snapshot_digest"],
+            "result": row["result"],
+            "evidence": evidence,
+            "accepted_by": row["accepted_by"],
+            "created_at": row["created_at"],
+        }
 
     def accept(self, *, snapshot_id: str, snapshot_digest: str, result: str,
                evidence: dict, accepted_by: str) -> str:
@@ -630,25 +1052,60 @@ class DesignStandardStore:
             raise ValidationError("snapshot_digest must be a lowercase SHA-256 hex digest")
         if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
         accepted_by = _required(accepted_by, "accepted_by")
+        verification_id = _required(evidence.get("verification_id"), "acceptance evidence verification_id")
+        evidence_snapshot_id = _required(evidence.get("snapshot_id"), "acceptance evidence snapshot_id")
+        evidence_snapshot_digest = _required(
+            evidence.get("snapshot_digest"), "acceptance evidence snapshot_digest"
+        )
+        evidence_authorization_id = _required(
+            evidence.get("authorization_id"), "acceptance evidence authorization_id"
+        )
+        evidence_intent_id = _required(evidence.get("intent_id"), "acceptance evidence intent_id")
+        if evidence_snapshot_id != snapshot_id or evidence_snapshot_digest != snapshot_digest:
+            raise ConflictError("acceptance evidence does not bind the exact Snapshot")
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
             snapshot = conn.execute("SELECT * FROM design_snapshots WHERE snapshot_id=?", (snapshot_id,)).fetchone()
             if snapshot is None: raise NotFoundError("design snapshot not found")
             if snapshot["digest"] != snapshot_digest: raise ConflictError("acceptance snapshot digest mismatch")
-            if snapshot["status"] != "VERIFIED":
-                raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
+            evidence_json = _json(evidence)
             prior_acceptance = conn.execute(
-                "SELECT acceptance_id,result FROM design_acceptance WHERE snapshot_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1",
+                """SELECT acceptance_id,snapshot_digest,result,evidence_json,accepted_by
+                   FROM design_acceptance
+                   WHERE snapshot_id=? ORDER BY created_at DESC,rowid DESC LIMIT 1""",
                 (snapshot_id,),
             ).fetchone()
             if prior_acceptance is not None:
+                same_decision = (
+                    prior_acceptance["snapshot_digest"] == snapshot_digest
+                    and prior_acceptance["result"] == result
+                    and prior_acceptance["evidence_json"] == evidence_json
+                    and prior_acceptance["accepted_by"] == accepted_by
+                )
+                if same_decision:
+                    conn.commit()
+                    return prior_acceptance["acceptance_id"]
                 raise ConflictError(
                     f"Snapshot already has a terminal acceptance decision: {prior_acceptance['result']}"
                 )
-            if not isinstance(evidence, dict) or not evidence: raise ValidationError("acceptance evidence is required")
+            if snapshot["status"] != "VERIFIED":
+                raise ConflictError("snapshot requires verified successful CAYU execution before acceptance")
+            latest_verification = conn.execute(
+                """SELECT verification_id,snapshot_digest,authorization_id,intent_id,verified_by
+                   FROM design_verifications WHERE snapshot_id=? AND verification_id=?""",
+                (snapshot_id, verification_id),
+            ).fetchone()
+            if latest_verification is None:
+                raise ConflictError("acceptance evidence does not reference a persisted Snapshot verification")
+            if (latest_verification["snapshot_digest"] != snapshot_digest
+                    or latest_verification["authorization_id"] != evidence_authorization_id
+                    or latest_verification["intent_id"] != evidence_intent_id):
+                raise ConflictError("acceptance evidence does not match the persisted execution verification")
+            if latest_verification["verified_by"] == accepted_by:
+                raise ConflictError("Acceptance principal must differ from the execution verifier")
             acceptance_id = new_id("design_acceptance")
             conn.execute("INSERT INTO design_acceptance VALUES(?,?,?,?,?,?,?)",
-                         (acceptance_id, snapshot_id, snapshot_digest, result, _json(evidence),
+                         (acceptance_id, snapshot_id, snapshot_digest, result, evidence_json,
                           accepted_by, utc_now()))
             conn.execute("UPDATE design_snapshots SET status=? WHERE snapshot_id=?",
                          ("ACCEPTED" if result == "ACCEPTED" else "VERIFIED", snapshot_id))

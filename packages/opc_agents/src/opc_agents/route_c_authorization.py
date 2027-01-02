@@ -7,8 +7,9 @@ creates a parallel authorization ledger.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import Any, Mapping
+from datetime import datetime, UTC
+from typing import Any
+from collections.abc import Mapping
 
 from scc_core.errors import AuthorizationError, ConflictError, ValidationError
 from scc_core.execution_governance import (
@@ -189,7 +190,7 @@ class RouteCExecutionAuthorizationService:
                 )
             except (AttributeError, TypeError, ValueError):
                 raise AuthorizationError("Existing C11 authorization expiry is invalid") from None
-            if existing_expiry.tzinfo is None or existing_expiry.astimezone(timezone.utc) <= datetime.now(timezone.utc):
+            if existing_expiry.tzinfo is None or existing_expiry.astimezone(UTC) <= datetime.now(UTC):
                 raise AuthorizationError("Existing C11 authorization has expired")
             intent, created = self.execution_governance.create_intent(
                 existing_authorization.authorization_id,

@@ -27,6 +27,7 @@ from typing import Any
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
+from opentelemetry import context as otel_context, propagate
 
 from cayu import CayuApp
 from cayu.server.app_errors import AppErrorRoute
@@ -37,6 +38,11 @@ from integrations.http.fixed_settings import fixed_settings
 from integrations.http.generated import Person, build_generated_router
 from integrations.http.generated.knowledge import operator_knowledge
 from integrations.http.generated.knowledge import router as knowledge_router
+from integrations.http.specification_engineering import (
+    handle_scc_design_package_publication,
+    handle_scc_specification_engineering,
+    handle_scc_specification_verification_execution,
+)
 from integrations.http.generated.task_runs import operator_tasks
 from integrations.http.overview_metrics import overview_metrics
 from knowledge.retrieval import KNOWLEDGE_NAMESPACE, build_knowledge_scope
@@ -112,11 +118,24 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "authorization_ref", "dispatch_intent_ref", "request_digest",
             "idea", "context",
         }
-        route_c = {"snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids"}
+        authorization_metadata = {
+            "authorization_id", "authorization_request_digest",
+        }
+        snapshot_fields = {
+            "snapshot_id", "snapshot_digest_sha256", "authorized_workstream_ids",
+            # SCC attaches the exact persisted Snapshot after validating the
+            # approved authorization; CAYU retains it in the native task input.
+            "project_context_snapshot",
+        }
         supplied = set(payload)
+        extra = supplied - required
+        has_authorization_metadata = bool(extra & authorization_metadata)
+        has_snapshot_scope = bool(extra & snapshot_fields)
         if (
             not required.issubset(supplied)
-            or supplied - required not in (set(), route_c)
+            or extra - authorization_metadata - snapshot_fields
+            or (has_authorization_metadata and not authorization_metadata.issubset(extra))
+            or (has_snapshot_scope and not snapshot_fields.issubset(extra))
         ):
             raise HTTPException(status_code=422, detail="invalid opportunity dispatch payload")
         try:
@@ -128,6 +147,11 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
                 status_code=503,
                 detail="SCC dispatch client is not configured correctly",
             ) from None
+        # Extract W3C context at the trusted machine HTTP boundary. This is
+        # correlation metadata only; bearer/workload authentication above
+        # remains the sole authorization mechanism.
+        parent_context = propagate.extract(dict(request.headers))
+        context_token = otel_context.attach(parent_context)
         try:
             task = await submit_opportunity_evaluation(
                 app,
@@ -135,15 +159,25 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
                 scc_dispatch_client=client,
                 worker_id=f"cayu-scc-dispatch:{uuid4().hex}",
             )
-        except SCCDispatchAPIError:
-            raise HTTPException(
-                status_code=503,
-                detail="SCC dispatch governance is unavailable; reconcile the intent",
-            ) from None
+        except SCCDispatchAPIError as exc:
+            # Keep production responses opaque. The isolated multi-process E2E
+            # opts in to the bounded upstream status/detail so a failed lifecycle
+            # transition can be diagnosed without exposing credentials or payloads.
+            detail = "SCC dispatch governance is unavailable; reconcile the intent"
+            if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
+                detail = f"{detail} ({str(exc)[:512]})"
+            raise HTTPException(status_code=503, detail=detail) from None
         except SCCDispatchSubmissionError as exc:
             raise HTTPException(status_code=409, detail=str(exc)) from None
-        except (TypeError, ValueError):
-            raise HTTPException(status_code=422, detail="invalid opportunity dispatch request") from None
+        except (TypeError, ValueError) as exc:
+            # Keep production responses generic. The isolated E2E opts in to a
+            # bounded validation detail so request-contract failures are actionable.
+            detail = "invalid opportunity dispatch request"
+            if os.environ.get("SCC_DISPATCH_DEBUG_ERRORS", "").strip().lower() == "true":
+                detail = f"{detail}: {str(exc)[:384]}"
+            raise HTTPException(status_code=422, detail=detail) from None
+        finally:
+            otel_context.detach(context_token)
         return {
             "task_id": task.id,
             "task_type": task.type,
@@ -193,7 +227,13 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "metadata": dict(task.metadata),
             # These values are projected from CAYU's native task record, never
             # reconstructed from the workflow payload or result.
-            "worker_id": getattr(task, "worker_id", None),
+            # CAYU clears task.worker_id when the Task completes, but SCC
+            # requires a non-empty executor identity for reconciliation. Fall
+            # back to result.executor_id (the worker that executed the Task).
+            "worker_id": (
+                getattr(task, "worker_id", None)
+                or (result.get("executor_id") if isinstance(result, dict) else None)
+            ),
             "claim_generation": getattr(task, "claim_generation", None),
             "lease_expires_at": (
                 task.lease_expires_at.isoformat() if task.lease_expires_at else None
@@ -307,8 +347,8 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             or receipt.get("scc_task_id") != task.input.get("scc_task_id")
             or receipt.get("request_id") != task.input.get("request_id")
             or receipt.get("authorization_ref") != task.input.get("authorization_ref")
-            or receipt.get("snapshot_id") != (task.input.get("context") or {}).get("snapshot_id")
-            or receipt.get("snapshot_digest") != (task.input.get("context") or {}).get("snapshot_digest")
+            or receipt.get("snapshot_id") != task.input.get("snapshot_id")
+            or receipt.get("snapshot_digest_sha256") != task.input.get("snapshot_digest_sha256")
             or result.get("authorization_id") != task.input.get("authorization_ref")
             or result.get("dispatch_intent_id") != task.input.get("dispatch_intent_ref")
             or result.get("request_digest") != task.input.get("request_digest")
@@ -339,7 +379,7 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             or readback.metadata.metadata.get("snapshot_id")
                 != receipt.get("snapshot_id")
             or readback.metadata.metadata.get("snapshot_digest")
-                != receipt.get("snapshot_digest")
+                != (task.input.get("context") or {}).get("snapshot_digest")
         ):
             raise HTTPException(status_code=409, detail="artifact readback integrity mismatch")
         return {
@@ -352,10 +392,34 @@ def build_router(app: CayuApp, *, development: bool, auth: Any = None) -> APIRou
             "content_digest_sha256": content_digest,
             "dossier_digest_sha256": receipt.get("dossier_digest_sha256"),
             "snapshot_id": receipt.get("snapshot_id"),
-            "snapshot_digest": receipt.get("snapshot_digest"),
+            "snapshot_digest": receipt.get("snapshot_digest_sha256"),
             "receipt": receipt,
             "content_base64": base64.b64encode(readback.content).decode("ascii"),
         }
+
+    @router.post("/internal/scc/specification-engineering")
+    async def submit_scc_specification_engineering(
+        payload: dict[str, Any],
+        request: Request,
+    ) -> dict[str, Any]:
+        """Machine-to-machine SCC dispatch for the A6/A7 specification producer."""
+        return await handle_scc_specification_engineering(app, payload, request)
+
+    @router.post("/internal/scc/design-package-publications")
+    async def submit_scc_design_package_publication(
+        payload: dict[str, Any],
+        request: Request,
+    ) -> dict[str, Any]:
+        """Machine-to-machine publication of the complete eleven-type Design Package."""
+        return await handle_scc_design_package_publication(app, payload, request)
+
+    @router.post("/internal/scc/specification-verification-executions")
+    async def submit_scc_specification_verification_execution(
+        payload: dict[str, Any],
+        request: Request,
+    ) -> dict[str, Any]:
+        """Machine-to-machine SCC dispatch for execution and evidence reconciliation."""
+        return await handle_scc_specification_verification_execution(app, payload, request)
 
     @router.get("/agent")
     async def agent(signed_in: Person = Depends(person)) -> dict[str, str]:

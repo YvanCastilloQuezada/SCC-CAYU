@@ -8,7 +8,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from .registry import AgentRegistry
 from .trigger import should_invoke_committee
@@ -46,7 +47,7 @@ class ProjectIntake:
     missing_information: tuple[str, ...]
     lifecycle_phases: tuple[str, ...]
     execution_preconditions: tuple[str, ...]
-    workstreams: tuple["IntakeWorkstream", ...] = ()
+    workstreams: tuple[IntakeWorkstream, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -90,18 +91,18 @@ _TRANSVERSAL_FUNCTIONS = (
 # and CAYU receives work only after the exact implementation baseline is
 # authorized. No phase is auto-approved by selecting the route.
 _ROUTE_A_PHASES = (
-    "RECEPCION_NECESIDAD",
-    "DISCOVERY_PRODUCTO",
+    "RECEPCION_CONTINUIDAD",
+    "INVESTIGACION_CLASIFICACION",
+    "DISCOVERY",
     "PREFACTIBILIDAD",
     "FACTIBILIDAD",
     "DECISION_INVERSION_SCC",
     "DEFINICION_PRODUCTO_REQUISITOS",
-    "DISENO_UX_UI_ARQUITECTURA",
-    "SEGURIDAD_INTEGRACION_PRUEBAS",
-    "REVISION_FORMAL_DISENO",
-    "ESPECIFICACION_LINEA_BASE",
-    "AUTORIZACION_SCC_EJECUCION_CAYU",
-    "VERIFICACION_ACEPTACION_OPERACION",
+    "SNAPSHOT_AUTORIZACION",
+    "DISPATCH_EJECUCION",
+    "RESULTADOS_EVIDENCIA",
+    "QCID_ACEPTACION",
+    "REPLANIFICACION_CONTINUIDAD",
 )
 _ROUTE_A_EXECUTION_PRECONDITIONS = (
     "INVESTMENT_DECISION_RECORDED",

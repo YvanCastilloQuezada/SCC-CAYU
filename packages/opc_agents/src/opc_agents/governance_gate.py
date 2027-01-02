@@ -7,13 +7,16 @@ at the SCC API boundary and return the authoritative principal and project grant
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 from pathlib import Path
 import sqlite3
 from contextlib import contextmanager
-from typing import Iterator, Protocol
+from typing import Protocol
+from collections.abc import Iterator
+
+from .phase_identity import historical_identity, validate_identity
 
 
 class GovernanceError(ValueError):
@@ -47,6 +50,9 @@ class DecisionRecord:
     actor_type: str
     created_at: str
     record_digest_sha256: str
+    phase_id: str = ""
+    sequence_id: str = ""
+    digest_version: int = 1
 
 
 def _required(value: str, field: str) -> str:
@@ -200,11 +206,49 @@ class SQLiteGovernanceStore:
                 CREATE INDEX IF NOT EXISTS idx_lifecycle_transition_scope
                 ON lifecycle_transitions(project_id, request_id, route, stage, created_at)
             """)
+            # Additive, transactional identity migration. Legacy hashes remain
+            # unchanged and continue to be checked using the v1 payload.
+            db.execute("BEGIN IMMEDIATE")
+            try:
+                decision_columns = {row["name"] for row in db.execute("PRAGMA table_info(governance_decisions)")}
+                transition_columns = {row["name"] for row in db.execute("PRAGMA table_info(lifecycle_transitions)")}
+                for column, declaration in (
+                    ("phase_id", "TEXT"), ("sequence_id", "TEXT"),
+                    ("digest_version", "INTEGER NOT NULL DEFAULT 1"),
+                ):
+                    if column not in decision_columns:
+                        db.execute(f"ALTER TABLE governance_decisions ADD COLUMN {column} {declaration}")
+                    if column not in transition_columns:
+                        db.execute(f"ALTER TABLE lifecycle_transitions ADD COLUMN {column} {declaration}")
+                for table in ("governance_decisions", "lifecycle_transitions"):
+                    db.execute(f"DROP TRIGGER IF EXISTS {table}_no_update")
+                    db.execute(f"DROP TRIGGER IF EXISTS {table}_no_delete")
+                    rows = db.execute(
+                        f"SELECT rowid, route, stage FROM {table} WHERE phase_id IS NULL OR sequence_id IS NULL"
+                    ).fetchall()
+                    for row in rows:
+                        identity = historical_identity(row["route"], row["stage"])
+                        db.execute(
+                            f"UPDATE {table} SET phase_id=?, sequence_id=?, digest_version=1 WHERE rowid=?",
+                            (identity.phase_id, identity.sequence_id, row["rowid"]),
+                        )
+                db.execute("CREATE INDEX IF NOT EXISTS idx_governance_sequence ON governance_decisions(project_id,request_id,sequence_id,stage)")
+                db.execute("CREATE INDEX IF NOT EXISTS idx_transition_sequence ON lifecycle_transitions(project_id,request_id,sequence_id,stage)")
+                for table in ("governance_decisions", "lifecycle_transitions"):
+                    db.execute(f"CREATE TRIGGER {table}_no_update BEFORE UPDATE ON {table} BEGIN SELECT RAISE(ABORT, 'append-only ledger'); END")
+                    db.execute(f"CREATE TRIGGER {table}_no_delete BEFORE DELETE ON {table} BEGIN SELECT RAISE(ABORT, 'append-only ledger'); END")
+                if db.execute("PRAGMA foreign_key_check").fetchall():
+                    raise GovernanceError("foreign-key validation failed during phase identity migration")
+                db.execute("COMMIT")
+            except Exception:
+                db.execute("ROLLBACK")
+                raise
 
     def record_decision(
         self, *, credential: str, decision_id: str, idempotency_key: str,
         project_id: str, request_id: str, route: str, stage: int,
         dossier_digest_sha256: str, decision: str, rationale: str,
+        phase_id: str | None = None, sequence_id: str | None = None,
     ) -> DecisionRecord:
         principal = self._resolve(_required(credential, "credential"))
         if principal is None or principal.principal_type != "HUMAN":
@@ -220,7 +264,7 @@ class SQLiteGovernanceStore:
         route = _required(route, "route").upper()
         if route not in {"A", "B", "C"}:
             raise GovernanceError("route must be A, B or C")
-        route_limit = {"A": 10, "B": 7, "C": 12}[route]
+        route_limit = {"A": 12, "B": 7, "C": 12}[route]
         if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= route_limit:
             raise GovernanceError("stage is outside the selected lifecycle route")
         digest = _required(dossier_digest_sha256, "dossier_digest_sha256")
@@ -230,13 +274,18 @@ class SQLiteGovernanceStore:
         if decision not in {"APPROVED", "REJECTED", "RETURNED"}:
             raise GovernanceError("unsupported governance decision")
         rationale = _required(rationale, "rationale")
-        created_at = datetime.now(timezone.utc).isoformat()
+        identity = historical_identity(route, stage) if phase_id is None and sequence_id is None else validate_identity(
+            route=route, stage=stage, phase_id=phase_id or "", sequence_id=sequence_id or "",
+        )
+        created_at = datetime.now(UTC).isoformat()
         body = {
             "decision_id": decision_id, "idempotency_key": idempotency_key,
             "project_id": project_id, "request_id": request_id, "route": route,
             "stage": stage, "dossier_digest_sha256": digest, "decision": decision,
             "rationale": rationale, "actor_id": principal.principal_id,
             "actor_type": "HUMAN", "created_at": created_at,
+            "phase_id": identity.phase_id, "sequence_id": identity.sequence_id,
+            "digest_version": 2,
         }
         record_digest = _digest(body)
         values = (*body.values(), record_digest)
@@ -250,9 +299,11 @@ class SQLiteGovernanceStore:
                 stable_fields = (
                     "decision_id", "idempotency_key", "project_id", "request_id",
                     "route", "stage", "dossier_digest_sha256", "decision",
-                    "rationale", "actor_id", "actor_type",
+                    "rationale", "actor_id", "actor_type", "phase_id", "sequence_id",
                 )
                 same = all(existing[key] == body[key] for key in stable_fields)
+                if int(existing["digest_version"]) >= 2:
+                    same = same and existing["digest_version"] == body["digest_version"]
                 if not same:
                     raise GovernanceError("idempotency key was already used for a different decision")
                 return DecisionRecord(**dict(existing))
@@ -260,8 +311,8 @@ class SQLiteGovernanceStore:
                 INSERT INTO governance_decisions (
                     decision_id,idempotency_key,project_id,request_id,route,stage,
                     dossier_digest_sha256,decision,rationale,actor_id,actor_type,
-                    created_at,record_digest_sha256
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+                    created_at,phase_id,sequence_id,digest_version,record_digest_sha256
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, values)
             db.execute("COMMIT")
         return DecisionRecord(**body, record_digest_sha256=record_digest)
@@ -269,6 +320,7 @@ class SQLiteGovernanceStore:
     def authorize_transition(
         self, *, credential: str, decision_id: str, project_id: str,
         request_id: str, route: str, stage: int, dossier_digest_sha256: str,
+        phase_id: str | None = None, sequence_id: str | None = None,
     ) -> DecisionRecord:
         principal = self._resolve(_required(credential, "credential"))
         if principal is None or principal.principal_type != "HUMAN":
@@ -280,10 +332,13 @@ class SQLiteGovernanceStore:
         route = _required(route, "route").upper()
         if route not in {"A", "B", "C"}:
             raise GovernanceError("route must be A, B or C")
-        route_limit = {"A": 10, "B": 7, "C": 12}[route]
+        route_limit = {"A": 12, "B": 7, "C": 12}[route]
         if isinstance(stage, bool) or not isinstance(stage, int) or not 1 <= stage <= route_limit:
             raise GovernanceError("stage is outside the selected lifecycle route")
         dossier_digest_sha256 = _required(dossier_digest_sha256, "dossier_digest_sha256")
+        expected_identity = historical_identity(route, stage) if phase_id is None and sequence_id is None else validate_identity(
+            route=route, stage=stage, phase_id=phase_id or "", sequence_id=sequence_id or "",
+        )
         if len(dossier_digest_sha256) != 64 or any(c not in "0123456789abcdef" for c in dossier_digest_sha256):
             raise GovernanceError("dossier_digest_sha256 must be a lowercase SHA-256 digest")
         if project_id not in principal.project_ids:
@@ -310,6 +365,8 @@ class SQLiteGovernanceStore:
             "actor_type": record.actor_type,
             "created_at": record.created_at,
         }
+        if record.digest_version >= 2:
+            record_body.update(phase_id=record.phase_id, sequence_id=record.sequence_id, digest_version=record.digest_version)
         if _digest(record_body) != record.record_digest_sha256:
             raise GovernanceError("stored governance record digest is invalid")
         expected = (project_id, request_id, route, stage, dossier_digest_sha256)
@@ -317,6 +374,8 @@ class SQLiteGovernanceStore:
                   record.dossier_digest_sha256)
         if actual != expected:
             raise GovernanceError("decision scope or dossier digest mismatch")
+        if (record.phase_id, record.sequence_id) != (expected_identity.phase_id, expected_identity.sequence_id):
+            raise GovernanceError("decision phase identity or sequence mismatch")
         if record.decision != "APPROVED":
             raise GovernanceError("only an APPROVED decision authorizes a transition")
         return record
@@ -352,6 +411,8 @@ class SQLiteGovernanceStore:
                 "actor_type": record.actor_type,
                 "created_at": record.created_at,
             }
+            if record.digest_version >= 2:
+                body.update(phase_id=record.phase_id, sequence_id=record.sequence_id, digest_version=record.digest_version)
             if _digest(body) != record.record_digest_sha256:
                 raise GovernanceError("stored governance record digest is invalid")
             records.append(record)
@@ -362,6 +423,7 @@ class SQLiteGovernanceStore:
         self, *, credential: str, transition_id: str, idempotency_key: str,
         decision_id: str, project_id: str, request_id: str, route: str,
         stage: int, dossier_digest_sha256: str,
+        phase_id: str | None = None, sequence_id: str | None = None,
     ) -> dict:
         """Persist a lifecycle transition only after an exact approved decision."""
         principal = self._resolve(_required(credential, "credential"))
@@ -371,6 +433,9 @@ class SQLiteGovernanceStore:
             raise GovernanceError("principal lacks scc.governance.transition")
         transition_id = _required(transition_id, "transition_id")
         idempotency_key = _required(idempotency_key, "idempotency_key")
+        identity = historical_identity(route, stage) if phase_id is None and sequence_id is None else validate_identity(
+            route=route, stage=stage, phase_id=phase_id or "", sequence_id=sequence_id or "",
+        )
         project_id = _required(project_id, "project_id")
         request_id = _required(request_id, "request_id")
         route = _required(route, "route").upper()
@@ -378,8 +443,9 @@ class SQLiteGovernanceStore:
             credential=credential, decision_id=decision_id, project_id=project_id,
             request_id=request_id, route=route, stage=stage,
             dossier_digest_sha256=dossier_digest_sha256,
+            phase_id=identity.phase_id, sequence_id=identity.sequence_id,
         )
-        created_at = datetime.now(timezone.utc).isoformat()
+        created_at = datetime.now(UTC).isoformat()
         body = {
             "transition_id": transition_id, "idempotency_key": idempotency_key,
             "decision_id": approval.decision_id, "project_id": project_id,
@@ -387,6 +453,8 @@ class SQLiteGovernanceStore:
             "dossier_digest_sha256": dossier_digest_sha256,
             "approval_record_digest_sha256": approval.record_digest_sha256,
             "actor_id": principal.principal_id, "created_at": created_at,
+            "phase_id": approval.phase_id, "sequence_id": approval.sequence_id,
+            "digest_version": 2,
         }
         transition_digest = _digest(body)
         with self._connection() as db:
@@ -399,7 +467,7 @@ class SQLiteGovernanceStore:
                 stable_fields = (
                     "transition_id", "idempotency_key", "decision_id", "project_id",
                     "request_id", "route", "stage", "dossier_digest_sha256",
-                    "approval_record_digest_sha256", "actor_id",
+                    "approval_record_digest_sha256", "actor_id", "phase_id", "sequence_id",
                 )
                 existing_item = dict(existing)
                 existing_body = {key: existing_item[key] for key in (
@@ -407,9 +475,18 @@ class SQLiteGovernanceStore:
                     "request_id", "route", "stage", "dossier_digest_sha256",
                     "approval_record_digest_sha256", "actor_id", "created_at",
                 )}
+                if existing_item.get("digest_version", 1) >= 2:
+                    existing_body.update(
+                        phase_id=existing_item["phase_id"],
+                        sequence_id=existing_item["sequence_id"],
+                        digest_version=existing_item["digest_version"],
+                    )
                 if _digest(existing_body) != existing_item["transition_digest_sha256"]:
                     raise GovernanceError("stored lifecycle transition digest is invalid")
-                if not all(existing[key] == body[key] for key in stable_fields):
+                same = all(existing[key] == body[key] for key in stable_fields)
+                if existing_item.get("digest_version", 1) >= 2:
+                    same = same and existing_item["digest_version"] == body["digest_version"]
+                if not same:
                     raise GovernanceError("transition idempotency key was reused with different content")
                 db.execute("COMMIT")
                 return existing_item
@@ -435,10 +512,10 @@ class SQLiteGovernanceStore:
             prior_rows = db.execute(
                 """
                 SELECT stage FROM lifecycle_transitions
-                WHERE project_id=? AND request_id=? AND route=?
+                WHERE project_id=? AND request_id=? AND route=? AND sequence_id=?
                 ORDER BY stage
                 """,
-                (project_id, request_id, route),
+                (project_id, request_id, route, identity.sequence_id),
             ).fetchall()
             prior_stages = [int(row["stage"]) for row in prior_rows]
             if stage == 1:
@@ -465,8 +542,8 @@ class SQLiteGovernanceStore:
                 INSERT INTO lifecycle_transitions (
                     transition_id,idempotency_key,decision_id,project_id,request_id,
                     route,stage,dossier_digest_sha256,approval_record_digest_sha256,
-                    actor_id,created_at,transition_digest_sha256
-                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
+                    actor_id,created_at,phase_id,sequence_id,digest_version,transition_digest_sha256
+                ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             """, (*body.values(), transition_digest))
             db.execute("COMMIT")
         return {**body, "transition_digest_sha256": transition_digest}
@@ -492,6 +569,11 @@ class SQLiteGovernanceStore:
                 "request_id", "route", "stage", "dossier_digest_sha256",
                 "approval_record_digest_sha256", "actor_id", "created_at",
             )}
+            if item.get("digest_version", 1) >= 2:
+                body.update(
+                    phase_id=item["phase_id"], sequence_id=item["sequence_id"],
+                    digest_version=item["digest_version"],
+                )
             if _digest(body) != item["transition_digest_sha256"]:
                 raise GovernanceError("stored lifecycle transition digest is invalid")
             result.append(item)

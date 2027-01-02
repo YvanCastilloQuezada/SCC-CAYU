@@ -8,11 +8,11 @@ Ejemplo para el servicio local de 3060:
 
 ```bash
 CAYU_PROVIDER=ik-llama
-IK_LLAMA_BASE_URL=http://127.0.0.1:11810/v1
+IK_LLAMA_BASE_URL=http://127.0.0.1:11800/v1
 CAYU_MODEL=<model-id-returned-by-the-selected-v1-models-endpoint>
 ```
 
-Para seleccionar el endpoint local alternativo, configura `IK_LLAMA_BASE_URL=http://127.0.0.1:11811/v1` y utiliza el identificador que ese endpoint publique. No se debe asumir que el ID del modelo coincide con el nombre del archivo GGUF.
+Para seleccionar el endpoint local alternativo, configura `IK_LLAMA_BASE_URL=http://127.0.0.1:11801/v1` y utiliza el identificador que ese endpoint publique. No se debe asumir que el ID del modelo coincide con el nombre del archivo GGUF.
 
 Si el servidor requiere autenticación, configura `IK_LLAMA_API_KEY` fuera de Git. En servidores loopback sin autenticación puede omitirse.
 

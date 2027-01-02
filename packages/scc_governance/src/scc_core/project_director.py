@@ -56,12 +56,13 @@ class PlanRevision:
     ordered_task_ids: tuple[str, ...]
     waves: tuple[tuple[str, ...], ...]
     dependency_count: int
+    request_id: str | None = None
 
 
 class ProjectDirectorStore:
     """Transactional persistence for SCC objectives and versioned plans."""
 
-    DIRECTOR_SCHEMA_VERSION = 1
+    DIRECTOR_SCHEMA_VERSION = 2
 
     def __init__(self, database: str | Path) -> None:
         self.database = str(database)
@@ -133,6 +134,7 @@ class ProjectDirectorStore:
                     plan_id TEXT PRIMARY KEY,
                     objective_id TEXT NOT NULL REFERENCES objectives(objective_id),
                     project_id TEXT NOT NULL REFERENCES projects(project_id),
+                    request_id TEXT,
                     revision INTEGER NOT NULL CHECK(revision > 0),
                     status TEXT NOT NULL CHECK(status IN ('DRAFT','PUBLISHED')),
                     created_at TEXT NOT NULL,
@@ -217,10 +219,24 @@ class ProjectDirectorStore:
             version = int(conn.execute(
                 "SELECT value FROM director_meta WHERE key='schema_version'"
             ).fetchone()["value"])
-            if version != self.DIRECTOR_SCHEMA_VERSION:
+            columns = {
+                row["name"] for row in conn.execute(
+                    "PRAGMA table_info(plan_revisions)"
+                ).fetchall()
+            }
+            if version == 1:
+                if "request_id" not in columns:
+                    conn.execute("ALTER TABLE plan_revisions ADD COLUMN request_id TEXT")
+                conn.execute(
+                    "UPDATE director_meta SET value=? WHERE key='schema_version'",
+                    (str(self.DIRECTOR_SCHEMA_VERSION),),
+                )
+                version = self.DIRECTOR_SCHEMA_VERSION
+                columns.add("request_id")
+            if version != self.DIRECTOR_SCHEMA_VERSION or "request_id" not in columns:
                 raise RuntimeError(
                     f"Unsupported Project Director schema {version}; "
-                    f"expected {self.DIRECTOR_SCHEMA_VERSION}"
+                    f"expected {self.DIRECTOR_SCHEMA_VERSION} with request_id binding"
                 )
 
     @staticmethod
@@ -235,7 +251,7 @@ class ProjectDirectorStore:
             row["revision"], row["status"], row["created_at"],
             row["published_at"], tuple(json.loads(row["ordered_task_ids_json"])),
             tuple(tuple(wave) for wave in json.loads(row["waves_json"])),
-            row["dependency_count"],
+            row["dependency_count"], row["request_id"],
         )
 
     @staticmethod
@@ -396,8 +412,20 @@ class ProjectDirectorStore:
             ).fetchall()
         return [self._objective(row) for row in rows]
 
-    def create_plan_revision(self, objective_id: str,
-                             tasks: Iterable[PlannedTask]) -> PlanRevision:
+    def create_plan_revision(
+        self,
+        objective_id: str,
+        tasks: Iterable[PlannedTask],
+        *,
+        request_id: str | None = None,
+    ) -> PlanRevision:
+        if request_id is not None:
+            if (
+                not isinstance(request_id, str) or not request_id.strip()
+                or len(request_id) > 128
+            ):
+                raise ValidationError("request_id must contain 1..128 characters when supplied")
+            request_id = request_id.strip()
         task_list = tuple(tasks)
         if not task_list:
             raise ValidationError("A plan revision must contain at least one task")
@@ -414,6 +442,25 @@ class ProjectDirectorStore:
             if objective is None:
                 raise NotFoundError(f"Objective not found: {objective_id}")
             project_id = objective["project_id"]
+            if request_id is not None:
+                try:
+                    intake = conn.execute(
+                        """SELECT lifecycle_route,status FROM scc_project_intakes
+                           WHERE project_id=? AND request_id=?""",
+                        (project_id, request_id),
+                    ).fetchone()
+                except sqlite3.OperationalError:
+                    raise ValidationError(
+                        "request-scoped plan requires a persisted SCC project intake"
+                    ) from None
+                if (
+                    intake is None
+                    or intake["status"] != "ROUTE_SELECTED"
+                    or intake["lifecycle_route"] not in {"A", "B", "C"}
+                ):
+                    raise ValidationError(
+                        "request-scoped plan requires a route-selected SCC intake for the same project"
+                    )
             placeholders = ",".join("?" for _ in task_ids)
             rows = conn.execute(
                 f"SELECT task_id,project_id FROM tasks WHERE task_id IN ({placeholders})",
@@ -436,10 +483,10 @@ class ProjectDirectorStore:
             ).fetchone()["next_revision"]
             conn.execute(
                 """INSERT INTO plan_revisions(
-                    plan_id,objective_id,project_id,revision,status,created_at,
+                    plan_id,objective_id,project_id,request_id,revision,status,created_at,
                     published_at,ordered_task_ids_json,waves_json,dependency_count
-                ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
-                (plan_id, objective_id, project_id, revision, "DRAFT", created_at,
+                ) VALUES(?,?,?,?,?,?,?,?,?,?,?)""",
+                (plan_id, objective_id, project_id, request_id, revision, "DRAFT", created_at,
                  None, json.dumps(plan.ordered_task_ids),
                  json.dumps(plan.waves), plan.dependency_count),
             )
@@ -457,8 +504,8 @@ class ProjectDirectorStore:
                         (plan_id, item.task_id, dependency),
                     )
             self._event(conn, "plan_revision", plan_id, "plan_revision.created",
-                        {"objective_id": objective_id, "revision": revision,
-                         "task_count": len(task_list)})
+                        {"objective_id": objective_id, "request_id": request_id,
+                         "revision": revision, "task_count": len(task_list)})
             row = conn.execute("SELECT * FROM plan_revisions WHERE plan_id=?",
                                (plan_id,)).fetchone()
             conn.commit()
@@ -559,6 +606,8 @@ class ProjectDirectorStore:
                 for item in tasks
             ],
         }
+        if plan.request_id is not None:
+            payload["request_id"] = plan.request_id
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 

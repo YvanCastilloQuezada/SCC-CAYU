@@ -12,10 +12,10 @@ from opc_agents.lifecycle_service import LifecycleGovernanceService
 
 WORKSTREAMS = (
     RouteCWorkstream("new-api", "NEW", "owner:new", "Build new API"),
-    RouteCWorkstream("legacy-core", "EXISTING", "owner:legacy", "Maintain existing core"),
+    RouteCWorkstream("legacy-core", "EXISTING", "owner:legacy", "Maintain existing core", existing_asset_id="asset-legacy-core"),
     RouteCWorkstream(
         "shared-auth", "SHARED", "owner:platform", "Shared authentication",
-        ("new-api", "legacy-core"), "owner:provider", "owner:consumer",
+        ("new-api", "legacy-core"), "owner:provider", "owner:consumer", "asset-shared-auth",
     ),
 )
 
@@ -84,8 +84,8 @@ def test_route_c_requires_new_and_existing_workstreams_and_shared_owners():
         build_route_c_dossier(phase_input(1, workstreams=invalid))
     invalid_shared = (
         RouteCWorkstream("new", "NEW", "owner", "scope"),
-        RouteCWorkstream("old", "EXISTING", "owner", "scope"),
-        RouteCWorkstream("shared", "SHARED", "owner", "scope", ("new", "old")),
+        RouteCWorkstream("old", "EXISTING", "owner", "scope", existing_asset_id="asset-old"),
+        RouteCWorkstream("shared", "SHARED", "owner", "scope", ("new", "old"), existing_asset_id="asset-shared"),
     )
     with pytest.raises(RouteCValidationError, match="provider and consumer"):
         build_route_c_dossier(phase_input(1, workstreams=invalid_shared))
@@ -94,7 +94,7 @@ def test_route_c_requires_new_and_existing_workstreams_and_shared_owners():
 def test_route_c_rejects_orphan_dependencies_and_partition_drift():
     invalid = (
         RouteCWorkstream("new", "NEW", "owner", "scope", ("missing",)),
-        RouteCWorkstream("old", "EXISTING", "owner", "scope"),
+        RouteCWorkstream("old", "EXISTING", "owner", "scope", existing_asset_id="asset-old"),
     )
     with pytest.raises(RouteCValidationError, match="unknown dependency"):
         build_route_c_dossier(phase_input(1, workstreams=invalid))
@@ -102,7 +102,7 @@ def test_route_c_rejects_orphan_dependencies_and_partition_drift():
     review = approve(first)
     changed = WORKSTREAMS[:-1] + (
         RouteCWorkstream("different-shared", "SHARED", "owner", "scope", (),
-                         "provider", "consumer"),
+                         "provider", "consumer", "asset-different"),
     )
     with pytest.raises(RouteCValidationError, match="identical"):
         build_route_c_dossier(phase_input(2, first, review, workstreams=changed))
@@ -143,6 +143,23 @@ def test_route_c_c11_requires_exact_snapshot_authorization_and_intent():
         build_route_c_dossier(phase_input(
             11, previous, review, authorization_ref="", dispatch_intent_ref=""
         ))
+
+
+def test_route_c_conditional_acceptance_requires_conditions_and_does_not_unlock_next_stage():
+    first = build_route_c_dossier(phase_input(1))
+    conditional = record_route_c_review(
+        first, review_id="REV-C1-COND", decision="ACCEPTED_WITH_CONDITIONS",
+        reviewer_ref="scc:reviewer:c1", reviewed_digest_sha256=first.digest_sha256,
+        conditions=("Resolve the data ownership exception",),
+    )
+    assert verify_route_c_review(conditional, first)
+    with pytest.raises(RouteCValidationError, match="requires explicit conditions"):
+        record_route_c_review(
+            first, review_id="REV-C1-EMPTY", decision="ACCEPTED_WITH_CONDITIONS",
+            reviewer_ref="scc:reviewer:c1", reviewed_digest_sha256=first.digest_sha256,
+        )
+    with pytest.raises(RouteCValidationError, match="exact SCC ACCEPTED"):
+        build_route_c_dossier(phase_input(2, first, conditional))
 
 
 def test_route_c_review_cannot_be_replayed_for_another_dossier():

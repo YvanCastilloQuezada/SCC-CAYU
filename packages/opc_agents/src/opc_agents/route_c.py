@@ -8,9 +8,10 @@ A/B verifiers remain authoritative for their own source dossiers.
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from enum import Enum
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 import hashlib
 import json
 import re
@@ -86,6 +87,7 @@ class RouteCWorkstream:
     dependencies: tuple[str, ...] = ()
     provider_owner: str = ""
     consumer_owner: str = ""
+    existing_asset_id: str = ""
 
 
 @dataclass(frozen=True)
@@ -196,20 +198,30 @@ def _normalize_workstreams(items: Any) -> list[dict[str, Any]]:
         scope = _required(item.scope, f"{wid}.scope")
         provider = item.provider_owner.strip() if isinstance(item.provider_owner, str) else ""
         consumer = item.consumer_owner.strip() if isinstance(item.consumer_owner, str) else ""
+        asset_id = item.existing_asset_id.strip() if isinstance(item.existing_asset_id, str) else ""
         if kind == WorkstreamKind.SHARED.value and (not provider or not consumer):
             raise RouteCValidationError(f"{wid} SHARED workstream requires provider and consumer owners")
-        normalized.append({
+        if kind in {WorkstreamKind.EXISTING.value, WorkstreamKind.SHARED.value} and not asset_id:
+            raise RouteCValidationError(f"{wid} {kind} workstream requires existing_asset_id")
+        if kind == WorkstreamKind.NEW.value and asset_id:
+            raise RouteCValidationError(f"{wid} NEW workstream cannot declare existing_asset_id")
+        normalized_item = {
             "workstream_id": wid, "kind": kind, "owner": owner, "scope": scope,
             "dependencies": dependencies, "provider_owner": provider,
             "consumer_owner": consumer,
-        })
-    kinds = {item["kind"] for item in normalized}
-    if not {"NEW", "EXISTING"}.issubset(kinds):
-        raise RouteCValidationError("Route C requires at least one NEW and one EXISTING workstream")
+        }
+        if asset_id:
+            normalized_item["existing_asset_id"] = asset_id
+        normalized.append(normalized_item)
     known = {item["workstream_id"] for item in normalized}
     for item in normalized:
         if set(item["dependencies"]) - known:
             raise RouteCValidationError(f"{item['workstream_id']} has an unknown dependency")
+    kinds = {item["kind"] for item in normalized}
+    if not {"NEW", "EXISTING", "SHARED"}.issubset(kinds):
+        raise RouteCValidationError(
+            "Route C requires at least one NEW and one EXISTING workstream plus one SHARED workstream"
+        )
     return normalized
 
 
@@ -228,8 +240,8 @@ def _verify_predecessor(data: RouteCStageInput) -> tuple[int, str]:
         raise RouteCValidationError("Route C predecessor project/request mismatch")
     if not verify_route_c_review(review, previous):
         raise RouteCValidationError("accepted review of exact predecessor is required")
-    if review.decision not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS"}:
-        raise RouteCValidationError("predecessor review is not an acceptance")
+    if review.decision != "ACCEPTED":
+        raise RouteCValidationError("predecessor requires exact SCC ACCEPTED decision; conditional acceptance does not unlock the next stage")
     return previous.stage, previous.digest_sha256
 
 
@@ -322,7 +334,7 @@ def build_route_c_dossier(data: RouteCStageInput) -> RouteCStageDossier:
         "authorization_ref": authorization_ref, "dispatch_intent_ref": intent_ref,
         "previous_stage": previous_stage,
         "previous_dossier_digest_sha256": previous_digest,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     return RouteCStageDossier(**body, digest_sha256=_digest(body))
 
@@ -393,14 +405,19 @@ def record_route_c_review(
     decision_value = _required(decision, "decision").upper()
     if decision_value not in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS", "CHANGES_REQUESTED", "REJECTED"}:
         raise RouteCValidationError("invalid Route C review decision")
+    condition_list = _strings(conditions, "conditions")
+    if decision_value == "ACCEPTED_WITH_CONDITIONS" and not condition_list:
+        raise RouteCValidationError("conditional acceptance requires explicit conditions")
+    if decision_value != "ACCEPTED_WITH_CONDITIONS" and condition_list:
+        raise RouteCValidationError("conditions are only valid with ACCEPTED_WITH_CONDITIONS")
     body = {
         "contract": REVIEW_CONTRACT, "review_id": _required(review_id, "review_id"),
         "project_id": dossier.project_id, "request_id": dossier.request_id,
         "stage": dossier.stage, "dossier_digest_sha256": dossier.digest_sha256,
         "decision": decision_value, "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
         "comments": _strings(comments, "comments"),
-        "conditions": _strings(conditions, "conditions"),
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "conditions": condition_list,
+        "reviewed_at": datetime.now(UTC).isoformat(),
     }
     return RouteCStageReview(**body, digest_sha256=_digest(body))
 
@@ -418,6 +435,7 @@ def verify_route_c_review(review: RouteCStageReview, dossier: RouteCStageDossier
             and review.stage == dossier.stage
             and review.dossier_digest_sha256 == dossier.digest_sha256
             and review.decision in {"ACCEPTED", "ACCEPTED_WITH_CONDITIONS", "CHANGES_REQUESTED", "REJECTED"}
+            and (bool(review.conditions) if review.decision == "ACCEPTED_WITH_CONDITIONS" else not review.conditions)
             and isinstance(expected, str) and expected == _digest(body)
         )
     except (AttributeError, TypeError, ValueError):

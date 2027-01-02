@@ -119,7 +119,7 @@ def test_ledger_rejects_update_and_delete(tmp_path, principals):
             db.execute("DELETE FROM governance_decisions")
 
 
-@pytest.mark.parametrize("route,stage", [("A", 11), ("B", 8), ("C", 13), ("D", 1)])
+@pytest.mark.parametrize("route,stage", [("A", 13), ("B", 8), ("C", 13), ("D", 1)])
 def test_route_stage_bounds_are_enforced(store, route, stage):
     with pytest.raises(GovernanceError, match="stage|route"):
         record(store, route=route, stage=stage)
@@ -480,3 +480,199 @@ def test_concurrent_first_transition_allows_only_one_commit(tmp_path, principals
     assert len(store.list_transitions(
         credential="human-approve", project_id="PRJ-001"
     )) == 1
+
+def test_route_a_governance_ledger_accepts_canonical_stages_11_and_12(store):
+    # The governance ledger supports all twelve canonical Route A phase IDs.
+    # Dossier/review validation remains the responsibility of the lifecycle layer.
+    for stage in range(1, 13):
+        digest = f"{stage:064x}"
+        decision = record(
+            store,
+            decision_id=f"DEC-A-{stage}",
+            idempotency_key=f"decision-a-{stage}",
+            route="A",
+            stage=stage,
+            dossier_digest_sha256=digest,
+        )
+        transition = store.commit_transition(
+            credential="human-approve",
+            transition_id=f"TR-A-{stage}",
+            idempotency_key=f"transition-a-{stage}",
+            decision_id=decision.decision_id,
+            project_id="PRJ-001",
+            request_id="REQ-001",
+            route="A",
+            stage=stage,
+            dossier_digest_sha256=digest,
+        )
+        assert transition["stage"] == stage
+
+    assert [item["stage"] for item in store.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    )] == list(range(1, 13))
+
+
+def test_route_a_governance_rejects_stage_thirteen(store):
+    with pytest.raises(GovernanceError, match="outside the selected lifecycle route"):
+        record(store, route="A", stage=13)
+
+
+
+def test_phase_identity_is_persisted_and_bound_to_decision_and_transition(store):
+    from opc_agents.phase_identity import canonical_route_a
+
+    identity = canonical_route_a(1)
+    decision = record(
+        store, decision_id="DEC-CANON-A1", idempotency_key="idem-CANON-A1",
+        phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+    )
+    assert decision.phase_id == identity.phase_id
+    assert decision.sequence_id == identity.sequence_id
+    assert decision.digest_version == 2
+    transition = store.commit_transition(
+        credential="human-approve", transition_id="TR-CANON-A1",
+        idempotency_key="transition-CANON-A1", decision_id=decision.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+        phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+    )
+    assert transition["phase_id"] == identity.phase_id
+    assert transition["sequence_id"] == identity.sequence_id
+    assert transition["digest_version"] == 2
+    assert store.list_transitions(
+        credential="human-approve", project_id="PRJ-001"
+    )[0]["phase_id"] == identity.phase_id
+
+
+def test_historical_predecessor_does_not_satisfy_canonical_sequence(store):
+    from opc_agents.phase_identity import canonical_route_a
+
+    historical = record(store, decision_id="DEC-HIST-A1", idempotency_key="idem-HIST-A1")
+    store.commit_transition(
+        credential="human-approve", transition_id="TR-HIST-A1",
+        idempotency_key="transition-HIST-A1", decision_id=historical.decision_id,
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+        dossier_digest_sha256="a" * 64,
+    )
+    canonical_a2 = canonical_route_a(2)
+    decision = record(
+        store, decision_id="DEC-CANON-A2", idempotency_key="idem-CANON-A2",
+        stage=2, phase_id=canonical_a2.phase_id, sequence_id=canonical_a2.sequence_id,
+    )
+    with pytest.raises(GovernanceError, match="requires all earlier accepted transitions"):
+        store.commit_transition(
+            credential="human-approve", transition_id="TR-CANON-A2",
+            idempotency_key="transition-CANON-A2", decision_id=decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="A", stage=2,
+            dossier_digest_sha256="a" * 64,
+            phase_id=canonical_a2.phase_id, sequence_id=canonical_a2.sequence_id,
+        )
+
+
+def test_phase_identity_mismatch_is_rejected_at_authorization(store):
+    from opc_agents.phase_identity import canonical_route_a
+
+    decision = record(store)
+    identity = canonical_route_a(1)
+    with pytest.raises(GovernanceError, match="phase identity or sequence mismatch"):
+        store.authorize_transition(
+            credential="human-approve", decision_id=decision.decision_id,
+            project_id="PRJ-001", request_id="REQ-001", route="A", stage=1,
+            dossier_digest_sha256="a" * 64,
+            phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+        )
+
+
+def test_phase_identity_survives_store_reopen_and_digest_readback(tmp_path, principals):
+    from opc_agents.phase_identity import canonical_route_a
+
+    database = tmp_path / "phase-identity-reopen.sqlite3"
+    first = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    identity = canonical_route_a(1)
+    original = record(
+        first, decision_id="DEC-REOPEN-CANON", idempotency_key="idem-REOPEN-CANON",
+        phase_id=identity.phase_id, sequence_id=identity.sequence_id,
+    )
+    reopened = SQLiteGovernanceStore(database, lambda credential: principals.get(credential))
+    loaded = reopened.list_decisions(
+        credential="human-approve", project_id="PRJ-001"
+    )
+    assert loaded == (original,)
+
+
+
+def test_legacy_ledger_migration_preserves_v1_digests_and_assigns_historical_identity(tmp_path, principals):
+    import hashlib
+    import json
+
+    database = tmp_path / "legacy-ledger.sqlite3"
+    decision_body = {
+        "decision_id": "DEC-LEGACY", "idempotency_key": "idem-LEGACY",
+        "project_id": "PRJ-001", "request_id": "REQ-001", "route": "A",
+        "stage": 5, "dossier_digest_sha256": "a" * 64, "decision": "APPROVED",
+        "rationale": "Historical A5 decision retained without digest mutation.",
+        "actor_id": "human:owner", "actor_type": "HUMAN",
+        "created_at": "2026-01-01T00:00:00+00:00",
+    }
+    decision_digest = hashlib.sha256(json.dumps(
+        decision_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    transition_body = {
+        "transition_id": "TR-LEGACY", "idempotency_key": "transition-LEGACY",
+        "decision_id": "DEC-LEGACY", "project_id": "PRJ-001",
+        "request_id": "REQ-001", "route": "A", "stage": 5,
+        "dossier_digest_sha256": "a" * 64,
+        "approval_record_digest_sha256": decision_digest,
+        "actor_id": "human:owner", "created_at": "2026-01-01T00:01:00+00:00",
+    }
+    transition_digest = hashlib.sha256(json.dumps(
+        transition_body, sort_keys=True, separators=(",", ":"), ensure_ascii=False,
+    ).encode("utf-8")).hexdigest()
+    with sqlite3.connect(database) as db:
+        db.execute("""CREATE TABLE governance_decisions (
+            decision_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+            project_id TEXT NOT NULL, request_id TEXT NOT NULL,
+            route TEXT NOT NULL CHECK(route IN ('A','B','C')),
+            stage INTEGER NOT NULL, dossier_digest_sha256 TEXT NOT NULL,
+            decision TEXT NOT NULL, rationale TEXT NOT NULL, actor_id TEXT NOT NULL,
+            actor_type TEXT NOT NULL, created_at TEXT NOT NULL,
+            record_digest_sha256 TEXT NOT NULL)""")
+        db.execute("""CREATE TABLE lifecycle_transitions (
+            transition_id TEXT PRIMARY KEY, idempotency_key TEXT NOT NULL UNIQUE,
+            decision_id TEXT NOT NULL REFERENCES governance_decisions(decision_id),
+            project_id TEXT NOT NULL, request_id TEXT NOT NULL, route TEXT NOT NULL,
+            stage INTEGER NOT NULL, dossier_digest_sha256 TEXT NOT NULL,
+            approval_record_digest_sha256 TEXT NOT NULL, actor_id TEXT NOT NULL,
+            created_at TEXT NOT NULL, transition_digest_sha256 TEXT NOT NULL)""")
+        db.execute(
+            "INSERT INTO governance_decisions VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (*decision_body.values(), decision_digest),
+        )
+        db.execute(
+            "INSERT INTO lifecycle_transitions VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+            (*transition_body.values(), transition_digest),
+        )
+
+    migrated = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    loaded = migrated.authorize_transition(
+        credential="human-approve", decision_id="DEC-LEGACY",
+        project_id="PRJ-001", request_id="REQ-001", route="A", stage=5,
+        dossier_digest_sha256="a" * 64,
+    )
+    assert loaded.record_digest_sha256 == decision_digest
+    assert loaded.digest_version == 1
+    assert loaded.phase_id == "route_a.historical.stage_delivery_05.v1"
+    transitions = migrated.list_transitions(
+        credential="human-approve", project_id="PRJ-001",
+    )
+    assert transitions[0]["transition_digest_sha256"] == transition_digest
+    assert transitions[0]["digest_version"] == 1
+    assert transitions[0]["sequence_id"] == "route_a.historical.v1"
+    reopened = SQLiteGovernanceStore(
+        database, lambda credential: principals.get(credential),
+    )
+    assert reopened.list_transitions(
+        credential="human-approve", project_id="PRJ-001",
+    )[0]["transition_digest_sha256"] == transition_digest

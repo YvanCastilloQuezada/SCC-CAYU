@@ -28,6 +28,17 @@ from environments.local import build_local_environment, register_local_workspace
 from knowledge.retrieval import build_knowledge_scope
 from operations.completion import register_verified_work
 from operations.opportunity_tasks import register_opportunity_evaluation_task_type
+from operations.specification_tasks import register_specification_contribution_task_type
+from operations.worker_observability import register_app_worker_tracer
+from operations.specification_verification_tasks import register_specification_verification_task_type
+from operations.specification_service import (
+    compile_and_execute_specification_engineering,
+    compile_and_execute_specification_engineering_from_scc,
+    execute_specification_engineering,
+    execute_and_reconcile_specification_verifications,
+    execute_and_reconcile_specification_verifications_from_scc,
+    publish_a7_specification_artifacts_from_scc,
+)
 from policies.context import build_tool_result_projection_policy
 
 
@@ -89,6 +100,7 @@ def build_app(
                 *runtime.event_sinks,
             ),
         )
+        register_app_worker_tracer(app, runtime.worker_tracer)
         selected_provider = provider if provider is not None else configured_provider()
         app.register_provider(selected_provider, default=True)
         environment = build_local_environment(
@@ -112,5 +124,7 @@ def build_app(
         )
         register_opportunity_gpu_agents(app)
         register_opportunity_evaluation_task_type(app)
+        register_specification_contribution_task_type(app)
+        register_specification_verification_task_type(app)
         register_verified_work(app)
     return app

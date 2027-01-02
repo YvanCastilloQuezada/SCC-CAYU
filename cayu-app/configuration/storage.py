@@ -1,11 +1,10 @@
 """Construct the application's durable stores from the configured database.
 
-CAYU_DATABASE_URL selects PostgreSQL for deployments. Without it the stores use
-local SQLite at data/cayu.db under the project root, whatever the working
-directory. The Cayu CLI reads CAYU_DATABASE_URL first too, then
-[tool.cayu.session_store], so the app, `cayu session`, `cayu serve`, and Evals
-use the same database. A maintained product service also keeps its product
-operation records there.
+SCC-CAYU is SQLite-only. An unset CAYU_DATABASE_URL selects
+local SQLite at data/cayu.db under the project root. An explicit absolute
+sqlite:/// URL may select another SQLite file; PostgreSQL URLs are rejected.
+The Cayu CLI reads the same setting, so the app, `cayu session`, `cayu serve`,
+and Evals use the same SQLite database.
 """
 
 from __future__ import annotations
@@ -18,7 +17,6 @@ from cayu.storage import (
     ApplicationStores,
     KnowledgeAccessScope,
     KnowledgeStore,
-    PostgresTaskStepStore,
     SQLiteTaskStepStore,
     configured_database_url,
     open_application_stores,
@@ -66,6 +64,16 @@ def build_stores(
 
     if knowledge_scope is None and knowledge_store is not None:
         raise ValueError("knowledge_store requires the knowledge capability")
+    database_url = configured_database_url()
+    target = application_store_target(
+        database_url,
+        sqlite_path=LOCAL_DATABASE_PATH,
+    )
+    if target.backend.value != "sqlite" or target.sqlite_path is None:
+        raise RuntimeError(
+            "SCC-CAYU is SQLite-only; PostgreSQL CAYU_DATABASE_URL is not permitted"
+        )
+
     build_tasks = task_store is None
     build_task_steps = task_step_store is None and build_tasks
     build_knowledge = knowledge_scope is not None and knowledge_store is None
@@ -87,7 +95,7 @@ def build_stores(
             product_store=product_store,
         )
     configured = open_application_stores(
-        configured_database_url(),
+        database_url,
         sqlite_path=LOCAL_DATABASE_PATH,
         tasks=build_tasks,
         knowledge_scope=knowledge_scope if build_knowledge else None,
@@ -96,18 +104,8 @@ def build_stores(
     )
     resolved_task_step_store = task_step_store
     if build_task_steps:
-        target = application_store_target(
-            configured_database_url(),
-            sqlite_path=LOCAL_DATABASE_PATH,
-        )
         with close_on_failure(configured):
-            if target.backend.value == "sqlite":
-                resolved_task_step_store = SQLiteTaskStepStore(target.sqlite_path)
-            else:
-                resolved_task_step_store = PostgresTaskStepStore(
-                    target.postgres_dsn,
-                    max_size=1,
-                )
+            resolved_task_step_store = SQLiteTaskStepStore(target.sqlite_path)
     return ProjectStores(
         session_store=(
             session_store if session_store is not None else configured.session_store

@@ -1,0 +1,12 @@
+Eres un analista de requisitos de software experto y estricto. Analiza el siguiente "intake" buscando ambigüedades, contradicciones, falta de métricas cuantificables o suposiciones no validadas.
+
+Texto del Intake:
+{intake_text}
+
+Responde únicamente en formato JSON válido:
+{
+  "findings": [{"category": "CONTRADICTION|VAGUE_REQUIREMENT|UNVALIDATED_ASSUMPTION|MISSING_METRICS", "severity": "LOW|MEDIUM|HIGH|BLOCKING", "description": "string", "affected_text": "string", "suggestion": "string"}],
+  "overall_clarity_score": 0.0-1.0,
+  "recommendation": "PROCEED|REVISE|BLOCK",
+  "reasoning_summary": "string"
+}

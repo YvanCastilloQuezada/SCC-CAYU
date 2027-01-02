@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sqlite3
+import time
 from contextlib import closing
 from pathlib import Path
 from typing import Any
@@ -93,7 +94,14 @@ class SQLiteStore:
         conn.execute("PRAGMA foreign_keys = ON")
         conn.execute("PRAGMA busy_timeout = 10000")
         if self.database != ":memory:":
-            conn.execute("PRAGMA journal_mode = WAL")
+            for attempt in range(20):
+                try:
+                    conn.execute("PRAGMA journal_mode = WAL")
+                    break
+                except sqlite3.OperationalError as exc:
+                    if "locked" not in str(exc).lower() or attempt == 19:
+                        raise
+                    time.sleep(0.05 * (attempt + 1))
             conn.execute("PRAGMA synchronous = FULL")
         return conn
 
@@ -121,6 +129,21 @@ class SQLiteStore:
                     created_at TEXT NOT NULL
                 );
                 CREATE INDEX IF NOT EXISTS idx_tasks_project ON tasks(project_id);
+                CREATE TABLE IF NOT EXISTS intake_requests (
+                    request_id TEXT PRIMARY KEY,
+                    idempotency_key TEXT NOT NULL,
+                    actor_id TEXT NOT NULL,
+                    source TEXT NOT NULL,
+                    description TEXT NOT NULL,
+                    payload_json TEXT NOT NULL,
+                    payload_digest TEXT NOT NULL,
+                    status TEXT NOT NULL CHECK(status = 'RECEIVED'),
+                    project_id TEXT REFERENCES projects(project_id),
+                    created_at TEXT NOT NULL,
+                    UNIQUE(actor_id, idempotency_key)
+                );
+                CREATE INDEX IF NOT EXISTS idx_intake_requests_created
+                    ON intake_requests(created_at, request_id);
                 CREATE TABLE IF NOT EXISTS operations (
                     operation_id TEXT PRIMARY KEY,
                     idempotency_key TEXT NOT NULL,
@@ -159,7 +182,8 @@ class SQLiteStore:
                     issuer TEXT NOT NULL,
                     project_id TEXT NOT NULL,
                     resource_type TEXT NOT NULL CHECK(resource_type IN (
-                        'project_profile_revision', 'preparation_bundle_revision'
+                        'project_profile_revision', 'preparation_bundle_revision',
+                        'prompt_validation_policy_revision'
                     )),
                     resource_id TEXT NOT NULL,
                     revision INTEGER NOT NULL CHECK(revision > 0),
@@ -204,6 +228,80 @@ class SQLiteStore:
                 CREATE INDEX IF NOT EXISTS idx_cayu_event_projection_project_task
                     ON cayu_event_projection(project_id, task_id, projected_at);
             """)
+            # Upgrade the append-only decision ledger CHECK constraint without
+            # losing existing decisions or revocation self-references.
+            decision_schema = conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='table' AND name='governance_resource_decisions'"
+            ).fetchone()
+            decision_sql = "" if decision_schema is None else decision_schema["sql"]
+            if "prompt_validation_policy_revision" not in decision_sql:
+                conn.execute("PRAGMA foreign_keys=OFF")
+                conn.execute("BEGIN IMMEDIATE")
+                conn.execute("""
+                    CREATE TABLE governance_resource_decisions_v2 (
+                        sequence INTEGER PRIMARY KEY AUTOINCREMENT,
+                        decision_id TEXT NOT NULL UNIQUE,
+                        request_id TEXT NOT NULL,
+                        principal_id TEXT NOT NULL,
+                        issuer TEXT NOT NULL,
+                        project_id TEXT NOT NULL,
+                        resource_type TEXT NOT NULL CHECK(resource_type IN (
+                            'project_profile_revision', 'preparation_bundle_revision',
+                            'prompt_validation_policy_revision'
+                        )),
+                        resource_id TEXT NOT NULL,
+                        revision INTEGER NOT NULL CHECK(revision > 0),
+                        content_digest TEXT NOT NULL,
+                        decision TEXT NOT NULL CHECK(decision IN ('APPROVE', 'REJECT', 'REVOKE')),
+                        policy_ref TEXT NOT NULL,
+                        reason TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        expires_at TEXT,
+                        revokes_decision_id TEXT,
+                        decision_digest TEXT NOT NULL,
+                        UNIQUE(principal_id, request_id),
+                        FOREIGN KEY(revokes_decision_id) REFERENCES governance_resource_decisions_v2(decision_id)
+                    )
+                """)
+                conn.execute("""
+                    INSERT INTO governance_resource_decisions_v2(
+                        sequence, decision_id, request_id, principal_id, issuer,
+                        project_id, resource_type, resource_id, revision, content_digest,
+                        decision, policy_ref, reason, created_at, expires_at,
+                        revokes_decision_id, decision_digest
+                    )
+                    SELECT sequence, decision_id, request_id, principal_id, issuer,
+                        project_id, resource_type, resource_id, revision, content_digest,
+                        decision, policy_ref, reason, created_at, expires_at,
+                        revokes_decision_id, decision_digest
+                    FROM governance_resource_decisions
+                """)
+                conn.execute("DROP TABLE governance_resource_decisions")
+                conn.execute("ALTER TABLE governance_resource_decisions_v2 RENAME TO governance_resource_decisions")
+                conn.execute("""
+                    CREATE INDEX idx_governance_resource_decisions_resource
+                    ON governance_resource_decisions(
+                        project_id, resource_type, resource_id, revision, sequence
+                    )
+                """)
+                conn.execute("""
+                    CREATE TRIGGER governance_resource_decisions_no_update
+                    BEFORE UPDATE ON governance_resource_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END
+                """)
+                conn.execute("""
+                    CREATE TRIGGER governance_resource_decisions_no_delete
+                    BEFORE DELETE ON governance_resource_decisions
+                    BEGIN
+                        SELECT RAISE(ABORT, 'governance decisions are append-only');
+                    END
+                """)
+                if conn.execute("PRAGMA foreign_key_check").fetchall():
+                    raise RuntimeError("governance decision migration failed foreign_key_check")
+                conn.commit()
+                conn.execute("PRAGMA foreign_keys=ON")
             conn.execute(
                 "INSERT OR IGNORE INTO schema_meta(key, value) VALUES('schema_version', ?)",
                 (str(self.SCHEMA_VERSION),),
@@ -220,6 +318,130 @@ class SQLiteStore:
     def digest_payload(payload: dict[str, Any]) -> str:
         encoded = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _validate_intake_request(payload: dict[str, Any]) -> dict[str, Any]:
+        """Validate an intake envelope; receipt never grants execution authority."""
+        if not isinstance(payload, dict):
+            raise ValidationError("intake request must be an object")
+        required = {"request_id", "idempotency_key", "actor_id", "source", "description"}
+        allowed = required | {"project_id", "metadata"}
+        if not required.issubset(payload) or set(payload) - allowed:
+            raise ValidationError("intake request has missing or unsupported fields")
+        for field in ("request_id", "idempotency_key", "actor_id", "source", "description"):
+            value = payload[field]
+            if not isinstance(value, str) or not value.strip() or len(value) > 4096:
+                raise ValidationError(f"{field} must be a non-empty bounded string")
+        project_id = payload.get("project_id")
+        if project_id is not None and (
+            not isinstance(project_id, str) or not project_id.strip()
+        ):
+            raise ValidationError("project_id must be null or a non-empty string")
+        metadata = payload.get("metadata", {})
+        if not isinstance(metadata, dict):
+            raise ValidationError("metadata must be an object")
+        try:
+            json.dumps(metadata, sort_keys=True, ensure_ascii=False)
+        except (TypeError, ValueError) as exc:
+            raise ValidationError("metadata must be JSON serializable") from exc
+        return {
+            "request_id": payload["request_id"].strip(),
+            "idempotency_key": payload["idempotency_key"].strip(),
+            "actor_id": payload["actor_id"].strip(),
+            "source": payload["source"].strip(),
+            "description": payload["description"].strip(),
+            "project_id": project_id.strip() if isinstance(project_id, str) else None,
+            "metadata": metadata,
+        }
+
+    def receive_intake_request(self, payload: dict[str, Any]) -> tuple[dict[str, Any], bool]:
+        """Persist one request exactly once; an exact retry is a read-only replay."""
+        record = self._validate_intake_request(payload)
+        digest = self.digest_payload(record)
+        created_at = utc_now()
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            existing = conn.execute(
+                "SELECT * FROM intake_requests WHERE actor_id=? AND idempotency_key=?",
+                (record["actor_id"], record["idempotency_key"]),
+            ).fetchone()
+            if existing is not None:
+                existing_record = self._intake_request(existing)
+                if existing_record["payload_digest"] != digest:
+                    raise ConflictError(
+                        "intake idempotency key was reused with different request content"
+                    )
+                conn.commit()
+                return existing_record, False
+            request_id_owner = conn.execute(
+                "SELECT actor_id, idempotency_key FROM intake_requests WHERE request_id=?",
+                (record["request_id"],),
+            ).fetchone()
+            if request_id_owner is not None:
+                raise ConflictError("intake request_id is already bound to another request")
+            if record["project_id"] is not None:
+                project = conn.execute(
+                    "SELECT project_id FROM projects WHERE project_id=?",
+                    (record["project_id"],),
+                ).fetchone()
+                if project is None:
+                    raise NotFoundError(f"Project not found: {record['project_id']}")
+            conn.execute(
+                """INSERT INTO intake_requests(
+                    request_id, idempotency_key, actor_id, source, description,
+                    payload_json, payload_digest, status, project_id, created_at
+                ) VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    record["request_id"], record["idempotency_key"], record["actor_id"],
+                    record["source"], record["description"],
+                    json.dumps(record, sort_keys=True, ensure_ascii=False),
+                    digest, "RECEIVED", record["project_id"], created_at,
+                ),
+            )
+            self._insert_event(
+                conn, "intake_request", record["request_id"], "intake.request.received",
+                {"request_id": record["request_id"], "actor_id": record["actor_id"],
+                 "source": record["source"], "payload_digest": digest,
+                 "status": "RECEIVED", "execution_authorized": False},
+            )
+            row = conn.execute(
+                "SELECT * FROM intake_requests WHERE request_id=?",
+                (record["request_id"],),
+            ).fetchone()
+            conn.commit()
+            return self._intake_request(row), True
+
+    def get_intake_request(self, request_id: str) -> dict[str, Any]:
+        if not isinstance(request_id, str) or not request_id.strip():
+            raise ValidationError("request_id must be a non-empty string")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                "SELECT * FROM intake_requests WHERE request_id=?",
+                (request_id.strip(),),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Intake request not found: {request_id}")
+        result = self._intake_request(row)
+        stored_payload = json.loads(row["payload_json"])
+        if self.digest_payload(stored_payload) != result["payload_digest"]:
+            raise ValidationError("persisted intake request digest is invalid")
+        return result
+
+    @staticmethod
+    def _intake_request(row: sqlite3.Row) -> dict[str, Any]:
+        return {
+            "request_id": row["request_id"],
+            "idempotency_key": row["idempotency_key"],
+            "actor_id": row["actor_id"],
+            "source": row["source"],
+            "description": row["description"],
+            "payload": json.loads(row["payload_json"]),
+            "payload_digest": row["payload_digest"],
+            "status": row["status"],
+            "project_id": row["project_id"],
+            "created_at": row["created_at"],
+            "execution_authorized": False,
+        }
 
     def create_project(self, name: str, description: str = "") -> Project:
         if not name.strip():
@@ -404,6 +626,99 @@ class SQLiteStore:
             ).fetchone()
             conn.commit()
             return self._operation(row), True
+
+    def create_governed_operation(
+        self,
+        request: OperationRequest,
+        *,
+        intent_id: str,
+        request_digest: str,
+    ) -> tuple[Operation, bool]:
+        """Atomically persist one operation and its governed dispatch link."""
+        if request.payload_digest != self.digest_operation_request(request):
+            raise ValidationError("Operation payload digest does not match request content")
+        if not all(isinstance(value, str) and value.strip() for value in (
+            intent_id, request_digest, request.idempotency_key, request.actor_id,
+        )):
+            raise ValidationError("Governed operation identity fields are required")
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            conn.execute("""
+                CREATE TABLE IF NOT EXISTS dispatch_operation_links (
+                    operation_id TEXT PRIMARY KEY,
+                    intent_id TEXT NOT NULL UNIQUE,
+                    project_id TEXT NOT NULL,
+                    idempotency_key TEXT NOT NULL,
+                    request_digest TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    UNIQUE(project_id, idempotency_key)
+                )
+            """)
+            task = conn.execute(
+                "SELECT project_id FROM tasks WHERE task_id=?", (request.task_id,)
+            ).fetchone()
+            if task is None or task["project_id"] != request.project_id:
+                raise NotFoundError("Task does not exist in the requested project")
+
+            existing = conn.execute(
+                "SELECT * FROM operations WHERE project_id=? AND idempotency_key=?",
+                (request.project_id, request.idempotency_key),
+            ).fetchone()
+            created = existing is None
+            if existing is not None:
+                if existing["payload_digest"] != request.payload_digest:
+                    raise ConflictError("Idempotency key reused with a different payload")
+                operation_id = existing["operation_id"]
+            else:
+                operation_id = request.operation_id
+                now = utc_now()
+                conn.execute(
+                    """INSERT INTO operations(
+                        operation_id,idempotency_key,project_id,task_id,actor_id,action,
+                        payload_json,payload_digest,status,runtime_name,runtime_execution_id,
+                        error_code,created_at,updated_at
+                    ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+                    (operation_id, request.idempotency_key, request.project_id,
+                     request.task_id, request.actor_id, request.action,
+                     json.dumps(request.payload, sort_keys=True, ensure_ascii=False),
+                     request.payload_digest, OperationStatus.ACCEPTED.value,
+                     None, None, None, now, now),
+                )
+                self._insert_event(
+                    conn, "operation", operation_id, "operation.accepted",
+                    {"task_id": request.task_id, "actor_id": request.actor_id,
+                     "payload_digest": request.payload_digest},
+                )
+
+            linked = conn.execute(
+                """SELECT operation_id,intent_id,request_digest
+                   FROM dispatch_operation_links
+                   WHERE project_id=? AND idempotency_key=?""",
+                (request.project_id, request.idempotency_key),
+            ).fetchone()
+            if linked is not None:
+                if (
+                    linked["operation_id"] != operation_id
+                    or linked["intent_id"] != intent_id
+                    or linked["request_digest"] != request_digest
+                ):
+                    raise ConflictError(
+                        "Operation idempotency key is already linked to another intent"
+                    )
+            else:
+                conn.execute(
+                    """INSERT INTO dispatch_operation_links(
+                        operation_id,intent_id,project_id,idempotency_key,
+                        request_digest,created_at
+                    ) VALUES(?,?,?,?,?,?)""",
+                    (operation_id, intent_id, request.project_id,
+                     request.idempotency_key, request_digest, utc_now()),
+                )
+            row = conn.execute(
+                "SELECT * FROM operations WHERE operation_id=?", (operation_id,)
+            ).fetchone()
+            conn.commit()
+            return self._operation(row), created
 
     def transition_operation(
         self,
@@ -828,7 +1143,8 @@ class SQLiteStore:
             if not isinstance(value, str) or not value.strip() or len(value) > 2048:
                 raise ValidationError(f"{field} must be a non-empty bounded string")
         if not isinstance(payload["resource_type"], str) or payload["resource_type"] not in {
-            "project_profile_revision", "preparation_bundle_revision"
+            "project_profile_revision", "preparation_bundle_revision",
+            "prompt_validation_policy_revision"
         }:
             raise ValidationError("unsupported governance decision resource_type")
         if isinstance(payload["revision"], bool) or not isinstance(payload["revision"], int) or payload["revision"] < 1:
@@ -967,7 +1283,8 @@ class SQLiteStore:
         if not isinstance(resource_id, str) or not resource_id.strip():
             raise ValidationError("resource_id must be a non-empty string")
         if not isinstance(resource_type, str) or resource_type not in {
-            "project_profile_revision", "preparation_bundle_revision"
+            "project_profile_revision", "preparation_bundle_revision",
+            "prompt_validation_policy_revision"
         }:
             raise ValidationError("unsupported governance decision resource_type")
         if isinstance(revision, bool) or not isinstance(revision, int) or revision < 1:

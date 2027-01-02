@@ -1,0 +1,57 @@
+name: Resolve CAYU 0.37 lockfile
+
+on:
+  push:
+    branches:
+      - feat/p1-p10-world-class-foundation
+    paths:
+      - "cayu-app/pyproject.toml"
+      - ".github/workflows/resolve-cayu-037.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: resolve-cayu-037-lock
+  cancel-in-progress: true
+
+jobs:
+  resolve-lock:
+    runs-on: ubuntu-latest
+    env:
+      CAYU_MEMORY_EVIDENCE_KEY: "ci-only-memory-evidence-key-not-for-production-32bytes"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.ref_name }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.13.1"
+
+      - name: Install Python
+        run: uv python install 3.13
+
+      - name: Resolve CAYU dependency graph
+        working-directory: cayu-app
+        run: uv lock --upgrade-package cayu
+
+      - name: Verify locked clean installation
+        working-directory: cayu-app
+        run: |
+          uv sync --locked
+          uv run --no-sync python -m cayu check --fail-on error --json
+
+      - name: Commit resolved lockfile
+        run: |
+          if git diff --quiet -- cayu-app/uv.lock; then
+            echo "uv.lock already matches pyproject.toml"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add cayu-app/uv.lock
+            git commit -m "build(cayu): resolve CAYU 0.37 dependency lock"
+            git push origin "HEAD:${{ github.ref_name }}"
+          fi

@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scc_core.errors import ConflictError, ValidationError
+from scc_core.errors import ConflictError, NotFoundError, ValidationError
 from scc_core.quality_director import QualityDirectorStore
 from scc_core.store import SQLiteStore
 
@@ -333,6 +333,48 @@ class QualityDirectorStoreTests(unittest.TestCase):
         self.assertEqual(version, "99")
 
 
+    def test_reconciled_execution_assessment_is_idempotent_and_rejects_conflicting_replay(self):
+        from unittest.mock import patch
+
+        proof = {
+            "project_id": self.project.project_id,
+            "evidence_digest": "a" * 64,
+        }
+        with patch(
+            "scc_core.budget_ledger.BudgetLedger.get_verified_execution_proof",
+            return_value=proof,
+        ):
+            first = self.qcid.record_reconciled_execution_assessment(
+                intent_id="intent-e2e-001",
+                lifecycle_stage="EXECUTION_RESULT",
+                lifecycle_stage_id="EJECUCION",
+                assessor_id="quality-assessor",
+            )
+            replay = self.qcid.record_reconciled_execution_assessment(
+                intent_id="intent-e2e-001",
+                lifecycle_stage="different-display-label",
+                lifecycle_stage_id="EJECUCION",
+                assessor_id="quality-assessor",
+            )
+            self.assertEqual(replay, first)
+            self.assertEqual(first.artifact_digest, "a" * 64)
+            with self.assertRaisesRegex(ConflictError, "assessor"):
+                self.qcid.record_reconciled_execution_assessment(
+                    intent_id="intent-e2e-001",
+                    lifecycle_stage="EXECUTION_RESULT",
+                    lifecycle_stage_id="EJECUCION",
+                    assessor_id="different-assessor",
+                )
+
+        with sqlite3.connect(self.database) as conn:
+            count = conn.execute(
+                """SELECT COUNT(*) FROM qcid_assessments
+                   WHERE project_id=? AND artifact_ref=?""",
+                (self.project.project_id, "cayu-evidence:intent-e2e-001"),
+            ).fetchone()[0]
+        self.assertEqual(count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -405,4 +447,70 @@ if __name__ == "__main__":
         with self.assertRaisesRegex(ValidationError, "nine canonical lifecycle stage IDs"):
             self.qcid.execution_evidence_bundle(
                 project_id=self.project.project_id, task_id=task.task_id, gate="EJECUCION",
+            )
+
+    def test_require_independent_pass_matches_exact_project_artifact_and_digest(self):
+        evidence = {"receipt_ref": "receipt:v2:task-17", "snapshot_digest": "a" * 64}
+        assessment = self.qcid.record_assessment(
+            project_id=self.project.project_id,
+            lifecycle_stage="EXECUTION_VERIFICATION",
+            artifact_ref="cayu-evidence:intent-17",
+            evidence=evidence,
+            assessor_id="execution-assessor",
+        )
+        verification_id = self.qcid.record_independent_verification(
+            assessment_id=assessment.assessment_id,
+            verifier_id="independent-qcid-reviewer",
+            artifact_digest=assessment.artifact_digest,
+            result="PASS",
+            rationale="Exact CAYU evidence digest independently reviewed",
+        )
+        verified = self.qcid.require_independent_pass(
+            assessment_id=assessment.assessment_id,
+            project_id=self.project.project_id,
+            artifact_ref="cayu-evidence:intent-17",
+            artifact_digest=assessment.artifact_digest,
+            verifier_id="independent-qcid-reviewer",
+        )
+        self.assertEqual(verified["verification_id"], verification_id)
+        self.assertEqual(verified["result"], "PASS")
+        with self.assertRaisesRegex(NotFoundError, "not found"):
+            self.qcid.require_independent_pass(
+                assessment_id=assessment.assessment_id,
+                project_id="another-project",
+                artifact_ref="cayu-evidence:intent-17",
+                artifact_digest=assessment.artifact_digest,
+                verifier_id="independent-qcid-reviewer",
+            )
+        with self.assertRaisesRegex(Exception, "not found"):
+            self.qcid.require_independent_pass(
+                assessment_id=assessment.assessment_id,
+                project_id=self.project.project_id,
+                artifact_ref="cayu-evidence:other-intent",
+                artifact_digest=assessment.artifact_digest,
+                verifier_id="independent-qcid-reviewer",
+            )
+
+    def test_require_independent_pass_rejects_failed_qcid_verification(self):
+        assessment = self.qcid.record_assessment(
+            project_id=self.project.project_id,
+            lifecycle_stage="EXECUTION_VERIFICATION",
+            artifact_ref="cayu-evidence:intent-failed",
+            evidence={"receipt_ref": "receipt:v2:failed-task"},
+            assessor_id="execution-assessor",
+        )
+        self.qcid.record_independent_verification(
+            assessment_id=assessment.assessment_id,
+            verifier_id="independent-qcid-reviewer",
+            artifact_digest=assessment.artifact_digest,
+            result="FAIL",
+            rationale="Receipt evidence mismatch",
+        )
+        with self.assertRaisesRegex(ConflictError, "did not PASS"):
+            self.qcid.require_independent_pass(
+                assessment_id=assessment.assessment_id,
+                project_id=self.project.project_id,
+                artifact_ref="cayu-evidence:intent-failed",
+                artifact_digest=assessment.artifact_digest,
+                verifier_id="independent-qcid-reviewer",
             )

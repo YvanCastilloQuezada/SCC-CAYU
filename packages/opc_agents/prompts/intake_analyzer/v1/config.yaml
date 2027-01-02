@@ -1,0 +1,3 @@
+version: "1.0.0"
+model: "configured-by-runtime"
+task: "intake_analyzer"

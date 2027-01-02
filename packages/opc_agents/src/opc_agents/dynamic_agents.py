@@ -8,13 +8,13 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 import re
 import sqlite3
 from pathlib import Path
-from typing import Iterable
+from collections.abc import Iterable
 
 
 class AgentDefinitionError(ValueError):
@@ -151,7 +151,7 @@ class SQLiteAgentDefinitionStore:
     def propose(self, definition: AgentDefinition) -> AgentDefinitionRecord:
         payload = definition.canonical_payload()
         digest = _digest(payload)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connect() as db:
             existing = db.execute(
                 "SELECT definition_digest FROM agent_definitions WHERE agent_id=? AND version=?",
@@ -185,7 +185,7 @@ class SQLiteAgentDefinitionStore:
             raise AgentDefinitionError("approval project scope mismatch")
         if current.status != "PROPOSED":
             raise AgentDefinitionError("only PROPOSED definitions can be approved")
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connect() as db:
             db.execute(
                 """UPDATE agent_definitions SET status='APPROVED',approval_ref=?,updated_at=?
@@ -209,7 +209,7 @@ class SQLiteAgentDefinitionStore:
             raise AgentDefinitionError("rejection project scope mismatch")
         if current.status != "PROPOSED":
             raise AgentDefinitionError("only PROPOSED definitions can be rejected")
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connect() as db:
             db.execute(
                 """UPDATE agent_definitions SET status='REJECTED',approval_ref=?,updated_at=?

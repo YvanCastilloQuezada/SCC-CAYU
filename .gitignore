@@ -22,3 +22,17 @@ __pycache__/
 .ruff_cache/
 .venv/
 *.egg-info/
+
+# Runtime state: SQLite databases and sidecars are generated locally, never source.
+*.db
+*.sqlite
+*.sqlite3
+*.db-shm
+*.db-wal
+*.sqlite-shm
+*.sqlite-wal
+scc-app/data/
+cayu-app/data/
+
+# Local TLS probe credentials and certificates (mkcert or equivalent).
+scripts/probe-*.pem

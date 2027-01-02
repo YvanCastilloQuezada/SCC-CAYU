@@ -241,3 +241,51 @@ No current SCC project-profile approval path was identified in the inspected API
 A design contract has therefore been added at `docs/D3-D-AUTHORITATIVE-PROJECT-PROFILE-CONTRACT.md`. It specifies an immutable, versioned, provenance-bound SCC project profile and a separately governed preparation bundle. It reuses the existing SCC database and authority boundary; it does not introduce a second DB, runtime, selector, prompt director or approval system.
 
 **D3-D remains a design gate, not an implemented provider.** The next code change must reuse or extend the canonical SCC decision/approval mechanism after its exact contract and permissions are verified. No provider is configured and no productive preparation is enabled.
+
+
+
+## D3-E — route identity source discovery and phase-resolution boundary
+
+The source audit for transversal lifecycle-event production found an existing authoritative route-selection record that must be reused:
+
+- `packages/opc_agents/src/opc_agents/project_intake.py` defines the selected `lifecycle_route` (A/B/C), the route's ordered `lifecycle_phases`, and the intake's project/request identity.
+- `packages/opc_agents/src/opc_agents/project_intake_store.py` persists that record in the append-only `scc_project_intakes` table, uniquely scoped by `(project_id, request_id)`. Its `get_by_scope` read verifies the stored content digest through `get`.
+- The store is file-backed and can share the SCC SQLite database, but the SCC deployment composition root does not currently construct or inject this OPC store into `LifecycleContextAssembler`.
+- `LifecycleContextAssembler` currently resolves project, objective, published plan, task, project memory and Copilot history. Its typed result has no project route, route phase, or enterprise-stage field.
+- `create_deployment_app` currently injects only the existing lifecycle preparation adapter; it does not inject a trusted route resolver or transversal event coordinator.
+
+This closes the question of where the selected route is persisted. It does **not** establish the current accepted route phase. The intake's `lifecycle_phases` is a catalog, not progression evidence. The historical `lifecycle_transitions` ledger retains its own route-contract semantics and must not be reinterpreted as the canonical 12-phase Route A progression or as a universal current-phase pointer.
+
+For the preparation endpoint, the requested general lifecycle stage is constrained to `PREPARACION_ENCARGO`, corresponding to enterprise stage 8. The normative mapping associates stage-8 baseline preparation with Route A A10, Route B B4, and Route C C10. This mapping may be used only after the project/request's persisted intake route has been read and digest-verified; it must not be used to claim that a route phase was accepted or advanced.
+
+### Required integration sequence
+
+1. Inject a trusted resolver at the SCC deployment composition boundary. It must read `SQLiteProjectIntakeStore.get_by_scope(project_id, request_id)` from the same canonical database and reject missing, undecided, ambiguous, or mismatched scope.
+2. Resolve the stage-8 preparation phase from the verified selected route using the normative mapping: A → `ESPECIFICACION_LINEA_BASE` (A10), B → `ARQUITECTURA_PLAN_OBJETIVO` (B4), C → `DESIGN_PACKAGE_BASELINE_INTEGRADA` (C10). Preserve the exact route phase identifiers defined by the route contracts; do not substitute enterprise-stage numbers or general lifecycle IDs.
+3. Add the resolved route identity to the trusted assembled context and its digest. Do not accept caller-supplied route or phase values.
+4. Only after lifecycle-preparation evidence is durably recorded and read back, enqueue a transversal event using a stable idempotency key derived from the persisted preparation identity. Exact replay must not enqueue another event.
+5. Keep enqueue separate from dispatch. The HTTP request must never execute transversal handlers; the independently supervised worker consumes the existing event store.
+6. Keep authorization, dispatch, CAYU execution, receipt and acceptance outside this preparation event. Preparation is not authorization and must not create a second authorization.
+
+**Implementation update (2026-12-28):** the SCC lifecycle context now includes a read-only resolver for the existing `scc_project_intakes` record. It reads from the same canonical SQLite database, requires exactly one project/request match, verifies the canonical content digest, checks the persisted route columns against the digest-bound JSON, requires `ROUTE_SELECTED`, and confirms the mapped stage-8 phase exists in the stored route catalog. The deployment composition root injects this resolver when lifecycle preparation is configured. The resolved `route_id`, `route_phase_id` and enterprise stage 8 are included in the assembled context and therefore in its context digest. Unit tests cover successful resolution, tampered digest rejection and digest sensitivity to route context.
+
+**Still pending:** durable transversal event production after preparation read-back, idempotent enqueue/replay behavior, composition of real OPC/Copilot handlers in a separate worker process, and a controlled-host integration test. This code does not claim that the route phase has been accepted or advanced. Preparation remains pending SCC approval; no authorization, dispatch or productive execution is created. No new route-phase ledger or second database is introduced.
+
+
+### D3-E implementation update — durable transversal preparation event
+
+The preparation API now accepts an injected transversal coordinator only when the trusted route resolver is also configured. Deployment composition creates the event store against the same canonical SCC SQLite file and injects the coordinator without registering handlers or starting a worker.
+
+After lifecycle-preparation evidence is persisted and read back exactly, SCC enqueues `LIFECYCLE_PREPARATION_READY`. The event contains the digest-bound route/phase, enterprise stage 8, general lifecycle ID `PREPARACION_ENCARGO`, authenticated principal, request correlation, context digest and preparation evidence reference. It carries no Snapshot digest and no authorization ID.
+
+The event identity is deterministic from `preparation_id`. Exact preparation replay revalidates the existing context/evidence and repeats the same enqueue operation; the event store's unique idempotency key prevents duplicate event creation. This also allows a retry to repair the gap if preparation persistence succeeded but the first enqueue failed. Three deliveries remain PENDING for `PROJECT_DIRECTOR`, `MEMORY_MANAGER` and `QCID`; the API does not dispatch them. `AGENT_SELECTOR` and `PROMPT_DIRECTOR` are already represented by the OPC preparation evidence, while `COPILOT` is interactive and is not invoked by a background preparation event.
+
+**Remaining gates:** register real handler adapters in a separate worker composition root, provide a supervised worker entrypoint with explicit recovery policy, and prove the cross-process lifecycle on a controlled host. The current deployment composition deliberately does not start the worker or register empty/simulated successful handlers. CI qualification for the latest implementation head is pending.
+
+
+**Recipient routing update (2026-12-28):** `recipient_roles` is now part of the persisted event envelope and semantic idempotency digest. `LIFECYCLE_PREPARATION_READY` fans out only to Project Director, Memory Manager and QCID. Event types without a routing rule retain the legacy six-role fan-out for compatibility. Exact replay of an older envelope without `recipient_roles` is accepted without rewriting its historical delivery rows; a changed event still conflicts. This compatibility path does not migrate historical six-delivery records retroactively.
+
+
+## Contratos relacionados — 2026-12-28
+
+El contrato de sobre transversal, seis agentes, cuatro event types registrados, destinatarios, payloads, salidas, límites de autoridad y criterios de aceptación está consolidado en [`contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md`](contracts/SCC-TRANSVERSAL-AGENT-EVENT-CONTRACTS.md). La relación entre doce etapas empresariales, nueve lifecycle IDs y fases A/B/C permanece en [`contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md`](contracts/SCC-12-STAGE-LIFECYCLE-MAPPING.md). No se debe interpretar `LIFECYCLE_PREPARATION_READY` como aceptación, autorización ni dispatch.

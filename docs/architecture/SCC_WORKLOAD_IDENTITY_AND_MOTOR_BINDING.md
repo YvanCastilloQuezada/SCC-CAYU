@@ -1,7 +1,7 @@
 # SCC workload identity and motor binding contract
 
-**Review date:** 2026-12-20  
-**Status:** Architecture contract proposal; not an identity-provider implementation.  
+**Review date:** 2026-12-27  
+**Status:** Implementation-aligned normative architecture contract; production qualification and full cross-process E2E acceptance remain open.  
 **Scope:** SCC API PRs #12 and #13, PR #14 for comparison, and the SCC-CAYU PR #7 client boundary.
 
 ## 1. Decision
@@ -225,3 +225,172 @@ These tests should use a fake trusted resolver at the WSGI boundary and assert b
 SCC PR #13 changes `api.py`, runtime/governance modules, tests and API documentation; it does not add a production server entrypoint or identity middleware. Its own API documentation says a deployment entrypoint/server supervisor is not included and shows a resolver as an integration example. Consequently, even after route-level enforcement is corrected, production remains blocked until a trusted process composition injects the verifier-backed resolver and the service is deployed behind TLS/network controls with secrets supplied out-of-band.
 
 **Conclusion:** this is a concrete API authorization defect plus a separate deployment-composition gap. Fencing is not authentication. A valid bearer token plus a forged `worker_id` must never be enough to mutate an SCC dispatch intent.
+
+
+## 10. Estado reconciliado con la implementación de la rama — 2026-12-27
+
+Esta sección prevalece sobre las afirmaciones de estado de las secciones 2, 5,
+6 y 7 cuando describen el estado histórico de PR #13. Las tablas y análisis de
+PR #12/#13 anteriores se conservan como registro histórico; no describen por
+sí solos el código vigente de `feature/opc-agent-catalog-v1`.
+
+### 10.1 Implementación vigente verificada
+
+En el código de la rama:
+
+- `scc_core.api.create_app()` acepta un `workload_principal_resolver`
+  separado del `principal_resolver` general.
+- Si `SCC_WORKLOAD_TOKEN_KEYS` está configurado y no se inyectó un resolver
+  explícito de pruebas, la composición construye
+  `WorkloadTokenVerifier.from_environment(service.store.database).resolve`.
+- Las rutas `claim`, `claim-submission-recovery`, `submission-started` y
+  `runtime-submission` seleccionan el resolver de workload, exigen un
+  `AuthenticatedPrincipal` y el permiso `execution:worker`.
+- SCC deriva el propietario de fencing como
+  `workload:` + SHA-256(issuer + NUL + principal_id). El cuerpo no puede
+  suministrar `worker_id`.
+- `WorkloadTokenVerifier` verifica firma HMAC-SHA256, key id, issuer,
+  subject, motor, audience, vigencia y JTI de un solo uso persistido en SQLite.
+- `MotorRegistry` mantiene los motores y bindings issuer/principal en la
+  base SQLite canónica; la identidad autenticada debe resolver a un binding
+  activo para el motor.
+
+Fuentes de implementación:
+- `packages/scc_governance/src/scc_core/api.py`
+- `packages/scc_governance/src/scc_core/workload_auth.py`
+- `packages/scc_governance/src/scc_core/motor_registry.py`
+- `docs/SCC-WORKLOAD-IDENTITY.md`
+
+### 10.2 Corrección de las afirmaciones históricas
+
+Las afirmaciones anteriores que dicen que las cuatro mutaciones de ciclo de
+vida están accesibles únicamente mediante bearer compartido, o que carecen de
+un resolver de workload, corresponden al análisis histórico de PR #13 y no al
+código actual de esta rama. No deben usarse para describir el estado presente.
+
+La separación de identidad continúa siendo obligatoria: el bearer de servicio
+no reemplaza la identidad de workload; el resolver humano/general y el resolver
+de workload tienen responsabilidades distintas; y las pruebas con resolvers
+inyectados no equivalen a credenciales reales entre procesos.
+
+### 10.3 Estado de validación y límites
+
+La inspección estática confirma que el código de las rutas y del verificador
+está conectado en la composición de la API. La documentación vigente registra
+que los tests de CI del adaptador y de SCC pasan. Sin embargo, no se ha
+demostrado todavía en esta rama una corrida de negocio completa entre procesos
+independientes que incluya provisioning del Motor Registry, emisión y consumo
+de workload tokens, dispatch de la autorización original, ejecución worker,
+receipt, readback autenticado y reconciliación SCC.
+
+El harness `cayu-app/e2e_support` inicia SCC HTTP, CAYU HTTP y el worker en
+procesos OS separados y comparte almacenes SQLite/artefactos mediante rutas de
+datos. Sus pruebas existentes verifican composición/arranque, helpers de
+dispatch/replay/readback y validaciones aisladas; no deben presentarse como
+aceptación E2E empresarial hasta que una prueba integrada ejecute y compruebe
+la secuencia completa con los stores sembrados por las APIs gobernadas.
+
+No se afirma que la fábrica SCC de deployment, por sí sola, realice el
+provisioning administrativo de motores o identidades. El test debe configurar
+una identidad de desarrollo explícita y aislada, nunca alterar el comportamiento
+fail-closed de producción ni inventar una autorización.
+
+### 10.4 Próxima prueba de aceptación
+
+La siguiente prueba integrada debe usar una base SQLite SCC persistente y
+separada de la base SQLite CAYU, con tres procesos independientes:
+
+1. Preparar en SCC el motor y el binding issuer/principal de test mediante las
+   operaciones administrativas reales del registro.
+2. Persistir Snapshot, digest, autorización e intent una sola vez en SCC.
+3. Iniciar el worker CAYU y el servidor CAYU HTTP con la misma configuración
+   de workload de prueba y almacenes CAYU file-backed.
+4. Enviar el payload ya autorizado a CAYU; repetir exactamente el request y
+   exigir el mismo task id.
+5. Esperar el estado terminal y leer bytes del artefacto por HTTP.
+6. Reconciliar desde SCC con identidad humana de desarrollo separada del
+   workload worker.
+7. Verificar la correlación entre intent, autorización, Snapshot/digest,
+   task, claim generation, submission identity, receipt, artifact y usage.
+8. Reiniciar procesos contra los mismos SQLite y comprobar recuperación sin
+   nueva autorización ni tarea duplicada.
+
+Hasta que esta prueba se ejecute y deje evidencia reproducible, el gate de
+E2E empresarial permanece abierto.
+
+
+## 11. Contratos normativos desglosados — 2026-12-27
+
+La revisión detectó que el documento mezclaba análisis histórico de PR #13,
+arquitectura deseada, contrato de credenciales y ciclo operativo. Para evitar
+interpretaciones incompatibles, se separan ahora los contratos de interfaz
+necesarios sin crear otro sistema de identidad ni otro dispatcher:
+
+1. **Identidad y binding:** [SCC-WORKLOAD-IDENTITY-CONTRACT.md](../contracts/SCC-WORKLOAD-IDENTITY-CONTRACT.md)
+   define identidad canónica, token HMAC, configuración de ambos lados,
+   rutas protegidas, Motor Registry, fallos y pruebas de conformidad.
+2. **Ciclo dispatch–receipt–reconciliation:**
+   [SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md](../contracts/SCC-CAYU-DISPATCH-LIFECYCLE-CONTRACT.md)
+   define autoridad, secuencia, correlación, replay, worker, receipt v2,
+   readback, reconciliación, persistencia y recuperación.
+3. **Registro maestro C01–C15:**
+   [SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md](../SCC-CAYU-15-CAPABILITY-CONTRACT-REGISTRY.md)
+   mantiene la vista consolidada de capacidades y sus owners.
+
+### 11.1 Decisión de precedencia
+
+- Las secciones de PR #12/#13 y la sección histórica titulada “Confirm(ed)
+  implementation defect in SCC PR #13” conservan valor como auditoría de
+  aquellas revisiones. No describen el estado actual del branch.
+- Las secciones 10.1–10.4 y los dos contratos normativos nuevos describen la
+  interfaz vigente que debe implementarse y probarse.
+- Ante contradicción, el código de la rama y los contratos normativos vigentes
+  prevalecen sobre las recomendaciones históricas; una divergencia del código
+  frente al contrato se registra como defecto, no se resuelve mediante
+  documentación solamente.
+
+### 11.2 Contratos necesarios y alcance
+
+C13 ya contiene Snapshot, autorización, HMAC y workload identity. El nuevo
+contrato de identidad desglosa los detalles de interoperabilidad necesarios:
+token wire format, variables de entorno, permisos, Motor Registry, ownership
+derivado y pruebas negativas. No crea un C16 ni un segundo registro de
+capacidad.
+
+C14 ya contiene native dispatch, receipt v2 y reconciliación. El nuevo contrato
+de ciclo de vida precisa el orden, las claves de correlación, replay, readback,
+reconciliación y crash recovery. Tampoco crea un segundo dispatcher.
+
+C15 conserva el criterio de aceptación E2E: una corrida automatizada real que
+cruce los tres procesos y cierre reconciliación SCC. Los helpers con mocks y el
+test que solo arranca los tres procesos no satisfacen C15.
+
+### 11.3 Estado comprobado y límites
+
+La inspección del branch confirma código para:
+- resolver HMAC configurado por SCC_WORKLOAD_TOKEN_KEYS;
+- verificar firma, issuer, subject, motor, audience, TTL y JTI anti-replay;
+- resolver workload principal para las cuatro mutaciones de lifecycle;
+- exigir execution:worker y derivar worker ownership desde issuer/principal;
+- persistir motor/binding en Motor Registry SQLite;
+- emitir tokens desde SCCDispatchClient para cada lifecycle request.
+
+No se declara por ello que la identidad esté cualificada para producción.
+Provisioning administrativo real, rotación/revocación operativa de secretos,
+despliegue seguro y prueba integrada cross-process siguen necesitando evidencia.
+
+### 11.4 Secuencia obligatoria de cierre
+
+1. Mantener el resolver humano separado del resolver de workload.
+2. Sembrar motor y binding en SCC por una ruta administrativa de test explícita.
+3. Crear Snapshot, autorización e intent originales en SCC, una sola vez.
+4. Ejecutar dispatch/replay, worker, receipt y artifact mediante procesos HTTP/worker reales.
+5. Reconciliar desde SCC con principal humano de desarrollo separado.
+6. Reiniciar procesos y comprobar recuperación SQLite sin nueva autorización
+   ni tarea duplicada.
+7. Registrar comandos, resultados, IDs, digests y readback en documentación
+   canónica después de ejecutar la prueba.
+
+No se debe cambiar el runtime fail-closed ni fabricar decisiones para cerrar
+el gate. El contrato define la aceptación; no sustituye la evidencia de
+ejecución.

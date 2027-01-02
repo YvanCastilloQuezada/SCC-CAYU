@@ -192,3 +192,112 @@ request, verify its authorization receipt, and only then call the CAYU enqueue
 adapter. The enqueue function is not an authorization mechanism and must not be
 exposed directly to untrusted HTTP callers. See
 docs/FIVE_PHASE_OPPORTUNITY_EVALUATION.md and docs/SCC_CAYU_OPPORTUNITY_WORKER.md.
+
+
+## Specification Engineering (Route A/B/C)
+
+The initial route-specific specification method and templates are maintained in
+[`docs/specification-engineering/README.md`](../../docs/specification-engineering/README.md).
+Use the matching template only after the canonical intake process has selected
+the route:
+
+- Route A: new product specification.
+- Route B: existing-product baseline, impact analysis and target-state intervention.
+- Route C: integrated specification that preserves NEW/EXISTING/SHARED workstream identity.
+
+OPC specialists may draft and analyze specifications. Their output is a proposal:
+it does not constitute SCC approval, a frozen Snapshot, execution authorization,
+or dispatch. CAYU 0.28.0 remains the sole operational engine and SCC remains the
+governance authority.
+
+The shared Python interchange contract is
+src/opc_agents/specification_contribution.py. It validates structured specialist
+contributions and assembles a deterministic bundle for one project, request and
+route. It enforces requirement/evidence references, cross-contribution dependency
+resolution, globally unique requirement IDs and Route C workstream identity.
+
+Route-aware prompt planning is implemented in
+src/opc_agents/specification_prompt_plan.py. It uses the existing Agent Director,
+catalog and compile_prompt() to compile a project-scoped prompt manifest and
+assignment per requested section. It validates catalog membership, route, unique
+section IDs and prompt manifests. It does not invoke a model or enqueue a CAYU task.
+
+Both are seams, not a complete runtime workflow. Product-specification persistence,
+CAYU task orchestration, route-native dossier adaptation and end-to-end
+requirement-to-test evidence traceability remain pending. Tests are in
+tests/test_specification_contribution.py and tests/test_specification_prompt_plan.py.
+
+
+## Exact requirement-verification evidence binding
+
+`specification_verification.py` defines the immutable `scc.specification.verification-link.v1` record. It binds one requirement result to project/request/route, contribution digest, CAYU task, planned test case, runtime execution, durable artifact identity/digest, execution-identity verification, terminal status and artifact readback.
+
+`validate_verification_case_links()` is the stricter gate for a published verification plan: it requires exactly one link per planned `test_case_id`, rejects missing/unplanned/duplicate cases and verifies the contribution digest and full scope against the immutable `SpecificationTestCase`. Requirement-level coverage remains PASS-only and also requires verified execution identity, terminal SUCCEEDED and verified artifact readback.
+
+This is a validation contract, not a runner. It does not launch tests, provision a sandbox, authenticate a process, create ArtifactStore records or submit SCC dispatch verification. Those integrations remain separate implementation work.
+
+
+The verification-link contract also requires the exact CAYU `executor_id`, positive `claim_generation` and `artifact_store_id`. A boolean assertion that execution identity was checked is not sufficient on its own: the durable worker claim identity and the ArtifactStore namespace must be retained in the link. These fields must be copied from trusted CAYU task/result and ArtifactStore readback metadata, never generated from test input.
+
+
+### Verification evidence adapter
+
+`specification_verification.py` exposes `build_specification_verification_link()`. It accepts only the explicit `scc.specification.verification-task-result.v1` durable result and `scc.specification.verification-readback.v1` ArtifactStore readback. It binds the immutable planned case to task, runtime execution, CAYU executor/claim generation, ArtifactStore namespace/artifact ID and the SHA-256 of the bytes read back. A specialist contribution result (`scc.specification.execution-result.v1`) is rejected: contribution completion is not test execution. This is a contract adapter, not a runner, task type, API persistence path, cryptographic host attestation or SCC approval. No existing worker is relabeled as a verification runner.
+
+
+### Trusted verification runner boundary
+
+`specification_test_cases.py` now defines `SpecificationVerificationRunnerRegistry`, `SpecificationVerificationOutcome` and `execute_specification_test_case()`. A caller must inject an explicitly registered callable under the `scc.verification.runner.*` namespace. The case's acceptance criterion and verification method remain data; the registry does not evaluate them as code, import arbitrary modules or launch a shell. Outcomes are typed, tied to the exact planned case, bounded to 1 MiB of evidence and require a runtime execution ID. This is a runner boundary, not a production runner implementation: no concrete API/database/browser runner is registered by default, and no CAYU task/worker invokes it yet.
+
+
+### Durable verification evidence publication
+
+The existing `specification_verification.py` module now also exposes
+`persist_specification_verification_evidence()`. It accepts only the durable
+`scc.specification.verification-task-result.v1` contract, bounded evidence bytes
+(up to 1 MiB), a content type and a trusted environment name. It derives a
+stable artifact ID from the CAYU task/test-case pair, writes the evidence to the
+CAYU ArtifactStore with task, case, scope, worker-claim and digest metadata, then
+reads the exact artifact back and verifies bytes, identity and metadata before
+returning the `scc.specification.verification-readback.v1` projection.
+
+This helper closes only the ArtifactStore publication/readback seam. It does not
+create a CAYU verification task, run a test, establish the task result or
+authenticate a worker process. A dedicated verification task type/worker and a
+trusted concrete runner are still pending; no production runner is registered.
+
+
+### CAYU-owned verification execution identity
+
+The runner outcome no longer accepts or declares `runtime_execution_id`.
+`build_specification_verification_task_result()` creates the durable
+`scc.specification.verification-task-result.v1` envelope from the immutable
+planned case, runner outcome and trusted CAYU worker context. It binds
+`runtime_execution_id` to the native `task.id`, and takes `executor_id` and
+`claim_generation` from the active CAYU claim. Binary evidence remains outside
+the JSON task result and is passed separately to ArtifactStore publication.
+This helper is a contract boundary; the native verification task/worker still
+needs implementation and must supply those values from the actual leased Task.
+
+
+## 2026-12-29 — Native CAYU verification task boundary
+
+Se añadió el primer flujo de ejecución aislado para casos de verificación de especificaciones:
+
+- Contrato CAYU `scc.specification.verify` en `cayu-app/operations/specification_verification_tasks.py`. El schema es cerrado (`additionalProperties=false`) y limita la entrada a identidad de proyecto/solicitud/ruta/requisito, digest de contribución, caso planificado, criterio/método descriptivos y `runner_id`.
+- El payload no admite comandos, scripts, URLs, módulos ni credenciales. No se interpreta `acceptance_criterion` ni `verification_method` como código.
+- Enqueue idempotente con ID determinista ligado a proyecto, solicitud, ruta y `test_case_id`. Reusar el mismo ID con contenido distinto falla.
+- Worker separado en `cayu-app/operations/specification_verification_worker.py`. Exige lease, worker owner y claim generation; resuelve el runner solo desde `SpecificationVerificationRunnerRegistry` inyectado por composición confiable; persiste bytes en ArtifactStore, valida readback y construye `SpecificationVerificationLink` antes de completar la tarea.
+- `app.py` registra el nuevo task type. No reemplaza ni reutiliza `scc.specification.contribute`.
+- Tests añadidos para schema cerrado, separación del task type, enqueue idempotente y allowlist.
+
+Commits: `2f92b51003115cd59754d169bdb56c9e104daa52` (task contract), `da196c194255b78a8e0e7e7f1b8a65de90040e2f` (worker), `34730e49cf817425374572809fde349b737ddd62` (app registration), `455ce954097b78cf8808e63a53f489986bff6ad7` (focused tests).
+
+### Límites que siguen abiertos
+
+1. No se ha registrado un runner de dominio concreto en la composición del worker. El worker requiere un registry confiable inyectado; no hay fallback permisivo ni carga dinámica. Por ello, el task type está registrado, pero la ejecución productiva permanece deliberadamente cerrada hasta que se configure un runner validado.
+2. El coordinador aún no encola automáticamente cada `verification_case` del bundle ni recoge sus links. La integración debe enlazar el plan publicado con una asignación explícita de runner por caso/requisito y correlacionar resultados durables.
+3. Los tests añadidos no se han ejecutado localmente ni en CI en este incremento. No se afirma estado verde.
+4. Esto no constituye aceptación QCID, aprobación SCC, Snapshot, autorización, dispatch ni E2E empresarial.
+
+No habilitar producción ni fusionar PR #1.

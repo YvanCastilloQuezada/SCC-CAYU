@@ -7,6 +7,8 @@ from cayu.context import AdaptiveCompactionContextPolicy, ContextPolicy, ModelCo
 from cayu.evals import ScriptedModelProvider
 from cayu.tools import ArtifactExternalizingToolResultPolicy, ToolResultProjectionPolicy
 
+from configuration.model_catalog import model_catalog_for_agent
+
 
 def build_compaction_policy(app: CayuApp, agent: AgentSpec) -> ContextPolicy | None:
     """Compact a long session before its next request outgrows the model's window.
@@ -34,7 +36,12 @@ def build_compaction_policy(app: CayuApp, agent: AgentSpec) -> ContextPolicy | N
     provider = app.get_provider(agent.provider_name)
     if provider.serves_model_limits:
         return AdaptiveCompactionContextPolicy(
-            compactor=ModelCompactor(provider=provider, model=agent.model),
+            compactor=ModelCompactor(
+                provider=provider, model=agent.model, options=agent.provider_options
+            ),
+            model_catalog=model_catalog_for_agent(
+                provider_name=agent.provider_name, model=agent.model
+            ),
             uncompacted_if_unsized=True,
         )
     try:
@@ -42,7 +49,12 @@ def build_compaction_policy(app: CayuApp, agent: AgentSpec) -> ContextPolicy | N
         # identity local to this process, so a paused session can't resume after a
         # restart.
         policy = AdaptiveCompactionContextPolicy(
-            compactor=ModelCompactor(provider=provider, model=agent.model)
+            compactor=ModelCompactor(
+                provider=provider, model=agent.model, options=agent.provider_options
+            ),
+            model_catalog=model_catalog_for_agent(
+                provider_name=agent.provider_name, model=agent.model
+            ),
         )
         # Budget the agent's requests now, the way the runtime will, so a model the
         # policy can't size is found here and not on every request.

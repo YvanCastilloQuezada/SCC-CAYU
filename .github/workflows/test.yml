@@ -1,17 +1,30 @@
 name: Tests
 
+# A PR branch push also emits a pull_request event. Keep only one active suite
+# for that PR/ref instead of running the same four jobs twice.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.head.ref || github.ref_name }}
+  cancel-in-progress: true
+
 on:
   pull_request:
     branches: [main, feature/opc-agent-catalog-v1, 'integration/**', 'architecture/**', 'feat/**']
+  workflow_dispatch:
   push:
-    branches: [main, feature/opc-agent-catalog-v1, feature/cayu-app-e2e, 'integration/**', 'architecture/**', 'feat/**']
+    # Feature branches with an open PR are validated by pull_request only.
+    # Keep push CI for main and the standalone CAYU E2E branch.
+    branches: [main, feature/cayu-app-e2e]
 
 jobs:
   opc-agents:
     name: opc_agents (unit tests; adapter tests in cayu-app)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install uv
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
@@ -24,29 +37,53 @@ jobs:
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         run: uv python install 3.14
 
-      - name: Sync deps (uv.lock)
+      - name: Verify OPC Agents lockfile is current
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
-        run: uv sync --locked
+        run: uv lock --check
 
-      - name: Install pytest (not in opc_agents deps)
+      - name: Sync dependencies and test extra (uv.lock)
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
-        run: uv pip install --python .venv/bin/python pytest
+        run: uv sync --locked --extra test
+
+      - name: Install pytest plugins
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
+        working-directory: packages/opc_agents
+        run: uv pip install --python .venv/bin/python pytest-asyncio pytest-cov
 
       - name: Run tests
         if: hashFiles('packages/opc_agents/pyproject.toml') != ''
         working-directory: packages/opc_agents
         run: |
-          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q
+          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q --cov=opc_agents --cov-branch --cov-report=term-missing --cov-report=xml:coverage-opc-agents.xml
+
+      - name: Retain OPC Agents package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-opc-agents-${{ github.event.pull_request.head.sha || github.sha }}
+          path: packages/opc_agents/coverage-opc-agents.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Route A intake persistence regression tests
+        if: hashFiles('packages/opc_agents/pyproject.toml') != ''
+        working-directory: packages/opc_agents
+        run: |
+          PYTHONPATH=src:../scc_governance/src uv run --python 3.14 --no-sync python -m pytest -q tests/test_project_intake.py tests/test_project_intake_store.py
 
   cayu-app:
     name: cayu-app (tests + check + OPC ArtifactStore)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     env:
       CAYU_MEMORY_EVIDENCE_KEY: "ci-only-memory-evidence-key-not-for-production-32bytes"
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install uv
         if: hashFiles('cayu-app/pyproject.toml') != ''
@@ -59,10 +96,10 @@ jobs:
         if: hashFiles('cayu-app/pyproject.toml') != ''
         run: uv python install 3.13
 
-      - name: Refresh lock for local governance package
+      - name: Verify CAYU lockfile is current
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: uv lock
+        run: uv lock --check
 
       - name: Sync deps (uv.lock)
         if: hashFiles('cayu-app/pyproject.toml') != ''
@@ -72,7 +109,7 @@ jobs:
       - name: Install pytest (not in cayu-app deps)
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: uv pip install --python .venv/bin/python pytest
+        run: uv pip install --python .venv/bin/python pytest pytest-cov
 
       - name: cayu check (gating)
         if: hashFiles('cayu-app/pyproject.toml') != ''
@@ -82,9 +119,18 @@ jobs:
       - name: pytest
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
-        run: uv run --no-sync python -m pytest -q
+        run: uv run --no-sync python -m pytest -q --cov=operations --cov=integrations --cov=app --cov-branch --cov-report=term-missing --cov-report=xml:coverage-cayu-app.xml
 
-      - name: OPC ArtifactStore adapter tests (CAYU 0.28.0)
+      - name: Retain CAYU package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-cayu-app-${{ github.event.pull_request.head.sha || github.sha }}
+          path: cayu-app/coverage-cayu-app.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: OPC ArtifactStore adapter tests (CAYU 0.37.0)
         if: hashFiles('cayu-app/pyproject.toml') != ''
         working-directory: cayu-app
         run: |
@@ -95,6 +141,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v7
@@ -109,15 +157,35 @@ jobs:
         working-directory: packages/scc_governance
         run: uv sync --extra test
 
+      - name: Install coverage reporter
+        working-directory: packages/scc_governance
+        run: uv pip install --python .venv/bin/python pytest-cov
+
       - name: Run complete SCC governance test suite
         working-directory: packages/scc_governance
-        run: uv run --extra test python -m pytest -q
+        run: uv run --extra test python -m pytest -q --cov=scc_core --cov-branch --cov-report=term-missing --cov-report=xml:coverage-scc-governance.xml
+
+      - name: Retain SCC governance package coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-scc-governance-${{ github.event.pull_request.head.sha || github.sha }}
+          path: packages/scc_governance/coverage-scc-governance.xml
+          if-no-files-found: warn
+          retention-days: 30
 
   scc-container:
     name: scc-container (build + isolated liveness smoke)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+
+      - name: Validate Compose service graph
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
 
       - name: Build SCC governance image
         run: docker build --file Dockerfile.scc --tag scc-governance:ci .
@@ -148,3 +216,15 @@ jobs:
       - name: Stop isolated SCC container
         if: always()
         run: docker stop scc-governance-ci || true
+
+  scaffolding-contract:
+    name: Project scaffolding safety tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Run scaffolding contract tests
+        run: python -m unittest scripts.tests.test_scaffold_new_project -v

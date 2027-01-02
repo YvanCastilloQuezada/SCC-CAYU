@@ -32,6 +32,10 @@ def _fixture():
         revoked_at="2026-12-19T12:20:00+00:00",
         policy_version="opc-v1",
         limits={"max_tokens": 1000},
+        snapshot_id="pcs-1",
+        snapshot_digest_sha256="",
+        authorized_workstream_ids=(),
+        request_digest="authorization-request-digest",
     )
     intent = SimpleNamespace(
         intent_id="intent-1",
@@ -40,6 +44,8 @@ def _fixture():
         plan_id="plan-1",
         task_id="scc-task-1",
         request_digest="a" * 64,
+        snapshot_id="pcs-1",
+        authorized_workstream_ids=(),
         runtime_name="cayu",
         runtime_execution_id="cayu-task-1",
         state="RECONCILING",
@@ -57,8 +63,8 @@ def _fixture():
     auth.plan_id = "plan-1"
     auth.task_id = "scc-task-1"
     auth.principal_id = "principal-1"
-    auth.request_digest = snapshot["snapshot_digest"]
-    intent.approved_snapshot_digest = snapshot["snapshot_digest"]
+    auth.snapshot_digest_sha256 = snapshot["snapshot_digest"].removeprefix("sha256:")
+    intent.approved_snapshot_digest = auth.snapshot_digest_sha256
     task_input = {
         "project_id": "project-1",
         "plan_id": "plan-1",
@@ -76,7 +82,7 @@ def _fixture():
         "scc_request_digest": "a" * 64,
     }
     steps = {}
-    for role in ("strategic", "technical", "financial", "red_team", "integrator"):
+    for role in ("strategic", "technical", "financial", "red_team", "integrator", "reviewer"):
         steps[role] = {
             "input_tokens": 1,
             "output_tokens": 2,
@@ -91,12 +97,12 @@ def _fixture():
         "contract": "cayu.model-usage.v1",
         "measurement_status": "MEASURED",
         "steps": steps,
-        "input_tokens": 5,
-        "output_tokens": 10,
+        "input_tokens": 6,
+        "output_tokens": 12,
         "reasoning_tokens": 0,
         "cached_input_tokens": 0,
-        "total_tokens": 15,
-        "model_calls": 5,
+        "total_tokens": 18,
+        "model_calls": 6,
         "unmeasured_model_calls": 0,
     }
     agents = {
@@ -170,6 +176,14 @@ def _fixture():
         "human_decision_required": True,
         "created_at": "2026-12-19T12:00:00+00:00",
     }
+    dossier["reviewer"] = {
+        "agent_id": "scc.reviewer",
+        "session_ref": "session-reviewer",
+        "approved": True,
+        "issues": [],
+        "suggestions": [],
+    }
+    dossier["reviewer"]["digest_sha256"] = _sha(_canonical(dossier["reviewer"]))
     dossier["digest_sha256"] = _sha(_canonical(dossier))
     content = _canonical(dossier)
     content_digest = _sha(content)
@@ -217,6 +231,7 @@ def _fixture():
         "scc_task_id": "scc-task-1",
         "request_digest": "a" * 64,
         "policy_version": "opc-v1",
+        "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
         "task_id": "cayu-task-1",
         "human_decision_required": True,
         "artifact_id": "artifact-1",
@@ -261,10 +276,75 @@ def test_verifier_binds_task_receipt_artifact_and_measured_usage():
         raw, authorization=auth, intent=intent, snapshot=snapshot,
         artifact_reader=lambda task_id, artifact_id: artifact,
     )
-    assert verified.actual_tokens == 15
+    assert verified.actual_tokens == 18
     assert verified.actual_cost_microunits is None
     assert verified.usage_digest.startswith("sha256:")
     assert verified.evidence_digest.startswith("sha256:")
+
+
+
+@pytest.mark.parametrize(
+    ("mutation", "message"),
+    [
+        (lambda dossier: dossier.pop("reviewer"), "reviewer attribution"),
+        (lambda dossier: dossier["reviewer"].update({"approved": False}), "did not approve"),
+        (lambda dossier: dossier["reviewer"].update({
+            "issues": [{"severity": "critical", "description": "Evidence mismatch"}]
+        }), "blocking issue"),
+    ],
+)
+def test_verifier_rejects_missing_or_blocking_independent_reviewer(mutation, message):
+    auth, intent, raw, artifact, snapshot = _fixture()
+    dossier = json.loads(artifact["content_bytes"].decode("utf-8"))
+    mutation(dossier)
+    reviewer = dossier.get("reviewer")
+    if isinstance(reviewer, dict):
+        reviewer_body = dict(reviewer)
+        reviewer_body.pop("digest_sha256", None)
+        reviewer["digest_sha256"] = _sha(_canonical(reviewer_body))
+    dossier_body = dict(dossier)
+    dossier_body.pop("digest_sha256", None)
+    dossier["digest_sha256"] = _sha(_canonical(dossier_body))
+    content = _canonical(dossier)
+    artifact["content_bytes"] = content
+    artifact["content_digest_sha256"] = _sha(content)
+    artifact["dossier_digest_sha256"] = dossier["digest_sha256"]
+    artifact["size_bytes"] = len(content)
+    raw["result"]["receipt"]["content_digest_sha256"] = artifact["content_digest_sha256"]
+    raw["result"]["receipt"]["dossier_digest_sha256"] = artifact["dossier_digest_sha256"]
+    raw["result"]["dossier_digest"] = artifact["dossier_digest_sha256"]
+    artifact["receipt"] = raw["result"]["receipt"]
+    with pytest.raises(ValidationError, match=message):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
+
+def test_verifier_binds_worker_trace_context_into_evidence_digest():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    first = verify_cayu_opportunity_evidence(
+        raw, authorization=auth, intent=intent, snapshot=snapshot,
+        artifact_reader=lambda _task_id, _artifact_id: artifact,
+    )
+    changed = json.loads(json.dumps(raw))
+    changed["result"]["traceparent"] = (
+        "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01"
+    )
+    second = verify_cayu_opportunity_evidence(
+        changed, authorization=auth, intent=intent, snapshot=snapshot,
+        artifact_reader=lambda _task_id, _artifact_id: artifact,
+    )
+    assert first.evidence_digest != second.evidence_digest
+
+
+def test_verifier_rejects_malformed_worker_trace_context():
+    auth, intent, raw, artifact, snapshot = _fixture()
+    raw["result"]["traceparent"] = "00-00000000000000000000000000000000-0000000000000000-01"
+    with pytest.raises(ValidationError, match="invalid W3C trace context"):
+        verify_cayu_opportunity_evidence(
+            raw, authorization=auth, intent=intent, snapshot=snapshot,
+            artifact_reader=lambda _task_id, _artifact_id: artifact,
+        )
 
 
 def test_verifier_rejects_artifact_bytes_that_do_not_match_receipt():
@@ -352,7 +432,7 @@ def test_reconciliation_settles_only_after_verified_evidence():
     assert result.observed_status == "SUCCEEDED"
     assert budget.unknown and budget.settled is not None
     assert budget.settled[1]["fencing_token"] == 7
-    assert budget.settled[1]["actual_tokens"] == 15
+    assert budget.settled[1]["actual_tokens"] == 18
 
 
 def test_reconciliation_does_not_settle_when_artifact_is_tampered():
@@ -461,7 +541,7 @@ def test_reconciliation_renews_live_fenced_claim_before_artifact_read():
         ("plan_id", "plan-substituted"),
         ("task_id", "task-substituted"),
         ("principal_id", "principal-substituted"),
-        ("request_digest", "sha256:" + "0" * 64),
+        ("snapshot_digest_sha256", "sha256:" + "0" * 64),
     ],
 )
 def test_reconciliation_rejects_authorization_scope_substitution_before_settlement(
@@ -572,11 +652,19 @@ def _persisted_resolver_fixture(tmp_path):
     store = SQLiteStore(database)
     project = store.create_project("Resolver project")
     task = store.create_task(project.project_id, "Evaluate opportunity")
+    from scc_core.project_director import ProjectDirectorStore
+    from scc_core.planning import PlannedTask
+    director = ProjectDirectorStore(database)
+    objective = director.create_objective(project.project_id, "Evaluate opportunity")
+    draft = director.create_plan_revision(
+        objective.objective_id, [PlannedTask(task.task_id)]
+    )
+    plan = director.publish_plan_revision(draft.plan_id)
     snapshot = {
         "contract": "scc.project_context_snapshot",
         "version": "1.0",
         "snapshot_id": "pcs-resolver-1",
-        "project": {"project_id": project.project_id, "plan_id": "plan-resolver-1"},
+        "project": {"project_id": project.project_id, "plan_id": plan.plan_id},
         "request": {
             "principal_id": "principal-resolver",
             "task_id": task.task_id,
@@ -588,15 +676,35 @@ def _persisted_resolver_fixture(tmp_path):
     snapshot["snapshot_digest"] = snapshot_digest(snapshot)
     ProjectContextSnapshotStore(database).save(snapshot)
 
+    from scc_core.execution_governance import ExecutionGovernanceStore
+    governance = ExecutionGovernanceStore(database)
+    authorization = governance.authorize(
+        project_id=project.project_id,
+        plan_id=plan.plan_id,
+        task_id=task.task_id,
+        principal_id="principal-resolver",
+        decision="ALLOW",
+        policy_version="resolver-test-v1",
+        limits={"allowed_actions": ["opportunity.evaluate"], "allowed_motor_ids": ["cayu"]},
+        expires_at="2099-01-01T00:00:00+00:00",
+        request_digest="authorization-request-digest",
+        snapshot_id=snapshot["snapshot_id"],
+        snapshot_digest_sha256=snapshot["snapshot_digest"].removeprefix("sha256:"),
+        authorized_workstream_ids=[],
+    )
+    context = {
+        "snapshot_id": snapshot["snapshot_id"],
+        "snapshot_digest": snapshot["snapshot_digest"],
+    }
     payload = {
-        "plan_id": "plan-resolver-1",
-        "authorization_id": "auth-resolver-1",
+        "plan_id": plan.plan_id,
+        "request_id": "request-resolver-1",
+        "idea": "Evaluate the resolver opportunity",
+        "context": context,
+        "authorization_id": authorization.authorization_id,
+        "authorization_request_digest": authorization.request_digest,
         "dispatch_intent_ref": "intent-resolver-1",
         "project_context_snapshot": snapshot,
-        "context": {
-            "snapshot_id": snapshot["snapshot_id"],
-            "snapshot_digest": snapshot["snapshot_digest"],
-        },
     }
     request = OperationRequest(
         operation_id="op-resolver-1",
@@ -616,18 +724,15 @@ def _persisted_resolver_fixture(tmp_path):
         created_at="2026-12-25T00:00:00+00:00",
     )
     store.create_operation(request)
-    # dispatch_intent_ref is allocated after the dispatch digest and must
-    # therefore be excluded from the canonical pre-allocation digest.
-    digest_payload = dict(payload)
-    digest_payload.pop("dispatch_intent_ref", None)
-    dispatch_digest = store.digest_payload({
-        "principal_id": request.actor_id,
-        "project_id": request.project_id,
-        "plan_id": payload["plan_id"],
-        "task_id": request.task_id,
-        "action": request.action,
-        "payload": digest_payload,
-    })
+    from scc_core.execution_governance import opportunity_request_digest
+    dispatch_digest = opportunity_request_digest(
+        project_id=request.project_id,
+        plan_id=plan.plan_id,
+        scc_task_id=request.task_id,
+        request_id=payload["request_id"],
+        idea=payload["idea"],
+        context=payload["context"],
+    )
     with sqlite3.connect(database) as conn:
         conn.execute("""
             CREATE TABLE dispatch_operation_links (
@@ -646,12 +751,14 @@ def _persisted_resolver_fixture(tmp_path):
         )
     intent = SimpleNamespace(
         intent_id="intent-resolver-1",
-        authorization_id="auth-resolver-1",
+        authorization_id=authorization.authorization_id,
         project_id=project.project_id,
-        plan_id="plan-resolver-1",
+        plan_id=plan.plan_id,
         task_id=task.task_id,
         request_digest=dispatch_digest,
-        approved_snapshot_digest=snapshot["snapshot_digest"],
+        approved_snapshot_digest=snapshot["snapshot_digest"].removeprefix("sha256:"),
+        snapshot_id=snapshot["snapshot_id"],
+        authorized_workstream_ids=(),
         idempotency_key="idem-resolver-1",
     )
     return PersistedSnapshotResolver(database), intent, snapshot, database
@@ -705,7 +812,7 @@ def test_persisted_snapshot_resolver_rejects_rehashed_operation_payload_substitu
             ("op-resolver-1",),
         ).fetchone()
         payload = json.loads(row[0])
-        payload["unapproved_substitution"] = {"changed": True}
+        payload["idea"] = "Unapproved substituted opportunity"
         payload_json = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
         payload_digest = store.digest_payload({
             "project_id": row[1],
@@ -719,7 +826,7 @@ def test_persisted_snapshot_resolver_rejects_rehashed_operation_payload_substitu
             (payload_json, payload_digest, "op-resolver-1"),
         )
 
-    with pytest.raises(ConflictError, match="durable dispatch request digest"):
+    with pytest.raises(ConflictError, match="durable opportunity request digest"):
         resolver(intent)
 
 

@@ -776,3 +776,31 @@ Alcance: validación local completa del paquete `scc_governance`. No es prueba E
 Inspección estática del HEAD `e81a3944750eb962c11bf27aa5413b04a6acf00a` detectó una brecha no cubierta por la suite aprobada: la ruta preaprobada de `GovernedDispatchCoordinator.dispatch()` reutiliza `authorization_request_digest` como digest del intent/link, mientras `PersistedSnapshotResolver` recomputa un digest distinto a partir de la solicitud operativa persistida. El resolver también exige `authorization_id` y `dispatch_intent_ref` en el payload final.
 
 Los 540 tests aprobados validan el paquete en ese HEAD, pero no prueban que la operación generada por dispatch pase por el resolver con una correlación completa. No se declara E2E ni correlación cerrada. La corrección requiere ordenar la generación/persistencia del intent y el payload final sin circularidad, separar ambos digests y añadir pruebas de integración sobre la operación real.
+
+
+## Alineación normativa y gobierno del cronograma maestro — 2026-12-26
+
+Se adopta el contrato normativo de `docs/PROJECT_MASTER_SCHEDULE_GOVERNANCE.md`. Este documento complementa —no reemplaza ni duplica— los contratos e implementación del presente módulo.
+
+### Estado técnico confirmado en el repositorio
+
+- `ProjectScheduleStore` existe en `scc_core/project_schedule.py` y persiste revisiones de cronograma en la misma base SQLite SCC.
+- Exige un plan publicado, pertenencia de proyecto/plan/tarea, entradas no vacías y timestamps con zona horaria.
+- Soporta revisiones DRAFT/PUBLISHED, lectura de última revisión publicada y protección SQLite contra UPDATE/DELETE de revisiones publicadas.
+- `ProjectMonitoringService` incorpora la última revisión publicada y muestra fechas planificadas por tarea.
+- `test_project_schedule.py` cubre creación/publicación/lectura, pertenencia, revisión enlazada, inmutabilidad y rechazo de timestamps sin zona horaria. La existencia de estas pruebas no demuestra que se hayan ejecutado en esta revisión.
+
+### Brechas no cubiertas por la implementación inspeccionada
+
+- No se verificó digest canónico del cronograma ni su inclusión obligatoria en el Design Snapshot y autorización exacta.
+- No se verificó change control SCC de extremo a extremo ni gate que impida dispatch sin cronograma aprobado.
+- La supervisión devuelve `actual_start` y `actual_finish` como null; faltan hitos de ejecución autenticados y evidencia durable para calcular avance real.
+- No se verificó presupuesto temporalizado, costo real, capacidad/calendario laboral completo ni dashboard Gantt alimentado por evidencia.
+- No se verificó trazabilidad ejecutable actividad WBS ↔ requisito SRS ↔ prueba ↔ evidencia ↔ aceptación.
+- La publicación de una nueva revisión no debe interpretarse como aprobación de cambio de alcance ni como autorización automática de despacho.
+
+### Referencias y criterio
+
+ISO 21502:2020 guía la gestión del proyecto y su planificación/control; ISO/IEC/IEEE 29148:2018 gobierna la ingeniería de requisitos, no sustituye el plan de proyecto. Para productos software aplican los modelos de calidad ISO/IEC 25010:2023/25019:2023; para IA se consideran ISO/IEC 5338:2023, 23894:2023, 42001:2023, 25059:2023 y TS 25058:2024 según alcance. El estado de las revisiones normativas se mantiene en el contrato CMP.
+
+**Regla:** el Project Director mantiene el cronograma y los pronósticos; SCC aprueba y congela la línea base y sus cambios; CAYU solo ejecuta tareas autorizadas y aporta evidencia; QCID verifica. No se asignan fechas ni se declara cronograma operativo hasta cargar y aprobar un CMP real con alcance, dependencias, responsables y estimaciones sustentadas.

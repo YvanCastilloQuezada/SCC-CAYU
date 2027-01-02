@@ -1,0 +1,4 @@
+Analyze the supplied project intake. Separate explicit evidence from assumptions. Identify goals, actors, constraints, unknowns, risks, dependencies, and evidence gaps. Recommend PROCEED, CLARIFY, or BLOCK with reasons. Do not invent facts.
+
+Intake:
+{intake_text}

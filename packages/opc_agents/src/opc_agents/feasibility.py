@@ -2,9 +2,10 @@
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 from enum import Enum
-from typing import Any, Mapping, Sequence
+from typing import Any
+from collections.abc import Mapping, Sequence
 import hashlib
 import json
 import math
@@ -310,7 +311,7 @@ def build_feasibility_dossier(data: FeasibilityInput) -> FeasibilityDossier:
         "decision_conditions": conditions,
         "human_decision_required": True,
         "funding_authorized": False,
-        "created_at": datetime.now(timezone.utc).isoformat(),
+        "created_at": datetime.now(UTC).isoformat(),
     }
     return FeasibilityDossier(**body, digest_sha256=_digest(body))
 
@@ -396,7 +397,7 @@ def record_feasibility_review(
         "reviewer_ref": _required(reviewer_ref, "reviewer_ref"),
         "comments": normalized_comments,
         "conditions": normalized_conditions,
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
+        "reviewed_at": datetime.now(UTC).isoformat(),
         "funding_authorized": False,
     }
     return FeasibilityReview(**body, digest_sha256=_digest(body))

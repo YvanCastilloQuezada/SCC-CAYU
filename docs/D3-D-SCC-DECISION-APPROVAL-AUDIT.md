@@ -142,3 +142,18 @@ These names are proposals for a reviewed permission contract, not current grants
 5. Only after the decision API is qualified implement project profile and preparation bundle revision stores/providers.
 
 No identity provider, role mapping, approval permission, profile provider or productive preparation path was activated by this audit.
+
+> **Status correction — 2026-12-28:** This audit records the earlier pre-PR #26/#34 discovery state. Its statements that no SCC decision service or resource decision persistence exists are superseded by the implementation described in `docs/SCC-RESOURCE-DECISIONS-FOUNDATION.md` and D3-D contract section 12. The still-valid findings are the absence of deployment-owned human identity trust/claim mapping, the absence of a composed authenticated profile/bundle approval HTTP route, and the need for complete domain schemas/provenance and a read-only OPC provider. The existing `GovernanceDecisionService`, `GovernanceResourceStore`, and `SQLiteStore.resolve_governance_approval()` are the single foundations; do not implement replacements. The legacy `/v1/human-decisions` route is not a substitute because its `signed_by` value comes from request JSON and is not linked to an exact resource revision/digest.
+
+
+## 12. Verificación complementaria — proveedor de identidad de desarrollo y límite productivo (2026-12-28)
+
+Se inspeccionaron directamente `scc_core/server.py`, `scc_core/dev_identity.py`, `scc_core/identity.py`, `scc_core/workload_auth.py`, `.env.example` y `docs/DEVELOPMENT-IDENTITY-PROVIDER.md`.
+
+- Sí existe `DevelopmentIdentityProvider`: valida contraseñas PBKDF2-SHA256, emite tokens HMAC de vida limitada, aplica bloqueo temporal de intentos y construye `AuthenticatedPrincipal` a partir de usuarios configurados.
+- Su constructor desde entorno exige simultáneamente `SCC_ENVIRONMENT=development` y `SCC_DEV_IDP_ENABLED=true`. No es un proveedor de identidad productivo ni demuestra un issuer externo operado, rotación de claves externa o ciclo de vida de cuentas humanas.
+- `create_deployment_app()` puede conectar ese resolver solo bajo la bandera explícita de desarrollo. La configuración de ejemplo mantiene el proveedor desactivado y el usuario de ejemplo solo tiene `copilot:use`.
+- `WorkloadTokenVerifier` autentica workloads HMAC y sus permisos configurados; no es identidad humana y no debe recibir permisos de aprobación humana.
+- El contrato `AuthenticatedPrincipal` sigue siendo un DTO. El callback de autorización de `GovernanceDecisionService` es obligatorio y no hay mapping productivo verificado para los tipos de recurso D3-D.
+
+**Resultado actualizado:** existe identidad local de desarrollo, por lo que no debe documentarse como ausencia absoluta de cualquier proveedor. Sigue sin existir una raíz de confianza humana productiva demostrada ni mapping aprobado de claims/roles a permisos SCC. La ruta HTTP de decisiones tampoco está compuesta. No se habilita una ruta de aprobación hasta que deployment aporte el resolver y policy callback confiables; la factory existente se reutilizará sin crear otro proveedor ni policy engine.

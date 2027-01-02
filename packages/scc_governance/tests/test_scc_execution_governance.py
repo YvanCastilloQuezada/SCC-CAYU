@@ -49,6 +49,60 @@ class ExecutionGovernanceTests(unittest.TestCase):
             request_digest=request_digest,
         )
 
+    def test_trace_context_capture_is_first_write_wins_and_recoverable(self):
+        auth = self._authorize(limits={})
+        intent, _ = self.governance.create_intent(
+            auth.authorization_id,
+            idempotency_key="trace-context-stable",
+            request_digest="auth-request-digest",
+        )
+        first = "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+        retry = "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01"
+        self.assertEqual(
+            self.governance.capture_trace_context(intent.intent_id, first), first
+        )
+        self.assertEqual(
+            self.governance.capture_trace_context(intent.intent_id, retry), first
+        )
+        self.assertEqual(self.governance.get_trace_context(intent.intent_id), first)
+
+    def test_trace_context_capture_rejects_malformed_and_unknown_intents(self):
+        with self.assertRaises(ValidationError):
+            self.governance.capture_trace_context("missing-intent", "not-a-traceparent")
+        auth = self._authorize(limits={})
+        intent, _ = self.governance.create_intent(
+            auth.authorization_id,
+            idempotency_key="trace-context-invalid",
+            request_digest="auth-request-digest",
+        )
+        with self.assertRaises(ValidationError):
+            self.governance.capture_trace_context(intent.intent_id, "invalid")
+        self.assertIsNone(self.governance.get_trace_context(intent.intent_id))
+
+    def test_trace_context_read_rejects_ambiguous_append_only_evidence(self):
+        auth = self._authorize(limits={})
+        intent, _ = self.governance.create_intent(
+            auth.authorization_id,
+            idempotency_key="trace-context-ambiguous",
+            request_digest="auth-request-digest",
+        )
+        with sqlite3.connect(self.database) as conn:
+            for event_id, traceparent in (
+                ("trace-event-1", "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"),
+                ("trace-event-2", "00-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-bbbbbbbbbbbbbbbb-01"),
+            ):
+                conn.execute(
+                    """INSERT INTO governance_events
+                       (event_id, aggregate_type, aggregate_id, event_type, occurred_at, payload_json)
+                       VALUES (?, 'dispatch_intent', ?, 'execution.trace_context_captured', ?, ?)""",
+                    (
+                        event_id, intent.intent_id, event_id,
+                        json.dumps({"traceparent": traceparent}, sort_keys=True),
+                    ),
+                )
+        with self.assertRaises(ConflictError):
+            self.governance.get_trace_context(intent.intent_id)
+
     def test_authorization_creation_is_idempotent_for_exact_route_c_scope(self):
         expires = (datetime.now(timezone.utc) + timedelta(minutes=10)).isoformat()
         values = {

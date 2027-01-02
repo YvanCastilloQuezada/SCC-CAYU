@@ -494,3 +494,62 @@ class BudgetLedger:
         if row is None:
             raise NotFoundError(f"Budget reservation not found for intent: {intent_id}")
         return self._record(conn, row)
+
+    def get_verified_execution_proof(self, intent_id: str) -> dict:
+        """Return the durable SCC proof joining terminal intent and settled usage.
+
+        This is a read-only projection over the canonical dispatch and budget
+        records. It does not accept evidence from callers or create a ledger.
+        """
+        if not isinstance(intent_id, str) or not intent_id.strip():
+            raise ValidationError("intent_id is required")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT i.intent_id,i.project_id,i.plan_id,i.task_id,
+                          i.authorization_id,i.snapshot_id,
+                          i.approved_snapshot_digest,i.runtime_name,
+                          i.runtime_execution_id,i.state,
+                          i.reconciliation_evidence_digest,
+                          b.reservation_id,b.state AS budget_state,
+                          b.actual_tokens,b.actual_cost_microunits,
+                          b.settlement_digest
+                   FROM dispatch_intents i
+                   JOIN budget_reservations b ON b.intent_id=i.intent_id
+                   WHERE i.intent_id=?""",
+                (intent_id.strip(),),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError(f"Reconciled execution proof not found: {intent_id}")
+        if row["state"] != "SUCCEEDED" or row["budget_state"] != "SETTLED":
+            raise ConflictError("Execution proof requires SUCCEEDED intent and SETTLED budget")
+        if not row["runtime_name"] or not row["runtime_execution_id"]:
+            raise ConflictError("Execution proof has no persisted runtime identity")
+        for field in ("authorization_id", "snapshot_id", "approved_snapshot_digest",
+                      "reconciliation_evidence_digest", "settlement_digest"):
+            value = row[field]
+            if not isinstance(value, str) or not value.strip():
+                raise ConflictError(f"Execution proof is missing {field}")
+        import re
+        for field in ("approved_snapshot_digest", "reconciliation_evidence_digest",
+                      "settlement_digest"):
+            if not re.fullmatch(r"(?:sha256:)?[0-9a-f]{64}", row[field]):
+                raise ConflictError(f"Execution proof has an invalid {field}")
+        return {
+            "contract": "scc.verified_execution_proof.v1",
+            "intent_id": row["intent_id"],
+            "project_id": row["project_id"],
+            "plan_id": row["plan_id"],
+            "task_id": row["task_id"],
+            "authorization_id": row["authorization_id"],
+            "snapshot_id": row["snapshot_id"],
+            "snapshot_digest": row["approved_snapshot_digest"],
+            "runtime_name": row["runtime_name"],
+            "runtime_execution_id": row["runtime_execution_id"],
+            "terminal_status": row["state"],
+            "reservation_id": row["reservation_id"],
+            "budget_state": row["budget_state"],
+            "actual_tokens": row["actual_tokens"],
+            "actual_cost_microunits": row["actual_cost_microunits"],
+            "usage_digest": row["settlement_digest"],
+            "evidence_digest": row["reconciliation_evidence_digest"],
+        }

@@ -165,7 +165,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         "request_id": "request-1",
         "authorization_ref": "auth-1",
         "snapshot_id": "pcs-1",
-        "snapshot_digest": "sha256:" + "b" * 64,
+        "snapshot_digest_sha256": "b" * 64,
         "artifact_id": "art-1",
         "artifact_store_id": "local-artifact-store",
         "content_digest_sha256": content_digest,
@@ -187,7 +187,12 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
             "plan_id": "plan-1",
             "scc_task_id": "scc-task-1",
             "request_id": "request-1",
-            "context": {"snapshot_id": "pcs-1", "snapshot_digest": "sha256:" + "b" * 64},
+            "snapshot_id": "pcs-1",
+            "snapshot_digest_sha256": "b" * 64,
+            "context": {
+                "snapshot_id": "pcs-1",
+                "snapshot_digest": "b" * 64,
+            },
         },
         metadata={
             "scc_dispatch_intent_id": "intent-1",
@@ -200,7 +205,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
             "dispatch_intent_id": "intent-1",
             "request_digest": "a" * 64,
             "snapshot_id": "pcs-1",
-            "snapshot_digest": "sha256:" + "b" * 64,
+            "snapshot_digest": "b" * 64,
             "runtime_execution_id": "scc-opportunity-intent-1",
             "receipt": receipt,
         },
@@ -223,7 +228,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
                 metadata={
                     "dossier_digest_sha256": "d" * 64,
                     "snapshot_id": "pcs-1",
-                    "snapshot_digest": "sha256:" + "b" * 64,
+                    "snapshot_digest": "b" * 64,
                 },
             )
             return SimpleNamespace(
@@ -268,7 +273,7 @@ def test_scc_machine_readback_requires_token_and_returns_exact_task_and_artifact
         assert body["artifact_id"] == "art-1"
         assert body["content_digest_sha256"] == content_digest
         assert body["snapshot_id"] == "pcs-1"
-        assert body["snapshot_digest"] == "sha256:" + "b" * 64
+        assert body["snapshot_digest"] == "b" * 64
         assert base64.b64decode(body["content_base64"]) == content
 
 
@@ -426,9 +431,16 @@ def test_scc_dispatch_endpoint_authenticates_and_calls_existing_bridge(monkeypat
 
     route_c_payload = {
         **payload,
+        "authorization_id": "auth-1",
+        "authorization_request_digest": "c" * 64,
         "snapshot_id": "snapshot-route-c-1",
         "snapshot_digest_sha256": "b" * 64,
         "authorized_workstream_ids": ["workstream-a", "workstream-b"],
+        "project_context_snapshot": {
+            "snapshot_id": "snapshot-route-c-1",
+            "snapshot_digest": "b" * 64,
+            "project_id": "project-1",
+        },
     }
 
     with _client(app, auth=_signed_in("admin")) as client:

@@ -65,12 +65,21 @@ def test_separate_scc_process_authenticates_real_workload_http_requests(tmp_path
     })
     source_root = str(Path(__file__).resolve().parents[1] / "src")
     environment["PYTHONPATH"] = source_root + os.pathsep + environment.get("PYTHONPATH", "")
-    server_code = (
-        "import os; from wsgiref.simple_server import make_server; "
-        "from scc_core.server import create_deployment_app; "
-        "server=make_server('127.0.0.1', int(os.environ['SCC_E2E_PORT']), "
-        "create_deployment_app()); server.serve_forever()"
-    )
+    server_code = """
+import os
+from socketserver import ThreadingMixIn
+from wsgiref.simple_server import WSGIServer, make_server
+from scc_core.server import create_deployment_app
+
+class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+    daemon_threads = True
+
+server = make_server(
+    "127.0.0.1", int(os.environ["SCC_E2E_PORT"]),
+    create_deployment_app(), server_class=ThreadingWSGIServer,
+)
+server.serve_forever()
+"""
     process = subprocess.Popen(
         [sys.executable, "-c", server_code],
         env=environment,
@@ -208,12 +217,21 @@ def test_separate_scc_process_accepts_real_fenced_dispatch_lifecycle(tmp_path):
     })
     source_root = str(Path(__file__).resolve().parents[1] / "src")
     environment["PYTHONPATH"] = source_root + os.pathsep + environment.get("PYTHONPATH", "")
-    server_code = (
-        "import os; from wsgiref.simple_server import make_server; "
-        "from scc_core.server import create_deployment_app; "
-        "server=make_server('127.0.0.1', int(os.environ['SCC_E2E_PORT']), "
-        "create_deployment_app()); server.serve_forever()"
-    )
+    server_code = """
+import os
+from socketserver import ThreadingMixIn
+from wsgiref.simple_server import WSGIServer, make_server
+from scc_core.server import create_deployment_app
+
+class ThreadingWSGIServer(ThreadingMixIn, WSGIServer):
+    daemon_threads = True
+
+server = make_server(
+    "127.0.0.1", int(os.environ["SCC_E2E_PORT"]),
+    create_deployment_app(), server_class=ThreadingWSGIServer,
+)
+server.serve_forever()
+"""
     process = subprocess.Popen(
         [sys.executable, "-c", server_code],
         env=environment,

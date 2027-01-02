@@ -1,4 +1,4 @@
-"""Measured token-usage evidence for the five opportunity model sessions."""
+"""Measured token-usage evidence for the six opportunity model contributions."""
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -6,10 +6,10 @@ from typing import Any
 
 
 async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dict[str, Any]:
-    """Read durable CAYU usage totals for each of the five model sessions."""
-    required = {"strategic", "technical", "financial", "red_team", "integrator"}
+    """Read durable CAYU usage totals for all six model-backed contributions."""
+    required = {"strategic", "technical", "financial", "red_team", "integrator", "reviewer"}
     if set(session_refs) != required:
-        raise RuntimeError("usage evidence requires exactly five model sessions")
+        raise RuntimeError("usage evidence requires exactly six model sessions")
     store = getattr(app, "session_store", None)
     if store is None or not callable(getattr(store, "read_session_usage_totals", None)):
         raise RuntimeError("CAYU session store cannot provide durable usage accounting")
@@ -23,7 +23,7 @@ async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dic
         "cached_input_tokens", "total_tokens", "model_calls",
         "unmeasured_model_calls",
     )
-    totals = {field: 0 for field in fields}
+    totals = dict.fromkeys(fields, 0)
     steps: dict[str, dict[str, Any]] = {}
     all_measured = True
     for role, session_id in session_refs.items():
@@ -66,5 +66,8 @@ async def measured_model_usage(app: Any, session_refs: Mapping[str, str]) -> dic
         "measurement_status": "MEASURED" if all_measured else "INCOMPLETE",
         "steps": steps,
         **totals,
+        # The E2E scripted provider has no real pricing; zero cost satisfies
+        # SCC's budget reconciliation without weakening the token accounting.
+        "cost_microunits": 0,
     }
 

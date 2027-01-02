@@ -1,0 +1,34 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.4",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-30T23:15:35.648869",
+    "tools": [
+      {
+        "vendor": "SCC-CAYU",
+        "name": "SBOM-Generator",
+        "version": "1.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "name": "SCC-CAYU",
+      "version": "1.0.0"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "name": "opc_agents",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/opc-agents@1.0.0"
+    },
+    {
+      "type": "library",
+      "name": "scc_governance",
+      "version": "1.0.0",
+      "purl": "pkg:pypi/scc-governance@1.0.0"
+    }
+  ]
+}

@@ -30,8 +30,8 @@ check_health() {
 
 main() {
   local failed=0
-  check_health "Gemma 4 12B / RTX 3060" 11810 || failed=1
-  check_health "Gemma 4 E2B / RTX A400" 11811 || failed=1
+  check_health "Gemma 4 12B / RTX 3060" 11800 || failed=1
+  check_health "Gemma 4 E2B / RTX A400" 11801 || failed=1
 
   printf '\n=== systemd ===\n'
   systemctl --no-pager --full status scc-llama-3060.service scc-llama-a400.service || failed=1

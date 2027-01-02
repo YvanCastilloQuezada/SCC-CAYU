@@ -9,10 +9,12 @@ from dataclasses import asdict, dataclass, replace
 import hashlib
 import json
 import re
-from typing import Any, Mapping, Iterable, Callable
+from typing import Any
+from collections.abc import Mapping, Iterable, Callable
 
 from .agent_director import ContextOverlay, ProjectContext
 from .agent_lifecycle import AgentIntake
+from .prompt_validation import PromptManifestValidator
 from .agent_preparation import (
     AgentPreparationError,
     GovernedAgentPreparation,
@@ -47,6 +49,9 @@ class LifecyclePreparationEvidence:
     manifest_digests: tuple[str, ...]
     assignment_context_digests: tuple[str, ...]
     prompt_tests_passed: tuple[bool, ...]
+    prompt_validation_policy: Mapping[str, Any] | None
+    prompt_validation_evaluator: Mapping[str, str]
+    prompt_validation_results: tuple[Mapping[str, Any], ...]
     model_profile_ref: str
     policy_ref: str
     tools_ref: str
@@ -100,6 +105,7 @@ class LifecyclePreparationInputs:
     policy_ref: str
     tools_ref: str
     requested_agents: tuple[str, ...] = ()
+    approved_prompt_policy: Mapping[str, Any] | None = None
     project_definitions: tuple[Any, ...] = ()
 
 
@@ -133,6 +139,8 @@ def build_lifecycle_preparation_adapter(
             policy_ref=inputs.policy_ref,
             tools_ref=inputs.tools_ref,
             requested_agents=inputs.requested_agents,
+            approved_prompt_policy=inputs.approved_prompt_policy,
+            require_approved_prompt_policy=True,
             project_definitions=inputs.project_definitions,
             preparation=preparation,
         )
@@ -151,6 +159,8 @@ def prepare_lifecycle_work(
     tools_ref: str,
     requested_agents: Iterable[str] = (),
     project_definitions=(),
+    approved_prompt_policy: Mapping[str, Any] | None = None,
+    require_approved_prompt_policy: bool = False,
     preparation: GovernedAgentPreparation | None = None,
 ) -> LifecyclePreparationResult:
     """Bind one trusted SCC context to existing OPC selection and prompt compilation.
@@ -249,6 +259,9 @@ def prepare_lifecycle_work(
             tools_ref=_required(tools_ref, "tools_ref"),
             requested_agents=requested_agents,
             project_definitions=project_definitions,
+            approved_prompt_policy=approved_prompt_policy,
+            prompt_validator=PromptManifestValidator(),
+            require_approved_prompt_policy=require_approved_prompt_policy,
         )
     except AgentPreparationError as exc:
         raise LifecyclePreparationError(str(exc)) from exc
@@ -262,7 +275,12 @@ def prepare_lifecycle_work(
         if not prepared.manifests or len(prepared.manifests) != len(prepared.assignments):
             raise LifecyclePreparationError("prepared assignments and prompt manifests are incomplete")
         if not all(item.passed for item in prepared.prompt_tests):
-            raise LifecyclePreparationError("prompt validation did not pass")
+            raise LifecyclePreparationError("structural prompt validation did not pass")
+        if require_approved_prompt_policy:
+            if approved_prompt_policy is None or len(prepared.prompt_validation_results) != len(prepared.manifests):
+                raise LifecyclePreparationError("every manifest requires an SCC-approved prompt policy evaluation")
+            if not all(item.passed for item in prepared.prompt_validation_results):
+                raise LifecyclePreparationError("SCC prompt validation policy did not pass for every manifest")
 
     evidence_payload = {
         "schema_version": 1,
@@ -282,6 +300,21 @@ def prepare_lifecycle_work(
         "manifest_digests": tuple(item.digest_sha256 for item in prepared.manifests),
         "assignment_context_digests": tuple(item.context_digest_sha256 for item in prepared.assignments),
         "prompt_tests_passed": tuple(item.passed for item in prepared.prompt_tests),
+        "prompt_validation_policy": None if approved_prompt_policy is None else {
+            "resource_id": approved_prompt_policy.get("resource_id"),
+            "revision": approved_prompt_policy.get("revision"),
+            "content_digest": approved_prompt_policy.get("content_digest"),
+            "approval_decision_id": approved_prompt_policy.get("approval", {}).get("decision_id"),
+        },
+        "prompt_validation_evaluator": {
+            "evaluator_id": PromptManifestValidator.evaluator_id,
+            "evaluator_version": PromptManifestValidator.evaluator_version,
+        },
+        "prompt_validation_results": tuple(
+            {"manifest_id": item.manifest_id, "manifest_digest": item.manifest_digest,
+             "result_digest": item.result_digest, "passed": item.passed}
+            for item in prepared.prompt_validation_results
+        ),
         "model_profile_ref": model_profile_ref,
         "policy_ref": policy_ref,
         "tools_ref": tools_ref,

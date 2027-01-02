@@ -10,12 +10,13 @@ from datetime import datetime, timezone
 from typing import Any, Mapping
 
 from .errors import AuthorizationError, ConflictError, NotFoundError, ValidationError
-from .execution_governance import DispatchIntent, ExecutionAuthorization, ExecutionGovernanceStore
+from .execution_governance import DispatchIntent, ExecutionAuthorization, ExecutionGovernanceStore, opportunity_request_digest
 from .budget_ledger import BudgetLedger
 from .reconciliation import ReconciliationResult, VerifiedExecutionEvidence
 from .project_context_snapshot import canonical_json, verify_snapshot_digest
 from .project_context_snapshot_store import ProjectContextSnapshotStore
 from .store import SQLiteStore
+from .trace_context import validated_traceparent
 
 
 _TERMINAL = {"SUCCEEDED", "FAILED", "CANCELLED"}
@@ -26,7 +27,7 @@ _PHASES = {
     "4_contract_verification": "VERIFIED",
     "5_scc_governance_handoff": "PENDING_SCC_DECISION",
 }
-_ROLES = {"strategic", "technical", "financial", "red_team", "integrator"}
+_ROLES = {"strategic", "technical", "financial", "red_team", "integrator", "reviewer"}
 _USAGE_FIELDS = (
     "input_tokens", "output_tokens", "reasoning_tokens",
     "cached_input_tokens", "total_tokens", "model_calls",
@@ -61,7 +62,7 @@ def _verify_usage(usage: Any) -> int:
         raise ValidationError("CAYU model usage is not fully measured")
     steps = usage.get("steps")
     if not isinstance(steps, dict) or set(steps) != _ROLES:
-        raise ValidationError("CAYU usage must cover exactly five model sessions")
+        raise ValidationError("CAYU usage must cover exactly six model sessions")
     totals = {field: 0 for field in _USAGE_FIELDS}
     for role, row in steps.items():
         if not isinstance(row, dict) or row.get("usage_available") is not True:
@@ -185,6 +186,29 @@ def _verify_dossier_structure(dossier: dict[str, Any]) -> None:
     ):
         raise ValidationError("Dossier GO recommendation violates deterministic acceptance gate")
 
+    reviewer = dossier.get("reviewer")
+    if not isinstance(reviewer, dict) or reviewer.get("agent_id") != "scc.reviewer":
+        raise ValidationError("Dossier independent reviewer attribution is invalid")
+    reviewer_record = dict(reviewer)
+    reviewer_digest = reviewer_record.pop("digest_sha256", None)
+    if not isinstance(reviewer_digest, str) or reviewer_digest != _sha256(_canonical_bytes(reviewer_record)):
+        raise ValidationError("Dossier independent reviewer digest mismatch")
+    text_field(reviewer_record.get("session_ref"), "reviewer.session_ref")
+    if reviewer_record.get("approved") is not True:
+        raise ValidationError("Dossier independent reviewer did not approve the evidence")
+    issues = reviewer_record.get("issues")
+    if not isinstance(issues, list):
+        raise ValidationError("Dossier reviewer issues must be a list")
+    for index, issue in enumerate(issues):
+        if not isinstance(issue, dict):
+            raise ValidationError(f"Dossier reviewer issue {index} must be an object")
+        if issue.get("severity") not in {"critical", "important", "minor"}:
+            raise ValidationError(f"Dossier reviewer issue {index} severity is invalid")
+        text_field(issue.get("description"), f"reviewer.issues[{index}].description")
+        if issue["severity"] in {"critical", "important"}:
+            raise ValidationError("Dossier independent reviewer has a blocking issue")
+    string_list(reviewer_record.get("suggestions"), "reviewer.suggestions")
+
 def verify_cayu_opportunity_evidence(
     raw: dict[str, Any],
     *,
@@ -281,6 +305,16 @@ def verify_cayu_opportunity_evidence(
         or result.get("claim_generation") != claim_generation
     ):
         raise ConflictError("CAYU durable result does not match native task claim identity")
+    # The persisted ProjectContextSnapshot carries snapshot_digest with the
+    # "sha256:" prefix, while the publication receipt uses the canonical
+    # lowercase hex digest (snapshot_digest_sha256). Normalize only for the
+    # receipt comparison; result_expected["snapshot_digest"] keeps the
+    # prefixed form to match CAYU's workflow result.
+    snapshot_digest_hex = (
+        snapshot_digest.removeprefix("sha256:")
+        if isinstance(snapshot_digest, str)
+        else snapshot_digest
+    )
     receipt_expected = {
         "receipt_contract": "scc.opportunity.dossier.receipt.v2",
         "project_id": intent.project_id,
@@ -293,7 +327,7 @@ def verify_cayu_opportunity_evidence(
         "executor_identity": executor_identity,
         "claim_generation": claim_generation,
         "snapshot_id": snapshot_id,
-        "snapshot_digest_sha256": snapshot_digest,
+        "snapshot_digest_sha256": snapshot_digest_hex,
         "runtime_execution_id": runtime_id,
         "task_id": runtime_id,
         "artifact_id": result.get("artifact_id"),
@@ -306,8 +340,17 @@ def verify_cayu_opportunity_evidence(
         "funding_authorized": False,
         "external_side_effects_allowed": False,
     }
+    def _normalize_digest(value: Any) -> Any:
+        if isinstance(value, str) and value.startswith("sha256:"):
+            return value.removeprefix("sha256:")
+        return value
+
     for field, value in receipt_expected.items():
-        if receipt.get(field) != value:
+        actual = receipt.get(field)
+        if field == "snapshot_digest_sha256":
+            actual = _normalize_digest(actual)
+            value = _normalize_digest(value)
+        if actual != value:
             raise ConflictError(f"CAYU publication receipt does not match SCC authority: {field}")
 
     actual_tokens = _verify_usage(result.get("usage"))
@@ -328,6 +371,11 @@ def verify_cayu_opportunity_evidence(
     content_digest = _sha256(content)
     if receipt.get("content_digest_sha256") != content_digest:
         raise ConflictError("CAYU artifact bytes do not match the publication receipt")
+    def _normalize_snapshot_digest(value: Any) -> Any:
+        if isinstance(value, str) and value.startswith("sha256:"):
+            return value.removeprefix("sha256:")
+        return value
+
     for field, value in {
         "runtime_execution_id": runtime_id,
         "artifact_id": artifact_id,
@@ -341,7 +389,11 @@ def verify_cayu_opportunity_evidence(
         "snapshot_digest": snapshot_digest,
         "receipt": receipt,
     }.items():
-        if artifact.get(field) != value:
+        actual = artifact.get(field)
+        if field == "snapshot_digest":
+            actual = _normalize_snapshot_digest(actual)
+            value = _normalize_snapshot_digest(value)
+        if actual != value:
             raise ConflictError(f"CAYU artifact metadata mismatch: {field}")
 
     try:
@@ -375,8 +427,14 @@ def verify_cayu_opportunity_evidence(
         raise ConflictError("CAYU dossier digest does not match its publication receipt")
     _verify_dossier_structure(dossier)
 
+    traceparent = result.get("traceparent")
+    if traceparent is not None:
+        if not isinstance(traceparent, str) or validated_traceparent(traceparent) != traceparent:
+            raise ValidationError("CAYU durable result contains invalid W3C trace context")
+
     evidence_payload = {
         "contract": "scc.cayu.opportunity.evidence.v1",
+        "traceparent": traceparent,
         "authorization_id": authorization.authorization_id,
         "intent_id": intent.intent_id,
         "project_id": intent.project_id,
@@ -394,9 +452,15 @@ def verify_cayu_opportunity_evidence(
         "dossier_digest_sha256": dossier_digest,
         "usage_digest_sha256": usage_digest_hex,
     }
+    usage = result.get("usage")
+    actual_cost_microunits = None
+    if isinstance(usage, dict):
+        cost = usage.get("cost_microunits")
+        if type(cost) is int and cost >= 0:
+            actual_cost_microunits = cost
     return VerifiedExecutionEvidence(
         actual_tokens=actual_tokens,
-        actual_cost_microunits=None,
+        actual_cost_microunits=actual_cost_microunits,
         usage_digest="sha256:" + usage_digest_hex,
         evidence_digest="sha256:" + _sha256(_canonical_bytes(evidence_payload)),
     )
@@ -410,6 +474,7 @@ class PersistedSnapshotResolver:
         self.database = str(database)
         self.operation_store = SQLiteStore(self.database)
         self.snapshot_store = ProjectContextSnapshotStore(self.database)
+        self.governance = ExecutionGovernanceStore(self.database)
 
     def __call__(self, intent: DispatchIntent) -> dict[str, Any]:
         with closing(sqlite3.connect(self.database, timeout=10.0)) as conn:
@@ -427,6 +492,12 @@ class PersistedSnapshotResolver:
             raise ConflictError(
                 "Durable dispatch link does not resolve to a valid persisted OperationRequest"
             ) from exc
+        try:
+            authorization = self.governance.get_authorization(intent.authorization_id)
+        except NotFoundError as exc:
+            raise ConflictError(
+                "Dispatch intent references an authorization that is not persisted"
+            ) from exc
         if (
             request.project_id != intent.project_id
             or request.task_id != intent.task_id
@@ -435,25 +506,27 @@ class PersistedSnapshotResolver:
             or request.idempotency_key != intent.idempotency_key
             or row["request_digest"] != intent.request_digest
             or request.payload.get("authorization_id") != intent.authorization_id
+            or request.payload.get("authorization_request_digest") != authorization.request_digest
             or request.payload.get("dispatch_intent_ref") != intent.intent_id
             or request.payload.get("plan_id") != intent.plan_id
+            or authorization.snapshot_id != intent.snapshot_id
+            or authorization.snapshot_digest_sha256 != intent.approved_snapshot_digest
+            or authorization.authorized_workstream_ids != intent.authorized_workstream_ids
         ):
-            raise ConflictError("Persisted OperationRequest identity does not match dispatch intent")
-        # dispatch_intent_ref is a post-allocation correlation field. It is
-        # intentionally excluded from the dispatch digest to avoid a circular
-        # dependency between intent identity and the digest stored on that intent.
-        digest_payload = dict(request.payload)
-        digest_payload.pop("dispatch_intent_ref", None)
-        recomputed_request_digest = self.operation_store.digest_payload({
-            "principal_id": request.actor_id,
-            "project_id": request.project_id,
-            "plan_id": request.payload.get("plan_id"),
-            "task_id": request.task_id,
-            "action": request.action,
-            "payload": digest_payload,
-        })
+            raise ConflictError("Persisted OperationRequest identity does not match dispatch intent and authorization")
+        # The intent digest is the opportunity contract, not the independent
+        # OperationRequest storage-integrity digest. get_operation_request()
+        # has already verified the latter before this semantic correlation.
+        recomputed_request_digest = opportunity_request_digest(
+            project_id=request.project_id,
+            plan_id=request.payload.get("plan_id"),
+            scc_task_id=request.task_id,
+            request_id=request.payload.get("request_id"),
+            idea=request.payload.get("idea"),
+            context=request.payload.get("context"),
+        )
         if recomputed_request_digest != row["request_digest"]:
-            raise ConflictError("Persisted OperationRequest does not match durable dispatch request digest")
+            raise ConflictError("Persisted OperationRequest does not match durable opportunity request digest")
         embedded = request.payload.get("project_context_snapshot")
         if not isinstance(embedded, dict) or not verify_snapshot_digest(embedded):
             raise ValidationError("Persisted OperationRequest omitted a valid Project Context Snapshot")
@@ -468,8 +541,9 @@ class PersistedSnapshotResolver:
         context = request.payload.get("context")
         if not isinstance(context, dict):
             raise ConflictError("Persisted OperationRequest context does not bind the exact Snapshot")
+        snapshot_digest_hex = snapshot["snapshot_digest"].removeprefix("sha256:")
         if (
-            snapshot.get("snapshot_digest") != intent.approved_snapshot_digest
+            snapshot_digest_hex != intent.approved_snapshot_digest
             or snapshot.get("snapshot_digest") != context.get("snapshot_digest")
             or context.get("snapshot_id") != snapshot_id
             or snapshot["request"].get("principal_id") != request.actor_id
@@ -546,7 +620,9 @@ class SCCOpportunityReconciliationAdapter:
             or authorization.project_id != before.project_id
             or authorization.plan_id != before.plan_id
             or authorization.task_id != before.task_id
-            or authorization.request_digest != before.approved_snapshot_digest
+            or authorization.snapshot_id != before.snapshot_id
+            or authorization.snapshot_digest_sha256 != before.approved_snapshot_digest
+            or authorization.authorized_workstream_ids != before.authorized_workstream_ids
         ):
             raise ConflictError(
                 "Persisted execution authorization does not match dispatch intent scope or approved Snapshot"

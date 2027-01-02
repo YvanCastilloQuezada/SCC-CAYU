@@ -42,6 +42,7 @@ def build_governance_decision_service(
 _RESOURCE_TYPES = frozenset({
     "project_profile_revision",
     "preparation_bundle_revision",
+    "prompt_validation_policy_revision",
 })
 _DECISIONS = frozenset({"APPROVE", "REJECT", "REVOKE"})
 _INPUT_FIELDS = frozenset({

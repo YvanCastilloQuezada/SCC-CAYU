@@ -124,3 +124,192 @@ def test_lifecycle_request_fails_closed_without_workload_credentials():
 def test_partial_workload_configuration_is_rejected():
     with pytest.raises(ValueError, match="provided together"):
         make_client(workload_motor_id="")
+
+def test_design_artifact_submission_uses_authenticated_workload_transport():
+    import asyncio
+
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 201
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"artifact_id":"design-artifact-01","status":"RECORDED"}'
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["method"] = request.get_method()
+        captured["headers"] = {
+            key.lower(): value for key, value in request.header_items()
+        }
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        captured["timeout"] = timeout
+        return Response()
+
+    payload = {
+        "project_id": "PROJECT-01",
+        "artifact_type": "REQUIREMENTS_SPECIFICATION",
+        "content": {"source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": ["evidence:intake-01"],
+    }
+
+    with patch("opc_agents.scc_dispatch.urlopen", fake_urlopen):
+        result = asyncio.run(client.record_design_artifact(payload))
+
+    assert result == {"artifact_id": "design-artifact-01", "status": "RECORDED"}
+    assert captured["url"] == "http://127.0.0.1:11802/v1/design/artifacts"
+    assert captured["method"] == "POST"
+    assert captured["headers"]["authorization"] == "Bearer service-token"
+    assert captured["headers"]["x-scc-workload-token"].count(".") == 2
+    assert captured["headers"]["content-type"] == "application/json"
+    assert captured["body"] == payload
+    assert "owner_id" not in captured["body"]
+    assert captured["timeout"] == client.timeout_seconds
+
+
+
+@pytest.mark.parametrize("artifact_type", [
+    "PRODUCT_BRIEF", "REQUIREMENTS_SPECIFICATION", "UX_UI_DESIGN",
+    "ARCHITECTURE_DESIGN", "ADR_REGISTER", "THREAT_MODEL",
+    "INTEGRATION_CONTRACTS", "TEST_STRATEGY", "OPERATIONAL_DESIGN",
+    "DESIGN_REVIEW_RECORD", "IMPLEMENTATION_BASELINE",
+])
+def test_design_artifact_client_accepts_each_canonical_design_package_type(artifact_type):
+    import asyncio
+
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 201
+        def __enter__(self): return self
+        def __exit__(self, *_args): return False
+        def read(self): return b'{"artifact_id":"design-artifact-01"}'
+
+    def fake_urlopen(request, timeout):
+        captured["body"] = json.loads(request.data.decode("utf-8"))
+        return Response()
+
+    payload = {
+        "project_id": "PROJECT-01",
+        "artifact_type": artifact_type,
+        "content": {"source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": ["evidence:design-package:001"],
+    }
+    with patch("opc_agents.scc_dispatch.urlopen", fake_urlopen):
+        result = asyncio.run(client.record_design_artifact(payload))
+    assert result["artifact_id"] == "design-artifact-01"
+    assert captured["body"] == payload
+
+
+def test_design_artifact_submission_rejects_payload_outside_opc_contract():
+    import asyncio
+
+    client = make_client()
+    invalid_payload = {
+        "project_id": "PROJECT-01",
+        "artifact_type": "REQUIREMENTS_SPECIFICATION",
+        "content": {"source_bundle_digest_sha256": "a" * 64},
+        "evidence_refs": [],
+        "owner_id": "attacker-selected-owner",
+    }
+
+    with pytest.raises(SCCDispatchAPIError, match="fields do not match"):
+        asyncio.run(client.record_design_artifact(invalid_payload))
+
+
+
+def test_design_artifact_readback_uses_workload_authenticated_get():
+    import asyncio
+
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 200
+        def __enter__(self):
+            return self
+        def __exit__(self, *_args):
+            return False
+        def read(self):
+            return b'{"artifact_id":"design-artifact-01","content_digest_sha256":"' + b'a' * 64 + b'"}'
+
+    def fake_urlopen(request, timeout):
+        captured["url"] = request.full_url
+        captured["method"] = request.get_method()
+        captured["headers"] = {
+            key.lower(): value for key, value in request.header_items()
+        }
+        captured["body"] = request.data
+        return Response()
+
+    with patch("opc_agents.scc_dispatch.urlopen", fake_urlopen):
+        result = asyncio.run(client.get_design_artifact("design-artifact-01"))
+
+    assert result["artifact_id"] == "design-artifact-01"
+    assert captured["url"] == "http://127.0.0.1:11802/v1/design/artifacts/design-artifact-01"
+    assert captured["method"] == "GET"
+    assert captured["headers"]["authorization"] == "Bearer service-token"
+    assert captured["headers"]["x-scc-workload-token"].count(".") == 2
+    assert captured["body"] is None
+
+
+def test_design_artifact_readback_rejects_empty_id():
+    import asyncio
+
+    with pytest.raises(SCCDispatchAPIError, match="ID is required"):
+        asyncio.run(make_client().get_design_artifact(" "))
+
+
+
+def test_dispatch_client_propagates_active_w3c_trace_context_without_changing_auth(monkeypatch):
+    client = make_client()
+    captured = {}
+
+    class Response:
+        status = 200
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def read(self):
+            return b'{"state":"CLAIMED"}'
+
+    def inject(carrier):
+        carrier["traceparent"] = (
+            "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+        )
+        carrier["tracestate"] = "vendor=value"
+
+    def fake_urlopen(request, timeout):
+        captured["headers"] = {
+            key.lower(): value for key, value in request.header_items()
+        }
+        return Response()
+
+    monkeypatch.setattr("opc_agents.scc_dispatch.propagate.inject", inject)
+    monkeypatch.setattr("opc_agents.scc_dispatch.urlopen", fake_urlopen)
+
+    result = client._request(
+        "POST",
+        "/v1/execution-dispatch-intents/intent-1/claim",
+        {"lease_seconds": 30},
+    )
+
+    assert result["state"] == "CLAIMED"
+    assert captured["headers"]["traceparent"] == (
+        "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01"
+    )
+    assert captured["headers"]["tracestate"] == "vendor=value"
+    assert captured["headers"]["authorization"] == "Bearer service-token"
+    assert captured["headers"]["x-scc-workload-token"].count(".") == 2

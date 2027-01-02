@@ -2,7 +2,9 @@
 
 **Proyecto:** AGENT-COMPONENTS-LAB  
 **Directorio canónico:** `/home/arki/AGENT-COMPONENTS-LAB/`  
-**Fecha de corte:** 21 de diciembre de 2026
+**Fecha de corte del inventario:** 21 de diciembre de 2026  
+**Naturaleza:** fotografía histórica de centralización/instalación; no representa un estado operativo en vivo.  
+**Documento rector:** [00-SCC-CAYU-REFINAL.md](../00-SCC-CAYU-REFINAL.md).
 
 ## 1. Objetivo
 
@@ -125,3 +127,12 @@ Por instrucción de ejecución, las pruebas funcionales, builds adicionales, com
 La meta del laboratorio sigue siendo alcanzar 24 productos centralizados, instalados, operativos e integrados, con dependencias controladas, entornos reproducibles, contratos de integración y evidencia verificable.
 
 El conteo de 24 solo se cerrará cuando se identifique el producto faltante y se documente su evidencia. Este registro no sustituye los informes individuales, logs ni evidencias de instalación.
+
+
+## 9. Vigencia y límites de lectura — 2026-12-23
+
+Este registro conserva la evidencia disponible al 21-12-2026. Sus estados individuales no deben presentarse como inventario actualizado al día ni como prueba de operación, integración o autorización productiva. Para cambios posteriores se debe consultar el manifiesto y los logs vigentes de `/home/arki/AGENT-COMPONENTS-LAB/` y actualizar este registro con evidencia identificable.
+
+La arquitectura y las reglas de incorporación quedan subordinadas al documento rector `../00-SCC-CAYU-REFINAL.md` y al ADR-0003. La identificación de 23 productos distintos y un elemento 24 sin identificar se conserva como resultado del corte original; no completar el conteo mediante duplicación ni inferencia.
+
+La presencia de un producto en este inventario no autoriza su ejecución, integración en CAYU ni acceso a datos. Se mantienen las distinciones entre centralizado, instalado, operativo, integrado y validado.

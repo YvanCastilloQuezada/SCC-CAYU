@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 from pathlib import Path
@@ -236,7 +236,7 @@ class CompetenceEvaluationRunner:
             ("completion_tokens_total", str(completion_tokens)),
             ("tokens_total", str(prompt_tokens + completion_tokens)),
         )
-        executed_at = datetime.now(timezone.utc).isoformat()
+        executed_at = datetime.now(UTC).isoformat()
         payload = {
             "run_id": profile.run_id, "agent_id": specification.agent_id,
             "agent_version": specification.agent_version,

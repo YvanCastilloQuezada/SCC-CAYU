@@ -5,6 +5,8 @@ system instructions and tool protocol messages are reconstructed at runtime.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import sqlite3
 from contextlib import closing
 from dataclasses import dataclass
@@ -23,6 +25,7 @@ class CopilotSession:
     session_id: str
     principal_id: str
     project_id: str | None
+    request_id: str | None
     title: str
     status: str
     created_at: str
@@ -75,6 +78,7 @@ class CopilotMemoryStore:
                     session_id TEXT PRIMARY KEY,
                     principal_id TEXT NOT NULL,
                     project_id TEXT REFERENCES projects(project_id),
+                    request_id TEXT,
                     title TEXT NOT NULL,
                     status TEXT NOT NULL CHECK(status IN ('ACTIVE','ARCHIVED')),
                     created_at TEXT NOT NULL,
@@ -95,6 +99,18 @@ class CopilotMemoryStore:
                 );
                 CREATE INDEX IF NOT EXISTS idx_copilot_messages_history
                     ON copilot_messages(session_id, sequence);
+                CREATE TABLE IF NOT EXISTS copilot_turns (
+                    session_id TEXT NOT NULL REFERENCES copilot_sessions(session_id),
+                    idempotency_key TEXT NOT NULL,
+                    user_message TEXT NOT NULL,
+                    state TEXT NOT NULL CHECK(state IN ('RUNNING','COMPLETED')),
+                    response_content TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    PRIMARY KEY(session_id,idempotency_key),
+                    CHECK((state='RUNNING' AND response_content IS NULL) OR
+                          (state='COMPLETED' AND response_content IS NOT NULL))
+                );
                 CREATE TRIGGER IF NOT EXISTS copilot_messages_no_update
                 BEFORE UPDATE ON copilot_messages BEGIN
                     SELECT RAISE(ABORT, 'Copilot messages are append-only');
@@ -104,6 +120,9 @@ class CopilotMemoryStore:
                     SELECT RAISE(ABORT, 'Copilot messages are append-only');
                 END;
             """)
+            columns = {row["name"] for row in conn.execute("PRAGMA table_info(copilot_sessions)")}
+            if "request_id" not in columns:
+                conn.execute("ALTER TABLE copilot_sessions ADD COLUMN request_id TEXT")
             conn.execute(
                 "INSERT OR IGNORE INTO copilot_memory_meta(key,value) VALUES('schema_version',?)",
                 (str(self.SCHEMA_VERSION),),
@@ -127,11 +146,12 @@ class CopilotMemoryStore:
     def _session(row: sqlite3.Row) -> CopilotSession:
         return CopilotSession(
             row["session_id"], row["principal_id"], row["project_id"],
-            row["title"], row["status"], row["created_at"], row["updated_at"],
+            row["request_id"], row["title"], row["status"], row["created_at"], row["updated_at"],
         )
 
     def create_session(
-        self, *, principal_id: str, title: str, project_id: str | None = None
+        self, *, principal_id: str, title: str, project_id: str | None = None,
+        request_id: str | None = None,
     ) -> CopilotSession:
         owner = self._principal(principal_id)
         if not isinstance(title, str) or not title.strip() or len(title) > 256:
@@ -140,9 +160,16 @@ class CopilotMemoryStore:
             not isinstance(project_id, str) or not project_id.strip()
         ):
             raise ValidationError("project_id must be None or a non-empty string")
+        if request_id is not None and (
+            not isinstance(request_id, str) or not request_id.strip() or len(request_id) > 128
+        ):
+            raise ValidationError("request_id must be None or a non-empty string")
+        if request_id is not None and project_id is None:
+            raise ValidationError("request_id requires project_id")
         now = utc_now()
         session = CopilotSession(
-            new_id("cps"), owner, project_id, title.strip(), "ACTIVE", now, now
+            new_id("cps"), owner, project_id, request_id.strip() if request_id else None,
+            title.strip(), "ACTIVE", now, now
         )
         with closing(self._connect()) as conn:
             conn.execute("BEGIN IMMEDIATE")
@@ -150,9 +177,41 @@ class CopilotMemoryStore:
                 "SELECT 1 FROM projects WHERE project_id=?", (project_id,)
             ).fetchone() is None:
                 raise NotFoundError("SCC project not found")
+            if request_id is not None:
+                try:
+                    row = conn.execute(
+                        """SELECT lifecycle_route,status,content_json,content_digest_sha256
+                           FROM scc_project_intakes WHERE project_id=? AND request_id=?""",
+                        (project_id, request_id.strip()),
+                    ).fetchall()
+                except sqlite3.OperationalError as exc:
+                    if "no such table: scc_project_intakes" in str(exc):
+                        raise NotFoundError("selected SCC project request not found") from None
+                    raise
+                if len(row) != 1:
+                    raise NotFoundError("selected SCC project request not found")
+                try:
+                    intake = json.loads(row[0]["content_json"])
+                    digest = hashlib.sha256(json.dumps(
+                        intake, ensure_ascii=False, sort_keys=True, separators=(",", ":"),
+                    ).encode("utf-8")).hexdigest()
+                except (TypeError, json.JSONDecodeError):
+                    raise ValidationError("persisted SCC project request is malformed") from None
+                if (
+                    digest != row[0]["content_digest_sha256"]
+                    or row[0]["status"] != "ROUTE_SELECTED"
+                    or row[0]["lifecycle_route"] not in {"A", "B", "C"}
+                    or intake.get("project_id") != project_id
+                    or intake.get("request_id") != request_id.strip()
+                    or intake.get("status") != "ROUTE_SELECTED"
+                    or intake.get("lifecycle_route") != row[0]["lifecycle_route"]
+                ):
+                    raise ValidationError("selected SCC project request failed integrity or scope validation")
             conn.execute(
-                "INSERT INTO copilot_sessions VALUES(?,?,?,?,?,?,?)",
-                (session.session_id, session.principal_id, session.project_id,
+                """INSERT INTO copilot_sessions
+                   (session_id,principal_id,project_id,request_id,title,status,created_at,updated_at)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (session.session_id, session.principal_id, session.project_id, session.request_id,
                  session.title, session.status, session.created_at, session.updated_at),
             )
             conn.commit()
@@ -251,6 +310,74 @@ class CopilotMemoryStore:
             conn.commit()
             return message
 
+    def begin_turn(self, *, session_id: str, principal_id: str, idempotency_key: str, user_message: str) -> dict[str, Any]:
+        owner = self._principal(principal_id)
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
+            raise ValidationError("idempotency_key must contain 1..128 characters")
+        if not isinstance(user_message, str) or not user_message.strip() or len(user_message) > _MAX_CONTENT_CHARS:
+            raise ValidationError("user_message must contain 1..12000 characters")
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            session = conn.execute("SELECT status FROM copilot_sessions WHERE session_id=? AND principal_id=?", (session_id, owner)).fetchone()
+            if session is None: raise NotFoundError("Copilot session not found")
+            if session["status"] != "ACTIVE": raise ConflictError("Copilot session is archived")
+            key = idempotency_key.strip()
+            existing = conn.execute("SELECT * FROM copilot_turns WHERE session_id=? AND idempotency_key=?", (session_id, key)).fetchone()
+            if existing is not None:
+                if existing["user_message"] != user_message: raise ConflictError("idempotency key reused with different Copilot turn")
+                conn.commit()
+                if existing["state"] == "COMPLETED": return {"state": "COMPLETED", "response_content": existing["response_content"], "replayed": True}
+                raise ConflictError("Copilot turn is already processing; duplicate execution refused")
+            now = utc_now()
+            sequence = conn.execute("SELECT COALESCE(MAX(sequence),0)+1 AS next FROM copilot_messages WHERE session_id=?", (session_id,)).fetchone()["next"]
+            conn.execute("INSERT INTO copilot_messages VALUES(?,?,?,?,?,?,?)", (new_id("cpm"), session_id, sequence, "user", user_message, key, now))
+            conn.execute("INSERT INTO copilot_turns(session_id,idempotency_key,user_message,state,response_content,created_at,updated_at) VALUES(?,?,?,'RUNNING',NULL,?,?)", (session_id, key, user_message, now, now))
+            conn.execute("UPDATE copilot_sessions SET updated_at=? WHERE session_id=?", (now, session_id))
+            conn.commit()
+            return {"state": "RUNNING", "response_content": None, "replayed": False}
+
+    def complete_turn(self, *, session_id: str, principal_id: str, idempotency_key: str, response_content: str) -> None:
+        owner = self._principal(principal_id)
+        if not isinstance(response_content, str) or not response_content.strip() or len(response_content) > _MAX_CONTENT_CHARS:
+            raise ValidationError("response_content must contain 1..12000 characters")
+        with closing(self._connect()) as conn:
+            conn.execute("BEGIN IMMEDIATE")
+            turn = conn.execute("SELECT t.state FROM copilot_turns t JOIN copilot_sessions s ON s.session_id=t.session_id WHERE t.session_id=? AND t.idempotency_key=? AND s.principal_id=?", (session_id, idempotency_key, owner)).fetchone()
+            if turn is None: raise NotFoundError("Copilot turn not found")
+            if turn["state"] == "COMPLETED":
+                existing = conn.execute(
+                    "SELECT response_content FROM copilot_turns WHERE session_id=? AND idempotency_key=?",
+                    (session_id, idempotency_key),
+                ).fetchone()["response_content"]
+                if existing != response_content:
+                    raise ConflictError("completed Copilot turn cannot be completed with different content")
+                conn.commit()
+                return
+            sequence = conn.execute("SELECT COALESCE(MAX(sequence),0)+1 AS next FROM copilot_messages WHERE session_id=?", (session_id,)).fetchone()["next"]
+            now = utc_now()
+            conn.execute("INSERT INTO copilot_messages VALUES(?,?,?,?,?,?,?)", (new_id("cpm"), session_id, sequence, "assistant", response_content, None, now))
+            conn.execute("UPDATE copilot_turns SET state='COMPLETED',response_content=?,updated_at=? WHERE session_id=? AND idempotency_key=? AND state='RUNNING'", (response_content, now, session_id, idempotency_key))
+            conn.execute("UPDATE copilot_sessions SET updated_at=? WHERE session_id=?", (now, session_id))
+            conn.commit()
+
+    def get_turn(self, *, session_id: str, principal_id: str, idempotency_key: str) -> dict[str, Any]:
+        """Read one durable turn for its owning principal; never reclaims execution."""
+        owner = self._principal(principal_id)
+        if not isinstance(idempotency_key, str) or not idempotency_key.strip() or len(idempotency_key) > 128:
+            raise ValidationError("idempotency_key must contain 1..128 characters")
+        with closing(self._connect()) as conn:
+            row = conn.execute(
+                """SELECT t.idempotency_key,t.user_message,t.state,t.response_content,
+                          t.created_at,t.updated_at
+                   FROM copilot_turns t
+                   JOIN copilot_sessions s ON s.session_id=t.session_id
+                   WHERE t.session_id=? AND t.idempotency_key=? AND s.principal_id=?""",
+                (session_id, idempotency_key.strip(), owner),
+            ).fetchone()
+        if row is None:
+            raise NotFoundError("Copilot turn not found")
+        return dict(row)
+
     @staticmethod
     def _message(row: sqlite3.Row) -> StoredCopilotMessage:
         return StoredCopilotMessage(
@@ -319,10 +446,12 @@ class SCCCopilotSessionService:
         self._memory = memory
 
     def create_session(
-        self, *, principal_id: str, title: str, project_id: str | None = None
+        self, *, principal_id: str, title: str, project_id: str | None = None,
+        request_id: str | None = None,
     ):
         return self._memory.create_session(
-            principal_id=principal_id, title=title, project_id=project_id
+            principal_id=principal_id, title=title, project_id=project_id,
+            request_id=request_id,
         )
 
     def list_sessions(
@@ -340,28 +469,34 @@ class SCCCopilotSessionService:
         )
 
     def respond(
-        self, *, session_id: str, principal_id: str, user_message: str
+        self, *, session_id: str, principal_id: str, user_message: str,
+        idempotency_key: str | None = None,
     ):
-        # Session ownership and its persisted project scope are authoritative.
-        session = self._memory.get_session(
-            session_id=session_id, principal_id=principal_id
-        )
-        history = self._memory.get_history(
-            session_id=session_id, principal_id=principal_id
-        )
-        self._memory.append_message(
-            session_id=session_id, principal_id=principal_id,
-            role="user", content=user_message,
-        )
+        # Session ownership and persisted project scope are authoritative.
+        session = self._memory.get_session(session_id=session_id, principal_id=principal_id)
+        if idempotency_key is not None:
+            turn = self._memory.begin_turn(
+                session_id=session_id, principal_id=principal_id,
+                idempotency_key=idempotency_key, user_message=user_message,
+            )
+            if turn["state"] == "COMPLETED":
+                from .copilot import CopilotResponse
+                return CopilotResponse(turn["response_content"], (), 0)
+            history = self._memory.get_history(session_id=session_id, principal_id=principal_id)
+            history = history[:-1]  # exclude this turn's just-persisted user message
+        else:
+            history = self._memory.get_history(session_id=session_id, principal_id=principal_id)
+            self._memory.append_message(session_id=session_id, principal_id=principal_id, role="user", content=user_message)
         if session.project_id is None:
             response = self._copilot.respond(user_message, history=history)
         else:
-            response = self._copilot.respond(
-                user_message, history=history, project_id=session.project_id
-            )
+            response = self._copilot.respond(user_message, history=history, project_id=session.project_id)
         if response.content:
-            self._memory.append_message(
-                session_id=session_id, principal_id=principal_id,
-                role="assistant", content=response.content,
-            )
+            if idempotency_key is not None:
+                self._memory.complete_turn(
+                    session_id=session_id, principal_id=principal_id,
+                    idempotency_key=idempotency_key, response_content=response.content,
+                )
+            else:
+                self._memory.append_message(session_id=session_id, principal_id=principal_id, role="assistant", content=response.content)
         return response

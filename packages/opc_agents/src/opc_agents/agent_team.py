@@ -9,7 +9,7 @@ from dataclasses import asdict, dataclass
 import hashlib
 import json
 import re
-from typing import Iterable
+from collections.abc import Iterable
 
 from .agent_lifecycle import AgentIntake
 from .agent_specification import AgentTechnicalSpecification

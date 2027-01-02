@@ -274,3 +274,25 @@ def test_approval_cannot_be_revoked_twice_with_distinct_requests(tmp_path):
             "SELECT COUNT(*) FROM governance_resource_decisions "
             "WHERE decision_id='decision-revoke-002'"
         ).fetchone()[0] == 0
+
+
+def test_prompt_validation_policy_decision_persists_and_resolves_exactly(tmp_path):
+    store = SQLiteStore(tmp_path / "scc.sqlite3")
+    value = decision(
+        decision_id="decision-prompt-policy",
+        request_id="request-prompt-policy",
+        resource_type="prompt_validation_policy_revision",
+        resource_id="prompt-policy-001",
+        content_digest="c" * 64,
+    )
+    stored = store.record_governance_decision(value)
+    assert stored["resource_type"] == "prompt_validation_policy_revision"
+    resolved = store.resolve_governance_approval(
+        project_id="project-001",
+        resource_type="prompt_validation_policy_revision",
+        resource_id="prompt-policy-001",
+        revision=1,
+        content_digest="c" * 64,
+    )
+    assert resolved is not None
+    assert resolved["decision_id"] == "decision-prompt-policy"

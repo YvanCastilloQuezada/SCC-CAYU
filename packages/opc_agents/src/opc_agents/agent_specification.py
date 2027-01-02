@@ -7,13 +7,13 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
+from datetime import datetime, UTC
 import hashlib
 import json
 from pathlib import Path
 import re
 import sqlite3
-from typing import Iterable
+from collections.abc import Iterable
 
 
 class AgentSpecificationError(ValueError):
@@ -354,7 +354,7 @@ class SQLiteAgentSpecificationStore:
     def save(self, specification: AgentTechnicalSpecification) -> SpecificationRecord:
         payload = specification.canonical_payload()
         digest = _sha(payload)
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         with self._connect() as db:
             row = db.execute(
                 """SELECT digest FROM agent_specifications WHERE agent_id=?
@@ -414,7 +414,7 @@ class SQLiteAgentSpecificationStore:
         record = self.get(agent_id, agent_version, specification_version)
         if record.status != "DRAFT":
             raise AgentSpecificationError("specification was already reviewed; only DRAFT specifications can be reviewed, create a new version after revision")
-        now = datetime.now(timezone.utc).isoformat()
+        now = datetime.now(UTC).isoformat()
         review_id = "asr-" + hashlib.sha256(
             f"{agent_id}|{agent_version}|{specification_version}|{reviewer}|{now}".encode()
         ).hexdigest()[:20]

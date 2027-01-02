@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Mapping
+from typing import Any
+from collections.abc import Mapping
 
 from cayu.artifacts import ArtifactScope
 
@@ -38,7 +39,7 @@ async def persist_opportunity_dossier(
     identity = (
         f"{dossier['project_id']}:{dossier['plan_id']}:"
         f"{dossier['scc_task_id']}:{dossier['request_id']}"
-    ).encode("utf-8")
+    ).encode()
     artifact_id = "art_" + hashlib.sha256(identity).hexdigest()[:32]
 
     metadata = await artifact_store.put_bytes(

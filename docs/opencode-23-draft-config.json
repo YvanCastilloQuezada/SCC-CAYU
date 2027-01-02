@@ -1,0 +1,82 @@
+{
+  "mcp_draft": {
+    "2.-inventario-de-mecanismos-por-capacidad": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 2. Inventario de mecanismos por capacidad>"
+      ],
+      "enabled": false
+    },
+    "3.-los-siete-candidatos-que-merecen-verificación-prioritaria": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 3. Los siete candidatos que merecen verificación prioritaria>"
+      ],
+      "enabled": false
+    },
+    "5.-fuentes-primarias-de-mecanismos": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 5. Fuentes primarias de mecanismos>"
+      ],
+      "enabled": false
+    },
+    "7.-hallazgos-adicionales-de-investigación-upstream-(23-12-2026)": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 7. Hallazgos adicionales de investigación upstream (23-12-2026)>"
+      ],
+      "enabled": false
+    },
+    "8.1-la-dirección-de-conexión-importa": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 8.1 La dirección de conexión importa>"
+      ],
+      "enabled": false
+    },
+    "8.3-regla-de-certificación-por-capacidad": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 8.3 Regla de certificación por capacidad>"
+      ],
+      "enabled": false
+    },
+    "fuentes-adicionales": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de Fuentes adicionales>"
+      ],
+      "enabled": false
+    },
+    "10.-evidencia-observada-del-host-opencode-(aportada-por-el-usuario,-23-12-2026)": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 10. Evidencia observada del host OpenCode (aportada por el usuario, 23-12-2026)>"
+      ],
+      "enabled": false
+    },
+    "estado-provisional-de-conectividad": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de Estado provisional de conectividad>"
+      ],
+      "enabled": false
+    },
+    "11.3-compatibilidad-crítica-de-opencode-v2": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 11.3 Compatibilidad crítica de OpenCode V2>"
+      ],
+      "enabled": false
+    },
+    "11.4-duplicación-a-resolver,-no-a-perpetuar": {
+      "type": "local",
+      "command": [
+        "<PENDIENTE: comando MCP de 11.4 Duplicación a resolver, no a perpetuar>"
+      ],
+      "enabled": false
+    }
+  },
+  "plugins_draft": []
+}
