@@ -1,7 +1,7 @@
 # Arquitectura canónica SCC → CAYU → Capacidades
 
 **Estado:** Decisión arquitectónica aceptada; integración técnica progresiva.  
-**Versión operativa objetivo:** CAYU 0.28.0
+**Versión operativa fijada por `cayu-app/pyproject.toml`:** CAYU 0.37.0
 
 ## 1. Modelo
 
@@ -59,11 +59,11 @@ El registro describe capacidades; no concede permisos. La selección de CAYU deb
 
 ## 5. Estado de implementación y límites de esta versión
 
-La arquitectura anterior es la decisión canónica. No implica que las cuatro rutas estén ya integradas de extremo a extremo.
+La arquitectura anterior es la decisión canónica. La dependencia fijada actualmente por `cayu-app/pyproject.toml` es CAYU 0.37.0. Las referencias a CAYU 0.28.0 en documentos anteriores son históricas y no representan la versión operativa actual. Esto no implica que las cuatro rutas estén ya integradas de extremo a extremo.
 
 En el código actual existe una configuración de proveedor de modelo por proceso de aplicación. La ruta IK_llama.cpp puede exponerse mediante su API compatible con OpenAI usando el adaptador genérico de chat completions. Eso habilita una conexión de inferencia local configurada explícitamente, pero no demuestra todavía selección dinámica entre varias rutas en una misma operación.
 
-OpenCode, agentes/frameworks y proveedores externos deben integrarse como capacidades mediante interfaces verificadas de CAYU 0.28.0. No se deben introducir un segundo motor de tareas, un segundo sistema de gobierno ni un router paralelo que compita con CAYU.
+OpenCode, agentes/frameworks y proveedores externos deben integrarse como capacidades mediante interfaces verificadas de CAYU 0.37.0. No se deben introducir un segundo motor de tareas, un segundo sistema de gobierno ni un router paralelo que compita con CAYU.
 
 ## 6. Principios de evolución
 
@@ -73,6 +73,6 @@ OpenCode, agentes/frameworks y proveedores externos deben integrarse como capaci
 4. IK_llama.cpp es una ruta de inferencia local, no el único proveedor.
 5. OpenCode es una capacidad de desarrollo, no un intermediario obligatorio para toda inferencia.
 6. Agentes y frameworks son capacidades subordinadas, no autoridades independientes.
-7. Se reutilizan interfaces públicas y mecanismos nativos de CAYU 0.28.0.
+7. Se reutilizan interfaces públicas y mecanismos nativos de CAYU 0.37.0.
 8. No se declara una ruta operativa sin pruebas y evidencia de extremo a extremo.
 9. La activación en el servidor se realiza después de revisar la configuración real del host; no se sobrescriben procesos, modelos, puertos ni ajustes GPU por inferencia.
