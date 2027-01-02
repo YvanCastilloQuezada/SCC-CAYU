@@ -2021,3 +2021,35 @@ Este protocolo sustituye el flujo histórico que confundía descubrimiento, inst
 | Decisión | Candidate / Hold / Adopt / Reject, con responsable y motivo |
 
 ---
+
+## Auditoría de integridad del catálogo — 2027-01-02
+
+**Alcance:** revisión estática del índice principal y de los scripts históricos #64–#73 en el HEAD indicado en la PR. Esta auditoría no instala herramientas ni ejecuta código de terceros.
+
+### Hallazgos del índice
+
+- Se identifican 59 filas de herramientas en la tabla principal.
+- 41 filas conservan el estado histórico `Discovered & Deep-Scanned`. Ese rótulo no se considera evidencia suficiente de instalación, prueba de humo, integración o aceptación.
+- Se detecta una entrada duplicada con el nombre `Agentic Project Management`. Debe reconciliarse con repositorio, versión y procedencia antes de consolidarla.
+- Las 15 entradas con etiqueta `Native Core Verified` requieren conservar referencias a implementación y pruebas por componente; la etiqueta agregada no reemplaza esa trazabilidad.
+- Los registros #73 y #74 ya tienen una clasificación documental explícita y no deben contabilizarse como integraciones.
+
+### Hallazgos de scripts históricos
+
+La inspección estática de los scripts #64–#72 encontró en los nueve:
+- operaciones Git implícitas de `git add -A`, `git commit`, `git pull` y `git push`;
+- clonación/actualización de repositorios desde el propio script;
+- extracción de símbolos de fuente mediante patrones de búsqueda;
+- mensajes de estado que podían presentar descubrimiento como escaneo profundo o integración.
+
+**Disposición aplicada:** scripts #64–#72 desactivados. No instalan, clonan, escanean, modifican el catálogo ni ejecutan operaciones Git. El script #73 ya estaba desactivado en el cambio previo. Esta medida no elimina ni valida las entradas históricas del catálogo; impide que los scripts inseguros sigan ejecutándose como si fueran un protocolo de integración.
+
+### Trabajo pendiente de reconciliación
+
+1. Resolver el duplicado `Agentic Project Management` mediante procedencia, no por coincidencia de nombre.
+2. Para cada entrada histórica, identificar repositorio oficial, licencia, versión/commit y fuente primaria.
+3. Reescribir capacidades como funciones observables, no como nombres de clases, constantes, pruebas o archivos.
+4. Rebajar a `NOT VERIFIED` cualquier estado sin evidencia de checkout, instalación, smoke test o adaptador.
+5. Vincular cada capacidad nativa a módulos y pruebas concretos del HEAD correspondiente.
+
+**Límite:** esta auditoría no declara que las 59 herramientas estén mal implementadas ni que las 15 entradas nativas sean falsas. Declara que el índice actual no contiene evidencia homogénea suficiente para aceptar todas sus etiquetas como estados operativos.
