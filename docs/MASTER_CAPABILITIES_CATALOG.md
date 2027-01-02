@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Composio** | ✅ Discovered & Deep-Scanned | Python Tooling Platform | Macro: 3, Micro: 17 | Catálogo unificado de herramientas y triggers externos |
+
 | **LangGraph** | ✅ Discovered & Deep-Scanned | Python Orchestration | Macro: 3, Micro: 17 | Grafos con estado, HITL y bucles de auto-corrección |
 
 | **LiteLLM** | ✅ Discovered & Deep-Scanned | Python Proxy/Router | Macro: 3, Micro: 17 | Enrutamiento inteligente, fallbacks y control de costos |
@@ -1191,6 +1193,40 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `RunsClient` | Libs | Async client for managing runs in LangGraph. | Ver/Importar: runs.py |
 | `InterruptPayload` | Libs | Async thread-centric streaming surface for the v3 protocol. `AsyncThreadStream` is an async context | Ver/Importar: stream.py |
 | `AssistantsClient` | Libs | Async client for managing assistants in LangGraph. | Ver/Importar: assistants.py |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Composio
+- **Repositorio Oficial:** [ComposioHQ/composio](https://github.com/ComposioHQ/composio)
+- **Ubicación Local:** `~/.local/share/composio`
+- **Estado:** ✅ Discovered & Deep-Scanned (Ola de Potenciación Estratégica)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Unified Tool Catalog` | Core | Catálogo centralizado de cientos de integraciones listas para usar (GitHub, Jira, Slack, SAP, etc.) exponibles a agentes de IA. | CAYU carga dinámicamente las herramientas necesarias según el contexto de la tarea sin requerir desarrollo de integraciones personalizadas. |
+| `MCP & SDK Exposure` | Feature | Capacidad de exponer las herramientas de Composio tanto vía Model Context Protocol (MCP) como a través de SDKs nativos de Python/JS. | CAYU utiliza el servidor MCP de Composio para descubrir y ejecutar acciones en sistemas externos de forma estandarizada. |
+| `Trigger & Webhook Management` | Feature | Gestión de eventos y webhooks para que los agentes puedan reaccionar proactivamente a cambios en sistemas externos. | CAYU se suscribe a triggers de Composio para iniciar flujos de trabajo automáticamente ante eventos como nuevos PRs o tickets. |
+| `fmt` | Python | Integración o herramienta en python/ | Ver/Importar: noxfile.py |
+| `AULT_ROOT` | Python | Require every public SDK method to be a ``def``. A public method bound in ``__init__`` (``self.get  | Ver/Importar: check_public_methods.py |
+| `BumpType` | Python | Integración o herramienta en python/ | Ver/Importar: bump.py |
+| `main` | Python | Require every schema runtime module to cover all lines and branches. Run from python/ after pytest  | Ver/Importar: check_json_schema_coverage.py |
+| `load_griffe` | Python | Integración o herramienta en python/ | Ver/Importar: generate-docs.py |
+| `_open_catalog` | Python | Integración o herramienta en python/ | Ver/Importar: check_schema_catalog_parity.py |
+| `MixedCallOverride` | Python | Static assertions for the public session webhook reply types. | Ver/Importar: session_webhook_types.py |
+| `_CommonSDKConfig` | Python | Integración o herramienta en python/ | Ver/Importar: sdk.py |
+| `AsyncSDKConfig` | Python | Native asyncio client for the Python SDK. | Ver/Importar: async_sdk.py |
+| `sanitize_error_text` | Python | Composio exceptions. | Ver/Importar: exceptions.py |
+| `handle_github_event` | Python | Integración o herramienta en python/ | Ver/Importar: triggers.py |
+| `before_execute_modifier` | Python | Integración o herramienta en python/ | Ver/Importar: modifiers.py |
+| `ask_for_approval` | Python | Run a read-only tool (or --multi batch), asking for approval in the terminal. | Ver/Importar: approvals.py |
+| `example_with_specific_toolkits` | Python | Advanced examples demonstrating the ToolRouter with all configuration options. This example shows v | Ver/Importar: experimental_tool_router_advanced_example.py |
+| `ToolResponse` | Python | Unattended CI checks, restricted to the read-only tools from approvals.py. | Ver/Importar: verify_approvals.py |
+| `authorize_app` | Python | Integración o herramienta en python/ | Ver/Importar: fastapi_app.py |
+| `basic_session_example` | Python | Example demonstrating the use of ToolRouter in Composio SDK. This example shows how to create a too | Ver/Importar: experimental_tool_router_example.py |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU puede leer archivos específicos bajo demanda).*
 
