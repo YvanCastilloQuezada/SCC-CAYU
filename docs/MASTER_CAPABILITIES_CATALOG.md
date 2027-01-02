@@ -6,6 +6,8 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|
+| **Giskard** | ✅ Discovered & Deep-Scanned | Python Security Framework | Macro: 3, Micro: 0 | Escaneo de vulnerabilidades, Red Teaming y gates de CI/CD |
+
 | **OpenDevin** | ✅ Discovered & Deep-Scanned | Python Autonomous Agent | Macro: 3, Micro: 0 | Ejecución en sandbox, bucle de acción autónomo y manipulación de FS |
 
 | **CrewAI** | ✅ Discovered & Deep-Scanned | Python Multi-Agent Framework | Macro: 3, Micro: 0 | Definición por roles, procesos secuenciales y agregación de salidas |
@@ -1438,6 +1440,23 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 | `Browser & File System Interaction` | Feature | Herramientas nativas para que el agente navegue por la web, inspeccione elementos y manipule el sistema de archivos de forma estructurada. | CAYU integra estas herramientas para tareas de scraping, revisión de documentación web o refactorización de código a gran escala. |
 
 *(Nota: El catálogo completo reside en el directorio local. CAYU utiliza estos patrones arquitectónicos para construir sus propios agentes de codificación seguros).*
+
+---
+
+
+## 🛠️ Detalle de Capacidades: Giskard
+- **Repositorio Oficial:** [Giskard-AI/giskard](https://github.com/Giskard-AI/giskard)
+- **Ubicación Local:** `~/.local/share/giskard`
+- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo)
+
+### Capacidades Registradas (Escaneo Profundo)
+| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
+|--------|------|-------------------------|------------------------------------|
+| `Automated LLM Scanning` | Core | Escaneo automático de modelos y agentes de IA para detectar vulnerabilidades como sesgos, alucinaciones, fugas de PII y comportamientos no éticos. | CAYU ejecuta este escaneo antes de desplegar cualquier nuevo agente o prompt en producción para garantizar el cumplimiento de seguridad. |
+| `Red Teaming & Adversarial Testing` | Feature | Generación automática de casos de prueba adversarios (prompt injection, jailbreaking) para evaluar la robustez del agente ante ataques maliciosos. | CAYU utiliza estos tests para blindar sus endpoints y asegurar que los agentes no puedan ser manipulados para revelar instrucciones del sistema. |
+| `CI/CD Quality Gates Integration` | Feature | Integración nativa con pipelines de CI/CD para bloquear despliegues si el modelo no cumple con los umbrales de calidad y seguridad definidos. | CAYU configura gates automáticos que fallan la build si Giskard detecta regresiones en la seguridad o el rendimiento del modelo. |
+
+*(Nota: El catálogo completo reside en el directorio local. CAYU utiliza este framework para auditar proactivamente la seguridad de sus agentes).*
 
 ---
 
