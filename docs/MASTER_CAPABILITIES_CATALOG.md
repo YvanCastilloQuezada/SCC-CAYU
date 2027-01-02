@@ -6,7 +6,7 @@
 ## 📊 Resumen Global del Ecosistema
 | Herramienta | Estado | Tipo | Capacidades Clave | Método de Invocación para CAYU |
 |-------------|--------|------|-------------------|--------------------------------|\n| **Appsmith** | Official-source reviewed; P9 fit assessment pending | Low-code internal application platform | 4 functional areas; 0 locally verified symbols | Widgets, database/API datasources, JavaScript business logic, Git-based collaboration/deployment |
-| **AnythingLLM** | ✅ Discovered & Deep-Scanned | Typescript RAG Platform | Macro: 3, Micro: 17 | Plataforma RAG todo-en-uno, workspaces aislados y agentes personalizados |
+| **AnythingLLM** | Official-source reviewed; local verification pending | TypeScript RAG application | 3 documented functional areas; 0 locally verified | RAG/document ingestion, workspaces and agent/MCP extensibility (upstream capabilities; no SCC-CAYU adapter verified) |
 
 | **Activepieces** | ✅ Discovered & Deep-Scanned | Typescript Open-Source Automation | Macro: 3, Micro: 17 | Motor MIT, arquitectura de Pieces y componentes nativos de IA |
 
@@ -1914,14 +1914,16 @@ Status` | Docs | Política o límite definido en docs/ | Consultar en: docs/SCC-
 ---
 
 
-## 🛠️ Detalle de Capacidades: AnythingLLM
-- **Repositorio Oficial:** [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm)
-- **Ubicación Local:** `~/.local/share/anything-llm`
-- **Estado:** ✅ Discovered & Deep-Scanned (Expansión del Catálogo - UI/UX & Low-Code)
+## Evaluación documental: AnythingLLM (#73)
 
-### Capacidades Registradas (Escaneo Profundo)
-| Nombre | Tipo | Propósito / Descripción | Cómo Acceder / Invocar (Para CAYU) |
-|--------|------|-------------------------|------------------------------------|
+- **Repositorio oficial:** [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm)
+- **Estado:** fuentes upstream revisadas; checkout, instalación, ejecución, smoke test y adaptador SCC/CAYU no verificados.
+- **Capacidades upstream documentadas:** (1) ingestión y consulta RAG, (2) workspaces con configuración/conocimiento separados, (3) extensibilidad mediante agentes, skills e integraciones MCP según versión/configuración.
+- **Símbolos de código:** el script histórico #73 extrajo hasta 17 identificadores de archivos fuente. No son capacidades de producto, no constituyen un inventario funcional y no deben contarse como microcapacidades.
+- **Límite de integración:** no hay evidencia en este expediente de que CAYU cree workspaces, invoque agentes AnythingLLM o registre herramientas nativas. Cualquier adopción requiere adaptador explícito, identidad/autorización gobernada por SCC, aislamiento por proyecto y pruebas negativas.
+- **Disposición:** mantener como candidato evaluado documentalmente; no declarar instalado, probado, integrado ni aceptado.
+
+--------|------|-------------------------|------------------------------------|
 | `All-in-One RAG Platform` | Core | Solución completa que integra ingestión de documentos, procesamiento (chunking), almacenamiento vectorial y conexión con LLMs en una sola aplicación. | CAYU utiliza esta plataforma para desplegar rápidamente instancias de chat sobre expedientes técnicos y normativas sin configuraciones externas complejas. |
 | `Isolated Workspace Management` | Feature | Sistema de 'workspaces' que aísla completamente los documentos, el historial de chat y las configuraciones de diferentes proyectos o departamentos. | CAYU crea workspaces dedicados para cada proyecto, garantizando que el conocimiento y el contexto no se mezclen entre dominios no relacionados. |
 | `Custom Agents & Skills` | Feature | Capacidad de definir agentes personalizados dentro de un workspace con habilidades específicas (web scraping, ejecución de código, consultas a APIs). | CAYU registra sus herramientas nativas como 'skills' para que los agentes de AnythingLLM puedan interactuar con el ecosistema SCC-CAYU de forma segura. |
