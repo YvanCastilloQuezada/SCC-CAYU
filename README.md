@@ -7,7 +7,7 @@ SCC-CAYU es una plataforma de gobernanza de IA de nivel empresarial para gestion
 ## Arquitectura y límites de evidencia
 
 - **SCC** es la autoridad de gobernanza, identidad, política y aceptación.
-- **CAYU 0.28.0** es el único motor operativo de tareas y workers.
+- **CAYU 0.37.0** es el único motor operativo de tareas y workers.
 - **OPC Agents** aporta contratos, adaptadores y capacidades de agentes; no crea un segundo motor.
 - Los almacenes canónicos conservan decisiones y evidencias. Los adaptadores no sustituyen a sus autoridades.
 
@@ -35,7 +35,7 @@ uv sync --extra test
 uv run python -m pytest -q
 cd ../..
 
-# CAYU 0.28.0 + integración
+# CAYU 0.37.0 + integración
 cd cayu-app
 uv sync
 uv run python -m cayu check --fail-on warning --json
