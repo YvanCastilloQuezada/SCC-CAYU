@@ -8,15 +8,16 @@ Uso:
     python3 update_mem0_block.py
 """
 from pathlib import Path
+import os
 import re, sys
 
 REPO = Path.cwd()
 TARGET = REPO / "cayu-app/integrations/generated_capabilities.py"
-KEY = "m0-1YgURg5UhPZ6IYyr8vzsEdWRiK1iYGXybdUFALXV"
-
+KEY = os.environ.get("MEM0_API_KEY", "").strip()
+if not KEY:
+    raise RuntimeError("MEM0_API_KEY no está configurada")
 if not TARGET.exists():
-    print(f"ERROR: no existe {TARGET}")
-    sys.exit(1)
+    raise FileNotFoundError(TARGET)
 
 txt = TARGET.read_text(encoding="utf-8", errors="replace")
 

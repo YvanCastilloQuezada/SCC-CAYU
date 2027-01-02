@@ -7,10 +7,13 @@ Uso:
     python3 fix_mem0_accept_and_probe.py
 """
 from pathlib import Path
+import os
 import sys, subprocess
 
 REPO = Path.cwd()
-KEY = "m0-1YgURg5UhPZ6IYyr8vzsEdWRiK1iYGXybdUFALXV"
+KEY = os.environ.get("MEM0_API_KEY", "").strip()
+if not KEY:
+    raise RuntimeError("MEM0_API_KEY no está configurada")
 
 probe = REPO / "cayu-app/probe_mem0_accept.py"
 probe.write_text(f'''#!/usr/bin/env python3

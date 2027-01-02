@@ -1,3 +1,4 @@
+import os
 #!/usr/bin/env python3
 """
 Prueba de invocación real de una herramienta Mem0 desde un agente CAYU.
@@ -13,7 +14,9 @@ from cayu.mcp import McpServerSpec, connect_mcp_toolset
 from cayu.evals import ScriptedModelProvider
 from cayu.providers import ModelStreamEvent
 
-KEY = "m0-1YgURg5UhPZ6IYyr8vzsEdWRiK1iYGXybdUFALXV"
+KEY = os.environ.get("MEM0_API_KEY", "").strip()
+if not KEY:
+    raise RuntimeError("MEM0_API_KEY no está configurada")
 
 spec = McpServerSpec(
     name="Mem0",
